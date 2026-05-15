@@ -39,7 +39,7 @@ Ket qua ngan:
 | Workstream | Task file | Plan file | Trang thai ngan | Buoc tiep theo |
 |---|---|---|---|---|
 | Backend/DevOps | `docs/current-task.backend.md` | `temp/plan.backend.md` | Tenant APIs DB that; Owner Plan APIs DB that; Domain DNS/SSL code+migration PASS local, runtime smoke pending | Apply migration 0003 va smoke 3 Domain endpoint qua gateway khi co Docker/server env |
-| Frontend | `docs/current-task.frontend.md` | `temp/plan.frontend.md` | Phase 3 Owner Admin Tenant Slice va Wave A FE A5-A9/A6/A7 Done/Verified theo dashboard frontend | FE co the thay mock Domain DNS/SSL bang 3 endpoint moi khi backend runtime smoke xong |
+| Frontend | `docs/current-task.frontend.md` | `temp/plan.frontend.md` | Phase 3 Owner Admin Tenant Slice va V3 Wave 1 legacy FE A5-A9/A6/A7 Done/Verified theo dashboard frontend | FE co the thay mock Domain DNS/SSL bang 3 endpoint moi khi backend runtime smoke xong |
 | DevOps | `temp/plan.devops.md` | `temp/plan.devops.md` | Server test/dev smoke la runtime chinh cho backend/DB/API smoke khi local Docker offline | Dung `deploy.local.ps1`/env local, khong ghi secret/IP/key vao repo/docs |
 | Database | `docs/current-task.backend.md` | `temp/plan.backend.md` | Tenant Service PostgreSQL 0001 + owner-plan 0002 da apply server test; domain 0003 code ready, apply pending | Migration tiep theo phai idempotent, SQL-first, Dapper/Npgsql, khong EF migrations |
 

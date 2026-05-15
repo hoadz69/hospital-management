@@ -348,13 +348,13 @@ Direction      : Calm Clinical Premium (Public) + Clinical SaaS Cockpit (Admin)
 ### 7 Section Entry Frame
 
 ```txt
-Section 0  OPEN HERE Overview & TOC                  entry frame 104:2
-Section 1  Public Website (15 V3v2 + 2 V3v1)         entry frame 105:2 About
-Section 2  Booking (5 V3v2 + 1 V3v1)                 entry frame 110:2 Landing
-Section 3  Clinic Admin (21 V3v2 + 4 V3v1)           entry frame 113:2 Brand
-Section 4  Owner Admin (10 V3v2 + 7 V3v1)            entry frame 124:2 Dashboard cross-tenant
-Section 5  Design System (6 V3v2 + 1 V3v1)           entry frame 127:2 Component Inventory 38
-Section 6  Handoff (2 V3v2 + 1 V3v1)                 entry frame 129:2 Implementation Waves
+Section 0  Tokens & Foundation     6 frame   Wave 1 / Phase 4
+Section 1  Public Website          14 frame  Wave 2 / Phase 5
+Section 2  Booking Flow            12 frame  Wave 3 / Phase 6
+Section 3  Clinic Admin            16 frame  Wave 1 + Wave 3/4
+Section 4  Owner Admin             12 frame  Wave 1 + Wave 4
+Section 5  Patient Portal          8 frame   Wave 4, wireframe
+Section 6  System & States         8 frame   Wave 1 + Wave 4
 ```
 
 Frame ID đầy đủ trong từng section: xem `docs/roadmap/clinic-saas-roadmap.md#71-ui-redesign-v3-source-of-truth-phase-4` (section 7.1.1).
@@ -385,28 +385,29 @@ Motion    : duration xs 120 / sm 180 / md 240 / lg 320 / xl 480 ms;
 
 Danh sách đầy đủ: `docs/roadmap/clinic-saas-roadmap.md#71-ui-redesign-v3-source-of-truth-phase-4` (section 7.1.3).
 
-### 5 Wave Phase 4+ Map Với Frame ID
+### 4 Wave Phase 4+ Map Với Frame ID
 
 ```txt
-Wave A  Token Foundation + Owner Admin restyle + shared UI/composables
-        (~34 dev-day) — frame 66:2, 127:2, 127:410, 127:518,
-        124:2, 124:292, 125:2, 125:122, 85:2, 87:2, 88:2, 88:112,
-        88:119, 88:127, 104:2.
+Wave 1  Phase 4 Critical infra (4-6 tuần, 2 FE + 1 BE + 1 QA)
+        frame 66:2, 83:2 + 84:*, 85:2 + 87:2 + 88:*,
+        104:2, 113:2, 113:157, 116:2 + 116:207,
+        117:2 + 117:176, 124:2, 124:292, 125:2 + 125:122,
+        127:2, 127:410, 127:518.
 
-Wave B  Public Website V3 (~36 dev-day) — frame 68:2, 78:2,
-        105:2 đến 109:251.
+Wave 2  Phase 5 Public dynamic (5-7 tuần, 2 FE + 1 BE + 1 QA)
+        frame 68:2, 78:2, 105:2, 106:2, 106:179,
+        107:2, 107:180, 108:2, 108:132, 108:197,
+        108:250, 109:122, 109:168, 109:251.
 
-Wave C  Booking V3 (~42 dev-day) — frame 81:2, 110:2, 110:91,
-        110:165, 110:251, 111:2.
+Wave 3  Phase 6 Booking + Admin operations (6-8 tuần, 3 FE + 2 BE + 2 QA)
+        frame 81:2, 110:2, 110:91, 110:165, 110:251, 111:2,
+        119:2, 121:433, 122:2, 122:81, 122:279, 122:377, 123:2.
 
-Wave D  Clinic Admin Builder + Operational (~60 dev-day) — frame
-        83:2, 84:2, 84:28, 84:40, 113:2, 113:157, 116:2, 116:207,
-        117:2, 117:176, 119:2, 121:2 đến 123:594.
-
-Wave E  A11y/Performance/QA Polish + Reports/Audit/Monitoring/
-        Billing (~30 dev-day) — frame 126:2, 126:173, 126:300,
-        126:458, 126:612, 126:710, 128:2, 128:84, 128:178,
-        129:2, 129:197.
+Wave 4  Phase 7-8 Reports + Audit + Monitoring
+        (5-7 tuần, 2 FE + 2 BE + 1 QA + 1 DevOps)
+        frame 121:2, 121:167, 121:340, 123:171, 123:251,
+        123:398, 123:490, 123:594, 126:2, 126:173, 126:300,
+        126:458, 126:612, 126:710, 128:2, 128:84, 128:178.
 ```
 
 ### V1 / V2 / V3 Status Policy

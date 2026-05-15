@@ -163,10 +163,10 @@ docs/roadmap/clinic-saas-roadmap.md
 ```txt
 Parallel workstreams:
 - Backend/DevOps: Phase 2 API Runtime Smoke Gate ✅ Done 2026-05-10 (5 smoke case PASS đủ trên server). Pre-Phase 4 Hardening (P1.1, P1.2, P1.3) committed.
-- Frontend: Phase 3 Owner Admin Tenant Slice 🟡 Implementation Done — chờ owner duyệt commit (commit 7f6366d). Pre-Phase 4 Hardening (P1.6, P1.7) committed. V3v2 76 frame ready cho Phase 4 Wave A.
+- Frontend: Phase 3 Owner Admin Tenant Slice 🟡 Implementation Done — chờ owner duyệt commit (commit 7f6366d). Pre-Phase 4 Hardening (P1.6, P1.7) committed. V3v2 76 frame ready cho Phase 4 Wave 1; các nhãn Wave A/A5-A9 còn lại là slice nội bộ FE đã chạy trước khi sync Figma `129:2`.
 - Database: Pre-Phase 4 Hardening (P1.5 init.sql header drift warning) committed.
 - DevOps: Pre-Phase 4 Hardening (P1.4 nginx SPA fallback, P1.8 docker-compose dev bind) committed.
-- Docs: V3v2 source of truth Phase 4+ ready (76 frame, 7 section grouping, page Figma 65:2). 5 Wave plan đã chốt.
+- Docs: V3v2 source of truth Phase 4+ ready (76 frame, 7 section grouping, page Figma 65:2). Figma MCP check 2026-05-15 xác nhận lộ trình V3 hiện hành là 4 wave theo frame `129:2`.
 ```
 
 ## 3.2 Current Workstreams
@@ -829,19 +829,26 @@ V3 (page Figma 65:2, 76 frame)       : active source of truth Phase 4+.
 
 ### 7.1.1 Section Grouping (7 section)
 
+Figma MCP check 2026-05-15 trên page `65:2`, frame `104:2`, xác nhận TOC V3 hiện hành như sau. Đây là grouping dùng để lập kế hoạch Phase 4+; các frame design-system/handoff vẫn tồn tại nhưng thuộc nhóm foundation/system thay vì là section riêng.
+
 ```txt
-Section 0  OPEN HERE Overview & TOC                  entry frame 104:2
-Section 1  Public Website (15 frame V3v2 + 2 V3v1)   entry frame 105:2 About
-Section 2  Booking (5 frame V3v2 + 1 V3v1)           entry frame 110:2 Landing
-Section 3  Clinic Admin (21 frame V3v2 + 4 V3v1)     entry frame 113:2 Brand
-Section 4  Owner Admin (10 frame V3v2 + 7 V3v1)      entry frame 124:2 Dashboard cross-tenant
-Section 5  Design System (6 frame V3v2 + 1 V3v1)     entry frame 127:2 Component Inventory 38
-Section 6  Handoff (2 frame V3v2 + 1 V3v1)           entry frame 129:2 Implementation Waves
+Section 0  Tokens & Foundation     6 frame   Wave 1 / Phase 4
+Section 1  Public Website          14 frame  Wave 2 / Phase 5
+Section 2  Booking Flow            12 frame  Wave 3 / Phase 6
+Section 3  Clinic Admin            16 frame  Wave 1 + Wave 3/4
+Section 4  Owner Admin             12 frame  Wave 1 + Wave 4
+Section 5  Patient Portal          8 frame   Wave 4, wireframe
+Section 6  System & States         8 frame   Wave 1 + Wave 4
 ```
 
 Frame ID chính trong từng section (đối chiếu khi code wave tương ứng):
 
 ```txt
+Section 0 Tokens & Foundation:
+  66:2 Design Tokens Reference, 104:2 OPEN HERE Overview & TOC,
+  127:2 Component Inventory, 127:410 Layout Grid + Responsive Rules,
+  127:518 A11y WCAG 2.2 Poster.
+
 Section 1 Public:
   68:2 Homepage Desktop, 78:2 Homepage Mobile, 105:2 About,
   106:2 Services List, 106:179 Service Detail,
@@ -880,17 +887,17 @@ Section 4 Owner Admin:
   126:300 Audit Log wireframe, 126:458 Monitoring & Support wireframe,
   126:612 Billing Tổng wireframe, 126:710 Platform Settings wireframe.
 
-Section 5 Design System:
-  66:2 Design Tokens Reference (V3v1),
-  127:2 Component Inventory, 127:410 Layout Grid + Responsive Rules,
-  127:518 A11y WCAG 2.2 Poster,
-  128:2 Motion Timeline wireframe, 128:84 Performance Budget wireframe,
-  128:178 Route Mapping wireframe.
+Section 5 Patient Portal:
+  Patient portal hiện mới là wireframe group trong Figma TOC. Trước khi code,
+  Lead/Figma UI Agent phải mở lại section này trong Figma để lấy frame ID chi tiết
+  hoặc nâng cấp thành detailed visual nếu owner yêu cầu.
 
-Section 6 Handoff:
+Section 6 System & States:
+  128:2 Motion Timeline wireframe, 128:84 Performance Budget wireframe,
+  128:178 Route Mapping wireframe,
   89:2 Handoff Notes (V3v1),
   129:2 Implementation Waves,
-  129:197 Open Questions & Risks (9 risk, 5 cần owner decision).
+  129:197 Open Questions & Risks (9 risk, 6 cần owner decision).
 ```
 
 ### 7.1.2 Token V3 (chốt)
@@ -978,218 +985,202 @@ Composable phụ trợ (6):
   useScheduleConflict, useDomainVerifyPoll, useReportExport.
 ```
 
-### 7.1.4 Phase 4+ Implementation Plan - 5 Wave
+### 7.1.4 Phase 4+ Implementation Plan - 4 Wave theo Figma frame `129:2`
 
-#### Wave A - V3 Token Foundation + Owner Admin restyle + shared UI/composables
+Figma MCP check 2026-05-15 xác nhận frame `129:2` ghi rõ "Implementation Waves - 4 wave timeline". Các ký hiệu Wave A/A5-A9 trong frontend lane là slice nội bộ đã làm trước đó; roadmap V3 hiện hành dùng Wave 1-4 dưới đây.
+
+#### Wave 1 - Phase 4 Critical infra
 
 ```txt
-Effort  : ~34 dev-day, 4 tuần, 2 FE
-Status  : 🟡 Planning (chờ owner duyệt)
-Frame Figma source:
-  66:2 Tokens, 127:2 Component Inventory, 127:410 Layout Grid,
-  127:518 A11y, 124:2 Dashboard cross-tenant, 124:292 Lifecycle modal,
-  125:2 DNS Retry, 125:122 SSL Pending,
-  85:2 / 87:2 / 88:2 / 88:112 / 88:119 / 88:127 Owner Admin V3v1 enhance,
-  104:2 OPEN HERE.
-Scope:
-  - Token V3 ADD-ONLY layer trong design-tokens/v3/* + CSS custom property.
-  - httpClient factory rebuild (owner / clinic / public surface).
-  - Composable foundation: useTenantContext, useReducedMotion,
-    useFocusTrap, useViewTransition.
-  - Owner Admin Phase 3 restyle V3: TenantTable, TenantDetailDrawer,
-    CreateTenantWizard, ConflictState, MetricCard, StatusPill update token.
-  - Thêm 7 component shared mới: KPITile (sparkline), ModuleChips (x/12),
-    PlanBadge, EmptyState, TenantSwitcher, CommandPalette, DomainStateRow.
-  - Thêm 4 frame Owner Admin V3v2: Dashboard cross-tenant,
-    Tenant Lifecycle Confirm Modal, Domain DNS Retry, SSL Pending.
-  - Histoire Vue 3 setup frontend/packages/ui/.histoire/.
-Backend dep:
-  - Phase 4.1 Domain Service contract OpenAPI (mock OK).
-  - Phase 4.2 Template Service stub.
-  - Phase 4.3 CMS settings/sliders contract.
-QA gate:
-  - axe-core CI baseline, Lighthouse CI baseline 4 page Owner Admin.
-  - VRT 14 component Phase 3 trước/sau token V3.
+Effort  : 4-6 tuần, 2 FE + 1 BE + 1 QA
+Status  : 🟡 Đang tách slice; một phần Owner Admin foundation đã Done/Verified trong FE lane.
+Frame Figma source (14 frames):
+  66:2 Tokens,
+  83:2 + 84:* Builder,
+  85:2 + 87:2 + 88:* Tenant Ops,
+  104:2 OPEN HERE,
+  113:2 Brand,
+  113:157 Slider,
+  116:2 + 116:207 Templates,
+  117:2 + 117:176 Domain + DNS,
+  124:2 Owner Dashboard,
+  124:292 Lifecycle,
+  125:2 + 125:122 DNS retry + SSL,
+  127:2 Components,
+  127:410 Layout,
+  127:518 A11y.
+Critical path:
+  Tenant CRUD, Domain DNS pipeline, Template registry, Brand upload,
+  Slider editor, Component library, A11y baseline.
+Block downstream:
+  Phase 5 phụ thuộc Brand + Template + Domain hoàn tất core.
 ```
 
-#### Wave B - Public Website V3
+#### Wave 2 - Phase 5 Public dynamic
 
 ```txt
-Effort  : ~36 dev-day, 4-5 tuần, 2 FE
-Status  : 🔜 Sau Wave A
-Frame Figma source:
-  68:2, 78:2, 105:2 đến 109:251.
-Scope:
-  - Scaffold frontend/apps/public-web/ (router, stores, tenant context).
-  - 21 component build: HeroPrimary, TrustStrip, SpecialtyCard, DoctorCard,
-    AboutPillarCard, MissionStatement, AccreditationRow, InstituteCard,
-    ServiceDetailLayout, DoctorListFilterBar, DoctorProfileCard,
-    PricingTierCard, FeatureComparisonTable, FaqAccordionGroup, BlogStickyToc,
-    TestimonialCard, InsuranceChip, FooterMain, ContactZoneBlock,
-    TenantPreviewFrame, ResponsivePreviewToggle, ErrorStateLayout,
-    MaintenanceCountdown.
-  - Composable: useReveal, usePublicTenantResolver.
-  - Edge resolver subdomain → tenantId qua nginx hoặc Cloudflare Worker meta tag.
-Routes mới:
-  /, /about, /services, /services/:slug, /doctors, /doctors/:slug,
-  /pricing, /contact, /faq, /blog, /blog/:slug,
-  /error/404 | 500 | 503 | maintenance.
-Backend dep:
-  - Phase 4.3 Website CMS production-ready.
-  - Catalog Service public endpoints
-    (GET /api/public/services | doctors | services/:slug | doctors/:slug).
-  - Public BFF tenant resolution endpoint hoặc edge resolver.
-  - Domain Service publish state.
-QA gate:
-  - Lighthouse CI mobile + desktop cho 9 page,
-    target LCP <2.5s, INP <200ms, CLS <0.1.
-  - axe-core full audit, tap target 44 audit.
+Effort  : 5-7 tuần, 2 FE + 1 BE + 1 QA
+Status  : 🔜 Sau Wave 1 core
+Frame Figma source (14 frames):
+  68:2 Homepage,
+  78:2 Mobile homepage,
+  105:2 About,
+  106:2 Services list,
+  106:179 Service detail,
+  107:2 Doctors,
+  107:180 Doctor profile,
+  108:2 Pricing,
+  108:132 Contact + Map,
+  108:197 FAQ,
+  108:250 Errors 4 variant,
+  109:122 Dynamic preview,
+  109:168 Mobile responsive,
+  109:251 Sitemap.
+Critical path:
+  Public BFF render dynamic theo tenant, Service catalog API, Doctor service,
+  CMS service, tenant-aware routing, filter performance, lazy map embed.
+Block downstream:
+  Booking phụ thuộc Service + Doctor.
 ```
 
-#### Wave C - Booking V3
+#### Wave 3 - Phase 6 Booking + Admin operations
 
 ```txt
-Effort  : ~42 dev-day, 4-5 tuần, 3 FE
-Status  : 🔜 Sau Wave A
-Frame Figma source:
-  81:2, 110:2, 110:91, 110:165, 110:251, 111:2.
-Scope:
-  - Booking flow desktop 4-step (V3v1) + 5 frame V3v2 mới
-    (Landing, Insurance, Reschedule, Cancel, Mobile 5-step).
-  - 12 component build: BookingStepper, SlotPickerGrid, SlotPickerScrollSnap,
-    BottomSheet, StickyBookBar, BookingLandingHero, InsuranceStepForm,
-    RescheduleConfirm, MobileBottomSheetSlotPicker, ConfirmationPanel,
-    ConfirmationSuccess, ConflictBanner, SessionExpiredCard, NoSlotEmpty.
-  - Composable: useSlotLock (polling/SSE), useInsuranceVerify,
-    useScheduleConflict.
-Routes mới:
-  /booking, /booking/landing, /booking/insurance,
-  /booking/reschedule/:appointmentId, /booking/cancel/:appointmentId.
-Backend dep:
-  - Booking Service:
-    POST /api/bookings, GET available-slots,
-    PATCH reschedule | cancel,
-    slot lock concurrency POST /api/bookings/:id/lock với ETag/version.
-  - Insurance verify integration stub.
-QA gate:
-  - Booking flow E2E happy path Playwright + concurrency 2-user race
-    condition mock SSE.
-  - Slot picker grid keyboard nav (arrow + enter).
-  - Tap target audit mobile bottom sheet.
-  - Lighthouse mobile booking page.
+Effort  : 6-8 tuần, 3 FE + 2 BE + 2 QA
+Status  : 🔜 Sau Wave 2 hoặc song song một phần khi Service/Doctor contract sẵn sàng
+Frame Figma source (13 frames):
+  81:2 Booking flow desktop,
+  110:2 Landing,
+  110:91 Insurance,
+  110:165 Reschedule,
+  110:251 Cancel,
+  111:2 Mobile 5-step,
+  119:2 Services pricing,
+  121:433 Calendar,
+  122:2 Appt drawer,
+  122:81 Patients,
+  122:279 Patient detail,
+  122:377 Doctors,
+  123:2 Schedule grid.
+Critical path:
+  Booking real-time slot lock, Insurance verify integration,
+  Reschedule deadline state machine, Cancel reason tracking,
+  APSO integration, Schedule conflict detection, Mobile bottom sheet UX.
+Block downstream:
+  Reports + Records.
 ```
 
-#### Wave D - Clinic Admin Website Builder V3 + Operational
+#### Wave 4 - Phase 7-8 Reports + Audit + Monitoring
 
 ```txt
-Effort  : ~60 dev-day, 6-8 tuần, 3 FE
-Status  : 🔜 Sau Wave A (có thể song song với B/C nếu owner duyệt)
-Frame Figma source:
-  83:2, 84:2, 84:28, 84:40,
-  113:2, 113:157, 116:2, 116:207, 117:2, 117:176, 119:2,
-  121:2 đến 123:594.
-Scope:
-  - Scaffold frontend/apps/clinic-admin/.
-  - 21 component Clinic Admin build: BuilderShell, PropertyTabs,
-    SectionList drag-drop, PropertyField, ColorTokenPicker, CanvasPreview,
-    PublishConfirmDialog, ConflictRefreshBanner, BrandUploadDual,
-    SliderItemEditor, MenuBuilderTree, TemplateApplyDialog,
-    DomainStateBadge, DnsTable, AppointmentCalendarView, PatientDetailTabs,
-    DoctorScheduleGrid, RecordEditorApso, KpiTileStrip, TodayTimelineRow,
-    DataTable shared admin.
-  - Composable: useDomainVerifyPoll (polling), autosave debounce 800ms.
-Routes mới:
-  /builder, /brand, /slider, /templates, /domain,
-  /appointments, /appointments/calendar,
-  /patients, /patients/:id, /doctors, /doctors/:id/schedule,
-  /services-pricing, /menu-builder, /publish-history,
-  /records, /payments, /reports, /notifications, /settings.
-Backend dep:
-  - Phase 4.3 CMS production write.
-  - Phase 4.2 Template apply.
-  - Phase 4.1 Domain DNS verify async + SSL provisioning.
-  - Catalog Service write (services + doctors + schedule).
-  - Customer Service patient endpoints + Records APSO.
-  - Booking Service Clinic Admin appointment view.
-QA gate:
-  - Builder drag-drop kbd alternative (WCAG 2.5.7).
-  - Autosave conflict resolution test (409 lock).
-  - Calendar 1000-event load test.
-  - Axe-core builder + calendar + drawer focus trap.
-  - Lighthouse desktop admin.
+Effort  : 5-7 tuần, 2 FE + 2 BE + 1 QA + 1 DevOps
+Status  : 🔜 Sau Wave 3
+Frame Figma source (17 frames):
+  121:2 Dashboard,
+  121:167 Menu builder,
+  121:340 Publish history,
+  123:171 APSO records,
+  123:251 Payments,
+  123:398 Reports,
+  123:490 Notifications,
+  123:594 Clinic settings,
+  126:2 Plan catalog,
+  126:173 Plan assign,
+  126:300 Audit log,
+  126:458 Monitoring,
+  126:612 Billing,
+  126:710 Platform settings,
+  128:2 Motion,
+  128:84 Performance,
+  128:178 Routes.
+Critical path:
+  Aggregate report nightly, Audit log 90d retention, Monitoring 12 service health,
+  Plan/module matrix, Stripe/VNPay integration, APSO e-prescribe,
+  Platform settings (auth + DNS + email provider).
+Final wave:
+  Launch-ready polish, security, observability, billing/reporting gate.
 ```
 
-#### Wave E - A11y / Performance / QA Polish + Reports / Audit / Monitoring / Billing
+Dependency note từ Figma:
 
 ```txt
-Effort  : ~30 dev-day, 5-6 tuần, 2 FE + 1 DevOps
-Status  : 🔜 Sau Wave B/C/D
-Frame Figma source:
-  126:2, 126:173, 126:300, 126:458, 126:612, 126:710,
-  128:2, 128:84, 128:178, 129:2, 129:197.
-Scope:
-  - Full a11y audit pass (5 SC WCAG 2.2 mới: 2.4.11, 2.4.12, 2.5.7, 2.5.8,
-    3.2.6, 3.3.7).
-  - Lighthouse CI gate enforce (LCP <2.5s, INP <200ms, CLS <0.1).
-  - VRT screenshot diff toàn 76 surface.
-  - Owner Admin Phase 7-8 frame implement: Plan/Module Catalog,
-    Plan Assignment, Audit Log, Monitoring & Support, Billing Tổng,
-    Platform Settings.
-  - Composable: useCommandPalette + cmdk fuzzy, useReportExport (CSV/Excel).
-  - Tenant suspended fallback page polish.
-Backend dep:
-  - Report Service aggregate.
-  - Audit Log Service 90-day retention pagination.
-  - Monitoring Service 12-service health.
-  - Billing Service Stripe / VNPay sandbox.
-  - Notification Service queue.
-QA gate:
-  - Full E2E happy path + edge case Playwright.
-  - axe-core CI fail-build threshold.
-  - Lighthouse CI fail-build threshold.
-  - VRT diff approval.
-  - Security review (PII patient handling, audit retention compliance HIPAA decision).
+Wave 1 (infra) → Wave 2 (public dynamic) → Wave 3 (booking + ops) → Wave 4 (reports + audit).
+Có thể partial parallel: Wave 1.4 + Wave 2.1 Public homepage song song nếu Brand + Template + Domain hoàn tất core.
 ```
 
-### 7.1.5 Top Risk Phase 4+ (V3v2)
+### 7.1.5 Top Risk Phase 4+ (Frame Figma `129:197`)
 
 ```txt
-1. CRITICAL  httpClient hardcode `X-Owner-Role: OwnerSuperAdmin`
-             — Wave A bắt buộc rebuild factory pattern.
-2. HIGH      Token migration drift V2 hex literal vs V3 CSS var
-             — Wave A ADD-ONLY strategy không break Phase 3.
-3. HIGH      Public Web tenant resolution race LCP
-             — Wave B edge resolver inject meta tag.
-4. HIGH      Booking slot concurrency
-             — Wave C ETag/version + SSE upgrade.
-5. HIGH      Builder + Calendar performance INP
-             — Wave D virtual scroll + lazy chunk.
-6. MEDIUM    Domain DNS verify polling memory leak
-             — Wave A useDomainVerifyPoll cleanup.
-7. MEDIUM    A11y regression V3v2
-             — axe-core CI từ Wave A.
+1. HIGH    Multi-tenant edge case
+           Test suspended/maintenance state UI render, fallback page khi tenant resolve fail,
+           SSL termination strategy per-tenant cert hay shared wildcard.
+           Owner decision needed.
+
+2. MEDIUM  Token rebrand teal → blue migration
+           V3 chốt clinical-blue/500 #1E5BD6; nếu V1 baseline có teal,
+           cần migration mapping document và backward compat 1 phase trong public site.
+
+3. HIGH    Drag-drop builder autosave + conflict
+           Default Figma gợi ý optimistic + 800ms debounce save,
+           conflict modal nếu 2 editor đồng thời, lock acquire 30s.
+           Owner decision needed.
+
+4. HIGH    Domain DNS retry race condition
+           Idempotent retry với fingerprint TXT record, auto-recheck 5min,
+           manual retry rate limit 1/min, state machine atomicity bằng Postgres advisory lock.
+           Owner decision needed.
+
+5. MEDIUM  Audit retention compliance
+           Default 90-day rolling window, archive cold storage >90d;
+           owner quyết định HIPAA 6 năm/GDPR scope.
+           Owner decision needed.
+
+6. HIGH    PII patient record handling
+           Field-level encryption AES-256 cho ssn/dob/diagnosis,
+           audit mỗi view, mask phone, export limit + watermark.
+           Owner decision needed.
+
+7. LOW     View-transition Vue Router compat
+           Fallback instant route change, test Safari 17+.
+
+8. MEDIUM  INP với scroll-driven + sticky + chart stack
+           Mitigation: passive scroll listener, requestIdleCallback chart update,
+           virtualize chart points, Lighthouse CI INP < 200ms.
+
+9. HIGH    Real-time slot lock concurrency
+           2-user same slot race: optimistic lock 5min hold + WebSocket invalidate,
+           backend SELECT FOR UPDATE SKIP LOCKED, immediate UX feedback.
+           Owner decision needed.
 ```
 
 ### 7.1.6 Open Questions Cần Owner Decision (Frame Figma 129:197)
 
-5 quyết định bắt buộc owner chốt trước khi Wave A/B/C/D/E start tương ứng:
+6 quyết định bắt buộc owner chốt trước khi wave tương ứng start:
 
 ```txt
-1. Audit log retention: 90 ngày Linear-style hay 6 năm HIPAA?
-   (Block Wave E - Audit Log Service.)
+1. Multi-tenant suspended/maintenance fallback + SSL termination:
+   per-tenant cert hay shared wildcard?
+   (Block Wave 2 Public dynamic + Wave 4 launch hardening.)
 
-2. PII patient handling rule trong Records APSO + Patient detail.
-   (Block Wave D - Records APSO + Patient detail; Wave E - security review.)
+2. Drag-drop builder autosave conflict policy:
+   optimistic + debounce + conflict modal, pessimistic lock, hay manual merge?
+   (Block Wave 1 Builder core.)
 
-3. Drag-drop builder autosave conflict resolution policy:
-   optimistic merge / pessimistic lock / manual.
-   (Block Wave D - Builder autosave.)
+3. Domain DNS retry tolerance + retry policy:
+   auto-recheck interval, manual retry rate limit, max attempts, advisory lock rule.
+   (Block Wave 1 Domain DNS pipeline.)
 
-4. Domain DNS race tolerance + retry max attempts.
-   (Block Wave A - useDomainVerifyPoll; Wave D - DNS verify async.)
+4. Audit log retention:
+   90 ngày rolling + cold storage hay 6 năm HIPAA/GDPR policy?
+   (Block Wave 4 Audit Log Service.)
 
-5. Multi-tenant edge case: tenant suspended public fallback content & branding policy.
-   (Block Wave B - tenant resolution + suspended page; Wave E - polish.)
+5. PII patient record handling rule:
+   field-level encryption scope, masking rule, export watermark/limit.
+   (Block Wave 3 Patient detail/APSO + Wave 4 security review.)
+
+6. Real-time booking slot lock concurrency:
+   lock hold time, WebSocket invalidate contract, database lock strategy.
+   (Block Wave 3 Booking real-time slot lock.)
 ```
 
 ---
@@ -1562,20 +1553,21 @@ Frontend lane:
 
 ```txt
 1. Phase 3 Owner Admin Tenant Slice Implementation Done (commit 7f6366d). Pre-Phase 4 Hardening (P1.6 + P1.7) committed.
-2. Phase 4 Wave A V3 Foundation: chờ owner duyệt plan trong temp/plan.frontend.md §16.
-3. Chờ 5 owner decision (audit retention, PII rule, autosave conflict policy, DNS retry tolerance, tenant suspended fallback) trước Wave B/C/D/E (xem section 7.1.6).
-4. Khi Wave A được duyệt, implement theo plan: token V3 ADD-ONLY + httpClient rebuild + Owner Admin restyle + 7 component shared mới + 4 composable foundation + 4 frame Owner Admin V3v2.
+2. Phase 4 V3 Wave 1 Critical infra: frontend Owner Admin foundation một phần đã Done/Verified; slice tiếp theo phải chốt trong `temp/plan.frontend.md` trước khi code.
+3. Chờ 6 owner decision (multi-tenant fallback/SSL, autosave conflict, DNS retry, audit retention, PII rule, slot lock concurrency) trước các phần Wave 1/2/3/4 tương ứng (xem section 7.1.6).
+4. Khi chọn slice Wave 1 tiếp theo, ưu tiên các phần còn thiếu theo Figma `129:2`: Brand/Slider, Template, Domain + DNS, Component/A11y baseline, hoặc Builder core.
 5. Không sửa backend, không sửa Figma, không tạo Figma file mới, không commit nếu owner chưa yêu cầu.
 ```
 
-5 owner decision cần để Phase 4 không bị block:
+6 owner decision cần để Phase 4+ không bị block:
 
 ```txt
-1. Audit log retention scope (90d / 6y) — block Wave E.
-2. PII patient handling rule — block Wave D + Wave E security review.
-3. Builder autosave conflict policy — block Wave D.
-4. DNS retry tolerance — block Wave A composable + Wave D.
-5. Tenant suspended fallback policy — block Wave B + Wave E.
+1. Multi-tenant suspended/maintenance fallback + SSL termination — block Wave 2/4.
+2. Builder autosave conflict policy — block Wave 1 Builder core.
+3. DNS retry tolerance + retry policy — block Wave 1 Domain DNS pipeline.
+4. Audit retention scope (90d / 6y) — block Wave 4.
+5. PII patient handling rule — block Wave 3 + Wave 4 security review.
+6. Real-time slot lock concurrency — block Wave 3 Booking.
 ```
 
 Hiện đã pass:

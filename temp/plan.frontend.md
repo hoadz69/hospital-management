@@ -62,7 +62,7 @@ Last completed slice trước đó: Owner Admin Tenant Lifecycle Confirm Modal m
 | Domain DNS Retry + SSL Pending UI | Done/Verified | `/clinics/:tenantId` có mock-first domain operations panel, DNS record table, retry verify local state, SSL pending pipeline, loading/empty/error/success states. |
 | Tenant Lifecycle Confirm Modal | Done/Verified | `/clinics/:tenantId` modal confirm activate/suspend/archive/restore, reason bắt buộc cho suspend/archive, local loading/success/error state. |
 | Audit Log Drawer | Done/Verified | `/clinics/:tenantId` có drawer audit mock-first, timeline lifecycle/domain/plan/mock events, filter type/actor/date và loading/empty/error states. |
-| Wave A tiếp theo | Chưa chốt | Cần owner/Lead chọn slice mới trước khi code. |
+| V3 Wave 1 tiếp theo | Chưa chốt | Cần owner/Lead chọn slice mới trước khi code; legacy Wave A/A5-A9 là nhãn slice FE cũ đã Done/Verified. |
 
 ## Known Touched / Resume Files
 
@@ -198,7 +198,7 @@ Route/API smoke chỉ chạy khi task đổi route, UI behavior hoặc API flow:
 - Domain DNS Retry + SSL Pending hiện là UI mock-first local state; backend DNS/SSL retry API cần contract riêng trước khi nối thật.
 - Tenant lifecycle modal hiện là mock-first local state; backend lifecycle/audit reason API cần contract riêng trước khi nối thật.
 - Audit Log Drawer hiện là mock-first local state; backend audit API và query filter contract cần duyệt riêng trước khi nối thật.
-- Wave A step tiếp theo sau Audit Log Drawer chưa chốt; không code frontend mới nếu chưa có prompt/action trigger cụ thể.
+- V3 Wave 1 step tiếp theo sau Audit Log Drawer chưa chốt; không code frontend mới nếu chưa có prompt/action trigger cụ thể.
 
 ## Archive Index
 

@@ -13,7 +13,7 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 - Phase 3 Owner Admin Tenant Slice: Done/Verified.
 - FE real API smoke qua server test: PASS co caveat owner-plan API hien van la contract-stub backend implementation.
 - Tenant slices da smoke qua Tenant API persistence that tren PostgreSQL.
-- Phase 4 Wave A / Owner Admin V3 foundation: FE A5-A9 Done/Verified; FE A7 state surfaces Done/Verified; FE A6 Owner Admin V3 visual polish Done/Verified ngay 2026-05-13.
+- Phase 4 V3 Wave 1 / Owner Admin V3 foundation: legacy FE A5-A9 Done/Verified; FE A7 state surfaces Done/Verified; FE A6 Owner Admin V3 visual polish Done/Verified ngay 2026-05-13.
 - Owner Admin Domain DNS Retry + SSL Pending UI mock-first: Done/Verified ngay 2026-05-13 tren `/clinics/:tenantId`.
 - Owner Admin Tenant Lifecycle Confirm Modal mock-first: Done/Verified ngay 2026-05-13 tren `/clinics/:tenantId`.
 - Owner Admin Audit Log Drawer mock-first: Done/Verified ngay 2026-05-13 tren `/clinics/:tenantId`.
@@ -42,7 +42,7 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 ## Next Step
 
 1. Voi frontend task nho: doc file nay + `temp/plan.frontend.md` + rule frontend lien quan, khong doc archive.
-2. Neu tiep tuc Wave A: chot slice moi trong `temp/plan.frontend.md` truoc khi code; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal va Audit Log Drawer hien da Done/Verified.
+2. Neu tiep tuc V3 Wave 1: chot slice moi trong `temp/plan.frontend.md` truoc khi code; legacy A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal va Audit Log Drawer hien da Done/Verified.
 3. Neu can doi chieu lich su A5-A9 hoac visual QA cu: doc section tuong ung trong `docs/archive/frontend-history-2026-05.md`.
 
 ## Archive Index
