@@ -1,0 +1,93 @@
+import type {
+  WebsitePublishResponse,
+  WebsiteSettings,
+  WebsiteSettingsUpdateRequest,
+  WebsiteSlider
+} from "@clinic-saas/shared-types";
+import { mockTenant } from "@clinic-saas/shared-types";
+
+export type WebsiteSettingsSnapshot = {
+  settings: WebsiteSettings;
+  sliders: WebsiteSlider[];
+};
+
+export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
+  return {
+    settings: {
+      tenantId: mockTenant.id,
+      themeKey: "clinic-growth",
+      logoUrl: null,
+      faviconUrl: null,
+      brandColors: {
+        primary: "#0e7c86",
+        accent: "#f59e0b"
+      },
+      contactInfo: {
+        phone: "1900 6688",
+        email: mockTenant.contactEmail,
+        address: "Tầng 6, tòa nhà MediCare, Quận 1",
+        mapUrl: null
+      },
+      socialLinks: {},
+      seoMeta: {
+        title: mockTenant.clinicName,
+        description: `Website chính thức của ${mockTenant.clinicName}.`,
+        keywords: [mockTenant.specialty, "clinic", "booking"]
+      },
+      customDomain: mockTenant.defaultDomainName,
+      updatedAt: new Date().toISOString()
+    },
+    sliders: [
+      {
+        id: "slide-primary",
+        tenantId: mockTenant.id,
+        title: "Chăm sóc sức khỏe chủ động",
+        subtitle: "Đặt lịch nhanh, nhắc hẹn tự động và theo dõi hồ sơ sau khám.",
+        imageUrl: "/assets/clinic-slide-primary.webp",
+        ctaText: "Đặt lịch khám",
+        ctaUrl: "/booking",
+        order: 1,
+        isEnabled: true
+      },
+      {
+        id: "slide-family",
+        tenantId: mockTenant.id,
+        title: "Gói khám tổng quát mùa hè",
+        subtitle: "Ưu đãi cho gia đình và doanh nghiệp trong tháng này.",
+        imageUrl: "/assets/clinic-slide-family.webp",
+        ctaText: "Xem gói khám",
+        ctaUrl: "/services",
+        order: 2,
+        isEnabled: true
+      },
+      {
+        id: "slide-online",
+        tenantId: mockTenant.id,
+        title: "Tư vấn trực tuyến",
+        subtitle: "Kết nối bác sĩ chuyên khoa trước khi đến phòng khám.",
+        imageUrl: "/assets/clinic-slide-online.webp",
+        ctaText: "Tư vấn ngay",
+        ctaUrl: "/contact",
+        order: 3,
+        isEnabled: false
+      }
+    ]
+  };
+}
+
+export function applyMockWebsiteSettingsUpdate(payload: WebsiteSettingsUpdateRequest): WebsiteSettings {
+  return {
+    ...createMockWebsiteSettingsSnapshot().settings,
+    ...payload,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+export function createMockWebsitePublishResponse(): WebsitePublishResponse {
+  return {
+    tenantId: mockTenant.id,
+    status: "queued-mock",
+    version: `mock-${Date.now()}`,
+    publishedAt: new Date().toISOString()
+  };
+}

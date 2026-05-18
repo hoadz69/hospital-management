@@ -1,22 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import type { WebsitePublishResponse, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
 import { mockTenant } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { computed, onMounted, ref } from "vue";
+import { clinicApiContext } from "../services/clinicApiContext";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
-type SaveState = "idle" | "saving" | "success" | "error";
+type PageState = "loading" | "ready" | "error";
+type SaveState = "idle" | "saving" | "publishing" | "success" | "error";
 
 type BrandField = {
   label: string;
   value: string;
   helper: string;
-};
-
-type HeroSlide = {
-  title: string;
-  subtitle: string;
-  badge: string;
-  tone: PillTone;
 };
 
 type WebsiteModule = {
@@ -32,46 +29,12 @@ type PublishStep = {
   tone: PillTone;
 };
 
+const pageState = ref<PageState>("loading");
 const saveState = ref<SaveState>("idle");
-
-const brandFields: BrandField[] = [
-  {
-    label: "Tên hiển thị",
-    value: mockTenant.clinicName,
-    helper: "Dùng ở header, footer và metadata trang chủ."
-  },
-  {
-    label: "Màu thương hiệu",
-    value: "#0e7c86",
-    helper: "Áp dụng cho CTA chính và điểm nhấn trên website."
-  },
-  {
-    label: "Đường dây tiếp nhận",
-    value: "1900 6688",
-    helper: "Hiển thị ở topbar và khối liên hệ nhanh."
-  }
-];
-
-const heroSlides: HeroSlide[] = [
-  {
-    title: "Chăm sóc sức khỏe chủ động",
-    subtitle: "Đặt lịch nhanh, nhắc hẹn tự động và theo dõi hồ sơ sau khám.",
-    badge: "Đang hiển thị",
-    tone: "success"
-  },
-  {
-    title: "Gói khám tổng quát mùa hè",
-    subtitle: "Ưu đãi cho gia đình và doanh nghiệp trong tháng này.",
-    badge: "Bản nháp",
-    tone: "neutral"
-  },
-  {
-    title: "Tư vấn trực tuyến",
-    subtitle: "Kết nối bác sĩ chuyên khoa trước khi đến phòng khám.",
-    badge: "Chờ duyệt",
-    tone: "warning"
-  }
-];
+const pageMessage = ref<string | undefined>();
+const settings = ref<WebsiteSettings | null>(null);
+const sliders = ref<WebsiteSlider[]>([]);
+const publishResult = ref<WebsitePublishResponse | null>(null);
 
 const modules = ref<WebsiteModule[]>([
   {
@@ -96,66 +59,196 @@ const modules = ref<WebsiteModule[]>([
   }
 ]);
 
-const publishSteps: PublishStep[] = [
+const sourceLabel = computed(() =>
+  clinicApiContext.mode === "mock" || settings.value?.tenantId === mockTenant.id ? "Mock fallback" : "API-backed"
+);
+
+const enabledModuleCount = computed(() => modules.value.filter((module) => module.enabled).length);
+
+const brandFields = computed<BrandField[]>(() => [
+  {
+    label: "Tên hiển thị",
+    value: settings.value?.seoMeta.title || mockTenant.clinicName,
+    helper: "Dùng ở header, footer và metadata trang chủ."
+  },
+  {
+    label: "Màu thương hiệu",
+    value: settings.value?.brandColors.primary ?? "#0e7c86",
+    helper: "Áp dụng cho CTA chính và điểm nhấn trên website."
+  },
+  {
+    label: "Đường dây tiếp nhận",
+    value: settings.value?.contactInfo.phone ?? "1900 6688",
+    helper: "Hiển thị ở topbar và khối liên hệ nhanh."
+  }
+]);
+
+const heroSlides = computed(() =>
+  sliders.value.map((slide, index) => ({
+    title: slide.title,
+    subtitle: slide.subtitle ?? "Nội dung slide đang được Website CMS trả về.",
+    badge: slide.isEnabled ? "Đang hiển thị" : "Bản nháp",
+    tone: slide.isEnabled ? ("success" as const) : index % 2 === 0 ? ("neutral" as const) : ("warning" as const)
+  }))
+);
+
+const publishSteps = computed<PublishStep[]>(() => [
   {
     label: "Domain",
-    detail: mockTenant.defaultDomainName,
+    detail: settings.value?.customDomain ?? mockTenant.defaultDomainName,
     status: "Verified",
     tone: "success"
   },
   {
-    label: "SSL",
-    detail: "Chứng chỉ còn hạn 87 ngày",
-    status: "Healthy",
-    tone: "success"
+    label: "CMS",
+    detail: settings.value?.updatedAt ? `Cập nhật ${formatTimestamp(settings.value.updatedAt)}` : "Đang chờ đồng bộ",
+    status: sourceLabel.value,
+    tone: sourceLabel.value === "API-backed" ? "success" : "info"
   },
   {
-    label: "Nội dung",
-    detail: "2 bản nháp cần duyệt trước khi publish",
-    status: "Review",
-    tone: "warning"
+    label: "Publish",
+    detail: publishResult.value
+      ? `${publishResult.value.version} · ${formatTimestamp(publishResult.value.publishedAt)}`
+      : "Chưa publish trong phiên hiện tại",
+    status: publishResult.value?.status ?? "Draft",
+    tone: publishResult.value ? "success" : "warning"
   }
-];
+]);
 
-const enabledModuleCount = computed(() => modules.value.filter((module) => module.enabled).length);
+async function loadWebsiteSettings() {
+  pageState.value = "loading";
+  pageMessage.value = undefined;
+
+  try {
+    const snapshot = await websiteSettingsClient.loadWebsiteSettings();
+    settings.value = snapshot.settings;
+    sliders.value = snapshot.sliders;
+    pageState.value = "ready";
+  } catch (error) {
+    pageState.value = "error";
+    pageMessage.value = error instanceof Error ? error.message : "Không tải được Website CMS settings.";
+  }
+}
 
 function toggleModule(target: WebsiteModule) {
   target.enabled = !target.enabled;
   saveState.value = "idle";
 }
 
-function saveDraft() {
+function buildSettingsPayload() {
+  return {
+    themeKey: settings.value?.themeKey ?? "clinic-growth",
+    logoUrl: settings.value?.logoUrl ?? null,
+    faviconUrl: settings.value?.faviconUrl ?? null,
+    brandColors: settings.value?.brandColors ?? {
+      primary: "#0e7c86",
+      accent: "#f59e0b"
+    },
+    contactInfo: settings.value?.contactInfo ?? {
+      phone: "1900 6688",
+      email: mockTenant.contactEmail,
+      address: null,
+      mapUrl: null
+    },
+    socialLinks: settings.value?.socialLinks ?? {},
+    seoMeta: settings.value?.seoMeta ?? {
+      title: mockTenant.clinicName,
+      description: `Website chính thức của ${mockTenant.clinicName}.`,
+      keywords: [mockTenant.specialty]
+    },
+    customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName
+  };
+}
+
+async function saveDraft() {
   saveState.value = "saving";
+  pageMessage.value = undefined;
 
-  window.setTimeout(() => {
+  try {
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings(buildSettingsPayload());
+    settings.value = snapshot.settings;
+    sliders.value = snapshot.sliders;
     saveState.value = "success";
-  }, 480);
+  } catch (error) {
+    saveState.value = "error";
+    pageMessage.value = error instanceof Error ? error.message : "Không lưu được Website CMS settings.";
+  }
 }
 
-function simulateError() {
-  saveState.value = "error";
+async function publishWebsite() {
+  saveState.value = "publishing";
+  pageMessage.value = undefined;
+
+  try {
+    publishResult.value = await websiteSettingsClient.publishWebsite();
+    saveState.value = "success";
+  } catch (error) {
+    saveState.value = "error";
+    pageMessage.value = error instanceof Error ? error.message : "Không publish được website.";
+  }
 }
+
+function formatTimestamp(value: string) {
+  const timestamp = new Date(value).getTime();
+  if (Number.isNaN(timestamp)) {
+    return "vừa cập nhật";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit"
+  }).format(timestamp);
+}
+
+onMounted(loadWebsiteSettings);
 </script>
 
 <template>
   <section class="website-page">
     <StatePanel
+      v-if="pageState === 'loading'"
+      title="Đang tải Website CMS"
+      description="Clinic Admin đang đọc settings và slider từ Website CMS client."
+      tone="loading"
+      busy
+    />
+    <StatePanel
+      v-else-if="pageState === 'error'"
+      title="Không tải được Website CMS"
+      :description="pageMessage ?? 'Kiểm tra tenant context hoặc API gateway rồi thử lại.'"
+      tone="danger"
+    >
+      <template #action>
+        <AppButton label="Tải lại" variant="secondary" @click="loadWebsiteSettings" />
+      </template>
+    </StatePanel>
+
+    <StatePanel
       v-if="saveState === 'saving'"
       title="Đang lưu bản nháp website"
-      description="Thay đổi đang được giữ trong state local của Clinic Admin."
+      description="Thay đổi đang được gửi tới Website CMS contract."
+      tone="loading"
+      busy
+    />
+    <StatePanel
+      v-else-if="saveState === 'publishing'"
+      title="Đang publish website"
+      description="Website CMS đang tạo phiên bản publish mới cho tenant hiện tại."
       tone="loading"
       busy
     />
     <StatePanel
       v-else-if="saveState === 'success'"
-      title="Đã lưu bản nháp"
-      description="Mock state xác nhận thay đổi website đã được ghi nhận trong UI."
+      title="Website CMS đã ghi nhận"
+      description="Settings hoặc publish action đã được xử lý qua client hiện tại."
       tone="success"
     />
     <StatePanel
       v-else-if="saveState === 'error'"
-      title="Không lưu được bản nháp"
-      description="Mock error state để kiểm tra bề mặt lỗi trước khi nối backend thật."
+      title="Không xử lý được website"
+      :description="pageMessage ?? 'Website CMS client trả lỗi trong lúc xử lý action.'"
       tone="danger"
     >
       <template #action>
@@ -166,12 +259,18 @@ function simulateError() {
     <section class="settings-hero" aria-labelledby="website-settings-title">
       <div>
         <p>Website tenant</p>
-        <h2 id="website-settings-title">{{ mockTenant.defaultDomainName }}</h2>
+        <h2 id="website-settings-title">{{ settings?.customDomain ?? mockTenant.defaultDomainName }}</h2>
         <span>{{ enabledModuleCount }}/{{ modules.length }} module trang chủ đang bật</span>
       </div>
       <div class="hero-actions">
+        <StatusPill :label="sourceLabel" :tone="sourceLabel === 'API-backed' ? 'success' : 'info'" />
         <AppButton label="Lưu bản nháp" :loading="saveState === 'saving'" @click="saveDraft" />
-        <AppButton label="Mock lỗi" variant="secondary" @click="simulateError" />
+        <AppButton
+          label="Xuất bản"
+          variant="secondary"
+          :loading="saveState === 'publishing'"
+          @click="publishWebsite"
+        />
       </div>
     </section>
 
@@ -182,7 +281,7 @@ function simulateError() {
             <p>Brand</p>
             <h2 id="brand-title">Nhận diện thương hiệu</h2>
           </div>
-          <StatusPill label="Local draft" tone="neutral" />
+          <StatusPill :label="settings?.themeKey ?? 'clinic-growth'" tone="neutral" />
         </div>
 
         <div class="brand-list">
@@ -200,7 +299,7 @@ function simulateError() {
             <p>Publish</p>
             <h2 id="publish-title">Domain và xuất bản</h2>
           </div>
-          <StatusPill label="Mock status" tone="info" />
+          <StatusPill label="Tenant scoped" tone="info" />
         </div>
 
         <div class="publish-list">
@@ -221,7 +320,7 @@ function simulateError() {
           <p>Homepage</p>
           <h2 id="slides-title">Hero slider</h2>
         </div>
-        <StatusPill label="3 slides" tone="success" />
+        <StatusPill :label="`${heroSlides.length} slides`" tone="success" />
       </div>
 
       <div class="slide-grid">
@@ -329,6 +428,7 @@ function simulateError() {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 10px;
 }
 

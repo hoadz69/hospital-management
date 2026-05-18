@@ -1,0 +1,70 @@
+export type WebsiteContactInfo = {
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  mapUrl: string | null;
+};
+
+export type WebsiteSeoMeta = {
+  title: string;
+  description: string;
+  keywords: string[];
+};
+
+export type WebsiteSettings = {
+  tenantId: string;
+  themeKey: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+  brandColors: Record<string, string>;
+  contactInfo: WebsiteContactInfo;
+  socialLinks: Record<string, string>;
+  seoMeta: WebsiteSeoMeta;
+  customDomain: string | null;
+  updatedAt: string;
+};
+
+export type WebsiteSettingsUpdateRequest = {
+  themeKey: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+  brandColors: Record<string, string>;
+  contactInfo: WebsiteContactInfo;
+  socialLinks: Record<string, string>;
+  seoMeta: WebsiteSeoMeta;
+  customDomain: string | null;
+};
+
+export type WebsiteSlider = {
+  id: string;
+  tenantId: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string;
+  ctaText: string | null;
+  ctaUrl: string | null;
+  order: number;
+  isEnabled: boolean;
+};
+
+export type WebsiteSliderList = {
+  items: WebsiteSlider[];
+};
+
+export type WebsitePublishResponse = {
+  tenantId: string;
+  status: string;
+  version: string;
+  publishedAt: string;
+};
+
+export type WebsitePublishHistoryItem = {
+  version: string;
+  status: string;
+  publishedAt: string;
+  publishedBy: string | null;
+};
+
+export type WebsitePublishHistory = {
+  items: WebsitePublishHistoryItem[];
+};
