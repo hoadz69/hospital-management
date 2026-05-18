@@ -1,0 +1,31 @@
+using ClinicSaaS.Contracts.WebsiteCms;
+
+namespace ApiGateway.Application.WebsiteCms;
+
+/// <summary>
+/// Port HTTP client de API Gateway forward Website CMS tenant-scoped requests sang WebsiteCmsService.
+/// </summary>
+public interface IWebsiteCmsServiceClient
+{
+    Task<HttpResponseMessage> GetWebsiteSettingsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> UpsertWebsiteSettingsAsync(Guid tenantId, UpsertWebsiteSettingsRequest request, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> CreateSliderAsync(Guid tenantId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> UpdateSliderAsync(Guid tenantId, Guid slideId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> DeleteSliderAsync(Guid tenantId, Guid slideId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> ListPagesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> GetPageAsync(Guid tenantId, string pageKey, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> UpsertPageAsync(Guid tenantId, string pageKey, UpsertWebsitePageRequest request, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+}

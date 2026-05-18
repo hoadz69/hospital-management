@@ -1,6 +1,8 @@
 using ClinicSaaS.BuildingBlocks.Options;
 using ApiGateway.Application.Tenants;
+using ApiGateway.Application.WebsiteCms;
 using ApiGateway.Infrastructure.Tenants;
+using ApiGateway.Infrastructure.WebsiteCms;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -24,29 +26,48 @@ public static class DependencyInjection
     {
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
         services.Configure<TenantServiceClientOptions>(configuration.GetSection(TenantServiceClientOptions.SectionName));
+        services.Configure<WebsiteCmsServiceClientOptions>(configuration.GetSection(WebsiteCmsServiceClientOptions.SectionName));
         services.AddHttpClient<ITenantServiceClient, TenantServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TenantServiceClientOptions>>().Value;
-            var baseUrl = ResolveTenantServiceBaseUrl(options);
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Tenant Service",
+                "Services:TenantService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+        services.AddHttpClient<IWebsiteCmsServiceClient, WebsiteCmsServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<WebsiteCmsServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Website CMS Service",
+                "Services:WebsiteCmsService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 
         return services;
     }
 
-    private static string ResolveTenantServiceBaseUrl(TenantServiceClientOptions options)
+    private static string ResolveServiceBaseUrl(
+        string? configuredBaseUrl,
+        string? environmentVariable,
+        string serviceName,
+        string configPath)
     {
-        var fromEnvironment = string.IsNullOrWhiteSpace(options.BaseUrlEnvironmentVariable)
+        var fromEnvironment = string.IsNullOrWhiteSpace(environmentVariable)
             ? null
-            : Environment.GetEnvironmentVariable(options.BaseUrlEnvironmentVariable);
+            : Environment.GetEnvironmentVariable(environmentVariable);
         var baseUrl = string.IsNullOrWhiteSpace(fromEnvironment)
-            ? options.BaseUrl
+            ? configuredBaseUrl
             : fromEnvironment;
 
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
             throw new InvalidOperationException(
-                $"Tenant Service base URL is missing. Set '{options.BaseUrlEnvironmentVariable}' or Services:TenantService:BaseUrl.");
+                $"{serviceName} base URL is missing. Set '{environmentVariable}' or {configPath}.");
         }
 
         return baseUrl;

@@ -19,7 +19,7 @@ public static class DependencyInjection
     {
         services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         services.AddScoped<IUserContextAccessor, UserContextAccessor>();
-        services.AddScoped<WebsiteCmsContractStubHandler>();
+        services.AddScoped<WebsiteCmsHandler>();
 
         return services;
     }

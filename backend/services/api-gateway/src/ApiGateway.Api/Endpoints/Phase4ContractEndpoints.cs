@@ -1,4 +1,5 @@
 using ApiGateway.Application.Tenants;
+using ApiGateway.Application.WebsiteCms;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
@@ -17,7 +18,6 @@ namespace ApiGateway.Api.Endpoints;
 public static class Phase4ContractEndpoints
 {
     private static readonly Guid GatewayDomainId = Guid.Parse("44444444-4444-4444-8444-444444444444");
-    private static readonly Guid GatewaySliderId = Guid.Parse("55555555-5555-4555-8555-555555555555");
 
     /// <summary>
     /// Map Domain, Template và Website CMS contract routes tại gateway.
@@ -193,83 +193,211 @@ public static class Phase4ContractEndpoints
             .WithTags("Phase 4 Website CMS Contract")
             .RequireTenantContext()
             .RequireRole(RoleNames.ClinicAdmin)
-            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync);
+            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
-        group.MapGet("/settings", (Guid tenantId) => HttpResults.Ok(BuildSettings(tenantId)))
+        group.MapGet("/settings", async (
+            Guid tenantId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.GetWebsiteSettingsAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4GetWebsiteSettings")
-            .WithSummary("Returns Website CMS settings contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS settings requests to WebsiteCmsService.");
 
-        group.MapPut("/settings", (Guid tenantId, UpsertWebsiteSettingsRequest request) => HttpResults.Ok(new WebsiteSettingsResponse(
-            tenantId,
-            request.ThemeKey,
-            request.LogoUrl,
-            request.FaviconUrl,
-            request.BrandColors,
-            request.ContactInfo,
-            request.SocialLinks,
-            request.SeoMeta,
-            request.CustomDomain,
-            DateTimeOffset.UtcNow)))
+        group.MapPut("/settings", async (
+            Guid tenantId,
+            UpsertWebsiteSettingsRequest request,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.UpsertWebsiteSettingsAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4UpsertWebsiteSettings")
-            .WithSummary("Returns Website CMS settings update contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS settings updates to WebsiteCmsService.");
 
-        group.MapGet("/sliders", (Guid tenantId) => HttpResults.Ok(new SliderListResponse([BuildSlider(tenantId, GatewaySliderId)])))
+        group.MapGet("/sliders", async (
+            Guid tenantId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.ListSlidersAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4ListSliders")
-            .WithSummary("Returns Website CMS sliders contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS slider list requests to WebsiteCmsService.");
 
-        group.MapPost("/sliders", (Guid tenantId, UpsertSliderRequest request) =>
-            HttpResults.Created($"/api/tenants/{tenantId}/website/sliders/{GatewaySliderId}", BuildSlider(tenantId, GatewaySliderId, request)))
+        group.MapPost("/sliders", async (
+            Guid tenantId,
+            UpsertSliderRequest request,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.CreateSliderAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4CreateSlider")
-            .WithSummary("Returns Website CMS slider create contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS slider create requests to WebsiteCmsService.");
 
-        group.MapPut("/sliders/{slideId:guid}", (Guid tenantId, Guid slideId, UpsertSliderRequest request) => HttpResults.Ok(BuildSlider(tenantId, slideId, request)))
+        group.MapPut("/sliders/{slideId:guid}", async (
+            Guid tenantId,
+            Guid slideId,
+            UpsertSliderRequest request,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.UpdateSliderAsync(
+                    tenantId,
+                    slideId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4UpdateSlider")
-            .WithSummary("Returns Website CMS slider update contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS slider updates to WebsiteCmsService.");
 
-        group.MapDelete("/sliders/{slideId:guid}", (Guid tenantId, Guid slideId) => HttpResults.Ok(BuildSlider(tenantId, slideId) with { IsEnabled = false }))
+        group.MapDelete("/sliders/{slideId:guid}", async (
+            Guid tenantId,
+            Guid slideId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.DeleteSliderAsync(
+                    tenantId,
+                    slideId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4DeleteSlider")
-            .WithSummary("Returns Website CMS slider delete contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS slider delete requests to WebsiteCmsService.");
 
-        group.MapGet("/pages", (Guid tenantId) => HttpResults.Ok(new WebsitePageListResponse([BuildPage(tenantId, "home"), BuildPage(tenantId, "about")])))
+        group.MapGet("/pages", async (
+            Guid tenantId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.ListPagesAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4ListPages")
-            .WithSummary("Returns Website CMS pages contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS page list requests to WebsiteCmsService.");
 
-        group.MapGet("/pages/{pageKey}", (Guid tenantId, string pageKey) => HttpResults.Ok(BuildPage(tenantId, pageKey)))
+        group.MapGet("/pages/{pageKey}", async (
+            Guid tenantId,
+            string pageKey,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.GetPageAsync(
+                    tenantId,
+                    pageKey,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4GetPage")
-            .WithSummary("Returns Website CMS page contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS page detail requests to WebsiteCmsService.");
 
-        group.MapPut("/pages/{pageKey}", (Guid tenantId, string pageKey, UpsertWebsitePageRequest request) => HttpResults.Ok(new WebsitePageResponse(
-            tenantId,
-            pageKey,
-            request.Sections,
-            request.PublishStatus,
-            DateTimeOffset.UtcNow)))
+        group.MapPut("/pages/{pageKey}", async (
+            Guid tenantId,
+            string pageKey,
+            UpsertWebsitePageRequest request,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.UpsertPageAsync(
+                    tenantId,
+                    pageKey,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4UpsertPage")
-            .WithSummary("Returns Website CMS page update contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS page updates to WebsiteCmsService.");
 
-        group.MapPost("/publish", (Guid tenantId) => HttpResults.Ok(new WebsitePublishResponse(
-            tenantId,
-            "queued",
-            $"draft-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}",
-            DateTimeOffset.UtcNow)))
+        group.MapPost("/publish", async (
+            Guid tenantId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.PublishWebsiteAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4PublishWebsiteCms")
-            .WithSummary("Returns Website CMS publish contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS publish requests to WebsiteCmsService.");
 
-        group.MapGet("/publish-history", () => HttpResults.Ok(new WebsitePublishHistoryResponse(
-            [new WebsitePublishHistoryItem("draft-202605100001", "published", DateTimeOffset.UtcNow.AddDays(-1), "owner-admin")])))
+        group.MapGet("/publish-history", async (
+            Guid tenantId,
+            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.GetPublishHistoryAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4GetPublishHistory")
-            .WithSummary("Returns Website CMS publish history contract stub through API Gateway.");
+            .WithSummary("Forwards Website CMS publish history requests to WebsiteCmsService.");
     }
 
     private static DomainResponse BuildDomain(Guid tenantId, Guid domainId, string? domainName = null, bool isPrimary = true)
@@ -334,6 +462,33 @@ public static class Phase4ContractEndpoints
     {
         return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
             || string.Equals(role, "OwnerSuperAdmin", StringComparison.Ordinal);
+    }
+
+    private static ValueTask<object?> RequireClinicAdminWhenRoleIsPresentAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
+        var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
+
+        if ((headerHasRole && !headerIsClinicAdmin)
+            || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.ClinicAdmin)))
+        {
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Clinic Admin role is required for tenant Website CMS endpoints.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Clinic role required"));
+        }
+
+        return next(context);
+    }
+
+    private static bool IsClinicAdminRole(string? role)
+    {
+        return string.Equals(role, RoleNames.ClinicAdmin, StringComparison.Ordinal)
+            || string.Equals(role, "ClinicAdmin", StringComparison.Ordinal);
     }
 
     private static string? GetCorrelationId(HttpContext httpContext)

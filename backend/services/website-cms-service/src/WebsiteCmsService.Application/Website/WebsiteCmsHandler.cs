@@ -1,0 +1,265 @@
+using ClinicSaaS.BuildingBlocks.Results;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.WebsiteCms;
+
+namespace WebsiteCmsService.Application.Website;
+
+/// <summary>
+/// Handler Application cho Website CMS, bao ve tenant scope va uy quyen persistence qua repository.
+/// </summary>
+public sealed class WebsiteCmsHandler(
+    ITenantContextAccessor tenantContextAccessor,
+    IWebsiteCmsRepository repository)
+{
+    private static readonly string[] AllowedPageKeys = ["home", "about", "services", "doctors", "pricing", "contact", "faq", "blog"];
+
+    public async Task<Result<WebsiteSettingsResponse>> GetSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(scopeError);
+        }
+
+        var settings = await repository.GetSettingsAsync(tenantId, cancellationToken)
+            ?? BuildDefaultSettings(tenantId);
+
+        return Result<WebsiteSettingsResponse>.Success(settings);
+    }
+
+    public async Task<Result<WebsiteSettingsResponse>> UpsertSettingsAsync(
+        Guid tenantId,
+        UpsertWebsiteSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(scopeError);
+        }
+
+        if (request is null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ThemeKey))
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("themeKey", "Theme key is required."));
+        }
+
+        if (request.BrandColors is null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("brandColors", "Brand colors are required."));
+        }
+
+        if (request.ContactInfo is null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("contactInfo", "Contact info is required."));
+        }
+
+        if (request.SeoMeta is null)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("seoMeta", "SEO metadata is required."));
+        }
+
+        var response = await repository.UpsertSettingsAsync(tenantId, request, cancellationToken);
+        return Result<WebsiteSettingsResponse>.Success(response);
+    }
+
+    public async Task<Result<SliderListResponse>> ListSlidersAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<SliderListResponse>.Failure(scopeError);
+        }
+
+        var sliders = await repository.ListSlidersAsync(tenantId, cancellationToken);
+        return Result<SliderListResponse>.Success(new SliderListResponse(sliders));
+    }
+
+    public async Task<Result<SliderResponse>> UpsertSliderAsync(
+        Guid tenantId,
+        Guid? slideId,
+        UpsertSliderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<SliderResponse>.Failure(scopeError);
+        }
+
+        if (request is null)
+        {
+            return Result<SliderResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Title))
+        {
+            return Result<SliderResponse>.Failure(WebsiteCmsContractErrors.Validation("title", "Slider title is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ImageUrl))
+        {
+            return Result<SliderResponse>.Failure(WebsiteCmsContractErrors.Validation("imageUrl", "Slider imageUrl is required."));
+        }
+
+        if (request.Order < 0)
+        {
+            return Result<SliderResponse>.Failure(WebsiteCmsContractErrors.Validation("order", "Slider order must be zero or greater."));
+        }
+
+        var response = await repository.UpsertSliderAsync(tenantId, slideId, request, cancellationToken);
+        return Result<SliderResponse>.Success(response);
+    }
+
+    public async Task<Result<SliderResponse>> DeleteSliderAsync(Guid tenantId, Guid slideId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<SliderResponse>.Failure(scopeError);
+        }
+
+        var response = await repository.DisableSliderAsync(tenantId, slideId, cancellationToken);
+        return response is null
+            ? Result<SliderResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website slider"))
+            : Result<SliderResponse>.Success(response);
+    }
+
+    public async Task<Result<WebsitePageListResponse>> ListPagesAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePageListResponse>.Failure(scopeError);
+        }
+
+        var pages = await repository.ListPagesAsync(tenantId, cancellationToken);
+        return Result<WebsitePageListResponse>.Success(new WebsitePageListResponse(pages));
+    }
+
+    public async Task<Result<WebsitePageResponse>> GetPageAsync(Guid tenantId, string pageKey, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePageResponse>.Failure(scopeError);
+        }
+
+        if (!IsAllowedPage(pageKey))
+        {
+            return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website page"));
+        }
+
+        var normalizedPageKey = NormalizePageKey(pageKey);
+        var page = await repository.GetPageAsync(tenantId, normalizedPageKey, cancellationToken)
+            ?? BuildDefaultPage(tenantId, normalizedPageKey);
+
+        return Result<WebsitePageResponse>.Success(page);
+    }
+
+    public async Task<Result<WebsitePageResponse>> UpsertPageAsync(
+        Guid tenantId,
+        string pageKey,
+        UpsertWebsitePageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePageResponse>.Failure(scopeError);
+        }
+
+        if (!IsAllowedPage(pageKey))
+        {
+            return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website page"));
+        }
+
+        if (request is null)
+        {
+            return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (request.Sections is null || request.Sections.Count == 0)
+        {
+            return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.Validation("sections", "At least one section is required."));
+        }
+
+        var response = await repository.UpsertPageAsync(tenantId, NormalizePageKey(pageKey), request, cancellationToken);
+        return Result<WebsitePageResponse>.Success(response);
+    }
+
+    public async Task<Result<WebsitePublishResponse>> PublishAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishResponse>.Failure(scopeError);
+        }
+
+        var response = await repository.PublishAsync(tenantId, cancellationToken);
+        return Result<WebsitePublishResponse>.Success(response);
+    }
+
+    public async Task<Result<WebsitePublishHistoryResponse>> GetPublishHistoryAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishHistoryResponse>.Failure(scopeError);
+        }
+
+        var history = await repository.GetPublishHistoryAsync(tenantId, cancellationToken);
+        return Result<WebsitePublishHistoryResponse>.Success(new WebsitePublishHistoryResponse(history));
+    }
+
+    private Error? ValidateTenantScope(Guid tenantId)
+    {
+        return string.Equals(
+            tenantContextAccessor.Current.TenantId,
+            tenantId.ToString(),
+            StringComparison.OrdinalIgnoreCase)
+            ? null
+            : WebsiteCmsContractErrors.TenantMismatch;
+    }
+
+    private static WebsiteSettingsResponse BuildDefaultSettings(Guid tenantId)
+    {
+        return new WebsiteSettingsResponse(
+            tenantId,
+            "dental",
+            "/assets/demo/logo.svg",
+            "/assets/demo/favicon.ico",
+            new Dictionary<string, string>
+            {
+                ["primary"] = "#0E7C86",
+                ["secondary"] = "#2563EB",
+                ["surface"] = "#F8FAFC"
+            },
+            new WebsiteContactInfo("1900-0000", "hello@demo.clinicos.local", "123 Clinic Street", null),
+            new Dictionary<string, string> { ["facebook"] = "https://social.example/clinic" },
+            new WebsiteSeoMeta("Demo Clinic", "Website CMS default settings for Clinic SaaS.", ["clinic", "healthcare"]),
+            "demo.clinicos.local",
+            DateTimeOffset.UtcNow);
+    }
+
+    private static WebsitePageResponse BuildDefaultPage(Guid tenantId, string pageKey)
+    {
+        return new WebsitePageResponse(
+            tenantId,
+            pageKey,
+            [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Demo Clinic" })],
+            "draft",
+            DateTimeOffset.UtcNow);
+    }
+
+    private static bool IsAllowedPage(string pageKey)
+    {
+        return AllowedPageKeys.Contains(pageKey.Trim(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizePageKey(string pageKey) => pageKey.Trim().ToLowerInvariant();
+}

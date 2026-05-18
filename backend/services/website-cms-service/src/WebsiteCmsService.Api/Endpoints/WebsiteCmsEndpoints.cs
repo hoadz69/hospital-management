@@ -9,7 +9,7 @@ using HttpResults = Microsoft.AspNetCore.Http.Results;
 namespace WebsiteCmsService.Api.Endpoints;
 
 /// <summary>
-/// Minimal API endpoints cho Website CMS contract/stub Wave A.
+/// Minimal API endpoints cho Website CMS persistence Wave B.
 /// </summary>
 public static class WebsiteCmsEndpoints
 {
@@ -25,80 +25,91 @@ public static class WebsiteCmsEndpoints
             .RequireTenantContext()
             .RequireRole(RoleNames.ClinicAdmin);
 
-        group.MapGet("/settings", (Guid tenantId, WebsiteCmsContractStubHandler handler) => ToResult(handler.GetSettings(tenantId)))
+        group.MapGet("/settings", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
+            ToResult(await handler.GetSettingsAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceGetSettings")
-            .WithSummary("Gets website settings from contract stub.");
+            .WithSummary("Gets website settings from Website CMS persistence.");
 
-        group.MapPut("/settings", (
+        group.MapPut("/settings", async (
             Guid tenantId,
             UpsertWebsiteSettingsRequest request,
-            WebsiteCmsContractStubHandler handler) => ToResult(handler.UpsertSettings(tenantId, request)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.UpsertSettingsAsync(tenantId, request, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceUpsertSettings")
-            .WithSummary("Updates website settings in contract stub mode.");
+            .WithSummary("Updates website settings in Website CMS persistence.");
 
-        group.MapGet("/sliders", (Guid tenantId, WebsiteCmsContractStubHandler handler) => ToResult(handler.ListSliders(tenantId)))
+        group.MapGet("/sliders", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
+            ToResult(await handler.ListSlidersAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceListSliders")
-            .WithSummary("Lists homepage sliders from contract stub.");
+            .WithSummary("Lists homepage sliders from Website CMS persistence.");
 
-        group.MapPost("/sliders", (
+        group.MapPost("/sliders", async (
             Guid tenantId,
             UpsertSliderRequest request,
-            WebsiteCmsContractStubHandler handler) => ToCreatedSliderResult(handler.UpsertSlider(tenantId, null, request)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToCreatedSliderResult(await handler.UpsertSliderAsync(tenantId, null, request, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceCreateSlider")
-            .WithSummary("Creates a homepage slider in contract stub mode.");
+            .WithSummary("Creates a homepage slider in Website CMS persistence.");
 
-        group.MapPut("/sliders/{slideId:guid}", (
+        group.MapPut("/sliders/{slideId:guid}", async (
             Guid tenantId,
             Guid slideId,
             UpsertSliderRequest request,
-            WebsiteCmsContractStubHandler handler) => ToResult(handler.UpsertSlider(tenantId, slideId, request)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.UpsertSliderAsync(tenantId, slideId, request, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceUpdateSlider")
-            .WithSummary("Updates a homepage slider in contract stub mode.");
+            .WithSummary("Updates a homepage slider in Website CMS persistence.");
 
-        group.MapDelete("/sliders/{slideId:guid}", (
+        group.MapDelete("/sliders/{slideId:guid}", async (
             Guid tenantId,
             Guid slideId,
-            WebsiteCmsContractStubHandler handler) => ToResult(handler.DeleteSlider(tenantId, slideId)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.DeleteSliderAsync(tenantId, slideId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceDeleteSlider")
-            .WithSummary("Disables a homepage slider in contract stub mode.");
+            .WithSummary("Disables a homepage slider in Website CMS persistence.");
 
-        group.MapGet("/pages", (Guid tenantId, WebsiteCmsContractStubHandler handler) => ToResult(handler.ListPages(tenantId)))
+        group.MapGet("/pages", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
+            ToResult(await handler.ListPagesAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceListPages")
-            .WithSummary("Lists website pages from contract stub.");
+            .WithSummary("Lists website pages from Website CMS persistence.");
 
-        group.MapGet("/pages/{pageKey}", (
+        group.MapGet("/pages/{pageKey}", async (
             Guid tenantId,
             string pageKey,
-            WebsiteCmsContractStubHandler handler) => ToResult(handler.GetPage(tenantId, pageKey)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.GetPageAsync(tenantId, pageKey, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceGetPage")
-            .WithSummary("Gets one website page from contract stub.");
+            .WithSummary("Gets one website page from Website CMS persistence.");
 
-        group.MapPut("/pages/{pageKey}", (
+        group.MapPut("/pages/{pageKey}", async (
             Guid tenantId,
             string pageKey,
             UpsertWebsitePageRequest request,
-            WebsiteCmsContractStubHandler handler) => ToResult(handler.UpsertPage(tenantId, pageKey, request)))
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.UpsertPageAsync(tenantId, pageKey, request, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceUpsertPage")
-            .WithSummary("Updates one website page in contract stub mode.");
+            .WithSummary("Updates one website page in Website CMS persistence.");
 
-        group.MapPost("/publish", (Guid tenantId, WebsiteCmsContractStubHandler handler) => ToResult(handler.Publish(tenantId)))
+        group.MapPost("/publish", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
+            ToResult(await handler.PublishAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServicePublishWebsite")
-            .WithSummary("Queues website publish in contract stub mode.");
+            .WithSummary("Publishes the tenant website and records publish history.");
 
-        group.MapGet("/publish-history", (Guid tenantId, WebsiteCmsContractStubHandler handler) => ToResult(handler.GetPublishHistory(tenantId)))
+        group.MapGet("/publish-history", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
+            ToResult(await handler.GetPublishHistoryAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceGetPublishHistory")
-            .WithSummary("Gets website publish history from contract stub.");
+            .WithSummary("Gets website publish history from Website CMS persistence.");
 
         return endpoints;
     }
