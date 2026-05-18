@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { mockTenant } from "@clinic-saas/shared-types";
@@ -11,11 +11,13 @@ const topbarTitle = computed(() => route.meta.title ?? "Clinic Admin");
 const topbarSubtitle = computed(() => route.meta.subtitle ?? "Quản trị vận hành trong tenant hiện tại.");
 
 const navItems = [
-  { label: "Tổng quan", to: "/dashboard", enabled: true },
-  { label: "Lịch hẹn", to: "/appointments", enabled: false },
-  { label: "Bệnh nhân", to: "/patients", enabled: false },
+  { label: "T\u1ed5ng quan", to: "/dashboard", enabled: true },
+  { label: "D\u1ecbch v\u1ee5", to: "/services", enabled: true },
+  { label: "Nh\u00e2n s\u1ef1", to: "/staff", enabled: true },
+  { label: "L\u1ecbch h\u1eb9n", to: "/appointments", enabled: true },
+  { label: "B\u1ec7nh nh\u00e2n", to: "/patients", enabled: true },
   { label: "Website", to: "/website", enabled: true },
-  { label: "Báo cáo", to: "/reports", enabled: false }
+  { label: "B\u00e1o c\u00e1o", to: "/reports", enabled: true }
 ];
 
 function toggleSidebar() {
