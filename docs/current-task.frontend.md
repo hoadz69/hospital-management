@@ -1,3 +1,132 @@
+﻿
+## FE-PW-01 Public Website Router + Booking Flow mock-first - 2026-05-18
+
+Trang thai: **Done/Verified**.
+
+Ket qua ngan:
+- Them Vue Router cho public-web: `/` (HomePage), `/services` (ServicesPage), `/booking` (BookingPage).
+- HomePage tach tu App.vue thanh page component, nav dung RouterLink.
+- ServicesPage: danh muc 6 dich vu voi gia/thoi luong, link dat lich tung dich vu.
+- BookingPage: booking flow 3 buoc (chon dich vu/bac si -> chon ngay/gio -> thong tin benh nhan), xac nhan thanh cong, reset.
+- App.vue chi con RouterView, main.ts dung router.
+- UI responsive, dung shared components.
+- Khong goi backend/API moi.
+
+Verify:
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+
+Files touched:
+- frontend/apps/public-web/src/router/index.ts (new)
+- frontend/apps/public-web/src/pages/HomePage.vue (new, tach tu App.vue)
+- frontend/apps/public-web/src/pages/ServicesPage.vue (new)
+- frontend/apps/public-web/src/pages/BookingPage.vue (new)
+- frontend/apps/public-web/src/App.vue (simplified to RouterView)
+- frontend/apps/public-web/src/main.ts (added router)
+
+Next: Frontend Clinic Admin + Public Web da hoan chinh mock-first. Tiep theo co the la backend Catalog/Booking Service persistence hoac FE wire real API khi backend san sang.
+
+## FE-CA-04 Clinic Admin Reports mock-first - 2026-05-18
+
+Trang thai: **Done/Verified**.
+
+Ket qua ngan:
+- Them route `/reports` (ReportsPage) trong clinic-admin router.
+- Sidebar bat nav item Bao cao (tat ca nav items da enabled).
+- ReportsPage: dashboard bao cao voi KPI metrics (tuan/thang), bang doanh thu theo dich vu voi progress bar, hieu suat nhan su cards, mock data.
+- UI responsive, dung shared components (MetricCard, StatusPill, StatePanel).
+- Khong goi backend/API moi.
+
+Verify:
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+
+Files touched:
+- frontend/apps/clinic-admin/src/pages/ReportsPage.vue (new)
+- frontend/apps/clinic-admin/src/router/index.ts
+- frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue
+
+Next: Clinic Admin shell hoan chinh tat ca modules mock-first. Tiep theo co the la Public Website booking flow hoac backend Catalog Service persistence.
+
+## FE-CA-03 Clinic Admin Patients mock-first - 2026-05-18
+
+Trang thai: **Done/Verified**.
+
+Ket qua ngan:
+- Them shared types `patient.ts` trong `@clinic-saas/shared-types`: `Patient`, `PatientStatus`, `PatientGender`, `MedicalNote`, request/response types.
+- Them route `/patients` (PatientsPage) trong clinic-admin router.
+- Sidebar bat nav item Benh nhan.
+- PatientsPage: grid card benh nhan voi search, filter status, thong tin lien lac, lich su kham, ghi chu y khoa, mock 5 patients.
+- UI responsive, dung shared components.
+- Khong goi backend/API moi.
+
+Verify:
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+
+Files touched:
+- frontend/packages/shared-types/src/patient.ts (new)
+- frontend/packages/shared-types/src/index.ts
+- frontend/apps/clinic-admin/src/pages/PatientsPage.vue (new)
+- frontend/apps/clinic-admin/src/router/index.ts
+- frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue
+
+Next: FE-CA-04 Reports mock-first hoac owner chon slice khac.
+
+## FE-CA-02 Clinic Admin Appointments mock-first - 2026-05-18
+
+Trang thai: **Done/Verified**.
+
+Ket qua ngan:
+- Them shared types `booking.ts` trong `@clinic-saas/shared-types`: `Appointment`, `AppointmentStatus`, `BookingSource`, `TimeSlot`, request/response types.
+- Them route `/appointments` (AppointmentsPage) trong clinic-admin router.
+- Sidebar bat nav item Lich hen.
+- AppointmentsPage: danh sach lich hen theo ngay voi summary bar, filter status, action chuyen trang thai (bat dau kham, hoan tat, huy), mock 6 appointments.
+- UI responsive, dung shared components (AppButton, StatusPill, StatePanel, EmptyState).
+- Khong goi backend/API moi, khong sua database/infrastructure/Figma.
+
+Verify:
+- `git diff --check`: PASS (LF/CRLF warnings only).
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+
+Files touched:
+- frontend/packages/shared-types/src/booking.ts (new)
+- frontend/packages/shared-types/src/index.ts
+- frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue (new)
+- frontend/apps/clinic-admin/src/router/index.ts
+- frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue
+
+Next: FE-CA-03 Patients mock-first hoac owner chon slice khac.
+
+## FE-CA-01 Clinic Admin Services & Staff Catalog mock-first - 2026-05-18
+
+Trang thai: **Done/Verified**.
+
+Ket qua ngan:
+- Them shared types catalog.ts trong @clinic-saas/shared-types: ClinicService, StaffMember, ServiceCategory, StaffRole, WorkSchedule, response/request types.
+- Them route /services (ServicesPage) va /staff (StaffPage) trong clinic-admin router.
+- Sidebar bat 2 nav items moi: Dich vu, Nhan su.
+- ServicesPage: grid card dich vu voi search, filter category, toggle status, mock 5 services.
+- StaffPage: grid card nhan su voi search, filter role, lich lam viec, mock 5 staff members.
+- UI responsive, dung shared components (AppButton, StatusPill, StatePanel, EmptyState).
+- Khong goi backend/API moi, khong sua database/infrastructure/Figma.
+
+Verify:
+- `git diff --check`: PASS (LF/CRLF warnings only).
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+
+Files touched:
+- frontend/packages/shared-types/src/catalog.ts (new)
+- frontend/packages/shared-types/src/index.ts
+- frontend/apps/clinic-admin/src/pages/ServicesPage.vue (new)
+- frontend/apps/clinic-admin/src/pages/StaffPage.vue (new)
+- frontend/apps/clinic-admin/src/router/index.ts
+- frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue
+
+Next: FE-CA-02 Appointments/Booking mock-first hoac owner chon slice khac.
+
 # Current Task Frontend - Active Dashboard
 
 ## Latest Update - 2026-05-18
@@ -46,7 +175,7 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 - FE-B3 Clinic Admin Website Settings mock-first: Done/Verified ngay 2026-05-18.
 - FE-B4 Public Website V1 tenant-aware homepage: Done/Verified ngay 2026-05-18.
 - FE-B6 Responsive + route smoke polish: Done/Verified ngay 2026-05-18.
-- Backend Domain DNS/SSL runtime smoke vẫn pending, nên FE-B1 real API handoff bị bỏ qua theo `/goal`; FE-B5 shared hardening chưa làm vì chưa đủ duplication shared đáng refactor; next là owner chọn slice UI tiếp theo hoặc quay lại FE-B1 khi backend Domain DNS/SSL runtime smoke PASS rõ.
+- Backend Domain DNS/SSL runtime smoke váº«n pending, nÃªn FE-B1 real API handoff bá»‹ bá» qua theo `/goal`; FE-B5 shared hardening chÆ°a lÃ m vÃ¬ chÆ°a Ä‘á»§ duplication shared Ä‘Ã¡ng refactor; next lÃ  owner chá»n slice UI tiáº¿p theo hoáº·c quay láº¡i FE-B1 khi backend Domain DNS/SSL runtime smoke PASS rÃµ.
 - Phase 3 Owner Admin Tenant Slice: Done/Verified.
 - FE real API smoke qua server test: PASS co caveat owner-plan API hien van la contract-stub backend implementation.
 - Tenant slices da smoke qua Tenant API persistence that tren PostgreSQL.
@@ -79,10 +208,10 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 - Route smoke FE-WA-13 real mode: Vite clinic-admin `http://127.0.0.1:5196/website` HTTP 200 voi `VITE_WEBSITE_CMS_API_MODE=real`, `VITE_WEBSITE_CMS_API_FALLBACK=false`, va `VITE_CLINIC_TENANT_ID` GUID that.
 - `gitnexus detect_changes --scope all`: PASS ngay 2026-05-18, risk `medium`, affected processes chu yeu tu dirty owner-admin slice truoc.
 - Full Team checkpoint 2026-05-18: `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS; route smoke mock HTTP 200 cho clinic-admin `/website`, owner-admin `/clinics`, public-web `/`. Vite server tam da stop sau smoke.
-- `git diff --check`: PASS ngay 2026-05-18 cho FE-B2, chỉ có warning LF/CRLF trên Windows.
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-B2, chá»‰ cÃ³ warning LF/CRLF trÃªn Windows.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
 - `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
-- Route smoke mới nhất: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 và `/website` HTTP 200; public-web `http://127.0.0.1:5173/` HTTP 200. Rerun PASS trong FE-B6.
+- Route smoke má»›i nháº¥t: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 vÃ  `/website` HTTP 200; public-web `http://127.0.0.1:5173/` HTTP 200. Rerun PASS trong FE-B6.
 - `git diff --check`: PASS ngay 2026-05-13 cho Audit Log Drawer, chi co canh bao LF/CRLF cua git tren Windows va dirty ngoai scope.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-13 cho Audit Log Drawer.
 - `cd frontend && npm run build`: PASS ngay 2026-05-13 cho Audit Log Drawer.

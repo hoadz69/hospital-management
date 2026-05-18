@@ -1,4 +1,4 @@
-# Current Task - Project Coordination Dashboard
+﻿# Current Task - Project Coordination Dashboard
 
 Ngay cap nhat: 2026-05-18
 
@@ -67,7 +67,7 @@ Ket qua ngan:
 | Workstream | Task file | Plan file | Trang thai ngan | Buoc tiep theo |
 |---|---|---|---|---|
 | Backend/DevOps | `docs/current-task.backend.md` | `temp/plan.backend.md` | Tenant APIs DB that; Owner Plan APIs DB that; Domain DNS/SSL DB/runtime smoke PASS lich su qua server test; BE-WCMS-01 local verified PASS, BE-WCMS-12 endpoint/gateway route hardening PASS, runtime smoke pending env | Runtime smoke Website CMS qua server test khi co `API_GATEWAY_URL`/`WEBSITE_CMS_URL`/Mongo env hop le; sau do FE-WA-13 co the smoke E2E that |
-| Frontend | `docs/current-task.frontend.md` | `temp/plan.frontend.md` | FE-B1 Domain DNS/SSL real API handoff Done/Verified; FE-WA-10 API context hardening Done/Verified; FE-WA-11 TenantDetailDrawer Domain DNS/SSL real state Done/Verified; FE-WA-12 ClinicDetail lifecycle confirm real Tenant API handoff Done/Verified; FE-WA-13 Clinic Admin Website Settings API handoff Done/Verified mock smoke | FE-WA-13 real E2E smoke can chay sau khi BE-WCMS-01 runtime smoke PASS va co `VITE_API_BASE_URL`/`VITE_CLINIC_TENANT_ID` GUID hop le |
+| Frontend | `docs/current-task.frontend.md` | `temp/plan.frontend.md` | FE-CA-01~04 Clinic Admin full modules mock-first Done; FE-PW-01 Public Web Router + Booking Flow Done 2026-05-18 | Frontend mock-first hoan chinh. Tiep theo: backend Catalog/Booking persistence hoac FE wire real API khi BE san sang |
 | DevOps | `temp/plan.devops.md` | `temp/plan.devops.md` | Server test/dev smoke la runtime chinh cho backend/DB/API smoke khi local Docker offline | Dung `deploy.local.ps1`/env local, khong ghi secret/IP/key vao repo/docs |
 | Database | `docs/current-task.backend.md` | `temp/plan.backend.md` | Tenant Service PostgreSQL 0001 + owner-plan 0002 da apply server test; domain 0003 da apply server test | Migration tiep theo phai idempotent, SQL-first, Dapper/Npgsql, khong EF migrations |
 

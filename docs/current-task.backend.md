@@ -1,3 +1,83 @@
+﻿
+## BE-BOOK-01~02 Booking Service scaffold + Migration + Gateway - 2026-05-18
+
+Trang thai: **Done/Verified (build/test PASS 77/77, runtime smoke pending env)**.
+
+Ket qua ngan:
+- Scaffold Clean Architecture cho booking-service: Domain, Application, Infrastructure, Api, Tests.
+- Domain entity: `AppointmentEntity` (lich hen kham benh, lien ket Catalog qua serviceId/staffId).
+- Application: `BookingHandler` (list by date, get, create, update status), `IAppointmentRepository`.
+- Infrastructure: `DapperAppointmentRepository` (PostgreSQL schema `booking`).
+- API: 4 endpoints tai `/api/tenants/{tenantId:guid}/appointments`.
+- Migration: `0001_create_appointments_table.sql` (schema booking, indexes tenant/date/staff).
+- Tests: 8 unit tests cho BookingHandler.
+- API Gateway: `IBookingServiceClient`, `BookingServiceClient`, `BookingGatewayEndpoints` (4 forward-only routes).
+- Them vao solution, DI gateway dang ky `BOOKING_SERVICE_URL`.
+
+Verify:
+- `dotnet build --no-restore`: PASS 0 warning/error.
+- `dotnet test --no-build`: PASS 77/77.
+
+Next: Khi co env (BOOKING_SERVICE_URL), chay runtime smoke. Sau do FE wire real API booking.
+
+## BE-CAT-03 API Gateway forward-only cho Catalog - 2026-05-18
+
+Trang thai: **Done/Verified (build/test PASS, runtime smoke pending env)**.
+
+Ket qua ngan:
+- Them `ICatalogServiceClient` interface trong ApiGateway.Application/Catalog.
+- Them `CatalogServiceClient` HTTP forward implementation trong ApiGateway.Infrastructure/Catalog.
+- Them `CatalogServiceClientOptions` voi env var `CATALOG_SERVICE_URL`.
+- Dang ky trong `DependencyInjection.cs` cua gateway.
+- Them `CatalogGatewayEndpoints.cs`: 6 forward-only routes (list/get/create services + staff).
+- Dang ky `app.MapCatalogGatewayEndpoints()` trong gateway Program.cs.
+- Gateway khong truy DB, chi relay request/response sang CatalogService.
+
+Verify:
+- `dotnet build --no-restore`: PASS 0 warning/error.
+- `dotnet test --no-build`: PASS 69/69.
+
+Files touched:
+- backend/services/api-gateway/src/ApiGateway.Application/Catalog/ICatalogServiceClient.cs (new)
+- backend/services/api-gateway/src/ApiGateway.Infrastructure/Catalog/CatalogServiceClient.cs (new)
+- backend/services/api-gateway/src/ApiGateway.Infrastructure/Catalog/CatalogServiceClientOptions.cs (new)
+- backend/services/api-gateway/src/ApiGateway.Infrastructure/DependencyInjection.cs
+- backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CatalogGatewayEndpoints.cs (new)
+- backend/services/api-gateway/src/ApiGateway.Api/Program.cs
+
+Next: Khi co env (CATALOG_SERVICE_URL), chay runtime smoke qua gateway. Sau do FE wire real API catalog.
+
+## BE-CAT-01 Catalog Service scaffold + domain + API - 2026-05-18
+
+Trang thai: **Done/Verified (local build/test PASS, runtime smoke pending env)**.
+
+Ket qua ngan:
+- Scaffold Clean Architecture cho catalog-service: Domain, Application, Infrastructure, Api, Tests.
+- Domain entities: `ClinicServiceEntity`, `StaffMemberEntity`.
+- Application: `CatalogHandler` (CRUD use cases), `IClinicServiceRepository`, `IStaffRepository`.
+- Infrastructure: `DapperClinicServiceRepository`, `DapperStaffRepository` (PostgreSQL/Dapper).
+- API: 6 endpoints tai `/api/tenants/{tenantId:guid}/catalog/services` va `/api/tenants/{tenantId:guid}/catalog/staff`.
+- Tests: 7 unit tests cho CatalogHandler (list, create, validation, tenant guard).
+- Them vao solution `ClinicSaaS.Backend.sln`.
+
+Verify:
+- `dotnet restore`: PASS.
+- `dotnet build --no-restore`: PASS 0 warning/error.
+- `dotnet test --no-build`: PASS 69/69 (7 moi CatalogService).
+
+Files touched:
+- backend/services/catalog-service/src/CatalogService.Domain/**
+- backend/services/catalog-service/src/CatalogService.Application/**
+- backend/services/catalog-service/src/CatalogService.Infrastructure/**
+- backend/services/catalog-service/src/CatalogService.Api/**
+- backend/services/catalog-service/tests/CatalogService.Tests/**
+- backend/ClinicSaaS.Backend.sln
+
+Blockers:
+- Runtime smoke can PostgreSQL voi schema `clinic_services` va `staff_members` tables.
+- Migration SQL chua tao (next slice).
+
+Next: BE-CAT-02 migration SQL cho catalog tables, hoac API Gateway forward-only cho catalog endpoints.
 # Current Task Backend/DevOps - Active Dashboard
 
 Ngay cap nhat: 2026-05-18

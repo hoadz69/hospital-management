@@ -1,6 +1,10 @@
-using ClinicSaaS.BuildingBlocks.Options;
+﻿using ClinicSaaS.BuildingBlocks.Options;
 using ApiGateway.Application.Tenants;
 using ApiGateway.Application.WebsiteCms;
+using ApiGateway.Application.Catalog;
+using ApiGateway.Application.Booking;
+using ApiGateway.Infrastructure.Booking;
+using ApiGateway.Infrastructure.Catalog;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +49,30 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Website CMS Service",
                 "Services:WebsiteCmsService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<BookingServiceClientOptions>(configuration.GetSection(BookingServiceClientOptions.SectionName));
+        services.AddHttpClient<IBookingServiceClient, BookingServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<BookingServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Booking Service",
+                "Services:BookingService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<CatalogServiceClientOptions>(configuration.GetSection(CatalogServiceClientOptions.SectionName));
+        services.AddHttpClient<ICatalogServiceClient, CatalogServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<CatalogServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Catalog Service",
+                "Services:CatalogService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 

@@ -1,4 +1,4 @@
-using ApiGateway.Api.Endpoints;
+﻿using ApiGateway.Api.Endpoints;
 using ApiGateway.Api.Middleware;
 using ApiGateway.Application;
 using ApiGateway.Infrastructure;
@@ -31,6 +31,8 @@ app.MapSystemEndpoints("api-gateway");
 app.MapTenantEndpoints();
 app.MapPhase4ContractEndpoints();
 app.MapOwnerPlanCatalogContractEndpoints();
+app.MapCatalogGatewayEndpoints();
+app.MapBookingGatewayEndpoints();
 
 app.Run();
 
