@@ -1,6 +1,6 @@
 # Kế Hoạch Frontend - Living Active Plan
 
-Ngày cập nhật: 2026-05-13
+Ngày cập nhật: 2026-05-18
 
 ## Vai Trò File
 
@@ -10,30 +10,165 @@ Archive chi tiết: `temp/archive/plan.frontend.history.md`. Chỉ đọc archiv
 
 ## Current Active Slice
 
-**Không có implementation đang dở. Last completed slice: Owner Admin Audit Log Drawer mock-first.**
+**FE-B4 Done/Verified 2026-05-18: Public Website V1 tenant-aware homepage. Next: FE-B6 route smoke polish; FE-B5 shared hardening chỉ làm nếu có duplication thật.**
 
-Prompt 2026-05-13 yêu cầu làm luôn frontend-only, không backend/server/SSH/Docker, không đổi API contract thật. Slice đã hoàn tất trên `/clinics/:tenantId`, thêm Audit Log Drawer mock-first cho tenant lifecycle/domain/plan events.
+Kết luận từ handoff hiện tại:
 
-Acceptance riêng cho slice Owner Admin Audit Log Drawer:
+- Frontend không có implementation đang dở. Last completed slice vẫn là Owner Admin Audit Log Drawer mock-first trên `/clinics/:tenantId`.
+- Backend đang dở thật là Domain DNS/SSL API runtime smoke pending; đây là blocker cho real API wiring, không phải UI implementation đang dở.
+- Mục tiêu owner hiện tại là tiếp tục làm UI càng xa càng tốt theo `/goal`, nên lane chính là Frontend. Backend/DB/Figma không sửa nếu owner không giao rõ.
+- Owner đã duyệt plan và yêu cầu bắt đầu implement theo `/goal`.
+- Backend Domain DNS/SSL runtime smoke vẫn pending, nên bỏ qua FE-B1 real API handoff và làm UI mock-first theo thứ tự owner giao.
 
-- `/clinics/:tenantId` có nút mở Audit Log Drawer, không tạo route mới. Done.
-- Drawer hiển thị lịch sử mock tenant lifecycle/domain/plan events. Done.
-- Có filter event type, actor và date range dạng gọn. Done.
-- Có loading, empty và error state local. Done.
-- Responsive desktop/mobile, dùng shared UI/design token hiện có. Done.
-- Không đổi API contract thật, không sửa backend. Done.
-- Verify: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`; smoke route mock `/clinics/:tenantId` nếu chạy được. PASS 2026-05-13.
+### Current Active Slice Vừa Hoàn Tất
 
-Last completed slice trước đó: Owner Admin Tenant Lifecycle Confirm Modal mock-first.
+`FE-B2` - Clinic Admin V1 Shell mock-first.
 
-Ứng viên slice tiếp theo:
+Mục tiêu:
 
-1. A7 follow-up nhỏ: mở rộng `StatePanel` vào component-level states nếu phát sinh màn mới.
-2. `/plans` polish nhỏ nếu backend owner-plan persistence được duyệt và contract thay đổi.
-3. Domain operations nối backend thật khi có domain-service/DNS/SSL API contract được duyệt riêng.
-4. Tenant lifecycle nối backend thật khi có lifecycle/audit reason contract được duyệt riêng.
-5. Audit log nối backend thật khi có audit API contract/query filter được duyệt riêng.
-6. Slice frontend mới theo Owner/Lead chỉ định, phải ghi acceptance criteria trước khi code.
+- Dựng shell đầu tiên cho `frontend/apps/clinic-admin` gồm router, sidebar, topbar và dashboard mock-first. Done.
+- Tập trung trải nghiệm quản trị theo tenant: lịch hẹn hôm nay, hàng đợi bệnh nhân, trạng thái vận hành, tác vụ nhanh. Done.
+- Không gọi backend/API mới, không sửa database/infrastructure/Figma. Done.
+
+Allowed files cho slice này:
+
+```txt
+frontend/apps/clinic-admin/src/**
+docs/current-task.frontend.md
+temp/plan.frontend.md
+```
+
+Acceptance riêng cho `FE-B2`:
+
+- `clinic-admin` dùng Vue Router và route mặc định `/dashboard`; route unknown redirect về dashboard. Done.
+- Shell có sidebar/topbar responsive, thể hiện tenant context rõ ràng, không hardcode fallback bảo mật kiểu cross-tenant. Done.
+- Dashboard mock-first có các vùng vận hành chính: KPI hôm nay, lịch hẹn, hàng đợi bệnh nhân, trạng thái phòng/dịch vụ và tác vụ nhanh. Done.
+- UI có loading/empty/error/success hoặc status surfaces hợp lý bằng state local/mock; không gọi backend thật. Done.
+- Không sửa shared UI/API client/store/package dùng chung trong slice này. Done.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`. PASS 2026-05-18.
+
+Verify snapshot 2026-05-18:
+
+- `git diff --check`: PASS, chỉ có warning LF/CRLF trên Windows.
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+- Route smoke: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200.
+
+### Current Active Slice Vừa Hoàn Tất
+
+`FE-B3` - Clinic Admin Website Settings mock-first.
+
+Mục tiêu:
+
+- Thêm route `/website` trong `frontend/apps/clinic-admin` cho Clinic Admin quản lý website tenant bằng dữ liệu mock/local state. Done.
+- Bao phủ các vùng cốt lõi: nhận diện thương hiệu, hero slider, template/module homepage, domain/publish status. Done.
+- Không gọi backend/API mới, không sửa shared UI/API client/store/package dùng chung, không sửa backend/database/infrastructure/Figma. Done.
+
+Allowed files cho slice này:
+
+```txt
+frontend/apps/clinic-admin/src/**
+docs/current-task.frontend.md
+temp/plan.frontend.md
+```
+
+Acceptance riêng cho `FE-B3`:
+
+- Sidebar bật route `/website`; route render qua `ClinicAdminLayout` và không làm hỏng `/dashboard`. Done.
+- Website settings page mock-first có brand settings, hero slider list, template/module controls và domain/publish status. Done.
+- Có local save/publish state surface cho success/error/loading; không gọi backend thật. Done.
+- UI responsive desktop/mobile, không có text/button tràn khỏi container. Done by responsive CSS/typecheck; visual QA chưa chạy vì không phải commit UI lớn.
+- Không sửa shared UI/API client/store/package dùng chung trong slice này. Done.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`; route smoke `/dashboard` và `/website` nếu dev server sẵn. PASS 2026-05-18.
+
+Verify snapshot 2026-05-18:
+
+- `git diff --check`: PASS, chỉ có warning LF/CRLF trên Windows.
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+- Route smoke: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 và `/website` HTTP 200.
+
+### Deferred Slice Ghi Chú
+
+`FE-WA-10` - Frontend API context hardening + `/goal` execution loop bootstrap.
+
+Lý do chọn trước khi mở rộng toàn bộ UI:
+
+- Roadmap Phase 4+ đánh dấu risk CRITICAL: `httpClient`/request layer còn pattern hardcode `X-Owner-Role: OwnerSuperAdmin`.
+- Public Web, Clinic Admin, Booking và Owner Admin đều sẽ cần request context rõ ràng. Làm nền API context trước giúp giảm lặp lại hardcode khi mở rộng UI.
+- Scope đủ nhỏ để chạy trong một lượt và verify được bằng `typecheck`/`build`, nhưng có giá trị nền cho các wave UI sau.
+
+Nếu owner muốn bỏ qua hardening để dựng màn ngay, active slice thay thế là `FE-WB-00` Public Website V3 shell mock-first.
+
+### `/goal` Execution Queue
+
+Chạy tuần tự, mỗi slice xong phải cập nhật `temp/plan.frontend.md` + `docs/current-task.frontend.md`, verify rồi mới chuyển slice kế tiếp. Không cố ôm nhiều wave trong một diff.
+
+| Thứ tự | Slice | Mục tiêu | Trạng thái |
+|---|---|---|---|
+| 0 | Plan gate | Chốt queue, acceptance, verify, allowed files | Done |
+| 1 | `FE-B1` Owner Admin Domain DNS/SSL real API handoff | Chỉ làm khi backend Domain DNS/SSL runtime smoke PASS rõ | Skipped/pending backend smoke |
+| 2 | `FE-B2` Clinic Admin V1 Shell | Router/layout/sidebar/topbar/dashboard mock-first cho `frontend/apps/clinic-admin` | Done/Verified 2026-05-18 |
+| 3 | `FE-B3` Clinic Admin Website Settings | Brand/slider/template/domain settings mock-first trong Clinic Admin | Done/Verified 2026-05-18 |
+| 4 | `FE-B4` Public Website V1 tenant-aware homepage | Tenant-aware homepage mock-first cho public web | Done/Verified 2026-05-18 |
+| 5 | `FE-B5` Shared UI hardening | Chỉ làm nếu có duplication thật sau B2-B4 | Skipped for now: chưa đủ duplication shared đáng refactor |
+| 6 | `FE-B6` Responsive + route smoke polish | Polish responsive/smoke cho routes đã dựng | Next |
+
+### Current Active Slice Vừa Hoàn Tất
+
+`FE-B4` - Public Website V1 tenant-aware homepage.
+
+Mục tiêu:
+
+- Thay placeholder `frontend/apps/public-web` bằng homepage tenant-aware dùng `mockTenant`. Done.
+- Trang chủ có visual asset, hero booking CTA, dịch vụ, bác sĩ/đội ngũ, trạng thái domain/tenant và liên hệ. Done.
+- Không gọi backend/API mới, không sửa backend/database/infrastructure/Figma. Done.
+
+Allowed files cho slice này:
+
+```txt
+frontend/apps/public-web/src/**
+docs/current-task.frontend.md
+temp/plan.frontend.md
+```
+
+Acceptance riêng cho `FE-B4`:
+
+- Public homepage hiển thị tên/phòng khám/domain từ tenant context mock, không hardcode tenant khác ngoài fixture hiện có. Done.
+- First viewport có brand/clinic rõ ràng, visual asset liên quan y tế, CTA đặt lịch và hint của section tiếp theo. Done.
+- Có các khối dịch vụ, bác sĩ/đội ngũ, giờ mở cửa/liên hệ và trạng thái website/booking mock-first. Done.
+- UI responsive desktop/mobile, không có text/button tràn khỏi container. Done by responsive CSS/typecheck; visual QA chưa chạy vì không phải commit UI lớn.
+- Không gọi backend thật, không sửa shared UI/API client/store/package dùng chung trong slice này. Done.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`; route smoke public-web `/` nếu dev server sẵn. PASS 2026-05-18.
+
+Verify snapshot 2026-05-18:
+
+- `git diff --check`: PASS, chỉ có warning LF/CRLF trên Windows.
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
+- Route smoke: Vite public-web `http://127.0.0.1:5173/` HTTP 200.
+
+Current next decision:
+
+- `FE-B5` chỉ làm nếu thấy duplication thật đủ đáng để kéo lên shared UI. Với diff hiện tại, duplication chủ yếu là layout CSS app-specific, chưa nên refactor shared ngay.
+- Next thực dụng: `FE-B6` route smoke polish hoặc owner chọn slice UI tiếp theo.
+
+### Acceptance Riêng Cho `FE-WA-10`
+
+- Không còn cấu hình role owner bị hardcode trực tiếp trong `frontend/apps/owner-admin/src/services/*Client.ts`; role/header source phải đi qua factory/config rõ ràng.
+- Không đổi API path/contract hiện có của Tenant API và Owner Plan API.
+- Owner Admin vẫn chạy được mock fallback khi backend không sẵn sàng.
+- `frontend/packages/api-client` giữ boundary package: không import router, Pinia, app store, env/storage trực tiếp từ app.
+- Nếu sửa symbol trong shared API client/service, trước khi code phải chạy GitNexus impact theo `AGENTS.md`.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`.
+
+### Acceptance Mặc Định Cho Các Slice UI Sau
+
+- Route trong scope render không crash ở desktop/mobile.
+- Có loading, empty, error và success/conflict state nếu flow có dữ liệu hoặc action.
+- Mock-first được phép cho UI mới, nhưng không dùng mock để đánh dấu E2E thật khi backend có thể smoke.
+- Không sửa backend/database/infrastructure/Figma nếu owner không giao rõ.
+- Mỗi slice chỉ chạm allowed frontend areas đã liệt kê trong file này.
 
 ## Last Stopping Point
 

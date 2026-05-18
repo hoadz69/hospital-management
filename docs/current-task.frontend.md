@@ -1,6 +1,6 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-13
+Ngay cap nhat: 2026-05-18
 
 ## Vai tro file
 
@@ -10,6 +10,10 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Active State
 
+- FE-B2 Clinic Admin V1 Shell mock-first: Done/Verified ngay 2026-05-18.
+- FE-B3 Clinic Admin Website Settings mock-first: Done/Verified ngay 2026-05-18.
+- FE-B4 Public Website V1 tenant-aware homepage: Done/Verified ngay 2026-05-18.
+- Backend Domain DNS/SSL runtime smoke vẫn pending, nên FE-B1 real API handoff bị bỏ qua theo `/goal`; FE-B5 shared hardening chưa làm vì chưa đủ duplication shared đáng refactor; next hợp lệ là FE-B6 route smoke polish hoặc owner chọn slice UI tiếp theo.
 - Phase 3 Owner Admin Tenant Slice: Done/Verified.
 - FE real API smoke qua server test: PASS co caveat owner-plan API hien van la contract-stub backend implementation.
 - Tenant slices da smoke qua Tenant API persistence that tren PostgreSQL.
@@ -21,6 +25,10 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Latest Verify Snapshot
 
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-B2, chỉ có warning LF/CRLF trên Windows.
+- `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
+- `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
+- Route smoke mới nhất: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 và `/website` HTTP 200; public-web `http://127.0.0.1:5173/` HTTP 200.
 - `git diff --check`: PASS ngay 2026-05-13 cho Audit Log Drawer, chi co canh bao LF/CRLF cua git tren Windows va dirty ngoai scope.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-13 cho Audit Log Drawer.
 - `cd frontend && npm run build`: PASS ngay 2026-05-13 cho Audit Log Drawer.
@@ -41,9 +49,10 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Next Step
 
-1. Voi frontend task nho: doc file nay + `temp/plan.frontend.md` + rule frontend lien quan, khong doc archive.
-2. Neu tiep tuc Wave A: chot slice moi trong `temp/plan.frontend.md` truoc khi code; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal va Audit Log Drawer hien da Done/Verified.
-3. Neu can doi chieu lich su A5-A9 hoac visual QA cu: doc section tuong ung trong `docs/archive/frontend-history-2026-05.md`.
+1. Tiếp tục slice hợp lệ kế tiếp: `FE-B6` Responsive + route smoke polish, hoặc owner chọn slice UI tiếp theo.
+2. Chỉ làm `FE-B5` nếu phát hiện duplication shared thật đủ đáng refactor; hiện tại chưa nên kéo CSS layout app-specific vào shared UI.
+3. Verify tối thiểu sau slice: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`.
+4. Không đọc archive trừ khi cần bằng chứng lịch sử cụ thể; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal và Audit Log Drawer hiện đã Done/Verified.
 
 ## Archive Index
 
