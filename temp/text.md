@@ -1,3 +1,135 @@
+## Prompt gon sat trang thai repo hien tai
+
+Chay Full Team Mode cho `hospital-management`.
+
+Muc tieu:
+- Hoan thien Clinic SaaS theo `AGENTS.md`, `docs/current-task*` va `temp/plan.*`.
+- Lam theo slice nho. Xong chuc nang nao thi verify va commit rieng chuc nang do. Khong push.
+- Uu tien API/backend that + database that. Mock chi la fallback/dev/offline, khong dung de danh dau E2E Done neu API that co the smoke.
+- Neu backend API da PASS runtime thi frontend wire API that ngay. Neu backend chua san sang thi BE/FE lam song song chi khi contract ro.
+
+Doc toi thieu luc bat dau:
+- `AGENTS.md`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.backend.md`
+- `temp/plan.frontend.md`
+- `temp/plan.md` chi de xem index lane
+- `rules/coding-rules.md`
+- Neu sua backend: `rules/backend-coding-rules.md`
+- Neu sua DB/schema/migration/persistence/index: `rules/database-rules.md`
+- Chi doc `clinic_saas_report.md`, `architech.txt`, `docs/agent-playbook.md`, `docs/codex-setup.md` khi thieu source-of-truth/workflow/tooling.
+
+Intake bat buoc:
+```txt
+git status --branch --short
+git diff --stat
+```
+
+Trang thai hien tai can nho:
+- Worktree hien tai dang sach neu `git status --branch --short` chi hien branch.
+- Domain DNS/SSL API toi thieu da DB/runtime smoke PASS qua server test. Khong coi Domain la blocker chinh nua.
+- Backend Website CMS da implementation + local verify PASS, nhung runtime smoke con pending env: `API_GATEWAY_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`.
+- Frontend FE-WA-13 `/website` da handoff API client va real route smoke PASS qua tunnel, nhung E2E Website CMS chi Done that khi backend runtime smoke Website CMS PASS.
+- Frontend khong co implementation dang do; slice UI moi phai lap acceptance rieng truoc khi code.
+
+Thu tu uu tien:
+1. Neu env runtime Website CMS du: Backend/DevOps chay runtime smoke qua gateway/server test cho Website CMS. Neu PASS, Frontend smoke lai `/website` voi API that va fallback off.
+2. Neu env runtime chua du: khong suy luan secret/URL. Ghi blocker ro, roi chi lam slice hardening hep co gia tri that:
+   - BE: HTTP-layer coverage con thieu cho slider/page/publish routes, hoac Mongo repository integration khi Docker/test env kha dung.
+   - FE: chi chon slice UI/API moi tu roadmap/current-task khi co acceptance ro; khong invent contract backend.
+3. Neu can feature backend moi: lam den API/service ghi-doc database that, migration/index/idempotent ro, khong tao stub/ham de do.
+4. Sau moi backend API PASS runtime, FE kiem contract va wire API that neu scope cho phep.
+
+Superpowers/GitNexus:
+- Dung `using-superpowers` luc bat dau.
+- Dung `writing-plans` khi mo slice moi.
+- Dung `systematic-debugging` khi build/test/smoke fail; tim root cause truoc khi fix.
+- Dung `verification-before-completion` truoc khi bao Done.
+- Dung GitNexus impact truoc khi sua function/class/method/API route/shared backend co blast radius.
+- Dung `gitnexus detect_changes --scope all` truoc commit neu co code runtime.
+- Neu GitNexus loi/stale/unavailable thi fallback `rg` + source lien quan va report ngan.
+
+Plan slice truoc khi code:
+- Cap nhat dung lane plan:
+  - Backend/DevOps: `temp/plan.backend.md`
+  - Frontend: `temp/plan.frontend.md`
+  - Cross-lane: `docs/current-task.md` chi ghi dashboard ngan, chi tiet van o lane plan
+- Moi slice phai co: goal, scope, out-of-scope, allowed files, acceptance, verify commands, blockers/caveats, next.
+
+Parallel agents:
+- Duoc dung subagents khi viec tach doc lap that:
+  - Backend Agent: API/service/DB/runtime
+  - Frontend Agent: UI/routes/API client/state
+  - QA Agent: verify/smoke
+  - Docs Agent: checkpoint/current-task/plan
+  - Architect Agent: contract/tenant boundary/cross-lane
+- Moi agent chi sua lane/file duoc giao. Khong revert/xoa thay doi ngoai scope.
+
+Backend rules:
+- Clean Architecture; API Gateway/BFF forward-only neu route/service da quy dinh vay.
+- Tenant-owned data phai co tenant context; `X-Tenant-Id` phai khop route khi ap dung.
+- Clinic Admin chi tenant cua ho; Owner Super Admin moi cross-tenant.
+- DB change phai co migration/index/idempotent/transaction boundary ro.
+- Khong hardcode tenant/user/security context. Khong ghi secret/IP/key/connection string vao repo/docs/log.
+
+Frontend rules:
+- Vue 3 + Vite + TypeScript, dung shared UI/design tokens khi phu hop.
+- Tenant context nam o API client/request layer.
+- Khi real API available: real API + fallback mock neu can.
+- Real mode/fallback disabled khong duoc swallow 403 tenant mismatch.
+- Figma chi inspect/capture khi task UI/visual/handoff can; khong tao/sua Figma file.
+
+Verify tiet kiem token:
+- Chay dung test theo slice truoc, full verify truoc Done/commit.
+- PASS chi ghi PASS. FAIL chi ghi loi lien quan + root cause ngan.
+- FE toi thieu:
+```txt
+git diff --check
+cd frontend && npm run typecheck
+cd frontend && npm run build
+route smoke route anh huong neu co dev server/env
+```
+- BE toi thieu:
+```txt
+git diff --check
+D:\tools\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln
+D:\tools\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore
+D:\tools\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build
+API smoke qua gateway/server test neu env du
+gitnexus detect_changes --scope all neu co code runtime
+```
+
+Commit rule:
+- Sau moi slice/chuc nang Done va verify PASS: `git add` dung file trong scope va `git commit` rieng.
+- Khong commit screenshot/log/generated artifacts.
+- Khong push.
+- Neu worktree co thay doi ngoai scope/user dirty: khong revert, khong stage; split commit bang pathspec ro.
+
+Checkpoint sau moi slice:
+- Cap nhat lane plan + lane current-task.
+- Neu cross-lane status doi that, cap nhat `docs/current-task.md` ngan.
+- Ghi: Last Stopping Point, files touched, verify snapshot, blockers, next exact step.
+
+Dung khi:
+- Project Done theo roadmap/current-task.
+- Het token/budget va da checkpoint.
+- Blocker cu the: thieu env/contract, HIGH/CRITICAL risk can owner, secret/destructive risk, verify fail da co root cause.
+
+Final report:
+- Lane
+- Agents/skills dung
+- Action
+- Files changed/reviewed
+- Verify
+- Skipped/blocker
+- Dirty
+- Commits created
+- Next
+
+---
+
 brainstorming
 writing-plans
 executing-plans
