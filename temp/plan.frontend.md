@@ -10,7 +10,7 @@ Archive chi tiết: `temp/archive/plan.frontend.history.md`. Chỉ đọc archiv
 
 ## Current Active Slice
 
-**FE-B4 Done/Verified 2026-05-18: Public Website V1 tenant-aware homepage. Next: FE-B6 route smoke polish; FE-B5 shared hardening chỉ làm nếu có duplication thật.**
+**FE-B6 Done/Verified 2026-05-18: Responsive + route smoke polish. Next: owner chọn slice UI tiếp theo hoặc quay lại FE-B1 khi backend Domain DNS/SSL runtime smoke PASS.**
 
 Kết luận từ handoff hiện tại:
 
@@ -112,7 +112,7 @@ Chạy tuần tự, mỗi slice xong phải cập nhật `temp/plan.frontend.md`
 | 3 | `FE-B3` Clinic Admin Website Settings | Brand/slider/template/domain settings mock-first trong Clinic Admin | Done/Verified 2026-05-18 |
 | 4 | `FE-B4` Public Website V1 tenant-aware homepage | Tenant-aware homepage mock-first cho public web | Done/Verified 2026-05-18 |
 | 5 | `FE-B5` Shared UI hardening | Chỉ làm nếu có duplication thật sau B2-B4 | Skipped for now: chưa đủ duplication shared đáng refactor |
-| 6 | `FE-B6` Responsive + route smoke polish | Polish responsive/smoke cho routes đã dựng | Next |
+| 6 | `FE-B6` Responsive + route smoke polish | Polish responsive/smoke cho routes đã dựng | Done/Verified 2026-05-18 |
 
 ### Current Active Slice Vừa Hoàn Tất
 
@@ -152,6 +152,39 @@ Current next decision:
 
 - `FE-B5` chỉ làm nếu thấy duplication thật đủ đáng để kéo lên shared UI. Với diff hiện tại, duplication chủ yếu là layout CSS app-specific, chưa nên refactor shared ngay.
 - Next thực dụng: `FE-B6` route smoke polish hoặc owner chọn slice UI tiếp theo.
+
+### Current Active Slice Vừa Hoàn Tất
+
+`FE-B6` - Responsive + route smoke polish.
+
+Mục tiêu:
+
+- Smoke các route UI đã dựng trong lượt này: `clinic-admin /dashboard`, `clinic-admin /website`, `public-web /`. Done.
+- Kiểm tra nhanh desktop/mobile bằng CSS/layout review trong source và build; chỉ sửa code nếu thấy lỗi rõ trong route smoke hoặc responsive container. Done, không phát hiện lỗi cần sửa thêm.
+- Không mở rộng feature, không gọi backend/API mới, không sửa backend/database/infrastructure/Figma. Done.
+
+Allowed files cho slice này:
+
+```txt
+frontend/apps/clinic-admin/src/**
+frontend/apps/public-web/src/**
+docs/current-task.frontend.md
+temp/plan.frontend.md
+```
+
+Acceptance riêng cho `FE-B6`:
+
+- Dev route smoke trả HTTP 200 cho `http://127.0.0.1:5174/dashboard`, `http://127.0.0.1:5174/website`, `http://127.0.0.1:5173/`. PASS 2026-05-18.
+- `clinic-admin` và `public-web` có responsive breakpoint cho mobile/tablet; các CTA/list chính có width fallback ở mobile. Done by source review.
+- Không phát sinh shared UI/API client/backend changes. Done.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`. PASS 2026-05-18.
+
+Verify snapshot 2026-05-18:
+
+- Route smoke: clinic dashboard HTTP 200, clinic website HTTP 200, public home HTTP 200.
+- `git diff --check`: PASS, chỉ có warning LF/CRLF trên Windows.
+- `cd frontend && npm run typecheck`: PASS.
+- `cd frontend && npm run build`: PASS.
 
 ### Acceptance Riêng Cho `FE-WA-10`
 

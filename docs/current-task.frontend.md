@@ -13,7 +13,8 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 - FE-B2 Clinic Admin V1 Shell mock-first: Done/Verified ngay 2026-05-18.
 - FE-B3 Clinic Admin Website Settings mock-first: Done/Verified ngay 2026-05-18.
 - FE-B4 Public Website V1 tenant-aware homepage: Done/Verified ngay 2026-05-18.
-- Backend Domain DNS/SSL runtime smoke vẫn pending, nên FE-B1 real API handoff bị bỏ qua theo `/goal`; FE-B5 shared hardening chưa làm vì chưa đủ duplication shared đáng refactor; next hợp lệ là FE-B6 route smoke polish hoặc owner chọn slice UI tiếp theo.
+- FE-B6 Responsive + route smoke polish: Done/Verified ngay 2026-05-18.
+- Backend Domain DNS/SSL runtime smoke vẫn pending, nên FE-B1 real API handoff bị bỏ qua theo `/goal`; FE-B5 shared hardening chưa làm vì chưa đủ duplication shared đáng refactor; next là owner chọn slice UI tiếp theo hoặc quay lại FE-B1 khi backend Domain DNS/SSL runtime smoke PASS rõ.
 - Phase 3 Owner Admin Tenant Slice: Done/Verified.
 - FE real API smoke qua server test: PASS co caveat owner-plan API hien van la contract-stub backend implementation.
 - Tenant slices da smoke qua Tenant API persistence that tren PostgreSQL.
@@ -28,7 +29,7 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 - `git diff --check`: PASS ngay 2026-05-18 cho FE-B2, chỉ có warning LF/CRLF trên Windows.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
 - `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
-- Route smoke mới nhất: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 và `/website` HTTP 200; public-web `http://127.0.0.1:5173/` HTTP 200.
+- Route smoke mới nhất: Vite clinic-admin `http://127.0.0.1:5174/dashboard` HTTP 200 và `/website` HTTP 200; public-web `http://127.0.0.1:5173/` HTTP 200. Rerun PASS trong FE-B6.
 - `git diff --check`: PASS ngay 2026-05-13 cho Audit Log Drawer, chi co canh bao LF/CRLF cua git tren Windows va dirty ngoai scope.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-13 cho Audit Log Drawer.
 - `cd frontend && npm run build`: PASS ngay 2026-05-13 cho Audit Log Drawer.
@@ -49,7 +50,7 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Next Step
 
-1. Tiếp tục slice hợp lệ kế tiếp: `FE-B6` Responsive + route smoke polish, hoặc owner chọn slice UI tiếp theo.
+1. Chờ owner chọn slice UI tiếp theo, hoặc quay lại FE-B1 nếu backend Domain DNS/SSL runtime smoke PASS rõ.
 2. Chỉ làm `FE-B5` nếu phát hiện duplication shared thật đủ đáng refactor; hiện tại chưa nên kéo CSS layout app-specific vào shared UI.
 3. Verify tối thiểu sau slice: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`.
 4. Không đọc archive trừ khi cần bằng chứng lịch sử cụ thể; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal và Audit Log Drawer hiện đã Done/Verified.
