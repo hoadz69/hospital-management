@@ -1,5 +1,32 @@
 # Current Task Frontend - Active Dashboard
 
+## Latest Update - 2026-05-18
+
+- FE-WA-13 Clinic Admin Website Settings API handoff: **Done/Verified**.
+- `/website` da load/save/publish qua Website CMS client tenant-scoped voi mock fallback; shared `websiteCms` types va `createWebsiteCmsClient` dung `createClinicHttpClient`/`X-Tenant-Id`, khong goi `/api/templates` global owner-scoped.
+- Verify FE-WA-13: TDD RED typecheck FAIL dung ly do missing Website CMS client/types/app service; sau implement clinic-admin typecheck PASS, `npm run typecheck` PASS, `npm run build` PASS, route smoke `/website` mock mode HTTP `200`, gateway real smoke settings `200`/tenant mismatch `403`, Vite real route smoke `/website` HTTP `200`, GitNexus detect-changes risk `medium`.
+- Real smoke FE-WA-13 dung SSH tunnel toi API Gateway server test, lay tenant GUID that tu `/api/tenants`; khong ghi host/key/token/IP vao docs.
+- FE-WA-12 ClinicDetail lifecycle confirm real Tenant API handoff: **Done/Verified**.
+- `/clinics/:tenantId` lifecycle confirm da goi `tenantClient.updateTenantStatus` qua `tenantLifecycleClient`, thay local-only timer; success replace `TenantDetail` tu API/fallback, append audit local event, error giu modal mo va khong doi status local.
+- Verify FE-WA-12: TDD RED typecheck FAIL dung ly do missing `tenantLifecycleClient`; sau implement owner-admin typecheck PASS, `npm run typecheck` PASS, `npm run build` PASS, route smoke `/clinics/tenant-aurora-dental` mock mode HTTP `200`.
+- Caveat FE-WA-12: backend lifecycle reason/audit API chua co contract, nen reason chi dung trong UI message/local audit event.
+- FE-WA-11 TenantDetailDrawer Domain DNS/SSL real state handoff: **Done/Verified**.
+- `/clinics` drawer fetch Domain DNS/SSL state bang `tenantClient.listTenantDomainDnsSslStates` khi chon tenant, truyen state vao `TenantDetailDrawer`, va DNS retry trong drawer goi `tenantClient.retryTenantDomainDns`.
+- Verify FE-WA-11: TDD RED typecheck FAIL dung ly do missing drawer props/emits; sau implement owner-admin typecheck PASS, `npm run typecheck` PASS, `npm run build` PASS, route smoke `/clinics` mock mode HTTP `200`.
+- Dashboard Domain aggregate chua lam trong slice nay de khong invent API contract/N+1 behavior khi chua co strategy ro.
+- FE-WA-10 Owner Admin API context hardening: **Done/Verified**.
+- Owner Admin service clients khong con truyen literal `ownerRole: "OwnerSuperAdmin"` truc tiep; role/header context di qua `ownerApiContext` voi env override `VITE_OWNER_API_ROLE`.
+- Verify FE-WA-10: TDD RED `npm run typecheck` FAIL dung ly do missing `ownerApiContext`; sau implement `npm --workspace @clinic-saas/owner-admin run typecheck` PASS, `npm run typecheck` PASS, `npm run build` PASS, route smoke mock mode `/clinics/tenant-aurora-dental` HTTP `200`.
+- Next hop le: mo rong real Domain DNS/SSL data sang Dashboard/TenantDetailDrawer neu can integration tiep, hoac chon slice UI/API tiep theo tu roadmap/source-of-truth.
+- FE-B1 Owner Admin Domain DNS/SSL real API handoff: **Done/Verified**.
+- Backend Domain DNS/SSL runtime smoke da PASS qua server test, nen `/clinics/:tenantId` da wire 3 API that:
+  - `GET /api/tenants/{tenantId}/domains`
+  - `POST /api/tenants/{tenantId}/domains/{domainId}/dns-retry`
+  - `GET /api/tenants/{tenantId}/domains/{domainId}/ssl-status`
+- FE giu mock fallback/offline/dev mode trong `tenantClient`; route detail hien badge `API-backed` khi co state that.
+- Verify: TDD RED typecheck FAIL dung ly do missing methods; sau implement `npm run typecheck` PASS, `npm run build` PASS, API tunnel smoke `200`, route `/clinics/{tenantId}` real mode HTTP `200`.
+- Next hop le: FE-WA-10 API context hardening de bo hardcode owner role trong app service, hoac mo rong Domain API state sang Dashboard/TenantDetailDrawer neu owner uu tien integration.
+
 Ngay cap nhat: 2026-05-18
 
 ## Vai tro file
@@ -10,6 +37,11 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Active State
 
+- FE-WA-13 Clinic Admin Website Settings API handoff: Done/Verified ngay 2026-05-18.
+- FE-WA-12 ClinicDetail lifecycle confirm real Tenant API handoff: Done/Verified ngay 2026-05-18.
+- FE-WA-10 Owner Admin API context hardening: Done/Verified ngay 2026-05-18.
+- FE-WA-11 TenantDetailDrawer Domain DNS/SSL real state handoff: Done/Verified ngay 2026-05-18.
+- FE-B1 Owner Admin Domain DNS/SSL real API handoff: Done/Verified ngay 2026-05-18.
 - FE-B2 Clinic Admin V1 Shell mock-first: Done/Verified ngay 2026-05-18.
 - FE-B3 Clinic Admin Website Settings mock-first: Done/Verified ngay 2026-05-18.
 - FE-B4 Public Website V1 tenant-aware homepage: Done/Verified ngay 2026-05-18.
@@ -26,6 +58,27 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Latest Verify Snapshot
 
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-WA-12, chi co warning LF/CRLF tren Windows.
+- `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-WA-12.
+- `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-WA-12.
+- Route smoke FE-WA-12: Vite owner-admin mock mode `http://127.0.0.1:5194/clinics/tenant-aurora-dental` HTTP 200.
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-WA-10, chi co warning LF/CRLF tren Windows.
+- `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-WA-10.
+- `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-WA-10.
+- Route smoke FE-WA-10: Vite owner-admin mock mode `http://127.0.0.1:5192/clinics/tenant-aurora-dental` HTTP 200.
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-WA-11, chi co warning LF/CRLF tren Windows.
+- `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-WA-11.
+- `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-WA-11.
+- Route smoke FE-WA-11: Vite owner-admin mock mode `http://127.0.0.1:5193/clinics` HTTP 200.
+- `git diff --check`: PASS ngay 2026-05-18 cho FE-WA-13, chi co warning LF/CRLF tren Windows.
+- `cd frontend && npm --workspace @clinic-saas/clinic-admin run typecheck`: PASS ngay 2026-05-18 cho FE-WA-13.
+- `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-WA-13.
+- `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-WA-13.
+- Route smoke FE-WA-13: Vite clinic-admin mock mode `http://127.0.0.1:5195/website` HTTP 200.
+- Gateway API real smoke FE-WA-13: health HTTP 200, `GET /api/tenants/{tenantId}/website/settings` HTTP 200, tenant mismatch HTTP 403 qua SSH tunnel.
+- Route smoke FE-WA-13 real mode: Vite clinic-admin `http://127.0.0.1:5196/website` HTTP 200 voi `VITE_WEBSITE_CMS_API_MODE=real`, `VITE_WEBSITE_CMS_API_FALLBACK=false`, va `VITE_CLINIC_TENANT_ID` GUID that.
+- `gitnexus detect_changes --scope all`: PASS ngay 2026-05-18, risk `medium`, affected processes chu yeu tu dirty owner-admin slice truoc.
+- Full Team checkpoint 2026-05-18: `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS; route smoke mock HTTP 200 cho clinic-admin `/website`, owner-admin `/clinics`, public-web `/`. Vite server tam da stop sau smoke.
 - `git diff --check`: PASS ngay 2026-05-18 cho FE-B2, chỉ có warning LF/CRLF trên Windows.
 - `cd frontend && npm run typecheck`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
 - `cd frontend && npm run build`: PASS ngay 2026-05-18 cho FE-B2/FE-B3/FE-B4.
@@ -41,6 +94,8 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Active Blockers / Caveats
 
+- FE-WA-13 real gateway smoke da PASS qua SSH tunnel; real mode van can tenant GUID hop le tu env/auth context, fixture `mockTenant.id` chi dung mock.
+- Backend lifecycle reason/audit API chua co contract; FE-WA-12 chi gui status qua `updateTenantStatus`, reason chi nam trong UI message/local audit event.
 - Owner-plan endpoints chay qua gateway/backend that nhung implementation hien tai van la contract stub theo BE A.2/A.3, chua persistence DB that.
 - Neu can ket luan E2E that cho owner-plan persistence, phai doi backend persistence/schema plan-module duoc duyet rieng.
 - Khong dung mock/stub de danh dau E2E Done khi server test co the chay API that.
@@ -50,10 +105,11 @@ Archive la cold storage: khong doc trong task thuong ngay, khong dua vao default
 
 ## Next Step
 
-1. Chờ owner chọn slice UI tiếp theo, hoặc quay lại FE-B1 nếu backend Domain DNS/SSL runtime smoke PASS rõ.
-2. Chỉ làm `FE-B5` nếu phát hiện duplication shared thật đủ đáng refactor; hiện tại chưa nên kéo CSS layout app-specific vào shared UI.
-3. Verify tối thiểu sau slice: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`.
-4. Không đọc archive trừ khi cần bằng chứng lịch sử cụ thể; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal và Audit Log Drawer hiện đã Done/Verified.
+1. Neu tiep tuc Website CMS end-to-end: BE-WCMS-01 da local verified WebsiteCmsService MongoDB persistence + gateway forward-only, nhung runtime smoke con pending env; FE-WA-13 real E2E smoke nen doi backend runtime smoke PASS.
+2. Neu tiep tuc lifecycle integration: can backend contract cho lifecycle reason/audit persistence truoc khi noi that reason/audit.
+3. Neu tiep tuc Domain integration: Dashboard aggregate can contract/strategy ro truoc khi code, de tranh N+1 call hoac invent endpoint.
+4. Verify toi thieu sau slice: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`.
+5. Khong doc archive tru khi can bang chung lich su cu the; A6/A7, Domain DNS Retry + SSL Pending UI, Tenant Lifecycle Confirm Modal va Audit Log Drawer hien da Done/Verified.
 
 ## Archive Index
 
