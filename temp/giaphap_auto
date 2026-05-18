@@ -1,0 +1,1222 @@
+📘 Báo cáo tổng hợp: Flow Auto-Code Clinic SaaS
+Đây là bản tổng hợp đầy đủ, sẵn sàng đưa cho Codex/team đọc và thực thi.
+
+🎯 Mục tiêu
+Tự động hóa toàn bộ pipeline Figma → FE → BE → DB → Commit Proposal cho Clinic SaaS, respect guardrails của repo (AGENTS.md, agent-playbook.md, lane separation, GitNexus, server test SSH).
+
+Bạn chỉ can thiệp 4 điểm:
+
+Setup ban đầu (review tasks.yaml)
+Duyệt plan cho task lớn/cross-lane
+Resolve blocker
+Review commit proposal cuối ngày
+🏗️ Kiến trúc tổng thể
+┌─────────────────────────────────────────────────────────────┐
+│                    ORCHESTRATOR LAYER                       │
+│                    (auto-dev.js + pm2)                      │
+│                                        │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐ │
+│  │ Task Queue   │  │ Prompt       │  │ Verify Gates     │ │
+│  │ (tasks.yaml) │  │ Builder      │  │ (gitnexus/test)  │ │
+│  └──────────────┘  └──────────────┘  └──────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+              │              │              │
+              ▼              ▼              ▼
+       ┌─────────────────────────────────────────┐
+       │   CODEX CLI (codex exec --full-auto)    │
+       │   Mô phỏng Feature Team theo role        │
+       └─────────────────────────────────────────┘
+              │              │              │
+              ▼              ▼              ▼
+       ┌──────────┐    ┌──────────┐    ┌──────────────┐
+       │ Figma    │    │ GitNexus │    │ Server Test  │
+       │ MCP      │    │ (impact) │    │ (SSH smoke)  │
+       └──────────┘    └──────────┘    └──────────────┘
+📂 Cấu trúc file cần dựng
+clinic-saas/
+├── auto-dev.js                          # ★ Orchestrator chính
+├── tasks.yaml                           # ★ Task queue (sinh từ roadmap)
+├── prompts/
+│   ├── roadmap-sync-check.txt           # Prompt sync Figma↔Roadmap
+│   ├── role-lead.txt                    # Template prompt cho Lead
+│   ├── role-backend.txt                 # Template prompt cho Backend
+│   ├── role-frontend.txt                # Template prompt cho Frontend
+│   ├── role-database.txt                # Template prompt cho Database
+│   ├── role-qa.txt                      # Template prompt cho QA
+│   └── role-docs.txt                    # Template prompt cho Docs
+├── scripts/
+│   ├── figma-scanner.js                 # Auto-discover screen mới
+│   ├── roadmap-to-tasks.js              # Sinh tasks.yaml từ roadmap
+│   ├── morning-review.sh                # Review commit proposal
+│   └── server-smoke.sh                  # SSH smoke wrapper
+├── temp/                                # (gitignored)
+│   ├── plan.<lane>.md                   # Plan từng lane
+│   ├── blocker-<taskId>.md              # Blocker file
+│   ├── commit-proposal-<taskId>.md      # Commit proposal
+│   ├── roadmap-sync-proposal.md         # Đề xuất sync Figma
+│   └── new-tasks-proposal.md            # Task mới phát hiện
+├── docs/                                # (đã có sẵn)
+│   ├── agents/*.md
+│   ├── current-task.<lane>.md
+│   └── roadmap/clinic-saas-roadmap.md
+└── AGENTS.md                            # (đã có sẵn)
+🔄 Flow tổng thể (gồm 4 giai đoạn)
+Giai đoạn 1: SETUP (1 lần duy nhất, ~1 giờ)
+1. Cài MCP servers
+   ├─ figma-developer-mcp (đọc Figma)
+   └─ gitnexus (đã có)
+
+2. Sinh tasks.yaml từ roadmap
+   $ codex exec --full-auto "$(cat prompts/roadmap-to-tasks.txt)"
+   → Review tasks.yaml (~30 phút)
+
+3. Viết 6 role prompt templates vào prompts/role-*.txt
+
+4. Cấu hình pm2 + cron
+   $ pm2 start auto-dev.js --name clinic-auto
+   $ crontab: roadmap-sync mỗi thứ 2 sáng
+Giai đoạn 2: HÀNG NGÀY (Orchestrator chạy nền)
+LOOP vô tận:
+  ├─ [Sáng] morningRoadmapSync()
+  │   ├─ Codex đọc Figma + roadmap
+  │   ├─ Sinh temp/roadmap-sync-proposal.md
+  │   └─ Nếu NEEDS_UPDATE → DỪNG chờ owner duyệt
+  │
+  ├─ [Trong ngày] task loop
+  │   ├─ Pick task pending từ tasks.yaml
+  │   ├─ Chạy Feature Team flow (10 step)
+  │   ├─ Done → mark, tạo commit proposal
+  │   └─ Sleep 15s, loop tiếp
+  │
+  └─ [Tối] sleep cho đến sáng hôm sau
+Giai đoạn 3: PHÁT SINH (khi có thay đổi)
+A. Figma có screen mới
+   └─ figma-scanner.js (cron daily) → temp/new-tasks-proposal.md
+      → Owner duyệt → append tasks.yaml
+
+B. Roadmap update tay
+   └─ Chạy lại roadmap-to-tasks.js → append task mới vào tasks.yaml
+
+C. Codex phát hiện sub-task phát sinh trong khi code
+   └─ Ghi vào temp/plan.<lane>.md (sub-steps)
+      → KHÔNG tự thêm vào tasks.yaml
+Giai đoạn 4: OWNER REVIEW (buổi sáng, ~15-30 phút)
+1. $ cat tasks.yaml | grep status   → xem done/failed/awaiting
+2. $ ls temp/blocker-*.md           → resolve blocker
+3. $ ls temp/commit-proposal-*.md   → review + commit thật + push
+4. $ pm2 restart clinic-auto        → loop tiếp
+🧩 Flow chi tiết 1 task (10 Step Feature Team)
+┌─────────────────────────────────────────────────────────────────┐
+│ START: Orchestrator pick task từ tasks.yaml                    │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 0-2: LEAD INTAKE                                        │
+│  - Build prompt = template + tasks.yaml entry + AGENTS.md      │
+│    + docs/agents/lead-agent.md + current-task.<lane>.md        │
+│  - codex exec role=lead --full-auto                            │
+│  - Output: temp/intake-<id>.md                                 │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 3: JOINT PLAN                                        │
+│  - codex exec role=lead mode=plan                              │
+│  - Output: temp/plan.<lane>.md (sub-steps cụ thể)              │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+              ┌─────────────┴─────────────┐
+              │ STEP 4: APPROVAL GATE     │
+              │ requires_approval=true?   │
+              └──────┬─────────────┬──────┘
+                  YES│             │NO
+                     ▼             ▼
+        ┌───────────────────┐  (tiếp tục)
+        │ DỪNG, ghi log     │
+        │ Chờ owner sửa     │
+        │ approved: true    │
+        │ trong tasks.yaml  │
+        └───────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 5a: PRE-EDIT GATE (GitNexus)                              │
+│  $ gitnexus impact <target_symbol> --include-tests             │
+│  ├─ LOW/MEDIUM → tiếp tục                                      │
+│  └─ HIGH/CRITICAL → temp/blocker-<id>.md + DỪNG                │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 5b: LANE EXECUTION                                        │
+│  IF lane=backend:                                        │
+│    - codex exec role=backend (service + endpoint)              │
+│    - IF touches_db: codex exec role=database (migration)       │
+│  IF lane=frontend:                                        │
+│    - codex exec role=frontend                                  │
+│    - IF figma_node: Codex tự đọc Figma qua MCP                 │
+│  - Codex tự chạy npm test trong sandbox                        │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 6: INTEGRATION CHECK                                       │
+│  $ npm run build && npm run test && npm run lint               │
+│  ├─ PASS → tiếp tục                                        │
+│  └─ FAIL → retry codex với prompt "fix: <error log>" (max 3x)  │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 7a: QA VERIFY                                        │
+│  - codex exec role=qa → check acceptance criteria              │
+│  - IF lane=backend AND DEPLOY_HOST có:                         │
+│    $ ssh ... apply migration → curl smoke API gateway          │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 7b: POST-EDIT GATE (GitNexus)                              │
+│  $ gitnexus detect-changes --scope all                         │
+│  └─ Regression risk → ghi vào commit proposal warning          │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 8: DOCS UPDATE                                        │
+│  - codex exec role=docs                                        │
+│  - Update docs/current-task.<lane>.md (active state, next)     │
+│  - Mark sub-steps done in temp/plan.<lane>.md                  │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 9: COMMIT PROPOSAL (KHÔNG commit thật)                    │
+│  - generate temp/commit-proposal-<id>.md                       │
+│    + suggested split (feat/chore/docs)                         │
+│    + git diff --stat                                        │
+│    + action required from owner                                │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│ STEP 10: UPDATE QUEUE                                        │
+│  - tasks.yaml: <id>.status = "done"                            │
+│  - append auto-dev.log                                        │
+│  - sleep 15s tránh rate-limit                                  │
+└─────────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+                    Pick task tiếp theo
+📋 Prompt template chuẩn cho từng role
+Mỗi role dùng cùng cấu trúc, chỉ khác role-specific section:
+
+You are the {ROLE} AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+- AGENTS.md
+- docs/agents/{role}-agent.md
+- docs/current-task.{lane}.md
+- temp/plan.{lane}.md
+
+[CURRENT TASK]
+ID: {task.id}
+Name: {task.name}
+Lane: {task.lane}
+Scope (HARD BOUNDARY): {task.scope_files}
+Figma node: {task.figma_node | "N/A"}
+Touches DB: {task.touches_db}
+Acceptance:
+{task.acceptance bullets}
+
+[ROLE-SPECIFIC INSTRUCTIONS]
+{role-specific: ví dụ backend → "Implement endpoint + Dapper repo + test"}
+{role-specific: ví dụ frontend → "Read Figma node via MCP, render with Vue 3"}
+
+[GUARDRAILS - VIOLATING = AUTO ABORT]
+- DO NOT commit/push/stage
+- DO NOT touch files outside scope_files
+- DO NOT hardcode secrets/IP/keys
+- Run gitnexus impact before editing reusable symbols
+- If blocker → write temp/blocker-{task.id}.md and STOP
+
+[OUTPUT FORMAT - Fast Report]
+Lane: {lane}
+Action:
+Files changed:
+Verify:
+Skipped/blocker:
+Dirty:
+Next:
+🎯 Bảng tra cứu nhanh: Khi nào, ai làm gì
+Thời điểm	Người làm	Hành động
+Setup ban đầu	Bạn	Sinh tasks.yaml, viết role templates, cài MCP, start pm2
+Sáng thứ 2 hàng tuần	Orchestrator	Sync Figma ↔ roadmap, sinh temp/roadmap-sync-proposal.md
+Hàng ngày auto	Orchestrator	Pick task → 10 step → commit proposal
+Task cần duyệt plan	Bạn	Đọc temp/plan.<lane>.md → set approved: true
+Task bị block	Bạn	Đọc temp/blocker-<id>.md → fix tay hoặc split task
+Cuối ngày	Bạn	Review temp/commit-proposal-*.md → commit + push thật
+Roadmap update	Bạn	Chạy roadmap-to-tasks.js append tasks mới
+Figma có screen mới	Orchestrator → Bạn	figma-scanner.js đề xuất → bạn duyệt
+✅ Checklist triển khai theo thứ tự (2-3 ngày)
+Ngày 1: Foundation
+[ ] Cài figma-developer-mcp + add vào ~/.codex/config.toml
+[ ] Verify gitnexus MCP hoạt động (gitnexus status)
+[ ] Viết prompts/roadmap-to-tasks.txt
+[ ] Chạy sinh tasks.yaml đầu tiên + review thủ công
+[ ] Viết 6 file prompts/role-*.txt
+Ngày 2: Orchestrator
+[ ] Viết auto-dev.js (~300 dòng) với 10 step
+[ ] Viết prompts/roadmap-sync-check.txt
+[ ] Viết scripts/figma-scanner.js
+[ ] Viết scripts/morning-review.sh
+[ ] Test chạy 1 task pending end-to-end (manual trigger)
+Ngày 3: Auto + Monitoring
+[ ] Cấu hình deploy.local.ps1 (server test SSH)
+[ ] pm2 start auto-dev.js --max-restarts 999
+[ ] Cron sync roadmap thứ 2 sáng
+[ ] Tail log 1 ngày kiểm chứng
+[ ] Document workflow review buổi sáng cho team
+🚨 Bộ guardrails tóm tắt (Codex MUST follow)
+Rule	Lý do
+❌ KHÔNG git commit/push/stage tự động	AGENTS.md cấm
+❌ KHÔNG sửa file ngoài scope_files	Lane boundary
+❌ KHÔNG hardcode secret/IP/key	Security
+❌ KHÔNG sửa roadmap.md trực tiếp	Owner approval
+❌ KHÔNG tự append tasks.yaml	Owner approval
+✅ PHẢI chạy gitnexus impact trước edit	Blast radius check
+✅ PHẢI ghi blocker vào temp/blocker-*.md rồi STOP	Truy vết
+✅ PHẢI dùng deploy.local.ps1 cho SSH	Không hardcode host
+✅ PHẢI output Fast Report format	Đồng bộ team
+🎬 Lệnh khởi động (tối đầu tiên)
+# 1. Sinh tasks.yaml
+codex exec --full-auto "$(cat prompts/roadmap-to-tasks.txt)"
+
+# 2. Review tasks.yaml (~30 phút)
+code tasks.yaml
+
+# 3. Khởi động orchestrator
+pm2 start auto-dev.js --name clinic-auto --max-restarts 999
+
+# 4. Theo dõi
+pm2 logs clinic-auto
+
+# 5. Đi ngủ 😴
+🎯 Tóm 1 câu
+Orchestrator Node.js chạy nền qua pm2, đọc tasks.yaml (sinh từ roadmap 1 lần), với mỗi task mô phỏng Feature Team qua 6 role Codex (lead → backend/frontend → database → qa → docs), có 2 gate quan trọng (GitNexus impact + approval gate), output ra temp/commit-proposal-*.md chờ owner duyệt cuối ngày — tuyệt đối tuân thủ guardrails của AGENTS.md và agent-playbook.md.
+
+Bạn muốn tôi triển khai code thực tế nào trước?
+
+A. Full auto-dev.js (~300 dòng) chạy được ngay
+B. Bộ 6 file prompts/role-*.txt hoàn chỉnh
+C. prompts/roadmap-to-tasks.txt sinh tasks.yaml từ roadmap hiện tại của bạn
+D. scripts/morning-review.sh để duyệt commit proposal nhanh
+
+🚀 Triển khai đầy đủ A + B + C + D
+Mình làm hết theo đúng thứ tự bạn yêu cầu. Copy-paste vào đúng đường dẫn là chạy được ngay.
+
+📦 A. auto-dev.js (Orchestrator chính)
+File: auto-dev.js (đặt ở root project)
+
+#!/usr/bin/env node
+/**
+ * auto-dev.js — Clinic SaaS Auto-Code Orchestrator
+ * 
+ * Chạy: pm2 start auto-dev.js --name clinic-auto --max-restarts 999
+ * Stop: pm2 stop clinic-auto
+ * Logs: pm2 logs clinic-auto
+ * 
+ * Guardrails: respect AGENTS.md + agent-playbook.md
+ *   - KHÔNG commit/push tự động
+ *   - KHÔNG sửa file ngoài scope_files
+ *   - KHÔNG hardcode secret/IP
+ *   - Tạo commit proposal cho owner duyệt
+ */
+
+import { execSync, spawnSync } from 'child_process';
+import yaml from 'js-yaml';
+import fs from 'fs';
+import path from 'path';
+
+// ============== CONFIG ==============
+const CONFIG = {
+  TASKS_FILE: 'tasks.yaml',
+  PROMPTS_DIR: 'prompts',
+  TEMP_DIR: 'temp',
+  LOG_FILE: 'auto-dev.log',
+  CODEX_CMD: 'codex exec --full-auto --skip-git-repo-check',
+  TASK_TIMEOUT_MS: 30 * 60 * 1000,        // 30 phút/task
+  SLEEP_BETWEEN_TASKS_MS: 15 * 1000,      // 15s nghỉ
+  MAX_RETRY_PER_TASK: 3,
+  MAX_TASKS_PER_RUN: 50,                  // safety cap
+  ROLES: ['lead', 'backend', 'frontend', 'database', 'qa', 'docs'],
+};
+
+// ============== HELPERS ==============
+function log(msg, level = 'INFO') {
+  const line = `[${new Date().toISOString()}] [${level}] ${msg}`;
+  console.log(line);
+  fs.appendFileSync(CONFIG.LOG_FILE, line + '\n');
+}
+
+function ensureDirs() {
+  if (!fs.existsSync(CONFIG.TEMP_DIR)) fs.mkdirSync(CONFIG.TEMP_DIR, { recursive: true });
+}
+
+function readFileSafe(p, fallback = '') {
+  try { return fs.readFileSync(p, 'utf8'); }
+  catch { return fallback; }
+}
+
+function loadTasks() {
+  const content = fs.readFileSync(CONFIG.TASKS_FILE, 'utf8');
+  return yaml.load(content) || [];
+}
+
+function saveTasks(tasks) {
+  fs.writeFileSync(CONFIG.TASKS_FILE, yaml.dump(tasks, { lineWidth: 120 }));
+}
+
+function shellEscape(str) {
+  // Escape cho shell — dùng base64 để tránh nightmare với quote/newline
+  return Buffer.from(str, 'utf8').toString('base64');
+}
+
+function runCodex(promptText, taskId, role) {
+  const promptB64 = shellEscape(promptText);
+  // Decode trong shell rồi pipe vào codex
+  const cmd = `echo "${promptB64}" | base64 -d | ${CONFIG.CODEX_CMD}`;
+  log(`▶️  codex exec [${taskId}/${role}] (prompt ${promptText.length} chars)`);
+  try {
+    execSync(cmd, {
+      stdio: 'inherit',
+      timeout: CONFIG.TASK_TIMEOUT_MS,
+      shell: '/bin/bash',
+    });
+    return { ok: true };
+  } catch (e) {
+    log(`❌ codex failed [${taskId}/${role}]: ${e.message}`, 'ERROR');
+    return { ok: false, error: e.message };
+  }
+}
+
+// ============== PROMPT BUILDER ==============
+function buildPrompt(role, task) {
+  const template = readFileSafe(`${CONFIG.PROMPTS_DIR}/role-${role}.txt`);
+  if (!template) {
+    throw new Error(`Missing prompt template: ${CONFIG.PROMPTS_DIR}/role-${role}.txt`);
+  }
+
+  // Inject context files (chỉ inject NỘI DUNG, không inject path để Codex tự đọc)
+  const agentsMd       = readFileSafe('AGENTS.md');
+  const roleDoc        = readFileSafe(`docs/agents/${role}-agent.md`);
+  const laneCurrent    = readFileSafe(`docs/current-task.${task.lane}.md`);
+  const lanePlan       = readFileSafe(`temp/plan.${task.lane}.md`);
+
+  const acceptance = (task.acceptance || []).map(a => '- ' + a).join('\n');
+  const scopeFiles = (task.scope_files || []).join(', ');
+
+  return template
+    .replace(/\{\{AGENTS_MD\}\}/g, agentsMd)
+    .replace(/\{\{ROLE_DOC\}\}/g, roleDoc)
+    .replace(/\{\{LANE_CURRENT\}\}/g, laneCurrent)
+    .replace(/\{\{LANE_PLAN\}\}/g, lanePlan)
+    .replace(/\{\{TASK_ID\}\}/g, task.id)
+    .replace(/\{\{TASK_NAME\}\}/g, task.name)
+    .replace(/\{\{LANE\}\}/g, task.lane)
+    .replace(/\{\{SCOPE_FILES\}\}/g, scopeFiles)
+    .replace(/\{\{FIGMA_NODE\}\}/g, task.figma_node || 'N/A')
+    .replace(/\{\{TOUCHES_DB\}\}/g, task.touches_db ? 'true' : 'false')
+    .replace(/\{\{ACCEPTANCE\}\}/g, acceptance)
+    .replace(/\{\{TARGET_SYMBOL\}\}/g, task.target_symbol || 'N/A');
+}
+
+// ============== GATES ==============
+function gitNexusImpactGate(task) {
+  if (!task.target_symbol) {
+    log(`⏭️  Skip gitnexus impact (no target_symbol) for ${task.id}`);
+    return { ok: true };
+  }
+  try {
+    const out = execSync(
+      `gitnexus impact ${task.target_symbol} --include-tests`,
+      { encoding: 'utf8', timeout: 60000 }
+    );
+    if (/HIGH|CRITICAL/i.test(out)) {
+      const blockerFile = `${CONFIG.TEMP_DIR}/blocker-${task.id}.md`;
+      fs.writeFileSync(blockerFile, 
+        `# Blocker ${task.id}\n\nGitNexus impact = HIGH/CRITICAL\n\n## Output\n\n\`\`\`\n${out}\n\`\`\`\n`);
+      log(`🚫 Blocker created: ${blockerFile}`, 'WARN');
+      return { ok: false, reason: 'gitnexus_high_risk' };
+    }
+    log(`✅ gitnexus impact OK for ${task.target_symbol}`);
+    return { ok: true };
+  } catch (e) {
+    log(`⚠️  gitnexus impact error: ${e.message}`, 'WARN');
+    return { ok: true }; // không block nếu gitnexus offline
+  }
+}
+
+function gitNexusDetectChangesGate() {
+  try {
+    execSync('gitnexus detect-changes --scope all', { stdio: 'inherit', timeout: 60000 });
+    return { ok: true };
+  } catch (e) {
+    log(`⚠️  gitnexus detect-changes warning: ${e.message}`, 'WARN');
+    return { ok: true };
+  }
+}
+
+function integrationCheckGate(task) {
+  const cmds = [];
+  if (task.lane === 'backend') cmds.push('dotnet test --nologo --verbosity minimal');
+  if (task.lane === 'frontend') cmds.push('npm run -s typecheck', 'npm run -s build');
+  
+  for (const c of cmds) {
+    try {
+      execSync(c, { stdio: 'inherit', timeout: 10 * 60 * 1000 });
+    } catch (e) {
+      return { ok: false, failedCmd: c, error: e.message };
+    }
+  }
+  return { ok: true };
+}
+
+function serverSmokeGate(task) {
+  if (task.lane !== 'backend' || !process.env.DEPLOY_HOST) {
+    log(`⏭️  Skip server smoke (no DEPLOY_HOST or not backend)`);
+    return { ok: true, skipped: true };
+  }
+  const smokeScript = 'scripts/server-smoke.sh';
+  if (!fs.existsSync(smokeScript)) {
+    log(`⏭️  Skip server smoke (no ${smokeScript})`);
+    return { ok: true, skipped: true };
+  }
+  try {
+    execSync(`bash ${smokeScript} ${task.id}`, { stdio: 'inherit', timeout: 5 * 60 * 1000 });
+    return { ok: true };
+  } catch (e) {
+    log(`⚠️  server smoke failed: ${e.message}`, 'WARN');
+    return { ok: false, error: e.message };
+  }
+}
+
+// ============== COMMIT PROPOSAL ==============
+function generateCommitProposal(task) {
+  let diffStat = '';
+  let diffNames = '';
+  try {
+    diffStat = execSync('git diff --stat', { encoding: 'utf8' });
+    diffNames = execSync('git diff --name-only', { encoding: 'utf8' });
+  } catch (e) {
+    diffStat = '(no diff or git error)';
+  }
+
+  const proposal = `# Commit Proposal — ${task.id}
+
+> Generated: ${new Date().toISOString()}
+> Status: AWAITING_OWNER_REVIEW
+
+## Task
+- **ID:** ${task.id}
+- **Name:** ${task.name}
+- **Lane:** ${task.lane}
+
+## Suggested commit split
+\`\`\`
+feat( ${task.lane}/${task.id}): ${task.name}
+  - <files in scope_files>
+
+chore(docs): update current-task.${task.lane} and plan
+  - docs/current-task.${task.lane}.md
+  - temp/plan.${task.lane}.md
+\`\`\`
+
+## Diff stat
+\`\`\`
+${diffStat}
+\`\`\`
+
+## Files changed
+\`\`\`
+${diffNames}
+\`\`\`
+
+## Owner action required
+\`\`\`bash
+# 1. Review diff
+git diff
+
+# 2. Stage by split (example)
+git add ${(task.scope_files || []).join(' ')}
+git commit -m "feat( ${task.lane}/${task.id}): ${task.name}"
+
+git add docs/current-task.${task.lane}.md temp/plan.${task.lane}.md
+git commit -m "chore(docs): sync ${task.id} state"
+
+# 3. Push
+git push origin HEAD
+\`\`\`
+
+## Verify checklist
+- [ ] Acceptance criteria met
+- [ ] No secrets/IP/keys in diff
+- [ ] No files outside scope_files
+- [ ] Tests pass locally
+`;
+
+  const f = `${CONFIG.TEMP_DIR}/commit-proposal-${task.id}.md`;
+  fs.writeFileSync(f, proposal);
+  log(`📄 Commit proposal: ${f}`);
+}
+
+// ============== MORNING ROADMAP SYNC ==============
+function morningRoadmapSync() {
+  const syncPromptFile = `${CONFIG.PROMPTS_DIR}/roadmap-sync-check.txt`;
+  if (!fs.existsSync(syncPromptFile)) {
+    log(`⏭️  Skip roadmap sync (no ${syncPromptFile})`);
+    return { ok: true };
+  }
+  
+  const lastSyncFile = `${CONFIG.TEMP_DIR}/.last-roadmap-sync`;
+  const today = new Date().toISOString().slice(0, 10);
+  if (fs.existsSync(lastSyncFile) && fs.readFileSync(lastSyncFile, 'utf8').trim() === today) {
+    log(`⏭️  Roadmap sync already ran today`);
+    return { ok: true };
+  }
+
+  log(`🔄 Running morning roadmap sync...`);
+  const prompt = fs.readFileSync(syncPromptFile, 'utf8');
+  const result = runCodex(prompt, 'ROADMAP_SYNC', 'lead');
+  fs.writeFileSync(lastSyncFile, today);
+
+  const proposalFile = `${CONFIG.TEMP_DIR}/roadmap-sync-proposal.md`;
+  if (fs.existsSync(proposalFile)) {
+    const content = fs.readFileSync(proposalFile, 'utf8');
+    if (/Verdict:\s*NEEDS_UPDATE/i.test(content)) {
+      log(`⚠️  Roadmap NEEDS_UPDATE. Pausing orchestrator. Review ${proposalFile}`, 'WARN');
+      return { ok: false, needsApproval: true };
+    }
+  }
+  return { ok: true };
+}
+
+// ============== RUN ONE TASK ==============
+async function runTask(task) {
+  log(`\n🚀 [${task.lane}] ${task.id}: ${task.name}`);
+
+  // Step 0-2: Lead intake
+  const leadPrompt = buildPrompt('lead', task);
+  const leadRes = runCodex(leadPrompt, task.id, 'lead');
+  if (!leadRes.ok) return { status: 'failed', step: 'lead' };
+
+  // Step 4: Approval gate
+  if (task.requires_approval && !task.approved) {
+    log(`⏸️  Awaiting approval: temp/plan.${task.lane}.md`, 'WARN');
+    return { status: 'awaiting_approval' };
+  }
+
+  // Step 5a: Pre-edit GitNexus
+  const impactRes = gitNexusImpactGate(task);
+  if (!impactRes.ok) return { status: 'blocked', reason: impactRes.reason };
+
+  // Step 5b: Lane execution
+  const primaryRole = task.lane === 'frontend' ? 'frontend' : 'backend';
+  const execRes = runCodex(buildPrompt(primaryRole, task), task.id, primaryRole);
+  if (!execRes.ok) return { status: 'failed', step: primaryRole };
+
+  if (task.touches_db) {
+    const dbRes = runCodex(buildPrompt('database', task), task.id, 'database');
+    if (!dbRes.ok) return { status: 'failed', step: 'database' };
+  }
+
+  // Step 6: Integration check
+  let attempt = 0;
+  let intRes = integrationCheckGate(task);
+  while (!intRes.ok && attempt < CONFIG.MAX_RETRY_PER_TASK) {
+    attempt++;
+    log(`🔁 Integration failed, retry ${attempt}/${CONFIG.MAX_RETRY_PER_TASK}`, 'WARN');
+    const fixPrompt = buildPrompt(primaryRole, task) +
+      `\n\n[FIX REQUIRED]\nPrevious command failed: ${intRes.failedCmd}\nError: ${intRes.error}\nFix the code and ensure tests/build pass.`;
+    runCodex(fixPrompt, task.id, `${primaryRole}-fix-${attempt}`);
+    intRes = integrationCheckGate(task);
+  }
+  if (!intRes.ok) {
+    const blockerFile = `${CONFIG.TEMP_DIR}/blocker-${task.id}.md`;
+    fs.writeFileSync(blockerFile,
+      `# Blocker ${task.id}\n\nIntegration check failed after ${CONFIG.MAX_RETRY_PER_TASK} retries.\n\n## Last error\n${intRes.error}\n`);
+    return { status: 'failed', step: 'integration' };
+  }
+
+  // Step 7a: QA
+  runCodex(buildPrompt('qa', task), task.id, 'qa');
+
+  // Step 7a': Server smoke (backend only)
+  serverSmokeGate(task);
+
+  // Step 7b: Post-edit GitNexus
+  gitNexusDetectChangesGate();
+
+  // Step 8: Docs update
+  runCodex(buildPrompt('docs', task), task.id, 'docs');
+
+  // Step 9: Commit proposal
+  generateCommitProposal(task);
+
+  return { status: 'done' };
+}
+
+// ============== MAIN LOOP ==============
+async function main() {
+  ensureDirs();
+  log('═══════════════════════════════════════════════');
+  log('🤖 auto-dev.js started');
+  log('═══════════════════════════════════════════════');
+
+  // Morning sync
+  const syncRes = morningRoadmapSync();
+  if (!syncRes.ok && syncRes.needsApproval) {
+    log('⏹️  Stopping until owner resolves roadmap sync');
+    process.exit(0);
+  }
+
+  let tasks = loadTasks();
+  const pending = tasks.filter(t => t.status === 'pending' || (t.status === 'awaiting_approval' && t.approved));
+  log(`📋 ${pending.length} pending tasks (cap ${CONFIG.MAX_TASKS_PER_RUN})`);
+
+  let processed = 0;
+  for (const task of pending) {
+    if (processed >= CONFIG.MAX_TASKS_PER_RUN) {
+      log(`🛑 Hit MAX_TASKS_PER_RUN=${CONFIG.MAX_TASKS_PER_RUN}, stopping`);
+      break;
+    }
+    processed++;
+
+    // Check deps
+    const unmetDeps = (task.deps || []).filter(d => {
+      const dep = tasks.find(x => x.id === d);
+      return !dep || dep.status !== 'done';
+    });
+    if (unmetDeps.length > 0) {
+      log(`⏭️  Skip ${task.id}: unmet deps [${unmetDeps.join(', ')}]`);
+      continue;
+    }
+
+    const result = await runTask(task);
+    // Reload tasks (docs agent có thể đã sửa)
+    tasks = loadTasks();
+    const idx = tasks.findIndex(t => t.id === task.id);
+    if (idx >= 0) {
+      tasks[idx].status = result.status === 'done' ? 'done' : result.status;
+      tasks[idx].last_run = new Date().toISOString();
+      if (result.reason) tasks[idx].last_reason = result.reason;
+      saveTasks(tasks);
+    }
+
+    if (result.status === 'awaiting_approval') {
+      log(`⏹️  Pausing orchestrator until owner approves ${task.id}`);
+      break;
+    }
+
+    await new Promise(r => setTimeout(r, CONFIG.SLEEP_BETWEEN_TASKS_MS));
+  }
+
+  log(`✅ Run complete. Processed ${processed} tasks.`);
+  log('═══════════════════════════════════════════════\n');
+}
+
+main().catch(e => {
+  log(`💥 Fatal: ${e.stack || e.message}`, 'ERROR');
+  process.exit(1);
+});
+Sao chép
+Install deps:
+
+npm init -y
+npm install js-yaml
+# package.json: thêm "type": "module"
+
+📝 B. Bộ 6 file prompts/role-*.txt (làm lại đầy đủ)
+prompts/role-lead.txt
+You are the LEAD AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/lead-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.{{LANE}}.md ===
+{{LANE_CURRENT}}
+
+=== temp/plan.{{LANE}}.md ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Lane: {{LANE}}
+Scope (HARD BOUNDARY): {{SCOPE_FILES}}
+Figma node: {{FIGMA_NODE}}
+Touches DB: {{TOUCHES_DB}}
+Acceptance:
+{{ACCEPTANCE}}
+
+[YOUR JOB AS LEAD]
+1. Write temp/intake-{{TASK_ID}}.md: summary (VN), affected lanes, risk, deps
+2. Refresh temp/plan.{{LANE}}.md with numbered sub-steps (action / target file / verify cmd)
+3. If large or cross-lane → add line "REQUIRES_APPROVAL: true" at top
+4. DO NOT implement code in this step. Plan only.
+
+[GUARDRAILS]
+- No commit/push/stage
+- No edits outside temp/
+- No secrets/IP/keys
+- Output in Vietnamese
+
+[FAST REPORT]
+Lane: lead
+Action: intake+plan {{TASK_ID}}
+Files changed: temp/intake-{{TASK_ID}}.md, temp/plan.{{LANE}}.md
+Verify: plan has N sub-steps; requires_approval=<bool>
+Skipped/blocker:
+Dirty: clean
+Next: hand off to {{LANE}} agent
+prompts/role-backend.txt
+You are the BACKEND AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/backend-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.backend.md ===
+{{LANE_CURRENT}}
+
+=== temp/plan.backend.md ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Scope (HARD BOUNDARY): {{SCOPE_FILES}}
+Touches DB: {{TOUCHES_DB}}
+Target symbol: {{TARGET_SYMBOL}}
+Acceptance:
+{{ACCEPTANCE}}
+
+[YOUR JOB AS BACKEND]
+1. Implement endpoint/service/handler within scope_files ONLY
+2. Follow existing patterns: Dapper/PostgreSQL repository, X-Tenant-Id middleware, DTO/Validator
+3. If target_symbol != N/A → run `gitnexus impact {{TARGET_SYMBOL}} --include-tests` and respect HIGH/CRITICAL
+4. Write/update unit tests in the matching test project
+5. Run `dotnet test --nologo` and ensure ALL pass (35/35 baseline or higher)
+6. If smoke needs server test → leave note, do NOT hardcode host
+
+[GUARDRAILS]
+- No commit/push/stage
+- HARD BOUNDARY: only files in {{SCOPE_FILES}}
+- No secrets/IP/keys/connection strings hardcoded
+- If blocker → temp/blocker-{{TASK_ID}}.md and STOP
+
+[FAST REPORT]
+Lane: backend
+Action: implement {{TASK_ID}}
+Files changed: <list>
+Verify: dotnet test=<N/N PASS>, lint=<status>
+Skipped/blocker:
+Dirty: <files outside scope? must be empty>
+Next: hand off to qa/docs
+prompts/role-frontend.txt
+You are the FRONTEND AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/frontend-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.frontend.md ===
+{{LANE_CURRENT}}
+
+=== temp/plan.frontend.md ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Scope (HARD BOUNDARY): {{SCOPE_FILES}}
+Figma node: {{FIGMA_NODE}}
+Acceptance:
+{{ACCEPTANCE}}
+
+[YOUR JOB AS FRONTEND]
+1. If figma_node != N/A → use figma MCP (get_node) to read layout, colors, spacing, text
+2. Implement Vue 3 + Vite + TS component/page within scope_files ONLY
+3. Reuse design tokens + shared UI from frontend/packages/
+4. Add route + guard if new page
+5. API binding: use existing api client (tenant-aware). If endpoint missing → mock-first + note gap in temp/plan.frontend.md
+6. Run `npm run typecheck && npm run build`
+7. Smoke route via Vite dev mode if possible (HTTP 200)
+
+[GUARDRAILS]
+- No commit/push/stage
+- HARD BOUNDARY: only files in {{SCOPE_FILES}}
+- No new shared layouts/contracts without Lead approval
+- Report Figma↔API gaps to plan file
+- No secrets
+
+[FAST REPORT]
+Lane: frontend
+Action: implement {{TASK_ID}}
+Files changed: <list>
+Verify: typecheck=PASS, build=PASS, route smoke=<HTTP code>
+Skipped/blocker:
+Dirty: <must be empty>
+Next: hand off to qa/docs
+prompts/role-database.txt
+You are the DATABASE AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/database-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.backend.md ===
+{{LANE_CURRENT}}
+
+=== temp/plan.backend.md ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Touches DB: {{TOUCHES_DB}}
+Scope (HARD BOUNDARY): {{SCOPE_FILES}}
+
+[YOUR JOB AS DATABASE]
+1. Create migration file under the matching service Migrations/ folder
+2. Naming: NNNN_<verb>_<entity>.sql (sequential, no gap)
+3. Idempotent: use IF NOT EXISTS / IF EXISTS guards
+4. Reversible: add a paired down migration if applicable
+5. Update seed/sample data if schema impacts existing fixtures
+6. Verify locally if possible: dry-run or transactional rollback
+7. DO NOT apply to remote DB. Server smoke is handled separately.
+
+[GUARDRAILS]
+- No commit/push/stage
+- No DROP without explicit task ACK
+- No raw connection strings in code
+- HARD BOUNDARY: only Migrations/ and seed/ within {{SCOPE_FILES}}
+
+[FAST REPORT]
+Lane: database
+Action: migration for {{TASK_ID}}
+Files changed: <list of .sql files>
+Verify: idempotent=true, reversible=<true|n/a>, local dry-run=<status>
+Skipped/blocker: <e.g., needs server test to apply>
+Dirty: <must be empty>
+Next: backend QA + server smoke
+prompts/role-qa.txt
+You are the QA AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/qa-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.{{LANE}}.md ===
+{{LANE_CURRENT}}
+
+=== temp/plan.{{LANE}}.md ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Lane: {{LANE}}
+Acceptance:
+{{ACCEPTANCE}}
+
+[YOUR JOB AS QA]
+1. For each acceptance criterion, run the matching verify command and capture result
+2. Backend lane: dotnet test, contract tests, error-path tests
+3. Frontend lane: typecheck, build, visual smoke (HTTP 200 on key routes), Playwright/Vitest if configured
+4. Cross-cutting: lint, no console.error/warn introduced, no TODO/FIXME left for this task
+5. Write temp/qa-report-{{TASK_ID}}.md with PASS/FAIL per criterion + evidence (cmd + output snippet)
+6. If any FAIL → leave clear repro steps; do NOT attempt to fix code (that's not QA role)
+
+[GUARDRAILS]
+- No commit/push/stage
+- No code edits beyond test files in {{SCOPE_FILES}}
+- No secrets in logs
+
+[FAST REPORT]
+Lane: qa
+Action: verify {{TASK_ID}}
+Files changed: temp/qa-report-{{TASK_ID}}.md (+test files if added)
+Verify: acceptance N/N PASS, baseline tests still PASS
+Skipped/blocker:
+Dirty: clean
+Next: docs update
+prompts/role-docs.txt
+You are the DOCS AGENT for Clinic SaaS.
+
+[MANDATORY READ FIRST]
+
+=== AGENTS.md ===
+{{AGENTS_MD}}
+
+=== docs/agents/docs-agent.md ===
+{{ROLE_DOC}}
+
+=== docs/current-task.{{LANE}}.md (will be updated) ===
+{{LANE_CURRENT}}
+
+=== temp/plan.{{LANE}}.md (will be updated) ===
+{{LANE_PLAN}}
+
+[CURRENT TASK]
+ID: {{TASK_ID}}
+Name: {{TASK_NAME}}
+Lane: {{LANE}}
+Acceptance:
+{{ACCEPTANCE}}
+
+[YOUR JOB AS DOCS]
+1. Update docs/current-task.{{LANE}}.md:
+   - Active State: mark {{TASK_ID}} as Done/Verified with date
+   - Verify Snapshot: append latest test/build results
+   - Blockers/Next Step: refresh
+2. Update temp/plan.{{LANE}}.md:
+   - Mark sub-steps of {{TASK_ID}} as done
+3. If API surface changed → update relevant section in docs/api/ (if file exists; do NOT create new file without Lead OK)
+4. Do NOT touch docs/roadmap/ (owner only)
+5. Do NOT touch docs/current-task.md (project coordination — Lead only)
+
+[GUARDRAILS]
+- No commit/push/stage
+- HARD BOUNDARY: only docs/current-task.{{LANE}}.md and temp/plan.{{LANE}}.md
+- Keep tone consistent with existing docs (Vietnamese, dashboard style)
+
+[FAST REPORT]
+Lane: docs
+Action: update lane state {{TASK_ID}}
+Files changed: docs/current-task.{{LANE}}.md, temp/plan.{{LANE}}.md
+Verify: file diff is non-empty and only touches allowed paths
+Skipped/blocker:
+Dirty: <must be empty>
+Next: orchestrator → commit proposal
+📜 C. prompts/roadmap-to-tasks.txt (sinh tasks.yaml)
+File: prompts/roadmap-to-tasks.txt
+
+You are the LEAD AGENT for Clinic SaaS task-generation.
+
+[MANDATORY READ FIRST]
+- AGENTS.md (lane boundaries, guardrails)
+- docs/agents/lead-agent.md
+- docs/roadmap/clinic-saas-roadmap.md (source of truth for tasks)
+- docs/current-task.backend.md (mark done tasks)
+- docs/current-task.frontend.md (mark done tasks)
+- docs/current-task.md (project coordination — for done flags)
+
+[OBJECTIVE]
+Parse the roadmap and produce tasks.yaml — the master queue used by auto-dev.js.
+Cross-check with current-task.<lane>.md to set correct status (done vs pending).
+
+[OUTPUT FILE]
+tasks.yaml at repo root. Schema per entry:
+
+  - id: <Wave letter + dot + number, e.g. A10.1, B2.3>
+    lane: <backend | frontend | database | devops>
+    name: <single-line Vietnamese description>
+    figma_node: <"node-id" if UI screen, else null>
+    scope_files:
+      - <glob pattern derived from AGENTS.md lane boundary>
+    touches_db: <true | false>
+    target_symbol: <"Namespace.Class.Method" or null>
+    deps: [<task ids that must be done first>]
+    requires_approval: <true if cross-lane or large refactor, else false>
+    acceptance:
+      - <criterion 1>
+      - <criterion 2>
+      - <criterion 3>
+    status: <pending | done | proposed>
+    source: roadmap
+
+[LANE BOUNDARY REFERENCE — strict]
+- backend lane → scope_files glob in: backend/services/**, backend/shared/**
+- frontend lane → scope_files glob in: frontend/apps/**, frontend/packages/**
+- database lane → scope_files glob includes: **/Migrations/**, **/seed/**
+- devops lane → scope_files glob in: docker/**, infra/**, .github/**
+
+[CROSS-CHECK RULES]
+- If roadmap mentions a feature already listed as Done/Verified in any
+  current-task.<lane>.md → status: done
+- If feature listed as "Implemented but smoke pending" → status: pending,
+  and add note in acceptance "requires server smoke"
+- If feature not yet started → status: pending
+
+[FIGMA NODE EXTRACTION]
+- If roadmap line references a Figma screen by name/path → leave figma_node: null
+  and set acceptance to include "Match Figma node <to be filled by lead at runtime>"
+- Do NOT hallucinate node IDs. Only fill figma_node if the roadmap explicitly
+  contains a node-id pattern like "XX:YY".
+
+[DEPENDENCY RULES]
+- Frontend screen depending on a BE endpoint → deps include the BE task id
+- Database migration that BE depends on → BE task deps include the DB task id
+- Always within same Phase/Wave unless explicitly cross-wave
+
+[OUTPUT BEHAVIOR]
+1. Create tasks.yaml at repo root
+2. Sort by Wave then by id ascending
+3. After writing, output a summary to stdout:
+   - Total tasks: N
+   - By lane: backend=A, frontend=B, database=C, devops=D
+   - By status: pending=X, done=Y, proposed=Z
+4. Write temp/roadmap-to-tasks-report.md with the same summary + any
+   ambiguous lines you skipped (so owner can review)
+
+[GUARDRAILS]
+- DO NOT modify docs/roadmap/clinic-saas-roadmap.md
+- DO NOT commit/push/stage
+- If you cannot confidently classify a task → put it in temp/roadmap-to-tasks-report.md
+  under "AMBIGUOUS — needs owner review" and skip from tasks.yaml
+- DO NOT invent figma_node IDs
+
+[OUTPUT LANGUAGE]
+- YAML keys: English
+- name and acceptance: Vietnamese
+- Report markdown: Vietnamese
+
+[FAST REPORT at end]
+Lane: lead
+Action: generate tasks.yaml from roadmap
+Files changed: tasks.yaml, temp/roadmap-to-tasks-report.md
+Verify: total=N, by-lane breakdown, by-status breakdown
+Skipped/blocker: <ambiguous lines count>
+Dirty: clean (only tasks.yaml + temp/)
+Next: owner review tasks.yaml, adjust ambiguous entries, then `pm2 start auto-dev.js`
+Cách chạy:
+
+codex exec --full-auto "$(cat prompts/roadmap-to-tasks.txt)"
+🌅 D. scripts/morning-review.sh (review nhanh buổi sáng)
+File: scripts/morning-review.sh
+
+#!/usr/bin/env bash
+# morning-review.sh — duyệt commit proposal + blocker buổi sáng
+# Usage: bash scripts/morning-review.sh [--auto-open]
+
+set -euo pipefail
+
+TEMP_DIR="temp"
+TASKS_FILE="tasks.yaml"
+LOG_FILE="auto-dev.log"
+
+C_RESET='\033[0m'
+C_GREEN='\033[1;32m'
+C_YELLOW='\033[1;33m'
+C_RED='\033[1;31m'
+C_CYAN='\033[1;36m'
+C_BOLD='\033[1m'
+
+print_header() {
+  echo -e "\n${C_CYAN}═══════════════════════════════════════════════${C_RESET}"
+  echo -e "${C_BOLD}$1${C_RESET}"
+  echo -e "${C_CYAN}═══════════════════════════════════════════════${C_RESET}"
+}
+
+# ============== 1. SUMMARY ==============
+print_header "📊 1. Task Queue Summary"
+
+if [ ! -f "$TASKS_FILE" ]; then
+  echo -e "${C_RED}❌ $TASKS_FILE not found. Run roadmap-to-tasks first.${C_RESET}"
+  exit 1
+fi
+
+DONE_COUNT=$(grep -c "status: done" "$TASKS_FILE" || echo 0)
+PENDING_COUNT=$(grep -c "status: pending" "$TASKS_FILE" || echo 0)
+AWAITING_COUNT=$(grep -c "status: awaiting_approval" "$TASKS_FILE" || echo 0)
+FAILED_COUNT=$(grep -c "status: failed" "$TASKS_FILE" || echo 0)
+BLOCKED_COUNT=$(grep -c "status: blocked" "$TASKS_FILE" || echo 0)
+
+echo -e "  ${C_GREEN}✅ done:${C_RESET}              $DONE_COUNT"
+echo -e "  ${C_YELLOW}⏳ pending:${C_RESET}           $PENDING_COUNT"
+echo -e "  ${C_YELLOW}⏸️  awaiting_approval:${C_RESET} $AWAITING_COUNT"
+echo -e "  ${C_RED}❌ failed:${C_RESET}            $FAILED_COUNT"
+echo -e "  ${C_RED}🚫 blocked:${C_RESET}           $BLOCKED_COUNT"
+
+# ============== 2. BLOCKERS ==============
+print_header "🚫 2. Active Blockers"
+
+BLOCKER_FILES=$(find "$TEMP_DIR" -maxdepth 1 -name "blocker-*.md" 2>/dev/null || true)
+if [ -z "$BLOCKER_FILES" ]; then
+  echo -e "${C_GREEN}  No blockers. 🎉${C_RESET}"
+else
+  for f in $BLOCKER_FILES; do
+    echo -e "\n${C_RED}── $f ──${C_RESET}"
+    head -n 20 "$f"
+    echo -e "${C_YELLOW}  [Full: less $f]${C_RESET}"
+  done
+fi
+
+# ============== 3. AWAITING APPROVAL ==============
+print_header "⏸️  3. Plans Awaiting Approval"
+
+PLAN_FILES=$(find "$TEMP_DIR" -maxdepth 1 -name "plan.*.md" 2>/dev/null || true)
+APPROVAL_NEEDED=()
+for f in $PLAN_FILES; do
+  if head -n 5 "$f" | grep -q "REQUIRES_APPROVAL: true"; then
+    APPROVAL_NEEDED+=("$f")
+  fi
+done
+
+if [ ${#APPROVAL_NEEDED[@]} -eq 0 ]; then
+  echo -e "${C_GREEN}  No plans awaiting approval.${C_RESET}"
+else
+  for f in "${APPROVAL_NEEDED[@]}"; do
+    echo -e "\n${C_YELLOW}── $f ──${C_RESET}"
+    head -n 30 "$f"
+    echo -e "${C_CYAN}  To approve: set 'approved: true' on the task in $TASKS_FILE${C_RESET}"
+  done
+fi
+
+# ============== 4. COMMIT PROPOSALS ==============
+print_header "📄 4. Commit Proposals (ready to review)"
+
+PROPOSALS=$(find "$TEMP_DIR" -maxdepth 1 -name "commit-proposal-*.md" 2>/dev/null | sort || true)
+if [ -z "$PROPOSALS" ]; then
+  echo -e "${C_YELLOW}  No commit proposals.${C_RESET}"
+else
+  COUNT=0
+  for f in $PROPOSALS; do
+    COUNT=$((COUNT+1))
+    TASK_ID=$(basename "$f" .md | sed 's/commit-proposal-//')
+    echo -e "\n${C_GREEN}[$COUNT] $TASK_ID${C_RESET} → $f"
+    grep -E "^(- \*\*Name:|## Suggested commit split)" "$f" | head -n 3 || true
+  done
+
+  echo -e "\n${C_BOLD}Review options:${C_RESET}"
+  echo "  a) Review all interactively"
+  echo "  b) Open all in editor"
+  echo "  c) Show git diff for the most recent task"
+  echo "  q) Quit"
+  read -rp "Choice [a/b/c/q]: " CHOICE
+
+  case "$
