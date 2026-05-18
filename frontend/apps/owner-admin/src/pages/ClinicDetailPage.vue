@@ -2,7 +2,7 @@
 // Trang chi tiết tenant tương ứng route `/clinics/:tenantId`.
 // Page này có cùng dữ liệu nguồn với drawer ở `/clinics`, nhưng được trình bày dạng full-page
 // để Owner Admin có thể bookmark/chia sẻ link riêng từng tenant.
-import type { TenantDetail, TenantDomain, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
+import type { DomainDnsSslState, TenantDetail, TenantDomain, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, DomainStateRow, ModuleChips, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import DomainDnsRetryState from "../components/DomainDnsRetryState.vue";
@@ -11,6 +11,7 @@ import TenantAuditLogDrawer, { type TenantAuditEvent } from "../components/Tenan
 import TenantLifecycleConfirmModal from "../components/TenantLifecycleConfirmModal.vue";
 import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
 import { tenantClient } from "../services/tenantClient";
+import { applyTenantLifecycleAction, tenantStatusForLifecycleAction } from "../services/tenantLifecycleClient";
 
 type LifecycleAction = "activate" | "suspend" | "archive" | "restore";
 type LifecycleModalState = "idle" | "loading" | "success" | "error";
@@ -36,6 +37,8 @@ const localAuditEvents = ref<TenantAuditEvent[]>([]);
 const activeDomainSurface = ref<DomainSurface>("dns");
 const domainOperationState = ref<DomainOperationState>("ready");
 const domainOperationMessage = ref<string | undefined>();
+const domainOperationsLoading = ref(false);
+const domainStates = ref<DomainDnsSslState[]>([]);
 let retryTimer: ReturnType<typeof window.setTimeout> | undefined;
 let lifecycleTimer: ReturnType<typeof window.setTimeout> | undefined;
 let auditTimer: ReturnType<typeof window.setTimeout> | undefined;
@@ -71,6 +74,7 @@ const primaryLifecycleAction = computed<LifecycleAction>(() => {
 const primaryLifecycleLabel = computed(() => lifecycleActionLabel(primaryLifecycleAction.value));
 const isLifecycleBusy = computed(() => lifecycleState.value === "loading");
 const lifecycleTargetStatus = computed(() => targetStatusForAction(lifecycleAction.value));
+const domainSourceLabel = computed(() => (domainStates.value.length > 0 ? "API-backed" : "Mock fallback"));
 
 const domainCards = computed<TenantDomain[]>(() => {
   if (!tenant.value) {
@@ -91,40 +95,60 @@ const domainCards = computed<TenantDomain[]>(() => {
   ];
 });
 
+const domainOperationSource = computed<DomainDnsSslState[]>(() => {
+  if (domainStates.value.length > 0) {
+    return domainStates.value;
+  }
+
+  if (!tenant.value) {
+    return [];
+  }
+
+  return domainCards.value.map((domain) => domainCardToOperationState(tenant.value!, domain));
+});
+
 const dnsRetryRows = computed(() =>
-  domainCards.value
-    .filter((domain) => domain.status !== "verified")
-    .map((domain) => ({
-      id: `dns-${domain.id}`,
-      domainName: domain.domainName,
-      tenantSlug: tenant.value?.slug ?? "tenant",
-      recordType: domain.isPrimary ? ("CNAME" as const) : ("TXT" as const),
-      host: domain.isPrimary ? domain.domainName : `_clinicos.${domain.domainName}`,
-      issue: domain.status === "failed" ? "Record mismatch" : domain.status === "pending" ? "Propagation pending" : "Resolver pending",
-      lastCheck: domain.status === "failed" ? "5 phút trước" : "1 phút trước",
-      status: domain.status === "failed" ? ("failed" as const) : domain.status === "pending" ? ("pending" as const) : ("propagating" as const),
-      selected: domain.status !== "verified",
-      expanded: domain.status === "failed",
-      expected: domain.isPrimary ? "cname.owner-gateway.clinicos.vn" : `clinicos-tenant-verify=${tenant.value?.slug ?? "tenant"}`,
-      actual: domain.status === "failed" ? "legacy-gateway.clinicos.vn" : "Đang chờ resolver"
-    }))
+  domainOperationSource.value
+    .filter((domain) => domain.dnsStatus !== "verified")
+    .map((domain) => {
+      const record = domain.dnsRecords[0];
+
+      return {
+        id: domain.domainId,
+        domainName: domain.domainName,
+        tenantSlug: tenant.value?.slug ?? "tenant",
+        recordType: record?.recordType ?? ("CNAME" as const),
+        host: record?.host ?? domain.domainName,
+        issue: domain.message ?? record?.message ?? "DNS verification pending",
+        lastCheck: formatDomainTimestamp(domain.lastCheckedAt),
+        status: domain.dnsStatus,
+        selected: domain.dnsStatus !== "verified",
+        expanded: domain.dnsStatus === "failed",
+        expected: record?.expectedValue ?? "cname.clinicos.local",
+        actual: record?.actualValue ?? "Đang chờ resolver"
+      };
+    })
 );
 
 const sslPendingRows = computed(() =>
-  domainCards.value
-    .filter((domain) => domain.status === "pending")
+  domainOperationSource.value
+    .filter((domain) => domain.sslStatus !== "issued")
     .map((domain, index) => ({
-      id: `ssl-${domain.id}`,
+      id: domain.domainId,
       domainName: domain.domainName,
       tenantSlug: tenant.value?.slug ?? "tenant",
-      orderId: `mock-acme-${tenant.value?.slug ?? "tenant"}-${index + 1}`,
-      status: index % 2 === 0 ? "Verifying ACME challenge" : "Submitting CSR",
-      eta: index % 2 === 0 ? "ETA 45s" : "ETA 2m",
-      progress: index % 2 === 0 ? 68 : 34
+      orderId: domain.sslIssuer ? `${domain.sslIssuer}-${domain.domainId.slice(0, 8)}` : `ssl-${domain.domainId.slice(0, 8)}`,
+      status: sslStatusLabel(domain.sslStatus),
+      eta: domain.nextRetryAt ? `Retry ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo dõi backend",
+      progress: sslProgress(domain.sslStatus, index)
     }))
 );
 
 const dnsSurfaceState = computed<DomainOperationState>(() => {
+  if (domainOperationsLoading.value) {
+    return "loading";
+  }
+
   if (activeDomainSurface.value === "dns" && domainOperationState.value !== "ready") {
     return domainOperationState.value;
   }
@@ -133,6 +157,10 @@ const dnsSurfaceState = computed<DomainOperationState>(() => {
 });
 
 const sslSurfaceState = computed<DomainOperationState>(() => {
+  if (domainOperationsLoading.value) {
+    return "loading";
+  }
+
   if (activeDomainSurface.value === "ssl" && domainOperationState.value !== "ready") {
     return domainOperationState.value;
   }
@@ -260,15 +288,7 @@ function lifecycleActionLabel(action: LifecycleAction) {
 }
 
 function targetStatusForAction(action: LifecycleAction): TenantStatus {
-  if (action === "archive") {
-    return "Archived";
-  }
-
-  if (action === "suspend") {
-    return "Suspended";
-  }
-
-  return "Active";
+  return tenantStatusForLifecycleAction(action);
 }
 
 function minutesAgo(minutes: number) {
@@ -277,6 +297,90 @@ function minutesAgo(minutes: number) {
 
 function daysAgo(days: number) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function formatDomainTimestamp(value: string | null) {
+  if (!value) {
+    return "Chưa có lượt kiểm tra";
+  }
+
+  const timestamp = new Date(value).getTime();
+  if (Number.isNaN(timestamp)) {
+    return "Backend vừa cập nhật";
+  }
+
+  const minutes = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
+  if (minutes < 1) {
+    return "Vừa xong";
+  }
+
+  if (minutes < 60) {
+    return `${minutes} phút trước`;
+  }
+
+  return `${Math.round(minutes / 60)} giờ trước`;
+}
+
+function sslStatusLabel(status: DomainDnsSslState["sslStatus"]) {
+  if (status === "issued") {
+    return "Certificate issued";
+  }
+
+  if (status === "failed") {
+    return "SSL validation failed";
+  }
+
+  if (status === "none") {
+    return "No certificate order";
+  }
+
+  return "SSL pending";
+}
+
+function sslProgress(status: DomainDnsSslState["sslStatus"], index: number) {
+  if (status === "issued") {
+    return 100;
+  }
+
+  if (status === "failed") {
+    return 28;
+  }
+
+  if (status === "none") {
+    return 12;
+  }
+
+  return index % 2 === 0 ? 58 : 72;
+}
+
+function domainCardToOperationState(currentTenant: TenantDetail, domain: TenantDomain): DomainDnsSslState {
+  const dnsStatus =
+    domain.status === "verified" ? "verified" : domain.status === "failed" ? "failed" : "pending";
+  const sslStatus =
+    domain.status === "verified" ? "issued" : domain.status === "failed" ? "failed" : "pending";
+
+  return {
+    domainId: domain.id,
+    domainName: domain.domainName,
+    dnsStatus,
+    dnsRecords: [
+      {
+        recordType: domain.isPrimary ? "CNAME" : "TXT",
+        host: domain.isPrimary ? domain.domainName : `_clinicos.${domain.domainName}`,
+        expectedValue: domain.isPrimary ? "cname.clinicos.local" : `clinicos-tenant-verify=${currentTenant.slug}`,
+        actualValue: domain.status === "failed" ? "legacy-gateway.clinicos.local" : null,
+        status: dnsStatus,
+        message: domain.status === "failed" ? "DNS record mismatch." : "DNS record is waiting for propagation."
+      }
+    ],
+    lastCheckedAt: null,
+    retryCount: 0,
+    nextRetryAt: null,
+    sslStatus,
+    sslIssuer: sslStatus === "issued" ? "Mock CA" : null,
+    expiresAt: null,
+    message: domain.status === "verified" ? "Domain DNS verified." : "Domain is waiting for DNS/SSL checks."
+  };
 }
 
 function baseAuditEvents(currentTenant: TenantDetail): TenantAuditEvent[] {
@@ -341,9 +445,12 @@ async function loadTenant() {
   auditLoading.value = false;
   auditError.value = undefined;
   localAuditEvents.value = [];
+  domainStates.value = [];
+  domainOperationsLoading.value = false;
 
   try {
     tenant.value = await tenantClient.getTenant(props.tenantId);
+    await loadDomainOperations(tenant.value.id);
   } catch (loadError) {
     if (loadError instanceof Error && loadError.message === "Tenant not found.") {
       error.value = "Không tìm thấy phòng khám.";
@@ -353,6 +460,27 @@ async function loadTenant() {
     error.value = loadError instanceof Error ? loadError.message : "Không tải được phòng khám.";
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadDomainOperations(tenantId: string) {
+  domainOperationsLoading.value = true;
+  domainOperationState.value = "loading";
+  domainOperationMessage.value = "Đang tải DNS/SSL state từ Tenant API.";
+
+  try {
+    domainStates.value = await tenantClient.listTenantDomainDnsSslStates(tenantId);
+    domainOperationState.value = "ready";
+    domainOperationMessage.value = undefined;
+  } catch (loadError) {
+    domainStates.value = [];
+    domainOperationState.value = "error";
+    domainOperationMessage.value =
+      loadError instanceof Error
+        ? loadError.message
+        : "Không tải được DNS/SSL state từ Tenant API.";
+  } finally {
+    domainOperationsLoading.value = false;
   }
 }
 
@@ -397,7 +525,7 @@ function refreshAuditLog() {
   }, 420);
 }
 
-function confirmLifecycle(action: LifecycleAction, reason: string) {
+async function confirmLifecycle(action: LifecycleAction, reason: string) {
   if (!tenant.value) {
     lifecycleState.value = "error";
     lifecycleMessage.value = "Không tìm thấy tenant trong UI state hiện tại.";
@@ -408,37 +536,38 @@ function confirmLifecycle(action: LifecycleAction, reason: string) {
   lifecycleState.value = "loading";
   lifecycleMessage.value = reason
     ? `Đang áp dụng ${lifecycleActionLabel(action).toLowerCase()} với lý do: ${reason}`
-    : `Đang áp dụng ${lifecycleActionLabel(action).toLowerCase()} bằng mock local state.`;
+    : `Đang áp dụng ${lifecycleActionLabel(action).toLowerCase()} qua Tenant API.`;
 
-  lifecycleTimer = window.setTimeout(() => {
-    if (!tenant.value) {
-      lifecycleState.value = "error";
-      lifecycleMessage.value = "Tenant đã rời khỏi trang trước khi mock lifecycle hoàn tất.";
-      lifecycleTimer = undefined;
-      return;
-    }
-
-    const status = targetStatusForAction(action);
-    tenant.value = { ...tenant.value, status };
+  try {
+    const previousTenant = tenant.value;
+    const nextTenant = await applyTenantLifecycleAction(tenantClient, previousTenant.id, action);
+    const status = nextTenant.status;
+    tenant.value = nextTenant;
     localAuditEvents.value.unshift({
       id: `audit-${action}-${Date.now()}`,
       type: "lifecycle",
       title: `${lifecycleActionLabel(action)} đã xác nhận`,
-      detail: reason ? `Owner Super Admin xác nhận với lý do: ${reason}` : "Owner Super Admin xác nhận bằng local lifecycle state.",
+      detail: reason
+        ? `Tenant API đã cập nhật trạng thái với lý do UI: ${reason}`
+        : "Tenant API đã cập nhật trạng thái lifecycle.",
       actor: "Owner Super Admin",
       occurredAt: new Date().toISOString(),
       outcome: status === "Active" ? "success" : "warning",
-      metadata: [status, "mock-local"]
+      metadata: [status, "tenant-api"]
     });
     lifecycleState.value = "success";
-    lifecycleMessage.value = `${tenant.value.displayName} đã chuyển sang ${status} trong local UI state.`;
+    lifecycleMessage.value = `${nextTenant.displayName} đã chuyển sang ${status} qua Tenant API.`;
     lifecycleTimer = window.setTimeout(() => {
       lifecycleModalOpen.value = false;
       lifecycleState.value = "idle";
       lifecycleMessage.value = undefined;
       lifecycleTimer = undefined;
     }, 760);
-  }, 720);
+  } catch (updateError) {
+    lifecycleState.value = "error";
+    lifecycleMessage.value =
+      updateError instanceof Error ? updateError.message : "Không cập nhật được trạng thái tenant qua Tenant API.";
+  }
 }
 
 function handleDomainAction(status: TenantDomainStatus, key: string) {
@@ -496,16 +625,76 @@ function runMockDiagnostic(rowId: string) {
   domainOperationMessage.value = `Diagnostic mock cho ${rowId} phát hiện record chưa khớp expected value.`;
 }
 
-function retryDnsRow(rowId: string) {
-  runMockRetry(`DNS record ${rowId}`);
+function upsertDomainState(nextState: DomainDnsSslState) {
+  const exists = domainStates.value.some((item) => item.domainId === nextState.domainId);
+  domainStates.value = exists
+    ? domainStates.value.map((item) => (item.domainId === nextState.domainId ? nextState : item))
+    : [...domainStates.value, nextState];
 }
 
-function retryDnsRows(rowIds: string[]) {
-  runMockRetry(`${rowIds.length} DNS record`);
+async function retryDnsRow(rowId: string) {
+  if (!tenant.value) {
+    return;
+  }
+
+  clearRetryTimer();
+  domainOperationState.value = "loading";
+  domainOperationMessage.value = `Đang gửi DNS retry cho ${rowId}.`;
+
+  try {
+    const nextState = await tenantClient.retryTenantDomainDns(tenant.value.id, rowId);
+    upsertDomainState(nextState);
+    domainOperationState.value = "success";
+    domainOperationMessage.value = `${nextState.domainName} đã nhận retry DNS từ backend.`;
+  } catch (retryError) {
+    domainOperationState.value = "error";
+    domainOperationMessage.value =
+      retryError instanceof Error ? retryError.message : "Không gửi được DNS retry.";
+  }
 }
 
-function retrySslRow(rowId: string) {
-  runMockRetry(`SSL order ${rowId}`);
+async function retryDnsRows(rowIds: string[]) {
+  if (!tenant.value || rowIds.length === 0) {
+    return;
+  }
+
+  clearRetryTimer();
+  domainOperationState.value = "loading";
+  domainOperationMessage.value = `Đang gửi DNS retry cho ${rowIds.length} domain.`;
+
+  try {
+    const nextStates = await Promise.all(
+      rowIds.map((rowId) => tenantClient.retryTenantDomainDns(tenant.value!.id, rowId))
+    );
+    nextStates.forEach(upsertDomainState);
+    domainOperationState.value = "success";
+    domainOperationMessage.value = `${nextStates.length} domain đã nhận retry DNS từ backend.`;
+  } catch (retryError) {
+    domainOperationState.value = "error";
+    domainOperationMessage.value =
+      retryError instanceof Error ? retryError.message : "Không gửi được DNS retry.";
+  }
+}
+
+async function retrySslRow(rowId: string) {
+  if (!tenant.value) {
+    return;
+  }
+
+  clearRetryTimer();
+  domainOperationState.value = "loading";
+  domainOperationMessage.value = `Đang tải lại SSL state cho ${rowId}.`;
+
+  try {
+    const nextState = await tenantClient.getTenantDomainSslStatus(tenant.value.id, rowId);
+    upsertDomainState(nextState);
+    domainOperationState.value = "success";
+    domainOperationMessage.value = `${nextState.domainName} đã cập nhật SSL state từ backend.`;
+  } catch (retryError) {
+    domainOperationState.value = "error";
+    domainOperationMessage.value =
+      retryError instanceof Error ? retryError.message : "Không tải được SSL state.";
+  }
 }
 
 onMounted(loadTenant);
@@ -631,7 +820,7 @@ watch(() => props.tenantId, loadTenant);
             <p class="eyebrow">Domain operations</p>
             <h3>{{ activeDomainSurface === "dns" ? "DNS retry state" : "SSL pending state" }}</h3>
           </div>
-          <span class="mock-badge">Mock-first</span>
+          <span class="mock-badge">{{ domainSourceLabel }}</span>
         </div>
 
         <div class="operation-switch" aria-label="Chọn domain operation">

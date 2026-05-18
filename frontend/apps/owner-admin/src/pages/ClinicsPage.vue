@@ -5,7 +5,7 @@
 //  - Quản lý filter theo status/plan/domain/module và metric tổng hợp.
 //  - Mở drawer detail và cho phép cập nhật trạng thái suspend/activate.
 //  - Hiển thị placeholder cho conflict 409 và CTA mở wizard tạo tenant ở footer page.
-import type { TenantDetail, TenantStatus, TenantSummary } from "@clinic-saas/shared-types";
+import type { DomainDnsSslState, TenantDetail, TenantStatus, TenantSummary } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, reactive, ref } from "vue";
 import TenantDetailDrawer from "../components/TenantDetailDrawer.vue";
@@ -16,10 +16,14 @@ import { tenantClient } from "../services/tenantClient";
 const tenants = ref<TenantSummary[]>([]);
 const selectedTenant = ref<TenantDetail | undefined>();
 const selectedTenantId = ref<string | undefined>();
+const selectedDomainStates = ref<DomainDnsSslState[]>([]);
 const loading = ref(false);
 const detailLoading = ref(false);
+const domainOperationsLoading = ref(false);
 const drawerOpen = ref(false);
 const error = ref<string | null>(null);
+const domainOperationsError = ref<string | null>(null);
+const retryingDomainId = ref<string | null>(null);
 
 const filters = reactive<TenantFilters>({
   status: "all",
@@ -82,13 +86,57 @@ async function selectTenant(tenantId: string) {
   selectedTenantId.value = tenantId;
   drawerOpen.value = true;
   detailLoading.value = true;
+  selectedDomainStates.value = [];
+  domainOperationsError.value = null;
 
   try {
     selectedTenant.value = await tenantClient.getTenant(tenantId);
+    await loadSelectedTenantDomainStates(tenantId);
   } catch (loadError) {
     error.value = loadError instanceof Error ? loadError.message : "Không tải được hồ sơ phòng khám.";
   } finally {
     detailLoading.value = false;
+  }
+}
+
+async function loadSelectedTenantDomainStates(tenantId: string) {
+  domainOperationsLoading.value = true;
+  domainOperationsError.value = null;
+
+  try {
+    selectedDomainStates.value = await tenantClient.listTenantDomainDnsSslStates(tenantId);
+  } catch (loadError) {
+    selectedDomainStates.value = [];
+    domainOperationsError.value =
+      loadError instanceof Error ? loadError.message : "Khong tai duoc DNS/SSL state tu Tenant API.";
+  } finally {
+    domainOperationsLoading.value = false;
+  }
+}
+
+function upsertSelectedDomainState(nextState: DomainDnsSslState) {
+  const exists = selectedDomainStates.value.some((item) => item.domainId === nextState.domainId);
+  selectedDomainStates.value = exists
+    ? selectedDomainStates.value.map((item) => (item.domainId === nextState.domainId ? nextState : item))
+    : [...selectedDomainStates.value, nextState];
+}
+
+async function retrySelectedDomainDns(domainId: string) {
+  if (!selectedTenant.value) {
+    return;
+  }
+
+  retryingDomainId.value = domainId;
+  domainOperationsError.value = null;
+
+  try {
+    const nextState = await tenantClient.retryTenantDomainDns(selectedTenant.value.id, domainId);
+    upsertSelectedDomainState(nextState);
+  } catch (retryError) {
+    domainOperationsError.value =
+      retryError instanceof Error ? retryError.message : "Khong gui duoc DNS retry tu drawer.";
+  } finally {
+    retryingDomainId.value = null;
   }
 }
 
@@ -216,8 +264,13 @@ onMounted(loadTenants);
       :open="drawerOpen"
       :tenant="selectedTenant"
       :loading="detailLoading"
+      :domain-states="selectedDomainStates"
+      :domain-operations-loading="domainOperationsLoading"
+      :domain-operations-error="domainOperationsError"
+      :retrying-domain-id="retryingDomainId"
       @close="drawerOpen = false"
       @update-status="updateStatus"
+      @retry-domain-dns="retrySelectedDomainDns"
     />
   </div>
 </template>

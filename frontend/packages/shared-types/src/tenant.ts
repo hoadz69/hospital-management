@@ -2,6 +2,33 @@ export type TenantStatus = "Draft" | "Active" | "Suspended" | "Archived";
 
 export type TenantDomainStatus = "verified" | "pending" | "failed" | "unknown";
 
+export type DomainDnsStatus = "pending" | "propagating" | "failed" | "verified";
+
+export type DomainSslStatus = "none" | "pending" | "issued" | "failed";
+
+export type DomainDnsRecord = {
+  recordType: "CNAME" | "TXT";
+  host: string;
+  expectedValue: string;
+  actualValue: string | null;
+  status: DomainDnsStatus;
+  message: string;
+};
+
+export type DomainDnsSslState = {
+  domainId: string;
+  domainName: string;
+  dnsStatus: DomainDnsStatus;
+  dnsRecords: DomainDnsRecord[];
+  lastCheckedAt: string | null;
+  retryCount: number;
+  nextRetryAt: string | null;
+  sslStatus: DomainSslStatus;
+  sslIssuer: string | null;
+  expiresAt: string | null;
+  message: string | null;
+};
+
 export type TenantModuleCode =
   | "website"
   | "booking"

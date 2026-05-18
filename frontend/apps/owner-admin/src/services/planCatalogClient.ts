@@ -15,6 +15,7 @@ import {
   planCatalog,
   tenantPlanAssignments
 } from "./planCatalogMock";
+import { ownerApiContext } from "./ownerApiContext";
 
 export type OwnerPlanCatalogClientMode = "auto" | "real" | "mock";
 
@@ -140,5 +141,5 @@ export const planCatalogClient = createPlanCatalogClient({
   baseUrl: import.meta.env.VITE_API_BASE_URL,
   mode: getMode(import.meta.env.VITE_OWNER_PLAN_API_MODE),
   fallbackToMock: import.meta.env.VITE_OWNER_PLAN_API_FALLBACK !== "false",
-  ownerRole: "OwnerSuperAdmin"
+  ownerRole: ownerApiContext.ownerRole
 });

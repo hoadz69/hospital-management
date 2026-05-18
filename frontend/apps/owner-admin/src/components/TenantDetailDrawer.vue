@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // Drawer hiển thị tenant detail khi Owner Admin chọn row trong TenantTable.
 // Component overlay-side, đóng được bằng click backdrop hoặc nút X, hỗ trợ Escape.
-import type { TenantDetail, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
+import type { DomainDnsSslState, TenantDetail, TenantDomain, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, DomainStateRow, ModuleChips, PlanBadge, StatusPill } from "@clinic-saas/ui";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import DomainDnsRetryState from "./DomainDnsRetryState.vue";
-import SslPendingState from "./SslPendingState.vue";
+import DomainDnsRetryState, { type DomainDnsRetryRow } from "./DomainDnsRetryState.vue";
+import SslPendingState, { type SslPendingRow } from "./SslPendingState.vue";
 import TenantLifecycleConfirmModal from "./TenantLifecycleConfirmModal.vue";
 import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
 
 type LifecycleAction = "activate" | "suspend" | "archive" | "restore";
 type DomainSurface = "dns" | "ssl" | null;
+type DomainOperationState = "ready" | "loading" | "empty" | "error" | "success";
 
 const props = defineProps<{
   /** Hồ sơ tenant đang được xem; có thể undefined trong lúc loading. */
@@ -19,11 +20,16 @@ const props = defineProps<{
   open: boolean;
   /** Loading flag cho phần body khi đang fetch detail. */
   loading?: boolean;
+  domainStates?: DomainDnsSslState[];
+  domainOperationsLoading?: boolean;
+  domainOperationsError?: string | null;
+  retryingDomainId?: string | null;
 }>();
 
 const emit = defineEmits<{
   close: [];
   updateStatus: [status: TenantStatus];
+  retryDomainDns: [domainId: string];
 }>();
 
 const primaryLifecycleAction = computed<LifecycleAction>(() => {
@@ -81,6 +87,71 @@ const domainCountLabel = computed(() => {
 });
 
 const moduleTotal = 6;
+const domainOperationSource = computed<DomainDnsSslState[]>(() => {
+  if (props.domainStates && props.domainStates.length > 0) {
+    return props.domainStates;
+  }
+
+  if (!props.tenant) {
+    return [];
+  }
+
+  return domainCards.value.map((domain) => domainCardToOperationState(props.tenant!, domain));
+});
+const dnsRetryRows = computed<DomainDnsRetryRow[]>(() =>
+  domainOperationSource.value
+    .filter((domain) => domain.dnsStatus !== "verified")
+    .map((domain) => {
+      const record = domain.dnsRecords[0];
+
+      return {
+        id: domain.domainId,
+        domainName: domain.domainName,
+        tenantSlug: props.tenant?.slug ?? "unknown-tenant",
+        recordType: record?.recordType ?? "TXT",
+        host: record?.host ?? domain.domainName,
+        issue: domain.message ?? record?.message ?? "DNS verification pending",
+        lastCheck: formatDomainTimestamp(domain.lastCheckedAt),
+        status: domain.dnsStatus,
+        selected: domain.dnsStatus !== "verified",
+        expanded: domain.dnsStatus === "failed",
+        expected: record?.expectedValue ?? undefined,
+        actual: record?.actualValue ?? undefined
+      };
+    })
+);
+const sslPendingRows = computed<SslPendingRow[]>(() =>
+  domainOperationSource.value
+    .filter((domain) => domain.sslStatus !== "issued")
+    .map((domain, index) => ({
+      id: domain.domainId,
+      domainName: domain.domainName,
+      tenantSlug: props.tenant?.slug ?? "unknown-tenant",
+      orderId: domain.sslIssuer ? `${domain.sslIssuer}-${domain.domainId.slice(0, 8)}` : `ssl-${domain.domainId.slice(0, 8)}`,
+      status: sslStatusLabel(domain.sslStatus),
+      eta: domain.nextRetryAt ? `Retry ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo doi backend",
+      progress: sslProgress(domain.sslStatus, index)
+    }))
+);
+const dnsSurfaceState = computed<DomainOperationState>(() => domainSurfaceState(dnsRetryRows.value.length));
+const sslSurfaceState = computed<DomainOperationState>(() => domainSurfaceState(sslPendingRows.value.length));
+const domainOperationMessage = computed(() => {
+  if (props.domainOperationsError) {
+    return props.domainOperationsError;
+  }
+
+  if (props.domainOperationsLoading) {
+    return "Dang tai DNS/SSL state tu Tenant API.";
+  }
+
+  if (props.retryingDomainId) {
+    return `Dang gui DNS retry cho ${props.retryingDomainId}.`;
+  }
+
+  return props.domainStates && props.domainStates.length > 0
+    ? "DNS/SSL state duoc dong bo tu Tenant API."
+    : "Dang dung fallback tu tenant detail khi API domain state chua co du lieu.";
+});
 
 function statusTone(status: TenantStatus) {
   if (status === "Active") {
@@ -156,6 +227,106 @@ function domainActionTone(status: TenantDomainStatus) {
   }
 
   return "secondary" as const;
+}
+
+function domainSurfaceState(rowCount: number): DomainOperationState {
+  if (props.domainOperationsLoading || props.retryingDomainId) {
+    return "loading";
+  }
+
+  if (props.domainOperationsError) {
+    return "error";
+  }
+
+  return rowCount === 0 ? "empty" : "ready";
+}
+
+function formatDomainTimestamp(value: string | null) {
+  if (!value) {
+    return "Chua co luot kiem tra";
+  }
+
+  const timestamp = new Date(value).getTime();
+  if (Number.isNaN(timestamp)) {
+    return "Backend vua cap nhat";
+  }
+
+  const minutes = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
+  if (minutes < 1) {
+    return "Vua xong";
+  }
+
+  if (minutes < 60) {
+    return `${minutes} phut truoc`;
+  }
+
+  return `${Math.round(minutes / 60)} gio truoc`;
+}
+
+function sslStatusLabel(status: DomainDnsSslState["sslStatus"]) {
+  if (status === "issued") {
+    return "Certificate issued";
+  }
+
+  if (status === "failed") {
+    return "SSL validation failed";
+  }
+
+  if (status === "none") {
+    return "No certificate order";
+  }
+
+  return "SSL pending";
+}
+
+function sslProgress(status: DomainDnsSslState["sslStatus"], index: number) {
+  if (status === "issued") {
+    return 100;
+  }
+
+  if (status === "failed") {
+    return 28;
+  }
+
+  if (status === "none") {
+    return 12;
+  }
+
+  return index % 2 === 0 ? 58 : 72;
+}
+
+function domainCardToOperationState(currentTenant: TenantDetail, domain: TenantDomain): DomainDnsSslState {
+  const dnsStatus =
+    domain.status === "verified" ? "verified" : domain.status === "failed" ? "failed" : "pending";
+  const sslStatus =
+    domain.status === "verified" ? "issued" : domain.status === "failed" ? "failed" : "pending";
+
+  return {
+    domainId: domain.id,
+    domainName: domain.domainName,
+    dnsStatus,
+    dnsRecords: [
+      {
+        recordType: domain.isPrimary ? "CNAME" : "TXT",
+        host: domain.isPrimary ? domain.domainName : `_clinicos.${domain.domainName}`,
+        expectedValue: domain.isPrimary ? "cname.clinicos.local" : `clinicos-tenant-verify=${currentTenant.slug}`,
+        actualValue: domain.status === "failed" ? "legacy-gateway.clinicos.local" : null,
+        status: dnsStatus,
+        message: domain.status === "failed" ? "DNS record mismatch." : "DNS record is waiting for propagation."
+      }
+    ],
+    lastCheckedAt: null,
+    retryCount: 0,
+    nextRetryAt: null,
+    sslStatus,
+    sslIssuer: sslStatus === "issued" ? "Mock CA" : null,
+    expiresAt: null,
+    message: domain.status === "verified" ? "Domain DNS verified." : "Domain is waiting for DNS/SSL checks."
+  };
+}
+
+function retryDomainRows(rowIds: string[]) {
+  rowIds.forEach((rowId) => emit("retryDomainDns", rowId));
 }
 
 function moduleChipItems(moduleCodes: TenantDetail["moduleCodes"]) {
@@ -336,8 +507,21 @@ onBeforeUnmount(() => {
 
             <div v-if="activeDomainSurface" class="domain-state-preview">
               <button type="button" class="state-close" @click="activeDomainSurface = null">Ẩn state surface</button>
-              <DomainDnsRetryState v-if="activeDomainSurface === 'dns'" />
-              <SslPendingState v-else />
+              <DomainDnsRetryState
+                v-if="activeDomainSurface === 'dns'"
+                :rows="dnsRetryRows"
+                :state="dnsSurfaceState"
+                :state-message="domainOperationMessage"
+                @retry="$emit('retryDomainDns', $event)"
+                @bulk-retry="retryDomainRows"
+              />
+              <SslPendingState
+                v-else
+                :rows="sslPendingRows"
+                :state="sslSurfaceState"
+                :state-message="domainOperationMessage"
+                @reissue="$emit('retryDomainDns', $event)"
+              />
             </div>
           </AppCard>
 

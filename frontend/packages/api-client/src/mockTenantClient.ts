@@ -1,5 +1,6 @@
 import type {
   ApiConflictError,
+  DomainDnsSslState,
   TenantCreateRequest,
   TenantDetail,
   TenantStatusUpdateRequest,
@@ -114,6 +115,36 @@ function findMockTenant(tenantKey: string) {
   return mockTenants.find((item) => item.id === tenantKey || item.slug === tenantKey);
 }
 
+function toDomainDnsSslState(tenant: TenantDetail, domain: TenantDetail["domains"][number]): DomainDnsSslState {
+  const dnsStatus =
+    domain.status === "verified" ? "verified" : domain.status === "failed" ? "failed" : "pending";
+  const sslStatus =
+    domain.status === "verified" ? "issued" : domain.status === "failed" ? "failed" : "pending";
+
+  return {
+    domainId: domain.id,
+    domainName: domain.domainName,
+    dnsStatus,
+    dnsRecords: [
+      {
+        recordType: domain.isPrimary ? "CNAME" : "TXT",
+        host: domain.isPrimary ? domain.domainName : `_clinicos.${domain.domainName}`,
+        expectedValue: domain.isPrimary ? "cname.clinicos.local" : `clinicos-tenant-verify=${tenant.slug}`,
+        actualValue: domain.status === "failed" ? "legacy-gateway.clinicos.local" : null,
+        status: dnsStatus,
+        message: domain.status === "failed" ? "Mock DNS record mismatch." : "Mock DNS record is waiting for propagation."
+      }
+    ],
+    lastCheckedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+    retryCount: 0,
+    nextRetryAt: null,
+    sslStatus,
+    sslIssuer: sslStatus === "issued" ? "Mock CA" : null,
+    expiresAt: sslStatus === "issued" ? new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString() : null,
+    message: domain.status === "verified" ? "Mock domain is verified." : "Mock domain is waiting for DNS/SSL checks."
+  };
+}
+
 export function createMockTenantClient() {
   return {
     async listTenants(): Promise<TenantSummary[]> {
@@ -178,6 +209,42 @@ export function createMockTenantClient() {
 
       tenant.status = payload.status;
       return delay({ ...tenant, domains: tenant.domains.map((domain) => ({ ...domain })) });
+    },
+
+    async listTenantDomainDnsSslStates(tenantId: string): Promise<DomainDnsSslState[]> {
+      const tenant = findMockTenant(tenantId);
+      if (!tenant) {
+        throw new Error("Tenant not found.");
+      }
+
+      return delay(tenant.domains.map((domain) => toDomainDnsSslState(tenant, domain)));
+    },
+
+    async retryTenantDomainDns(tenantId: string, domainId: string): Promise<DomainDnsSslState> {
+      const tenant = findMockTenant(tenantId);
+      const domain = tenant?.domains.find((item) => item.id === domainId);
+      if (!tenant || !domain) {
+        throw new Error("Tenant domain not found.");
+      }
+
+      const state = toDomainDnsSslState(tenant, domain);
+      return delay({
+        ...state,
+        dnsStatus: state.dnsStatus === "verified" ? "verified" : "propagating",
+        retryCount: state.retryCount + 1,
+        nextRetryAt: new Date(Date.now() + 2 * 60 * 1000).toISOString(),
+        message: "Mock DNS retry accepted."
+      });
+    },
+
+    async getTenantDomainSslStatus(tenantId: string, domainId: string): Promise<DomainDnsSslState> {
+      const tenant = findMockTenant(tenantId);
+      const domain = tenant?.domains.find((item) => item.id === domainId);
+      if (!tenant || !domain) {
+        throw new Error("Tenant domain not found.");
+      }
+
+      return delay(toDomainDnsSslState(tenant, domain));
     }
   };
 }

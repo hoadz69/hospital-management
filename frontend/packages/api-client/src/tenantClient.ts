@@ -1,5 +1,6 @@
 import type {
   ApiConflictError,
+  DomainDnsSslState,
   TenantConflictField,
   TenantCreateRequest,
   TenantDetail,
@@ -32,6 +33,15 @@ export type TenantClient = {
   getTenant(tenantId: string): Promise<TenantDetail>;
   createTenant(payload: TenantCreateRequest): Promise<TenantDetail>;
   updateTenantStatus(tenantId: string, payload: TenantStatusUpdateRequest): Promise<TenantDetail>;
+  listTenantDomainDnsSslStates(tenantId: string): Promise<DomainDnsSslState[]>;
+  retryTenantDomainDns(tenantId: string, domainId: string): Promise<DomainDnsSslState>;
+  getTenantDomainSslStatus(tenantId: string, domainId: string): Promise<DomainDnsSslState>;
+};
+
+export type { DomainDnsSslState } from "@clinic-saas/shared-types";
+
+type DomainDnsSslStateListResponse = {
+  items: DomainDnsSslState[];
 };
 
 /**
@@ -241,6 +251,55 @@ export function createTenantClient(options: TenantClientOptions = {}): TenantCli
           return adaptTenantDetail(raw);
         },
         () => mockClient.updateTenantStatus(tenantId, payload)
+      );
+    },
+
+    listTenantDomainDnsSslStates(tenantId: string) {
+      return withFallback(
+        async () => {
+          const raw = await http.request<DomainDnsSslStateListResponse | DomainDnsSslState[]>(
+            `/api/tenants/${tenantId}/domains`,
+            {
+              headers: {
+                "X-Tenant-Id": tenantId
+              }
+            }
+          );
+
+          return Array.isArray(raw) ? raw : raw.items;
+        },
+        () => mockClient.listTenantDomainDnsSslStates(tenantId)
+      );
+    },
+
+    retryTenantDomainDns(tenantId: string, domainId: string) {
+      return withFallback(
+        () =>
+          http.request<DomainDnsSslState>(
+            `/api/tenants/${tenantId}/domains/${domainId}/dns-retry`,
+            {
+              method: "POST",
+              headers: {
+                "X-Tenant-Id": tenantId
+              }
+            }
+          ),
+        () => mockClient.retryTenantDomainDns(tenantId, domainId)
+      );
+    },
+
+    getTenantDomainSslStatus(tenantId: string, domainId: string) {
+      return withFallback(
+        () =>
+          http.request<DomainDnsSslState>(
+            `/api/tenants/${tenantId}/domains/${domainId}/ssl-status`,
+            {
+              headers: {
+                "X-Tenant-Id": tenantId
+              }
+            }
+          ),
+        () => mockClient.getTenantDomainSslStatus(tenantId, domainId)
       );
     }
   };
