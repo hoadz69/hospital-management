@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-DOM-MGMT-PERSIST-01 Domain Service tenant management persistence bridge**: In progress / local verified; server-test runtime smoke pending.
+**BE-DOM-MGMT-PERSIST-01 Domain Service tenant management persistence bridge**: Done/Verified 2026-05-19.
 
 Goal:
 - Replace the remaining tenant-scoped Domain Service management stubs with persisted Tenant Service domain registry calls.
@@ -52,7 +52,8 @@ Progress:
 - TDD RED/GREEN local 2026-05-19: added `DomainDnsSslStateResponse.IsPrimary` and carried persisted `d.is_primary` through Tenant Service repository/API mapping so Domain Service management list/get do not lose primary state.
 - TDD RED/GREEN local 2026-05-19: Domain Service HTTP client now maps Tenant Service duplicate-domain `409` to `domains.conflict` instead of upstream unavailable.
 - Full backend local verify PASS 194/194. API Gateway Domain endpoints also fixed `[FromServices]` binding for `IDomainServiceClient` after full test exposed Minimal API body inference.
-- Runtime/server-test smoke is not done yet for this slice.
+- Server-test runtime smoke Done 2026-05-19 after Tenant Service/API Gateway redeploy.
+- Runtime smoke exposed and fixed two integration gaps: Tenant create default-domain insert now includes DNS/SSL required columns from migration `0003`, and API Gateway Domain client now forwards tenant context + ClinicAdmin role into Domain Service.
 
 Implementation rules:
 - Use TDD: add/adjust failing tests for Domain Service management behavior before production code.
@@ -94,7 +95,22 @@ Negative guards: missing tenant/header expected 4xx, tenant mismatch 403, wrong 
 ```
 
 Next decision:
-- Run server-test runtime smoke/redeploy for BE-DOM-MGMT-PERSIST-01, then mark Done only if persisted list/register/read-back/status/publish and guard negatives pass.
+- Choose next backend slice: DNS/SSL automation planning, public website hardening, or another roadmap item owner prioritizes.
+
+BE-DOM-MGMT-PERSIST-01 verify snapshot:
+```txt
+GitNexus impact DapperTenantRepository LOW, DomainServiceClient LOW.
+RED/GREEN: DapperTenantRepositorySqlShapeTests failed before default-domain insert included dns_status/dns_records/last_checked_at_utc/retry_count/ssl_status/status_message, then PASS.
+RED/GREEN: DomainServiceClientTests failed before tenant/ClinicAdmin headers were forwarded, then PASS.
+TenantService.Tests PASS 28/28; ApiGateway.Tests PASS 67/67.
+git diff --check PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 196/196.
+TenantService.Api and ApiGateway.Api published/redeployed to server-test.
+Gateway smoke through explicit 5518 -> server-test gateway tunnel PASS: health 200, tenant create 201, domain list/register/get/list/verify/verify-status/ssl-status/publish 200/201, registered read-back/list/publish/isPrimary flags true, missing tenant 400, tenant mismatch 403, wrong role 403, duplicate domain 409.
+Smoke inserted temporary dev tenants/domains; tenant/domain ids are intentionally not logged.
+```
 
 Latest completed slice:
 - **BE-DOM-PERSIST-01 Public domain resolver persistence bridge**: Done/Verified 2026-05-19.
