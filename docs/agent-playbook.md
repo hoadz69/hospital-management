@@ -48,6 +48,11 @@ Action Prompt Enforcement Rule:
 
 Server test/dev smoke là runtime chính cho backend/DB/API smoke khi local Windows thiếu Docker/.NET hoặc không có daemon/runtime sẵn sàng. Owner cung cấp `DEPLOY_HOST`, `DEPLOY_USER`, `SSH_KEY_PATH` qua shell/session hoặc file local đã ignore như `deploy.local.ps1`; agent chỉ dùng các biến đó trong lệnh runtime và không ghi host/user thật, private key, token, secret hoặc connection string thật vào repo/docs/log.
 
+- Trước mỗi backend/DB/API/FE real smoke trong PowerShell, agent phải nạp `deploy.local.ps1` nếu file tồn tại: `. .\deploy.local.ps1`. Không báo thiếu env khi chưa nạp file này trong cùng shell command/session.
+- `deploy.local.ps1` là source local cho cả SSH env và runtime defaults: `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
+- Nếu dùng local defaults, phải chạy đủ backend services trước khi smoke Gateway: API Gateway `http://localhost:5018`, Tenant `http://localhost:5006`, Website CMS `http://localhost:5010`, Catalog `http://localhost:5030`, Booking `http://localhost:5031`, Customer `http://localhost:5032`. Chỉ chạy API Gateway thì các route forward không thể được tính là runtime PASS.
+- `VITE_CLINIC_TENANT_ID` phải là tenant GUID thật; không dùng `tenant-demo` hoặc placeholder `<SET_REAL_TENANT_GUID>` cho real smoke.
+- Nếu PostgreSQL/MongoDB/service runtime chưa có local, agent phải SSH vào server đã cấu hình qua `DEPLOY_HOST`/`DEPLOY_USER`/`SSH_KEY_PATH`, kiểm tra hoặc tạo Docker container trong network nội bộ, sau đó cập nhật `deploy.local.ps1` local với endpoint/tunnel dùng được. Không ghi giá trị thật vào docs/log.
 - Backend Agent/DevOps Agent dùng SSH/SCP lên server test để chạy PostgreSQL, Tenant Service, API Gateway và API integration smoke.
 - Local Windows ưu tiên edit code, đọc repo, chạy frontend `npm run typecheck`/`npm run build` nếu tool sẵn có; thiếu local Docker/.NET phải chuyển sang server test thay vì dừng vô lý.
 - PostgreSQL giữ trong Docker network/server nội bộ; không publish `5432` public và không mở DB ra internet.
@@ -63,6 +68,16 @@ Khi owner nói "kết nối BE", "chạy BE", "smoke BE thật", "kết nối se
 $env:DEPLOY_HOST="<owner-provided-host>"
 $env:DEPLOY_USER="<owner-provided-user>"
 $env:SSH_KEY_PATH="<local-private-key-path>"
+$env:API_GATEWAY_URL="http://localhost:5018"
+$env:VITE_API_BASE_URL="http://localhost:5018"
+$env:CATALOG_SERVICE_URL="http://localhost:5030"
+$env:BOOKING_SERVICE_URL="http://localhost:5031"
+$env:CUSTOMER_SERVICE_URL="http://localhost:5032"
+$env:WEBSITE_CMS_URL="http://localhost:5010"
+$env:CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL="http://localhost:5010"
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB="mongodb://localhost:27017"
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE="clinic_saas_website_cms"
+$env:VITE_CLINIC_TENANT_ID="<SET_REAL_TENANT_GUID>"
 ```
 
 - Trước khi chạy SSH trong PowerShell, nếu shell chưa có biến thì tự nạp `deploy.local.ps1` ở repo root nếu file tồn tại: `. .\deploy.local.ps1`.

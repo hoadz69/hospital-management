@@ -14,6 +14,7 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
   ```
 - Review commit gan nhat + dirty diff. Neu co loi, artifact/secret, stage nham, regression, verify thieu, hoac sai rule project thi sua va commit fix rieng truoc khi lam tiep.
 - Doc context tu project, khong paste/lap lai: `AGENTS.md`, `docs/current-task*.md`, `temp/plan.*.md`, `rules/*.md` theo lane. Product/architecture/Figma/tooling chi doc khi can.
+- Truoc moi backend/DB/API/FE real smoke tren PowerShell: nap `deploy.local.ps1` trong cung shell command/session neu file ton tai: `. .\deploy.local.ps1`. Khong bao thieu `DEPLOY_*`, URL, Mongo hay FE env khi chua nap file nay.
 
 ## Cach lam
 
@@ -21,6 +22,8 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
 - Continuation rule: Sau moi slice, neu active plan/current-task/roadmap con next actionable item, khong co blocker an toan/secret/destructive/approval va con budget, tu chon slice ke tiep va lam tiep. Khong final chi vi vua verify/commit xong mot slice. Chi final khi het actionable item, gap blocker cu the, owner gioi han mot slice, can approval moi, hoac sap het token/context.
 - Uu tien API/backend/database that; mock chi la fallback/dev/offline, khong dung de danh dau E2E Done neu co the smoke API that.
 - Backend/API PASS runtime/contract thi FE phai wire API that neu scope lien quan.
+- Neu smoke local qua Gateway thi phai run du backend services truoc: API Gateway 5018, Tenant 5006, Website CMS 5010, Catalog 5030, Booking 5031, Customer 5032. Neu DB/Mongo/service runtime chua co local, dung `deploy.local.ps1` de SSH vao server da cau hinh, tao/check Docker container trong network noi bo, cap nhat local env file, roi smoke that.
+- `VITE_CLINIC_TENANT_ID` phai la tenant GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
 - BE giu Clean Architecture, tenant isolation, transaction boundary, migration/index/idempotent ro.
 - FE dung Vue 3 + Vite + TypeScript + Pinia/Vue Router/shared UI, tenant context o API client/request layer.
 - Khong hardcode tenant/user/security context, secret, IP, token, connection string.

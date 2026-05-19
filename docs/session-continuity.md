@@ -15,16 +15,22 @@ Doc theo lane/scope trong `AGENTS.md`, khong doc full repo docs theo mac dinh.
 
 Khi resume task backend/FE integration, agent kiem tra shell/session hoac `deploy.local.ps1` da ignore co runtime env do owner cung cap hay khong, vi du `DEPLOY_HOST`, `DEPLOY_USER`, `SSH_KEY_PATH`.
 
-Neu shell chua co env va `deploy.local.ps1` ton tai o repo root, agent co the nap file local truoc khi preflight:
+Neu `deploy.local.ps1` ton tai o repo root, agent phai nap file local truoc moi preflight runtime/smoke trong cung PowerShell command/session:
 
 ```powershell
 . .\deploy.local.ps1
 ```
 
+File local nay co the chua SSH env, local service defaults va FE runtime vars: `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
+
+Neu dung local defaults, phai run du backend services truoc khi smoke Gateway: API Gateway 5018, Tenant 5006, Website CMS 5010, Catalog 5030, Booking 5031, Customer 5032. `VITE_CLINIC_TENANT_ID` phai la GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
+
 Neu env co san va task yeu cau backend/DB/API smoke that:
 - server test/dev smoke la runtime chinh cho PostgreSQL, Tenant Service, API Gateway va API integration smoke;
 - thieu Docker/.NET local tren Windows khong tu dong la blocker;
 - FE real API smoke tro toi API Gateway that tren server test hoac qua tunnel neu can.
+
+Neu DB/Mongo/service runtime chua co local, agent dung SSH env trong `deploy.local.ps1` de vao server da cau hinh, kiem tra/cai container can thiet trong Docker network noi bo, roi cap nhat lai `deploy.local.ps1` local bang endpoint/tunnel can dung. Khong ghi gia tri that vao repo/docs/log.
 
 Checkpoint/handoff chi ghi:
 - runtime smoke dung server test hay local;

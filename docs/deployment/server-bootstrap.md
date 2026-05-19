@@ -39,6 +39,16 @@ Các biến này chỉ đặt trong shell local hoặc `deploy.local.ps1` đã �
 $env:DEPLOY_HOST='<owner-provided-host>'
 $env:DEPLOY_USER='<owner-provided-user>'
 $env:SSH_KEY_PATH='<local-private-key-path>'
+$env:API_GATEWAY_URL='http://localhost:5018'
+$env:VITE_API_BASE_URL='http://localhost:5018'
+$env:CATALOG_SERVICE_URL='http://localhost:5030'
+$env:BOOKING_SERVICE_URL='http://localhost:5031'
+$env:CUSTOMER_SERVICE_URL='http://localhost:5032'
+$env:WEBSITE_CMS_URL='http://localhost:5010'
+$env:CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL='http://localhost:5010'
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB='mongodb://localhost:27017'
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE='clinic_saas_website_cms'
+$env:VITE_CLINIC_TENANT_ID='<SET_REAL_TENANT_GUID>'
 ```
 
 Nếu dùng file local, tạo `deploy.local.ps1` ở repo root trên từng máy rồi nạp trước khi smoke:
@@ -46,6 +56,11 @@ Nếu dùng file local, tạo `deploy.local.ps1` ở repo root trên từng máy
 ```powershell
 . .\deploy.local.ps1
 ```
+
+Ghi chu:
+- Local defaults chi chay duoc neu backend services thuc su dang nghe dung port: API Gateway `5018`, Tenant `5006`, Website CMS `5010`, Catalog `5030`, Booking `5031`, Customer `5032`.
+- `VITE_CLINIC_TENANT_ID` phai thay bang tenant GUID that tu runtime/DB.
+- Neu local Docker/Mongo/PostgreSQL chua co, dung SSH env de vao server test, tao/check container trong `clinic-saas-network`, roi cap nhat `deploy.local.ps1` local bang endpoint/tunnel dang dung. Khong ghi endpoint that, password, connection string that vao file tracked.
 
 ## Kiểm Tra Server
 

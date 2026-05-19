@@ -99,6 +99,14 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Screenshot/log/generated artifacts la review artifacts; khong stage/commit tru khi owner yeu cau ro.
 - Cleanup chi xoa untracked/generated artifacts va phai kiem tra status truoc/sau khi task yeu cau cleanup.
 
+## Server Test Runtime Rule
+
+- Truoc moi backend/DB/API/FE real smoke trong PowerShell, phai nap `deploy.local.ps1` neu file ton tai: `. .\deploy.local.ps1`. Khong ket luan thieu `DEPLOY_*`, service URL, Mongo env hoac FE env khi chua nap file nay trong cung shell command/session.
+- `deploy.local.ps1` la file local da gitignore, dung cho SSH env va runtime defaults: `DEPLOY_HOST`, `DEPLOY_USER`, `SSH_KEY_PATH`, `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
+- Neu smoke local qua API Gateway, phai run du backend services truoc: API Gateway `http://localhost:5018`, Tenant `http://localhost:5006`, Website CMS `http://localhost:5010`, Catalog `http://localhost:5030`, Booking `http://localhost:5031`, Customer `http://localhost:5032`. Chi run moi API Gateway thi route forward khong duoc tinh la runtime PASS.
+- `VITE_CLINIC_TENANT_ID` phai la tenant GUID that tu runtime/auth/DB; khong dung `tenant-demo` hoac placeholder `<SET_REAL_TENANT_GUID>` cho real smoke.
+- Neu PostgreSQL/MongoDB/service runtime chua co local, agent phai dung `DEPLOY_HOST`/`DEPLOY_USER`/`SSH_KEY_PATH` de SSH vao server da cau hinh, kiem tra hoac cai Docker/container can thiet trong network noi bo, roi cap nhat `deploy.local.ps1` local bang endpoint/tunnel dung duoc. Khong ghi host/IP/key/password/connection string that vao docs/log/repo.
+
 ## Project Structure
 
 ```txt
