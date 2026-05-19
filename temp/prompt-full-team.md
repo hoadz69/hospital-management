@@ -23,6 +23,7 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
 - Uu tien API/backend/database that; mock chi la fallback/dev/offline, khong dung de danh dau E2E Done neu co the smoke API that.
 - Backend/API PASS runtime/contract thi FE phai wire API that neu scope lien quan.
 - Neu smoke local qua Gateway thi phai run du backend services truoc: API Gateway 5018, Tenant 5006, Website CMS 5010, Catalog 5030, Booking 5031, Customer 5032. Neu DB/Mongo/service runtime chua co local, dung `deploy.local.ps1` de SSH vao server da cau hinh, tao/check Docker container trong network noi bo, cap nhat local env file, roi smoke that.
+- Dung automation thay vi viet tay: `scripts/runtime/preflight.ps1` de check env/ports/SSH; `scripts/runtime/bootstrap-databases.ps1 -Target All` de tao/check MongoDB + PostgreSQL tren server test qua Docker va cap nhat `deploy.local.ps1`.
 - `VITE_CLINIC_TENANT_ID` phai la tenant GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
 - BE giu Clean Architecture, tenant isolation, transaction boundary, migration/index/idempotent ro.
 - FE dung Vue 3 + Vite + TypeScript + Pinia/Vue Router/shared UI, tenant context o API client/request layer.

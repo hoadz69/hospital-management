@@ -46,8 +46,8 @@ $env:BOOKING_SERVICE_URL='http://localhost:5031'
 $env:CUSTOMER_SERVICE_URL='http://localhost:5032'
 $env:WEBSITE_CMS_URL='http://localhost:5010'
 $env:CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL='http://localhost:5010'
-$env:CLINICSAAS_WEBSITE_CMS_MONGODB='mongodb://localhost:27017'
-$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE='clinic_saas_website_cms'
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB='mongodb://<mongo-user>:<mongo-password>@clinic-saas-mongodb:27017/?authSource=admin'
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE='clinic_saas_cms_dev'
 $env:VITE_CLINIC_TENANT_ID='<SET_REAL_TENANT_GUID>'
 ```
 
@@ -78,6 +78,24 @@ docker --version
 docker compose version
 docker info
 ```
+
+## Runtime Automation Scripts
+
+Dung script tu repo root de tranh viet tay lenh Docker/SSH moi lan smoke:
+
+```powershell
+# Nap deploy.local.ps1, check env placeholder, service ports local va SSH.
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/preflight.ps1
+
+# Tao/check PostgreSQL + MongoDB tren server test qua SSH, trong Docker network noi bo.
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/bootstrap-databases.ps1 -Target All
+```
+
+`bootstrap-databases.ps1` tao/check:
+- Docker network `clinic-saas-network`.
+- MongoDB container `clinic-saas-mongodb`, database `clinic_saas_cms_dev`, Website CMS indexes.
+- PostgreSQL container `clinic-saas-postgres`, database `clinic_saas_dev`.
+- Cap nhat `deploy.local.ps1` local voi Mongo URL noi bo dang `mongodb://<user>:<password>@clinic-saas-mongodb:27017/?authSource=admin`. File local nay gitignored, khong commit gia tri that.
 
 ## PostgreSQL Smoke Container
 

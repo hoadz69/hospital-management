@@ -75,8 +75,8 @@ $env:BOOKING_SERVICE_URL="http://localhost:5031"
 $env:CUSTOMER_SERVICE_URL="http://localhost:5032"
 $env:WEBSITE_CMS_URL="http://localhost:5010"
 $env:CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL="http://localhost:5010"
-$env:CLINICSAAS_WEBSITE_CMS_MONGODB="mongodb://localhost:27017"
-$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE="clinic_saas_website_cms"
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB="mongodb://<mongo-user>:<mongo-password>@clinic-saas-mongodb:27017/?authSource=admin"
+$env:CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE="clinic_saas_cms_dev"
 $env:VITE_CLINIC_TENANT_ID="<SET_REAL_TENANT_GUID>"
 ```
 
