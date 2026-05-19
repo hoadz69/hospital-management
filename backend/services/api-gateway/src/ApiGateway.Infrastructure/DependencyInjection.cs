@@ -1,10 +1,12 @@
 ﻿using ClinicSaaS.BuildingBlocks.Options;
+using ApiGateway.Application.Domains;
 using ApiGateway.Application.Tenants;
 using ApiGateway.Application.WebsiteCms;
 using ApiGateway.Application.Catalog;
 using ApiGateway.Application.Booking;
 using ApiGateway.Infrastructure.Booking;
 using ApiGateway.Infrastructure.Catalog;
+using ApiGateway.Infrastructure.Domains;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Infrastructure.Tenants;
@@ -32,7 +34,18 @@ public static class DependencyInjection
     {
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
         services.Configure<TenantServiceClientOptions>(configuration.GetSection(TenantServiceClientOptions.SectionName));
+        services.Configure<DomainServiceClientOptions>(configuration.GetSection(DomainServiceClientOptions.SectionName));
         services.Configure<WebsiteCmsServiceClientOptions>(configuration.GetSection(WebsiteCmsServiceClientOptions.SectionName));
+        services.AddHttpClient<IDomainServiceClient, DomainServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<DomainServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Domain Service",
+                "Services:DomainService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
         services.AddHttpClient<ITenantServiceClient, TenantServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TenantServiceClientOptions>>().Value;

@@ -20,6 +20,15 @@ public static class DomainEndpoints
     /// <returns>Endpoint route builder sau khi đã map domain endpoints.</returns>
     public static IEndpointRouteBuilder MapDomainEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/public/tenants/resolve", async (
+            string? domain,
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.ResolveDomainAsync(domain, cancellationToken)))
+            .AllowPlatformScope()
+            .WithTags("Public Tenant Resolver")
+            .WithName("DomainServiceResolvePublicTenant")
+            .WithSummary("Resolves public domain/subdomain to tenant through Tenant Service domain registry.");
+
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}")
             .WithTags("Domains")
             .RequireTenantContext()
@@ -27,63 +36,71 @@ public static class DomainEndpoints
 
         group.MapGet("/domains", (
             Guid tenantId,
-            DomainContractStubHandler handler) => ToResult(handler.ListDomains(tenantId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.ListDomainsAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("DomainServiceListDomains")
-            .WithSummary("Lists tenant domains from Domain Service contract stub.");
+            .WithSummary("Lists tenant domains through Tenant Service persisted registry.");
 
         group.MapGet("/domains/{domainId:guid}", (
             Guid tenantId,
             Guid domainId,
-            DomainContractStubHandler handler) => ToResult(handler.GetDomain(tenantId, domainId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.GetDomainAsync(tenantId, domainId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("DomainServiceGetDomain")
-            .WithSummary("Gets one tenant domain from Domain Service contract stub.");
+            .WithSummary("Gets one tenant domain through Tenant Service persisted registry.");
 
         group.MapPost("/domains", (
             Guid tenantId,
             RegisterDomainRequest request,
-            DomainContractStubHandler handler) => ToCreatedResult(handler.RegisterDomain(tenantId, request)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToCreatedResultAsync(handler.RegisterDomainAsync(tenantId, request, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("DomainServiceRegisterDomain")
-            .WithSummary("Registers a tenant domain in contract stub mode.");
+            .WithSummary("Registers a tenant domain through Tenant Service persisted registry.");
 
         group.MapPost("/domains/{domainId:guid}/verify", (
             Guid tenantId,
             Guid domainId,
-            DomainContractStubHandler handler) => ToResult(handler.VerifyDomain(tenantId, domainId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.VerifyDomainAsync(tenantId, domainId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("DomainServiceVerifyDomain")
-            .WithSummary("Starts dummy DNS verification for a tenant domain.");
+            .WithSummary("Starts DNS verification state update for a tenant domain.");
 
         group.MapGet("/domains/{domainId:guid}/verify-status", (
             Guid tenantId,
             Guid domainId,
-            DomainContractStubHandler handler) => ToResult(handler.VerifyDomain(tenantId, domainId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.VerifyDomainAsync(tenantId, domainId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("DomainServiceGetVerifyStatus")
-            .WithSummary("Gets dummy DNS verification status for polling.");
+            .WithSummary("Gets DNS verification status for polling.");
 
         group.MapGet("/domains/{domainId:guid}/ssl-status", (
             Guid tenantId,
             Guid domainId,
-            DomainContractStubHandler handler) => ToResult(handler.GetDomain(tenantId, domainId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.GetDomainAsync(tenantId, domainId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("DomainServiceGetSslStatus")
-            .WithSummary("Gets dummy SSL status for a tenant domain.");
+            .WithSummary("Gets persisted SSL status for a tenant domain.");
 
         group.MapPost("/publish", (
             Guid tenantId,
-            DomainContractStubHandler handler) => ToResult(handler.Publish(tenantId)))
+            DomainContractStubHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.PublishAsync(tenantId, cancellationToken)))
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("DomainServicePublishTenantWebsite")
-            .WithSummary("Queues dummy website publish for tenant domain.");
+            .WithSummary("Queues website publish for tenant persisted primary domain.");
 
         return endpoints;
     }
 
-    private static IResult ToCreatedResult(Result<DomainResponse> result)
+    private static async Task<IResult> ToCreatedResultAsync(Task<Result<DomainResponse>> resultTask)
     {
+        var result = await resultTask;
         return result.IsSuccess && result.Value is not null
             ? HttpResults.Created($"/api/tenants/{result.Value.TenantId}/domains/{result.Value.Id}", result.Value)
             : ToErrorResult(result.Error);
@@ -96,6 +113,11 @@ public static class DomainEndpoints
             : ToErrorResult(result.Error);
     }
 
+    private static async Task<IResult> ToResultAsync<T>(Task<Result<T>> resultTask)
+    {
+        return ToResult(await resultTask);
+    }
+
     private static IResult ToErrorResult(Error error)
     {
         return error.Code switch
@@ -103,7 +125,9 @@ public static class DomainEndpoints
             "domains.validation" => HttpResults.ValidationProblem(ToValidationDetails(error)),
             "domains.conflict" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status409Conflict, title: "Domain conflict"),
             "domains.not_found" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status404NotFound, title: "Domain not found"),
+            "domains.forbidden" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status403Forbidden, title: "Domain is not public"),
             "domains.tenant_mismatch" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status403Forbidden, title: "Tenant scope mismatch"),
+            "domains.upstream_unavailable" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable, title: "Tenant resolver unavailable"),
             _ => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code)
         };
     }

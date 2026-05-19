@@ -1,3 +1,4 @@
+using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Domains;
 using DomainService.Application.Domains;
@@ -14,34 +15,206 @@ public sealed class DomainContractStubHandlerTests
     /// Xác nhận handler trả list domain khi tenant context khớp route.
     /// </summary>
     [Fact]
-    public void ListDomains_TenantContextMatches_ReturnsStubItems()
+    public async Task ListDomainsAsync_TenantContextMatches_ReturnsPersistedItems()
     {
         var tenantId = Guid.NewGuid();
         var accessor = new TenantContextAccessor();
         accessor.SetCurrent(new TenantContext(tenantId.ToString(), "test"));
-        var handler = new DomainContractStubHandler(accessor);
+        var client = new FakeTenantDomainManagementClient();
+        var handler = new DomainContractStubHandler(accessor, client);
 
-        var result = handler.ListDomains(tenantId);
+        var result = await handler.ListDomainsAsync(tenantId, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.NotEmpty(result.Value!.Items);
+        var item = Assert.Single(result.Value!.Items);
+        Assert.Equal(client.DomainId, item.Id);
+        Assert.Equal("persisted.clinicos.local", item.NormalizedDomainName);
+        Assert.Equal(tenantId, client.LastTenantId);
     }
 
     /// <summary>
     /// Xác nhận handler trả conflict có field detail khi domain đã bị chiếm trong stub.
     /// </summary>
     [Fact]
-    public void RegisterDomain_DomainTaken_ReturnsConflict()
+    public async Task RegisterDomainAsync_DomainTaken_ReturnsConflictFromTenantService()
     {
         var tenantId = Guid.NewGuid();
         var accessor = new TenantContextAccessor();
         accessor.SetCurrent(new TenantContext(tenantId.ToString(), "test"));
-        var handler = new DomainContractStubHandler(accessor);
+        var client = new FakeTenantDomainManagementClient
+        {
+            RegisterResult = Result<DomainResponse>.Failure(
+                DomainContractErrors.Conflict("domainName", "Domain name is already registered."))
+        };
+        var handler = new DomainContractStubHandler(accessor, client);
 
-        var result = handler.RegisterDomain(tenantId, new RegisterDomainRequest("taken.clinicos.local", "CustomDomain", true));
+        var result = await handler.RegisterDomainAsync(
+            tenantId,
+            new RegisterDomainRequest("taken.clinicos.local", "CustomDomain", true),
+            CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("domains.conflict", result.Error.Code);
         Assert.Contains("domainName", result.Error.Details!.Keys);
+    }
+
+    /// <summary>
+    /// Xac nhan public resolver stub derive tenant tu subdomain GUID an toan.
+    /// </summary>
+    [Fact]
+    public async Task ResolveDomainAsync_ActiveDomain_ReturnsTenantIdAndNormalizedDomain()
+    {
+        var tenantId = Guid.NewGuid();
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(TenantContext.Empty);
+        var client = new FakeTenantDomainManagementClient
+        {
+            ResolveResult = Result<ResolveDomainResponse>.Success(new ResolveDomainResponse(
+                tenantId,
+                "demo.clinicos.local",
+                "demo.clinicos.local",
+                "Active",
+                true))
+        };
+        var handler = new DomainContractStubHandler(accessor, client);
+        var domainName = $"{tenantId:N}.clinicos.local";
+
+        var result = await handler.ResolveDomainAsync(domainName, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(tenantId, result.Value!.TenantId);
+        Assert.Equal("demo.clinicos.local", result.Value.NormalizedDomainName);
+        Assert.Equal("Active", result.Value.Status);
+        Assert.True(result.Value.IsPrimary);
+        Assert.Equal(domainName, client.LastDomainName);
+    }
+
+    /// <summary>
+    /// Xac nhan resolver tra validation error khi query domain bi thieu.
+    /// </summary>
+    [Fact]
+    public async Task ResolveDomainAsync_BlankDomain_ReturnsValidation()
+    {
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(TenantContext.Empty);
+        var client = new FakeTenantDomainManagementClient();
+        var handler = new DomainContractStubHandler(accessor, client);
+
+        var result = await handler.ResolveDomainAsync(" ", CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.validation", result.Error.Code);
+        Assert.Contains("domain", result.Error.Details!.Keys);
+        Assert.Null(client.LastDomainName);
+    }
+
+    /// <summary>
+    /// Xac nhan resolver khong map domain ngoai contract stub.
+    /// </summary>
+    [Fact]
+    public async Task ResolveDomainAsync_UnknownDomain_ReturnsNotFound()
+    {
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(TenantContext.Empty);
+        var handler = new DomainContractStubHandler(accessor, new FakeTenantDomainManagementClient());
+
+        var result = await handler.ResolveDomainAsync("unknown.example.test", CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.not_found", result.Error.Code);
+    }
+
+    private sealed class FakeTenantDomainManagementClient : ITenantDomainResolverClient, ITenantDomainManagementClient
+    {
+        public string? LastDomainName { get; private set; }
+
+        public Guid? LastTenantId { get; private set; }
+
+        public Guid DomainId { get; } = Guid.NewGuid();
+
+        public Result<ResolveDomainResponse> ResolveResult { get; init; } =
+            Result<ResolveDomainResponse>.Failure(DomainContractErrors.NotFound);
+
+        public Result<DomainResponse>? RegisterResult { get; init; }
+
+        public Task<Result<DomainListResponse>> ListDomainsAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            LastTenantId = tenantId;
+            return Task.FromResult(Result<DomainListResponse>.Success(new DomainListResponse(
+            [
+                BuildDomain(tenantId)
+            ])));
+        }
+
+        public Task<Result<DomainResponse>> GetDomainAsync(
+            Guid tenantId,
+            Guid domainId,
+            CancellationToken cancellationToken)
+        {
+            LastTenantId = tenantId;
+            return Task.FromResult(domainId == DomainId
+                ? Result<DomainResponse>.Success(BuildDomain(tenantId))
+                : Result<DomainResponse>.Failure(DomainContractErrors.NotFound));
+        }
+
+        public Task<Result<DomainResponse>> RegisterDomainAsync(
+            Guid tenantId,
+            RegisterDomainRequest request,
+            CancellationToken cancellationToken)
+        {
+            LastTenantId = tenantId;
+            return Task.FromResult(RegisterResult ?? Result<DomainResponse>.Success(BuildDomain(tenantId)));
+        }
+
+        public Task<Result<DomainVerificationResponse>> VerifyDomainAsync(
+            Guid tenantId,
+            Guid domainId,
+            CancellationToken cancellationToken)
+        {
+            LastTenantId = tenantId;
+            return Task.FromResult(Result<DomainVerificationResponse>.Success(new DomainVerificationResponse(
+                domainId,
+                "pending",
+                "pending",
+                DateTimeOffset.UtcNow.AddMinutes(2),
+                "Domain verification state was read from Tenant Service.")));
+        }
+
+        public Task<Result<DomainPublishResponse>> PublishAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            LastTenantId = tenantId;
+            return Task.FromResult(Result<DomainPublishResponse>.Success(new DomainPublishResponse(
+                tenantId,
+                "queued",
+                "persisted.clinicos.local",
+                DateTimeOffset.UtcNow)));
+        }
+
+        public Task<Result<ResolveDomainResponse>> ResolveDomainAsync(
+            string domainName,
+            CancellationToken cancellationToken)
+        {
+            LastDomainName = domainName;
+            return Task.FromResult(ResolveResult);
+        }
+
+        private DomainResponse BuildDomain(Guid tenantId)
+            => new(
+                DomainId,
+                tenantId,
+                "persisted.clinicos.local",
+                "persisted.clinicos.local",
+                "Custom",
+                "pending",
+                true,
+                "pending",
+                "cname.clinicos.local",
+                null,
+                DateTimeOffset.UtcNow,
+                "Domain is waiting for DNS propagation and SSL provisioning.");
     }
 }

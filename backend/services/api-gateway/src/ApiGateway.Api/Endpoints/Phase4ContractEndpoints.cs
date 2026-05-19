@@ -1,5 +1,7 @@
+using ApiGateway.Application.Domains;
 using ApiGateway.Application.Tenants;
 using ApiGateway.Application.WebsiteCms;
+using System.Net.Http.Json;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
@@ -8,6 +10,7 @@ using ClinicSaaS.Contracts.Domains;
 using ClinicSaaS.Contracts.Templates;
 using ClinicSaaS.Contracts.WebsiteCms;
 using ClinicSaaS.Observability.Correlation;
+using Microsoft.AspNetCore.Mvc;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
 namespace ApiGateway.Api.Endpoints;
@@ -17,7 +20,6 @@ namespace ApiGateway.Api.Endpoints;
 /// </summary>
 public static class Phase4ContractEndpoints
 {
-    private static readonly Guid GatewayDomainId = Guid.Parse("44444444-4444-4444-8444-444444444444");
 
     /// <summary>
     /// Map Domain, Template và Website CMS contract routes tại gateway.
@@ -44,11 +46,11 @@ public static class Phase4ContractEndpoints
 
         group.MapGet("/domains", async (
             Guid tenantId,
-            ITenantServiceClient tenantServiceClient,
+            [FromServices] IDomainServiceClient domainServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
-                using var response = await tenantServiceClient.ListTenantDomainDnsSslStatesAsync(
+                using var response = await domainServiceClient.ListDomainsAsync(
                     tenantId,
                     GetCorrelationId(httpContext),
                     cancellationToken);
@@ -57,34 +59,83 @@ public static class Phase4ContractEndpoints
             })
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("ApiGatewayPhase4ListDomains")
-            .WithSummary("Forwards tenant domain DNS/SSL state requests to Tenant Service.");
+            .WithSummary("Forwards tenant domain requests to Domain Service.");
 
-        group.MapGet("/domains/{domainId:guid}", (Guid tenantId, Guid domainId) => HttpResults.Ok(BuildDomain(tenantId, domainId)))
+        group.MapGet("/domains/{domainId:guid}", async (
+            Guid tenantId,
+            Guid domainId,
+            [FromServices] IDomainServiceClient domainServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await domainServiceClient.GetDomainAsync(
+                    tenantId,
+                    domainId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("ApiGatewayPhase4GetDomain")
-            .WithSummary("Returns one Domain Service contract stub through API Gateway.");
+            .WithSummary("Forwards get domain requests to Domain Service.");
 
-        group.MapPost("/domains", (Guid tenantId, RegisterDomainRequest request) =>
-            HttpResults.Created($"/api/tenants/{tenantId}/domains/{GatewayDomainId}", BuildDomain(
-                tenantId,
-                GatewayDomainId,
-                string.IsNullOrWhiteSpace(request.DomainName) ? null : request.DomainName.Trim(),
-                request.IsPrimary)))
+        group.MapPost("/domains", async (
+            Guid tenantId,
+            RegisterDomainRequest request,
+            [FromServices] IDomainServiceClient domainServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await domainServiceClient.RegisterDomainAsync(
+                    tenantId,
+                    JsonContent.Create(request),
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("ApiGatewayPhase4RegisterDomain")
-            .WithSummary("Returns registered domain contract stub through API Gateway.");
+            .WithSummary("Forwards domain register requests to Domain Service.");
 
-        group.MapPost("/domains/{domainId:guid}/verify", (Guid tenantId, Guid domainId) =>
-            HttpResults.Ok(BuildVerification(domainId)))
+        group.MapPost("/domains/{domainId:guid}/verify", async (
+            Guid tenantId,
+            Guid domainId,
+            [FromServices] IDomainServiceClient domainServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await domainServiceClient.VerifyDomainAsync(
+                    tenantId,
+                    domainId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("ApiGatewayPhase4VerifyDomain")
-            .WithSummary("Returns dummy DNS verify status through API Gateway.");
+            .WithSummary("Forwards DNS verify requests to Domain Service.");
 
-        group.MapGet("/domains/{domainId:guid}/verify-status", (Guid tenantId, Guid domainId) =>
-            HttpResults.Ok(BuildVerification(domainId)))
+        group.MapGet("/domains/{domainId:guid}/verify-status", async (
+            Guid tenantId,
+            Guid domainId,
+            [FromServices] IDomainServiceClient domainServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await domainServiceClient.GetVerifyStatusAsync(
+                    tenantId,
+                    domainId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("ApiGatewayPhase4GetDomainVerifyStatus")
-            .WithSummary("Returns dummy DNS verify polling status through API Gateway.");
+            .WithSummary("Forwards DNS verify polling requests to Domain Service.");
 
         group.MapPost("/domains/{domainId:guid}/dns-retry", async (
             Guid tenantId,
@@ -108,11 +159,11 @@ public static class Phase4ContractEndpoints
         group.MapGet("/domains/{domainId:guid}/ssl-status", async (
             Guid tenantId,
             Guid domainId,
-            ITenantServiceClient tenantServiceClient,
+            [FromServices] IDomainServiceClient domainServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
-                using var response = await tenantServiceClient.GetTenantDomainSslStatusAsync(
+                using var response = await domainServiceClient.GetSslStatusAsync(
                     tenantId,
                     domainId,
                     GetCorrelationId(httpContext),
@@ -122,16 +173,24 @@ public static class Phase4ContractEndpoints
             })
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("ApiGatewayPhase4GetDomainSslStatus")
-            .WithSummary("Forwards tenant domain SSL status requests to Tenant Service.");
+            .WithSummary("Forwards tenant domain SSL status requests to Domain Service.");
 
-        group.MapPost("/publish", (Guid tenantId) => HttpResults.Ok(new DomainPublishResponse(
-            tenantId,
-            "queued",
-            BuildDomainName(tenantId),
-            DateTimeOffset.UtcNow)))
+        group.MapPost("/publish", async (
+            Guid tenantId,
+            [FromServices] IDomainServiceClient domainServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await domainServiceClient.PublishAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.DomainsWrite)
             .WithName("ApiGatewayPhase4PublishDomain")
-            .WithSummary("Returns dummy publish status through API Gateway.");
+            .WithSummary("Forwards tenant website publish requests to Domain Service.");
     }
 
     private static void MapTemplateContract(IEndpointRouteBuilder endpoints)

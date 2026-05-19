@@ -1,4 +1,5 @@
 using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
@@ -37,6 +38,7 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
             .ToArray();
         var expectedRoutes = new Dictionary<string, string>
         {
+            ["/api/internal/domains/resolve"] = PermissionCodes.DomainsRead,
             ["/api/tenants/{tenantId:guid}/domains"] = PermissionCodes.DomainsRead,
             ["/api/tenants/{tenantId:guid}/domains/{domainId:guid}/dns-retry"] = PermissionCodes.DomainsWrite,
             ["/api/tenants/{tenantId:guid}/domains/{domainId:guid}/ssl-status"] = PermissionCodes.DomainsRead
@@ -49,12 +51,22 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
             var permissionMetadata = endpoint.Metadata.GetMetadata<RequiredPermissionMetadata>();
             var scopeMetadata = endpoint.Metadata.GetMetadata<TenantScopeMetadata>();
 
-            Assert.NotNull(roleMetadata);
-            Assert.Contains(RoleNames.OwnerSuperAdmin, roleMetadata.Roles);
             Assert.NotNull(permissionMetadata);
             Assert.Contains(permission, permissionMetadata.Permissions);
-            Assert.NotNull(scopeMetadata);
-            Assert.Equal(TenantEndpointScope.Tenant, scopeMetadata.Scope);
+
+            if (route.Contains("/internal/", StringComparison.Ordinal))
+            {
+                Assert.Null(roleMetadata);
+                Assert.NotNull(scopeMetadata);
+                Assert.Equal(TenantEndpointScope.Platform, scopeMetadata.Scope);
+            }
+            else
+            {
+                Assert.NotNull(roleMetadata);
+                Assert.Contains(RoleNames.OwnerSuperAdmin, roleMetadata.Roles);
+                Assert.NotNull(scopeMetadata);
+                Assert.Equal(TenantEndpointScope.Tenant, scopeMetadata.Scope);
+            }
         }
     }
 
@@ -79,6 +91,24 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
             Guid domainId,
             DateTimeOffset now,
             DateTimeOffset nextRetryAt,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke repository.");
+
+        public Task<Result<DomainResponse>> RegisterDomainAsync(
+            Guid tenantId,
+            RegisterDomainRequest request,
+            DateTimeOffset now,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke repository.");
+
+        public Task<DomainPublishResponse?> PublishAsync(
+            Guid tenantId,
+            DateTimeOffset now,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke repository.");
+
+        public Task<PublicDomainResolution?> ResolvePublicDomainAsync(
+            string normalizedDomainName,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke repository.");
     }

@@ -3,6 +3,7 @@ using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Domains;
 using TenantService.Application.Domains;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
@@ -20,6 +21,81 @@ public static class TenantDomainOperationsEndpoints
     /// <returns>Endpoint route builder sau khi map nhom domain operations.</returns>
     public static IEndpointRouteBuilder MapTenantDomainOperationsEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/internal/domains/resolve", (
+            string? domain,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.ResolvePublicDomainAsync(domain, cancellationToken)))
+            .AllowPlatformScope()
+            .RequirePermission(PermissionCodes.DomainsRead)
+            .WithTags("Tenant Domain Operations")
+            .WithName("TenantServiceResolvePublicDomain")
+            .WithSummary("Resolves a public domain to its owning tenant from the persisted domain registry.");
+
+        var internalGroup = endpoints.MapGroup("/api/internal/tenants/{tenantId:guid}")
+            .WithTags("Tenant Domain Operations")
+            .AllowPlatformScope();
+
+        internalGroup.MapGet("/domains", (
+            Guid tenantId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToDomainListResultAsync(tenantId, handler.ListDomainsAsync(tenantId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsRead)
+            .WithName("TenantServiceInternalListTenantDomains")
+            .WithSummary("Lists persisted tenant domains for Domain Service.");
+
+        internalGroup.MapGet("/domains/{domainId:guid}", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToDomainResponseResultAsync(tenantId, handler.GetSslStatusAsync(tenantId, domainId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsRead)
+            .WithName("TenantServiceInternalGetTenantDomain")
+            .WithSummary("Gets one persisted tenant domain for Domain Service.");
+
+        internalGroup.MapPost("/domains", (
+            Guid tenantId,
+            RegisterDomainRequest request,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.RegisterDomainAsync(tenantId, request, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("TenantServiceInternalRegisterTenantDomain")
+            .WithSummary("Registers a tenant domain for Domain Service.");
+
+        internalGroup.MapPost("/domains/{domainId:guid}/verify", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToVerificationResultAsync(domainId, handler.RetryDnsAsync(tenantId, domainId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("TenantServiceInternalVerifyTenantDomain")
+            .WithSummary("Updates DNS verification state for Domain Service.");
+
+        internalGroup.MapGet("/domains/{domainId:guid}/verify-status", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToVerificationResultAsync(domainId, handler.GetSslStatusAsync(tenantId, domainId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsRead)
+            .WithName("TenantServiceInternalGetTenantDomainVerifyStatus")
+            .WithSummary("Reads DNS verification state for Domain Service.");
+
+        internalGroup.MapGet("/domains/{domainId:guid}/ssl-status", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToDomainResponseResultAsync(tenantId, handler.GetSslStatusAsync(tenantId, domainId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsRead)
+            .WithName("TenantServiceInternalGetTenantDomainSslStatus")
+            .WithSummary("Reads SSL state for Domain Service.");
+
+        internalGroup.MapPost("/publish", (
+            Guid tenantId,
+            TenantDomainOperationsHandler handler,
+            CancellationToken cancellationToken) => ToResultAsync(handler.PublishAsync(tenantId, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("TenantServiceInternalPublishTenantWebsite")
+            .WithSummary("Publishes tenant website against persisted primary domain.");
+
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}")
             .WithTags("Tenant Domain Operations")
             .RequireTenantContext()
@@ -113,15 +189,81 @@ public static class TenantDomainOperationsEndpoints
         return ToResult(await resultTask);
     }
 
+    private static async Task<IResult> ToDomainListResultAsync(
+        Guid tenantId,
+        Task<Result<DomainDnsSslListResponse>> resultTask)
+    {
+        var result = await resultTask;
+        return result.IsSuccess && result.Value is not null
+            ? HttpResults.Ok(new DomainListResponse(
+                result.Value.Items.Select(item => ToDomainResponse(tenantId, item)).ToArray()))
+            : ToErrorResult(result.Error);
+    }
+
+    private static async Task<IResult> ToDomainResponseResultAsync(
+        Guid tenantId,
+        Task<Result<DomainDnsSslStateResponse>> resultTask)
+    {
+        var result = await resultTask;
+        return result.IsSuccess && result.Value is not null
+            ? HttpResults.Ok(ToDomainResponse(tenantId, result.Value))
+            : ToErrorResult(result.Error);
+    }
+
+    private static async Task<IResult> ToVerificationResultAsync(
+        Guid domainId,
+        Task<Result<DomainDnsSslStateResponse>> resultTask)
+    {
+        var result = await resultTask;
+        return result.IsSuccess && result.Value is not null
+            ? HttpResults.Ok(new DomainVerificationResponse(
+                domainId,
+                result.Value.DnsStatus,
+                result.Value.SslStatus,
+                result.Value.NextRetryAt ?? DateTimeOffset.UtcNow.AddMinutes(2),
+                result.Value.Message ?? "Domain verification state is persisted."))
+            : ToErrorResult(result.Error);
+    }
+
+    private static DomainResponse ToDomainResponse(Guid tenantId, DomainDnsSslStateResponse state)
+    {
+        var dnsTarget = state.DnsRecords.FirstOrDefault()?.ExpectedValue ?? "cname.clinicos.local";
+        var status = string.Equals(state.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase)
+            ? "Active"
+            : "Pending";
+
+        return new DomainResponse(
+            state.DomainId,
+            tenantId,
+            state.DomainName,
+            state.DomainName.Trim().TrimEnd('.').ToLowerInvariant(),
+            "Custom",
+            status,
+            state.IsPrimary,
+            state.SslStatus,
+            dnsTarget,
+            string.Equals(state.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase) ? state.LastCheckedAt : null,
+            state.LastCheckedAt,
+            state.Message);
+    }
+
     private static IResult ToErrorResult(Error error)
     {
         return error.Code switch
         {
             "domains.validation" => HttpResults.ValidationProblem(ToValidationDetails(error)),
+            "domains.conflict" => HttpResults.Problem(
+                detail: error.Message,
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Domain conflict"),
             "domains.not_found" => HttpResults.Problem(
                 detail: error.Message,
                 statusCode: StatusCodes.Status404NotFound,
                 title: "Domain not found"),
+            "domains.forbidden" => HttpResults.Problem(
+                detail: error.Message,
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Domain is not public"),
             _ => HttpResults.Problem(
                 detail: error.Message,
                 statusCode: StatusCodes.Status400BadRequest,

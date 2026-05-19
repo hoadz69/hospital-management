@@ -22,6 +22,22 @@ public static class DomainContractErrors
         "Domain was not found.");
 
     /// <summary>
+    /// Lá»—i domain/tenant ton tai nhung khong du dieu kien public.
+    /// </summary>
+    /// <param name="message">Thong diep an toan de tra ve caller.</param>
+    /// <returns>Loi forbidden de API layer map sang 403.</returns>
+    public static Error Forbidden(string message) => new(
+        "domains.forbidden",
+        message);
+
+    /// <summary>
+    /// Loi khi Tenant Service resolver khong san sang hoac tra payload khong doc duoc.
+    /// </summary>
+    public static Error UpstreamUnavailable { get; } = new(
+        "domains.upstream_unavailable",
+        "Tenant domain resolver is unavailable.");
+
+    /// <summary>
     /// Tạo lỗi validation theo field.
     /// </summary>
     /// <param name="field">Field request bị lỗi.</param>

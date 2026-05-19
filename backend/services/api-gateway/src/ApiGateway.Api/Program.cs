@@ -34,6 +34,7 @@ app.MapOwnerPlanCatalogContractEndpoints();
 app.MapCatalogGatewayEndpoints();
 app.MapBookingGatewayEndpoints();
 app.MapCustomerGatewayEndpoints();
+app.MapPhase5PublicTenantResolverEndpoints();
 
 app.Run();
 

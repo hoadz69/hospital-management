@@ -44,6 +44,21 @@ public sealed record DomainResponse(
 public sealed record DomainListResponse(IReadOnlyList<DomainResponse> Items);
 
 /// <summary>
+/// Response public resolver tra tenant so huu domain/subdomain.
+/// </summary>
+/// <param name="TenantId">Tenant duoc resolve tu domain cong khai.</param>
+/// <param name="DomainName">Domain hien thi ma caller da truyen vao sau khi chuan hoa.</param>
+/// <param name="NormalizedDomainName">Domain lookup da chuan hoa de cache/so khop.</param>
+/// <param name="Status">Trang thai domain dung cho public website, vi du `ResolvedStub`, `Verified`, `Suspended`.</param>
+/// <param name="IsPrimary">Cho biet domain nay co la domain public chinh cua tenant hay khong.</param>
+public sealed record ResolveDomainResponse(
+    Guid TenantId,
+    string DomainName,
+    string NormalizedDomainName,
+    string Status,
+    bool IsPrimary);
+
+/// <summary>
 /// DNS record ma FE can hien thi trong hang retry/diagnostic cua domain.
 /// </summary>
 /// <param name="RecordType">Loai record DNS, vi du `CNAME` hoac `TXT`.</param>
@@ -70,6 +85,7 @@ public sealed record DomainDnsRecordResponse(
 /// <param name="LastCheckedAt">Thoi diem he thong kiem tra DNS gan nhat.</param>
 /// <param name="RetryCount">So lan owner da yeu cau retry DNS.</param>
 /// <param name="NextRetryAt">Thoi diem du kien co the kiem tra lai.</param>
+/// <param name="IsPrimary">Cho biet domain nay co la domain public chinh cua tenant hay khong.</param>
 /// <param name="SslStatus">Trang thai SSL: `none`, `pending`, `issued` hoac `failed`.</param>
 /// <param name="SslIssuer">Issuer cua certificate neu da cap.</param>
 /// <param name="ExpiresAt">Thoi diem certificate het han neu co.</param>
@@ -82,6 +98,7 @@ public sealed record DomainDnsSslStateResponse(
     DateTimeOffset? LastCheckedAt,
     int RetryCount,
     DateTimeOffset? NextRetryAt,
+    bool IsPrimary,
     string SslStatus,
     string? SslIssuer,
     DateTimeOffset? ExpiresAt,

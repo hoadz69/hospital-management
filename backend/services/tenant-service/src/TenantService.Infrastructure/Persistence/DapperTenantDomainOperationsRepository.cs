@@ -1,6 +1,8 @@
 using System.Text.Json;
+using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.Contracts.Domains;
 using Dapper;
+using Npgsql;
 using TenantService.Application.Domains;
 
 namespace TenantService.Infrastructure.Persistence;
@@ -120,6 +122,7 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
                 d.last_checked_at_utc as last_checked_at,
                 d.retry_count,
                 d.next_retry_at_utc as next_retry_at,
+                d.is_primary,
                 d.ssl_status,
                 d.ssl_issuer,
                 d.expires_at_utc as expires_at,
@@ -135,6 +138,169 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
             cancellationToken: cancellationToken));
 
         return row is null ? null : ToResponse(row);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<DomainResponse>> RegisterDomainAsync(
+        Guid tenantId,
+        RegisterDomainRequest request,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var normalizedDomainName = NormalizeDomain(request.DomainName);
+
+        try
+        {
+            if (request.IsPrimary)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    """
+                    update platform.tenant_domains
+                    set is_primary = false
+                    where tenant_id = @TenantId;
+                    """,
+                    new { TenantId = tenantId },
+                    transaction,
+                    cancellationToken: cancellationToken));
+            }
+
+            var row = await connection.QuerySingleAsync<DomainResponseRow>(new CommandDefinition(
+                """
+                insert into platform.tenant_domains (
+                    id,
+                    tenant_id,
+                    domain_name,
+                    normalized_domain_name,
+                    domain_type,
+                    status,
+                    is_primary,
+                    created_at_utc,
+                    verified_at_utc,
+                    dns_status,
+                    dns_records,
+                    last_checked_at_utc,
+                    retry_count,
+                    next_retry_at_utc,
+                    ssl_status,
+                    ssl_issuer,
+                    expires_at_utc,
+                    status_message)
+                values (
+                    @DomainId,
+                    @TenantId,
+                    @DomainName,
+                    @NormalizedDomainName,
+                    @DomainType,
+                    'Pending',
+                    @IsPrimary,
+                    @Now,
+                    null,
+                    'pending',
+                    jsonb_build_array(jsonb_build_object(
+                        'recordType', 'CNAME',
+                        'host', @DomainName,
+                        'expectedValue', 'cname.clinicos.local',
+                        'actualValue', null,
+                        'status', 'pending',
+                        'message', 'CNAME should point to the Clinic SaaS gateway.'
+                    )),
+                    @Now,
+                    0,
+                    null,
+                    'pending',
+                    null,
+                    null,
+                    'Domain is waiting for DNS propagation and SSL provisioning.')
+                returning
+                    id,
+                    tenant_id,
+                    domain_name,
+                    normalized_domain_name,
+                    domain_type,
+                    status,
+                    is_primary,
+                    ssl_status as ssl_state,
+                    'cname.clinicos.local' as dns_target,
+                    verified_at_utc,
+                    last_checked_at_utc,
+                    status_message as last_error_message;
+                """,
+                new
+                {
+                    DomainId = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    DomainName = request.DomainName.Trim(),
+                    NormalizedDomainName = normalizedDomainName,
+                    DomainType = request.DomainType ?? "Custom",
+                    IsPrimary = request.IsPrimary,
+                    Now = now
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+            return Result<DomainResponse>.Success(ToDomainResponse(row));
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Result<DomainResponse>.Failure(
+                TenantDomainOperationErrors.Conflict("domainName", "Domain name is already registered."));
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<DomainPublishResponse?> PublishAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        var domainName = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(
+            """
+            select d.domain_name
+            from platform.tenant_domains d
+            where d.tenant_id = @TenantId
+            order by d.is_primary desc, d.created_at_utc
+            limit 1;
+            """,
+            new { TenantId = tenantId },
+            cancellationToken: cancellationToken));
+
+        return string.IsNullOrWhiteSpace(domainName)
+            ? null
+            : new DomainPublishResponse(tenantId, "queued", domainName, now);
+    }
+
+    /// <inheritdoc />
+    public async Task<PublicDomainResolution?> ResolvePublicDomainAsync(
+        string normalizedDomainName,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<PublicDomainResolution>(new CommandDefinition(
+            """
+            select
+                d.tenant_id,
+                t.status as tenant_status,
+                d.status as domain_status,
+                d.dns_status,
+                d.domain_name,
+                d.normalized_domain_name,
+                d.is_primary
+            from platform.tenant_domains d
+            inner join platform.tenants t on t.id = d.tenant_id
+            where d.normalized_domain_name = @NormalizedDomainName;
+            """,
+            new { NormalizedDomainName = normalizedDomainName },
+            cancellationToken: cancellationToken));
     }
 
     private static string SelectDomainOperationColumns()
@@ -155,6 +321,7 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
                 coalesce(d.last_checked_at_utc, d.verified_at_utc, d.created_at_utc) as last_checked_at,
                 coalesce(d.retry_count, 0) as retry_count,
                 d.next_retry_at_utc as next_retry_at,
+                d.is_primary,
                 coalesce(d.ssl_status, case when d.status = 'Active' then 'issued' else 'pending' end) as ssl_status,
                 d.ssl_issuer,
                 d.expires_at_utc as expires_at,
@@ -176,11 +343,32 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
             row.LastCheckedAt,
             row.RetryCount,
             row.NextRetryAt,
+            row.IsPrimary,
             row.SslStatus,
             row.SslIssuer,
             row.ExpiresAt,
             row.Message);
     }
+
+    private static DomainResponse ToDomainResponse(DomainResponseRow row)
+    {
+        return new DomainResponse(
+            row.Id,
+            row.TenantId,
+            row.DomainName,
+            row.NormalizedDomainName,
+            row.DomainType,
+            row.Status,
+            row.IsPrimary,
+            row.SslState,
+            row.DnsTarget,
+            row.VerifiedAtUtc,
+            row.LastCheckedAtUtc,
+            row.LastErrorMessage);
+    }
+
+    private static string NormalizeDomain(string domainName)
+        => domainName.Trim().TrimEnd('.').ToLowerInvariant();
 
     private static IReadOnlyList<DomainDnsRecordResponse> DeserializeDnsRecords(string? json)
     {
@@ -209,6 +397,8 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
 
         public DateTimeOffset? NextRetryAt { get; set; }
 
+        public bool IsPrimary { get; set; }
+
         public string SslStatus { get; set; } = string.Empty;
 
         public string? SslIssuer { get; set; }
@@ -216,5 +406,32 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
         public DateTimeOffset? ExpiresAt { get; set; }
 
         public string? Message { get; set; }
+    }
+
+    private sealed class DomainResponseRow
+    {
+        public Guid Id { get; set; }
+
+        public Guid TenantId { get; set; }
+
+        public string DomainName { get; set; } = string.Empty;
+
+        public string NormalizedDomainName { get; set; } = string.Empty;
+
+        public string DomainType { get; set; } = string.Empty;
+
+        public string Status { get; set; } = string.Empty;
+
+        public bool IsPrimary { get; set; }
+
+        public string SslState { get; set; } = string.Empty;
+
+        public string DnsTarget { get; set; } = string.Empty;
+
+        public DateTimeOffset? VerifiedAtUtc { get; set; }
+
+        public DateTimeOffset? LastCheckedAtUtc { get; set; }
+
+        public string? LastErrorMessage { get; set; }
     }
 }

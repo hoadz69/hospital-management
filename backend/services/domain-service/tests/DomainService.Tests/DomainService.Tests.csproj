@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DomainService.Application\DomainService.Application.csproj" />
     <ProjectReference Include="..\..\src\DomainService.Domain\DomainService.Domain.csproj" />
+    <ProjectReference Include="..\..\src\DomainService.Infrastructure\DomainService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\shared\building-blocks\ClinicSaaS.BuildingBlocks.csproj" />
   </ItemGroup>
 

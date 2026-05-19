@@ -7,21 +7,71 @@ namespace DomainService.Application.Domains;
 /// <summary>
 /// Handler Application trả contract/stub cho Domain Service Wave A, chưa ghi PostgreSQL/Redis.
 /// </summary>
-public sealed class DomainContractStubHandler(ITenantContextAccessor tenantContextAccessor)
+public sealed class DomainContractStubHandler
 {
-    private static readonly Guid SeedDomainId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    private readonly ITenantContextAccessor _tenantContextAccessor;
+    private readonly ITenantDomainResolverClient _tenantDomainResolverClient;
+    private readonly ITenantDomainManagementClient _tenantDomainManagementClient;
+
+    /// <summary>
+    /// Khoi tao handler voi tenant context va client resolve domain persisted.
+    /// </summary>
+    /// <param name="tenantContextAccessor">Accessor chua tenant context cho route tenant-scoped.</param>
+    /// <param name="tenantDomainResolverClient">Client goi Tenant Service de resolve public domain.</param>
+    public DomainContractStubHandler(
+        ITenantContextAccessor tenantContextAccessor,
+        ITenantDomainResolverClient tenantDomainResolverClient,
+        ITenantDomainManagementClient tenantDomainManagementClient)
+    {
+        _tenantContextAccessor = tenantContextAccessor;
+        _tenantDomainResolverClient = tenantDomainResolverClient;
+        _tenantDomainManagementClient = tenantDomainManagementClient;
+    }
+
+    /// <summary>
+    /// Khoi tao handler khi cung mot client thuc hien ca resolver public va domain management.
+    /// </summary>
+    /// <param name="tenantContextAccessor">Accessor chua tenant context cho route tenant-scoped.</param>
+    /// <param name="tenantDomainClient">Client goi Tenant Service domain registry.</param>
+    public DomainContractStubHandler(
+        ITenantContextAccessor tenantContextAccessor,
+        ITenantDomainManagementClient tenantDomainClient)
+        : this(tenantContextAccessor, (ITenantDomainResolverClient)tenantDomainClient, tenantDomainClient)
+    {
+    }
 
     /// <summary>
     /// Trả danh sách domain dummy của tenant sau khi kiểm tra tenant context.
     /// </summary>
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <returns>Kết quả chứa danh sách domain stub hoặc lỗi tenant mismatch.</returns>
-    public Result<DomainListResponse> ListDomains(Guid tenantId)
+    public async Task<Result<DomainListResponse>> ListDomainsAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
         return scopeError is not null
             ? Result<DomainListResponse>.Failure(scopeError)
-            : Result<DomainListResponse>.Success(new DomainListResponse([BuildDomain(tenantId, SeedDomainId)]));
+            : await _tenantDomainManagementClient.ListDomainsAsync(tenantId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Resolve public domain/subdomain sang tenant bang Tenant Service domain registry.
+    /// </summary>
+    /// <param name="domainName">Domain hoac host public can resolve.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Tenant duoc resolve tu registry hoac loi validation/not found/forbidden.</returns>
+    public async Task<Result<ResolveDomainResponse>> ResolveDomainAsync(
+        string? domainName,
+        CancellationToken cancellationToken)
+    {
+        var normalized = NormalizePublicDomain(domainName);
+        if (normalized is null)
+        {
+            return Result<ResolveDomainResponse>.Failure(DomainContractErrors.Validation("domain", "Domain must be a valid host name."));
+        }
+
+        return await _tenantDomainResolverClient.ResolveDomainAsync(normalized, cancellationToken);
     }
 
     /// <summary>
@@ -30,7 +80,10 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <param name="domainId">Domain cần lấy chi tiết.</param>
     /// <returns>Kết quả chứa domain stub hoặc lỗi validation/not found.</returns>
-    public Result<DomainResponse> GetDomain(Guid tenantId, Guid domainId)
+    public async Task<Result<DomainResponse>> GetDomainAsync(
+        Guid tenantId,
+        Guid domainId,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
         if (scopeError is not null)
@@ -43,7 +96,7 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
             return Result<DomainResponse>.Failure(DomainContractErrors.NotFound);
         }
 
-        return Result<DomainResponse>.Success(BuildDomain(tenantId, domainId));
+        return await _tenantDomainManagementClient.GetDomainAsync(tenantId, domainId, cancellationToken);
     }
 
     /// <summary>
@@ -52,7 +105,10 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <param name="request">Payload đăng ký domain từ API.</param>
     /// <returns>Kết quả chứa domain vừa đăng ký dummy hoặc lỗi validation/conflict.</returns>
-    public Result<DomainResponse> RegisterDomain(Guid tenantId, RegisterDomainRequest request)
+    public async Task<Result<DomainResponse>> RegisterDomainAsync(
+        Guid tenantId,
+        RegisterDomainRequest request,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
         if (scopeError is not null)
@@ -65,27 +121,7 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
             return Result<DomainResponse>.Failure(DomainContractErrors.Validation("domainName", "Domain name is required."));
         }
 
-        var normalized = NormalizeDomain(request.DomainName);
-        if (normalized.Contains("taken", StringComparison.OrdinalIgnoreCase))
-        {
-            return Result<DomainResponse>.Failure(DomainContractErrors.Conflict("domainName", "Domain name is already registered."));
-        }
-
-        var response = new DomainResponse(
-            Guid.NewGuid(),
-            tenantId,
-            request.DomainName.Trim(),
-            normalized,
-            string.IsNullOrWhiteSpace(request.DomainType) ? "CustomDomain" : request.DomainType.Trim(),
-            "Pending",
-            request.IsPrimary,
-            "Pending",
-            "cname.clinicos.local",
-            null,
-            DateTimeOffset.UtcNow,
-            null);
-
-        return Result<DomainResponse>.Success(response);
+        return await _tenantDomainManagementClient.RegisterDomainAsync(tenantId, request, cancellationToken);
     }
 
     /// <summary>
@@ -94,7 +130,10 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <param name="domainId">Domain cần verify.</param>
     /// <returns>Kết quả chứa trạng thái verify dummy.</returns>
-    public Result<DomainVerificationResponse> VerifyDomain(Guid tenantId, Guid domainId)
+    public async Task<Result<DomainVerificationResponse>> VerifyDomainAsync(
+        Guid tenantId,
+        Guid domainId,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
         if (scopeError is not null)
@@ -107,12 +146,7 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
             return Result<DomainVerificationResponse>.Failure(DomainContractErrors.NotFound);
         }
 
-        return Result<DomainVerificationResponse>.Success(new DomainVerificationResponse(
-            domainId,
-            "Pending",
-            "Pending",
-            DateTimeOffset.UtcNow.AddMinutes(2),
-            "DNS verify dummy accepted. Poll verify-status after the suggested time."));
+        return await _tenantDomainManagementClient.VerifyDomainAsync(tenantId, domainId, cancellationToken);
     }
 
     /// <summary>
@@ -120,48 +154,42 @@ public sealed class DomainContractStubHandler(ITenantContextAccessor tenantConte
     /// </summary>
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <returns>Kết quả chứa publish status dummy.</returns>
-    public Result<DomainPublishResponse> Publish(Guid tenantId)
+    public async Task<Result<DomainPublishResponse>> PublishAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
         return scopeError is not null
             ? Result<DomainPublishResponse>.Failure(scopeError)
-            : Result<DomainPublishResponse>.Success(new DomainPublishResponse(
-                tenantId,
-                "queued",
-                BuildDomainName(tenantId),
-                DateTimeOffset.UtcNow));
+            : await _tenantDomainManagementClient.PublishAsync(tenantId, cancellationToken);
     }
 
     private Error? ValidateTenantScope(Guid tenantId)
     {
         return string.Equals(
-            tenantContextAccessor.Current.TenantId,
+            _tenantContextAccessor.Current.TenantId,
             tenantId.ToString(),
             StringComparison.OrdinalIgnoreCase)
             ? null
             : DomainContractErrors.TenantMismatch;
     }
 
-    private static DomainResponse BuildDomain(Guid tenantId, Guid domainId)
-    {
-        var domainName = BuildDomainName(tenantId);
-
-        return new DomainResponse(
-            domainId,
-            tenantId,
-            domainName,
-            NormalizeDomain(domainName),
-            "DefaultSubdomain",
-            "Pending",
-            true,
-            "Pending",
-            "cname.clinicos.local",
-            null,
-            DateTimeOffset.UtcNow,
-            "Wave A contract stub: DNS verify and SSL provisioning are not automated yet.");
-    }
-
-    private static string BuildDomainName(Guid tenantId) => $"{tenantId.ToString("N")[..8]}.clinicos.local";
-
     private static string NormalizeDomain(string domainName) => domainName.Trim().TrimEnd('.').ToLowerInvariant();
+
+    private static string? NormalizePublicDomain(string? domainName)
+    {
+        if (string.IsNullOrWhiteSpace(domainName))
+        {
+            return null;
+        }
+
+        var normalized = NormalizeDomain(domainName);
+        return normalized.Length == 0
+            || normalized.Contains('/', StringComparison.Ordinal)
+            || normalized.Contains('\\', StringComparison.Ordinal)
+            || normalized.Contains(':', StringComparison.Ordinal)
+            || normalized.Any(char.IsWhiteSpace)
+                ? null
+                : normalized;
+    }
 }

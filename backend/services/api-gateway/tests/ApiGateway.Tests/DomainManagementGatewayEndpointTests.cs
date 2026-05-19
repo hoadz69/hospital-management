@@ -1,0 +1,196 @@
+using System.Net;
+using System.Net.Http.Json;
+using ApiGateway.Api.Endpoints;
+using ApiGateway.Application.Domains;
+using ApiGateway.Application.Tenants;
+using ApiGateway.Application.WebsiteCms;
+using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Domains;
+using ClinicSaaS.Contracts.Tenancy;
+using ClinicSaaS.Contracts.WebsiteCms;
+using ClinicSaaS.Observability.Correlation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ApiGateway.Tests;
+
+/// <summary>
+/// Test HTTP boundary cho Domain management route tai API Gateway.
+/// </summary>
+public sealed class DomainManagementGatewayEndpointTests
+{
+    [Fact]
+    public async Task GetDomainRoute_ValidTenantHeader_ForwardsToDomainService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/domains/{domainId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-domain-get");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<DomainResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(domainId, body.Id);
+        Assert.Equal(1, fixture.DomainClient.InvocationCount);
+        Assert.Equal($"/api/tenants/{tenantId}/domains/{domainId}", fixture.DomainClient.LastPath);
+        Assert.Equal("corr-domain-get", fixture.DomainClient.LastCorrelationId);
+    }
+
+    private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        var domainClient = new RecordingDomainServiceClient();
+        builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
+        builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+        builder.Services.AddSingleton<ITenantServiceClient, ThrowingTenantServiceClient>();
+        builder.Services.AddSingleton<IWebsiteCmsServiceClient, ThrowingWebsiteCmsServiceClient>();
+        builder.Services.AddSingleton(domainClient);
+        builder.Services.AddSingleton<IDomainServiceClient>(provider =>
+            provider.GetRequiredService<RecordingDomainServiceClient>());
+        var app = builder.Build();
+
+        app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseRouting();
+        app.UseMiddleware<ApiGateway.Api.Middleware.TenantContextMiddleware>();
+        app.UseMiddleware<ApiGateway.Api.Middleware.AuthRbacPlaceholderMiddleware>();
+        app.MapPhase4ContractEndpoints();
+
+        await app.StartAsync();
+
+        return new GatewayFixture(app, app.GetTestClient(), domainClient);
+    }
+
+    private sealed record GatewayFixture(
+        WebApplication App,
+        HttpClient Client,
+        RecordingDomainServiceClient DomainClient) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await App.DisposeAsync();
+        }
+    }
+
+    private sealed class ThrowingTenantServiceClient : ITenantServiceClient
+    {
+        public Task<HttpResponseMessage> CreateTenantAsync(CreateTenantRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListTenantsAsync(string? status, string? search, int? limit, int? offset, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetTenantByIdAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpdateTenantStatusAsync(Guid tenantId, UpdateTenantStatusRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListTenantDomainDnsSslStatesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> RetryTenantDomainDnsAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetTenantDomainSslStatusAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListOwnerPlansAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListOwnerModulesAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListOwnerTenantPlanAssignmentsAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> BulkChangeOwnerTenantPlansAsync(BulkChangeTenantPlanRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class ThrowingWebsiteCmsServiceClient : IWebsiteCmsServiceClient
+    {
+        public Task<HttpResponseMessage> GetWebsiteSettingsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpsertWebsiteSettingsAsync(Guid tenantId, UpsertWebsiteSettingsRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> CreateSliderAsync(Guid tenantId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpdateSliderAsync(Guid tenantId, Guid slideId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> DeleteSliderAsync(Guid tenantId, Guid slideId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListPagesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetPageAsync(Guid tenantId, string pageKey, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpsertPageAsync(Guid tenantId, string pageKey, UpsertWebsitePageRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+    private sealed class RecordingDomainServiceClient : IDomainServiceClient
+    {
+        public int InvocationCount { get; private set; }
+
+        public string? LastPath { get; private set; }
+
+        public string? LastCorrelationId { get; private set; }
+
+        public Task<HttpResponseMessage> ResolveTenantAsync(
+            string domainName,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke public resolver.");
+
+        public Task<HttpResponseMessage> ListDomainsAsync(
+            Guid tenantId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke list domains.");
+
+        public Task<HttpResponseMessage> GetDomainAsync(
+            Guid tenantId,
+            Guid domainId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPath = $"/api/tenants/{tenantId}/domains/{domainId}";
+            LastCorrelationId = correlationId;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new DomainResponse(
+                    domainId,
+                    tenantId,
+                    "persisted.clinicos.local",
+                    "persisted.clinicos.local",
+                    "Custom",
+                    "Pending",
+                    true,
+                    "pending",
+                    "cname.clinicos.local",
+                    null,
+                    DateTimeOffset.UtcNow,
+                    null))
+            });
+        }
+
+        public Task<HttpResponseMessage> RegisterDomainAsync(
+            Guid tenantId,
+            HttpContent content,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke register domain.");
+
+        public Task<HttpResponseMessage> VerifyDomainAsync(
+            Guid tenantId,
+            Guid domainId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke verify domain.");
+
+        public Task<HttpResponseMessage> GetVerifyStatusAsync(
+            Guid tenantId,
+            Guid domainId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke verify status.");
+
+        public Task<HttpResponseMessage> GetSslStatusAsync(
+            Guid tenantId,
+            Guid domainId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke ssl status.");
+
+        public Task<HttpResponseMessage> PublishAsync(
+            Guid tenantId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("This test does not invoke publish.");
+    }
+}
