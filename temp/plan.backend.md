@@ -6,6 +6,67 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-DOM-DNS-PLAN-01 DNS/SSL automation planning gate**: Plan-only/opened 2026-05-19. Chua implement.
+
+Goal:
+- Define the next backend/DevOps slice for DNS verification retry and SSL automation on top of the persisted Tenant Service domain registry.
+- Keep Tenant Service as owner of `platform.tenant_domains`; Domain Service/API Gateway stay API-forwarding/contract boundaries, not direct DB readers.
+- Move from manual placeholder DNS/SSL state toward a safe automation design that can be implemented in small testable slices.
+
+Why this slice:
+- Public resolver persistence and Domain Service management persistence are Done/Verified.
+- Dashboard blocker chinh con lai la DNS/SSL automation chua lam.
+- DNS/SSL has provider, retry, background work, and security blast radius, so this turn opens a plan gate before runtime code.
+
+Proposed first implementation slice after approval:
+- Add an application-owned DNS verification command path that records retry state for a tenant domain without calling a real external provider yet.
+- Use an interface/port for DNS provider lookup so production provider integration can come later without changing handler contracts.
+- Preserve existing `verify`, `verify-status`, `ssl-status`, and `publish` API behavior; no public resolver contract change unless tests prove a mismatch.
+
+Likely files/areas:
+- `backend/services/domain-service/src/DomainService.Application/Domains/**`
+- `backend/services/domain-service/src/DomainService.Api/Endpoints/DomainEndpoints.cs`
+- `backend/services/domain-service/src/DomainService.Infrastructure/**`
+- `backend/services/domain-service/tests/DomainService.Tests/**`
+- `backend/services/tenant-service/src/TenantService.Application/Domains/**`
+- `backend/services/tenant-service/src/TenantService.Infrastructure/Persistence/DapperTenantDomainOperationsRepository.cs`
+- `backend/services/tenant-service/tests/TenantService.Tests/**`
+- `backend/shared/contracts/Domains/DomainContracts.cs` only if existing DTOs cannot express retry/SSL state
+- Runtime docs/scripts only if a required env/port changes
+
+Out of scope until a later slice:
+- Real DNS provider credentials, public IP/host, ACME account setup, certificate private key storage, production edge/nginx changes, Cloudflare integration, queue/Kafka rollout, and destructive schema rewrites.
+- No secrets, real provider token, IP, connection string, private key, or real customer domain in repo/docs/logs.
+- No frontend UI changes in this first backend planning gate.
+
+Implementation rules:
+- Run GitNexus impact before editing each runtime symbol.
+- Use TDD for handler/client/repository behavior before production code.
+- Do not use fire-and-forget work in request handlers; background/retry work must be explicit via hosted service/queue design if introduced.
+- Tenant-owned routes keep tenant context and route/header mismatch guards.
+- Provider integration must be behind an Application-owned port; external responses must be null-checked and mapped to structured domain errors.
+- Persist retry/verification state transactionally when multiple DB operations are required.
+
+Acceptance criteria for first code slice:
+- DNS verify request records deterministic verification/retry state for the requested tenant domain.
+- Verify-status and ssl-status return persisted state, including retry count/status message/last checked timestamp when available.
+- Missing tenant, tenant mismatch, wrong role, unknown domain, duplicate/conflict, and upstream/provider unavailable paths are covered by tests or smoke.
+- Existing public resolver and domain management tests remain green.
+- Runtime smoke, when env is available, proves list/register/verify/status through API Gateway plus guard negatives without using real secrets.
+
+Verify plan:
+```txt
+git diff --check
+D:\tools\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln
+D:\tools\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore
+D:\tools\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Next decision:
+- Owner approves this plan to implement the first DNS/SSL automation slice, or adjusts scope/provider/retry policy first.
+
+Latest completed slice:
 **BE-DOM-MGMT-PERSIST-01 Domain Service tenant management persistence bridge**: Done/Verified 2026-05-19.
 
 Goal:

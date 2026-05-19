@@ -13,7 +13,7 @@ Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file 
 
 | Lane | Trang thai ngan | Blocker chinh | Next |
 |---|---|---|---|
-| Backend/DevOps | Tenant/Owner Plan/Domain/Website CMS/Catalog/Booking/Customer runtime or local verify da co; BE-DOM-PERSIST-01 public resolver persistence bridge Done/Verified tren server-test; BE-DOM-MGMT-PERSIST-01 Done/Verified tren server-test | DNS/SSL automation chua lam | Chon slice tiep theo cho DNS/SSL automation hoac public website hardening |
+| Backend/DevOps | Tenant/Owner Plan/Domain/Website CMS/Catalog/Booking/Customer runtime or local verify da co; BE-DOM-PERSIST-01 public resolver persistence bridge Done/Verified tren server-test; BE-DOM-MGMT-PERSIST-01 Done/Verified tren server-test; BE-DOM-DNS-PLAN-01 opened as plan-only gate | DNS/SSL automation chua implement | Duyet hoac dieu chinh BE-DOM-DNS-PLAN-01 truoc khi code DNS/SSL automation |
 | Frontend | Clinic Admin modules mock-first Done; BE ports/tunnels bat truoc; FE-PUB-01/02 Done; FE-PUB-03 public tenant resolver wiring Done locally and server-test smoke Done | Public tenant id env van placeholder cho FE smoke co override; resolver van la GUID-subdomain stub | Neu tiep tuc FE, chon slice public staff/detail hoac booking UX polish |
 | Docs/Workflow | Token cleanup active docs da toi uu theo `temp/codex-token-workflow-audit.md` | Khong co blocker runtime | Giu active files ngan, khong append history vao plan/current |
 

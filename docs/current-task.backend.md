@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-DOM-DNS-PLAN-01 DNS/SSL automation planning gate**: Plan-only/opened 2026-05-19. Next backend slice is scoped for DNS verification retry/SSL automation design over persisted `platform.tenant_domains`; no runtime code has been changed for this slice yet and implementation remains gated on owner approval.
 - **BE-DOM-MGMT-PERSIST-01 Domain Service tenant management persistence bridge**: Done/Verified 2026-05-19. Domain Service management bridge delegates to Tenant Service persisted registry; server-test runtime smoke now verifies create tenant, list/register/read-back/status/publish and guard negatives through API Gateway after Tenant Service/API Gateway redeploy.
 - **BE-DOM-PERSIST-01 Public domain resolver persistence bridge**: Done/Verified 2026-05-19. Tenant Service now resolves public domains from owned `platform.tenant_domains`; Domain Service calls Tenant Service over HTTP via `ITenantDomainResolverClient`; API Gateway remains forward-only. Server-test Tenant Service + Domain Service redeployed; gateway resolver smoke PASS `200/400/404/403`.
 - **BE-DOM-ROLLOUT-01 Domain Service server-test deploy/preflight wiring**: Done/Verified 2026-05-19. Added `DOMAIN_SERVICE_URL` and Domain Service port `5020` to runtime preflight/bootstrap docs; bootstrap updated gitignored `deploy.local.ps1`; deployed Domain Service smoke container and redeployed API Gateway smoke container with `DOMAIN_SERVICE_URL`; gateway resolver smoke PASS happy `200`, missing domain `400`, unknown domain `404`.
@@ -46,7 +47,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 - BE-DOM-PERSIST-01 smoke inserted temporary fake resolver tenants/domains and cleaned them after smoke; tenant ids/domain ids are not logged.
 - BE-DOM-MGMT-PERSIST-01 smoke inserted temporary dev tenants/domains; tenant/domain ids are intentionally not logged.
-- DNS/SSL automation remains out of scope; resolver trusts persisted `tenant_domains.status = Active` or `dns_status = verified` with active tenant.
+- DNS/SSL automation remains unimplemented; BE-DOM-DNS-PLAN-01 now defines the next gated scope before code.
 - Website CMS re-smoke wrote settings and publish history for a generated smoke tenant; tenant id is not logged.
 - Customer patients smoke inserted one dev patient row for a generated smoke tenant; tenant id and record id are not logged.
 - Catalog staff smoke inserted one dev staff row for a generated smoke tenant; tenant id and record id are not logged.
@@ -57,8 +58,8 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Next
 
-1. Choose the next backend slice: DNS/SSL automation planning, public website hardening, or another roadmap item owner prioritizes.
-2. If preparing commit split later: run `gitnexus detect-changes --scope all` first, then stage with pathspec only if owner asks.
+1. Owner reviews/approves or adjusts BE-DOM-DNS-PLAN-01 in `temp/plan.backend.md`.
+2. If approved, implement the first narrow DNS/SSL automation slice with GitNexus impact checks before runtime symbol edits and backend restore/build/test before commit.
 
 ## Archive Index
 
