@@ -1,0 +1,322 @@
+import type {
+  Appointment,
+  AppointmentListResponse,
+  AppointmentStatus,
+  BookingSource,
+  ClinicService,
+  Patient,
+  PatientGender,
+  PatientListResponse,
+  PatientStatus,
+  ServiceCategory,
+  ServiceListResponse,
+  ServiceStatus,
+  StaffListResponse,
+  StaffMember,
+  StaffRole,
+  StaffStatus,
+  UpsertServiceRequest
+} from "@clinic-saas/shared-types";
+import type { HttpHeaderSource } from "./httpClient";
+import { createClinicHttpClient, type ClinicTenantContext } from "./clinic";
+
+type ClinicOperationsClientOptions = {
+  baseUrl: string;
+  tenantId: ClinicTenantContext;
+  headers?: HttpHeaderSource;
+};
+
+type ItemsEnvelope<T> = {
+  items?: T[];
+  total?: unknown;
+};
+
+type BackendClinicService = Partial<Record<keyof ClinicService, unknown>> & {
+  durationMinutes?: unknown;
+};
+
+type BackendStaffMember = Partial<Record<keyof StaffMember, unknown>>;
+
+type BackendAppointment = Partial<Record<keyof Appointment, unknown>>;
+
+type BackendPatient = Partial<Record<keyof Patient, unknown>>;
+
+export type ClinicOperationsClient = {
+  listServices(): Promise<ServiceListResponse>;
+  createService(request: UpsertServiceRequest): Promise<ClinicService>;
+  updateService(serviceId: string, request: UpsertServiceRequest): Promise<ClinicService>;
+  listStaff(): Promise<StaffListResponse>;
+  listAppointments(date: string): Promise<AppointmentListResponse>;
+  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
+  listPatients(): Promise<PatientListResponse>;
+};
+
+function resolveTenantId(source: ClinicTenantContext): string {
+  const tenantId = typeof source === "function" ? source() : source;
+  if (!tenantId || tenantId.trim() === "") {
+    throw new Error("Clinic operations client requires tenant context.");
+  }
+
+  return tenantId.trim();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function toString(value: unknown, fallback: string) {
+  return typeof value === "string" && value.trim() !== "" ? value : fallback;
+}
+
+function toNumber(value: unknown, fallback = 0) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  return fallback;
+}
+
+function toNullableString(value: unknown) {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+function toServiceCategory(value: unknown): ServiceCategory {
+  const category = toString(value, "other");
+  const allowed: ServiceCategory[] = [
+    "general",
+    "specialist",
+    "dental",
+    "dermatology",
+    "nutrition",
+    "rehabilitation",
+    "laboratory",
+    "imaging",
+    "other"
+  ];
+  return allowed.includes(category as ServiceCategory) ? category as ServiceCategory : "other";
+}
+
+function toServiceStatus(value: unknown): ServiceStatus {
+  const status = toString(value, "draft");
+  return status === "active" || status === "inactive" || status === "draft" ? status : "draft";
+}
+
+function toStaffRole(value: unknown): StaffRole {
+  const role = toString(value, "other");
+  const allowed: StaffRole[] = ["doctor", "nurse", "technician", "receptionist", "pharmacist", "therapist", "other"];
+  return allowed.includes(role as StaffRole) ? role as StaffRole : "other";
+}
+
+function toStaffStatus(value: unknown): StaffStatus {
+  const status = toString(value, "active");
+  return status === "active" || status === "on_leave" || status === "inactive" ? status : "active";
+}
+
+function toAppointmentStatus(value: unknown): AppointmentStatus {
+  const status = toString(value, "confirmed");
+  const allowed: AppointmentStatus[] = ["confirmed", "waiting", "in_progress", "completed", "cancelled", "no_show"];
+  return allowed.includes(status as AppointmentStatus) ? status as AppointmentStatus : "confirmed";
+}
+
+function toBookingSource(value: unknown): BookingSource {
+  const source = toString(value, "online");
+  return source === "online" || source === "phone" || source === "walk_in" || source === "referral"
+    ? source
+    : "online";
+}
+
+function toPatientGender(value: unknown): PatientGender {
+  const gender = toString(value, "other");
+  return gender === "male" || gender === "female" || gender === "other" ? gender : "other";
+}
+
+function toPatientStatus(value: unknown): PatientStatus {
+  const status = toString(value, "active");
+  return status === "active" || status === "inactive" ? status : "active";
+}
+
+function unwrapItems<T>(payload: ItemsEnvelope<T> | T[]): T[] {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  return Array.isArray(payload.items) ? payload.items : [];
+}
+
+function unwrapTotal<T>(payload: ItemsEnvelope<T> | T[], fallback: number): number {
+  if (Array.isArray(payload)) {
+    return fallback;
+  }
+
+  return toNumber(payload.total, fallback);
+}
+
+function adaptService(raw: BackendClinicService): ClinicService {
+  return {
+    id: toString(raw.id, "unknown-service"),
+    tenantId: toString(raw.tenantId, ""),
+    name: toString(raw.name, "Dich vu"),
+    category: toServiceCategory(raw.category),
+    description: toString(raw.description, ""),
+    duration: toNumber(raw.duration, toNumber(raw.durationMinutes)),
+    price: toNumber(raw.price),
+    currency: toString(raw.currency, "VND"),
+    status: toServiceStatus(raw.status),
+    createdAt: toString(raw.createdAt, ""),
+    updatedAt: toString(raw.updatedAt, "")
+  };
+}
+
+function adaptStaff(raw: BackendStaffMember): StaffMember {
+  return {
+    id: toString(raw.id, "unknown-staff"),
+    tenantId: toString(raw.tenantId, ""),
+    fullName: toString(raw.fullName, "Nhan su"),
+    role: toStaffRole(raw.role),
+    specialization: toString(raw.specialization, ""),
+    phone: toString(raw.phone, ""),
+    email: toString(raw.email, ""),
+    avatarUrl: toNullableString(raw.avatarUrl),
+    status: toStaffStatus(raw.status),
+    schedule: Array.isArray(raw.schedule) ? raw.schedule as StaffMember["schedule"] : [],
+    assignedServices: Array.isArray(raw.assignedServices) ? raw.assignedServices.filter((item): item is string => typeof item === "string") : [],
+    createdAt: toString(raw.createdAt, ""),
+    updatedAt: toString(raw.updatedAt, "")
+  };
+}
+
+function adaptAppointment(raw: BackendAppointment): Appointment {
+  return {
+    id: toString(raw.id, "unknown-appointment"),
+    tenantId: toString(raw.tenantId, ""),
+    patientName: toString(raw.patientName, "Benh nhan"),
+    patientPhone: toString(raw.patientPhone, ""),
+    serviceId: toString(raw.serviceId, ""),
+    serviceName: toString(raw.serviceName, ""),
+    staffId: toString(raw.staffId, ""),
+    staffName: toString(raw.staffName, ""),
+    date: toString(raw.date, ""),
+    startTime: toString(raw.startTime, ""),
+    endTime: toString(raw.endTime, ""),
+    status: toAppointmentStatus(raw.status),
+    source: toBookingSource(raw.source),
+    notes: toString(raw.notes, ""),
+    createdAt: toString(raw.createdAt, ""),
+    updatedAt: toString(raw.updatedAt, "")
+  };
+}
+
+function adaptPatient(raw: BackendPatient): Patient {
+  return {
+    id: toString(raw.id, "unknown-patient"),
+    tenantId: toString(raw.tenantId, ""),
+    fullName: toString(raw.fullName, "Benh nhan"),
+    gender: toPatientGender(raw.gender),
+    dateOfBirth: toString(raw.dateOfBirth, ""),
+    phone: toString(raw.phone, ""),
+    email: toString(raw.email, ""),
+    address: toString(raw.address, ""),
+    status: toPatientStatus(raw.status),
+    medicalNotes: Array.isArray(raw.medicalNotes) ? raw.medicalNotes as Patient["medicalNotes"] : [],
+    lastVisit: toNullableString(raw.lastVisit),
+    totalVisits: toNumber(raw.totalVisits),
+    createdAt: toString(raw.createdAt, ""),
+    updatedAt: toString(raw.updatedAt, "")
+  };
+}
+
+export function createClinicOperationsApiClient(options: ClinicOperationsClientOptions): ClinicOperationsClient {
+  const tenantId = () => resolveTenantId(options.tenantId);
+  const http = createClinicHttpClient({
+    baseUrl: options.baseUrl,
+    tenantId,
+    headers: options.headers
+  });
+
+  return {
+    async listServices() {
+      const raw = await http.request<ItemsEnvelope<BackendClinicService>>(
+        `/api/tenants/${tenantId()}/catalog/services`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptService);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async createService(request) {
+      const raw = await http.request<BackendClinicService>(
+        `/api/tenants/${tenantId()}/catalog/services`,
+        {
+          method: "POST",
+          body: {
+            name: request.name,
+            category: request.category,
+            description: request.description,
+            durationMinutes: request.duration,
+            price: request.price,
+            currency: request.currency
+          }
+        }
+      );
+      return adaptService(raw);
+    },
+
+    async updateService(serviceId, request) {
+      const raw = await http.request<BackendClinicService>(
+        `/api/tenants/${tenantId()}/catalog/services/${encodeURIComponent(serviceId)}`,
+        {
+          method: "PUT",
+          body: {
+            name: request.name,
+            category: request.category,
+            description: request.description,
+            durationMinutes: request.duration,
+            price: request.price,
+            currency: request.currency,
+            status: request.status
+          }
+        }
+      );
+      return adaptService(raw);
+    },
+
+    async listStaff() {
+      const raw = await http.request<ItemsEnvelope<BackendStaffMember>>(
+        `/api/tenants/${tenantId()}/catalog/staff`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptStaff);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async listAppointments(date) {
+      const raw = await http.request<ItemsEnvelope<BackendAppointment>>(
+        `/api/tenants/${tenantId()}/appointments/?date=${encodeURIComponent(date)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptAppointment);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async updateAppointmentStatus(appointmentId, status) {
+      const raw = await http.request<BackendAppointment>(
+        `/api/tenants/${tenantId()}/appointments/${appointmentId}/status`,
+        {
+          method: "PATCH",
+          body: { status }
+        }
+      );
+      return adaptAppointment(raw);
+    },
+
+    async listPatients() {
+      const raw = await http.request<ItemsEnvelope<BackendPatient>>(
+        `/api/tenants/${tenantId()}/patients/`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatient);
+      return { items, total: unwrapTotal(raw, items.length) };
+    }
+  };
+}

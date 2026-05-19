@@ -5,7 +5,11 @@ import BookingPage from "../pages/BookingPage.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior(_to, _from, savedPosition) {
+  scrollBehavior(to, _from, savedPosition) {
+    if (to.hash) {
+      return { el: to.hash, behavior: "smooth" };
+    }
+
     return savedPosition ?? { top: 0 };
   },
   routes: [

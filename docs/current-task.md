@@ -58,7 +58,7 @@ Ket qua ngan:
 - Shared API client moi `createClinicOperationsApiClient` dung `createClinicHttpClient` va `X-Tenant-Id` khop route tenant.
 - Real-mode smoke qua SSH tunnel + local CORS proxy: `/services`, `/staff`, `/appointments` render `API-backed`.
 - Verify frontend: `git diff --check` PASS voi LF/CRLF warnings; `cd frontend && npm run typecheck` PASS; `cd frontend && npm run build` PASS.
-- FE-CBC-02 2026-05-19: `/services` them form create/update service qua `clinicOperationsClient.createService()` va `updateService()` -> `POST/PUT /api/tenants/{tenantId}/catalog/services`, mock fallback/offline, bo mock services inline trong page. Local verify PASS: clinic-admin typecheck, full frontend typecheck/build, route smoke `/services` HTTP `200` va transform `ServicesPage.vue` HTTP `200` tren port tam `5208`. Commits: backend `d978522`, frontend `2810026`. Real create/update smoke pending env `VITE_API_BASE_URL`/`VITE_CLINIC_TENANT_ID`.
+- FE-CBC-02 2026-05-19: `/services` them form create/update service qua `clinicOperationsClient.createService()` va `updateService()` -> `POST/PUT /api/tenants/{tenantId}/catalog/services`, mock fallback/offline, bo mock services inline trong page. Local verify PASS: clinic-admin typecheck, full frontend typecheck/build, route smoke `/services` HTTP `200` va transform `ServicesPage.vue` HTTP `200` tren port tam `5208`. Squash commits: backend `701cdaa`, frontend `640eeb0`. Real create/update smoke pending env `VITE_API_BASE_URL`/`VITE_CLINIC_TENANT_ID`.
 
 ## Backend Domain DNS/SSL API - 2026-05-18
 
@@ -105,9 +105,9 @@ Ket qua ngan:
 - BE-WCMS-10 hardening 2026-05-18: API Gateway Website CMS route metadata + HTTP-layer tenant guard tests; target PASS 4/4, backend test PASS 57/57; runtime smoke van pending env.
 - BE-WCMS-11 hardening 2026-05-18: WebsiteCmsService route metadata + HTTP-layer tenant guard tests; target PASS 4/4, backend test PASS 61/61; runtime smoke van pending env.
 - BE-WCMS-12 hardening 2026-05-18: API Gateway Website CMS `X-Clinic-Role` sai tra `403` va khong forward; target PASS 5/5, backend test PASS 62/62; runtime smoke van pending env.
-- BE-WCMS-13 hardening 2026-05-19: API Gateway Website CMS non-settings HTTP forward coverage cho sliders/pages/publish/publish-history; RED fake client `NotSupportedException`, GREEN target PASS 9/9, endpoint tests PASS 14/14, backend test PASS 106/106; commit `13ae841`; runtime smoke khong chay trong slice test-only.
-- BE-WCMS-14 hardening 2026-05-19: API Gateway Website CMS non-settings guard parity cho missing tenant, tenant mismatch va wrong clinic role; target PASS 36/36, backend build/test PASS 138/138; commit `0cbd0dc`; runtime smoke pending env.
-- BE-WCMS-15 hardening 2026-05-19: WebsiteCmsService direct non-settings role guard parity; RED wrong role forward vao handler, GREEN target PASS 27/27, endpoint metadata PASS 31/31, backend build/test PASS 165/165; commit `fee4636`; runtime smoke pending env.
+- BE-WCMS-13 hardening 2026-05-19: API Gateway Website CMS non-settings HTTP forward coverage cho sliders/pages/publish/publish-history; RED fake client `NotSupportedException`, GREEN target PASS 9/9, endpoint tests PASS 14/14, backend test PASS 106/106; squashed into `701cdaa`; runtime smoke khong chay trong slice test-only.
+- BE-WCMS-14 hardening 2026-05-19: API Gateway Website CMS non-settings guard parity cho missing tenant, tenant mismatch va wrong clinic role; target PASS 36/36, backend build/test PASS 138/138; squashed into `701cdaa`; runtime smoke pending env.
+- BE-WCMS-15 hardening 2026-05-19: WebsiteCmsService direct non-settings role guard parity; RED wrong role forward vao handler, GREEN target PASS 27/27, endpoint metadata PASS 31/31, backend build/test PASS 165/165; squashed into `701cdaa`; runtime smoke pending env.
 
 Chi tiet lane: `docs/current-task.backend.md`, `temp/plan.backend.md`.
 

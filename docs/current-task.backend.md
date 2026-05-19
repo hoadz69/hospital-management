@@ -169,7 +169,7 @@ Verify:
 - Full backend: `C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-restore` PASS 106/106.
 - `git diff --check`: PASS, chi co LF/CRLF warnings tren Windows.
 - `gitnexus detect-changes --scope all`: ran, risk medium do worktree co san diff frontend/docs; affected BE-WCMS slice test-only quanh `WebsiteCmsGatewayEndpointMetadataTests`.
-- Commit: `13ae841 test: cover website cms non-settings gateway routes`.
+- Commit: `701cdaa feat: harden backend tenant boundaries` (squashed backend slice).
 
 Blockers/caveats:
 - Runtime smoke moi khong chay trong slice test-only nay; Website CMS runtime/server env blocker cu van giu neu can re-smoke.
@@ -371,7 +371,7 @@ Verify:
 - `C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build`: PASS 111/111.
 - `git diff --check`: PASS, chi co LF/CRLF warnings tren Windows.
 - `gitnexus detect-changes --scope all`: ran, risk CRITICAL do full dirty worktree gom frontend/docs ngoai scope; affected Catalog flows co `MapCatalogEndpoints`/`MapCatalogGatewayEndpoints`.
-- Commit: `d978522 feat: add catalog service update route`.
+- Commit: `701cdaa feat: harden backend tenant boundaries` (squashed backend slice).
 
 Blockers/caveats:
 - Runtime smoke create/update service qua gateway chua chay vi session hien khong co `API_GATEWAY_URL`/`CATALOG_SERVICE_URL` an toan.

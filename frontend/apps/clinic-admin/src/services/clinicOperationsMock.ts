@@ -1,0 +1,267 @@
+import { mockTenant } from "@clinic-saas/shared-types";
+import type {
+  Appointment,
+  AppointmentStatus,
+  ClinicService,
+  Patient,
+  StaffMember,
+  UpsertServiceRequest
+} from "@clinic-saas/shared-types";
+
+let mockServices: ClinicService[] = [
+  {
+    id: "svc-001",
+    tenantId: mockTenant.id,
+    name: "Kham tong quat",
+    category: "general",
+    description: "Kham suc khoe tong quat dinh ky, do huyet ap, xet nghiem co ban.",
+    duration: 30,
+    price: 350000,
+    currency: "VND",
+    status: "active",
+    createdAt: "2026-01-15T08:00:00Z",
+    updatedAt: "2026-03-10T10:00:00Z"
+  },
+  {
+    id: "svc-002",
+    tenantId: mockTenant.id,
+    name: "Nha khoa - Lay cao rang",
+    category: "dental",
+    description: "Lay cao rang sieu am, danh bong men rang.",
+    duration: 45,
+    price: 250000,
+    currency: "VND",
+    status: "active",
+    createdAt: "2026-01-20T08:00:00Z",
+    updatedAt: "2026-04-01T09:00:00Z"
+  }
+];
+
+const mockStaff: StaffMember[] = [
+  {
+    id: "staff-001",
+    tenantId: mockTenant.id,
+    fullName: "BS. Nguyen Thanh Lan",
+    role: "doctor",
+    specialization: "Noi tong quat",
+    phone: "0901234567",
+    email: "lan.nguyen@clinic.local",
+    avatarUrl: null,
+    status: "active",
+    schedule: [
+      { dayOfWeek: 1, startTime: "08:00", endTime: "17:00", isAvailable: true },
+      { dayOfWeek: 2, startTime: "08:00", endTime: "17:00", isAvailable: true },
+      { dayOfWeek: 3, startTime: "08:00", endTime: "12:00", isAvailable: true }
+    ],
+    assignedServices: ["svc-001"],
+    createdAt: "2026-01-10T08:00:00Z",
+    updatedAt: "2026-04-01T08:00:00Z"
+  },
+  {
+    id: "staff-002",
+    tenantId: mockTenant.id,
+    fullName: "BS. Tran Quoc Huy",
+    role: "doctor",
+    specialization: "Tim mach",
+    phone: "0912345678",
+    email: "huy.tran@clinic.local",
+    avatarUrl: null,
+    status: "active",
+    schedule: [
+      { dayOfWeek: 1, startTime: "08:00", endTime: "17:00", isAvailable: true },
+      { dayOfWeek: 3, startTime: "08:00", endTime: "17:00", isAvailable: true },
+      { dayOfWeek: 5, startTime: "08:00", endTime: "17:00", isAvailable: true }
+    ],
+    assignedServices: ["svc-001"],
+    createdAt: "2026-01-15T08:00:00Z",
+    updatedAt: "2026-03-20T08:00:00Z"
+  }
+];
+
+let mockAppointments: Appointment[] = [
+  {
+    id: "apt-001",
+    tenantId: mockTenant.id,
+    patientName: "Nguyen Minh Anh",
+    patientPhone: "0901234567",
+    serviceId: "svc-001",
+    serviceName: "Kham tong quat",
+    staffId: "staff-001",
+    staffName: "BS. Nguyen Thanh Lan",
+    date: "2026-05-18",
+    startTime: "08:30",
+    endTime: "09:00",
+    status: "in_progress",
+    source: "online",
+    notes: "Tai kham dinh ky",
+    createdAt: "2026-05-17T10:00:00Z",
+    updatedAt: "2026-05-18T08:30:00Z"
+  },
+  {
+    id: "apt-002",
+    tenantId: mockTenant.id,
+    patientName: "Tran Quoc Bao",
+    patientPhone: "0912345678",
+    serviceId: "svc-001",
+    serviceName: "Tai kham tim mach",
+    staffId: "staff-002",
+    staffName: "BS. Tran Quoc Huy",
+    date: "2026-05-18",
+    startTime: "09:10",
+    endTime: "09:40",
+    status: "waiting",
+    source: "phone",
+    notes: "",
+    createdAt: "2026-05-16T14:00:00Z",
+    updatedAt: "2026-05-16T14:00:00Z"
+  }
+];
+
+const mockPatients: Patient[] = [
+  {
+    id: "pat-001",
+    tenantId: mockTenant.id,
+    fullName: "Nguyen Minh Anh",
+    gender: "female",
+    dateOfBirth: "1990-03-15",
+    phone: "0901234567",
+    email: "minhanh@email.com",
+    address: "123 Nguyen Hue, Q1, TP.HCM",
+    status: "active",
+    medicalNotes: [
+      { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyen Thanh Lan", content: "Kham tong quat dinh ky, chi so binh thuong." }
+    ],
+    lastVisit: "2026-05-18",
+    totalVisits: 8,
+    createdAt: "2025-06-10T08:00:00Z",
+    updatedAt: "2026-05-18T09:00:00Z"
+  },
+  {
+    id: "pat-002",
+    tenantId: mockTenant.id,
+    fullName: "Tran Quoc Bao",
+    gender: "male",
+    dateOfBirth: "1985-07-22",
+    phone: "0912345678",
+    email: "quocbao@email.com",
+    address: "45 Le Loi, Q3, TP.HCM",
+    status: "active",
+    medicalNotes: [
+      { id: "note-2", date: "2026-05-10", staffName: "BS. Tran Quoc Huy", content: "Tai kham tim mach, huyet ap on dinh." }
+    ],
+    lastVisit: "2026-05-10",
+    totalVisits: 12,
+    createdAt: "2024-11-01T08:00:00Z",
+    updatedAt: "2026-05-10T10:00:00Z"
+  },
+  {
+    id: "pat-003",
+    tenantId: mockTenant.id,
+    fullName: "Le Hoang Yen",
+    gender: "female",
+    dateOfBirth: "1995-12-01",
+    phone: "0923456789",
+    email: "hoangyen@email.com",
+    address: "78 Tran Hung Dao, Q5, TP.HCM",
+    status: "active",
+    medicalNotes: [],
+    lastVisit: "2026-04-20",
+    totalVisits: 3,
+    createdAt: "2026-02-15T08:00:00Z",
+    updatedAt: "2026-04-20T11:00:00Z"
+  },
+  {
+    id: "pat-004",
+    tenantId: mockTenant.id,
+    fullName: "Pham Van Duc",
+    gender: "male",
+    dateOfBirth: "1978-09-30",
+    phone: "0934567890",
+    email: "vanduc@email.com",
+    address: "12 Hai Ba Trung, Q1, TP.HCM",
+    status: "inactive",
+    medicalNotes: [
+      { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyen Thanh Lan", content: "Benh nhan khong tai kham theo hen." }
+    ],
+    lastVisit: "2025-12-15",
+    totalVisits: 5,
+    createdAt: "2025-03-01T08:00:00Z",
+    updatedAt: "2025-12-15T08:00:00Z"
+  },
+  {
+    id: "pat-005",
+    tenantId: mockTenant.id,
+    fullName: "Vo Thi Hoa",
+    gender: "female",
+    dateOfBirth: "2000-01-20",
+    phone: "0945678901",
+    email: "thihoa@email.com",
+    address: "56 Vo Van Tan, Q3, TP.HCM",
+    status: "active",
+    medicalNotes: [],
+    lastVisit: null,
+    totalVisits: 0,
+    createdAt: "2026-05-17T08:00:00Z",
+    updatedAt: "2026-05-17T08:00:00Z"
+  }
+];
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function listMockServices(): ClinicService[] {
+  return clone(mockServices);
+}
+
+export function createMockService(request: UpsertServiceRequest): ClinicService {
+  const now = new Date().toISOString();
+  const service: ClinicService = {
+    id: `svc-${Date.now()}`,
+    tenantId: mockTenant.id,
+    ...request,
+    createdAt: now,
+    updatedAt: now
+  };
+  mockServices = [service, ...mockServices];
+  return clone(service);
+}
+
+export function updateMockService(serviceId: string, request: UpsertServiceRequest): ClinicService {
+  const service = mockServices.find((item) => item.id === serviceId);
+  if (!service) {
+    throw new Error("Service not found.");
+  }
+
+  const updated: ClinicService = {
+    ...service,
+    ...request,
+    updatedAt: new Date().toISOString()
+  };
+  mockServices = mockServices.map((item) => item.id === serviceId ? updated : item);
+  return clone(updated);
+}
+
+export function listMockStaff(): StaffMember[] {
+  return clone(mockStaff);
+}
+
+export function listMockAppointments(date: string): Appointment[] {
+  return clone(mockAppointments.filter((appointment) => appointment.date === date));
+}
+
+export function listMockPatients(): Patient[] {
+  return clone(mockPatients);
+}
+
+export function updateMockAppointmentStatus(appointmentId: string, status: AppointmentStatus): Appointment {
+  const appointment = mockAppointments.find((item) => item.id === appointmentId);
+  if (!appointment) {
+    throw new Error("Appointment not found.");
+  }
+
+  appointment.status = status;
+  appointment.updatedAt = new Date().toISOString();
+  mockAppointments = [...mockAppointments];
+  return clone(appointment);
+}

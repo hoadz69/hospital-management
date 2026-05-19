@@ -1,106 +1,19 @@
 ﻿<script setup lang="ts">
-import { ref, computed } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
+import { ref, computed, onMounted } from "vue";
 import type { Patient, PatientStatus, PatientGender } from "@clinic-saas/shared-types";
 import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
 const searchQuery = ref("");
 const filterStatus = ref<PatientStatus | "all">("all");
 
-const mockPatients: Patient[] = [
-  {
-    id: "pat-001",
-    tenantId: mockTenant.id,
-    fullName: "Nguyen Minh Anh",
-    gender: "female",
-    dateOfBirth: "1990-03-15",
-    phone: "0901234567",
-    email: "minhanh@email.com",
-    address: "123 Nguyen Hue, Q1, TP.HCM",
-    status: "active",
-    medicalNotes: [
-      { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyen Thanh Lan", content: "Kham tong quat dinh ky, chi so binh thuong." }
-    ],
-    lastVisit: "2026-05-18",
-    totalVisits: 8,
-    createdAt: "2025-06-10T08:00:00Z",
-    updatedAt: "2026-05-18T09:00:00Z"
-  },
-  {
-    id: "pat-002",
-    tenantId: mockTenant.id,
-    fullName: "Tran Quoc Bao",
-    gender: "male",
-    dateOfBirth: "1985-07-22",
-    phone: "0912345678",
-    email: "quocbao@email.com",
-    address: "45 Le Loi, Q3, TP.HCM",
-    status: "active",
-    medicalNotes: [
-      { id: "note-2", date: "2026-05-10", staffName: "BS. Tran Quoc Huy", content: "Tai kham tim mach, huyet ap on dinh." }
-    ],
-    lastVisit: "2026-05-10",
-    totalVisits: 12,
-    createdAt: "2024-11-01T08:00:00Z",
-    updatedAt: "2026-05-10T10:00:00Z"
-  },
-  {
-    id: "pat-003",
-    tenantId: mockTenant.id,
-    fullName: "Le Hoang Yen",
-    gender: "female",
-    dateOfBirth: "1995-12-01",
-    phone: "0923456789",
-    email: "hoangyen@email.com",
-    address: "78 Tran Hung Dao, Q5, TP.HCM",
-    status: "active",
-    medicalNotes: [],
-    lastVisit: "2026-04-20",
-    totalVisits: 3,
-    createdAt: "2026-02-15T08:00:00Z",
-    updatedAt: "2026-04-20T11:00:00Z"
-  },
-  {
-    id: "pat-004",
-    tenantId: mockTenant.id,
-    fullName: "Pham Van Duc",
-    gender: "male",
-    dateOfBirth: "1978-09-30",
-    phone: "0934567890",
-    email: "vanduc@email.com",
-    address: "12 Hai Ba Trung, Q1, TP.HCM",
-    status: "inactive",
-    medicalNotes: [
-      { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyen Thanh Lan", content: "Benh nhan khong tai kham theo hen." }
-    ],
-    lastVisit: "2025-12-15",
-    totalVisits: 5,
-    createdAt: "2025-03-01T08:00:00Z",
-    updatedAt: "2025-12-15T08:00:00Z"
-  },
-  {
-    id: "pat-005",
-    tenantId: mockTenant.id,
-    fullName: "Vo Thi Hoa",
-    gender: "female",
-    dateOfBirth: "2000-01-20",
-    phone: "0945678901",
-    email: "thihoa@email.com",
-    address: "56 Vo Van Tan, Q3, TP.HCM",
-    status: "active",
-    medicalNotes: [],
-    lastVisit: null,
-    totalVisits: 0,
-    createdAt: "2026-05-17T08:00:00Z",
-    updatedAt: "2026-05-17T08:00:00Z"
-  }
-];
-
-const patients = ref<Patient[]>(mockPatients);
+const patients = ref<Patient[]>([]);
+const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
 
 const filteredPatients = computed(() => {
   let result = patients.value;
@@ -137,6 +50,22 @@ function formatDate(date: string | null): string {
   if (!date) return "Chua kham";
   return new Date(date).toLocaleDateString("vi-VN");
 }
+
+async function loadPatients() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.listPatients();
+    patients.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach benh nhan.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadPatients);
 </script>
 
 <template>
@@ -159,6 +88,7 @@ function formatDate(date: string | null): string {
           <option value="inactive">Ngung theo doi</option>
         </select>
         <AppButton label="Them benh nhan" @click="() => {}" />
+        <StatusPill :label="dataSourceLabel" tone="info" />
       </div>
 
       <EmptyState

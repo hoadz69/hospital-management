@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { mockTenant } from "@clinic-saas/shared-types";
-import { AppButton, StatusPill } from "@clinic-saas/ui";
+import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
 
 const services = [
@@ -75,9 +75,7 @@ const services = [
             <StatusPill :label="svc.duration" tone="info" />
             <StatusPill :label="svc.price" tone="success" />
           </div>
-          <RouterLink :to="`/booking?service=${svc.id}`">
-            <AppButton label="Dat lich" />
-          </RouterLink>
+          <RouterLink :to="`/booking?service=${svc.id}`" class="booking-link">Dat lich</RouterLink>
         </div>
       </article>
     </section>
@@ -192,7 +190,18 @@ const services = [
   gap: 8px;
 }
 
-.card-footer a {
+.booking-link {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-button, 14px);
+  padding: 0 18px;
+  background: var(--color-brand-primary, #0e7c86);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
   text-decoration: none;
 }
 

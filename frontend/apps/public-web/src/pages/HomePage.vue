@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { mockTenant } from "@clinic-saas/shared-types";
 import { RouterLink } from "vue-router";
-import { AppButton, StatusPill } from "@clinic-saas/ui";
+import { StatusPill } from "@clinic-saas/ui";
 
 const services = [
   {
@@ -52,8 +52,8 @@ const stats = [
             {{ mockTenant.clinicName }}.
           </p>
           <div class="hero-actions">
-            <AppButton label="Đặt lịch khám" />
-            <AppButton label="Gọi phòng khám" variant="secondary" />
+            <RouterLink to="/booking" class="button-link button-link-primary">Đặt lịch khám</RouterLink>
+            <a class="button-link button-link-secondary" href="tel:19006688">Gọi phòng khám</a>
           </div>
           <span class="tenant-line">{{ mockTenant.defaultDomainName }} · {{ mockTenant.specialty }}</span>
         </div>
@@ -109,7 +109,7 @@ const stats = [
         <h2 id="contact-title">Sẵn sàng tiếp nhận lịch khám mới</h2>
         <span>08:00 - 20:00 hằng ngày · 1900 6688 · {{ mockTenant.contactEmail }}</span>
       </div>
-      <AppButton label="Đặt lịch ngay" />
+      <RouterLink to="/booking" class="button-link button-link-primary">Đặt lịch ngay</RouterLink>
     </section>
   </main>
 </template>
@@ -213,6 +213,33 @@ const stats = [
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.button-link {
+  box-sizing: border-box;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button, 14px);
+  padding: 0 18px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  text-decoration: none;
+  box-shadow: var(--shadow-button, 0 1px 2px rgba(16, 42, 67, 0.08));
+}
+
+.button-link-primary {
+  background: var(--color-brand-primary, #0e7c86);
+}
+
+.button-link-secondary {
+  border-color: var(--color-border-subtle, #d8d2c5);
+  background: var(--color-surface-elevated, #fffdf8);
+  color: var(--color-text-primary, #102a43);
 }
 
 .tenant-line {
@@ -405,8 +432,8 @@ const stats = [
   }
 
   .hero-actions,
-  .hero-actions :deep(.app-button),
-  .contact-band :deep(.app-button) {
+  .hero-actions .button-link,
+  .contact-band .button-link {
     width: 100%;
   }
 

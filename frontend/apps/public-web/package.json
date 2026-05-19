@@ -12,6 +12,7 @@
     "@clinic-saas/api-client": "0.0.0",
     "@clinic-saas/design-tokens": "0.0.0",
     "@clinic-saas/shared-types": "0.0.0",
-    "@clinic-saas/ui": "0.0.0"
+    "@clinic-saas/ui": "0.0.0",
+    "vue-router": "^4.6.3"
   }
 }

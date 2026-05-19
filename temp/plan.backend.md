@@ -255,7 +255,7 @@ C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-res
 C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 111/111 tests.
 git diff --check: PASS, LF/CRLF warnings only.
 gitnexus detect-changes --scope all: ran, risk CRITICAL because current dirty worktree includes existing frontend/docs changes outside this slice; Catalog affected flows are MapCatalogEndpoints/MapCatalogGatewayEndpoints.
-Commit: d978522 feat: add catalog service update route.
+Commit: 701cdaa feat: harden backend tenant boundaries (squashed backend slice).
 ```
 
 Blockers/caveats:
@@ -292,7 +292,7 @@ C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGa
 C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-restore: PASS 106/106 tests.
 git diff --check: PASS, LF/CRLF warnings only.
 gitnexus detect-changes --scope all: ran, risk medium do current dirty worktree includes existing frontend/docs changes; BE-WCMS change is test-only.
-Commit: 13ae841 test: cover website cms non-settings gateway routes.
+Commit: 701cdaa feat: harden backend tenant boundaries (squashed backend slice).
 ```
 
 Blockers/caveats:

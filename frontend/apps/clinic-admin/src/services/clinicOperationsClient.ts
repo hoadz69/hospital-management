@@ -1,0 +1,191 @@
+import {
+  createClinicOperationsApiClient,
+  type ClinicOperationsClient as ApiClinicOperationsClient
+} from "@clinic-saas/api-client";
+import type {
+  Appointment,
+  AppointmentStatus,
+  ClinicService,
+  Patient,
+  StaffMember,
+  UpsertServiceRequest
+} from "@clinic-saas/shared-types";
+import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
+import {
+  createMockService,
+  listMockAppointments,
+  listMockPatients,
+  listMockServices,
+  listMockStaff,
+  updateMockAppointmentStatus,
+  updateMockService
+} from "./clinicOperationsMock";
+
+export type ClinicOperationsSource = "api" | "mock";
+
+export type ClinicOperationsResult<T> = {
+  items: T;
+  source: ClinicOperationsSource;
+};
+
+export type ClinicOperationsClientOptions = {
+  baseUrl?: string;
+  tenantId: string;
+  clinicRole?: string;
+  mode: ClinicApiMode;
+  fallbackToMock?: boolean;
+};
+
+export type ClinicOperationsClient = {
+  listServices(): Promise<ClinicOperationsResult<ClinicService[]>>;
+  createService(request: UpsertServiceRequest): Promise<ClinicService>;
+  updateService(serviceId: string, request: UpsertServiceRequest): Promise<ClinicService>;
+  listStaff(): Promise<ClinicOperationsResult<StaffMember[]>>;
+  listAppointments(date: string): Promise<ClinicOperationsResult<Appointment[]>>;
+  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
+  listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
+};
+
+function hasBaseUrl(value: string | undefined) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function createRealClient(options: ClinicOperationsClientOptions): ApiClinicOperationsClient | null {
+  const missingConfig = !hasBaseUrl(options.baseUrl) || !options.tenantId.trim();
+  if (missingConfig && options.mode === "real") {
+    throw new Error("Clinic operations real mode requires VITE_API_BASE_URL and VITE_CLINIC_TENANT_ID.");
+  }
+
+  if (missingConfig) {
+    return null;
+  }
+
+  return createClinicOperationsApiClient({
+    baseUrl: options.baseUrl!,
+    tenantId: options.tenantId,
+    headers: {
+      "X-Clinic-Role": options.clinicRole
+    }
+  });
+}
+
+async function withListFallback<T>(
+  action: (client: ApiClinicOperationsClient) => Promise<T[]>,
+  fallback: () => T[],
+  client: ApiClinicOperationsClient | null,
+  fallbackEnabled: boolean
+): Promise<ClinicOperationsResult<T[]>> {
+  if (!client) {
+    return { items: fallback(), source: "mock" };
+  }
+
+  try {
+    return { items: await action(client), source: "api" };
+  } catch (error) {
+    if (!fallbackEnabled) {
+      throw error;
+    }
+
+    return { items: fallback(), source: "mock" };
+  }
+}
+
+export function createClinicOperationsClient(options: ClinicOperationsClientOptions): ClinicOperationsClient {
+  const mode = options.mode;
+  const fallbackEnabled = options.fallbackToMock !== false;
+  const realClient = mode === "mock" ? null : createRealClient(options);
+
+  return {
+    listServices() {
+      return withListFallback(
+        async (client) => (await client.listServices()).items,
+        listMockServices,
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    async createService(request) {
+      if (!realClient) {
+        return createMockService(request);
+      }
+
+      try {
+        return await realClient.createService(request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockService(request);
+      }
+    },
+
+    async updateService(serviceId, request) {
+      if (!realClient) {
+        return updateMockService(serviceId, request);
+      }
+
+      try {
+        return await realClient.updateService(serviceId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockService(serviceId, request);
+      }
+    },
+
+    listStaff() {
+      return withListFallback(
+        async (client) => (await client.listStaff()).items,
+        listMockStaff,
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    listAppointments(date) {
+      return withListFallback(
+        async (client) => (await client.listAppointments(date)).items,
+        () => listMockAppointments(date),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    async updateAppointmentStatus(appointmentId, status) {
+      if (!realClient) {
+        return updateMockAppointmentStatus(appointmentId, status);
+      }
+
+      try {
+        return await realClient.updateAppointmentStatus(appointmentId, status);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockAppointmentStatus(appointmentId, status);
+      }
+    },
+
+    listPatients() {
+      return withListFallback(
+        async (client) => (await client.listPatients()).items,
+        listMockPatients,
+        realClient,
+        fallbackEnabled
+      );
+    }
+  };
+}
+
+export const clinicOperationsClient = createClinicOperationsClient({
+  baseUrl: import.meta.env.VITE_API_BASE_URL,
+  tenantId: clinicApiContext.tenantId,
+  clinicRole: clinicApiContext.clinicRole,
+  mode: (import.meta.env.VITE_CLINIC_OPERATIONS_API_MODE ?? "auto") as ClinicApiMode,
+  fallbackToMock: import.meta.env.VITE_CLINIC_OPERATIONS_API_FALLBACK !== "false"
+});

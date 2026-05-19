@@ -17,6 +17,7 @@ const navItems = [
   { label: "L\u1ecbch h\u1eb9n", to: "/appointments", enabled: true },
   { label: "B\u1ec7nh nh\u00e2n", to: "/patients", enabled: true },
   { label: "Website", to: "/website", enabled: true },
+  { label: "Thanh toan", to: "/billing", enabled: true },
   { label: "B\u00e1o c\u00e1o", to: "/reports", enabled: true }
 ];
 

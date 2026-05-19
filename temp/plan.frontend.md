@@ -1,6 +1,6 @@
 ﻿# Káº¿ Hoáº¡ch Frontend - Living Active Plan
 
-NgÃ y cáº­p nháº­t: 2026-05-18
+Ngay cap nhat: 2026-05-19
 
 ## Vai TrÃ² File
 
@@ -10,15 +10,260 @@ Archive chi tiáº¿t: `temp/archive/plan.frontend.history.md`. Chá»‰ Ä‘�
 
 ## Current Active Slice
 
-**FE-B6 Done/Verified 2026-05-18: Responsive + route smoke polish. Next: owner chá»n slice UI tiáº¿p theo hoáº·c quay láº¡i FE-B1 khi backend Domain DNS/SSL runtime smoke PASS.**
+**FE-CBC-02 - Clinic Admin Catalog service create/update handoff (Local verified / real gateway create/update smoke pending env 2026-05-19).**
+
+Goal:
+- Mo rong FE-CBC-01 tu list/read Catalog sang create/update service qua Catalog API da co contract `POST` va `PUT /api/tenants/{tenantId}/catalog/services/{serviceId}`.
+- Giu mock fallback/offline/dev mode, khong dung mock de danh dau E2E real.
+- Giu status toggle ngoai form edit la UI local cho toi khi co UX/contract rieng.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- Docs checkpoint frontend/dashboard/plan.
+
+Acceptance:
+- `createClinicOperationsApiClient.createService()` POST dung route tenant-scoped va body khop backend `CreateServiceRequest`: `name`, `category`, `description`, `durationMinutes`, `price`, `currency`.
+- `createClinicOperationsApiClient.updateService()` PUT dung route tenant-scoped theo `serviceId` va body khop backend `UpdateServiceRequest`: `name`, `category`, `description`, `durationMinutes`, `price`, `currency`, `status`.
+- App-level `clinicOperationsClient.createService()` goi real API khi co config va fallback sang `createMockService()` khi auto/mock/fallback enabled.
+- App-level `clinicOperationsClient.updateService()` goi real API khi co config va fallback sang `updateMockService()` khi auto/mock/fallback enabled.
+- `/services` co form them/sua dich vu, validate ten bat buoc, them/cap nhat item trong list sau khi API/app service thanh cong.
+- `ServicesPage.vue` load qua `clinicOperationsClient.listServices()`, khong con mock services inline rieng trong page.
+- UI khong hien copy ky thuat ve API/mock trong form; badge `API-backed`/`Mock fallback` van giu nhu cac route handoff khac.
+- Type-test compile guard cover `createService` va `updateService`.
+- Verify toi thieu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`, route smoke `/services`.
+
+Verify snapshot 2026-05-19:
+```txt
+GitNexus impact createClinicOperationsApiClient: LOW, 0 upstream/process affected.
+GitNexus impact createClinicOperationsClient: LOW, direct consumers ServicesPage/StaffPage/PatientsPage/AppointmentsPage/type-tests.
+ServicesPage component name khong resolve thanh GitNexus symbol; fallback source review.
+cd frontend && npm --workspace @clinic-saas/clinic-admin run typecheck: PASS.
+RED update handoff: cd frontend && npm --workspace @clinic-saas/clinic-admin run typecheck FAIL dung ly do Property 'updateService' does not exist.
+GREEN update handoff: cd frontend && npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+git diff --check: PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck: PASS.
+cd frontend && npm run build: PASS.
+Route smoke mock mode: Vite clinic-admin http://127.0.0.1:5208/services HTTP 200; transform ServicesPage.vue HTTP 200; server tam da stop.
+Commit: 640eeb0 feat: wire clinic admin operations frontend (squashed frontend slice).
+```
+
+Blockers/caveats:
+- Real gateway create/update smoke pending vi session hien thieu `VITE_API_BASE_URL` va `VITE_CLINIC_TENANT_ID` an toan.
+- Code create-service da dirty san khi resume; RED rieng cho create-service khong duoc tai hien trong session hien tai. RED/GREEN cho update-service da duoc tai hien bang type-test.
+- Backend Catalog create endpoint luon tao status `active`; FE khong gui status khi create.
+
+Next step:
+1. Khi env du, smoke real mode `/services`: create service tra `201`, update service tra `200`, list services sau create/update co item persisted, fallback disabled khong swallow loi.
+2. Neu tiep tuc Catalog mutations: thiet ke UX/contract toggle status rieng neu khong muon di qua form edit.
+3. Neu tiep tuc Patients: smoke `/patients` real mode sau khi Customer Gateway runtime env du.
+
+## Previous Active Slice
+
+**FE-PAT-01 - Clinic Admin Patients real API handoff (Local verified / real gateway smoke pending env 2026-05-19).**
+
+Goal:
+- Noi Clinic Admin `/patients` vao Customer API qua gateway tenant-scoped khi BE-CUST-GW-01 san sang.
+- Giu mock fallback/offline/dev mode, khong dung mock de danh dau E2E real.
+- Dung chung `clinicOperationsClient` va `createClinicHttpClient` de gui `X-Tenant-Id` khop route.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- Docs checkpoint frontend/dashboard/plan.
+
+Acceptance:
+- `createClinicOperationsApiClient.listPatients()` goi `/api/tenants/{tenantId}/patients/` va map response sang `PatientListResponse`.
+- App-level `clinicOperationsClient.listPatients()` tra `{ items, source }`, fallback mock neu auto/mock mode hoac API fail va fallback enabled.
+- `/patients` load data qua app service, hien `API-backed`/`Mock fallback`, loading/error state van hoat dong.
+- Type-test compile guard FAIL truoc khi `listPatients` ton tai va PASS sau implementation.
+- Verify toi thieu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`, route smoke `/patients`.
+
+Verify snapshot 2026-05-19:
+```txt
+TDD RED: npm --workspace @clinic-saas/clinic-admin run typecheck FAIL vi Property 'listPatients' does not exist.
+GREEN hep: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+git diff --check: PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck: PASS.
+cd frontend && npm run build: PASS.
+Route smoke mock mode: Vite clinic-admin /patients HTTP 200; PatientsPage.vue transform HTTP 200.
+Re-verify 2026-05-19: git diff --check PASS; cd frontend && npm run typecheck PASS; cd frontend && npm run build PASS.
+Route smoke re-check 2026-05-19: Vite clinic-admin http://127.0.0.1:5199/patients HTTP 200; server tam da stop.
+Figma read-only 2026-05-19: inspected file 1nbJ5XkrlDgQ3BmzpXzhCC node 122:81 V3 - Clinic Admin Patients List wireframe; search/filter/table/action/PII annotation da co source-of-truth, khong sua Figma trong API/runtime handoff slice.
+Figma update 2026-05-19: added frame 189:2 `V3 - Clinic Admin · Patients API Handoff States - Codex 2026-05-19` tren page `UI Redesign V3 - 2026-05-10`; get_screenshot va get_metadata OK. Frame bao phu API-backed list, loading/empty/error/fallback-off, detail drawer, create/edit modal, PII/audit guard va runtime blocker notes.
+```
+
+Blockers/caveats:
+- Real gateway smoke pending vi BE-CUST-GW-01 runtime chua co `API_GATEWAY_URL`/`CUSTOMER_SERVICE_URL` trong shell.
+- Re-check env 2026-05-19 sau khi nap `deploy.local.ps1`: `API_GATEWAY_URL`, `CUSTOMER_SERVICE_URL`, `VITE_API_BASE_URL`, `VITE_CLINIC_TENANT_ID` missing; khong the smoke real `/patients` voi fallback disabled.
+- Backend Customer route gateway local verified, chua ket luan E2E runtime den khi gateway/server test smoke PASS.
+
+Next step:
+1. Khi gateway runtime co Customer route, smoke real mode `/patients` voi `VITE_CLINIC_OPERATIONS_API_MODE=real`, `VITE_CLINIC_OPERATIONS_API_FALLBACK=false`, tenant GUID hop le.
+2. Neu tiep tuc Catalog/Booking, wire create/edit service/staff/appointment theo contract hien co.
+
+## Previous Active Slice
+
+**FE-CBC-01 - Clinic Admin Catalog/Booking real API handoff (Done/Verified 2026-05-18).**
+
+Goal:
+- Noi cac route Clinic Admin `/services`, `/staff`, `/appointments` sang backend Catalog/Booking da runtime smoke PASS qua server test.
+- Giu mock fallback/offline/dev mode; khong dung mock de danh dau E2E that.
+- Khong wire `/patients` qua Customer Service trong slice nay vi Customer chua co API Gateway route.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/packages/api-client/src/index.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- Docs checkpoint frontend/dashboard/plan.
+
+Acceptance:
+- `/services` load Catalog services qua gateway khi `VITE_CLINIC_OPERATIONS_API_MODE=real`; UI hien `API-backed`.
+- `/staff` load Catalog staff qua gateway khi real mode; UI hien `API-backed`.
+- `/appointments` load Booking appointments theo date qua gateway khi real mode; UI hien `API-backed`.
+- Appointment status action goi Booking PATCH status qua app client, fallback mock neu duoc enable.
+- Tenant-owned request dung `createClinicHttpClient`, gui `X-Tenant-Id` khop route va `X-Clinic-Role` tu clinic context.
+- Mock fallback/offline mode van typecheck/build.
+
+Verify snapshot 2026-05-18:
+```txt
+GitNexus impact createClinicHttpClient: LOW, direct consumer createWebsiteCmsClient.
+GitNexus impact clinicApiContext: LOW.
+TDD RED: npm --workspace @clinic-saas/clinic-admin run typecheck FAIL vi missing ../services/clinicOperationsClient.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+Runtime route smoke real mode qua SSH tunnel + local CORS proxy:
+  /services render API-backed.
+  /staff render API-backed.
+  /appointments render API-backed.
+  Console hien tai chi co favicon 404; CORS loi cu den tu attempt port 5201 da cleanup.
+git diff --check: PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck: PASS.
+cd frontend && npm run build: PASS.
+```
+
+Blockers/caveats:
+- Customer Service da runtime smoke direct PASS nhung chua co API Gateway route, nen `/patients` chua wire real API qua gateway.
+- Catalog Service backend hien co create/list/get nhung UI form create/edit trong slice nay chua wire real mutation, de tranh mo rong UX/contract ngoai scope.
+- Local CORS proxy chi la smoke artifact va da cleanup, khong stage/commit.
+
+Next step:
+1. Neu tiep tuc Catalog/Booking: wire create/edit service/staff/appointment theo contract hien co va test tenant/role negative.
+2. Neu tiep tuc Patients: them Customer Gateway route/hardening truoc, sau do FE `/patients` real API handoff.
+
+## Previous Active Slice
+
+**FE-CA-05 - Clinic Admin Billing mock-first (Done/Verified 2026-05-18).**
+
+Goal:
+- Ve truoc module thanh toan/doi soat cho Clinic Admin bang mock data khi backend billing/payment chua san sang.
+- Cho Clinic Admin co man hinh theo doi invoice, payment, outstanding balance va cashflow trong tenant hien tai.
+- Khong goi backend/API moi, khong sua backend/database/infrastructure/Figma.
+
+Scope:
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue` (new)
+- `frontend/apps/clinic-admin/src/router/index.ts`
+- `frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue`
+- `frontend/apps/clinic-admin/src/type-tests/billingRoute.type-test.ts` (new)
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance:
+- Sidebar co route `Thanh toan` tro toi `/billing`; route render qua `ClinicAdminLayout`.
+- Billing page mock-first co KPI doanh thu, cong no, payment success rate va refunds/cancellations.
+- Co bang invoice/receipt gan day voi search, filter status va action local mark paid/remind/cancel co loading/success/error state.
+- Co panel doi soat payment methods va aging outstanding de nhin nhanh van hanh thu ngan.
+- UI responsive desktop/mobile, khong co text/button tran khoi container.
+- Khong goi backend/API moi; mock data chi dung local state va khong danh dau E2E that.
+- Type-test compile guard FAIL truoc khi page/route ton tai va PASS sau implementation.
+- Verify toi thieu: `git diff --check`, `cd frontend && npm --workspace @clinic-saas/clinic-admin run typecheck`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`, route smoke `/billing` neu dev server kha dung.
+
+GitNexus:
+- `npx gitnexus analyze`: PASS, index refreshed.
+- `npx gitnexus impact "Const:frontend/apps/clinic-admin/src/router/index.ts:router" -d upstream --include-tests`: LOW, 0 direct upstream/process affected.
+- `npx gitnexus impact clinicAdminChildRoutes -d upstream --include-tests`: LOW, 0 direct upstream/process affected.
+- `npx gitnexus impact billingRoutePath -d upstream --include-tests`: LOW, 0 direct upstream/process affected.
+- `npx gitnexus impact "Const:frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue:navItems" -d upstream --include-tests`: LOW, 0 direct upstream/process affected.
+- `BillingPage`/`ClinicAdminLayout` component name khong resolve thanh symbol rieng; fallback source review `router/index.ts`, `ClinicAdminLayout.vue`, existing Clinic Admin pages.
+
+Next step:
+1. Neu tiep tuc Clinic Admin mock-first: chon slice vận hành con thieu tiep theo nhu inventory/pharmacy hoac notifications, lap acceptance rieng truoc khi code.
+2. Neu backend Catalog/Booking/Billing runtime san sang, wire API that theo contract va giu mock fallback dev/offline.
+
+Verify snapshot 2026-05-18:
+```txt
+TDD RED: npm --workspace @clinic-saas/clinic-admin run typecheck FAIL dung ly do router chua export billingRoutePath.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+git diff --check: PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck: PASS.
+cd frontend && npm run build: PASS.
+Vite route smoke 127.0.0.1:5198/billing: HTTP 200.
+Vite transform smoke /src/pages/BillingPage.vue: HTTP 200.
+gitnexus detect-changes --scope all: PASS, risk LOW.
+```
+
+Last stopping point:
+- Da them `BillingPage.vue` mock-first voi KPI thanh toan, invoice table search/filter/action local, payment methods reconciliation va aging outstanding.
+- Da them sidebar item `Thanh toan`, route `/billing`, va compile guard `billingRoute.type-test.ts`.
+- Khong goi backend/API moi; mock state chi nam trong Clinic Admin app.
+
+**FE-REVIEW-01 - Public Web commit range audit fixes (Local verified / commit pending 2026-05-18).**
+
+Goal:
+- Sua loi behavior tu review range `9406cc25002987a54ac5fba8b7ec7572d110835b..HEAD` truoc khi tiep tuc UI/API moi.
+
+Scope:
+- `frontend/apps/public-web/src/pages/HomePage.vue`
+- `frontend/apps/public-web/src/pages/BookingPage.vue`
+- `frontend/apps/public-web/src/pages/ServicesPage.vue`
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/package.json`
+- `frontend/package-lock.json`
+- Docs checkpoint frontend.
+
+Acceptance:
+- CTA chinh tren Home dieu huong den `/booking`; call CTA dung `tel:`.
+- Hash nav `/#doctors`/`/#contact` scroll dung section.
+- `/booking?service=<invalid>` khong duoc unlock Step 1 khi chua chon service hop le.
+- Services card khong render nested interactive `<a><button>`.
+- `public-web` khai bao `vue-router` truc tiep trong package dependency.
+
+Verify snapshot 2026-05-18:
+```txt
+git diff --check: PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck: PASS.
+cd frontend && npm run build: PASS.
+Vite public-web smoke on 127.0.0.1:5197:
+  / CTA -> /booking: PASS.
+  /#doctors scrollY > 0: PASS.
+  /booking?service=svc-999 keeps service empty and Step 1 disabled: PASS.
+  /services nested a button count = 0: PASS.
+```
+
+Next step:
+1. Neu tiep tuc FE/BE integration: wire Public Web booking/catalog real API chi khi backend Catalog/Booking runtime smoke/env san sang.
+2. Neu tiep tuc UI moi: chon slice tu roadmap/current-task va lap acceptance rieng truoc khi code.
+
+## Previous Active Slice
+
+**FE-B6 Done/Verified 2026-05-18: Responsive + route smoke polish. Next: owner chon slice UI/API tiep theo hoac wire real Catalog/Booking khi backend runtime smoke san sang.**
 
 Káº¿t luáº­n tá»« handoff hiá»‡n táº¡i:
 
-- Frontend khÃ´ng cÃ³ implementation Ä‘ang dá»Ÿ. Last completed slice váº«n lÃ  Owner Admin Audit Log Drawer mock-first trÃªn `/clinics/:tenantId`.
-- Backend Ä‘ang dá»Ÿ tháº­t lÃ  Domain DNS/SSL API runtime smoke pending; Ä‘Ã¢y lÃ  blocker cho real API wiring, khÃ´ng pháº£i UI implementation Ä‘ang dá»Ÿ.
-- Má»¥c tiÃªu owner hiá»‡n táº¡i lÃ  tiáº¿p tá»¥c lÃ m UI cÃ ng xa cÃ ng tá»‘t theo `/goal`, nÃªn lane chÃ­nh lÃ  Frontend. Backend/DB/Figma khÃ´ng sá»­a náº¿u owner khÃ´ng giao rÃµ.
-- Owner Ä‘Ã£ duyá»‡t plan vÃ  yÃªu cáº§u báº¯t Ä‘áº§u implement theo `/goal`.
-- Backend Domain DNS/SSL runtime smoke váº«n pending, nÃªn bá» qua FE-B1 real API handoff vÃ  lÃ m UI mock-first theo thá»© tá»± owner giao.
+- Frontend khong co implementation dang do sau FE-B6/FE-CA/FE-PW mock-first slices.
+- Backend Domain DNS/SSL DB/runtime smoke da PASS lich su qua server test; FE-B1 real API handoff da Done/Verified.
+- Backend Website CMS da co Mongo persistence + gateway forward local verified; runtime smoke van pending env URL/Mongo hop le.
+- Catalog/Booking backend vua duoc scaffold + local build/test PASS; runtime smoke pending env, FE wire real API chi lam khi contract/runtime san sang.
 
 ### Current Active Slice Vá»«a HoÃ n Táº¥t
 
@@ -107,7 +352,7 @@ Cháº¡y tuáº§n tá»±, má»—i slice xong pháº£i cáº­p nháº­t `
 | Thá»© tá»± | Slice | Má»¥c tiÃªu | Tráº¡ng thÃ¡i |
 |---|---|---|---|
 | 0 | Plan gate | Chá»‘t queue, acceptance, verify, allowed files | Done |
-| 1 | `FE-B1` Owner Admin Domain DNS/SSL real API handoff | Chá»‰ lÃ m khi backend Domain DNS/SSL runtime smoke PASS rÃµ | Skipped/pending backend smoke |
+| 1 | `FE-B1` Owner Admin Domain DNS/SSL real API handoff | Wire 3 Domain DNS/SSL endpoint da PASS backend runtime | Done/Verified 2026-05-18 |
 | 2 | `FE-B2` Clinic Admin V1 Shell | Router/layout/sidebar/topbar/dashboard mock-first cho `frontend/apps/clinic-admin` | Done/Verified 2026-05-18 |
 | 3 | `FE-B3` Clinic Admin Website Settings | Brand/slider/template/domain settings mock-first trong Clinic Admin | Done/Verified 2026-05-18 |
 | 4 | `FE-B4` Public Website V1 tenant-aware homepage | Tenant-aware homepage mock-first cho public web | Done/Verified 2026-05-18 |
@@ -694,7 +939,7 @@ Impact/GitNexus pre-check can chay truoc implement:
 
 Blockers/caveats:
 - `mockTenant.id = "tenant-demo"` khong phai GUID; real mode can `VITE_CLINIC_TENANT_ID` GUID hop le tu runtime/auth context, khong dung fixture mock cho gateway route `{tenantId:guid}`.
-- Backend Website CMS hien la contract/stub gateway/service, chua DB/Mongo persistence; khong danh dau persistence Done.
+- Backend Website CMS da co Mongo persistence + gateway forward local verified; chua danh dau E2E Done vi runtime smoke Website CMS con pending env.
 - Template registry global `/api/templates` dang platform/OwnerSuperAdmin scope; Clinic Admin template library can clinic-scoped contract rieng neu muon wire that.
 
 Verify snapshot 2026-05-18:
@@ -716,11 +961,11 @@ Last stopping point:
 Blocker/caveat sau implement:
 - Real gateway smoke da PASS qua SSH tunnel; khong ghi host/key/token/IP vao docs.
 - Real mode can tenant GUID hop le vi fixture `mockTenant.id` khong phai GUID.
-- Backend Website CMS van la contract/stub, chua DB/Mongo persistence; khong danh dau persistence Done.
+- Backend Website CMS da co Mongo persistence + gateway forward local verified; E2E runtime smoke van pending env nen chua danh dau runtime Done.
 - Template registry global `/api/templates` van owner/platform scope, khong duoc goi trong Clinic Admin.
 
 Next step:
-1. Neu tiep tuc Website CMS end-to-end: can backend persistence/Mongo spec rieng cho settings/sliders/pages.
+1. Neu tiep tuc Website CMS end-to-end: can runtime smoke backend Website CMS qua gateway/server test khi co env URL/Mongo hop le.
 2. Neu tiep tuc UI/API moi: chon slice tiep theo tu roadmap/current-task va lap acceptance rieng truoc khi code.
 
 ## FE-CA-01 - Clinic Admin Services & Staff Catalog mock-first (Done/Verified 2026-05-18)

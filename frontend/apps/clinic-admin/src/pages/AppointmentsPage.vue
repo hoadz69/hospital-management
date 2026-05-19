@@ -1,13 +1,16 @@
 ﻿<script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { mockTenant } from "@clinic-saas/shared-types";
 import type { Appointment, AppointmentStatus } from "@clinic-saas/shared-types";
 import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
+const updatingAppointmentId = ref("");
 const filterDate = ref(new Date().toISOString().slice(0, 10));
 const filterStatus = ref<AppointmentStatus | "all">("all");
 
@@ -124,6 +127,8 @@ const mockAppointments: Appointment[] = [
 
 const appointments = ref<Appointment[]>(mockAppointments);
 
+const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
+
 const statuses: { value: AppointmentStatus | "all"; label: string }[] = [
   { value: "all", label: "Tat ca" },
   { value: "confirmed", label: "Da xac nhan" },
@@ -179,10 +184,42 @@ function sourceLabel(source: string): string {
   }
 }
 
-function updateStatus(apt: Appointment, newStatus: AppointmentStatus) {
+async function loadAppointments() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.listAppointments(filterDate.value);
+    appointments.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc lich hen.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function updateStatus(apt: Appointment, newStatus: AppointmentStatus) {
+  const previousStatus = apt.status;
+  const previousUpdatedAt = apt.updatedAt;
   apt.status = newStatus;
   apt.updatedAt = new Date().toISOString();
+  updatingAppointmentId.value = apt.id;
+  errorMessage.value = "";
+
+  try {
+    const saved = await clinicOperationsClient.updateAppointmentStatus(apt.id, newStatus);
+    Object.assign(apt, saved);
+  } catch (error) {
+    apt.status = previousStatus;
+    apt.updatedAt = previousUpdatedAt;
+    errorMessage.value = error instanceof Error ? error.message : "Khong cap nhat duoc trang thai lich hen.";
+  } finally {
+    updatingAppointmentId.value = "";
+  }
 }
+
+onMounted(loadAppointments);
+watch(filterDate, loadAppointments);
 </script>
 
 <template>
@@ -212,6 +249,7 @@ function updateStatus(apt: Appointment, newStatus: AppointmentStatus) {
           </option>
         </select>
         <AppButton label="Dat lich moi" @click="() => {}" />
+        <StatusPill :label="dataSourceLabel" tone="info" />
       </div>
 
       <EmptyState
@@ -243,16 +281,19 @@ function updateStatus(apt: Appointment, newStatus: AppointmentStatus) {
             <AppButton
               v-if="apt.status === 'confirmed'"
               label="Bat dau kham"
+              :loading="updatingAppointmentId === apt.id"
               @click="updateStatus(apt, 'in_progress')"
             />
             <AppButton
               v-if="apt.status === 'in_progress'"
               label="Hoan tat"
+              :loading="updatingAppointmentId === apt.id"
               @click="updateStatus(apt, 'completed')"
             />
             <AppButton
               v-if="apt.status === 'confirmed' || apt.status === 'waiting'"
               label="Huy"
+              :loading="updatingAppointmentId === apt.id"
               @click="updateStatus(apt, 'cancelled')"
             />
           </div>

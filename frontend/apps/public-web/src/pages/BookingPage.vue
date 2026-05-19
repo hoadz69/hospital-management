@@ -27,8 +27,11 @@ const timeSlots = [
   "11:00", "14:00", "14:30", "15:00", "15:30", "16:00"
 ];
 
+const routeService = Array.isArray(route.query.service) ? route.query.service[0] : route.query.service;
+const initialService = services.some((service) => service.id === routeService) ? routeService : "";
+
 const step = ref(1);
-const selectedService = ref(route.query.service as string || "");
+const selectedService = ref(initialService);
 const selectedDoctor = ref("");
 const selectedDate = ref("");
 const selectedTime = ref("");
@@ -37,7 +40,7 @@ const patientPhone = ref("");
 const patientNote = ref("");
 const submitted = ref(false);
 
-const canProceedStep1 = computed(() => selectedService.value && selectedDoctor.value);
+const canProceedStep1 = computed(() => services.some((service) => service.id === selectedService.value) && selectedDoctor.value);
 const canProceedStep2 = computed(() => selectedDate.value && selectedTime.value);
 const canSubmit = computed(() => patientName.value.trim() && patientPhone.value.trim());
 
@@ -85,7 +88,7 @@ function resetBooking() {
       </div>
 
       <div v-if="submitted" class="success-panel">
-        <StatePanel title="Dat lich thanh cong!" description="Phong kham se lien he xac nhan trong vong 30 phut." tone="info" />
+        <StatePanel title="Yeu cau dat lich da duoc ghi nhan" description="Day la booking mock-first; phong kham se chi xac nhan that khi backend Booking API duoc wire." tone="info" />
         <div class="success-summary">
           <p><strong>Dich vu:</strong> {{ services.find(s => s.id === selectedService)?.name }}</p>
           <p><strong>Bac si:</strong> {{ doctors.find(d => d.id === selectedDoctor)?.name }}</p>

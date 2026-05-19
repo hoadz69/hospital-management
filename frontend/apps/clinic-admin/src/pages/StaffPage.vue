@@ -1,13 +1,15 @@
 ﻿<script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { mockTenant } from "@clinic-saas/shared-types";
 import type { StaffMember, StaffRole, StaffStatus } from "@clinic-saas/shared-types";
 import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
 const searchQuery = ref("");
 const filterRole = ref<StaffRole | "all">("all");
 
@@ -117,6 +119,8 @@ const mockStaff: StaffMember[] = [
 
 const staff = ref<StaffMember[]>(mockStaff);
 
+const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
+
 const roles: { value: StaffRole | "all"; label: string }[] = [
   { value: "all", label: "Tat ca" },
   { value: "doctor", label: "Bac si" },
@@ -171,6 +175,22 @@ function scheduleText(member: StaffMember): string {
   const days = member.schedule.filter((s) => s.isAvailable).map((s) => dayName(s.dayOfWeek));
   return days.join(", ");
 }
+
+async function loadStaff() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.listStaff();
+    staff.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach nhan su.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadStaff);
 </script>
 
 <template>
@@ -193,6 +213,7 @@ function scheduleText(member: StaffMember): string {
           </option>
         </select>
         <AppButton label="Them nhan su" @click="() => {}" />
+        <StatusPill :label="dataSourceLabel" tone="info" />
       </div>
 
       <EmptyState

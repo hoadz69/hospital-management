@@ -1,4 +1,5 @@
 export * from "./clinic";
+export * from "./clinicOperationsClient";
 export * from "./httpClient";
 export * from "./mockTenantClient";
 export * from "./owner";

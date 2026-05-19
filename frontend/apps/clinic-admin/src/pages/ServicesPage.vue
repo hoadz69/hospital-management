@@ -1,87 +1,33 @@
 ﻿<script setup lang="ts">
-import { ref, computed } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
-import type { ClinicService, ServiceCategory, ServiceStatus } from "@clinic-saas/shared-types";
+import { ref, computed, onMounted } from "vue";
+import type { ClinicService, ServiceCategory, ServiceStatus, UpsertServiceRequest } from "@clinic-saas/shared-types";
 import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
 const searchQuery = ref("");
 const filterCategory = ref<ServiceCategory | "all">("all");
 const showForm = ref(false);
 const editingService = ref<ClinicService | null>(null);
+const savingService = ref(false);
+const formMessage = ref("");
+const formDraft = ref<UpsertServiceRequest>({
+  name: "",
+  category: "general",
+  description: "",
+  duration: 30,
+  price: 0,
+  currency: "VND",
+  status: "active"
+});
 
-const mockServices: ClinicService[] = [
-  {
-    id: "svc-001",
-    tenantId: mockTenant.id,
-    name: "Kham tong quat",
-    category: "general",
-    description: "Kham suc khoe tong quat dinh ky, do huyet ap, xet nghiem co ban.",
-    duration: 30,
-    price: 350000,
-    currency: "VND",
-    status: "active",
-    createdAt: "2026-01-15T08:00:00Z",
-    updatedAt: "2026-03-10T10:00:00Z"
-  },
-  {
-    id: "svc-002",
-    tenantId: mockTenant.id,
-    name: "Nha khoa - Lay cao rang",
-    category: "dental",
-    description: "Lay cao rang sieu am, danh bong men rang.",
-    duration: 45,
-    price: 250000,
-    currency: "VND",
-    status: "active",
-    createdAt: "2026-01-20T08:00:00Z",
-    updatedAt: "2026-04-01T09:00:00Z"
-  },
-  {
-    id: "svc-003",
-    tenantId: mockTenant.id,
-    name: "Tu van dinh duong",
-    category: "nutrition",
-    description: "Tu van che do an, lap thuc don theo tinh trang suc khoe.",
-    duration: 40,
-    price: 200000,
-    currency: "VND",
-    status: "active",
-    createdAt: "2026-02-01T08:00:00Z",
-    updatedAt: "2026-04-15T11:00:00Z"
-  },
-  {
-    id: "svc-004",
-    tenantId: mockTenant.id,
-    name: "Vat ly tri lieu",
-    category: "rehabilitation",
-    description: "Phuc hoi chuc nang, tri lieu van dong, dien xung.",
-    duration: 60,
-    price: 450000,
-    currency: "VND",
-    status: "draft",
-    createdAt: "2026-03-01T08:00:00Z",
-    updatedAt: "2026-05-01T08:00:00Z"
-  },
-  {
-    id: "svc-005",
-    tenantId: mockTenant.id,
-    name: "Xet nghiem mau",
-    category: "laboratory",
-    description: "Xet nghiem cong thuc mau, duong huyet, mo mau, chuc nang gan than.",
-    duration: 15,
-    price: 180000,
-    currency: "VND",
-    status: "inactive",
-    createdAt: "2026-01-10T08:00:00Z",
-    updatedAt: "2026-02-20T08:00:00Z"
-  }
-];
+const services = ref<ClinicService[]>([]);
 
-const services = ref<ClinicService[]>(mockServices);
+const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
 
 const categories: { value: ServiceCategory | "all"; label: string }[] = [
   { value: "all", label: "Tat ca" },
@@ -132,11 +78,31 @@ function formatPrice(price: number, currency: string): string {
 
 function openCreate() {
   editingService.value = null;
+  formMessage.value = "";
+  formDraft.value = {
+    name: "",
+    category: "general",
+    description: "",
+    duration: 30,
+    price: 0,
+    currency: "VND",
+    status: "active"
+  };
   showForm.value = true;
 }
 
 function openEdit(service: ClinicService) {
   editingService.value = { ...service };
+  formMessage.value = "";
+  formDraft.value = {
+    name: service.name,
+    category: service.category,
+    description: service.description,
+    duration: service.duration,
+    price: service.price,
+    currency: service.currency,
+    status: service.status
+  };
   showForm.value = true;
 }
 
@@ -149,7 +115,48 @@ function toggleStatus(service: ClinicService) {
 function closeForm() {
   showForm.value = false;
   editingService.value = null;
+  formMessage.value = "";
 }
+
+async function saveService() {
+  const name = formDraft.value.name.trim();
+  if (!name) {
+    formMessage.value = "Ten dich vu la bat buoc.";
+    return;
+  }
+
+  savingService.value = true;
+  formMessage.value = "";
+  try {
+    const saved = editingService.value
+      ? await clinicOperationsClient.updateService(editingService.value.id, { ...formDraft.value, name })
+      : await clinicOperationsClient.createService({ ...formDraft.value, name });
+    services.value = editingService.value
+      ? services.value.map((item) => item.id === saved.id ? saved : item)
+      : [saved, ...services.value];
+    closeForm();
+  } catch (error) {
+    formMessage.value = error instanceof Error ? error.message : "Khong luu duoc dich vu.";
+  } finally {
+    savingService.value = false;
+  }
+}
+
+async function loadServices() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.listServices();
+    services.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach dich vu.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadServices);
 </script>
 
 <template>
@@ -172,7 +179,51 @@ function closeForm() {
           </option>
         </select>
         <AppButton label="Them dich vu" @click="openCreate" />
+        <StatusPill :label="dataSourceLabel" tone="info" />
       </div>
+
+      <form v-if="showForm" class="service-form" @submit.prevent="saveService">
+        <div class="form-header">
+          <div>
+            <h2>{{ editingService ? "Sua dich vu" : "Them dich vu" }}</h2>
+            <p>
+              {{ editingService ? "Cap nhat thong tin hien thi trong danh sach dich vu." : "Them dich vu moi vao danh muc phong kham." }}
+            </p>
+          </div>
+          <StatusPill :label="dataSourceLabel" tone="info" />
+        </div>
+        <StatePanel v-if="formMessage" :title="formMessage" tone="danger" />
+        <div class="form-grid">
+          <label class="field">
+            <span>Ten dich vu</span>
+            <input v-model="formDraft.name" type="text" required />
+          </label>
+          <label class="field">
+            <span>Danh muc</span>
+            <select v-model="formDraft.category">
+              <option v-for="cat in categories.filter((c) => c.value !== 'all')" :key="cat.value" :value="cat.value">
+                {{ cat.label }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Thoi luong phut</span>
+            <input v-model.number="formDraft.duration" type="number" min="1" required />
+          </label>
+          <label class="field">
+            <span>Gia</span>
+            <input v-model.number="formDraft.price" type="number" min="0" required />
+          </label>
+          <label class="field field-wide">
+            <span>Mo ta</span>
+            <textarea v-model="formDraft.description" rows="3" />
+          </label>
+        </div>
+        <div class="form-actions">
+          <AppButton label="Huy" variant="secondary" :disabled="savingService" @click="closeForm" />
+          <AppButton :label="editingService ? 'Luu dich vu' : 'Tao dich vu'" type="submit" :loading="savingService" />
+        </div>
+      </form>
 
       <EmptyState
         v-if="filteredServices.length === 0"
@@ -216,6 +267,75 @@ function closeForm() {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+
+.service-form {
+  display: grid;
+  gap: 16px;
+  border: 1px solid #d9e2ec;
+  border-radius: 10px;
+  padding: 18px;
+  background: #ffffff;
+}
+
+.form-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.form-header h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #102a43;
+}
+
+.form-header p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #486581;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #486581;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #bcccdc;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #102a43;
+  background: #ffffff;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 .search-input {
@@ -307,6 +427,16 @@ function closeForm() {
 
 @media (max-width: 640px) {
   .services-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-header,
+  .form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .form-grid {
     grid-template-columns: 1fr;
   }
 }
