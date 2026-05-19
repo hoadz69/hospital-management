@@ -49,8 +49,8 @@ Action Prompt Enforcement Rule:
 Server test/dev smoke là runtime chính cho backend/DB/API smoke khi local Windows thiếu Docker/.NET hoặc không có daemon/runtime sẵn sàng. Owner cung cấp `DEPLOY_HOST`, `DEPLOY_USER`, `SSH_KEY_PATH` qua shell/session hoặc file local đã ignore như `deploy.local.ps1`; agent chỉ dùng các biến đó trong lệnh runtime và không ghi host/user thật, private key, token, secret hoặc connection string thật vào repo/docs/log.
 
 - Trước mỗi backend/DB/API/FE real smoke trong PowerShell, agent phải nạp `deploy.local.ps1` nếu file tồn tại: `. .\deploy.local.ps1`. Không báo thiếu env khi chưa nạp file này trong cùng shell command/session.
-- `deploy.local.ps1` là source local cho cả SSH env và runtime defaults: `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
-- Nếu dùng local defaults, phải chạy đủ backend services trước khi smoke Gateway: API Gateway `http://localhost:5018`, Tenant `http://localhost:5006`, Website CMS `http://localhost:5010`, Catalog `http://localhost:5030`, Booking `http://localhost:5031`, Customer `http://localhost:5032`. Chỉ chạy API Gateway thì các route forward không thể được tính là runtime PASS.
+- `deploy.local.ps1` là source local cho cả SSH env và runtime defaults: `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CLINICSAAS_TENANT_SERVICE_BASE_URL`, `DOMAIN_SERVICE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
+- Nếu dùng local defaults, phải chạy đủ backend services trước khi smoke Gateway: API Gateway `http://localhost:5018`, Tenant `http://localhost:5006`, Website CMS `http://localhost:5010`, Domain `http://localhost:5020`, Catalog `http://localhost:5030`, Booking `http://localhost:5031`, Customer `http://localhost:5032`. Chỉ chạy API Gateway thì các route forward không thể được tính là runtime PASS.
 - `VITE_CLINIC_TENANT_ID` phải là tenant GUID thật; không dùng `tenant-demo` hoặc placeholder `<SET_REAL_TENANT_GUID>` cho real smoke.
 - Nếu PostgreSQL/MongoDB/service runtime chưa có local, agent phải SSH vào server đã cấu hình qua `DEPLOY_HOST`/`DEPLOY_USER`/`SSH_KEY_PATH`, kiểm tra hoặc tạo Docker container trong network nội bộ, sau đó cập nhật `deploy.local.ps1` local với endpoint/tunnel dùng được. Không ghi giá trị thật vào docs/log.
 - Backend Agent/DevOps Agent dùng SSH/SCP lên server test để chạy PostgreSQL, Tenant Service, API Gateway và API integration smoke.
@@ -70,6 +70,8 @@ $env:DEPLOY_USER="<owner-provided-user>"
 $env:SSH_KEY_PATH="<local-private-key-path>"
 $env:API_GATEWAY_URL="http://localhost:5018"
 $env:VITE_API_BASE_URL="http://localhost:5018"
+$env:CLINICSAAS_TENANT_SERVICE_BASE_URL="http://localhost:5006"
+$env:DOMAIN_SERVICE_URL="http://localhost:5020"
 $env:CATALOG_SERVICE_URL="http://localhost:5030"
 $env:BOOKING_SERVICE_URL="http://localhost:5031"
 $env:CUSTOMER_SERVICE_URL="http://localhost:5032"

@@ -158,6 +158,8 @@ if (-not $NoUpdateDeployLocal) {
         "CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE" = $MongoDatabase
         "WEBSITE_CMS_URL" = "http://website-cms-service:5010"
         "CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL" = "http://website-cms-service:5010"
+        "CLINICSAAS_TENANT_SERVICE_BASE_URL" = "http://clinic-saas-tenant-service-smoke:8080"
+        "DOMAIN_SERVICE_URL" = "http://domain-service:5020"
     }
 
     foreach ($entry in $updates.GetEnumerator()) {

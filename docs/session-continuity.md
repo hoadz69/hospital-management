@@ -23,7 +23,7 @@ Neu `deploy.local.ps1` ton tai o repo root, agent phai nap file local truoc moi 
 
 File local nay co the chua SSH env, local service defaults va FE runtime vars: `API_GATEWAY_URL`, `VITE_API_BASE_URL`, `CATALOG_SERVICE_URL`, `BOOKING_SERVICE_URL`, `CUSTOMER_SERVICE_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB`, `CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE`, `VITE_CLINIC_TENANT_ID`.
 
-Neu dung local defaults, phai run du backend services truoc khi smoke Gateway: API Gateway 5018, Tenant 5006, Website CMS 5010, Catalog 5030, Booking 5031, Customer 5032. `VITE_CLINIC_TENANT_ID` phai la GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
+Neu dung local defaults, phai run du backend services truoc khi smoke Gateway: API Gateway 5018, Tenant 5006, Website CMS 5010, Domain 5020, Catalog 5030, Booking 5031, Customer 5032. `VITE_CLINIC_TENANT_ID` phai la GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
 
 Neu env co san va task yeu cau backend/DB/API smoke that:
 - server test/dev smoke la runtime chinh cho PostgreSQL, Tenant Service, API Gateway va API integration smoke;

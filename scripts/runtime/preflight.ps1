@@ -23,6 +23,8 @@ $required = @(
     "SSH_KEY_PATH",
     "API_GATEWAY_URL",
     "VITE_API_BASE_URL",
+    "CLINICSAAS_TENANT_SERVICE_BASE_URL",
+    "DOMAIN_SERVICE_URL",
     "CATALOG_SERVICE_URL",
     "BOOKING_SERVICE_URL",
     "CUSTOMER_SERVICE_URL",
@@ -63,6 +65,7 @@ if (-not $SkipPorts) {
         "API Gateway" = 5018
         "Tenant Service" = 5006
         "Website CMS Service" = 5010
+        "Domain Service" = 5020
         "Catalog Service" = 5030
         "Booking Service" = 5031
         "Customer Service" = 5032

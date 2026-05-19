@@ -22,6 +22,7 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
 - Continuation rule: Sau moi slice, neu active plan/current-task/roadmap con next actionable item, khong co blocker an toan/secret/destructive/approval va con budget, tu chon slice ke tiep va lam tiep. Khong final chi vi vua verify/commit xong mot slice. Chi final khi het actionable item, gap blocker cu the, owner gioi han mot slice, can approval moi, hoac sap het token/context.
 - Uu tien API/backend/database that; mock chi la fallback/dev/offline, khong dung de danh dau E2E Done neu co the smoke API that.
 - Backend/API PASS runtime/contract thi FE phai wire API that neu scope lien quan.
+- FE slice thuong ngay khong bat buoc tao `src/type-tests/*.type-test.ts`, compile guard RED/GREEN, hay TS contract-test rieng. De nhom type-test/contract-test FE cho final test sweep khi feature set da on dinh. Van phai giu `npm run typecheck`, `npm run build` va smoke/API-backed neu scope can.
 - Neu smoke local qua Gateway thi phai run du backend services truoc: API Gateway 5018, Tenant 5006, Website CMS 5010, Catalog 5030, Booking 5031, Customer 5032. Neu DB/Mongo/service runtime chua co local, dung `deploy.local.ps1` de SSH vao server da cau hinh, tao/check Docker container trong network noi bo, cap nhat local env file, roi smoke that.
 - Dung automation thay vi viet tay: `scripts/runtime/preflight.ps1` de check env/ports/SSH; `scripts/runtime/bootstrap-databases.ps1 -Target All` de tao/check MongoDB + PostgreSQL tren server test qua Docker va cap nhat `deploy.local.ps1`.
 - `VITE_CLINIC_TENANT_ID` phai la tenant GUID that; placeholder hoac `tenant-demo` khong du cho real smoke.
@@ -53,6 +54,7 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
   npm run typecheck
   npm run build
   ```
+- Khong them FE `type-test.ts` trong tung slice tru khi owner yeu cau ro; contract/type-test FE gom chay sau khi hoan thanh feature batch.
 - BE khi cham backend:
   ```powershell
   git diff --check

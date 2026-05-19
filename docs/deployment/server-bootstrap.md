@@ -41,6 +41,8 @@ $env:DEPLOY_USER='<owner-provided-user>'
 $env:SSH_KEY_PATH='<local-private-key-path>'
 $env:API_GATEWAY_URL='http://localhost:5018'
 $env:VITE_API_BASE_URL='http://localhost:5018'
+$env:CLINICSAAS_TENANT_SERVICE_BASE_URL='http://localhost:5006'
+$env:DOMAIN_SERVICE_URL='http://localhost:5020'
 $env:CATALOG_SERVICE_URL='http://localhost:5030'
 $env:BOOKING_SERVICE_URL='http://localhost:5031'
 $env:CUSTOMER_SERVICE_URL='http://localhost:5032'
@@ -58,7 +60,7 @@ Nếu dùng file local, tạo `deploy.local.ps1` ở repo root trên từng máy
 ```
 
 Ghi chu:
-- Local defaults chi chay duoc neu backend services thuc su dang nghe dung port: API Gateway `5018`, Tenant `5006`, Website CMS `5010`, Catalog `5030`, Booking `5031`, Customer `5032`.
+- Local defaults chi chay duoc neu backend services thuc su dang nghe dung port: API Gateway `5018`, Tenant `5006`, Website CMS `5010`, Domain `5020`, Catalog `5030`, Booking `5031`, Customer `5032`.
 - `VITE_CLINIC_TENANT_ID` phai thay bang tenant GUID that tu runtime/DB.
 - Neu local Docker/Mongo/PostgreSQL chua co, dung SSH env de vao server test, tao/check container trong `clinic-saas-network`, roi cap nhat `deploy.local.ps1` local bang endpoint/tunnel dang dung. Khong ghi endpoint that, password, connection string that vao file tracked.
 
@@ -96,6 +98,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/bootstrap-da
 - MongoDB container `clinic-saas-mongodb`, database `clinic_saas_cms_dev`, Website CMS indexes.
 - PostgreSQL container `clinic-saas-postgres`, database `clinic_saas_dev`.
 - Cap nhat `deploy.local.ps1` local voi Mongo URL noi bo dang `mongodb://<user>:<password>@clinic-saas-mongodb:27017/?authSource=admin`. File local nay gitignored, khong commit gia tri that.
+- Cap nhat `CLINICSAAS_TENANT_SERVICE_BASE_URL` va `DOMAIN_SERVICE_URL` local cho cac service/gateway chay trong Docker network server test.
 
 ## PostgreSQL Smoke Container
 
