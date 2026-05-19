@@ -13,7 +13,7 @@ Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file 
 
 | Lane | Trang thai ngan | Blocker chinh | Next |
 |---|---|---|---|
-| Backend/DevOps | Tenant/Owner Plan/Domain/Website CMS/Catalog/Booking/Customer runtime or local verify da co; BE-DOM-PERSIST-01 public resolver persistence bridge Done/Verified tren server-test; BE-DOM-MGMT-PERSIST-01 Done/Verified tren server-test; BE-DOM-DNS-PLAN-01 opened as plan-only gate | DNS/SSL automation chua implement | Duyet hoac dieu chinh BE-DOM-DNS-PLAN-01 truoc khi code DNS/SSL automation |
+| Backend/DevOps | Tenant/Owner Plan/Domain/Website CMS/Catalog/Booking/Customer runtime or local verify da co; BE-DOM-PERSIST-01 public resolver persistence bridge Done/Verified tren server-test; BE-DOM-MGMT-PERSIST-01 Done/Verified tren server-test; BE-DOM-DNS-01 deterministic DNS retry clock Done locally | DNS provider/SSL issuance automation chua implement | Chon slice tiep theo: DNS provider port/repository SQL shape hoac runtime smoke neu can |
 | Frontend | Clinic Admin modules mock-first Done; BE ports/tunnels bat truoc; FE-PUB-01/02 Done; FE-PUB-03 public tenant resolver wiring Done locally and server-test smoke Done | Public tenant id env van placeholder cho FE smoke co override; resolver van la GUID-subdomain stub | Neu tiep tuc FE, chon slice public staff/detail hoac booking UX polish |
 | Docs/Workflow | Token cleanup active docs da toi uu theo `temp/codex-token-workflow-audit.md` | Khong co blocker runtime | Giu active files ngan, khong append history vao plan/current |
 
@@ -22,6 +22,7 @@ Full Team Loop note: FE-PUB-03 is Done/Verified locally and re-smoked through se
 ## Verify Gan Nhat
 
 - Branch verify 2026-05-19 after commit split: `git diff --check origin/agentv3..HEAD` PASS; `gitnexus detect-changes --scope all` reported no dirty changes; backend restore/build/test PASS with `C:\Program Files\dotnet\dotnet.exe`, build 0 warnings/errors, test 196/196; frontend `npm run typecheck` PASS and `npm run build` PASS; worktree clean, branch ahead 13.
+- BE-DOM-DNS-01 local 2026-05-19: GitNexus impact LOW for `TenantDomainOperationsHandler`, `ITenantDomainOperationsRepository`, `DapperTenantDomainOperationsRepository`; RED failed because `TenantDomainOperationsHandler` lacked a `TimeProvider` constructor; GREEN adds configurable clock for `RetryDnsAsync`; targeted TenantDomainOperationsHandler tests PASS 12/12, TenantService.Tests PASS 29/29, backend restore/build/test PASS 197/197; GitNexus detect risk HIGH due tenant domain operation flows.
 - Mongo direct runtime 2026-05-19: SSH PASS, `clinic-saas-mongodb` RUNNING trong `clinic-saas-network`, insert/read-back `clinic_saas_cms_dev.codex_smoke_checks` PASS.
 - Website CMS E2E runtime 2026-05-19: gateway health/system `200`, settings GET/PUT/read-back `200`, publish/history `200`, missing tenant `400`, tenant mismatch/wrong role `403`.
 - Website CMS write/guard re-smoke 2026-05-19: local gateway tunnel ready; settings PUT `200`, GET read-back `200`, publish `200`, publish-history `200`; missing tenant `400`, tenant mismatch `403`, wrong role `403`.

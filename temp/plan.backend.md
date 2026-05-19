@@ -6,9 +6,15 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-DOM-DNS-PLAN-01 DNS/SSL automation planning gate**: Plan-only/opened 2026-05-19. Chua implement.
+**BE-DOM-DNS-01 deterministic DNS retry clock**: Done/Verified local 2026-05-19.
 
-Goal:
+Done summary:
+- RED/GREEN added a configurable `TimeProvider` overload to `TenantDomainOperationsHandler`.
+- `RetryDnsAsync` now writes retry timestamps from the configured clock instead of direct `DateTimeOffset.UtcNow`, making audit/test behavior deterministic.
+- Targeted handler tests PASS 12/12, TenantService.Tests PASS 29/29, backend restore/build/test PASS 197/197.
+- No DNS provider lookup, ACME/SSL issuance, queue/background worker, or runtime smoke was added in this slice.
+
+Next active goal:
 - Define the next backend/DevOps slice for DNS verification retry and SSL automation on top of the persisted Tenant Service domain registry.
 - Keep Tenant Service as owner of `platform.tenant_domains`; Domain Service/API Gateway stay API-forwarding/contract boundaries, not direct DB readers.
 - Move from manual placeholder DNS/SSL state toward a safe automation design that can be implemented in small testable slices.
@@ -112,7 +118,7 @@ Local tool caveat:
 - On the latest Windows verify, `D:\tools\dotnet\dotnet.exe` was absent; use `C:\Program Files\dotnet\dotnet.exe` on this machine unless `D:\tools` is restored.
 
 Next decision:
-- Owner approves this plan to implement the first DNS/SSL automation slice, or adjusts scope/provider/retry policy first.
+- Choose next DNS/SSL slice: provider port + repository SQL-shape hardening, or server-test runtime smoke for the deterministic retry path.
 
 Latest completed slice:
 **BE-DOM-MGMT-PERSIST-01 Domain Service tenant management persistence bridge**: Done/Verified 2026-05-19.
