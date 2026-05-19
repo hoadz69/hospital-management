@@ -54,6 +54,51 @@ Acceptance criteria for first code slice:
 - Existing public resolver and domain management tests remain green.
 - Runtime smoke, when env is available, proves list/register/verify/status through API Gateway plus guard negatives without using real secrets.
 
+Implementation checklist after approval:
+1. Refresh GitNexus and run impact before each runtime edit:
+   - `gitnexus status`; if stale, run `npx gitnexus analyze`.
+   - `gitnexus impact TenantDomainOperationsHandler --direction upstream`.
+   - `gitnexus impact ITenantDomainOperationsRepository --direction upstream`.
+   - `gitnexus impact DapperTenantDomainOperationsRepository --direction upstream`.
+   - `gitnexus impact DomainContractStubHandler --direction upstream` if Domain Service behavior changes.
+2. TDD RED for Tenant Service application behavior:
+   - Modify `backend/services/tenant-service/tests/TenantService.Tests/TenantDomainOperationsHandlerTests.cs`.
+   - Add/adjust tests around `RetryDnsAsync_ExistingDomain_ReturnsUpdatedState` so fake repository proves `LastCheckedAt`, `NextRetryAt`, `RetryCount`, `DnsStatus`, and record message are deterministic.
+   - Add a negative test for empty `domainId` returning `domains.validation` and no repository update.
+   - Run: `dotnet test backend/services/tenant-service/tests/TenantService.Tests/TenantService.Tests.csproj --no-restore --filter TenantDomainOperationsHandlerTests`.
+   - Expected before code if current behavior is insufficient: FAIL on the new assertion/test.
+3. Minimal Tenant Service implementation:
+   - Modify `backend/services/tenant-service/src/TenantService.Application/Domains/TenantDomainOperationsHandler.cs`.
+   - Keep `RetryDelay = TimeSpan.FromMinutes(2)` unless owner changes retry tolerance.
+   - Do not add background worker or provider call in this slice.
+   - Preserve validation through `ValidateTenantAndDomainId`.
+4. Repository persistence test/shape check:
+   - Modify or add tests under `backend/services/tenant-service/tests/TenantService.Tests/`.
+   - Cover SQL shape for `DapperTenantDomainOperationsRepository.RetryDnsAsync`: updates `retry_count`, `last_checked_at_utc`, `next_retry_at_utc`, `dns_status`, `status_message`, and `dns_records` without exposing secrets.
+   - If a SQL-shape test is easier than DB integration in local Windows, keep it narrow and deterministic.
+5. Minimal repository implementation:
+   - Modify `backend/services/tenant-service/src/TenantService.Infrastructure/Persistence/DapperTenantDomainOperationsRepository.cs`.
+   - Keep SQL parameterized through Dapper `CommandDefinition`.
+   - Return `DomainDnsSslStateResponse` through existing `ToResponse`.
+   - Keep query tenant-scoped with `where d.tenant_id = @TenantId and d.id = @DomainId`.
+6. Domain Service contract pass-through check:
+   - Modify `backend/services/domain-service/tests/DomainService.Tests/DomainContractStubHandlerTests.cs` only if the response/status contract changes.
+   - Expected behavior: `DomainContractStubHandler.VerifyDomainAsync` continues to validate tenant scope and delegates to `ITenantDomainManagementClient.VerifyDomainAsync`.
+   - No API Gateway direct DB access.
+7. Targeted verification:
+   - `C:\Program Files\dotnet\dotnet.exe test backend/services/tenant-service/tests/TenantService.Tests/TenantService.Tests.csproj --no-restore`.
+   - `C:\Program Files\dotnet\dotnet.exe test backend/services/domain-service/tests/DomainService.Tests/DomainService.Tests.csproj --no-restore`.
+   - Add ApiGateway targeted test only if route/client contract changes.
+8. Full verification before commit:
+   - `git diff --check`.
+   - `C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln`.
+   - `C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore`.
+   - `C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build`.
+   - `gitnexus detect-changes --scope all`.
+9. Commit split after code:
+   - Commit 1 backend tests/application/repository only: `feat(backend): persist dns retry state`.
+   - Commit 2 docs handoff only if verification/runtime smoke updates current task files.
+
 Verify plan:
 ```txt
 git diff --check
