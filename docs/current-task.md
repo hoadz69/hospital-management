@@ -21,6 +21,7 @@ Full Team Loop note: FE-PUB-03 is Done/Verified locally and re-smoked through se
 
 ## Verify Gan Nhat
 
+- Branch verify 2026-05-19 after commit split: `git diff --check origin/agentv3..HEAD` PASS; `gitnexus detect-changes --scope all` reported no dirty changes; backend restore/build/test PASS with `C:\Program Files\dotnet\dotnet.exe`, build 0 warnings/errors, test 196/196; frontend `npm run typecheck` PASS and `npm run build` PASS; worktree clean, branch ahead 13.
 - Mongo direct runtime 2026-05-19: SSH PASS, `clinic-saas-mongodb` RUNNING trong `clinic-saas-network`, insert/read-back `clinic_saas_cms_dev.codex_smoke_checks` PASS.
 - Website CMS E2E runtime 2026-05-19: gateway health/system `200`, settings GET/PUT/read-back `200`, publish/history `200`, missing tenant `400`, tenant mismatch/wrong role `403`.
 - Website CMS write/guard re-smoke 2026-05-19: local gateway tunnel ready; settings PUT `200`, GET read-back `200`, publish `200`, publish-history `200`; missing tenant `400`, tenant mismatch `403`, wrong role `403`.

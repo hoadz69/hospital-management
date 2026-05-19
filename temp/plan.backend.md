@@ -63,6 +63,9 @@ D:\tools\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build
 gitnexus detect-changes --scope all
 ```
 
+Local tool caveat:
+- On the latest Windows verify, `D:\tools\dotnet\dotnet.exe` was absent; use `C:\Program Files\dotnet\dotnet.exe` on this machine unless `D:\tools` is restored.
+
 Next decision:
 - Owner approves this plan to implement the first DNS/SSL automation slice, or adjusts scope/provider/retry policy first.
 
