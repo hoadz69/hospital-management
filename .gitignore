@@ -17,6 +17,7 @@ obj/
 
 # Generated artifacts (dotnet publish output, smoke runtime)
 temp/publish/
+temp/codex-publish/
 
 # Smoke helper script (giữ ngoài source nếu chạy ad-hoc; nếu cần regression thì move sang scripts/smoke/ ở commit hygiene riêng)
 temp/smoke.sh
