@@ -1,0 +1,13 @@
+{
+  "name": "Frontend Typecheck on Save",
+  "version": "1.0.0",
+  "description": "Chạy typecheck khi save file TypeScript hoặc Vue để phát hiện lỗi type sớm.",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["frontend/**/*.ts", "frontend/**/*.vue", "frontend/**/*.tsx"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "File frontend vừa được sửa. Nếu đây là thay đổi có ý nghĩa (không phải chỉ comment hay whitespace), hãy nhắc user chạy lệnh sau để verify:\n```\ncd frontend && npm run typecheck\n```\nNếu có lỗi typecheck, report ngắn gọn lỗi liên quan. Không cần chạy full build cho mỗi lần save nhỏ."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Fast Report After Task Completion",
+  "version": "1.0.0",
+  "description": "Nhắc report theo format AGENTS.md sau khi hoàn thành task.",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Task vừa hoàn thành. Hãy report theo format AGENTS.md Fast Report:\n\n```\nLane: [frontend/backend/devops/cross-lane]\nAction: [implement/resume/verify/plan-only]\nFiles changed: [danh sách file đã sửa/tạo]\nVerify: [PASS/FAIL + lệnh đã chạy]\nSkipped/blocker: [nếu có]\nDirty: [untracked/modified files còn lại]\nNext: [bước tiếp theo]\n```\n\nNếu verify PASS, chỉ ghi PASS. Nếu FAIL, chỉ paste lỗi liên quan trực tiếp. Không paste full logs hay full diff."
+  }
+}

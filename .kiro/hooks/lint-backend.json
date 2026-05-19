@@ -1,0 +1,13 @@
+{
+  "name": "Backend Build Check on Save",
+  "version": "1.0.0",
+  "description": "Nhắc chạy dotnet build khi save file C# để phát hiện compile error sớm.",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["backend/**/*.cs"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "File backend C# vừa được sửa. Nếu đây là thay đổi có ý nghĩa, hãy nhắc user chạy lệnh sau để verify compile:\n```\ncd backend && dotnet build --no-restore -v q\n```\nNếu có lỗi build, report ngắn gọn lỗi liên quan. Không cần chạy full test suite cho mỗi lần save nhỏ."
+  }
+}
