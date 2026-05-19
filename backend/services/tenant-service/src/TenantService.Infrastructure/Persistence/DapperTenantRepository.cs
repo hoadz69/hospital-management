@@ -99,7 +99,16 @@ public sealed class DapperTenantRepository : ITenantRepository
                     status,
                     is_primary,
                     created_at_utc,
-                    verified_at_utc)
+                    verified_at_utc,
+                    dns_status,
+                    dns_records,
+                    last_checked_at_utc,
+                    retry_count,
+                    next_retry_at_utc,
+                    ssl_status,
+                    ssl_issuer,
+                    expires_at_utc,
+                    status_message)
                 values (
                     @Id,
                     @TenantId,
@@ -109,7 +118,34 @@ public sealed class DapperTenantRepository : ITenantRepository
                     @Status,
                     @IsPrimary,
                     @CreatedAtUtc,
-                    @VerifiedAtUtc);
+                    @VerifiedAtUtc,
+                    case
+                        when @Status = 'Active' then 'verified'
+                        when @Status = 'Suspended' then 'failed'
+                        else 'pending'
+                    end,
+                    jsonb_build_array(jsonb_build_object(
+                        'recordType', 'CNAME',
+                        'host', @DomainName,
+                        'expectedValue', 'cname.clinicos.local',
+                        'actualValue', null,
+                        'status', case when @Status = 'Active' then 'verified' else 'pending' end,
+                        'message', 'CNAME should point to the Clinic SaaS gateway.'
+                    )),
+                    @CreatedAtUtc,
+                    0,
+                    null,
+                    case
+                        when @Status = 'Active' then 'issued'
+                        when @Status = 'Suspended' then 'failed'
+                        else 'pending'
+                    end,
+                    null,
+                    null,
+                    case
+                        when @Status = 'Active' then 'Domain DNS verified and SSL state is available.'
+                        else 'Domain is waiting for DNS propagation and SSL provisioning.'
+                    end);
                 """,
                 tenant.Domains.Select(domain => new
                 {
