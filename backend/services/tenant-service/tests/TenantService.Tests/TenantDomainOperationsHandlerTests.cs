@@ -66,6 +66,26 @@ public sealed class TenantDomainOperationsHandlerTests
     }
 
     /// <summary>
+    /// Xac nhan DNS retry dung clock cau hinh duoc de test va audit khong phu thuoc thoi gian he thong.
+    /// </summary>
+    [Fact]
+    public async Task RetryDnsAsync_ExistingDomain_UsesConfiguredClock()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 19, 8, 30, 0, TimeSpan.Zero);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId);
+        var handler = new TenantDomainOperationsHandler(repository, new FixedTimeProvider(now));
+
+        var result = await handler.RetryDnsAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(now, result.Value!.LastCheckedAt);
+        Assert.Equal(now.AddMinutes(2), result.Value.NextRetryAt);
+        Assert.Equal(now, repository.LastRetryNow);
+        Assert.Equal(now.AddMinutes(2), repository.LastRetryNextRetryAt);
+    }
+
+    /// <summary>
     /// Xac nhan dang ky domain moi ghi vao registry persisted va tra response Domain Service can.
     /// </summary>
     [Fact]
@@ -243,6 +263,10 @@ public sealed class TenantDomainOperationsHandlerTests
 
         public string? LastRegisteredDomain { get; private set; }
 
+        public DateTimeOffset? LastRetryNow { get; private set; }
+
+        public DateTimeOffset? LastRetryNextRetryAt { get; private set; }
+
         public FakeResolveDomainResult ResolveResult { get; init; } = FakeResolveDomainResult.Active;
 
         public Task<bool> TenantExistsAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -267,10 +291,15 @@ public sealed class TenantDomainOperationsHandlerTests
             DateTimeOffset now,
             DateTimeOffset nextRetryAt,
             CancellationToken cancellationToken)
-            => Task.FromResult<DomainDnsSslStateResponse?>(
+        {
+            LastRetryNow = now;
+            LastRetryNextRetryAt = nextRetryAt;
+
+            return Task.FromResult<DomainDnsSslStateResponse?>(
                 tenantId == _tenantId && domainId == DomainId
                     ? BuildResponse(1, "propagating", now, nextRetryAt)
                     : null);
+        }
 
         public Task<Result<DomainResponse>> RegisterDomainAsync(
             Guid tenantId,
@@ -367,5 +396,17 @@ public sealed class TenantDomainOperationsHandlerTests
                 null,
                 null,
                 "Domain is waiting for DNS propagation and SSL provisioning.");
+    }
+
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        private readonly DateTimeOffset _utcNow;
+
+        public FixedTimeProvider(DateTimeOffset utcNow)
+        {
+            _utcNow = utcNow;
+        }
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
     }
 }

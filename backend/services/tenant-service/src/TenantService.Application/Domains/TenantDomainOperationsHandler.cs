@@ -11,14 +11,28 @@ public sealed class TenantDomainOperationsHandler
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(2);
 
     private readonly ITenantDomainOperationsRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Khoi tao handler voi repository domain operations.
     /// </summary>
     /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
     public TenantDomainOperationsHandler(ITenantDomainOperationsRepository repository)
+        : this(repository, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Khoi tao handler voi clock cau hinh duoc de DNS retry co timestamp kiem thu duoc.
+    /// </summary>
+    /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
+    /// <param name="timeProvider">Clock UTC dung de ghi moc retry/next retry.</param>
+    public TenantDomainOperationsHandler(
+        ITenantDomainOperationsRepository repository,
+        TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     /// <summary>
@@ -65,7 +79,7 @@ public sealed class TenantDomainOperationsHandler
             return Result<DomainDnsSslStateResponse>.Failure(validation);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _timeProvider.GetUtcNow();
         var response = await _repository.RetryDnsAsync(
             tenantId,
             domainId,
