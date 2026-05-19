@@ -1,0 +1,89 @@
+using ApiGateway.Application.Customer;
+using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Observability.Correlation;
+using HttpResults = Microsoft.AspNetCore.Http.Results;
+
+namespace ApiGateway.Api.Endpoints;
+
+/// <summary>
+/// API Gateway forward-only routes cho Customer Service (ho so benh nhan).
+/// Gateway khong truy DB, chi relay request/response sang CustomerService.
+/// </summary>
+public static class CustomerGatewayEndpoints
+{
+    /// <summary>
+    /// Map customer forward-only routes tai gateway.
+    /// </summary>
+    /// <param name="endpoints">Endpoint route builder cua API Gateway.</param>
+    /// <returns>Endpoint route builder sau khi map customer routes.</returns>
+    public static IEndpointRouteBuilder MapCustomerGatewayEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}/patients")
+            .WithTags("Customer")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
+
+        group.MapGet("/", async (
+            Guid tenantId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientsAsync(tenantId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatients");
+
+        group.MapGet("/{patientId:guid}", async (
+            Guid tenantId,
+            Guid patientId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetPatientAsync(tenantId, patientId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetPatient");
+
+        group.MapPost("/", async (
+            Guid tenantId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.CreatePatientAsync(tenantId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayCreatePatient");
+
+        return endpoints;
+    }
+
+    private static string? GetCorrelationId(HttpContext httpContext)
+    {
+        return httpContext.Items.TryGetValue(CorrelationIdMiddleware.HeaderName, out var value)
+            ? value as string
+            : httpContext.Request.Headers[CorrelationIdMiddleware.HeaderName].FirstOrDefault();
+    }
+
+    private static async Task<IResult> ToGatewayResultAsync(
+        HttpResponseMessage response,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (response.Headers.Location is not null)
+        {
+            httpContext.Response.Headers.Location = response.Headers.Location.ToString();
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrEmpty(body))
+        {
+            return HttpResults.StatusCode((int)response.StatusCode);
+        }
+
+        return HttpResults.Text(body, "application/json", statusCode: (int)response.StatusCode);
+    }
+}

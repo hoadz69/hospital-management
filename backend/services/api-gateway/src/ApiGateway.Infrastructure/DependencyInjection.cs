@@ -5,6 +5,8 @@ using ApiGateway.Application.Catalog;
 using ApiGateway.Application.Booking;
 using ApiGateway.Infrastructure.Booking;
 using ApiGateway.Infrastructure.Catalog;
+using ApiGateway.Application.Customer;
+using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
 using Microsoft.Extensions.Configuration;
@@ -73,6 +75,18 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Catalog Service",
                 "Services:CatalogService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<CustomerServiceClientOptions>(configuration.GetSection(CustomerServiceClientOptions.SectionName));
+        services.AddHttpClient<ICustomerServiceClient, CustomerServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<CustomerServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Customer Service",
+                "Services:CustomerService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 

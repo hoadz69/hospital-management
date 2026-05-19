@@ -1,4 +1,9 @@
-﻿using CustomerService.Application;
+using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
+using CustomerService.Application;
+using HttpResults = Microsoft.AspNetCore.Http.Results;
 
 namespace CustomerService.Api.Endpoints;
 
@@ -6,7 +11,11 @@ public static class CustomerEndpoints
 {
     public static void MapCustomerEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/tenants/{tenantId:guid}/patients");
+        var group = app.MapGroup("/api/tenants/{tenantId:guid}/patients")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
         group.MapGet("/", async (Guid tenantId, CustomerHandler handler) =>
         {
@@ -27,6 +36,51 @@ public static class CustomerEndpoints
                 request.Phone, request.Email, request.Address);
             return Results.Created($"/api/tenants/{tenantId}/patients/{entity.Id}", entity);
         });
+    }
+
+    private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var routeTenantId = context.HttpContext.Request.RouteValues["tenantId"]?.ToString();
+        var tenantContextAccessor = context.HttpContext.RequestServices.GetRequiredService<ITenantContextAccessor>();
+
+        if (!string.Equals(routeTenantId, tenantContextAccessor.Current.TenantId, StringComparison.OrdinalIgnoreCase))
+        {
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Tenant context does not match the tenant route parameter.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Tenant scope mismatch"));
+        }
+
+        return next(context);
+    }
+
+    private static ValueTask<object?> RequireClinicAdminWhenRoleIsPresentAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
+        var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
+
+        if ((headerHasRole && !headerIsClinicAdmin)
+            || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.ClinicAdmin)))
+        {
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Clinic Admin role is required for tenant Customer endpoints.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Clinic role required"));
+        }
+
+        return next(context);
+    }
+
+    private static bool IsClinicAdminRole(string? role)
+    {
+        return string.Equals(role, RoleNames.ClinicAdmin, StringComparison.Ordinal)
+            || string.Equals(role, "ClinicAdmin", StringComparison.Ordinal);
     }
 }
 

@@ -63,6 +63,74 @@ public class CatalogHandlerTests
     }
 
     [Fact]
+    public async Task UpdateService_ExistingService_UpdatesAllowedFields()
+    {
+        var tenantId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow.AddDays(-7);
+        _serviceRepo.GetByIdAsync(tenantId, serviceId).Returns(new ClinicServiceEntity
+        {
+            Id = serviceId,
+            TenantId = tenantId,
+            Name = "Kham cu",
+            Category = "general",
+            Description = "Mo ta cu",
+            DurationMinutes = 30,
+            Price = 100000,
+            Currency = "VND",
+            Status = "active",
+            CreatedAt = createdAt,
+            UpdatedAt = createdAt
+        });
+
+        var result = await _handler.UpdateServiceAsync(
+            tenantId,
+            serviceId,
+            " Kham moi ",
+            "specialist",
+            "Mo ta moi",
+            45,
+            250000,
+            "USD",
+            "inactive");
+
+        Assert.NotNull(result);
+        Assert.Equal(serviceId, result.Id);
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal("Kham moi", result.Name);
+        Assert.Equal("specialist", result.Category);
+        Assert.Equal("Mo ta moi", result.Description);
+        Assert.Equal(45, result.DurationMinutes);
+        Assert.Equal(250000, result.Price);
+        Assert.Equal("USD", result.Currency);
+        Assert.Equal("inactive", result.Status);
+        Assert.Equal(createdAt, result.CreatedAt);
+        await _serviceRepo.Received(1).UpdateAsync(Arg.Is<ClinicServiceEntity>(entity => entity.Id == serviceId));
+    }
+
+    [Fact]
+    public async Task UpdateService_MissingService_ReturnsNullWithoutUpdating()
+    {
+        var tenantId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        _serviceRepo.GetByIdAsync(tenantId, serviceId).Returns((ClinicServiceEntity?)null);
+
+        var result = await _handler.UpdateServiceAsync(
+            tenantId,
+            serviceId,
+            "Kham moi",
+            "general",
+            "Mo ta",
+            30,
+            100000,
+            "VND",
+            "active");
+
+        Assert.Null(result);
+        await _serviceRepo.DidNotReceive().UpdateAsync(Arg.Any<ClinicServiceEntity>());
+    }
+
+    [Fact]
     public async Task ListStaff_ValidTenant_ReturnsItems()
     {
         var tenantId = Guid.NewGuid();

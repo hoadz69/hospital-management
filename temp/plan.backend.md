@@ -1,6 +1,6 @@
 # Ke Hoach Backend/DevOps - Living Active Plan
 
-Ngay cap nhat: 2026-05-18
+Ngay cap nhat: 2026-05-19
 
 ## Vai Tro File
 
@@ -9,6 +9,470 @@ File nay la active plan de agent moi resume Backend/DevOps ma khong phai doc arc
 Archive chi tiet: `temp/archive/plan.backend.history.md`. Chi doc archive khi owner yeu cau ro, active plan tro toi section cu the, hoac can bang chung debug cu.
 
 ## Current Active Slice
+
+**BE-BOOK-DIRECT-01 - Booking Service direct route guard parity (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden Booking Service direct HTTP boundary cho appointment routes vi booking data tenant-owned va gateway chi la mot boundary.
+- Giu forward-only gateway hien tai khong bi pha: direct service chap nhan request noi bo co `X-Tenant-Id` hop le, role header co the thieu trong placeholder phase, nhung role header sai/user role sai phai fail `403`.
+- Khong sua Booking persistence/schema.
+
+Scope:
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/src/BookingService.Api/Program.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingService.Tests.csproj`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+- `docs/current-task.md`
+
+TDD:
+- RED: them `BookingEndpointTests`; target FAIL 4/5 vi missing tenant metadata/guard, missing tenant header/mismatch/wrong role van tra `200`.
+- GREEN: them tenant/role metadata, tenant context middleware pipeline va endpoint filters cho route/header tenant mismatch + role header sai.
+
+Verify snapshot 2026-05-19:
+```txt
+npx gitnexus analyze: PASS, index refreshed.
+GitNexus impact MapBookingEndpoints: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\booking-service\tests\BookingService.Tests\BookingService.Tests.csproj --filter BookingEndpointTests: RED FAIL 4/5 before guard, GREEN PASS 5/5 after.
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error after separate rerun.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 180/180 tests.
+Re-verify sau lock cleanup: dotnet build-server shutdown cleared stale MSBuild/Roslyn servers; git diff --check PASS; restore PASS; build PASS 0 warning/error; test PASS 180/180.
+gitnexus detect-changes --scope all: PASS, risk HIGH do MapBookingEndpoints affects 8 Booking direct persistence/list/get/create/update/date-time conversion flows.
+```
+
+Blockers/caveats:
+- Runtime Booking Gateway real smoke van blocked do thieu env URL an toan.
+
+Next step:
+1. Commit slice backend/docs bang pathspec ro.
+2. Sau Booking direct guard, direct guard hardening cho Customer/Catalog/Booking da het actionable local scope tu plan; runtime smoke tiep tuc blocked neu env URL van thieu.
+
+## Previous Active Slice
+
+**BE-CAT-DIRECT-01 - Catalog Service direct route guard parity (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden Catalog Service direct HTTP boundary cho service/staff routes vi catalog data tenant-owned va gateway chi la mot boundary.
+- Giu forward-only gateway hien tai khong bi pha: direct service chap nhan request noi bo co `X-Tenant-Id` hop le, role header co the thieu trong placeholder phase, nhung role header sai/user role sai phai fail `403`.
+- Khong sua Catalog persistence/schema.
+
+Scope:
+- `backend/services/catalog-service/src/CatalogService.Api/Endpoints/CatalogEndpoints.cs`
+- `backend/services/catalog-service/src/CatalogService.Api/Program.cs`
+- `backend/services/catalog-service/tests/CatalogService.Tests/CatalogEndpointTests.cs`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+- `docs/current-task.md`
+
+TDD:
+- RED: mo rong `CatalogEndpointTests`; target FAIL 4/6 vi missing tenant metadata/guard, missing tenant header/mismatch/wrong role van tra `200`.
+- GREEN: them tenant/role metadata, tenant context middleware pipeline va endpoint filters cho route/header tenant mismatch + role header sai.
+
+Verify snapshot 2026-05-19:
+```txt
+npx gitnexus analyze: PASS, index refreshed.
+GitNexus impact MapCatalogEndpoints: LOW, 0 upstream/process affected.
+GitNexus impact CatalogEndpointTests: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\catalog-service\tests\CatalogService.Tests\CatalogService.Tests.csproj --filter CatalogEndpointTests: RED FAIL 4/6 before guard, GREEN PASS 6/6 after.
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error after separate rerun.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 175/175 tests.
+gitnexus detect-changes --scope all: PASS, risk HIGH do MapCatalogEndpoints affects 6 Catalog direct persistence/list/get/create/update flows.
+```
+
+Blockers/caveats:
+- Runtime Catalog Gateway real create/update smoke van blocked do thieu env URL/tenant GUID an toan.
+- Direct Booking route guard parity chua lam trong slice nay.
+
+Next step:
+1. Commit slice backend/docs bang pathspec ro.
+2. Khi env du: runtime smoke Catalog Gateway create/update.
+3. Neu env van thieu va tiep tuc hardening: Booking Service direct route guard parity theo TDD.
+
+## Previous Active Slice
+
+**BE-CUST-DIRECT-01 - Customer Service direct route guard parity (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden Customer Service direct HTTP boundary cho patient routes vi patients la tenant-owned/PII data.
+- Giu forward-only gateway hien tai khong bi pha: direct service chap nhan request noi bo co `X-Tenant-Id` hop le, role header co the thieu trong placeholder phase, nhung role header sai/user role sai phai fail `403`.
+- Khong sua Customer persistence/schema.
+
+Scope:
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/customer-service/src/CustomerService.Api/Program.cs`
+- `backend/services/customer-service/tests/CustomerService.Tests/CustomerEndpointTests.cs`
+- `backend/services/customer-service/tests/CustomerService.Tests/CustomerService.Tests.csproj`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+- `docs/current-task.md`
+
+TDD:
+- RED: them `CustomerEndpointTests`; target FAIL 4/5 vi missing tenant metadata/guard, missing tenant header/mismatch/wrong role van tra `200`.
+- GREEN: them tenant/role metadata, tenant context middleware pipeline va endpoint filters cho route/header tenant mismatch + role header sai.
+
+Verify snapshot 2026-05-19:
+```txt
+npx gitnexus analyze: PASS, index refreshed.
+GitNexus impact MapCustomerEndpoints: LOW, 0 upstream/process affected.
+GitNexus impact CustomerEndpoints: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\customer-service\tests\CustomerService.Tests\CustomerService.Tests.csproj --filter CustomerEndpointTests: RED FAIL 4/5 before guard, GREEN PASS 5/5 after.
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 170/170 tests.
+gitnexus detect-changes --scope all: PASS, risk HIGH do MapCustomerEndpoints affects 6 Customer direct persistence/list/get/create flows.
+```
+
+Blockers/caveats:
+- Runtime Customer Gateway `/patients` smoke van blocked do thieu `API_GATEWAY_URL`/`CUSTOMER_SERVICE_URL`.
+- `deploy.local.ps1` hien chi co `DEPLOY_HOST`/`DEPLOY_USER`/`SSH_KEY_PATH`; khong ghi/suy luan secret hoac runtime URL.
+- Direct Catalog/Booking route guard parity chua lam trong slice nay.
+
+Next step:
+1. Commit slice backend/docs bang pathspec ro.
+2. Khi env du: runtime smoke Customer Gateway `/patients`.
+3. Neu env van thieu va tiep tuc hardening: Catalog Service hoac Booking Service direct route guard parity theo TDD.
+
+## Previous Active Slice
+
+**BE-WCMS-15 - WebsiteCmsService direct route role guard parity (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden WebsiteCmsService direct HTTP boundary cho cac route ngoai settings.
+- Chung minh thieu tenant header, tenant mismatch va sai `X-Clinic-Role` khong vao handler/repository.
+- Giu placeholder behavior hien tai: khong bat buoc role header neu user context chua co role, nhung header/user role sai thi fail `403`.
+
+Scope:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Api/Endpoints/WebsiteCmsEndpoints.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+TDD:
+- RED: them `WebsiteCmsNonSettingsRoute_WrongClinicRoleHeader_ReturnsForbidden`; target FAIL 9/27 vi request wrong role van forward vao handler/repository.
+- GREEN: them `RequireClinicAdminWhenRoleIsPresentAsync` endpoint filter vao WebsiteCmsService route group, tuong thich behavior Phase4 gateway.
+
+Verify snapshot 2026-05-19:
+```txt
+GitNexus impact WebsiteCmsEndpointMetadataTests: LOW, 0 upstream/process affected.
+GitNexus impact MapWebsiteCmsEndpoints: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\website-cms-service\tests\WebsiteCmsService.Tests\WebsiteCmsService.Tests.csproj --filter WebsiteCmsNonSettingsRoute: RED FAIL 9/27 before filter, GREEN PASS 27/27 after.
+C:\Program Files\dotnet\dotnet.exe test backend\services\website-cms-service\tests\WebsiteCmsService.Tests\WebsiteCmsService.Tests.csproj --filter WebsiteCmsEndpointMetadataTests: PASS 31/31.
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 165/165 tests.
+gitnexus detect-changes --scope all: PASS, risk HIGH do MapWebsiteCmsEndpoints route group affects 13 Website CMS direct flows.
+```
+
+Blockers/caveats:
+- Runtime Website CMS re-smoke van blocked do thieu `API_GATEWAY_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB` sau khi nap `deploy.local.ps1`.
+- `D:\tools\dotnet\dotnet.exe` khong ton tai trong shell nay; verify dung `C:\Program Files\dotnet\dotnet.exe`.
+
+Next step:
+1. Khi env du: runtime smoke Website CMS/gateway.
+2. Neu env van thieu: tiep tuc hardening chi khi co slice ro, uu tien Mongo repository integration khi Docker kha dung hoac route/security gap co RED ro.
+
+## Previous Active Slice
+
+**BE-WCMS-14 - Website CMS gateway non-settings guard parity (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden API Gateway Website CMS HTTP-layer guard parity cho cac route ngoai settings khi runtime env chua du.
+- Chung minh non-settings routes deu khong forward khi thieu tenant header, tenant route/header mismatch, hoac sai `X-Clinic-Role`.
+- Khong sua production route/source trong slice nay.
+
+Scope:
+- `backend/services/api-gateway/tests/ApiGateway.Tests/WebsiteCmsGatewayEndpointMetadataTests.cs`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance/verify:
+- Tat ca cases trong `WebsiteCmsNonSettingsForwardingCases` co guard coverage:
+  - missing `X-Tenant-Id` => `400 BadRequest`, `InvocationCount == 0`
+  - tenant mismatch => `403 Forbidden`, `InvocationCount == 0`
+  - wrong clinic role => `403 Forbidden`, `InvocationCount == 0`
+- Valid forwarding coverage tu BE-WCMS-13 van pass.
+- Full backend build/test PASS.
+
+Verify snapshot 2026-05-19:
+```txt
+npx gitnexus analyze: PASS, index refreshed.
+GitNexus impact WebsiteCmsGatewayEndpointMetadataTests: LOW, 0 upstream/process affected.
+GitNexus impact RecordingWebsiteCmsServiceClient: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter WebsiteCmsNonSettingsRoute: PASS 36/36.
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 138/138 tests.
+gitnexus detect-changes --scope all: PASS, risk LOW, 0 affected processes.
+```
+
+Blockers/caveats:
+- `D:\tools\dotnet\dotnet.exe` khong ton tai trong shell nay; verify dung `C:\Program Files\dotnet\dotnet.exe` co san.
+- Runtime Website CMS re-smoke van blocked do thieu `API_GATEWAY_URL`, `WEBSITE_CMS_URL`, `CLINICSAAS_WEBSITE_CMS_MONGODB` sau khi nap `deploy.local.ps1`.
+- `npx gitnexus analyze` cap nhat GitNexus counts trong `AGENTS.md`/`CLAUDE.md`; khong stage vao slice test-hardening.
+
+Next step:
+1. Khi env du: runtime smoke Website CMS/gateway hoac Customer Gateway `/patients`.
+2. Neu env van thieu va tiep tuc hardening: WebsiteCmsService route parity theo tung route hoac Mongo repository integration khi Docker kha dung.
+
+## Previous Active Slice
+
+**BE-CAT-UPD-01 - Catalog service update route (Local verified / runtime smoke pending env 2026-05-19).**
+
+Goal:
+- Hoan thien Catalog service update path de Clinic Admin co the update service qua gateway.
+- Giu boundary: Catalog Service so huu persistence; API Gateway chi forward-only, khong truy DB.
+- Reuse repository `UpdateAsync` san co; khong sua schema/migration.
+
+Scope:
+- `backend/services/catalog-service/src/CatalogService.Application/CatalogHandler.cs`
+- `backend/services/catalog-service/src/CatalogService.Api/Endpoints/CatalogEndpoints.cs`
+- `backend/services/catalog-service/tests/CatalogService.Tests/CatalogHandlerTests.cs`
+- `backend/services/catalog-service/tests/CatalogService.Tests/CatalogEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Catalog/ICatalogServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Catalog/CatalogServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CatalogGatewayEndpoints.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+- Docs checkpoint backend/dashboard/plan.
+
+Acceptance/verify:
+- Catalog Service direct route `PUT /api/tenants/{tenantId}/catalog/services/{serviceId}` returns updated entity, returns `404` when service is missing.
+- Catalog Service direct route maps application validation for blank `name` to `400 ValidationProblem` and does not call repository update.
+- Gateway route `PUT /api/tenants/{tenantId}/catalog/services/{serviceId}` is registered with Clinic Admin + tenant metadata and forwards JSON body to Catalog Service.
+- Tenant guard stays on gateway group; gateway propagates `X-Tenant-Id` and correlation id.
+- Full backend build/test PASS.
+
+Verify snapshot 2026-05-19:
+```txt
+GitNexus impact CatalogHandler/MapCatalogEndpoints/ICatalogServiceClient/CatalogServiceClient/MapCatalogGatewayEndpoints: LOW.
+C:\Program Files\dotnet\dotnet.exe test backend\services\catalog-service\tests\CatalogService.Tests\CatalogService.Tests.csproj --filter "UpdateService": RED FAIL before code, GREEN PASS 2/2 after.
+C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter "CatalogUpdateServiceRoute_ValidTenantHeader_ForwardsToCatalogService|MapClinicOperationRoutes_RegistersClinicAdminTenantMetadata": RED FAIL before route/client, GREEN PASS 2/2 after.
+C:\Program Files\dotnet\dotnet.exe test backend\services\catalog-service\tests\CatalogService.Tests\CatalogService.Tests.csproj --filter UpdateService_BlankName_ReturnsBadRequest: RED FAIL before HTTP boundary mapping, GREEN PASS 1/1 after.
+Catalog Service tests: PASS 10/10.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 111/111 tests.
+git diff --check: PASS, LF/CRLF warnings only.
+gitnexus detect-changes --scope all: ran, risk CRITICAL because current dirty worktree includes existing frontend/docs changes outside this slice; Catalog affected flows are MapCatalogEndpoints/MapCatalogGatewayEndpoints.
+Commit: d978522 feat: add catalog service update route.
+```
+
+Blockers/caveats:
+- Runtime smoke qua gateway chua chay vi thieu `API_GATEWAY_URL`/`CATALOG_SERVICE_URL` an toan trong shell/session.
+- Worktree sau commit code chi con docs/tooling checkpoint; khong push.
+
+Next step:
+1. Khi env runtime du, smoke `PUT /api/tenants/{tenantId}/catalog/services/{serviceId}` qua gateway: happy path `200`, missing service `404`, tenant mismatch `403`, wrong clinic role `403`.
+2. Neu owner yeu cau commit, split backend Catalog/Gateway/test/docs hop ly, khong stage generated artifacts.
+
+## Previous Active Slice
+
+**BE-WCMS-13 - Website CMS gateway non-settings HTTP coverage (Done/Verified 2026-05-19).**
+
+Goal:
+- Harden API Gateway Website CMS HTTP-layer tests cho cac route ngoai settings khi runtime env khong can dung cho slice test-only.
+- Chung minh tenant header hop le forward qua Website CMS client va propagate correlation id cho sliders/pages/publish/publish-history.
+- Khong sua production route/source trong slice nay.
+
+Scope:
+- `backend/services/api-gateway/tests/ApiGateway.Tests/WebsiteCmsGatewayEndpointMetadataTests.cs`
+- Docs checkpoint backend/dashboard/plan.
+
+TDD:
+- RED: them `WebsiteCmsNonSettingsRoute_ValidTenantHeader_ForwardsToWebsiteCmsService` voi 9 cases. Target test FAIL 9/9 dung ly do `RecordingWebsiteCmsServiceClient` throw `NotSupportedException` cho non-settings routes.
+- GREEN: mo rong `RecordingWebsiteCmsServiceClient` test-only de return contract response toi thieu cho sliders/pages/publish va ghi nhan tenant/correlation.
+
+Verify snapshot 2026-05-19:
+```txt
+GitNexus impact MapWebsiteCmsContract: LOW, 1 direct caller/process MapPhase4ContractEndpoints.
+GitNexus impact WebsiteCmsGatewayEndpointMetadataTests: LOW, 0 upstream/process affected.
+C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter WebsiteCmsNonSettingsRoute_ValidTenantHeader_ForwardsToWebsiteCmsService: RED FAIL 9/9 before fake-client update, GREEN PASS 9/9 after.
+C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter WebsiteCmsGatewayEndpointMetadataTests: PASS 14/14.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-restore: PASS 106/106 tests.
+git diff --check: PASS, LF/CRLF warnings only.
+gitnexus detect-changes --scope all: ran, risk medium do current dirty worktree includes existing frontend/docs changes; BE-WCMS change is test-only.
+Commit: 13ae841 test: cover website cms non-settings gateway routes.
+```
+
+Blockers/caveats:
+- Runtime Website CMS re-smoke khong chay trong slice nay; neu can E2E moi van can env an toan `API_GATEWAY_URL`/`WEBSITE_CMS_URL`/Mongo runtime nhu blocker cu.
+- Worktree co san diff frontend/docs khong thuoc slice nay va duoc giu nguyen.
+
+Next step:
+1. Neu tiep tuc hardening khi env runtime van thieu: them HTTP-layer forbidden-path parity cho non-settings routes hoac WebsiteCmsService route parity theo tung route.
+2. Neu env du: uu tien runtime smoke Website CMS/gateway hoac Customer Gateway `/patients` theo blocker hien tai.
+
+## Previous Active Slice
+
+**BE-CUST-GW-01 - Customer Gateway route (Local verified / runtime smoke pending env 2026-05-19).**
+
+Goal:
+- Them API Gateway forward-only cho Customer Service de Clinic Admin `/patients` co the goi qua gateway tenant-scoped.
+- Giu boundary: API Gateway khong truy DB, Customer Service tiep tuc so huu PostgreSQL `customer.patients`.
+- Enforce tenant route/header match va Clinic Admin role guard giong Catalog/Booking.
+- Thieu Clinic Admin role header/claims phai fail `403`; khong forward ngam request tenant-owned.
+
+Scope:
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/*`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Program.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/appsettings*.json`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/DependencyInjection.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/*Customer*`
+- Docs checkpoint backend/dashboard/plan.
+
+Acceptance/verify:
+- Gateway routes:
+  - `GET /api/tenants/{tenantId}/patients/`
+  - `GET /api/tenants/{tenantId}/patients/{patientId}`
+  - `POST /api/tenants/{tenantId}/patients/`
+- Route metadata co `ClinicAdmin` + tenant scope.
+- Tenant mismatch, thieu role va wrong `X-Clinic-Role` tra `403`, khong forward.
+- Valid request forward sang `ICustomerServiceClient`, propagate `X-Tenant-Id` va correlation id.
+- Full backend restore/build/test PASS.
+
+Verify snapshot 2026-05-19:
+```txt
+GitNexus status: up-to-date.
+GitNexus impact MapCustomerEndpoints: LOW, 0 direct/process affected.
+GitNexus impact MapCatalogGatewayEndpoints/MapBookingGatewayEndpoints/createClinicOperationsApiClient: LOW.
+TDD RED: ApiGateway tests FAIL vi thieu ApiGateway.Application.Customer/CustomerServiceClient.
+Target ApiGateway tests: PASS 11/11.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln: PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS, 97/97 tests.
+git diff --check: PASS, LF/CRLF warnings only.
+gitnexus detect-changes --scope all: ran, risk HIGH do full-stack + docs prompt diff; affected flows chinh quanh gateway/clinic operations.
+Re-verify 2026-05-19: npx gitnexus analyze PASS/up-to-date; git diff --check PASS; backend restore/build/test PASS 97/97; gitnexus detect-changes --scope all PASS risk LOW cho diff docs/prompt hien tai.
+```
+
+Blockers/caveats:
+- Runtime gateway smoke cho Customer chua chay vi session hien chua co `API_GATEWAY_URL`/`CUSTOMER_SERVICE_URL` an toan.
+- Re-check env 2026-05-19 sau khi nap `deploy.local.ps1`: `DEPLOY_HOST`/`DEPLOY_USER`/`SSH_KEY_PATH` present va key file ton tai; `API_GATEWAY_URL`/`CUSTOMER_SERVICE_URL` missing. Khong redeploy/smoke khi thieu runtime URL/service URL an toan.
+- Customer Service direct smoke da PASS trong BE-CBC-RUNTIME-01, nhung gateway runtime can re-smoke sau khi gateway co env moi.
+- Base appsettings khong dat localhost default cho Customer Service; runtime phai set `CUSTOMER_SERVICE_URL` hoac config service URL ro rang. Development appsettings van giu localhost default cho local dev.
+
+Next step:
+1. Khi env du, redeploy/restart API Gateway voi `CUSTOMER_SERVICE_URL` va smoke `/api/tenants/{tenantId}/patients/` qua gateway/server test: happy `200`, tenant mismatch `403`, wrong clinic role `403`.
+2. Sau runtime PASS, FE `/patients` real-mode smoke voi `VITE_CLINIC_OPERATIONS_API_FALLBACK=false`.
+3. Direct Customer Service auth/tenant guard la slice rieng neu service expose ngoai gateway.
+
+## Previous Active Slice
+
+**BE-CBC-RUNTIME-01 - Catalog/Booking/Customer runtime smoke (Done/Verified 2026-05-18).**
+
+Goal:
+- Dung server test da SSH duoc de runtime smoke Catalog/Booking/Customer PostgreSQL persistence va gateway forwarding lien quan.
+- Sua runtime compatibility neu Dapper/Npgsql khong nhan `DateOnly`/`TimeOnly` parameter.
+- Khong ghi host/key/token/connection string that vao repo/docs/log.
+
+Scope:
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- Repository tests cho Booking/Customer Dapper parameter conversion.
+- Docs checkpoint backend/dashboard/plan.
+
+Acceptance/verify:
+- Catalog qua API Gateway: create service `201`, list services `200`, create staff `201`.
+- Booking qua API Gateway: create appointment `201`, list appointments by date `200`.
+- Gateway negative: route/header tenant mismatch `403`, wrong clinic role `403`.
+- Customer Service direct smoke: create patient `201`, list patients `200`.
+- Local backend restore/build/test PASS.
+- GitNexus impact truoc code va detect-changes truoc commit/review.
+
+Verify snapshot 2026-05-18:
+```txt
+GitNexus impact DapperAppointmentRepository: LOW, 0 direct upstream/process affected.
+GitNexus impact DapperPatientRepository: LOW, 0 direct upstream/process affected.
+TDD RED Customer ban dau ToDbWriteParameters_DateOfBirth_ReturnsDateTimeAtMidnight: FAIL vi helper chua ton tai.
+Code review hardening: repository tests da doi sang public-path, goi InsertAsync/ListByDateAsync/UpdateAsync bang fake DbConnection va assert tham so Dapper nhan la DateTime/TimeSpan.
+Target Booking repository tests: PASS 2/2.
+Target Customer repository tests: PASS 2/2.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln: PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS, 0 warning/error.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS, 91/91 tests.
+git diff --check: PASS, LF/CRLF warnings only.
+gitnexus detect-changes --scope all: PASS tool run, risk medium; affected flows MapBookingEndpoints/MapCustomerEndpoints.
+Runtime smoke server test:
+  Catalog create service 201, list services 200, create staff 201.
+  Booking create appointment 201, list by date 200.
+  Gateway tenant mismatch 403, wrong clinic role 403.
+  Customer create patient 201, list patients 200 after CustomerService redeploy.
+```
+
+Blockers/caveats:
+- Customer Service direct smoke trong slice nay chay truc tiep qua service container; gateway route moi local verified trong BE-CUST-GW-01, runtime gateway smoke pending env.
+- Direct service auth/tenant guard cho Catalog/Booking/Customer la slice rieng neu service expose ngoai gateway.
+- Server runtime backup da tao truoc CustomerService redeploy; local publish artifact da cleanup.
+
+Next step:
+1. Commit rieng backend runtime fix neu owner/prompt yeu cau commit.
+2. Sau commit, FE co the wire real API Catalog/Booking theo gateway contract da PASS runtime; Customer patients API can gateway route rieng neu FE can goi qua gateway.
+
+## Previous Active Slice
+
+**BE-WCMS-RUNTIME-01 - Website CMS runtime smoke (Done/Verified 2026-05-18).**
+
+Goal:
+- Dung server test da SSH duoc de chay runtime smoke that cho Website CMS persistence + API Gateway forward-only.
+- Khong ghi host/key/token/connection string that vao repo/docs/log.
+
+Actions:
+- Publish local `WebsiteCmsService.Api` va `ApiGateway.Api` bang `C:\Program Files\dotnet\dotnet.exe`.
+- Upload publish artifact len server test, backup runtime smoke cu, chay MongoDB + WebsiteCmsService smoke container trong `clinic-saas-network`.
+- Restart API Gateway smoke container voi Website CMS service URL noi bo.
+
+Acceptance/verify:
+- WebsiteCmsService health `200`, API Gateway health `200`.
+- Gateway `GET /website/settings` `200`.
+- Gateway `PUT /website/settings` `200`, GET sau PUT tra data persisted.
+- Gateway `POST /website/publish` `200`, `GET /website/publish-history` `200` co item `published`.
+- Tenant mismatch `403`, wrong clinic role `403`.
+- Domain DNS/SSL re-smoke qua gateway: list/retry/ssl `200`, tenant mismatch/wrong role `403`, missing domain `404`.
+- FE Clinic Admin `/website` real-mode smoke qua SSH tunnel + local CORS proxy: route `200`, render `API-backed`, khong render `Mock fallback`.
+
+Blockers/caveats:
+- Catalog/Booking/Customer runtime containers chua chay, nen gateway smoke cho cac service nay van pending.
+- CORS proxy la smoke-only local artifact da cleanup; khong stage/commit.
+
+**BE-REVIEW-01 - Commit range audit fixes (Local verified / commit pending 2026-05-18).**
+
+Goal:
+- Sua cac loi review tu range `9406cc25002987a54ac5fba8b7ec7572d110835b..HEAD` truoc khi tiep tuc feature moi.
+- Uu tien blocker co kha nang gay fail runtime/DB: SQL migration quote sai va gateway tenant mismatch cho Catalog/Booking.
+
+Scope:
+- `backend/services/*/Migrations/0001_*` cua Catalog/Booking/Customer.
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/*Catalog*/*Booking*/TenantRouteGuardFilters.cs`.
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`.
+- API Gateway `appsettings*.json`.
+- Docs checkpoint lien quan.
+
+Acceptance:
+- Ba migration SQL khong con quote literal sai kieu `''active''`/`COMMENT ... IS ''...''`.
+- Gateway Catalog/Booking tra `403` khi route tenant khong khop tenant context.
+- Gateway Catalog/Booking tra `403` khi `X-Clinic-Role` sai, khong forward sang service.
+- Valid tenant request van forward sang client typed service.
+- Backend build/test PASS; frontend fix rieng PASS trong frontend lane.
+
+Verify snapshot 2026-05-18:
+```txt
+git diff --check: PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore: PASS.
+C:\Program Files\dotnet\dotnet.exe test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter ClinicOperationsGatewayEndpointTests: PASS 5/5.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build: PASS 87/87.
+docker compose -f infrastructure/docker/docker-compose.dev.yml config: PASS.
+Migration apply smoke: BLOCKED, not re-run. Local docker compose config PASS is not a PostgreSQL runtime smoke; server-test preflight after loading deploy.local.ps1 has DEPLOY_HOST/DEPLOY_USER/SSH_KEY_PATH and a locally valid key, but SSH authentication is rejected and API_GATEWAY_URL/service URLs are missing.
+GitNexus impact/detect-changes: BLOCKED/UNRELIABLE, internal query error `Cannot find property id for n`; fallback source/test review used.
+```
+
+Next step:
+1. Khi SSH credential hoac runtime URL/service URL du, apply smoke 3 migration Catalog/Booking/Customer tren PostgreSQL runtime va chay gateway smoke tu server test; khong coi local Docker offline la blocker neu server test dung duoc.
+2. Neu expose service truc tiep ngoai gateway, mo slice hardening rieng cho direct Catalog/Booking/Customer service tenant/auth middleware.
+
+## Previous Active Slice
 
 **BE-WCMS-12 - API Gateway Website CMS `X-Clinic-Role` guard hardening (Done/Verified 2026-05-18).**
 

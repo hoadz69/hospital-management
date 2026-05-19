@@ -1,0 +1,168 @@
+using System.Net;
+using System.Net.Http.Json;
+using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
+using CustomerService.Api.Endpoints;
+using CustomerService.Application;
+using CustomerService.Application.Patients;
+using CustomerService.Domain.Entities;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using Xunit;
+
+namespace CustomerService.Tests;
+
+/// <summary>
+/// Contract test HTTP boundary cho Customer Service endpoints.
+/// </summary>
+public sealed class CustomerEndpointTests
+{
+    [Fact]
+    public void MapCustomerEndpoints_RegistersTenantScopedClinicAdminMetadata()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
+        builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+        builder.Services.AddScoped<CustomerHandler>();
+        builder.Services.AddSingleton(Substitute.For<IPatientRepository>());
+        var app = builder.Build();
+
+        app.MapCustomerEndpoints();
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(dataSource => dataSource.Endpoints)
+            .OfType<RouteEndpoint>()
+            .ToArray();
+        var expectedRoutes = new (string Method, string Route)[]
+        {
+            ("GET", "/api/tenants/{tenantId:guid}/patients/"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/")
+        };
+
+        foreach (var (method, route) in expectedRoutes)
+        {
+            var endpoint = Assert.Single(
+                endpoints,
+                candidate => candidate.RoutePattern.RawText == route
+                    && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains(method) == true);
+            var roleMetadata = endpoint.Metadata.GetMetadata<RequiredRoleMetadata>();
+            var scopeMetadata = endpoint.Metadata.GetMetadata<TenantScopeMetadata>();
+
+            Assert.NotNull(roleMetadata);
+            Assert.Contains(RoleNames.ClinicAdmin, roleMetadata.Roles);
+            Assert.NotNull(scopeMetadata);
+            Assert.Equal(TenantEndpointScope.Tenant, scopeMetadata.Scope);
+        }
+    }
+
+    [Fact]
+    public async Task CustomerRoute_MissingTenantHeader_ReturnsBadRequestWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+
+        using var response = await fixture.Client.GetAsync($"/api/tenants/{tenantId}/patients/");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().ListByTenantAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task CustomerRoute_TenantHeaderMismatch_ReturnsForbiddenWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeTenantId = Guid.NewGuid();
+        var headerTenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{routeTenantId}/patients/");
+        request.Headers.Add("X-Tenant-Id", headerTenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().ListByTenantAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task CustomerRoute_WrongClinicRoleHeader_ReturnsForbiddenWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().ListByTenantAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task CustomerRoute_ValidTenantHeader_ReturnsPatients()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        fixture.PatientRepository.ListByTenantAsync(tenantId).Returns(
+        [
+            new PatientEntity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FullName = "Nguyen Van A",
+                Status = "active"
+            }
+        ]);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        await fixture.PatientRepository.Received(1).ListByTenantAsync(tenantId);
+    }
+
+    private static async Task<CustomerFixture> CreateFixtureAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        var patientRepository = Substitute.For<IPatientRepository>();
+        builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
+        builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+        builder.Services.AddSingleton(patientRepository);
+        builder.Services.AddScoped<CustomerHandler>();
+        var app = builder.Build();
+
+        app.UseRouting();
+        app.UseMiddleware<ClinicSaaS.BuildingBlocks.Tenancy.TenantContextMiddleware>();
+        app.UseMiddleware<AuthRbacPlaceholderMiddleware>();
+        app.MapCustomerEndpoints();
+
+        await app.StartAsync();
+
+        return new CustomerFixture(app, app.GetTestClient(), patientRepository);
+    }
+
+    private sealed record PatientListResponse(IReadOnlyList<PatientEntity> Items, int Total);
+
+    private sealed record CustomerFixture(
+        WebApplication App,
+        HttpClient Client,
+        IPatientRepository PatientRepository) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await App.DisposeAsync();
+        }
+    }
+}

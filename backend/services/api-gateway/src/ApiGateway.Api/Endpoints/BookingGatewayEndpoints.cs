@@ -1,5 +1,7 @@
 ﻿using ApiGateway.Application.Booking;
+using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Observability.Correlation;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
@@ -15,7 +17,10 @@ public static class BookingGatewayEndpoints
     {
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}/appointments")
             .WithTags("Booking")
-            .RequireTenantContext();
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
 
         group.MapGet("/", async (
             Guid tenantId,

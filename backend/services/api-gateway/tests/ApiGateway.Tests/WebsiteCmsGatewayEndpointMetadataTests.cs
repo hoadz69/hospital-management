@@ -26,6 +26,8 @@ namespace ApiGateway.Tests;
 /// </summary>
 public sealed class WebsiteCmsGatewayEndpointMetadataTests
 {
+    private static readonly Guid GatewayHttpTestSlideId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+
     /// <summary>
     /// Xac nhan cac route Website CMS co tenant scope, ClinicAdmin role va permission doc/ghi dung.
     /// </summary>
@@ -136,6 +138,134 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
         Assert.Equal(1, fixture.WebsiteCmsClient.InvocationCount);
         Assert.Equal(tenantId, fixture.WebsiteCmsClient.LastTenantId);
         Assert.Equal("corr-http", fixture.WebsiteCmsClient.LastCorrelationId);
+    }
+
+    public static TheoryData<string, HttpMethod, string, HttpStatusCode> WebsiteCmsNonSettingsForwardingCases()
+    {
+        return new TheoryData<string, HttpMethod, string, HttpStatusCode>
+        {
+            { "ListSliders", HttpMethod.Get, "/sliders", HttpStatusCode.OK },
+            { "CreateSlider", HttpMethod.Post, "/sliders", HttpStatusCode.Created },
+            { "UpdateSlider", HttpMethod.Put, $"/sliders/{GatewayHttpTestSlideId}", HttpStatusCode.OK },
+            { "DeleteSlider", HttpMethod.Delete, $"/sliders/{GatewayHttpTestSlideId}", HttpStatusCode.OK },
+            { "ListPages", HttpMethod.Get, "/pages", HttpStatusCode.OK },
+            { "GetPage", HttpMethod.Get, "/pages/home", HttpStatusCode.OK },
+            { "UpsertPage", HttpMethod.Put, "/pages/home", HttpStatusCode.OK },
+            { "PublishWebsite", HttpMethod.Post, "/publish", HttpStatusCode.OK },
+            { "GetPublishHistory", HttpMethod.Get, "/publish-history", HttpStatusCode.OK }
+        };
+    }
+
+    public static TheoryData<string, HttpMethod, string> WebsiteCmsNonSettingsGuardCases()
+    {
+        var cases = new TheoryData<string, HttpMethod, string>();
+
+        foreach (var testCase in WebsiteCmsNonSettingsForwardingCases())
+        {
+            cases.Add((string)testCase[0], (HttpMethod)testCase[1], (string)testCase[2]);
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_MissingTenantHeader_ReturnsBadRequestWithoutForwarding(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{tenantId}/website{routeSuffix}");
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, fixture.WebsiteCmsClient.InvocationCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_TenantHeaderMismatch_ReturnsForbiddenWithoutForwarding(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var routeTenantId = Guid.NewGuid();
+        var headerTenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{routeTenantId}/website{routeSuffix}");
+        request.Headers.Add("X-Tenant-Id", headerTenantId.ToString());
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(0, fixture.WebsiteCmsClient.InvocationCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_WrongClinicRoleHeader_ReturnsForbiddenWithoutForwarding(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{tenantId}/website{routeSuffix}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(0, fixture.WebsiteCmsClient.InvocationCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsForwardingCases))]
+    public async Task WebsiteCmsNonSettingsRoute_ValidTenantHeader_ForwardsToWebsiteCmsService(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix,
+        HttpStatusCode expectedStatusCode)
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{tenantId}/website{routeSuffix}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-non-settings");
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(expectedStatusCode, response.StatusCode);
+        Assert.Equal(1, fixture.WebsiteCmsClient.InvocationCount);
+        Assert.Equal(tenantId, fixture.WebsiteCmsClient.LastTenantId);
+        Assert.Equal("corr-non-settings", fixture.WebsiteCmsClient.LastCorrelationId);
+    }
+
+    private static JsonContent? BuildWebsiteCmsRequestContent(string operation)
+    {
+        return operation switch
+        {
+            "CreateSlider" or "UpdateSlider" => JsonContent.Create(new UpsertSliderRequest(
+                "Homepage hero",
+                "Clinic website hero",
+                "/assets/hero.webp",
+                "Book now",
+                "/booking",
+                1,
+                true)),
+            "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
+                [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
+                "draft")),
+            _ => null
+        };
     }
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
@@ -308,13 +438,10 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             string? correlationId,
             CancellationToken cancellationToken)
         {
-            InvocationCount++;
-            LastTenantId = tenantId;
-            LastCorrelationId = correlationId;
-
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = JsonContent.Create(new WebsiteSettingsResponse(
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsiteSettingsResponse(
                     tenantId,
                     "default",
                     null,
@@ -324,8 +451,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                     new Dictionary<string, string>(),
                     new WebsiteSeoMeta("Clinic", "Clinic website", []),
                     null,
-                    DateTimeOffset.UtcNow))
-            });
+                    DateTimeOffset.UtcNow)));
         }
 
         public Task<HttpResponseMessage> UpsertWebsiteSettingsAsync(
@@ -336,14 +462,26 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
 
         public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            var slider = BuildSliderResponse(tenantId, GatewayHttpTestSlideId);
+            return Task.FromResult(Record(tenantId, correlationId, new SliderListResponse([slider])));
+        }
 
         public Task<HttpResponseMessage> CreateSliderAsync(
             Guid tenantId,
             UpsertSliderRequest request,
             string? correlationId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            var response = Record(
+                tenantId,
+                correlationId,
+                BuildSliderResponse(tenantId, GatewayHttpTestSlideId, request),
+                HttpStatusCode.Created);
+            response.Headers.Location = new Uri($"/api/tenants/{tenantId}/website/sliders/{GatewayHttpTestSlideId}", UriKind.Relative);
+
+            return Task.FromResult(response);
+        }
 
         public Task<HttpResponseMessage> UpdateSliderAsync(
             Guid tenantId,
@@ -351,24 +489,32 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             UpsertSliderRequest request,
             string? correlationId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                BuildSliderResponse(tenantId, slideId, request)));
+        }
 
         public Task<HttpResponseMessage> DeleteSliderAsync(
             Guid tenantId,
             Guid slideId,
             string? correlationId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+            => Task.FromResult(Record(tenantId, correlationId, BuildSliderResponse(tenantId, slideId)));
 
         public Task<HttpResponseMessage> ListPagesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            var page = BuildPageResponse(tenantId, "home");
+            return Task.FromResult(Record(tenantId, correlationId, new WebsitePageListResponse([page])));
+        }
 
         public Task<HttpResponseMessage> GetPageAsync(
             Guid tenantId,
             string pageKey,
             string? correlationId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+            => Task.FromResult(Record(tenantId, correlationId, BuildPageResponse(tenantId, pageKey)));
 
         public Task<HttpResponseMessage> UpsertPageAsync(
             Guid tenantId,
@@ -376,13 +522,71 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             UpsertWebsitePageRequest request,
             string? correlationId,
             CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+            => Task.FromResult(Record(tenantId, correlationId, BuildPageResponse(tenantId, pageKey, request)));
 
         public Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishResponse(tenantId, "published", "v1", DateTimeOffset.UtcNow)));
+        }
 
         public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
-            => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishHistoryResponse([
+                    new WebsitePublishHistoryItem("v1", "published", DateTimeOffset.UtcNow, "clinic-admin")
+                ])));
+        }
+
+        private HttpResponseMessage Record(
+            Guid tenantId,
+            string? correlationId,
+            object? content = null,
+            HttpStatusCode statusCode = HttpStatusCode.OK)
+        {
+            InvocationCount++;
+            LastTenantId = tenantId;
+            LastCorrelationId = correlationId;
+
+            return new HttpResponseMessage(statusCode)
+            {
+                Content = content is null ? null : JsonContent.Create(content)
+            };
+        }
+
+        private static SliderResponse BuildSliderResponse(
+            Guid tenantId,
+            Guid slideId,
+            UpsertSliderRequest? request = null)
+        {
+            return new SliderResponse(
+                slideId,
+                tenantId,
+                request?.Title ?? "Homepage hero",
+                request?.Subtitle ?? "Clinic website hero",
+                request?.ImageUrl ?? "/assets/hero.webp",
+                request?.CtaText ?? "Book now",
+                request?.CtaUrl ?? "/booking",
+                request?.Order ?? 1,
+                request?.IsEnabled ?? true);
+        }
+
+        private static WebsitePageResponse BuildPageResponse(
+            Guid tenantId,
+            string pageKey,
+            UpsertWebsitePageRequest? request = null)
+        {
+            return new WebsitePageResponse(
+                tenantId,
+                pageKey,
+                request?.Sections ?? [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
+                request?.PublishStatus ?? "draft",
+                DateTimeOffset.UtcNow);
+        }
     }
 
     private sealed record GatewayFixture(

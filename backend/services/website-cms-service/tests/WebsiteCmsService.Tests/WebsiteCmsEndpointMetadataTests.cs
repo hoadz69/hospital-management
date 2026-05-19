@@ -96,6 +96,77 @@ public sealed class WebsiteCmsEndpointMetadataTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    public static TheoryData<string, HttpMethod, string> WebsiteCmsNonSettingsGuardCases()
+    {
+        return new TheoryData<string, HttpMethod, string>
+        {
+            { "ListSliders", HttpMethod.Get, "/sliders" },
+            { "CreateSlider", HttpMethod.Post, "/sliders" },
+            { "UpdateSlider", HttpMethod.Put, $"/sliders/{Guid.Parse("11111111-2222-4333-8444-555555555555")}" },
+            { "DeleteSlider", HttpMethod.Delete, $"/sliders/{Guid.Parse("11111111-2222-4333-8444-555555555555")}" },
+            { "ListPages", HttpMethod.Get, "/pages" },
+            { "GetPage", HttpMethod.Get, "/pages/home" },
+            { "UpsertPage", HttpMethod.Put, "/pages/home" },
+            { "PublishWebsite", HttpMethod.Post, "/publish" },
+            { "GetPublishHistory", HttpMethod.Get, "/publish-history" }
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_MissingTenantHeader_ReturnsBadRequest(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateServiceFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{tenantId}/website{routeSuffix}");
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_TenantHeaderMismatch_ReturnsForbidden(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateServiceFixtureAsync();
+        var routeTenantId = Guid.NewGuid();
+        var headerTenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{routeTenantId}/website{routeSuffix}");
+        request.Headers.Add("X-Tenant-Id", headerTenantId.ToString());
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(WebsiteCmsNonSettingsGuardCases))]
+    public async Task WebsiteCmsNonSettingsRoute_WrongClinicRoleHeader_ReturnsForbidden(
+        string expectedOperation,
+        HttpMethod method,
+        string routeSuffix)
+    {
+        await using var fixture = await CreateServiceFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(method, $"/api/tenants/{tenantId}/website{routeSuffix}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
+        request.Content = BuildWebsiteCmsRequestContent(expectedOperation);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Fact]
     public async Task WebsiteCmsSettingsRoute_ValidTenantHeader_ReturnsTenantSettings()
     {
@@ -110,6 +181,25 @@ public sealed class WebsiteCmsEndpointMetadataTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(body);
         Assert.Equal(tenantId, body.TenantId);
+    }
+
+    private static JsonContent? BuildWebsiteCmsRequestContent(string operation)
+    {
+        return operation switch
+        {
+            "CreateSlider" or "UpdateSlider" => JsonContent.Create(new UpsertSliderRequest(
+                "Homepage hero",
+                "Clinic website hero",
+                "/assets/hero.webp",
+                "Book now",
+                "/booking",
+                1,
+                true)),
+            "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
+                [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
+                "draft")),
+            _ => null
+        };
     }
 
     private static async Task<ServiceFixture> CreateServiceFixtureAsync()

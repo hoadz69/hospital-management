@@ -1,0 +1,64 @@
+using System.Net;
+using ApiGateway.Infrastructure.Customer;
+using Xunit;
+
+namespace ApiGateway.Tests;
+
+/// <summary>
+/// Unit test cho HTTP client forward Customer Service tu API Gateway sang CustomerService.
+/// </summary>
+public sealed class CustomerServiceClientTests
+{
+    [Fact]
+    public async Task ListPatientsAsync_ForwardsTenantHeaderAndPath()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.ListPatientsAsync(tenantId, "corr-patient", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Get, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-patient", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    [Fact]
+    public async Task CreatePatientAsync_ForwardsPostBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"fullName":"Nguyen Minh Anh"}"""u8.ToArray());
+
+        using var response = await client.CreatePatientAsync(tenantId, body, null, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+    }
+
+    private static CustomerServiceClient CreateClient(HttpMessageHandler handler)
+    {
+        var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://customer-service")
+        };
+
+        return new CustomerServiceClient(httpClient);
+    }
+
+    private sealed class CapturingHandler : HttpMessageHandler
+    {
+        public HttpRequestMessage? Request { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Request = request;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+}

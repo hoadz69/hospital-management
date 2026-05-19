@@ -1,5 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Results;
+using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.WebsiteCms;
@@ -23,7 +24,8 @@ public static class WebsiteCmsEndpoints
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}/website")
             .WithTags("Website CMS")
             .RequireTenantContext()
-            .RequireRole(RoleNames.ClinicAdmin);
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
         group.MapGet("/settings", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
             ToResult(await handler.GetSettingsAsync(tenantId, cancellationToken)))
@@ -144,5 +146,32 @@ public static class WebsiteCmsEndpoints
         return error.Details is null
             ? new Dictionary<string, string[]> { ["request"] = [error.Message] }
             : error.Details.ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
+
+    private static ValueTask<object?> RequireClinicAdminWhenRoleIsPresentAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
+        var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
+
+        if ((headerHasRole && !headerIsClinicAdmin)
+            || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.ClinicAdmin)))
+        {
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Clinic Admin role is required for tenant Website CMS endpoints.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Clinic role required"));
+        }
+
+        return next(context);
+    }
+
+    private static bool IsClinicAdminRole(string? role)
+    {
+        return string.Equals(role, RoleNames.ClinicAdmin, StringComparison.Ordinal)
+            || string.Equals(role, "ClinicAdmin", StringComparison.Ordinal);
     }
 }

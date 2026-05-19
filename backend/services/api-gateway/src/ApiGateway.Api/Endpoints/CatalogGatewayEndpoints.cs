@@ -22,7 +22,10 @@ public static class CatalogGatewayEndpoints
     {
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}/catalog")
             .WithTags("Catalog")
-            .RequireTenantContext();
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
 
         group.MapGet("/services", async (
             Guid tenantId,
@@ -54,6 +57,17 @@ public static class CatalogGatewayEndpoints
             using var response = await client.CreateServiceAsync(tenantId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayCreateCatalogService");
+
+        group.MapPut("/services/{serviceId:guid}", async (
+            Guid tenantId,
+            Guid serviceId,
+            ICatalogServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdateServiceAsync(tenantId, serviceId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdateCatalogService");
 
         group.MapGet("/staff", async (
             Guid tenantId,

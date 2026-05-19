@@ -1,0 +1,169 @@
+using System.Net;
+using System.Net.Http.Json;
+using BookingService.Api.Endpoints;
+using BookingService.Application;
+using BookingService.Application.Appointments;
+using BookingService.Domain.Entities;
+using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.BuildingBlocks.Tenancy;
+using ClinicSaaS.Contracts.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using Xunit;
+
+namespace BookingService.Tests;
+
+/// <summary>
+/// Contract test HTTP boundary cho Booking Service endpoints.
+/// </summary>
+public sealed class BookingEndpointTests
+{
+    [Fact]
+    public void MapBookingEndpoints_RegistersTenantScopedClinicAdminMetadata()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
+        builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+        builder.Services.AddSingleton(Substitute.For<IAppointmentRepository>());
+        builder.Services.AddScoped<BookingHandler>();
+        var app = builder.Build();
+
+        app.MapBookingEndpoints();
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(dataSource => dataSource.Endpoints)
+            .OfType<RouteEndpoint>()
+            .ToArray();
+        var expectedRoutes = new (string Method, string Route)[]
+        {
+            ("GET", "/api/tenants/{tenantId:guid}/appointments/"),
+            ("GET", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}"),
+            ("POST", "/api/tenants/{tenantId:guid}/appointments/"),
+            ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status")
+        };
+
+        foreach (var (method, route) in expectedRoutes)
+        {
+            var endpoint = Assert.Single(
+                endpoints,
+                candidate => candidate.RoutePattern.RawText == route
+                    && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains(method) == true);
+            var roleMetadata = endpoint.Metadata.GetMetadata<RequiredRoleMetadata>();
+            var scopeMetadata = endpoint.Metadata.GetMetadata<TenantScopeMetadata>();
+
+            Assert.NotNull(roleMetadata);
+            Assert.Contains(RoleNames.ClinicAdmin, roleMetadata.Roles);
+            Assert.NotNull(scopeMetadata);
+            Assert.Equal(TenantEndpointScope.Tenant, scopeMetadata.Scope);
+        }
+    }
+
+    [Fact]
+    public async Task BookingRoute_MissingTenantHeader_ReturnsBadRequestWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+
+        using var response = await fixture.Client.GetAsync($"/api/tenants/{tenantId}/appointments/");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive().ListByDateAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>());
+    }
+
+    [Fact]
+    public async Task BookingRoute_TenantHeaderMismatch_ReturnsForbiddenWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeTenantId = Guid.NewGuid();
+        var headerTenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{routeTenantId}/appointments/");
+        request.Headers.Add("X-Tenant-Id", headerTenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive().ListByDateAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>());
+    }
+
+    [Fact]
+    public async Task BookingRoute_WrongClinicRoleHeader_ReturnsForbiddenWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive().ListByDateAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>());
+    }
+
+    [Fact]
+    public async Task BookingRoute_ValidTenantHeader_ReturnsAppointments()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        fixture.AppointmentRepository.ListByDateAsync(tenantId, Arg.Any<DateOnly>()).Returns(
+        [
+            new AppointmentEntity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PatientName = "Nguyen Van A",
+                Status = "confirmed"
+            }
+        ]);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<AppointmentListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        await fixture.AppointmentRepository.Received(1).ListByDateAsync(tenantId, Arg.Any<DateOnly>());
+    }
+
+    private static async Task<BookingFixture> CreateFixtureAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        var appointmentRepository = Substitute.For<IAppointmentRepository>();
+        builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
+        builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
+        builder.Services.AddSingleton(appointmentRepository);
+        builder.Services.AddScoped<BookingHandler>();
+        var app = builder.Build();
+
+        app.UseRouting();
+        app.UseMiddleware<TenantContextMiddleware>();
+        app.UseMiddleware<AuthRbacPlaceholderMiddleware>();
+        app.MapBookingEndpoints();
+
+        await app.StartAsync();
+
+        return new BookingFixture(app, app.GetTestClient(), appointmentRepository);
+    }
+
+    private sealed record AppointmentListResponse(IReadOnlyList<AppointmentEntity> Items, int Total);
+
+    private sealed record BookingFixture(
+        WebApplication App,
+        HttpClient Client,
+        IAppointmentRepository AppointmentRepository) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await App.DisposeAsync();
+        }
+    }
+}

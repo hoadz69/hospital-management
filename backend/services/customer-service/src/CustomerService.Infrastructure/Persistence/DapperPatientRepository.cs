@@ -9,15 +9,21 @@ namespace CustomerService.Infrastructure.Persistence;
 
 public sealed class DapperPatientRepository : IPatientRepository
 {
-    private readonly string _connectionString;
+    private readonly Func<IDbConnection> _connectionFactory;
 
     public DapperPatientRepository(IConfiguration configuration)
     {
-        _connectionString = configuration.GetConnectionString("CustomerDb")
+        var connectionString = configuration.GetConnectionString("CustomerDb")
             ?? throw new InvalidOperationException("Thieu connection string CustomerDb.");
+        _connectionFactory = () => new NpgsqlConnection(connectionString);
     }
 
-    private IDbConnection CreateConnection() => new NpgsqlConnection(_connectionString);
+    private DapperPatientRepository(Func<IDbConnection> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    private IDbConnection CreateConnection() => _connectionFactory();
 
     public async Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId)
     {
@@ -41,7 +47,7 @@ public sealed class DapperPatientRepository : IPatientRepository
         using var db = CreateConnection();
         await db.ExecuteAsync(
             """INSERT INTO customer.patients (id, tenant_id, full_name, gender, date_of_birth, phone, email, address, status, last_visit, total_visits, created_at, updated_at) VALUES (@Id, @TenantId, @FullName, @Gender, @DateOfBirth, @Phone, @Email, @Address, @Status, @LastVisit, @TotalVisits, @CreatedAt, @UpdatedAt)""",
-            entity);
+            ToDbWriteParameters(entity));
     }
 
     public async Task UpdateAsync(PatientEntity entity)
@@ -50,6 +56,25 @@ public sealed class DapperPatientRepository : IPatientRepository
         using var db = CreateConnection();
         await db.ExecuteAsync(
             """UPDATE customer.patients SET full_name = @FullName, gender = @Gender, date_of_birth = @DateOfBirth, phone = @Phone, email = @Email, address = @Address, status = @Status, last_visit = @LastVisit, total_visits = @TotalVisits, updated_at = @UpdatedAt WHERE tenant_id = @TenantId AND id = @Id""",
-            entity);
+            ToDbWriteParameters(entity));
     }
+
+    private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
+
+    private static object ToDbWriteParameters(PatientEntity entity) => new
+    {
+        entity.Id,
+        entity.TenantId,
+        entity.FullName,
+        entity.Gender,
+        DateOfBirth = ToDbDateParameter(entity.DateOfBirth),
+        entity.Phone,
+        entity.Email,
+        entity.Address,
+        entity.Status,
+        entity.LastVisit,
+        entity.TotalVisits,
+        entity.CreatedAt,
+        entity.UpdatedAt
+    };
 }

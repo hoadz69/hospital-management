@@ -84,6 +84,56 @@ public sealed class CatalogHandler
     }
 
     /// <summary>
+    /// Cap nhat thong tin mot dich vu trong tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bat buoc.</param>
+    /// <param name="serviceId">ID dich vu can cap nhat.</param>
+    /// <param name="name">Ten dich vu moi.</param>
+    /// <param name="category">Danh muc dich vu moi.</param>
+    /// <param name="description">Mo ta dich vu moi.</param>
+    /// <param name="durationMinutes">Thoi luong kham moi tinh bang phut.</param>
+    /// <param name="price">Gia dich vu moi.</param>
+    /// <param name="currency">Don vi tien te moi.</param>
+    /// <param name="status">Trang thai dich vu moi.</param>
+    /// <returns>Entity da cap nhat, hoac null neu dich vu khong thuoc tenant.</returns>
+    public async Task<ClinicServiceEntity?> UpdateServiceAsync(
+        Guid tenantId,
+        Guid serviceId,
+        string name,
+        string category,
+        string description,
+        int durationMinutes,
+        decimal price,
+        string currency,
+        string status)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (serviceId == Guid.Empty)
+            throw new ArgumentException("ID dich vu bat buoc.", nameof(serviceId));
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Ten dich vu bat buoc.", nameof(name));
+
+        var entity = await _serviceRepo.GetByIdAsync(tenantId, serviceId);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        entity.Name = name.Trim();
+        entity.Category = category;
+        entity.Description = description;
+        entity.DurationMinutes = durationMinutes;
+        entity.Price = price;
+        entity.Currency = string.IsNullOrWhiteSpace(currency) ? "VND" : currency;
+        entity.Status = string.IsNullOrWhiteSpace(status) ? entity.Status : status;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _serviceRepo.UpdateAsync(entity);
+        return entity;
+    }
+
+    /// <summary>
     /// Lay danh sach nhan su cua tenant.
     /// </summary>
     /// <param name="tenantId">Tenant context bat buoc.</param>

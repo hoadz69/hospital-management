@@ -35,6 +35,17 @@ public interface ICatalogServiceClient
     Task<HttpResponseMessage> CreateServiceAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward PUT cap nhat mot dich vu.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="serviceId">ID dich vu.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CatalogService.</returns>
+    Task<HttpResponseMessage> UpdateServiceAsync(Guid tenantId, Guid serviceId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET danh sach nhan su cua tenant.
     /// </summary>
     /// <param name="tenantId">ID tenant.</param>
