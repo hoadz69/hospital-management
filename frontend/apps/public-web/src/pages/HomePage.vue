@@ -1,73 +1,106 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import { mockTenant } from "@clinic-saas/shared-types";
-import { RouterLink } from "vue-router";
+import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
+import { RouterLink } from "vue-router";
+import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
 
-const services = [
-  {
-    title: "Khám tổng quát",
-    description: "Sàng lọc sức khỏe định kỳ, tư vấn phòng bệnh và theo dõi hồ sơ sau khám."
-  },
-  {
-    title: "Tư vấn chuyên khoa",
-    description: "Kết nối bác sĩ phù hợp theo triệu chứng, lịch sử điều trị và nhu cầu hiện tại."
-  },
-  {
-    title: "Xét nghiệm nhanh",
-    description: "Quy trình lấy mẫu gọn, trả kết quả rõ ràng và nhắc lịch tái khám khi cần."
+const snapshot = ref<PublicWebsiteSnapshot | null>(null);
+const services = ref<ClinicService[]>([]);
+const staff = ref<StaffMember[]>([]);
+const websiteSource = ref<PublicWebsiteSource>("mock");
+const servicesSource = ref<PublicWebsiteSource>("mock");
+const staffSource = ref<PublicWebsiteSource>("mock");
+const isLoading = ref(true);
+const loadError = ref("");
+
+const heroSlide = computed(() => snapshot.value?.sliders.find((slider) => slider.isEnabled) ?? snapshot.value?.sliders[0]);
+const settings = computed(() => snapshot.value?.settings);
+const brandName = computed(() => settings.value?.seoMeta.title || mockTenant.clinicName);
+const heroTitle = computed(() => heroSlide.value?.title || brandName.value);
+const heroDescription = computed(
+  () => heroSlide.value?.subtitle || settings.value?.seoMeta.description || `Website chinh thuc cua ${brandName.value}.`
+);
+const heroImageUrl = computed(
+  () => heroSlide.value?.imageUrl || "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80"
+);
+const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 6688");
+const contactEmail = computed(() => settings.value?.contactInfo.email || mockTenant.contactEmail);
+const publicDomain = computed(() => settings.value?.customDomain || mockTenant.defaultDomainName);
+const visibleServices = computed(() => services.value.filter((service) => service.status === "active").slice(0, 3));
+const visibleStaff = computed(() => staff.value.filter((member) => member.status === "active").slice(0, 3));
+const sourceLabel = computed(() =>
+  websiteSource.value === "api" && servicesSource.value === "api" && staffSource.value === "api"
+    ? "API-backed"
+    : "Mock fallback"
+);
+const sourceTone = computed(() => (sourceLabel.value === "API-backed" ? "success" : "info"));
+const stats = computed(() => [
+  { value: "24/7", label: "Dat lich online" },
+  { value: `${services.value.length || 3}+`, label: "Dich vu noi bat" },
+  { value: `${staff.value.length || 2}+`, label: "Nhan su tiep nhan" }
+]);
+
+onMounted(async () => {
+  try {
+    const [websiteResult, serviceResult, staffResult] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
+      publicWebsiteClient.listServices(),
+      publicWebsiteClient.listStaff()
+    ]);
+
+    snapshot.value = websiteResult.data;
+    services.value = serviceResult.items;
+    staff.value = staffResult.items;
+    websiteSource.value = websiteResult.source;
+    servicesSource.value = serviceResult.source;
+    staffSource.value = staffResult.source;
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Khong tai duoc du lieu website.";
+  } finally {
+    isLoading.value = false;
   }
-];
-
-const doctors = [
-  { name: "BS. Nguyễn Thu Lan", role: "Nội tổng quát", schedule: "Thứ 2 - Thứ 6" },
-  { name: "BS. Trần Minh Huy", role: "Tim mạch", schedule: "Thứ 3, Thứ 5" },
-  { name: "CN. Lê Hoàng Mai", role: "Dinh dưỡng", schedule: "Thứ 4, Thứ 7" }
-];
-
-const stats = [
-  { value: "24/7", label: "Đặt lịch online" },
-  { value: "15+", label: "Dịch vụ nổi bật" },
-  { value: "98%", label: "Lịch hẹn đúng giờ" }
-];
+});
 </script>
 
 <template>
   <main class="public-page">
     <section class="hero-section" aria-labelledby="public-home-title">
       <nav class="site-nav" aria-label="Website navigation">
-        <strong>{{ mockTenant.clinicName }}</strong>
+        <strong>{{ brandName }}</strong>
         <div>
-          <RouterLink to="/services">Dịch vụ</RouterLink>
-          <RouterLink to="/#doctors">Bác sĩ</RouterLink>
-          <RouterLink to="/#contact">Liên hệ</RouterLink>
+          <RouterLink to="/services">Dich vu</RouterLink>
+          <RouterLink to="/#doctors">Bac si</RouterLink>
+          <RouterLink to="/#contact">Lien he</RouterLink>
         </div>
       </nav>
 
       <div class="hero-content">
         <div class="hero-copy">
-          <StatusPill label="Đang nhận lịch hôm nay" tone="success" />
-          <h1 id="public-home-title">{{ mockTenant.displayName }}</h1>
-          <p>
-            Đặt lịch khám nhanh, theo dõi hồ sơ và nhận nhắc hẹn từ website chính thức của
-            {{ mockTenant.clinicName }}.
-          </p>
-          <div class="hero-actions">
-            <RouterLink to="/booking" class="button-link button-link-primary">Đặt lịch khám</RouterLink>
-            <a class="button-link button-link-secondary" href="tel:19006688">Gọi phòng khám</a>
+          <div class="status-row">
+            <StatusPill label="Dang nhan lich hom nay" tone="success" />
+            <StatusPill :label="sourceLabel" :tone="sourceTone" />
           </div>
-          <span class="tenant-line">{{ mockTenant.defaultDomainName }} · {{ mockTenant.specialty }}</span>
+          <p v-if="isLoading" class="load-state">Dang tai du lieu website...</p>
+          <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
+          <h1 id="public-home-title">{{ heroTitle }}</h1>
+          <p>{{ heroDescription }}</p>
+          <div class="hero-actions">
+            <RouterLink to="/booking" class="button-link button-link-primary">Dat lich kham</RouterLink>
+            <a class="button-link button-link-secondary" :href="`tel:${contactPhone}`">Goi phong kham</a>
+          </div>
+          <span class="tenant-line">{{ publicDomain }} · {{ mockTenant.specialty }}</span>
         </div>
 
         <figure class="hero-media">
-          <img
-            src="https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80"
-            alt="Bác sĩ tư vấn cho bệnh nhân tại phòng khám"
-          />
+          <img :src="heroImageUrl" alt="Bac si tu van cho benh nhan tai phong kham" />
         </figure>
       </div>
     </section>
 
-    <section class="stats-band" aria-label="Chỉ số phòng khám">
+    <section class="stats-band" aria-label="Chi so phong kham">
       <article v-for="item in stats" :key="item.label">
         <strong>{{ item.value }}</strong>
         <span>{{ item.label }}</span>
@@ -76,40 +109,46 @@ const stats = [
 
     <section id="services" class="content-section" aria-labelledby="services-title">
       <div class="section-heading">
-        <p>Dịch vụ</p>
-        <h2 id="services-title">Chăm sóc theo từng nhu cầu</h2>
+        <p>Dich vu</p>
+        <h2 id="services-title">Cham soc theo tung nhu cau</h2>
       </div>
       <div class="service-grid">
-        <article v-for="service in services" :key="service.title" class="info-card">
-          <h3>{{ service.title }}</h3>
+        <article v-for="service in visibleServices" :key="service.id" class="info-card">
+          <h3>{{ service.name }}</h3>
           <p>{{ service.description }}</p>
         </article>
       </div>
+      <p v-if="!isLoading && visibleServices.length === 0" class="empty-state">
+        Chua co dich vu cong khai cho tenant nay.
+      </p>
     </section>
 
     <section id="doctors" class="content-section split-section" aria-labelledby="doctors-title">
       <div class="section-heading">
-        <p>Đội ngũ</p>
-        <h2 id="doctors-title">Bác sĩ đang tiếp nhận lịch</h2>
+        <p>Doi ngu</p>
+        <h2 id="doctors-title">Bac si dang tiep nhan lich</h2>
       </div>
       <div class="doctor-list">
-        <article v-for="doctor in doctors" :key="doctor.name" class="doctor-row">
+        <article v-for="doctor in visibleStaff" :key="doctor.id" class="doctor-row">
           <div>
-            <strong>{{ doctor.name }}</strong>
-            <span>{{ doctor.role }}</span>
+            <strong>{{ doctor.fullName }}</strong>
+            <span>{{ doctor.specialization }}</span>
           </div>
-          <StatusPill :label="doctor.schedule" tone="info" />
+          <StatusPill label="Dang nhan lich" tone="info" />
         </article>
+        <p v-if="!isLoading && visibleStaff.length === 0" class="empty-state">
+          Chua co nhan su cong khai cho tenant nay.
+        </p>
       </div>
     </section>
 
     <section id="contact" class="contact-band" aria-labelledby="contact-title">
       <div>
-        <p>Liên hệ</p>
-        <h2 id="contact-title">Sẵn sàng tiếp nhận lịch khám mới</h2>
-        <span>08:00 - 20:00 hằng ngày · 1900 6688 · {{ mockTenant.contactEmail }}</span>
+        <p>Lien he</p>
+        <h2 id="contact-title">San sang tiep nhan lich kham moi</h2>
+        <span>08:00 - 20:00 hang ngay · {{ contactPhone }} · {{ contactEmail }}</span>
       </div>
-      <RouterLink to="/booking" class="button-link button-link-primary">Đặt lịch ngay</RouterLink>
+      <RouterLink to="/booking" class="button-link button-link-primary">Dat lich ngay</RouterLink>
     </section>
   </main>
 </template>
@@ -119,11 +158,7 @@ const stats = [
   min-height: 100vh;
   background: #f8fafc;
   color: #102a43;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 .hero-section {
@@ -134,10 +169,16 @@ const stats = [
   background: #ffffff;
 }
 
-.site-nav {
-  height: 58px;
+.site-nav,
+.site-nav div,
+.status-row,
+.hero-actions {
   display: flex;
   align-items: center;
+}
+
+.site-nav {
+  height: 58px;
   justify-content: space-between;
   gap: 18px;
 }
@@ -149,11 +190,11 @@ const stats = [
   overflow-wrap: anywhere;
 }
 
-.site-nav div {
-  display: flex;
+.site-nav div,
+.status-row,
+.hero-actions {
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 14px;
+  gap: 12px;
 }
 
 .site-nav a {
@@ -209,10 +250,20 @@ const stats = [
   line-height: 30px;
 }
 
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.load-state {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.error-state {
+  color: #b42318;
+}
+
+.empty-state {
+  margin: 12px 0 0;
+  color: #627d98;
+  font-size: 13px;
+  font-weight: 750;
 }
 
 .button-link {
@@ -229,7 +280,6 @@ const stats = [
   font-weight: 800;
   line-height: 18px;
   text-decoration: none;
-  box-shadow: var(--shadow-button, 0 1px 2px rgba(16, 42, 67, 0.08));
 }
 
 .button-link-primary {

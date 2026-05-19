@@ -4,6 +4,7 @@ import type {
   AppointmentStatus,
   BookingSource,
   ClinicService,
+  CreateAppointmentRequest,
   Patient,
   PatientGender,
   PatientListResponse,
@@ -47,6 +48,7 @@ export type ClinicOperationsClient = {
   updateService(serviceId: string, request: UpsertServiceRequest): Promise<ClinicService>;
   listStaff(): Promise<StaffListResponse>;
   listAppointments(date: string): Promise<AppointmentListResponse>;
+  createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<PatientListResponse>;
 };
@@ -102,7 +104,7 @@ function toServiceCategory(value: unknown): ServiceCategory {
 }
 
 function toServiceStatus(value: unknown): ServiceStatus {
-  const status = toString(value, "draft");
+  const status = toString(value, "draft").toLowerCase();
   return status === "active" || status === "inactive" || status === "draft" ? status : "draft";
 }
 
@@ -113,7 +115,7 @@ function toStaffRole(value: unknown): StaffRole {
 }
 
 function toStaffStatus(value: unknown): StaffStatus {
-  const status = toString(value, "active");
+  const status = toString(value, "active").toLowerCase();
   return status === "active" || status === "on_leave" || status === "inactive" ? status : "active";
 }
 
@@ -298,6 +300,29 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptAppointment);
       return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async createAppointment(request) {
+      const raw = await http.request<BackendAppointment>(
+        `/api/tenants/${tenantId()}/appointments/`,
+        {
+          method: "POST",
+          body: {
+            patientName: request.patientName,
+            patientPhone: request.patientPhone,
+            serviceId: request.serviceId,
+            serviceName: request.serviceName ?? "",
+            staffId: request.staffId,
+            staffName: request.staffName ?? "",
+            date: request.date,
+            startTime: request.startTime,
+            endTime: request.endTime,
+            source: request.source,
+            notes: request.notes
+          }
+        }
+      );
+      return adaptAppointment(raw);
     },
 
     async updateAppointmentStatus(appointmentId, status) {

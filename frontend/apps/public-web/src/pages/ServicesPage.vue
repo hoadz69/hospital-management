@@ -1,52 +1,34 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import { mockTenant } from "@clinic-saas/shared-types";
+import type { ClinicService } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
+import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 
-const services = [
-  {
-    id: "svc-001",
-    title: "Kham tong quat",
-    description: "Sang loc suc khoe dinh ky, do huyet ap, xet nghiem co ban va tu van phong benh.",
-    duration: "30 phut",
-    price: "350.000d"
-  },
-  {
-    id: "svc-002",
-    title: "Nha khoa - Lay cao rang",
-    description: "Lay cao rang sieu am, danh bong men rang, kiem tra suc khoe rang mieng.",
-    duration: "45 phut",
-    price: "250.000d"
-  },
-  {
-    id: "svc-003",
-    title: "Tu van dinh duong",
-    description: "Tu van che do an, lap thuc don theo tinh trang suc khoe va muc tieu ca nhan.",
-    duration: "40 phut",
-    price: "200.000d"
-  },
-  {
-    id: "svc-004",
-    title: "Tu van chuyen khoa tim mach",
-    description: "Ket noi bac si chuyen khoa, do dien tim, sieu am tim va tu van dieu tri.",
-    duration: "45 phut",
-    price: "500.000d"
-  },
-  {
-    id: "svc-005",
-    title: "Vat ly tri lieu",
-    description: "Phuc hoi chuc nang, tri lieu van dong, dien xung va cham soc sau phau thuat.",
-    duration: "60 phut",
-    price: "450.000d"
-  },
-  {
-    id: "svc-006",
-    title: "Xet nghiem mau",
-    description: "Xet nghiem cong thuc mau, duong huyet, mo mau, chuc nang gan than.",
-    duration: "15 phut",
-    price: "180.000d"
+const services = ref<ClinicService[]>([]);
+const source = ref<PublicWebsiteSource>("mock");
+const isLoading = ref(true);
+const loadError = ref("");
+
+const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
+const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
+
+function formatPrice(service: ClinicService) {
+  return new Intl.NumberFormat("vi-VN").format(service.price) + service.currency.replace("VND", "d");
+}
+
+onMounted(async () => {
+  try {
+    const result = await publicWebsiteClient.listServices();
+    services.value = result.items.filter((service) => service.status === "active");
+    source.value = result.source;
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Khong tai duoc danh sach dich vu.";
+  } finally {
+    isLoading.value = false;
   }
-];
+});
 </script>
 
 <template>
@@ -61,23 +43,31 @@ const services = [
     </nav>
 
     <section class="page-header">
-      <p class="section-tag">Dich vu</p>
+      <div class="header-meta">
+        <p class="section-tag">Dich vu</p>
+        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+      </div>
       <h1>Danh muc dich vu phong kham</h1>
       <p class="header-desc">Chon dich vu phu hop va dat lich kham truc tuyen tai {{ mockTenant.clinicName }}.</p>
+      <p v-if="isLoading" class="load-state">Dang tai danh sach dich vu...</p>
+      <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
     </section>
 
     <section class="services-grid" aria-label="Danh sach dich vu">
       <article v-for="svc in services" :key="svc.id" class="service-card">
-        <h2>{{ svc.title }}</h2>
+        <h2>{{ svc.name }}</h2>
         <p>{{ svc.description }}</p>
         <div class="card-footer">
           <div class="card-meta">
-            <StatusPill :label="svc.duration" tone="info" />
-            <StatusPill :label="svc.price" tone="success" />
+            <StatusPill :label="`${svc.duration} phut`" tone="info" />
+            <StatusPill :label="formatPrice(svc)" tone="success" />
           </div>
           <RouterLink :to="`/booking?service=${svc.id}`" class="booking-link">Dat lich</RouterLink>
         </div>
       </article>
+      <p v-if="!isLoading && services.length === 0" class="empty-state">
+        Chua co dich vu cong khai cho tenant nay.
+      </p>
     </section>
   </main>
 </template>
@@ -89,9 +79,16 @@ const services = [
   color: #102a43;
 }
 
-.site-nav {
+.site-nav,
+.nav-links,
+.header-meta,
+.card-footer,
+.card-meta {
   display: flex;
   align-items: center;
+}
+
+.site-nav {
   justify-content: space-between;
   gap: 18px;
   padding: 18px clamp(16px, 4vw, 56px);
@@ -106,8 +103,9 @@ const services = [
   text-decoration: none;
 }
 
-.nav-links {
-  display: flex;
+.nav-links,
+.header-meta,
+.card-meta {
   gap: 14px;
 }
 
@@ -141,11 +139,23 @@ const services = [
   color: #102a43;
 }
 
-.header-desc {
+.header-desc,
+.load-state {
   margin: 10px 0 0;
   color: #486581;
   font-size: 15px;
   font-weight: 650;
+}
+
+.error-state {
+  color: #b42318;
+}
+
+.empty-state {
+  margin: 0;
+  color: #627d98;
+  font-size: 13px;
+  font-weight: 750;
 }
 
 .services-grid {
@@ -159,7 +169,7 @@ const services = [
   display: grid;
   gap: 12px;
   border: 1px solid #d9e2ec;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 20px;
   background: #ffffff;
 }
@@ -178,16 +188,9 @@ const services = [
 }
 
 .card-footer {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-.card-meta {
-  display: flex;
-  gap: 8px;
 }
 
 .booking-link {

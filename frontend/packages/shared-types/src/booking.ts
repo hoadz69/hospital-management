@@ -42,7 +42,9 @@ export type CreateAppointmentRequest = {
   patientName: string;
   patientPhone: string;
   serviceId: string;
+  serviceName?: string;
   staffId: string;
+  staffName?: string;
   date: string;
   startTime: string;
   endTime: string;
