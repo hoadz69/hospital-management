@@ -25,6 +25,7 @@ const openSectionMenuId = ref<BuilderSectionId | null>(null);
 const isSectionRailCollapsed = ref(false);
 const isPropertyPanelCollapsed = ref(false);
 const conflictAuditMessage = ref("");
+const builderActionStatus = ref("");
 
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
   mobile: { label: "390 width", width: 390, minHeight: 760 },
@@ -87,6 +88,11 @@ function recordConflictAudit(action: "refresh" | "override") {
   conflictAuditMessage.value =
     `Audit local: ${actionLabel} ${builderConflictBanner.code} cho ${builderConflictBanner.sectionName} để ${intent}. Chưa gọi builder API.`;
 }
+
+function recordBuilderAction(actionLabel: string) {
+  builderActionStatus.value =
+    `UI-only: ${actionLabel} chờ builder draft/version API; chưa gọi hoặc giả lập persistence.`;
+}
 </script>
 
 <template>
@@ -111,8 +117,8 @@ function recordConflictAudit(action: "refresh" | "override") {
             {{ breakpoint.label }}
           </button>
         </div>
-        <button class="icon-button" type="button" aria-label="Undo">↶</button>
-        <button class="icon-button icon-button--muted" type="button" aria-label="Redo">↷</button>
+        <button class="icon-button" type="button" aria-label="Undo" @click="recordBuilderAction('Undo')">↶</button>
+        <button class="icon-button icon-button--muted" type="button" aria-label="Redo" @click="recordBuilderAction('Redo')">↷</button>
       </div>
 
       <div class="builder-actions">
@@ -120,8 +126,8 @@ function recordConflictAudit(action: "refresh" | "override") {
           <i aria-hidden="true"></i>
           {{ builderTopbarState.statusLabel }}
         </span>
-        <button class="secondary-action" type="button">👁 Preview</button>
-        <button class="primary-action" type="button">🚀 Publish</button>
+        <button class="secondary-action" type="button" @click="recordBuilderAction('Preview')">👁 Preview</button>
+        <button class="primary-action" type="button" @click="recordBuilderAction('Publish')">🚀 Publish</button>
       </div>
     </header>
 
@@ -162,7 +168,7 @@ function recordConflictAudit(action: "refresh" | "override") {
           >
             {{ isSectionRailCollapsed ? "→" : "←" }}
           </button>
-          <button v-if="!isSectionRailCollapsed" type="button">+ Thêm</button>
+          <button v-if="!isSectionRailCollapsed" type="button" @click="recordBuilderAction('Add section')">+ Thêm</button>
         </header>
         <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Sections</div>
         <div v-else class="section-list">
@@ -314,7 +320,7 @@ function recordConflictAudit(action: "refresh" | "override") {
     <footer class="builder-footer">
       <span role="status" aria-live="polite">
         <i aria-hidden="true"></i>
-        {{ builderTopbarState.footerSavedLabel }}
+        {{ builderActionStatus || builderTopbarState.footerSavedLabel }}
       </span>
       <strong>⚠ {{ builderTopbarState.conflictLabel }}</strong>
     </footer>
