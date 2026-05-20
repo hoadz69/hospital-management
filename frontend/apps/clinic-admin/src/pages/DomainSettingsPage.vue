@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref } from "vue";
+
 type DomainState = "active" | "propagating" | "pending" | "error";
 
 type CustomDomain = {
@@ -116,6 +118,22 @@ const verifySteps: VerifyStep[] = [
     tone: "error"
   }
 ];
+
+const domainActionStatus = ref("");
+
+function recordDomainAction(action: string, target?: string) {
+  domainActionStatus.value =
+    `UI-only: ${action}${target ? ` cho ${target}` : ""} chờ domain management/DNS/SSL API; chưa gọi persistence.`;
+}
+
+async function copyDnsRecord(record: DnsRecord) {
+  try {
+    await navigator.clipboard.writeText(record.value);
+    domainActionStatus.value = `Đã copy ${record.type} ${record.host} value vào clipboard.`;
+  } catch {
+    domainActionStatus.value = `Không copy được ${record.type} ${record.host}; vui lòng copy thủ công từ DNS record.`;
+  }
+}
 </script>
 
 <template>
@@ -130,7 +148,9 @@ const verifySteps: VerifyStep[] = [
           <span>.clinicos.vn</span>
           <small>🔒 SSL Active</small>
         </div>
-        <button type="button">Rename slug</button>
+        <button type="button" @click="recordDomainAction('Rename slug', 'clinic-saigon-q1.clinicos.vn')">
+          Rename slug
+        </button>
       </div>
     </section>
 
@@ -140,7 +160,7 @@ const verifySteps: VerifyStep[] = [
           <h2 id="custom-domain-title">Custom domain</h2>
           <p>Liên kết tên miền riêng. Pattern: Vercel 4-state DNS verify.</p>
         </div>
-        <button type="button">+ Thêm domain</button>
+        <button type="button" @click="recordDomainAction('Thêm domain')">+ Thêm domain</button>
       </header>
 
       <div class="domain-table" role="table" aria-label="Custom domains">
@@ -161,9 +181,11 @@ const verifySteps: VerifyStep[] = [
           </div>
           <span role="cell">{{ domain.lastCheck }}</span>
           <div class="domain-actions" role="cell">
-            <button type="button">Verify</button>
-            <button type="button">Recheck</button>
-            <button type="button" aria-label="More domain actions">...</button>
+            <button type="button" @click="recordDomainAction('Verify DNS', domain.domain)">Verify</button>
+            <button type="button" @click="recordDomainAction('Recheck DNS', domain.domain)">Recheck</button>
+            <button type="button" aria-label="More domain actions" @click="recordDomainAction('More actions', domain.domain)">
+              ...
+            </button>
           </div>
         </div>
       </div>
@@ -179,9 +201,13 @@ const verifySteps: VerifyStep[] = [
           <span>{{ record.host }}</span>
           <code>{{ record.value }}</code>
           <small>{{ record.ttl }}</small>
-          <button type="button">📋 Copy</button>
+          <button type="button" @click="copyDnsRecord(record)">📋 Copy</button>
         </div>
       </section>
+
+      <p v-if="domainActionStatus" class="domain-action-status" role="status" aria-live="polite">
+        {{ domainActionStatus }}
+      </p>
     </section>
 
     <section class="dns-state-machine" aria-labelledby="dns-state-title">
@@ -198,7 +224,7 @@ const verifySteps: VerifyStep[] = [
           <div aria-hidden="true">{{ step.icon }}</div>
           <h3>{{ step.title }}</h3>
           <p>{{ step.description }}</p>
-          <button type="button">{{ step.action }}</button>
+          <button type="button" @click="recordDomainAction(step.action, step.title)">{{ step.action }}</button>
         </article>
       </div>
 
@@ -531,6 +557,18 @@ const verifySteps: VerifyStep[] = [
   color: var(--color-on-brand);
   font-size: 10px;
   font-weight: 700;
+}
+
+.domain-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .dns-state-machine {
