@@ -10,6 +10,12 @@ import {
 
 const loading = ref(false);
 const errorMessage = ref("");
+const quickActionStatus = ref("");
+
+function recordQuickAction(actionLabel: string) {
+  quickActionStatus.value =
+    `UI-only: ${actionLabel} chờ route/API workflow đầy đủ; chưa điều hướng hoặc gọi mutation từ Dashboard.`;
+}
 </script>
 
 <template>
@@ -68,10 +74,18 @@ const errorMessage = ref("");
       <section class="quick-actions-card" aria-labelledby="quick-actions-title">
         <h2 id="quick-actions-title">Quick actions shortcut</h2>
         <div class="quick-actions-grid">
-          <button v-for="action in dashboardQuickActions" :key="action.label" type="button">
+          <button
+            v-for="action in dashboardQuickActions"
+            :key="action.label"
+            type="button"
+            @click="recordQuickAction(action.label)"
+          >
             {{ action.label }}
           </button>
         </div>
+        <p v-if="quickActionStatus" class="quick-action-status" role="status" aria-live="polite">
+          {{ quickActionStatus }}
+        </p>
       </section>
     </template>
   </section>
@@ -305,6 +319,18 @@ const errorMessage = ref("");
 .quick-actions-grid button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 2px;
+}
+
+.quick-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 @media (max-width: 1280px) {
