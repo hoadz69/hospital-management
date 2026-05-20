@@ -29,7 +29,7 @@ const conflictAuditMessage = ref("");
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
   mobile: { label: "390 width", width: 390, minHeight: 760 },
   tablet: { label: "768 width", width: 768, minHeight: 980 },
-  desktop: { label: "1440 width", width: 840, minHeight: 1180 }
+  desktop: { label: "840 canvas", width: 840, minHeight: 1180 }
 };
 
 const zoomScale = computed(() => {
