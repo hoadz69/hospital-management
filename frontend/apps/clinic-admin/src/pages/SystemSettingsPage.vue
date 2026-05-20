@@ -1,25 +1,46 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import {
   buildSystemSettingsSections,
   clinicInfoFields,
   workingHoursRows,
+  type WorkingHoursRow,
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
 
 const sections = buildSystemSettingsSections();
+const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
+const settingsActionStatus = ref("");
 
 function sectionClass(section: SystemSettingsSection) {
   return {
     "settings-section-item": true,
-    "settings-section-item--active": section.active
+    "settings-section-item--active": selectedSection.value === section.value
   };
+}
+
+function selectSection(section: SystemSettingsSection) {
+  selectedSection.value = section.value;
+  settingsActionStatus.value =
+    `UI-only: đang xem ${section.label}; tenant settings section API chưa wired trong slice này.`;
+}
+
+function recordWorkingHoursEdit(row: WorkingHoursRow) {
+  settingsActionStatus.value =
+    `UI-only: Edit ${row.label} chờ tenant working-hours/holiday persistence contract; chưa lưu thay đổi.`;
 }
 </script>
 
 <template>
   <section class="system-settings-page">
     <aside class="settings-sections" aria-label="System settings sections">
-      <button v-for="section in sections" :key="section.value" type="button" :class="sectionClass(section)">
+      <button
+        v-for="section in sections"
+        :key="section.value"
+        type="button"
+        :class="sectionClass(section)"
+        @click="selectSection(section)"
+      >
         {{ section.label }}
       </button>
     </aside>
@@ -43,9 +64,13 @@ function sectionClass(section: SystemSettingsSection) {
           </span>
           <strong>{{ row.label }}</strong>
           <span>{{ row.hours }}</span>
-          <button type="button">Edit</button>
+          <button type="button" @click="recordWorkingHoursEdit(row)">Edit</button>
         </article>
       </section>
+
+      <p v-if="settingsActionStatus" class="settings-action-status" role="status" aria-live="polite">
+        {{ settingsActionStatus }}
+      </p>
     </div>
   </section>
 </template>
@@ -221,6 +246,18 @@ function sectionClass(section: SystemSettingsSection) {
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.settings-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 @media (max-width: 980px) {
