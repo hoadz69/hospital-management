@@ -10,6 +10,7 @@ const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
 const slides = ref<WebsiteSlider[]>([]);
 const selectedSlideId = ref<string | null>(null);
+const sliderActionStatus = ref("");
 
 const fallbackSlides: WebsiteSlider[] = [
   {
@@ -82,6 +83,29 @@ function selectSlide(slide: WebsiteSlider) {
   selectedSlideId.value = slide.id;
 }
 
+function recordSliderAction(action: "add" | "image") {
+  sliderActionStatus.value =
+    action === "add"
+      ? "UI-only: Thêm slide chờ Website CMS slider mutation API; chưa tạo slider mới."
+      : "UI-only: Đổi hình nền chờ media upload/slider update API; chưa upload file hoặc lưu cấu hình.";
+}
+
+function selectPreviewSlide(direction: "previous" | "next") {
+  const slidesToNavigate = orderedSlides.value;
+  const currentIndex = slidesToNavigate.findIndex((slide) => slide.id === selectedSlide.value.id);
+  const fallbackIndex = currentIndex < 0 ? 0 : currentIndex;
+  const offset = direction === "previous" ? -1 : 1;
+  const nextIndex = (fallbackIndex + offset + slidesToNavigate.length) % slidesToNavigate.length;
+  const nextSlide = slidesToNavigate[nextIndex];
+
+  if (!nextSlide) {
+    return;
+  }
+
+  selectedSlideId.value = nextSlide.id;
+  sliderActionStatus.value = `Preview only: đang xem ${nextSlide.title}; chưa lưu thứ tự/autoplay vào Website CMS.`;
+}
+
 async function loadSliderSettings() {
   pageState.value = "loading";
   pageMessage.value = undefined;
@@ -120,7 +144,7 @@ onMounted(loadSliderSettings);
       <aside class="slide-list-panel" aria-label="Slides">
         <header>
           <h2 id="slider-editor-title">Slides ({{ orderedSlides.length }})</h2>
-          <button type="button"><span aria-hidden="true">+</span> Thêm slide</button>
+          <button type="button" @click="recordSliderAction('add')"><span aria-hidden="true">+</span> Thêm slide</button>
         </header>
 
         <button
@@ -166,7 +190,7 @@ onMounted(loadSliderSettings);
                 <strong>hero-doctor-team.jpg</strong>
                 <small>1920×1080 · 248 KB · AVIF tự generate</small>
               </span>
-              <button type="button">Đổi</button>
+              <button type="button" @click="recordSliderAction('image')">Đổi</button>
             </div>
           </div>
 
@@ -198,19 +222,23 @@ onMounted(loadSliderSettings);
           </header>
 
           <div class="slider-preview">
-            <button type="button" aria-label="Previous slide">‹</button>
+            <button type="button" aria-label="Previous slide" @click="selectPreviewSlide('previous')">‹</button>
             <div class="preview-copy">
               <h3>{{ selectedSlide.title }}</h3>
               <p>{{ selectedSlide.subtitle ?? "Đội ngũ bác sĩ chuyên khoa với hơn 12 năm kinh nghiệm" }}</p>
               <a :href="selectedSlide.ctaUrl ?? '/booking'">{{ selectedSlide.ctaText ?? "Đặt lịch ngay" }} →</a>
             </div>
-            <button type="button" aria-label="Next slide">›</button>
+            <button type="button" aria-label="Next slide" @click="selectPreviewSlide('next')">›</button>
           </div>
 
           <div class="dots" aria-hidden="true">
             <span v-for="slide in orderedSlides" :key="slide.id" :class="{ active: selectedSlide.id === slide.id }"></span>
           </div>
         </section>
+
+        <p v-if="sliderActionStatus" class="slider-action-status" role="status" aria-live="polite">
+          {{ sliderActionStatus }}
+        </p>
       </div>
     </template>
   </section>
@@ -439,6 +467,18 @@ onMounted(loadSliderSettings);
   color: var(--color-text-primary);
   font-size: 11px;
   font-weight: 700;
+}
+
+.slider-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .field-grid {
