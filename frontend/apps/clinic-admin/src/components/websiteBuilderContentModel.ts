@@ -28,6 +28,15 @@ export type BuilderPublishHistoryRow = {
   isLive: boolean;
 };
 
+export type BuilderPublishHistoryDiffRow = {
+  id: string;
+  label: string;
+  before: string;
+  after: string;
+};
+
+export type BuilderPublishHistoryAction = "diff" | "rollback" | "export";
+
 export const builderContentPages: readonly BuilderContentPage[] = [
   { id: "home", label: "Home", isSelected: true },
   { id: "services", label: "Services", isSelected: false },
@@ -138,6 +147,103 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     isLive: false
   }
 ] as const;
+
+export const builderPublishRetentionNote =
+  "Retention: 90 day rolling window. Rollback restore content + style trong cùng một atomic transaction khi Website CMS contract được mở.";
+
+const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHistoryDiffRow[]> = {
+  live: [
+    {
+      id: "hero-slider",
+      label: "Hero slider",
+      before: "Slider cũ: Health check tổng quát",
+      after: "Slider live: Tim mạch chuyên sâu + CTA đặt lịch"
+    },
+    {
+      id: "services",
+      label: "Services",
+      before: "7 dịch vụ công khai",
+      after: "9 dịch vụ công khai, thêm Da liễu và Nhi khoa"
+    }
+  ],
+  v23: [
+    {
+      id: "template",
+      label: "Template",
+      before: "Family Clinic layout",
+      after: "Dermatology Studio style only"
+    },
+    {
+      id: "palette",
+      label: "Brand tokens",
+      before: "Teal primary + coral accent",
+      after: "Dermatology palette, giữ nguyên content"
+    }
+  ],
+  v22: [
+    {
+      id: "hero-copy",
+      label: "Hero copy",
+      before: "Chăm sóc sức khỏe toàn diện",
+      after: "Đặt lịch khám nhanh trong 60 giây"
+    },
+    {
+      id: "favicon",
+      label: "Favicon",
+      before: "Default clinic mark",
+      after: "Custom medicare-demo icon"
+    }
+  ],
+  v21: [
+    {
+      id: "doctor-list",
+      label: "Doctor list",
+      before: "3 bác sĩ hiển thị",
+      after: "4 bác sĩ hiển thị, thêm BS Hà"
+    },
+    {
+      id: "profile-link",
+      label: "Profile link",
+      before: "Không có profile công khai",
+      after: "Có thẻ doctor profile trong navigation"
+    }
+  ],
+  v20: [
+    {
+      id: "domain",
+      label: "Custom domain",
+      before: "medicare-demo.clinicos.local",
+      after: "clinic-saigon.vn pending DNS verify"
+    },
+    {
+      id: "seo",
+      label: "SEO canonical",
+      before: "Subdomain canonical",
+      after: "Custom domain canonical queued"
+    }
+  ]
+};
+
+export function getBuilderPublishHistoryDiffRows(
+  rowId: string
+): readonly BuilderPublishHistoryDiffRow[] {
+  return builderPublishHistoryDiffRows[rowId] ?? [];
+}
+
+export function getBuilderPublishHistoryActionMessage(
+  row: BuilderPublishHistoryRow,
+  action: BuilderPublishHistoryAction
+) {
+  if (action === "diff") {
+    return `Diff preview ${row.versionLabel}: side-by-side content/style snapshot, UI-only until Website CMS diff API exists.`;
+  }
+
+  if (action === "rollback") {
+    return `Rollback ${row.versionLabel}: handoff only; real restore must be content + style trong một atomic transaction.`;
+  }
+
+  return "Export log: handoff only; real export waits for Website CMS audit/history endpoint.";
+}
 
 export function getBuilderNavigationVisibilityCounts(rows: readonly BuilderNavigationRow[] = builderNavigationRows) {
   return rows.reduce(
