@@ -27,7 +27,7 @@ function metricClass(tone: ReportsMetricTone) {
     <StatePanel
       v-if="loading"
       title="Dang tai bao cao"
-      description="Reports se hien thi KPI, tab analytics va chart placeholder theo Figma V3."
+      description="Reports se hien thi KPI, tab analytics va bieu do theo Figma V3."
       tone="loading"
       busy
     />
@@ -75,7 +75,7 @@ function metricClass(tone: ReportsMetricTone) {
         </article>
       </section>
 
-      <section class="charts-grid" aria-label="Reports chart placeholders">
+      <section class="charts-grid" aria-label="Reports charts">
         <article v-for="chart in reportsChartPlaceholders" :key="chart.id" class="chart-card">
           <h2>{{ chart.title }}</h2>
           <div class="chart-placeholder" role="img" :aria-label="chart.label">

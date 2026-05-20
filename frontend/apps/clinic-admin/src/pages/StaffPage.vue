@@ -71,7 +71,7 @@ onMounted(loadStaff);
       <section class="doctors-header" aria-labelledby="doctors-title">
         <div>
           <h2 id="doctors-title">Bác sĩ ({{ doctorCards.length }})</h2>
-          <p>Doctors List (wireframe)</p>
+          <p>Doctor directory</p>
         </div>
         <div class="header-actions">
           <StatusPill :label="dataSourceLabel" tone="info" />
@@ -118,7 +118,7 @@ onMounted(loadStaff);
         <div class="schedule-toolbar">
           <div>
             <h3>{{ selectedScheduleGrid.doctorName }} — {{ selectedScheduleGrid.weekLabel }}</h3>
-            <p>Doctor Schedule Grid (wireframe)</p>
+            <p>Weekly schedule grid</p>
           </div>
 
           <div class="schedule-actions">

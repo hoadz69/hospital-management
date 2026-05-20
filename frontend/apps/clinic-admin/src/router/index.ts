@@ -54,7 +54,7 @@ export const clinicAdminChildRoutes = [
     path: "dashboard",
     component: DashboardPage,
     meta: {
-      title: "Dashboard Overview (wireframe)",
+      title: "Dashboard Overview",
       subtitle: "Theo doi KPI, timeline lich hen va shortcut van hanh theo Figma V3."
     }
   },
@@ -70,7 +70,7 @@ export const clinicAdminChildRoutes = [
     path: "staff",
     component: StaffPage,
     meta: {
-      title: "Doctors List (wireframe)",
+      title: "Doctors List",
       subtitle: "Quan ly doctor card grid va schedule grid theo Figma V3."
     }
   },
@@ -78,7 +78,7 @@ export const clinicAdminChildRoutes = [
     path: "appointments",
     component: AppointmentsPage,
     meta: {
-      title: "Appointments Calendar (wireframe)",
+      title: "Appointments Calendar",
       subtitle: "Theo doi lich hen theo week calendar, filter va detail drawer theo Figma V3."
     }
   },
@@ -86,7 +86,7 @@ export const clinicAdminChildRoutes = [
     path: "patients",
     component: PatientsPage,
     meta: {
-      title: "Patients List (wireframe)",
+      title: "Patients List",
       subtitle: "API-backed patient list, PII guard va detail tabs theo Figma V3."
     }
   },
@@ -94,7 +94,7 @@ export const clinicAdminChildRoutes = [
     path: "records",
     component: RecordsPage,
     meta: {
-      title: "Records APSO — BN Trần Thị B (wireframe)",
+      title: "Records APSO — BN Trần Thị B",
       subtitle: "Ho so kham APSO scan-first voi Assessment va Plan uu tien theo Figma V3."
     }
   },
@@ -110,7 +110,7 @@ export const clinicAdminChildRoutes = [
     path: "website/menu-content",
     component: WebsiteBuilderMenuContentPage,
     meta: {
-      title: "Menu/Content Builder (wireframe)",
+      title: "Menu/Content Builder",
       subtitle: "Quan ly pages, navigation tree va visibility states theo Figma V3."
     }
   },
@@ -118,7 +118,7 @@ export const clinicAdminChildRoutes = [
     path: "website/publish-history",
     component: PublishHistoryPage,
     meta: {
-      title: "Publish History (wireframe)",
+      title: "Publish History",
       subtitle: "Theo doi version snapshot, diff va rollback handoff theo Figma V3."
     }
   },
@@ -166,7 +166,7 @@ export const clinicAdminChildRoutes = [
     path: billingRouteSegment,
     component: BillingPage,
     meta: {
-      title: "Payments & Invoices (wireframe)",
+      title: "Payments & Invoices",
       subtitle: "Theo doi invoices, revenue chart va export/refund flow handoff theo Figma V3."
     }
   },
@@ -174,7 +174,7 @@ export const clinicAdminChildRoutes = [
     path: "reports",
     component: ReportsPage,
     meta: {
-      title: "Reports Analytics (wireframe)",
+      title: "Reports Analytics",
       subtitle: "Theo doi KPI, tab analytics va export CSV theo Figma V3."
     }
   },
@@ -182,7 +182,7 @@ export const clinicAdminChildRoutes = [
     path: "notifications",
     component: NotificationsPage,
     meta: {
-      title: "Notifications (wireframe)",
+      title: "Notifications",
       subtitle: "Inbox notifications voi filter unread/type va mark-read surface theo Figma V3."
     }
   },
@@ -190,7 +190,7 @@ export const clinicAdminChildRoutes = [
     path: "settings",
     component: SystemSettingsPage,
     meta: {
-      title: "System Settings (wireframe)",
+      title: "System Settings",
       subtitle: "Cau hinh clinic info, working hours va integration surface theo Figma V3."
     }
   }
