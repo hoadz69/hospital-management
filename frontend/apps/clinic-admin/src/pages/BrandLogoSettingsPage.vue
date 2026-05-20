@@ -15,6 +15,7 @@ type BrandAsset = {
 type BrandColor = {
   label: string;
   value: string;
+  displayValue: string;
 };
 
 const pageState = ref<PageState>("loading");
@@ -24,10 +25,15 @@ const clinicDisplayName = ref("Phòng khám đa khoa Sài Gòn Q1");
 const publishDialogOpen = ref(false);
 const publishStatusMessage = ref("");
 const conflictAuditMessage = ref("");
-const brandColors = ref<Record<string, string>>({
-  primary: "#1E5BD6",
-  secondary: "#14B8A6",
-  accent: "#FFB7A0"
+const defaultBrandColors = {
+  primary: { value: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
+  secondary: { value: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
+  accent: { value: "var(--color-brand-secondary)", displayValue: "--color-brand-secondary" }
+} as const;
+const brandColors = ref<Record<keyof typeof defaultBrandColors, string>>({
+  primary: defaultBrandColors.primary.value,
+  secondary: defaultBrandColors.secondary.value,
+  accent: defaultBrandColors.accent.value
 });
 
 const assets: BrandAsset[] = [
@@ -37,11 +43,16 @@ const assets: BrandAsset[] = [
   { label: "OG Image", helper: "1.91:1 · 1200×630 JPG", tone: "upload" }
 ];
 
-const colorCards = computed<BrandColor[]>(() => [
-  { label: "Primary", value: brandColors.value.primary ?? "#1E5BD6" },
-  { label: "Secondary", value: brandColors.value.secondary ?? "#14B8A6" },
-  { label: "Accent", value: brandColors.value.accent ?? "#FFB7A0" }
-]);
+const colorCards = computed<BrandColor[]>(() =>
+  (["primary", "secondary", "accent"] as const).map((key) => {
+    const value = brandColors.value[key] || defaultBrandColors[key].value;
+    return {
+      label: key === "primary" ? "Primary" : key === "secondary" ? "Secondary" : "Accent",
+      value,
+      displayValue: value.startsWith("var(") ? defaultBrandColors[key].displayValue : value.toUpperCase()
+    };
+  })
+);
 
 async function loadSettings() {
   pageState.value = "loading";
@@ -53,9 +64,9 @@ async function loadSettings() {
     brandName.value = settings.seoMeta.title || "ClinicOS";
     clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
     brandColors.value = {
-      primary: settings.brandColors.primary ?? "#1E5BD6",
-      secondary: settings.brandColors.secondary ?? "#14B8A6",
-      accent: settings.brandColors.accent ?? "#FFB7A0"
+      primary: settings.brandColors.primary ?? defaultBrandColors.primary.value,
+      secondary: settings.brandColors.secondary ?? defaultBrandColors.secondary.value,
+      accent: settings.brandColors.accent ?? defaultBrandColors.accent.value
     };
     pageState.value = "ready";
   } catch (error) {
@@ -159,7 +170,7 @@ function recordConflictAudit(action: "refresh" | "override") {
               <button class="color-button" type="button">
                 <span class="color-swatch" :style="{ backgroundColor: color.value }" aria-hidden="true"></span>
                 <span>
-                  <strong>{{ color.value.toUpperCase() }}</strong>
+                  <strong>{{ color.displayValue }}</strong>
                   <small>Click để chọn màu</small>
                 </span>
               </button>

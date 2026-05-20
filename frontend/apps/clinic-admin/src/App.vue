@@ -8,8 +8,8 @@
 }
 
 html {
-  background: #f7fafc;
-  color: #102a43;
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
   font-family: Inter, system-ui, sans-serif;
 }
 
