@@ -131,11 +131,11 @@ Lead Agent phải xử lý các prompt ngắn sau như feature-team triggers:
 - `Lead Agent: bắt đầu <task>`: intake + lane classification + team assembly; nếu task đã có scope rõ trong lane plan/current-task/handoff/roadmap thì implement/resume đúng scope ngay; nếu chưa rõ thì tạo/update lane plan cụ thể và dừng ở approval gate.
 - `Lead Agent: làm tiếp <task>`: resume từ `git status`, lane checkpoint/current-task/plan; tiếp tục đúng approved scope.
 - `Lead Agent: verify <task>`: chạy Step 7 với QA Agent; không code thêm nếu owner chưa yêu cầu vá.
-- `Lead Agent: chia commit <task>`: chạy review/scope/secret/artifact check và đề xuất commit split; chỉ stage/commit khi owner yêu cầu commit rõ.
+- `Lead Agent: chia commit <task>`: chạy review/scope/secret/artifact check và commit split nếu owner yêu cầu commit rõ; không push nếu owner chưa yêu cầu.
 
 Default Short Prompt Guardrails:
 
-- Không commit, không push, không stage, trừ khi owner yêu cầu rõ thao tác commit/stage trong prompt hiện tại.
+- Không commit, không push, không stage, trừ khi owner yêu cầu rõ thao tác commit/stage trong prompt hiện tại hoặc active goal đã yêu cầu commit cadence/chia commit.
 - Không acknowledge-only.
 - Không hỏi lại approval nếu task đã có scope rõ trong lane plan/current-task/handoff/roadmap.
 - Không sửa ngoài scope.
@@ -179,6 +179,13 @@ Agent assembly mặc định:
 - Docs/workflow task: Lead + Documentation; Architect/QA nếu rule ảnh hưởng workflow lớn.
 
 Lead report tối thiểu phải ghi: lane đã phân loại, agents đã tự chọn, action đã làm (`implement`/`resume`/`verify`/`commit-split`/`plan-only`), file sửa/tạo hoặc file đã review, verify pass/fail nếu có, docs cập nhật nếu có, dirty/untracked còn lại, artifact/log không commit, commit split đề xuất nếu có, và xác nhận không commit/push/stage theo guardrail mặc định.
+
+Commit cadence khi owner đã yêu cầu commit:
+
+- Sau mỗi slice đã verify hoặc khi diff code chạm khoảng 5+ file runtime/test/docs liên quan, Lead phải chia và tạo commit theo nhóm tri thức thay vì tiếp tục gom.
+- Commit split ưu tiên theo lane/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test.
+- Trước commit code runtime phải chạy verify đúng lane và `gitnexus detect-changes --scope all` nếu GitNexus sẵn sàng. Nếu detect báo HIGH/CRITICAL vì full dirty/range rộng, report risk ngắn rồi vẫn commit split khi verify lane pass.
+- Không push, không force-push, không stage artifact/log/screenshot/generated/local-secret/unrelated dirty nếu owner chưa yêu cầu rõ.
 
 Ví dụ sai:
 
@@ -373,7 +380,7 @@ Feature team duty:
 
 - Khi owner yêu cầu feature mới, Lead Agent chạy đủ Step 0–10 trong "Feature Team Execution Workflow".
 - Lead Agent không tự ôm hết nếu có agent phù hợp; phải assemble đúng team theo loại feature (UI / API / full-stack / deployment / data).
-- Sau khi gom output, Lead Agent đề xuất commit split theo lane, không commit thay owner.
+- Sau khi gom output, Lead Agent đề xuất commit split theo lane; nếu owner/active goal đã yêu cầu commit cadence thì commit luôn các slice đã verify, không chờ bị nhắc lại.
 
 Lead-plan rule:
 
@@ -385,7 +392,7 @@ Docs/config/agent workflow trực tiếp -> được sửa nhỏ ngay và report
 
 Guardrail:
 
-- Không commit/push nếu owner chưa yêu cầu.
+- Không commit/push nếu owner chưa yêu cầu; khi owner/active goal đã yêu cầu commit cadence thì commit slice đã verify theo Commit Cadence, nhưng vẫn không push nếu chưa được yêu cầu.
 - Không ghi secret, IP server thật, private key, token hoặc connection string thật vào repo.
 - Không chuyển phase sang Done nếu verify bắt buộc chưa pass.
 - Không sửa ngoài scope.

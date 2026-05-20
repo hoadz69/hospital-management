@@ -1,6 +1,6 @@
 # Full Team Loop Prompt - Hospital Management
 
-Muc tieu: tiep tuc Full Team Loop cho repo `hospital-management`, chon slice tiep theo tu current-task/plan, lam trong scope hep, verify dung muc, cap nhat handoff ngan, khong stage/commit/push neu owner chua yeu cau.
+Muc tieu: tiep tuc Full Team Loop cho repo `hospital-management`, chon slice tiep theo tu current-task/plan, lam trong scope hep, verify dung muc, cap nhat handoff ngan, khong stage/commit/push neu owner chua yeu cau. Neu owner/active goal da yeu cau commit cadence hoac "chia ra ma commit", thi phai commit cac slice da verify theo nhom tri thuc, khong ngam diff code qua nhieu slice.
 
 ## Bootstrap
 
@@ -21,6 +21,14 @@ Muc tieu: tiep tuc Full Team Loop cho repo `hospital-management`, chon slice tie
 3. Neu slice chua ro, cap nhat plan ngan voi scope/files/acceptance/verify roi dung o gate neu can.
 4. Neu owner da noi `lam tiep`, `thuc hien`, `/goal`, `approved`, hoac active goal yeu cau tiep tuc, thuc hien slice trong scope da ghi.
 5. Sau slice: verify, update lane handoff ngan, quay lai doc Next neu con actionable.
+
+## Commit Cadence
+
+- Default guardrail van la khong stage/commit/push khi owner chua yeu cau ro.
+- Khi owner/active goal da yeu cau commit cadence, `chia commit`, hoac "lam den dau commit den do", Lead phai stage/commit sau moi slice verified hoac khi diff code cham khoang 5+ file runtime/test/docs lien quan.
+- Moi commit phai theo tri thuc/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test. Khong gom frontend + backend + docs neu co the tach hop ly.
+- Truoc commit code runtime phai chay verify dung lane va `gitnexus detect-changes --scope all` neu san sang. Neu detect risk HIGH/CRITICAL do tong dirty/range rong, van duoc commit split sau khi da report va verify lane pass.
+- Khong push neu owner chua yeu cau ro. Khong stage screenshot/log/generated artifacts hoac dirty owner/unrelated.
 
 ## Runtime / Smoke
 
@@ -69,6 +77,6 @@ Muc tieu: tiep tuc Full Team Loop cho repo `hospital-management`, chon slice tie
 
 - Khong hardcode tenant/user/security context, secret, IP, token, connection string.
 - Khong revert/xoa thay doi owner.
-- Khong stage/commit/push neu owner chua yeu cau ro.
+- Khong stage/commit/push neu owner chua yeu cau ro; neu owner/active goal da yeu cau commit cadence thi commit slice da verify theo rule Commit Cadence.
 - Khong stage screenshot/log/generated artifacts.
 - Handoff ngan: lane, action, files changed/reviewed, verify, skipped/blocker, dirty, next.

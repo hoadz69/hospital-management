@@ -35,7 +35,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 
 ## Guardrails Bat Buoc
 
-- Khong commit, push, stage neu owner chua yeu cau ro.
+- Khong commit, push, stage neu owner chua yeu cau ro. Neu owner/active goal da yeu cau commit cadence, `chia commit`, hoac "lam den dau commit den do", Lead phai stage/commit cac slice da verify theo nhom tri thuc; khong ngam diff code qua nhieu slice. Khong push neu owner chua yeu cau ro.
 - Khong revert/xoa thay doi cua owner. Neu worktree dirty, doc va lam viec quanh thay doi do.
 - Khong xoa file neu owner chua yeu cau, tru file moi do chinh task hien tai tao ra.
 - Khong dua secret, IP server that, connection string that, token, SSH key/private key vao repo/docs/log.
@@ -51,6 +51,14 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Neu owner yeu cau implement/code/action ma chua co plan duyet: tao lead-plan truoc va dung, tru khi owner noi ro lam luon/da duyet.
 - Neu owner noi ro lam luon/da duyet/bat dau implement/tiep tuc approved scope: thuc hien trong scope, van giu guardrails.
 - Prompt ngan `Lead Agent: bat dau/lam tiep/verify/chia commit <task>` la action trigger that; khong acknowledge-only. Chi tiet canonical nam trong `docs/agent-playbook.md`.
+
+## Commit Cadence
+
+- Default guardrail: khong stage/commit/push khi owner chua yeu cau ro.
+- Neu prompt hien tai, active goal, hoac owner context da yeu cau commit cadence/chia commit, agent phai commit sau moi slice verified hoac khi diff code cham khoang 5+ file runtime/test/docs lien quan.
+- Commit split theo tri thuc/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test. Khong gom cross-lane neu co the tach.
+- Truoc commit code runtime phai chay verify dung lane va GitNexus detect neu san sang; detect HIGH/CRITICAL do full dirty/range rong phai report, sau do tiep tuc commit split neu lane verify pass.
+- Khong push neu owner chua yeu cau ro. Khong stage screenshot/log/generated artifact, secret, local env, `.claude/settings.local.json`, hoac dirty owner/unrelated.
 
 ## Lane Rule
 
