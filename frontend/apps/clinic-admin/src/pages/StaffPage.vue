@@ -51,6 +51,17 @@ function recordStaffAction(action: "add" | "save") {
   staffActionStatus.value = `UI-only: Schedule save cho ${doctorName} chờ staff schedule mutation; chưa gọi API.`;
 }
 
+function selectScheduleMode(mode: "weekly" | "one-off") {
+  if (mode === "weekly") {
+    scheduleMode.value = mode;
+    staffActionStatus.value = "Weekly schedule grid active: dùng staff read/list contract hiện có.";
+    return;
+  }
+
+  staffActionStatus.value =
+    "UI-only: One-off schedule chờ staff availability exception contract; vẫn giữ Weekly grid hiện tại.";
+}
+
 function blockClass(tone: DoctorScheduleBlockTone) {
   return `schedule-block schedule-block--${tone}`;
 }
@@ -141,14 +152,14 @@ onMounted(loadStaff);
               <button
                 type="button"
                 :class="{ active: scheduleMode === 'weekly' }"
-                @click="scheduleMode = 'weekly'"
+                @click="selectScheduleMode('weekly')"
               >
                 Weekly recurring
               </button>
               <button
                 type="button"
                 :class="{ active: scheduleMode === 'one-off' }"
-                @click="scheduleMode = 'one-off'"
+                @click="selectScheduleMode('one-off')"
               >
                 One-off
               </button>
