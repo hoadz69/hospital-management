@@ -25,6 +25,7 @@ const clinicDisplayName = ref("Phòng khám đa khoa Sài Gòn Q1");
 const publishDialogOpen = ref(false);
 const publishStatusMessage = ref("");
 const conflictAuditMessage = ref("");
+const brandActionStatus = ref("");
 const defaultBrandColors = {
   primary: { value: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
   secondary: { value: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
@@ -102,6 +103,11 @@ function recordConflictAudit(action: "refresh" | "override") {
   conflictAuditMessage.value =
     `Audit local: ${actionLabel} conflict section ${builderConflictState.sectionName} để ${intent}. Chưa gọi Website CMS API.`;
 }
+
+function recordBrandAction(action: string) {
+  brandActionStatus.value =
+    `UI-only: ${action} chờ Website CMS brand/media/typography contract; chưa upload file hoặc lưu cấu hình.`;
+}
 </script>
 
 <template>
@@ -151,7 +157,7 @@ function recordConflictAudit(action: "refresh" | "override") {
           <div class="asset-grid">
             <article v-for="asset in assets" :key="asset.label" class="asset-card">
               <h3>{{ asset.label }}</h3>
-              <button class="asset-dropzone" :data-tone="asset.tone" type="button">
+              <button class="asset-dropzone" :data-tone="asset.tone" type="button" @click="recordBrandAction(asset.label)">
                 <span v-if="asset.tone === 'favicon'" class="favicon-mark" aria-hidden="true"></span>
                 <span v-else-if="asset.tone === 'upload'" class="upload-mark" aria-hidden="true">📤</span>
                 <strong v-else>{{ brandName }}</strong>
@@ -167,7 +173,7 @@ function recordConflictAudit(action: "refresh" | "override") {
           <div class="color-grid">
             <article v-for="color in colorCards" :key="color.label" class="color-card">
               <h3>{{ color.label }}</h3>
-              <button class="color-button" type="button">
+              <button class="color-button" type="button" @click="recordBrandAction(`${color.label} color`)">
                 <span class="color-swatch" :style="{ backgroundColor: color.value }" aria-hidden="true"></span>
                 <span>
                   <strong>{{ color.displayValue }}</strong>
@@ -183,11 +189,11 @@ function recordConflictAudit(action: "refresh" | "override") {
           <div class="font-grid">
             <label>
               <span>Heading font</span>
-              <button type="button">Inter — Bold <b aria-hidden="true">▾</b></button>
+              <button type="button" @click="recordBrandAction('Heading font')">Inter — Bold <b aria-hidden="true">▾</b></button>
             </label>
             <label>
               <span>Body font</span>
-              <button type="button">Inter — Regular <b aria-hidden="true">▾</b></button>
+              <button type="button" @click="recordBrandAction('Body font')">Inter — Regular <b aria-hidden="true">▾</b></button>
             </label>
           </div>
           <div class="sample-box">
@@ -195,24 +201,28 @@ function recordConflictAudit(action: "refresh" | "override") {
             <p>Phòng khám đa khoa hiện đại — đặt lịch dễ dàng, chăm sóc tận tâm.</p>
           </div>
         </section>
+
+        <p v-if="brandActionStatus" class="brand-action-status" role="status" aria-live="polite">
+          {{ brandActionStatus }}
+        </p>
       </div>
 
       <aside class="preview-panel" aria-label="Live preview homepage">
         <header>
           <span aria-hidden="true">📱</span>
           <strong>Live preview homepage</strong>
-          <button type="button" aria-label="Refresh preview">🔄</button>
+          <button type="button" aria-label="Refresh preview" @click="recordBrandAction('Refresh preview')">🔄</button>
         </header>
         <div class="mobile-preview">
           <div class="preview-nav">
             <span class="preview-logo" aria-hidden="true"></span>
             <strong>{{ brandName }}</strong>
-            <button type="button">Đặt lịch</button>
+            <button type="button" @click="recordBrandAction('Preview nav CTA')">Đặt lịch</button>
           </div>
           <section class="preview-hero">
             <h3>Chăm sóc sức khỏe tận tâm</h3>
             <p>{{ clinicDisplayName }}</p>
-            <button type="button">Đặt lịch ngay →</button>
+            <button type="button" @click="recordBrandAction('Preview hero CTA')">Đặt lịch ngay →</button>
           </section>
           <div class="preview-services">
             <article v-for="index in 3" :key="index">
@@ -549,6 +559,18 @@ function recordConflictAudit(action: "refresh" | "override") {
   border-radius: var(--radius-input);
   padding: 16px 20px;
   background: var(--color-surface-muted);
+}
+
+.brand-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .sample-box strong {
