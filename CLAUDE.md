@@ -208,7 +208,7 @@ Nếu session trước chết giữa lúc implement, session mới phải chạy
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **hospital-management** (5035 symbols, 10716 relationships, 293 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **hospital-management** (5448 symbols, 11268 relationships, 294 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

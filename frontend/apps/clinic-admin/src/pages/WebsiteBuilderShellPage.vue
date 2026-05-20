@@ -81,6 +81,36 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   openSectionMenuId.value = openSectionMenuId.value === sectionId ? null : sectionId;
 }
 
+function setBreakpoint(breakpointId: BuilderBreakpointId) {
+  activeBreakpoint.value = breakpointId;
+  builderActionStatus.value =
+    `UI-only: đổi preview sang ${previewCanvasConfig[breakpointId].label}; chưa render iframe sandbox từ builder draft API.`;
+}
+
+function setZoom(zoom: (typeof builderZoomLevels)[number]) {
+  activeZoom.value = zoom;
+  builderActionStatus.value =
+    `UI-only: zoom canvas ${zoom}; chỉ dùng transform preview local, chưa lưu cấu hình builder.`;
+}
+
+function setActiveTab(tabId: BuilderInspectorTabId) {
+  activeTab.value = tabId;
+  builderActionStatus.value =
+    `UI-only: mở property tab ${tabId}; các field vẫn là draft local cho tới khi builder store/API sẵn sàng.`;
+}
+
+function toggleSectionRail() {
+  isSectionRailCollapsed.value = !isSectionRailCollapsed.value;
+  builderActionStatus.value =
+    `UI-only: ${isSectionRailCollapsed.value ? "thu gọn" : "mở"} section rail bằng transition 180ms; chưa lưu workspace preference.`;
+}
+
+function togglePropertyPanel() {
+  isPropertyPanelCollapsed.value = !isPropertyPanelCollapsed.value;
+  builderActionStatus.value =
+    `UI-only: ${isPropertyPanelCollapsed.value ? "thu gọn" : "mở"} property panel bằng transition 180ms; chưa lưu workspace preference.`;
+}
+
 function recordConflictAudit(action: "refresh" | "override") {
   const actionLabel = action === "refresh" ? "Refresh" : "Override";
   const intent =
@@ -114,7 +144,7 @@ function recordBuilderAction(actionLabel: string) {
             :key="breakpoint.id"
             type="button"
             :class="{ 'is-active': activeBreakpoint === breakpoint.id }"
-            @click="activeBreakpoint = breakpoint.id"
+            @click="setBreakpoint(breakpoint.id)"
           >
             <span aria-hidden="true">{{ breakpoint.icon }}</span>
             {{ breakpoint.label }}
@@ -167,7 +197,7 @@ function recordBuilderAction(actionLabel: string) {
             type="button"
             :aria-label="isSectionRailCollapsed ? 'Expand sections panel' : 'Collapse sections panel'"
             :aria-expanded="!isSectionRailCollapsed"
-            @click="isSectionRailCollapsed = !isSectionRailCollapsed"
+            @click="toggleSectionRail"
           >
             {{ isSectionRailCollapsed ? "→" : "←" }}
           </button>
@@ -229,7 +259,7 @@ function recordBuilderAction(actionLabel: string) {
               :key="zoom"
               type="button"
               :class="{ 'is-active': activeZoom === zoom }"
-              @click="activeZoom = zoom"
+              @click="setZoom(zoom)"
             >
               {{ zoom }}
             </button>
@@ -274,7 +304,7 @@ function recordBuilderAction(actionLabel: string) {
               role="tab"
               :aria-selected="activeTab === tab.id"
               :class="{ 'is-active': activeTab === tab.id }"
-              @click="activeTab = tab.id"
+              @click="setActiveTab(tab.id)"
             >
               {{ tab.label }}
             </button>
@@ -284,7 +314,7 @@ function recordBuilderAction(actionLabel: string) {
             type="button"
             :aria-label="isPropertyPanelCollapsed ? 'Expand properties panel' : 'Collapse properties panel'"
             :aria-expanded="!isPropertyPanelCollapsed"
-            @click="isPropertyPanelCollapsed = !isPropertyPanelCollapsed"
+            @click="togglePropertyPanel"
           >
             {{ isPropertyPanelCollapsed ? "←" : "→" }}
           </button>
