@@ -34,15 +34,41 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
   billingActionStatus.value =
     `UI-only: ${actionLabel} ${invoice.id} cho ${invoice.patient} chờ ${contractLabel}; chưa gọi persistence/export.`;
 }
+
+function selectBillingTab(tab: "invoices" | "payments") {
+  activeTab.value = tab;
+  billingActionStatus.value =
+    tab === "invoices"
+      ? "UI-only: xem Invoices theo Figma frame 123:251; dữ liệu vẫn là Figma local tới khi billing API sẵn sàng."
+      : "UI-only: Payments reconciliation/refund panel chờ billing payment API; không reuse invoice rows để giả dữ liệu thanh toán.";
+}
+
+function selectRevenueRange(range: PaymentChartRange["value"]) {
+  selectedRange.value = range;
+  billingActionStatus.value =
+    `UI-only: đổi revenue range ${range}; chart vẫn dùng bars Figma local tới khi billing analytics API có filter thật.`;
+}
 </script>
 
 <template>
   <section class="payments-page">
     <div class="tabs" role="tablist" aria-label="Payments views">
-      <button type="button" :class="{ active: activeTab === 'invoices' }" @click="activeTab = 'invoices'">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'invoices'"
+        :class="{ active: activeTab === 'invoices' }"
+        @click="selectBillingTab('invoices')"
+      >
         Invoices
       </button>
-      <button type="button" :class="{ active: activeTab === 'payments' }" @click="activeTab = 'payments'">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'payments'"
+        :class="{ active: activeTab === 'payments' }"
+        @click="selectBillingTab('payments')"
+      >
         Payments
       </button>
     </div>
@@ -56,7 +82,7 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
             :key="range.value"
             type="button"
             :class="{ active: selectedRange === range.value }"
-            @click="selectedRange = range.value"
+            @click="selectRevenueRange(range.value)"
           >
             {{ range.label }}
           </button>
@@ -75,7 +101,7 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
       </div>
     </section>
 
-    <section class="invoice-panel" aria-labelledby="payments-invoice-title">
+    <section v-if="activeTab === 'invoices'" class="invoice-panel" aria-labelledby="payments-invoice-title">
       <div class="invoice-row invoice-row--head" role="row">
         <span role="columnheader">Invoice #</span>
         <span role="columnheader">Patient</span>
@@ -98,6 +124,14 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
           <AppButton label="Export PDF" variant="secondary" @click="recordInvoiceAction(invoice, 'export')" />
         </div>
       </article>
+    </section>
+
+    <section v-else class="payments-handoff-panel" aria-labelledby="payments-handoff-title">
+      <p>Phase 7 handoff</p>
+      <h2 id="payments-handoff-title">Payments reconciliation chưa có billing payment contract</h2>
+      <span>
+        Refund reason, audit trail, insurance reconciliation và payment ledger sẽ được nối khi billing service mở API tương ứng.
+      </span>
     </section>
 
     <p v-if="billingActionStatus" class="billing-action-status" role="status" aria-live="polite">
@@ -148,7 +182,8 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
 }
 
 .revenue-card,
-.invoice-panel {
+.invoice-panel,
+.payments-handoff-panel {
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
@@ -199,6 +234,36 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
 
 .invoice-panel {
   display: grid;
+}
+
+.payments-handoff-panel {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+}
+
+.payments-handoff-panel p,
+.payments-handoff-panel h2,
+.payments-handoff-panel span {
+  margin: 0;
+}
+
+.payments-handoff-panel p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.payments-handoff-panel h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.payments-handoff-panel span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .invoice-row {
