@@ -65,12 +65,15 @@ const previewPageStyle = computed(() => ({
 function selectSection(sectionId: BuilderSectionId) {
   selectedSectionId.value = sectionId;
   activeTab.value = "content";
+  builderActionStatus.value = `UI-only: chọn section ${sectionId}; chưa tải draft detail từ builder API.`;
 }
 
 function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
   sectionOrder.value = getMovedBuilderSectionIds(sectionOrder.value, sectionId, direction);
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = null;
+  builderActionStatus.value =
+    `UI-only: di chuyển section ${sectionId} ${direction}; chưa lưu thứ tự vào builder draft API.`;
 }
 
 function toggleSectionMenu(sectionId: BuilderSectionId) {
@@ -98,7 +101,7 @@ function recordBuilderAction(actionLabel: string) {
 <template>
   <section class="builder-shell" aria-labelledby="builder-shell-title">
     <header class="builder-topbar">
-      <button class="tenant-switcher" type="button">
+      <button class="tenant-switcher" type="button" @click="recordBuilderAction('Tenant switcher')">
         <span aria-hidden="true">🏥</span>
         <strong>{{ builderTopbarState.clinicName }}</strong>
         <span aria-hidden="true">∨</span>
@@ -237,14 +240,14 @@ function recordBuilderAction(actionLabel: string) {
           <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Live preview">
             <header class="preview-page__nav">
               <strong>✚ Phòng Khám RHM Hà Đông</strong>
-              <button type="button">Đặt lịch</button>
+              <button type="button" @click="recordBuilderAction('Preview nav CTA')">Đặt lịch</button>
             </header>
 
             <section class="preview-hero" :class="{ 'is-selected': selectedSectionId === 'hero' }">
               <span class="time-pill">🕐 Hôm nay 14:30</span>
               <h2>Phòng khám răng hàm mặt hiện đại tại Hà Đông</h2>
               <p>8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng</p>
-              <button type="button">Đặt lịch ngay →</button>
+              <button type="button" @click="recordBuilderAction('Preview hero CTA')">Đặt lịch ngay →</button>
             </section>
             <span v-if="selectedSectionId === 'hero'" class="selected-chip">Hero section · selected</span>
 
@@ -293,7 +296,12 @@ function recordBuilderAction(actionLabel: string) {
 
           <label v-for="field in inspectorFields" :key="field.label" class="property-field">
             <span>{{ field.label }}</span>
-            <button v-if="field.fieldType === 'upload'" class="upload-field" type="button">
+            <button
+              v-if="field.fieldType === 'upload'"
+              class="upload-field"
+              type="button"
+              @click="recordBuilderAction(`${field.label} upload`)"
+            >
               <strong aria-hidden="true">⤴</strong>
               {{ field.value }}
             </button>
@@ -302,11 +310,17 @@ function recordBuilderAction(actionLabel: string) {
               class="color-field"
               type="button"
               :style="{ '--builder-swatch-color': field.value }"
+              @click="recordBuilderAction(`${field.label} color`)"
             >
               <i aria-hidden="true"></i>
               <span>{{ field.tokenName }}</span>
             </button>
-            <button v-else-if="field.fieldType === 'toggle'" class="toggle-field" type="button">
+            <button
+              v-else-if="field.fieldType === 'toggle'"
+              class="toggle-field"
+              type="button"
+              @click="recordBuilderAction(`${field.label} toggle`)"
+            >
               <span>{{ field.value }}</span>
               <i aria-hidden="true"></i>
             </button>
