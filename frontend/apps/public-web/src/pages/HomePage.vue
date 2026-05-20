@@ -72,7 +72,7 @@ onMounted(async () => {
         <strong>{{ brandName }}</strong>
         <div>
           <RouterLink to="/services">Dich vu</RouterLink>
-          <RouterLink to="/#doctors">Bac si</RouterLink>
+          <RouterLink to="/doctors">Bac si</RouterLink>
           <RouterLink to="/#contact">Lien he</RouterLink>
         </div>
       </nav>
@@ -140,6 +140,7 @@ onMounted(async () => {
           Chua co nhan su cong khai cho tenant nay.
         </p>
       </div>
+      <RouterLink to="/doctors" class="inline-route-link">Xem tat ca bac si</RouterLink>
     </section>
 
     <section id="contact" class="contact-band" aria-labelledby="contact-title">
@@ -408,6 +409,16 @@ onMounted(async () => {
 .doctor-list {
   display: grid;
   gap: 10px;
+}
+
+.inline-route-link {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 850;
+  text-decoration: none;
 }
 
 .doctor-row {

@@ -1,7 +1,15 @@
 ﻿import { createRouter, createWebHistory } from "vue-router";
 import HomePage from "../pages/HomePage.vue";
 import ServicesPage from "../pages/ServicesPage.vue";
+import ServiceDetailPage from "../pages/ServiceDetailPage.vue";
 import BookingPage from "../pages/BookingPage.vue";
+import DoctorsPage from "../pages/DoctorsPage.vue";
+
+export const homeRoutePath = "/";
+export const servicesRoutePath = "/services";
+export const serviceDetailRoutePath = "/services/:slug";
+export const doctorsRoutePath = "/doctors";
+export const bookingRoutePath = "/booking";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -14,15 +22,23 @@ export const router = createRouter({
   },
   routes: [
     {
-      path: "/",
+      path: homeRoutePath,
       component: HomePage
     },
     {
-      path: "/services",
+      path: servicesRoutePath,
       component: ServicesPage
     },
     {
-      path: "/booking",
+      path: serviceDetailRoutePath,
+      component: ServiceDetailPage
+    },
+    {
+      path: doctorsRoutePath,
+      component: DoctorsPage
+    },
+    {
+      path: bookingRoutePath,
       component: BookingPage
     },
     {
