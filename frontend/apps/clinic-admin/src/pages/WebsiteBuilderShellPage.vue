@@ -291,6 +291,15 @@ function recordConflictAudit(action: "refresh" | "override") {
               <strong aria-hidden="true">⤴</strong>
               {{ field.value }}
             </button>
+            <button
+              v-else-if="field.fieldType === 'color'"
+              class="color-field"
+              type="button"
+              :style="{ '--builder-swatch-color': field.value }"
+            >
+              <i aria-hidden="true"></i>
+              <span>{{ field.tokenName }}</span>
+            </button>
             <button v-else-if="field.fieldType === 'toggle'" class="toggle-field" type="button">
               <span>{{ field.value }}</span>
               <i aria-hidden="true"></i>
@@ -1016,7 +1025,8 @@ function recordConflictAudit(action: "refresh" | "override") {
 .property-field input,
 .property-field textarea,
 .upload-field,
-.toggle-field {
+.toggle-field,
+.color-field {
   width: 100%;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -1052,6 +1062,34 @@ function recordConflictAudit(action: "refresh" | "override") {
 .upload-field strong {
   color: var(--color-text-muted);
   font-size: 24px;
+}
+
+.color-field {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.color-field i {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--builder-swatch-color);
+}
+
+.color-field span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toggle-field {

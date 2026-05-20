@@ -32,7 +32,8 @@ export type BuilderInspectorTab = {
 export type BuilderInspectorField = {
   label: string;
   value: string;
-  fieldType: "text" | "textarea" | "url" | "upload" | "toggle";
+  fieldType: "text" | "textarea" | "url" | "upload" | "toggle" | "color";
+  tokenName?: string;
 };
 
 export type BuilderPreviewService = {
@@ -108,8 +109,18 @@ const heroFields: readonly BuilderInspectorField[] = [
 ] as const;
 
 const brandFields: readonly BuilderInspectorField[] = [
-  { label: "Primary color", value: "#1E5BD6", fieldType: "text" },
-  { label: "Secondary color", value: "#14B8A6", fieldType: "text" },
+  {
+    label: "Primary color",
+    value: "var(--color-brand-primary)",
+    fieldType: "color",
+    tokenName: "--color-brand-primary"
+  },
+  {
+    label: "Secondary color",
+    value: "var(--color-brand-accent)",
+    fieldType: "color",
+    tokenName: "--color-brand-accent"
+  },
   { label: "Logo asset", value: "Light logo · 240x96", fieldType: "upload" },
   { label: "Heading font", value: "Inter / Semi Bold", fieldType: "text" },
   { label: "Body font", value: "Inter / Regular", fieldType: "text" }
