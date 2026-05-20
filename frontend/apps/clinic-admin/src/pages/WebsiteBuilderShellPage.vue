@@ -20,6 +20,7 @@ const activeTab = ref<BuilderInspectorTabId>("content");
 const selectedSectionId = ref<BuilderSectionId>("hero");
 const activeZoom = ref<(typeof builderZoomLevels)[number]>("75%");
 const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => section.id));
+const openSectionMenuId = ref<BuilderSectionId | null>(null);
 
 const orderedBuilderSections = computed(() => {
   return sectionOrder.value
@@ -40,6 +41,12 @@ function selectSection(sectionId: BuilderSectionId) {
 function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
   sectionOrder.value = getMovedBuilderSectionIds(sectionOrder.value, sectionId, direction);
   selectedSectionId.value = sectionId;
+  openSectionMenuId.value = null;
+}
+
+function toggleSectionMenu(sectionId: BuilderSectionId) {
+  selectedSectionId.value = sectionId;
+  openSectionMenuId.value = openSectionMenuId.value === sectionId ? null : sectionId;
 }
 </script>
 
@@ -98,23 +105,34 @@ function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
               <strong>{{ section.label }}</strong>
             </button>
             <span aria-hidden="true">{{ section.isVisible ? "👁" : "—" }}</span>
-            <div class="section-move-actions" :aria-label="`Move ${section.label}`">
+            <div class="section-kebab">
               <button
+                class="section-kebab__trigger"
                 type="button"
-                :disabled="index === 0"
-                :aria-label="`Move ${section.label} up`"
-                @click="moveSection(section.id, 'up')"
+                :aria-label="`Section actions for ${section.label}`"
+                :aria-expanded="openSectionMenuId === section.id"
+                @click="toggleSectionMenu(section.id)"
               >
-                ↑
+                ⋮
               </button>
-              <button
-                type="button"
-                :disabled="index === orderedBuilderSections.length - 1"
-                :aria-label="`Move ${section.label} down`"
-                @click="moveSection(section.id, 'down')"
-              >
-                ↓
-              </button>
+              <div v-if="openSectionMenuId === section.id" class="section-kebab__menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  :disabled="index === 0"
+                  @click="moveSection(section.id, 'up')"
+                >
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  :disabled="index === orderedBuilderSections.length - 1"
+                  @click="moveSection(section.id, 'down')"
+                >
+                  Move down
+                </button>
+              </div>
             </div>
           </article>
         </div>
@@ -423,6 +441,7 @@ function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
 }
 
 .section-row {
+  position: relative;
   min-width: 0;
   width: 100%;
   min-height: 44px;
@@ -465,26 +484,65 @@ function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
   font-weight: 900;
 }
 
-.section-move-actions {
+.section-kebab {
+  position: relative;
   min-width: 0;
-  display: flex;
-  gap: 4px;
+  display: grid;
+  place-items: center;
 }
 
-.section-move-actions button {
+.section-kebab__trigger {
   width: 24px;
   height: 24px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--color-border-subtle);
+  border: 0;
   border-radius: 6px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 14px;
   font-weight: 900;
 }
 
-.section-move-actions button:disabled {
+.section-kebab__trigger:hover,
+.section-kebab__trigger:focus-visible {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+}
+
+.section-kebab__menu {
+  position: absolute;
+  z-index: 3;
+  top: 28px;
+  right: 0;
+  width: 128px;
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 6px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.section-kebab__menu button {
+  min-height: 28px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.section-kebab__menu button:hover,
+.section-kebab__menu button:focus-visible {
+  background: var(--color-surface-muted);
+}
+
+.section-kebab__menu button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
