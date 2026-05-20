@@ -21,6 +21,8 @@ const selectedSectionId = ref<BuilderSectionId>("hero");
 const activeZoom = ref<(typeof builderZoomLevels)[number]>("75%");
 const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => section.id));
 const openSectionMenuId = ref<BuilderSectionId | null>(null);
+const isSectionRailCollapsed = ref(false);
+const isPropertyPanelCollapsed = ref(false);
 
 const orderedBuilderSections = computed(() => {
   return sectionOrder.value
@@ -86,13 +88,29 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
       </div>
     </header>
 
-    <div class="builder-body">
-      <aside class="section-rail" aria-label="Website sections">
+    <div
+      class="builder-body"
+      :class="{
+        'is-section-rail-collapsed': isSectionRailCollapsed,
+        'is-property-panel-collapsed': isPropertyPanelCollapsed
+      }"
+    >
+      <aside class="section-rail" :aria-label="isSectionRailCollapsed ? 'Collapsed website sections' : 'Website sections'">
         <header>
-          <h2 id="builder-shell-title">Sections</h2>
-          <button type="button">+ Thêm</button>
+          <h2 id="builder-shell-title" :class="{ 'is-visually-hidden': isSectionRailCollapsed }">Sections</h2>
+          <button
+            class="panel-collapse-button"
+            type="button"
+            :aria-label="isSectionRailCollapsed ? 'Expand sections panel' : 'Collapse sections panel'"
+            :aria-expanded="!isSectionRailCollapsed"
+            @click="isSectionRailCollapsed = !isSectionRailCollapsed"
+          >
+            {{ isSectionRailCollapsed ? "→" : "←" }}
+          </button>
+          <button v-if="!isSectionRailCollapsed" type="button">+ Thêm</button>
         </header>
-        <div class="section-list">
+        <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Sections</div>
+        <div v-else class="section-list">
           <article
             v-for="(section, index) in orderedBuilderSections"
             :key="section.id"
@@ -180,22 +198,34 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
         </article>
       </main>
 
-      <aside class="property-panel" aria-label="Section properties">
-        <div class="property-tabs" role="tablist" aria-label="Property tabs">
+      <aside class="property-panel" :aria-label="isPropertyPanelCollapsed ? 'Collapsed section properties' : 'Section properties'">
+        <div class="property-panel__header">
+          <div v-if="!isPropertyPanelCollapsed" class="property-tabs" role="tablist" aria-label="Property tabs">
+            <button
+              v-for="tab in builderInspectorTabs"
+              :key="tab.id"
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === tab.id"
+              :class="{ 'is-active': activeTab === tab.id }"
+              @click="activeTab = tab.id"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
           <button
-            v-for="tab in builderInspectorTabs"
-            :key="tab.id"
+            class="panel-collapse-button"
             type="button"
-            role="tab"
-            :aria-selected="activeTab === tab.id"
-            :class="{ 'is-active': activeTab === tab.id }"
-            @click="activeTab = tab.id"
+            :aria-label="isPropertyPanelCollapsed ? 'Expand properties panel' : 'Collapse properties panel'"
+            :aria-expanded="!isPropertyPanelCollapsed"
+            @click="isPropertyPanelCollapsed = !isPropertyPanelCollapsed"
           >
-            {{ tab.label }}
+            {{ isPropertyPanelCollapsed ? "←" : "→" }}
           </button>
         </div>
 
-        <div class="property-content">
+        <div v-if="isPropertyPanelCollapsed" class="collapsed-panel-label" aria-hidden="true">Properties</div>
+        <div v-else class="property-content">
           <p class="property-kicker">{{ selectedSection.label.toUpperCase() }} SECTION · {{ activeTab }}</p>
 
           <label v-for="field in inspectorFields" :key="field.label" class="property-field">
@@ -389,6 +419,19 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr) 320px;
   overflow: hidden;
+  transition: grid-template-columns 180ms ease;
+}
+
+.builder-body.is-section-rail-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr) 320px;
+}
+
+.builder-body.is-property-panel-collapsed {
+  grid-template-columns: 280px minmax(0, 1fr) 48px;
+}
+
+.builder-body.is-section-rail-collapsed.is-property-panel-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
 }
 
 .section-rail,
@@ -413,6 +456,16 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   padding-bottom: 8px;
 }
 
+.builder-body.is-section-rail-collapsed .section-rail {
+  padding: 12px 8px;
+}
+
+.builder-body.is-section-rail-collapsed .section-rail header {
+  min-height: 40px;
+  justify-content: center;
+  padding-bottom: 0;
+}
+
 .section-rail h2,
 .preview-page h2,
 .property-kicker {
@@ -433,6 +486,44 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   color: var(--color-text-primary);
   font-size: 11px;
   font-weight: 800;
+}
+
+.panel-collapse-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.panel-collapse-button:hover,
+.panel-collapse-button:focus-visible {
+  color: var(--color-text-primary);
+}
+
+.collapsed-panel-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  margin: 12px auto 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.is-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .section-list {
@@ -722,11 +813,25 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   border-left: 1px solid var(--color-border-subtle);
 }
 
+.property-panel__header {
+  min-width: 0;
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.builder-body.is-property-panel-collapsed .property-panel__header {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  border-bottom: 0;
+}
+
 .property-tabs {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .property-tabs button {
@@ -954,6 +1059,10 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
 @media (prefers-reduced-motion: reduce) {
   .builder-shell * {
     scroll-behavior: auto;
+  }
+
+  .builder-body {
+    transition: none;
   }
 }
 </style>
