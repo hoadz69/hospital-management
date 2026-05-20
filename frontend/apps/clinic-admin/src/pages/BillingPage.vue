@@ -6,6 +6,7 @@ import {
   paymentChartRanges,
   revenueChartBars,
   type PaymentChartRange,
+  type PaymentInvoiceRow,
   type PaymentInvoiceStatus
 } from "../components/paymentInvoicesModel";
 
@@ -13,6 +14,7 @@ type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const activeTab = ref<"invoices" | "payments">("invoices");
 const selectedRange = ref<PaymentChartRange["value"]>("30d");
+const billingActionStatus = ref("");
 const invoices = buildPaymentInvoiceRows();
 
 function statusTone(status: PaymentInvoiceStatus): PillTone {
@@ -24,6 +26,13 @@ function statusTone(status: PaymentInvoiceStatus): PillTone {
   };
 
   return tones[status];
+}
+
+function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "export") {
+  const actionLabel = action === "view" ? "View invoice" : "Export PDF";
+  const contractLabel = action === "view" ? "billing detail API" : "billing PDF export API";
+  billingActionStatus.value =
+    `UI-only: ${actionLabel} ${invoice.id} cho ${invoice.patient} chờ ${contractLabel}; chưa gọi persistence/export.`;
 }
 </script>
 
@@ -85,11 +94,15 @@ function statusTone(status: PaymentInvoiceStatus): PillTone {
           <StatusPill :label="invoice.statusLabel" :tone="statusTone(invoice.status)" />
         </div>
         <div class="row-actions" role="cell">
-          <AppButton label="View" variant="secondary" />
-          <AppButton label="Export PDF" variant="secondary" />
+          <AppButton label="View" variant="secondary" @click="recordInvoiceAction(invoice, 'view')" />
+          <AppButton label="Export PDF" variant="secondary" @click="recordInvoiceAction(invoice, 'export')" />
         </div>
       </article>
     </section>
+
+    <p v-if="billingActionStatus" class="billing-action-status" role="status" aria-live="polite">
+      {{ billingActionStatus }}
+    </p>
   </section>
 </template>
 
@@ -229,6 +242,18 @@ function statusTone(status: PaymentInvoiceStatus): PillTone {
   padding: 4px 8px;
   border-radius: 4px;
   font-size: 10px;
+}
+
+.billing-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 @media (max-width: 920px) {
