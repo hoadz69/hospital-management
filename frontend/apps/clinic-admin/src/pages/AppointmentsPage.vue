@@ -22,6 +22,7 @@ type SelectOption = {
 const loading = ref(false);
 const errorMessage = ref("");
 const drawerMessage = ref("");
+const calendarModeStatus = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
 const updatingAppointmentId = ref("");
 const calendarMode = ref<AppointmentCalendarMode>("week");
@@ -80,6 +81,17 @@ function openDetail(appointment: Appointment) {
 function closeDetail() {
   selectedAppointmentId.value = null;
   drawerMessage.value = "";
+}
+
+function selectCalendarMode(mode: AppointmentCalendarMode) {
+  if (mode === "week") {
+    calendarMode.value = mode;
+    calendarModeStatus.value = "Week grid active: dùng appointment list contract hiện có theo ngày.";
+    return;
+  }
+
+  calendarModeStatus.value =
+    `UI-only: ${mode[0].toUpperCase() + mode.slice(1)} view chờ day/month range query và layout contract; vẫn giữ Week grid hiện tại.`;
 }
 
 async function loadAppointments() {
@@ -153,7 +165,7 @@ onMounted(loadAppointments);
             type="button"
             role="tab"
             :aria-selected="calendarMode === mode"
-            @click="calendarMode = mode as AppointmentCalendarMode"
+            @click="selectCalendarMode(mode as AppointmentCalendarMode)"
           >
             {{ mode[0].toUpperCase() + mode.slice(1) }}
           </button>
@@ -182,6 +194,10 @@ onMounted(loadAppointments);
           </option>
         </select>
       </div>
+
+      <p v-if="calendarModeStatus" class="calendar-mode-status" role="status" aria-live="polite">
+        {{ calendarModeStatus }}
+      </p>
 
       <EmptyState
         v-if="appointments.length === 0"
@@ -341,6 +357,18 @@ onMounted(loadAppointments);
 .drawer-close:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 2px;
+}
+
+.calendar-mode-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .calendar-shell {
