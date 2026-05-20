@@ -197,7 +197,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
         </div>
 
         <div class="preview-viewport" :class="{ 'is-fit': activeZoom === 'Fit' }" :style="previewViewportStyle">
-          <article class="preview-page" :style="previewPageStyle" aria-label="Live preview">
+          <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Live preview">
             <header class="preview-page__nav">
               <strong>✚ Phòng Khám RHM Hà Đông</strong>
               <button type="button">Đặt lịch</button>
@@ -272,7 +272,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
     </div>
 
     <footer class="builder-footer">
-      <span>
+      <span role="status" aria-live="polite">
         <i aria-hidden="true"></i>
         {{ builderTopbarState.footerSavedLabel }}
       </span>
