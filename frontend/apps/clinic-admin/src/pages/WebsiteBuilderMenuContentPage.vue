@@ -1,16 +1,35 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import {
   builderContentPages,
   builderNavigationRows,
+  getBuilderNavigationVisibility,
   getBuilderNavigationVisibilityCounts,
-  type BuilderNavigationVisibility
+  type BuilderNavigationRow,
+  type BuilderNavigationVisibility,
+  type BuilderNavigationVisibilityTarget
 } from "../components/websiteBuilderContentModel";
 
-const visibilityCounts = computed(() => getBuilderNavigationVisibilityCounts());
+const navigationRows = ref<BuilderNavigationRow[]>(builderNavigationRows.map((row) => ({ ...row })));
+const autosaveStatus = ref("Đã lưu lúc 14:32 (autosave 800ms debounce)");
+
+const visibilityCounts = computed(() => getBuilderNavigationVisibilityCounts(navigationRows.value));
 
 function visibilityState(visibility: BuilderNavigationVisibility, key: keyof BuilderNavigationVisibility) {
   return visibility[key] ? "active" : "inactive";
+}
+
+function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisibilityTarget) {
+  navigationRows.value = navigationRows.value.map((row) =>
+    row.id === rowId
+      ? {
+          ...row,
+          visibility: getBuilderNavigationVisibility(target)
+        }
+      : row
+  );
+
+  autosaveStatus.value = `Autosave local: ${rowId} chuyển sang ${target}. Chưa gọi Website CMS nav API.`;
 }
 </script>
 
@@ -50,10 +69,11 @@ function visibilityState(visibility: BuilderNavigationVisibility, key: keyof Bui
           <span>{{ visibilityCounts.hidden }} hidden</span>
         </div>
       </header>
+      <p class="autosave-status" role="status" aria-live="polite">{{ autosaveStatus }}</p>
 
       <div class="navigation-list">
         <article
-          v-for="row in builderNavigationRows"
+          v-for="row in navigationRows"
           :key="row.id"
           class="navigation-row"
           :class="{ 'navigation-row--child': row.level === 1 }"
@@ -62,9 +82,30 @@ function visibilityState(visibility: BuilderNavigationVisibility, key: keyof Bui
           <span v-if="row.level === 1" class="nest-marker" aria-hidden="true">└</span>
           <strong>{{ row.label }}</strong>
           <div class="visibility-tags" :aria-label="`${row.label} visibility`">
-            <span :data-state="visibilityState(row.visibility, 'nav')">nav</span>
-            <span :data-state="visibilityState(row.visibility, 'footer')">footer</span>
-            <span :data-state="visibilityState(row.visibility, 'hidden')">hidden</span>
+            <button
+              type="button"
+              :data-state="visibilityState(row.visibility, 'nav')"
+              :aria-pressed="row.visibility.nav"
+              @click="updateNavigationVisibility(row.id, 'nav')"
+            >
+              nav
+            </button>
+            <button
+              type="button"
+              :data-state="visibilityState(row.visibility, 'footer')"
+              :aria-pressed="row.visibility.footer"
+              @click="updateNavigationVisibility(row.id, 'footer')"
+            >
+              footer
+            </button>
+            <button
+              type="button"
+              :data-state="visibilityState(row.visibility, 'hidden')"
+              :aria-pressed="row.visibility.hidden"
+              @click="updateNavigationVisibility(row.id, 'hidden')"
+            >
+              hidden
+            </button>
           </div>
         </article>
       </div>
@@ -128,6 +169,11 @@ p,
   color: var(--color-text-muted);
   font-size: 12px;
   line-height: 18px;
+}
+
+.autosave-status {
+  color: var(--color-text-secondary);
+  font-weight: 700;
 }
 
 .page-list,
@@ -194,7 +240,7 @@ p,
 }
 
 .count-pills span,
-.visibility-tags span {
+.visibility-tags button {
   border: 1px solid var(--color-border-subtle);
   border-radius: 5px;
   padding: 4px 7px;
@@ -222,10 +268,15 @@ p,
   margin-left: auto;
 }
 
-.visibility-tags span[data-state="active"] {
+.visibility-tags button[data-state="active"] {
   border-color: var(--color-brand-primary);
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
+}
+
+.visibility-tags button:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
 }
 
 @media (max-width: 900px) {

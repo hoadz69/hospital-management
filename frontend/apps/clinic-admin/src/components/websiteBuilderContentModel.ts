@@ -17,6 +17,8 @@ export type BuilderNavigationRow = {
   visibility: BuilderNavigationVisibility;
 };
 
+export type BuilderNavigationVisibilityTarget = keyof BuilderNavigationVisibility;
+
 export type BuilderPublishHistoryRow = {
   id: string;
   versionLabel: string;
@@ -137,8 +139,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   }
 ] as const;
 
-export function getBuilderNavigationVisibilityCounts() {
-  return builderNavigationRows.reduce(
+export function getBuilderNavigationVisibilityCounts(rows: readonly BuilderNavigationRow[] = builderNavigationRows) {
+  return rows.reduce(
     (counts, row) => ({
       nav: counts.nav + (row.visibility.nav ? 1 : 0),
       footer: counts.footer + (row.visibility.footer ? 1 : 0),
@@ -146,4 +148,14 @@ export function getBuilderNavigationVisibilityCounts() {
     }),
     { nav: 0, footer: 0, hidden: 0 }
   );
+}
+
+export function getBuilderNavigationVisibility(
+  target: BuilderNavigationVisibilityTarget
+): BuilderNavigationVisibility {
+  return {
+    nav: target === "nav",
+    footer: target === "footer",
+    hidden: target === "hidden"
+  };
 }
