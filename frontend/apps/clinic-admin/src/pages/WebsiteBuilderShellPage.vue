@@ -24,6 +24,20 @@ const openSectionMenuId = ref<BuilderSectionId | null>(null);
 const isSectionRailCollapsed = ref(false);
 const isPropertyPanelCollapsed = ref(false);
 
+const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
+  mobile: { label: "390 width", width: 390, minHeight: 760 },
+  tablet: { label: "768 width", width: 768, minHeight: 980 },
+  desktop: { label: "1440 width", width: 840, minHeight: 1180 }
+};
+
+const zoomScale = computed(() => {
+  if (activeZoom.value === "Fit") {
+    return 1;
+  }
+
+  return Number.parseInt(activeZoom.value, 10) / 100;
+});
+
 const orderedBuilderSections = computed(() => {
   return sectionOrder.value
     .map((sectionId) => builderSections.find((section) => section.id === sectionId))
@@ -34,6 +48,16 @@ const selectedSection = computed<BuilderSection>(
 );
 const inspectorFields = computed(() => getBuilderInspectorFields(selectedSection.value.id));
 const previewServices = computed(() => getBuilderPreviewServices());
+const activePreviewCanvas = computed(() => previewCanvasConfig[activeBreakpoint.value]);
+const previewViewportStyle = computed(() => ({
+  width: activeZoom.value === "Fit" ? "min(100%, 840px)" : `${activePreviewCanvas.value.width * zoomScale.value}px`,
+  minHeight: activeZoom.value === "Fit" ? `${activePreviewCanvas.value.minHeight}px` : `${activePreviewCanvas.value.minHeight * zoomScale.value}px`
+}));
+const previewPageStyle = computed(() => ({
+  width: `${activePreviewCanvas.value.width}px`,
+  minHeight: `${activePreviewCanvas.value.minHeight}px`,
+  transform: `scale(${zoomScale.value})`
+}));
 
 function selectSection(sectionId: BuilderSectionId) {
   selectedSectionId.value = sectionId;
@@ -158,7 +182,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
 
       <main class="canvas-stage" aria-label="Live preview canvas">
         <div class="canvas-stage__toolbar">
-          <span>{{ activeBreakpoint.charAt(0).toUpperCase() + activeBreakpoint.slice(1) }} · 1440 width</span>
+          <span>{{ activeBreakpoint.charAt(0).toUpperCase() + activeBreakpoint.slice(1) }} · {{ activePreviewCanvas.label }}</span>
           <div class="zoom-switcher" role="group" aria-label="Canvas zoom">
             <button
               v-for="zoom in builderZoomLevels"
@@ -172,30 +196,32 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
           </div>
         </div>
 
-        <article class="preview-page" aria-label="Live preview">
-          <header class="preview-page__nav">
-            <strong>✚ Phòng Khám RHM Hà Đông</strong>
-            <button type="button">Đặt lịch</button>
-          </header>
+        <div class="preview-viewport" :class="{ 'is-fit': activeZoom === 'Fit' }" :style="previewViewportStyle">
+          <article class="preview-page" :style="previewPageStyle" aria-label="Live preview">
+            <header class="preview-page__nav">
+              <strong>✚ Phòng Khám RHM Hà Đông</strong>
+              <button type="button">Đặt lịch</button>
+            </header>
 
-          <section class="preview-hero" :class="{ 'is-selected': selectedSectionId === 'hero' }">
-            <span class="time-pill">🕐 Hôm nay 14:30</span>
-            <h2>Phòng khám răng hàm mặt hiện đại tại Hà Đông</h2>
-            <p>8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng</p>
-            <button type="button">Đặt lịch ngay →</button>
-          </section>
-          <span v-if="selectedSectionId === 'hero'" class="selected-chip">Hero section · selected</span>
+            <section class="preview-hero" :class="{ 'is-selected': selectedSectionId === 'hero' }">
+              <span class="time-pill">🕐 Hôm nay 14:30</span>
+              <h2>Phòng khám răng hàm mặt hiện đại tại Hà Đông</h2>
+              <p>8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng</p>
+              <button type="button">Đặt lịch ngay →</button>
+            </section>
+            <span v-if="selectedSectionId === 'hero'" class="selected-chip">Hero section · selected</span>
 
-          <section class="preview-services" :class="{ 'is-selected': selectedSectionId === 'services' }">
-            <h2>Dịch vụ nha khoa</h2>
-            <div>
-              <article v-for="service in previewServices" :key="service.label">
-                <span aria-hidden="true">{{ service.icon }}</span>
-                <strong>{{ service.label }}</strong>
-              </article>
-            </div>
-          </section>
-        </article>
+            <section class="preview-services" :class="{ 'is-selected': selectedSectionId === 'services' }">
+              <h2>Dịch vụ nha khoa</h2>
+              <div>
+                <article v-for="service in previewServices" :key="service.label">
+                  <span aria-hidden="true">{{ service.icon }}</span>
+                  <strong>{{ service.label }}</strong>
+                </article>
+              </div>
+            </section>
+          </article>
+        </div>
       </main>
 
       <aside class="property-panel" :aria-label="isPropertyPanelCollapsed ? 'Collapsed section properties' : 'Section properties'">
@@ -672,14 +698,26 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   font-size: 11px;
 }
 
+.preview-viewport {
+  max-width: 100%;
+  overflow: visible;
+  transition: width 120ms ease, min-height 120ms ease;
+}
+
+.preview-viewport.is-fit {
+  display: grid;
+  justify-items: center;
+}
+
 .preview-page {
-  width: min(840px, 100%);
   min-height: 1180px;
   position: relative;
   overflow: hidden;
   border-radius: 8px;
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
+  transform-origin: top center;
+  transition: transform 120ms ease;
 }
 
 .preview-page__nav {
@@ -1029,6 +1067,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
     display: grid;
   }
 
+  .preview-viewport,
   .preview-page {
     min-height: 760px;
   }
@@ -1062,6 +1101,11 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   }
 
   .builder-body {
+    transition: none;
+  }
+
+  .preview-viewport,
+  .preview-page {
     transition: none;
   }
 }
