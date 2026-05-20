@@ -23,6 +23,7 @@ const brandName = ref("ClinicOS");
 const clinicDisplayName = ref("Phòng khám đa khoa Sài Gòn Q1");
 const publishDialogOpen = ref(false);
 const publishStatusMessage = ref("");
+const conflictAuditMessage = ref("");
 const brandColors = ref<Record<string, string>>({
   primary: "#1E5BD6",
   secondary: "#14B8A6",
@@ -79,6 +80,17 @@ function confirmPublish() {
   publishStatusMessage.value =
     `Đã xác nhận publish v${builderPublishDialog.version} trên UI. Chưa gọi Website CMS publish API trong slice này.`;
 }
+
+function recordConflictAudit(action: "refresh" | "override") {
+  const actionLabel = action === "refresh" ? "Refresh" : "Override";
+  const intent =
+    action === "refresh"
+      ? "tải lại bản nháp mới nhất"
+      : "giữ thay đổi local của người dùng hiện tại";
+
+  conflictAuditMessage.value =
+    `Audit local: ${actionLabel} conflict section ${builderConflictState.sectionName} để ${intent}. Chưa gọi Website CMS API.`;
+}
 </script>
 
 <template>
@@ -107,8 +119,13 @@ function confirmPublish() {
           </strong>
           <p>{{ builderConflictState.message }}</p>
         </div>
-        <button type="button">Refresh</button>
-        <button type="button" class="builder-conflict-banner__override">Override</button>
+        <button type="button" @click="recordConflictAudit('refresh')">Refresh</button>
+        <button type="button" class="builder-conflict-banner__override" @click="recordConflictAudit('override')">
+          Override
+        </button>
+        <p v-if="conflictAuditMessage" class="builder-conflict-banner__audit" role="status" aria-live="polite">
+          {{ conflictAuditMessage }}
+        </p>
       </section>
 
       <header class="builder-publish-toolbar">
@@ -230,6 +247,13 @@ function confirmPublish() {
   padding: 16px 20px;
   background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
   color: var(--color-status-warning);
+}
+
+.builder-conflict-banner__audit {
+  grid-column: 2 / -1;
+  border-top: 1px solid color-mix(in srgb, var(--color-status-warning) 30%, transparent);
+  padding-top: 10px;
+  color: var(--color-text-secondary);
 }
 
 .builder-conflict-banner__icon {
