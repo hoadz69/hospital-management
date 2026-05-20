@@ -109,8 +109,12 @@ export function filterNotificationItems(
   items: readonly NotificationInboxItem[],
   activeFilter: NotificationFilterValue
 ): NotificationInboxItem[] {
-  if (activeFilter === "all" || activeFilter === "unread") {
+  if (activeFilter === "all") {
     return [...items];
+  }
+
+  if (activeFilter === "unread") {
+    return items.filter((item) => item.unread);
   }
 
   return items.filter((item) => item.type === activeFilter);

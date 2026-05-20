@@ -11,6 +11,7 @@ import {
 } from "../components/notificationsInboxModel";
 
 const activeFilter = ref<NotificationFilterValue>("unread");
+const notificationActionStatus = ref("");
 const visibleItems = computed(() => filterNotificationItems(notificationsInboxItems, activeFilter.value));
 
 function notificationRowClass(item: NotificationInboxItem) {
@@ -22,6 +23,11 @@ function notificationRowClass(item: NotificationInboxItem) {
 
 function iconClass(tone: NotificationInboxTone) {
   return `notification-icon notification-icon--${tone}`;
+}
+
+function recordMarkAllRead() {
+  notificationActionStatus.value =
+    "UI-only: Mark all read chờ notification-service mark-read API; chưa thay đổi persistence.";
 }
 </script>
 
@@ -44,8 +50,12 @@ function iconClass(tone: NotificationInboxTone) {
 
       <span class="header-spacer" aria-hidden="true"></span>
 
-      <button class="mark-read-button" type="button">Mark all read</button>
+      <button class="mark-read-button" type="button" @click="recordMarkAllRead">Mark all read</button>
     </header>
+
+    <p v-if="notificationActionStatus" class="notification-action-status" role="status" aria-live="polite">
+      {{ notificationActionStatus }}
+    </p>
 
     <section class="notification-list" aria-label="Notifications inbox">
       <article v-for="item in visibleItems" :key="item.id" :class="notificationRowClass(item)">
@@ -139,6 +149,18 @@ function iconClass(tone: NotificationInboxTone) {
 .filter-tabs button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 3px;
+}
+
+.notification-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .notification-list {
