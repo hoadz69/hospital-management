@@ -6,6 +6,51 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-08 - Public Service Detail V3.** Done/Verified 2026-05-20.
+
+Goal:
+- Implement public-web service detail route from Figma `106:179` without opening a new backend contract.
+- Reuse existing `publicWebsiteClient.listServices()` and `listStaff()` data; keep detail slug UI derived client-side until backend exposes a dedicated slug/detail API.
+- Keep booking as the only mutation path by linking detail CTA to `/booking?service={id}`.
+
+Implemented scope:
+- Added `serviceDetailRoutePath = "/services/:slug"` and `ServiceDetailPage.vue`.
+- Added `publicServiceDetailModel.ts` for slug matching, service detail sections, pricing rows, doctor-count label, visual image selection, and related service cards.
+- Added slug support to `publicServicesV3Model.ts` and changed `/services` card links from booking preselect to service detail.
+- Added `publicServiceDetailRoute.type-test.ts` as RED/GREEN compile guard for route/model shape.
+
+Out of scope:
+- No backend service detail endpoint, slug lookup API, public search, insurance/availability filters, doctor assignment mutation, or persistence change.
+- No real resolver/API smoke because existing API client wiring was unchanged; previous API-backed public services/booking smoke remains runtime evidence.
+
+Acceptance criteria:
+- Figma `106:179` layout structure is represented: topbar, breadcrumb, hero image, metadata cards, sticky booking CTA, side nav, content sections, pricing rows, and related services.
+- `/services` links to `/services/{slug}` and detail CTA links to `/booking?service={id}`.
+- Missing/unknown slug surfaces a clear not-found state instead of mock success.
+- Touched files contain no raw hex/rgba or production handoff text.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact: createPublicWebsiteClient LOW; servicesRoutePath/ServicesPage/toPublicServiceCard/filterPublicServiceCards UNKNOWN/not indexed, fallback file scope used.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing publicServiceDetailModel and serviceDetailRoutePath.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched-file raw hex/rgba/handoff scan PASS no matches.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock smoke Vite 5174 PASS: /services desktop 1440 has 3 cards and first detail link /services/kham-tong-quat; /services/kham-tong-quat desktop 1440 and mobile 390 render title, loaded image, booking CTA /booking?service=svc-001, related services, no horizontal overflow.
+Temporary Vite/log/screenshot artifacts cleaned; local Vite 5174 stopped.
+gitnexus detect-changes --scope all risk CRITICAL because full dirty worktree spans existing backend/frontend/docs slices.
+```
+
+Current stopping point:
+- FE-PUB-08 is complete. Next public-web candidate is homepage/contact V3, or public search once a Figma/source frame exists.
+- Backend/domain caveat remains: generated default-domain public resolver can still return `403` while domain is `Pending`.
+
+Latest completed slice:
+
 **FE-FIGMA-V3-SYNC-01 - Clinic Admin V3 Figma sync + Website Builder cluster.** Active 2026-05-20.
 
 Goal:
@@ -312,7 +357,7 @@ Foundation status after this slice:
 - **Shared UI**: current base subset covers Owner/Admin foundation components (`AppButton`, `AppCard`, `StatusPill`, `StatePanel`, `MetricCard`, `KPITile`, `PlanBadge`, `ModuleChips`, `DomainStateRow`, `EmptyState`, `TenantSwitcher`, `CommandPalette`). Shared UI component CSS now depends on V3 variables instead of embedded legacy hex/rgba fallbacks. Full Figma `127:2` inventory remains app/wave work, not a single foundation dump.
 
 Plan áp dụng vào các app theo Figma source of truth:
-1. **Wave B / Public Website**: ưu tiên `public-web` vì `/`, `/services`, `/booking` hiện API-backed nhưng chưa visual V3. Slice nhỏ khuyến nghị vẫn là `/doctors` frame `107:2`; dùng token V3 + `useReveal` cho section reveal + staff API hiện có, rồi quay lại homepage/service/contact theo frames `68:2`, `106:2`, `108:132`.
+1. **Wave B / Public Website**: `public-web /doctors`, `/services`, và `/booking` visual V3 đã Done; các slice còn lại nên ưu tiên homepage/contact/detail frames `68:2`, `108:132`, `106:179`, `107:180` theo contract hiện có.
 2. **Wave C / Booking**: restyle `/booking` theo `110:*`/`111:2`; dùng shared state/loading/error, `useReducedMotion`, sau đó mới thêm các auxiliary composable như `useSlotLock` khi backend contract có.
 3. **Wave D / Clinic Admin**: áp dụng shared UI/tokens cho Website Builder, Services/Pricing, Patients/Doctors/Appointments theo frames `113:*`, `119:2`, `122:*`, `123:*`; không dùng form/table tạm nếu frame đã có.
 4. **Wave E / Owner Admin polish**: Owner Admin đã có Wave A foundation/restyle lịch sử; các frame plan/module/audit/monitoring/billing `126:*` dùng shared UI hiện có và chỉ thêm component thiếu theo frame cụ thể.
@@ -324,7 +369,10 @@ Acceptance criteria cho foundation/app adoption:
 - Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`; UI layout slice phải smoke desktop/mobile theo scope.
 
 Current stopping point:
-- Base tokens/composables/shared UI đã được chuẩn hóa thêm trong code và full frontend verify đã PASS. Next implementation slice nên chọn một app/screen cụ thể, khuyến nghị Public Doctors/List `public-web /doctors` frame `107:2`.
+- **FE-PUB-07 Public Booking V3** Done/Verified 2026-05-20. Figma `110:2`, `110:91`, `110:165`, `110:251`, and `111:2` were reread. `public-web /booking` now implements the V3 entry hero, popular services/recent doctors, desktop stepper, mobile 5-step flow with sticky CTA, service/doctor/time/patient+insurance/confirm states, summary masking, and success panel. Existing `publicWebsiteClient.listServices()`, `listStaff()`, and `createAppointment()` wiring is preserved; reschedule/cancel frames are represented as user-facing management panels without fake mutation persistence.
+- **FE-PUB-06 Public Services/List V3** Done/Verified 2026-05-20. Figma `106:2` was reread and `public-web /services` now implements the V3 public services list layout with topbar, filter rail, category filter state, service card grid, and existing `publicWebsiteClient.listServices()` data. Production UI no longer renders Figma handoff/mobile annotation text and the touched page/model use V3 design tokens instead of raw hex/rgba. `/services/:slug`, service detail data, insurance filtering, and real price-range filtering stay out of scope until backend/client contracts exist.
+- **FE-PUB-05 Public Doctors/List V3** Done/Verified 2026-05-20. `public-web /doctors` now implements Figma `107:2`, uses existing `publicWebsiteClient.listStaff()`, exposes `doctorsRoutePath`, links public nav to `/doctors`, and lets `/booking?doctor=...` preselect a valid doctor after staff load. The 6-dimension filter rail is UI-local until backend exposes separate language/insurance/gender/experience/availability fields. Real smoke used generated runtime tenant GUID override through API Gateway because the generated default domain stayed `Pending` and public resolver returned `403`.
+- Next implementation slice should choose `/services/:slug` frame `106:179` after slug/detail contract scope, or public homepage/contact V3 frames.
 
 Previous planning context:
 
@@ -346,10 +394,10 @@ Route mapping chính từ Figma `128:178`:
 | Public | `/` | `public-web /` | `68:2` | cms-service + public-bff | đã có API-backed shell, cần V3 visual |
 | Public | `/services` | `public-web /services` | `106:2` | service-catalog | đã có list API-backed shell, cần V3 visual |
 | Public | `/services/[slug]` | chưa có | `106:179` | service-catalog | candidate slice nhỏ nếu backend/detail contract đủ |
-| Public | `/doctors` | chưa có route riêng; homepage có section staff | `107:2` | doctor-service/staff catalog | candidate slice nhỏ, có thể dùng staff list hiện có |
+| Public | `/doctors` | `public-web /doctors` | `107:2` | doctor-service/staff catalog | Done/Verified FE-PUB-05, uses staff list hiện có |
 | Public | `/doctors/[slug]` | chưa có | `107:180` | doctor-service/staff catalog | phụ thuộc detail/slug shape |
 | Public | `/contact` | chưa có | `108:132` | tenant-service/cms contact | candidate content route |
-| Public | `/booking/*` | `public-web /booking` | `110:2`, `110:91`, `110:165`, `110:251`, `111:2` | booking-service + catalog/staff | API submit đã PASS, cần Booking V3 UX |
+| Public | `/booking/*` | `public-web /booking` | `110:2`, `110:91`, `110:165`, `110:251`, `111:2` | booking-service + catalog/staff | Done/Verified FE-PUB-07, uses current list/submit clients |
 | Clinic Admin | `/admin/services` | `clinic-admin /services` | `119:2` | service-catalog | real create/update đã PASS, cần V3 visual khi mở Wave D |
 | Clinic Admin | `/admin/patients` | `clinic-admin /patients` | `122:81`, `122:279` | patient-service | list smoke PASS, detail V3 chưa có |
 | Owner Admin | `/owner/plans` | `owner-admin /plans` | `126:2`, `126:173` | billing-service + plan-registry | đã có page mock/API fallback lịch sử, Wave E polish |
@@ -359,42 +407,58 @@ Route prefix note:
 - Code hiện tại là từng SPA mount ở root (`clinic-admin /services`, `owner-admin /plans`). Không đổi prefix trong slice planning này; khi implement chỉ map logical Figma route sang app route hiện có trừ khi owner duyệt thay đổi deployment/router.
 
 Recommended next FE implementation options:
-1. **Public Doctors/List narrow slice**: thêm `public-web /doctors` theo frame `107:2`, dùng `publicWebsiteClient.listStaff()` đã có để render API-backed list, giữ tenant resolver/domain flow hiện tại.
-2. **Public Service Detail narrow slice**: thêm `public-web /services/:slug` theo frame `106:179`; cần chốt slug/detail contract vì shared client hiện chỉ chắc chắn có list services.
-3. **Booking V3 UX polish slice**: restyle `public-web /booking` theo frame `110:*`/`111:2`; scope lớn hơn vì vừa layout flow, vừa edge states, vừa mobile.
+1. **Public Service Detail narrow slice**: thêm `public-web /services/:slug` theo frame `106:179`; cần chốt slug/detail contract vì shared client hiện chỉ chắc chắn có list services.
+2. **Public homepage/contact V3 slice**: restyle `public-web /` hoặc thêm contact route theo frames `68:2`/`108:132` nếu muốn hoàn thiện public marketing shell.
+3. **Public doctor detail slice**: thêm `public-web /doctors/:slug` theo frame `107:180` nếu staff detail/slug contract được mở.
 
 Recommendation:
-- Chọn option 1 trước nếu tiếp tục frontend: ít phụ thuộc backend mới, tận dụng staff API đã smoke qua public-web, mở route còn thiếu trong Figma mapping, và tạo nền cho doctor profile/detail sau.
+- Chọn service detail hoặc homepage/contact nếu tiếp tục public-web, vì `/services`, `/doctors`, và `/booking` V3 list/flow frames đã Done.
 
-Acceptance criteria nếu owner duyệt option 1:
-- `public-web /doctors` tồn tại, desktop/mobile bám frame `107:2` ở mức production UI, không phải harness tạm.
-- Real mode fallback disabled dùng tenant resolver hiện có và `listStaff()`; UI hiển thị `API-backed` khi API thành công.
-- Empty/error/loading state rõ ràng, không silently render mock khi fallback disabled.
-- Navigation từ homepage/public nav trỏ tới `/doctors` thay vì chỉ hash section nếu phù hợp với layout V3.
-- Không sửa backend, không sửa Figma, không commit/stage/push.
+FE-PUB-07 completion evidence:
+- Figma `110:2`, `110:91`, `110:165`, `110:251`, and `111:2` read for V3 Public Booking entry, insurance, reschedule/cancel auxiliary states, and mobile 5-step flow.
+- RED public-web typecheck failed for missing `publicBookingV3Model`; GREEN added `publicBookingV3Model.ts`, `publicBookingV3Model.type-test.ts`, and V3 `/booking` implementation.
+- `BookingPage` symbol was not indexed by GitNexus, so fallback file scope was used; `createPublicWebsiteClient` impact LOW and API client code was not changed.
+- `npm --workspace @clinic-saas/public-web run typecheck`, `git diff --check`, full frontend typecheck, and full frontend build PASS.
+- Touched Booking page/model/type-test source scan PASS: no raw hex/rgba, no production `Phase 7`/handoff/internal contract text.
+- Mock Vite smoke `/booking` desktop 1440 PASS: entry hero visible, 3 service chips, 2 doctor cards, no horizontal overflow, 5-step submit completed, success panel and 2 management cards rendered; console only favicon 404.
+- Mock Vite smoke `/booking` mobile 390 PASS: no horizontal overflow, mobile stepper visible, sticky CTA active; console only favicon 404.
+- `gitnexus detect-changes --scope all` PASS but risk CRITICAL because the full dirty worktree spans existing backend/frontend/docs slices, not because this narrow visual slice changed backend flows.
 
-Likely files nếu owner duyệt option 1:
-- `frontend/apps/public-web/src/router/index.ts`
-- `frontend/apps/public-web/src/pages/DoctorsPage.vue` (new)
-- `frontend/apps/public-web/src/pages/HomePage.vue` hoặc shared public nav nếu cần link route
-- `frontend/apps/public-web/src/services/publicWebsiteClient.ts` chỉ khi cần type/shape nhỏ; trước khi sửa symbol phải chạy GitNexus impact hoặc fallback theo rule repo nếu GitNexus unavailable.
-- Docs handoff: `docs/current-task.frontend.md`, `temp/plan.frontend.md`, `docs/current-task.md` nếu trạng thái tổng thay đổi.
+FE-PUB-06 completion evidence:
+- Figma `106:2` read for V3 Public Services List.
+- RED source scan found rendered handoff/mobile annotation text and raw V3 hex/rgba in `ServicesPage.vue`; GREEN scan has no `Pattern:`/`Bottom sheet`/`grab handle`/`Mobile` and no raw hex/rgba in `ServicesPage.vue` or `publicServicesV3Model.ts`.
+- `npm --workspace @clinic-saas/public-web run typecheck`, `git diff --check`, full frontend typecheck, and full frontend build PASS.
+- Mock Vite smoke `/services` desktop 1440/mobile 390 PASS: title visible, 3 service cards from mock data, no horizontal overflow, no handoff text; current console only favicon 404.
+- `gitnexus detect-changes --scope all` PASS but risk CRITICAL because the full dirty worktree spans existing backend/frontend/docs slices, not because this narrow visual slice changed backend flows.
 
-Verify plan nếu owner duyệt option 1:
+FE-PUB-05 completion evidence:
+- RED compile guard `publicDoctorsRoute.type-test.ts` failed on missing `doctorsRoutePath`; GREEN public-web typecheck PASS after route/page implementation.
+- `git diff --check`, full frontend typecheck, and full frontend build PASS.
+- Mock Vite smoke `/doctors` desktop 1440/mobile 390 PASS no horizontal overflow.
+- Real Vite smoke fallback-disabled through API Gateway tunnel PASS: `/doctors` showed `API-backed`, Catalog staff request returned `200`, 2 doctor cards rendered, desktop/mobile no horizontal overflow; only favicon 404 in console.
+- Public resolver for the generated fixture remained blocked with `403 Domain is not public` because default domain stayed `Pending`; real smoke used generated tenant GUID override and did not log identifiers.
+
+Likely files nếu chọn Public Services V3 visual slice:
+- `frontend/apps/public-web/src/pages/ServicesPage.vue`
+- `frontend/apps/public-web/src/router/index.ts` only if route metadata/constant cleanup is needed
+- Optional compile guard only if new route/export/API shape is introduced.
+- Docs handoff: `docs/current-task.frontend.md`, `temp/plan.frontend.md`, `docs/current-task.md` if dashboard state changes.
+
+Verify plan nếu chọn next public-web visual slice:
 ```txt
 git diff --check
 cd frontend && npm run typecheck
 cd frontend && npm run build
 Optional runtime smoke khi BE ports/tunnel sẵn:
   public-web real mode fallback-disabled
-  /doctors HTTP 200
+  target route HTTP 200
   UI shows API-backed
-  network resolver 200 and staff/catalog request 200 with resolved tenant GUID
+  network request 200 for the route's existing API contract
   mobile viewport smoke for layout clipping
 ```
 
 Current stopping point:
-- Đã chốt route mapping/handoff. Chưa code vì cần owner duyệt slice implement tiếp theo.
+- FE-PUB-07 đã code và verify xong. Chưa code service-detail, homepage/contact, hoặc doctor-detail public V3 slice.
 
 Latest completed slice:
 - **FE-PUB-04 Public-web server-test resolver smoke**: Done/Verified 2026-05-19.
