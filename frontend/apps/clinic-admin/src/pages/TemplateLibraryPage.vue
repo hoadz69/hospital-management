@@ -90,6 +90,10 @@ const pendingApplyTemplate = ref<TemplateDefinition | null>(null);
 const lastApplySelection = ref<{ templateName: string; mode: TemplateApplyMode } | null>(null);
 
 const visibleTemplates = computed(() => {
+  if (activeTab.value !== "templates") {
+    return [];
+  }
+
   const query = searchTerm.value.trim().toLocaleLowerCase("vi-VN");
 
   return templates.filter((template) => {
@@ -112,6 +116,18 @@ const lastApplyModeLabel = computed(() => {
   }
 
   return templateApplyModes.find((mode) => mode.id === lastApplySelection.value?.mode)?.title ?? "Apply Style Only";
+});
+
+const emptyTemplateMessage = computed(() => {
+  if (activeTab.value === "custom") {
+    return "Custom templates chưa có dữ liệu lưu; chờ Website CMS template builder contract.";
+  }
+
+  if (activeTab.value === "mine") {
+    return "My templates chưa có dữ liệu lưu; chờ Website CMS saved-template contract.";
+  }
+
+  return "Không có template khớp bộ lọc hiện tại.";
 });
 
 function setSpecialty(specialty: (typeof specialties)[number]) {
@@ -233,10 +249,10 @@ function confirmApplyMode(mode: TemplateApplyMode) {
         </label>
       </header>
 
-      <p v-if="activeTab !== 'templates'" class="template-note" role="status">
+      <p v-if="activeTab !== 'templates'" class="template-note" role="status" aria-live="polite">
         {{ activeTab === "custom" ? "Custom templates sẽ được nối với builder sau." : "My templates chưa có dữ liệu lưu." }}
       </p>
-      <p v-else-if="lastApplySelection" class="template-note" role="status">
+      <p v-else-if="lastApplySelection" class="template-note" role="status" aria-live="polite">
         Đã chọn {{ lastApplyModeLabel }} cho {{ lastApplySelection.templateName }}. Chưa ghi Website CMS cho đến khi có
         template apply contract.
       </p>
@@ -270,8 +286,8 @@ function confirmApplyMode(mode: TemplateApplyMode) {
           </footer>
         </article>
 
-        <p v-if="visibleTemplates.length === 0" class="empty-result" role="status">
-          Không có template khớp bộ lọc hiện tại.
+        <p v-if="visibleTemplates.length === 0" class="empty-result" role="status" aria-live="polite">
+          {{ emptyTemplateMessage }}
         </p>
       </div>
     </div>
