@@ -34,15 +34,15 @@ withDefaults(
   border: 1px solid transparent;
   border-radius: var(--radius-button, 14px);
   padding: 0 18px;
-  background: var(--color-brand-primary, #0e7c86);
-  color: var(--color-on-brand, #ffffff);
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
   font: inherit;
   font-size: 13px;
   font-weight: 800;
   line-height: 18px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--shadow-button, 0 1px 2px rgba(16, 42, 67, 0.08));
+  box-shadow: var(--shadow-button);
   transition:
     background var(--motion-duration-sm, 160ms) var(--motion-ease-standard, ease),
     border-color var(--motion-duration-sm, 160ms) var(--motion-ease-standard, ease),
@@ -53,42 +53,42 @@ withDefaults(
 }
 
 .app-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-brand-primary, #0e7c86) 88%, black);
+  background: color-mix(in srgb, var(--color-brand-primary) 88%, black);
   transform: translateY(-1px);
 }
 
 .app-button[data-variant="secondary"] {
-  background: var(--color-surface-elevated, #fffdf8);
-  border-color: var(--color-border-subtle, #d8d2c5);
-  color: var(--color-text-primary, #102a43);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-primary);
 }
 
 .app-button[data-variant="secondary"]:hover:not(:disabled) {
-  background: var(--color-surface-muted, #f6f1e8);
-  border-color: var(--color-border-strong, #c9bfad);
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
 }
 
 .app-button[data-variant="danger"] {
-  background: var(--color-status-danger, #b42318);
-  color: var(--color-surface-elevated, #ffffff);
+  background: var(--color-status-danger);
+  color: var(--color-on-brand);
 }
 
 .app-button[data-variant="danger"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-status-danger, #b42318) 88%, black);
+  background: color-mix(in srgb, var(--color-status-danger) 88%, black);
 }
 
 .app-button[data-variant="ghost"] {
   background: transparent;
-  color: var(--color-brand-primary, #0e7c86);
+  color: var(--color-brand-primary);
   box-shadow: none;
 }
 
 .app-button[data-variant="ghost"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-brand-primary, #0e7c86) 10%, var(--color-surface-muted, #f6f1e8));
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
 }
 
 .app-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary, #0e7c86) 28%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
   outline-offset: 2px;
 }
 

@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
               @click="selectItem(item)"
               @mouseenter="!item.disabled && (activeIndex = Math.max(itemActiveIndex(item), 0))"
             >
-              <span class="command-palette__icon" aria-hidden="true">{{ item.icon ?? "▣" }}</span>
+              <span class="command-palette__icon" aria-hidden="true">{{ item.icon ?? "□" }}</span>
               <strong>{{ item.label }}</strong>
               <small>{{ item.hint ?? item.meta }}</small>
             </button>
@@ -229,17 +229,17 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: center;
   padding-top: min(28vh, 250px);
-  background: color-mix(in srgb, var(--color-text-primary, #102a43) 58%, transparent);
+  background: color-mix(in srgb, var(--color-text-primary) 58%, transparent);
 }
 
 .command-palette__panel {
   width: min(640px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 80px));
   overflow: hidden auto;
-  border: 1px solid var(--color-border-subtle, #d8d2c5);
+  border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card, 16px);
-  background: var(--color-surface-elevated, #fffdf8);
-  box-shadow: var(--shadow-elevation-3, 0 28px 70px rgba(57, 50, 40, 0.22));
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-3);
   outline: none;
 }
 
@@ -249,9 +249,9 @@ onBeforeUnmount(() => {
   gap: var(--space-3, 12px);
   align-items: center;
   min-height: 62px;
-  border-bottom: 1px solid var(--color-border-subtle, #d8d2c5);
+  border-bottom: 1px solid var(--color-border-subtle);
   padding: 0 var(--space-5, 18px);
-  color: var(--color-text-secondary, #486581);
+  color: var(--color-text-secondary);
 }
 
 .command-palette__search input {
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--color-text-primary, #102a43);
+  color: var(--color-text-primary);
   font-size: 15px;
 }
 
@@ -270,8 +270,8 @@ onBeforeUnmount(() => {
 kbd {
   border-radius: 7px;
   padding: 4px 8px;
-  background: var(--color-surface-muted, #f6f1e8);
-  color: var(--color-text-secondary, #486581);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 800;
 }
@@ -283,7 +283,7 @@ kbd {
 .command-palette__section p {
   margin: 0;
   padding: 0 var(--space-5, 18px) var(--space-2, 8px);
-  color: var(--color-text-muted, #627d98);
+  color: var(--color-text-muted);
   font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
@@ -299,7 +299,7 @@ kbd {
   border: 0;
   padding: 0 var(--space-5, 18px);
   background: transparent;
-  color: var(--color-text-primary, #102a43);
+  color: var(--color-text-primary);
   cursor: pointer;
   font: inherit;
   text-align: left;
@@ -308,7 +308,7 @@ kbd {
 .command-palette__row:hover,
 .command-palette__row:focus-visible,
 .command-palette__row.is-active {
-  background: color-mix(in srgb, var(--row-color, var(--color-brand-primary, #0e7c86)) 8%, var(--color-surface-elevated, #fffdf8));
+  background: color-mix(in srgb, var(--row-color, var(--color-brand-primary)) 8%, var(--color-surface-elevated));
   outline: none;
 }
 
@@ -327,7 +327,7 @@ kbd {
 
 .command-palette__icon,
 .command-palette__row small {
-  color: var(--color-text-muted, #627d98);
+  color: var(--color-text-muted);
 }
 
 .command-palette__icon {
@@ -344,7 +344,7 @@ kbd {
   display: grid;
   gap: var(--space-2, 8px);
   padding: var(--space-8, 32px) var(--space-5, 18px);
-  color: var(--color-text-secondary, #486581);
+  color: var(--color-text-secondary);
   text-align: center;
 }
 
@@ -354,27 +354,27 @@ kbd {
 }
 
 .command-palette__row[data-tone="primary"] {
-  --row-color: var(--color-brand-primary, #0e7c86);
+  --row-color: var(--color-brand-primary);
 }
 
 .command-palette__row[data-tone="success"] {
-  --row-color: var(--color-status-success, #047857);
+  --row-color: var(--color-status-success);
 }
 
 .command-palette__row[data-tone="warning"] {
-  --row-color: var(--color-status-warning, #b45309);
+  --row-color: var(--color-status-warning);
 }
 
 .command-palette__row[data-tone="danger"] {
-  --row-color: var(--color-status-danger, #b42318);
+  --row-color: var(--color-status-danger);
 }
 
 .command-palette__row[data-tone="info"] {
-  --row-color: var(--color-status-info, #1d4ed8);
+  --row-color: var(--color-status-info);
 }
 
 .command-palette__row[data-tone="neutral"] {
-  --row-color: var(--color-status-draft, #475569);
+  --row-color: var(--color-status-draft);
 }
 
 @media (max-width: 720px) {

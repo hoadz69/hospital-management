@@ -43,12 +43,12 @@ const props = withDefaults(
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4, 16px);
-  border: 1px solid color-mix(in srgb, var(--state-panel-color, var(--color-status-info, #1d4ed8)) 24%, var(--color-border-subtle, #d8d2c5));
+  border: 1px solid color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 24%, var(--color-border-subtle));
   border-radius: var(--radius-card, 16px);
   padding: var(--space-4, 16px);
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info, #1d4ed8)) 8%, var(--color-surface-elevated, #fffdf8));
-  color: var(--color-text-primary, #102a43);
-  box-shadow: var(--shadow-elevation-1, 0 1px 2px rgba(15, 23, 42, 0.04));
+  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 8%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-elevation-1);
 }
 
 .state-panel::before {
@@ -56,7 +56,7 @@ const props = withDefaults(
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: var(--state-panel-color, var(--color-status-info, #1d4ed8));
+  background: var(--state-panel-color, var(--color-status-info));
 }
 
 .state-panel__mark {
@@ -65,8 +65,8 @@ const props = withDefaults(
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info, #1d4ed8)) 12%, var(--color-surface-elevated, #fffdf8));
-  color: var(--state-panel-color, var(--color-status-info, #1d4ed8));
+  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 12%, var(--color-surface-elevated));
+  color: var(--state-panel-color, var(--color-status-info));
 }
 
 .state-panel__dot {
@@ -99,7 +99,7 @@ const props = withDefaults(
 }
 
 .state-panel__copy h2 {
-  color: var(--color-text-primary, #102a43);
+  color: var(--color-text-primary);
   font-size: 15px;
   font-weight: 900;
   line-height: 20px;
@@ -108,7 +108,7 @@ const props = withDefaults(
 
 .state-panel__copy p,
 .state-panel__copy :deep(p) {
-  color: var(--color-text-secondary, #486581);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
@@ -122,27 +122,27 @@ const props = withDefaults(
 
 .state-panel[data-tone="loading"],
 .state-panel[data-tone="info"] {
-  --state-panel-color: var(--color-status-info, #1d4ed8);
+  --state-panel-color: var(--color-status-info);
 }
 
 .state-panel[data-tone="success"] {
-  --state-panel-color: var(--color-status-success, #047857);
+  --state-panel-color: var(--color-status-success);
 }
 
 .state-panel[data-tone="warning"] {
-  --state-panel-color: var(--color-status-warning, #b45309);
+  --state-panel-color: var(--color-status-warning);
 }
 
 .state-panel[data-tone="danger"] {
-  --state-panel-color: var(--color-status-danger, #b42318);
+  --state-panel-color: var(--color-status-danger);
 }
 
 .state-panel[data-tone="neutral"] {
-  --state-panel-color: var(--color-status-draft, #475569);
+  --state-panel-color: var(--color-status-draft);
 }
 
 .state-panel[data-tone="specialty"] {
-  --state-panel-color: var(--color-status-specialty, #7c3aed);
+  --state-panel-color: var(--color-status-specialty);
 }
 
 @keyframes state-panel-spin {

@@ -1,0 +1,709 @@
+<script setup lang="ts">
+import { mockTenant } from "@clinic-saas/shared-types";
+import { StatePanel } from "@clinic-saas/ui";
+import { computed, onMounted, ref } from "vue";
+import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
+import { builderConflictState, builderPublishDialog } from "../components/websiteBuilderPublishModel";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
+
+type PageState = "loading" | "ready" | "error";
+type BrandAsset = {
+  label: string;
+  helper: string;
+  tone: "light" | "dark" | "favicon" | "upload";
+};
+type BrandColor = {
+  label: string;
+  value: string;
+};
+
+const pageState = ref<PageState>("loading");
+const pageMessage = ref<string | undefined>();
+const brandName = ref("ClinicOS");
+const clinicDisplayName = ref("Phòng khám đa khoa Sài Gòn Q1");
+const publishDialogOpen = ref(false);
+const publishStatusMessage = ref("");
+const brandColors = ref<Record<string, string>>({
+  primary: "#1E5BD6",
+  secondary: "#14B8A6",
+  accent: "#FFB7A0"
+});
+
+const assets: BrandAsset[] = [
+  { label: "Logo (Light theme)", helper: "5:2 · 240×96 PNG/SVG", tone: "light" },
+  { label: "Logo (Dark theme)", helper: "5:2 · 240×96 PNG/SVG", tone: "dark" },
+  { label: "Favicon", helper: "1:1 · 64×64 PNG", tone: "favicon" },
+  { label: "OG Image", helper: "1.91:1 · 1200×630 JPG", tone: "upload" }
+];
+
+const colorCards = computed<BrandColor[]>(() => [
+  { label: "Primary", value: brandColors.value.primary ?? "#1E5BD6" },
+  { label: "Secondary", value: brandColors.value.secondary ?? "#14B8A6" },
+  { label: "Accent", value: brandColors.value.accent ?? "#FFB7A0" }
+]);
+
+async function loadSettings() {
+  pageState.value = "loading";
+  pageMessage.value = undefined;
+
+  try {
+    const snapshot = await websiteSettingsClient.loadWebsiteSettings();
+    const settings = snapshot.settings;
+    brandName.value = settings.seoMeta.title || "ClinicOS";
+    clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
+    brandColors.value = {
+      primary: settings.brandColors.primary ?? "#1E5BD6",
+      secondary: settings.brandColors.secondary ?? "#14B8A6",
+      accent: settings.brandColors.accent ?? "#FFB7A0"
+    };
+    pageState.value = "ready";
+  } catch (error) {
+    pageState.value = "error";
+    pageMessage.value = error instanceof Error ? error.message : "Không tải được Brand & Logo settings.";
+  }
+}
+
+onMounted(loadSettings);
+
+function openPublishDialog() {
+  publishDialogOpen.value = true;
+  publishStatusMessage.value = "";
+}
+
+function closePublishDialog() {
+  publishDialogOpen.value = false;
+}
+
+function confirmPublish() {
+  publishDialogOpen.value = false;
+  publishStatusMessage.value =
+    `Đã xác nhận publish v${builderPublishDialog.version} trên UI. Chưa gọi Website CMS publish API trong slice này.`;
+}
+</script>
+
+<template>
+  <section class="brand-logo-page" aria-labelledby="brand-logo-title">
+    <StatePanel
+      v-if="pageState === 'loading'"
+      title="Đang tải Brand & Logo"
+      description="Clinic Admin đang đọc cấu hình nhận diện từ Website CMS client."
+      tone="loading"
+      busy
+    />
+    <StatePanel
+      v-else-if="pageState === 'error'"
+      title="Không tải được Brand & Logo"
+      :description="pageMessage ?? 'Kiểm tra tenant context hoặc API gateway rồi thử lại.'"
+      tone="danger"
+    />
+
+    <template v-else>
+      <section class="builder-conflict-banner" aria-label="Website Builder conflict state">
+        <span class="builder-conflict-banner__icon" aria-hidden="true">!</span>
+        <div>
+          <strong>
+            {{ builderConflictState.editorName }} đã sửa section {{ builderConflictState.sectionName }}
+            {{ builderConflictState.editedAgo }}
+          </strong>
+          <p>{{ builderConflictState.message }}</p>
+        </div>
+        <button type="button">Refresh</button>
+        <button type="button" class="builder-conflict-banner__override">Override</button>
+      </section>
+
+      <header class="builder-publish-toolbar">
+        <p v-if="publishStatusMessage" role="status">{{ publishStatusMessage }}</p>
+        <span v-else>Draft v{{ builderPublishDialog.version }} có thay đổi chưa publish.</span>
+        <button type="button" @click="openPublishDialog">Xuất bản v{{ builderPublishDialog.version }}</button>
+      </header>
+
+      <div class="settings-stack">
+        <section class="v3-panel logo-panel" aria-labelledby="brand-logo-title">
+          <h2 id="brand-logo-title">Logo</h2>
+          <div class="asset-grid">
+            <article v-for="asset in assets" :key="asset.label" class="asset-card">
+              <h3>{{ asset.label }}</h3>
+              <button class="asset-dropzone" :data-tone="asset.tone" type="button">
+                <span v-if="asset.tone === 'favicon'" class="favicon-mark" aria-hidden="true"></span>
+                <span v-else-if="asset.tone === 'upload'" class="upload-mark" aria-hidden="true">📤</span>
+                <strong v-else>{{ brandName }}</strong>
+                <small v-if="asset.tone === 'upload'">Drop file or click to upload</small>
+              </button>
+              <p>{{ asset.helper }}</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="v3-panel colors-panel" aria-labelledby="brand-colors-title">
+          <h2 id="brand-colors-title">Brand colors</h2>
+          <div class="color-grid">
+            <article v-for="color in colorCards" :key="color.label" class="color-card">
+              <h3>{{ color.label }}</h3>
+              <button class="color-button" type="button">
+                <span class="color-swatch" :style="{ backgroundColor: color.value }" aria-hidden="true"></span>
+                <span>
+                  <strong>{{ color.value.toUpperCase() }}</strong>
+                  <small>Click để chọn màu</small>
+                </span>
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section class="v3-panel typography-panel" aria-labelledby="typography-title">
+          <h2 id="typography-title">Typography</h2>
+          <div class="font-grid">
+            <label>
+              <span>Heading font</span>
+              <button type="button">Inter — Bold <b aria-hidden="true">▾</b></button>
+            </label>
+            <label>
+              <span>Body font</span>
+              <button type="button">Inter — Regular <b aria-hidden="true">▾</b></button>
+            </label>
+          </div>
+          <div class="sample-box">
+            <strong>Welcome to ClinicOS</strong>
+            <p>Phòng khám đa khoa hiện đại — đặt lịch dễ dàng, chăm sóc tận tâm.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="preview-panel" aria-label="Live preview homepage">
+        <header>
+          <span aria-hidden="true">📱</span>
+          <strong>Live preview homepage</strong>
+          <button type="button" aria-label="Refresh preview">🔄</button>
+        </header>
+        <div class="mobile-preview">
+          <div class="preview-nav">
+            <span class="preview-logo" aria-hidden="true"></span>
+            <strong>{{ brandName }}</strong>
+            <button type="button">Đặt lịch</button>
+          </div>
+          <section class="preview-hero">
+            <h3>Chăm sóc sức khỏe tận tâm</h3>
+            <p>{{ clinicDisplayName }}</p>
+            <button type="button">Đặt lịch ngay →</button>
+          </section>
+          <div class="preview-services">
+            <article v-for="index in 3" :key="index">
+              <span aria-hidden="true"></span>
+              <strong>Service</strong>
+              <small>Từ 350K</small>
+            </article>
+          </div>
+        </div>
+      </aside>
+
+      <WebsiteBuilderPublishDialog
+        :open="publishDialogOpen"
+        @close="closePublishDialog"
+        @confirm="confirmPublish"
+      />
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.brand-logo-page {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 700px) 420px;
+  align-items: start;
+  gap: 24px;
+}
+
+.builder-conflict-banner,
+.builder-publish-toolbar {
+  grid-column: 1 / -1;
+}
+
+.builder-conflict-banner {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid var(--color-status-warning);
+  border-radius: 12px;
+  padding: 16px 20px;
+  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
+  color: var(--color-status-warning);
+}
+
+.builder-conflict-banner__icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-status-warning) 20%, var(--color-surface-elevated));
+  color: var(--color-status-warning);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.builder-conflict-banner div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.builder-conflict-banner strong,
+.builder-conflict-banner p,
+.builder-publish-toolbar p,
+.builder-publish-toolbar span {
+  margin: 0;
+}
+
+.builder-conflict-banner strong {
+  color: var(--color-status-warning);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.builder-conflict-banner p {
+  color: var(--color-status-warning);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.builder-conflict-banner button,
+.builder-publish-toolbar button {
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.builder-conflict-banner button {
+  border: 1px solid var(--color-status-warning);
+  background: var(--color-surface-elevated);
+  color: var(--color-status-warning);
+}
+
+.builder-conflict-banner__override {
+  border-color: transparent;
+  background: var(--color-status-warning);
+  color: var(--color-on-brand);
+}
+
+.builder-publish-toolbar {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface-elevated);
+}
+
+.builder-publish-toolbar p,
+.builder-publish-toolbar span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.builder-publish-toolbar button {
+  border: 0;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.settings-stack {
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.v3-panel,
+.preview-panel {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  overflow: hidden;
+}
+
+.v3-panel {
+  display: grid;
+  gap: 16px;
+  padding: 24px 28px;
+}
+
+.v3-panel h2,
+.asset-card h3,
+.asset-card p,
+.color-card h3,
+.color-button strong,
+.color-button small,
+.font-grid span,
+.sample-box strong,
+.sample-box p,
+.preview-panel header strong,
+.preview-nav strong,
+.preview-hero h3,
+.preview-hero p,
+.preview-services strong,
+.preview-services small {
+  margin: 0;
+}
+
+.v3-panel h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.asset-card {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.asset-card h3,
+.color-card h3,
+.font-grid span {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+}
+
+.asset-dropzone {
+  width: 100%;
+  height: 90px;
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+
+.asset-dropzone[data-tone="dark"] {
+  background: var(--color-admin-sidebar);
+  color: var(--color-on-brand);
+}
+
+.asset-dropzone[data-tone="upload"] {
+  border-style: dashed;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.asset-dropzone strong {
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.asset-dropzone small {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 13px;
+}
+
+.asset-card p {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.favicon-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--color-brand-primary);
+}
+
+.upload-mark {
+  font-size: 22px;
+  line-height: 24px;
+}
+
+.color-grid,
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.color-card,
+.font-grid label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.color-button {
+  min-width: 0;
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 8px 12px 8px 8px;
+  background: var(--color-surface-muted);
+  text-align: left;
+}
+
+.color-swatch {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+}
+
+.color-button span:last-child {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.color-button strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.color-button small {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.font-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.font-grid button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 0 14px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.font-grid b {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.sample-box {
+  display: grid;
+  gap: 8px;
+  border-radius: var(--radius-input);
+  padding: 16px 20px;
+  background: var(--color-surface-muted);
+}
+
+.sample-box strong {
+  color: var(--color-text-primary);
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.sample-box p {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.preview-panel {
+  height: min(924px, calc(100vh - 176px));
+  min-height: 560px;
+  display: grid;
+  grid-template-rows: 124px minmax(0, 1fr);
+}
+
+.preview-panel header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 0 16px;
+  background: var(--color-surface-muted);
+}
+
+.preview-panel header strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.preview-panel header button {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+.mobile-preview {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-surface-page);
+}
+
+.preview-nav {
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: var(--color-surface-elevated);
+}
+
+.preview-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--color-brand-primary);
+}
+
+.preview-nav strong {
+  color: var(--color-text-primary);
+  font-size: 11px;
+}
+
+.preview-nav button,
+.preview-hero button {
+  margin-left: auto;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.preview-hero {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 20px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
+}
+
+.preview-hero h3 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.preview-hero p {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.preview-hero button {
+  margin-left: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--color-brand-secondary);
+  color: var(--color-text-primary);
+  font-size: 10px;
+}
+
+.preview-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preview-services article {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--color-surface-elevated);
+}
+
+.preview-services span {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--color-brand-accent);
+}
+
+.preview-services strong {
+  color: var(--color-text-primary);
+  font-size: 9px;
+  line-height: 11px;
+}
+
+.preview-services small {
+  color: var(--color-text-secondary);
+  font-size: 8px;
+  line-height: 10px;
+}
+
+@media (max-width: 1180px) {
+  .brand-logo-page {
+    grid-template-columns: 1fr;
+  }
+
+  .preview-panel {
+    height: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .builder-conflict-banner,
+  .builder-publish-toolbar {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+
+  .builder-conflict-banner button,
+  .builder-publish-toolbar button {
+    width: 100%;
+  }
+
+  .builder-publish-toolbar {
+    flex-direction: column;
+  }
+
+  .asset-grid,
+  .color-grid,
+  .font-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .v3-panel {
+    padding: 20px;
+  }
+
+  .sample-box strong {
+    font-size: 22px;
+    line-height: 28px;
+  }
+}
+</style>

@@ -42,6 +42,8 @@ Frontend Agent xây Vue 3/Vite/TypeScript apps cho Public Website, Clinic Admin 
 ## Guardrail
 
 - Không invent layout nếu Figma/handoff đã định nghĩa.
+- Không thay Figma/handoff bằng UI tạm, form tạm, bảng tạm, placeholder screen hoặc developer harness trong production route chỉ để test API.
+- API smoke/mock-real smoke phải chạy qua UI production bám Figma khi frame đã có; nếu cần harness tạm thì tách dev/test scope riêng và report là chưa Done UI.
 - Không bỏ tenant context khỏi API client/request layer.
 - Không sửa backend ngoài scope frontend task.
 - Không tạo Figma file mới.
@@ -62,5 +64,6 @@ Frontend Agent xây Vue 3/Vite/TypeScript apps cho Public Website, Clinic Admin 
 
 - Chỉ chạm `frontend/apps/*` và `frontend/packages/*` của lane frontend Lead giao.
 - Implement đúng Figma handoff và API contract; không tự invent layout/contract khi source đã có.
+- Nếu Figma thiếu state/API chưa sẵn, giữ layout đã chốt, thêm state tối thiểu phù hợp token hiện có và báo gap; không tự vẽ lại surface để tiện test contract.
 - Báo Lead Agent gap (Figma thiếu state, contract chưa đủ, mock vs real mode) để xử lý integration ở Step 6.
 - Không sửa backend, không sửa Figma trừ khi owner cho phép rõ.

@@ -1,281 +1,298 @@
-﻿<script setup lang="ts">
-import { ref, computed } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
-import { StatusPill, StatePanel, MetricCard } from "@clinic-saas/ui";
-
-type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
-type MetricTone = "primary" | "success" | "warning" | "danger" | "neutral";
+<script setup lang="ts">
+import { ref } from "vue";
+import { AppButton, StatePanel } from "@clinic-saas/ui";
+import {
+  buildReportsAnalyticsMetrics,
+  reportsAnalyticsRanges,
+  reportsAnalyticsTabs,
+  reportsChartPlaceholders,
+  type ReportsAnalyticsRange,
+  type ReportsAnalyticsTabValue,
+  type ReportsMetricTone
+} from "../components/reportsAnalyticsModel";
 
 const loading = ref(false);
 const errorMessage = ref("");
-const reportPeriod = ref("week");
+const activeTab = ref<ReportsAnalyticsTabValue>("overview");
+const selectedRange = ref<ReportsAnalyticsRange["value"]>("month");
+const metrics = buildReportsAnalyticsMetrics();
 
-type ReportMetric = {
-  label: string;
-  value: string;
-  meta: string;
-  tone: MetricTone;
-};
-
-type RevenueRow = {
-  service: string;
-  count: number;
-  revenue: number;
-  percentage: number;
-};
-
-type StaffPerformance = {
-  name: string;
-  role: string;
-  appointments: number;
-  completionRate: number;
-  tone: PillTone;
-};
-
-const metrics = computed<ReportMetric[]>(() => {
-  if (reportPeriod.value === "week") {
-    return [
-      { label: "Tong luot kham", value: "168", meta: "+12% so tuan truoc", tone: "primary" },
-      { label: "Doanh thu", value: "58.200.000d", meta: "+8% so tuan truoc", tone: "success" },
-      { label: "Benh nhan moi", value: "23", meta: "+5 so tuan truoc", tone: "primary" },
-      { label: "Ty le huy", value: "4.2%", meta: "-1.1% so tuan truoc", tone: "warning" }
-    ];
-  }
-  return [
-    { label: "Tong luot kham", value: "712", meta: "+15% so thang truoc", tone: "primary" },
-    { label: "Doanh thu", value: "245.800.000d", meta: "+11% so thang truoc", tone: "success" },
-    { label: "Benh nhan moi", value: "89", meta: "+18 so thang truoc", tone: "primary" },
-    { label: "Ty le huy", value: "5.1%", meta: "-0.8% so thang truoc", tone: "warning" }
-  ];
-});
-
-const revenueByService: RevenueRow[] = [
-  { service: "Kham tong quat", count: 85, revenue: 29750000, percentage: 42 },
-  { service: "Nha khoa - Lay cao rang", count: 34, revenue: 8500000, percentage: 12 },
-  { service: "Tu van dinh duong", count: 28, revenue: 5600000, percentage: 8 },
-  { service: "Vat ly tri lieu", count: 15, revenue: 6750000, percentage: 10 },
-  { service: "Xet nghiem mau", count: 42, revenue: 7560000, percentage: 11 }
-];
-
-const staffPerformance: StaffPerformance[] = [
-  { name: "BS. Nguyen Thanh Lan", role: "Bac si", appointments: 62, completionRate: 96, tone: "success" },
-  { name: "BS. Tran Quoc Huy", role: "Bac si", appointments: 48, completionRate: 92, tone: "success" },
-  { name: "CN. Le Thi Mai", role: "Chuyen vien", appointments: 28, completionRate: 100, tone: "success" },
-  { name: "DD. Pham Hoang Nam", role: "Dieu duong", appointments: 30, completionRate: 88, tone: "warning" }
-];
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+function metricClass(tone: ReportsMetricTone) {
+  return `metric-card metric-card--${tone}`;
 }
 </script>
 
 <template>
-  <div class="reports-page">
-    <StatePanel v-if="loading" title="Dang tai bao cao..." tone="info" />
-    <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
+  <section class="reports-analytics-page">
+    <StatePanel
+      v-if="loading"
+      title="Dang tai bao cao"
+      description="Reports se hien thi KPI, tab analytics va chart placeholder theo Figma V3."
+      tone="loading"
+      busy
+    />
+
+    <StatePanel
+      v-else-if="errorMessage"
+      title="Khong tai duoc reports"
+      :description="errorMessage"
+      tone="danger"
+    />
 
     <template v-else>
-      <div class="toolbar">
-        <select v-model="reportPeriod" class="period-select" aria-label="Chon ky bao cao">
-          <option value="week">Tuan nay</option>
-          <option value="month">Thang nay</option>
-        </select>
-        <StatusPill :label="mockTenant.clinicName" tone="info" />
+      <div class="tabs" role="tablist" aria-label="Reports analytics views">
+        <button
+          v-for="tab in reportsAnalyticsTabs"
+          :key="tab.value"
+          type="button"
+          :class="{ active: activeTab === tab.value }"
+          @click="activeTab = tab.value"
+        >
+          {{ tab.label }}
+        </button>
       </div>
 
-      <div class="metrics-grid">
-        <MetricCard
-          v-for="m in metrics"
-          :key="m.label"
-          :label="m.label"
-          :value="m.value"
-          :meta="m.meta"
-          :tone="m.tone"
-        />
-      </div>
-
-      <section class="report-section">
-        <h2 class="section-title">Doanh thu theo dich vu</h2>
-        <div class="table-wrapper">
-          <table class="report-table" aria-label="Doanh thu theo dich vu">
-            <thead>
-              <tr>
-                <th>Dich vu</th>
-                <th>Luot kham</th>
-                <th>Doanh thu</th>
-                <th>Ty trong</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in revenueByService" :key="row.service">
-                <td>{{ row.service }}</td>
-                <td>{{ row.count }}</td>
-                <td>{{ formatCurrency(row.revenue) }}</td>
-                <td>
-                  <div class="bar-cell">
-                    <div class="bar" :style="{ width: row.percentage + '%' }"></div>
-                    <span>{{ row.percentage }}%</span>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <div class="reports-toolbar">
+        <div class="range-tabs" role="tablist" aria-label="Reports date range">
+          <button
+            v-for="range in reportsAnalyticsRanges"
+            :key="range.value"
+            type="button"
+            :class="{ active: selectedRange === range.value }"
+            @click="selectedRange = range.value"
+          >
+            {{ range.label }}
+          </button>
         </div>
+        <AppButton label="Export CSV" variant="secondary" />
+      </div>
+
+      <section class="metrics-grid" aria-label="Reports KPI">
+        <article v-for="metric in metrics" :key="metric.label" :class="metricClass(metric.tone)">
+          <p>{{ metric.label }}</p>
+          <strong>{{ metric.value }}</strong>
+          <span>{{ metric.meta }}</span>
+        </article>
       </section>
 
-      <section class="report-section">
-        <h2 class="section-title">Hieu suat nhan su</h2>
-        <div class="staff-grid">
-          <article v-for="s in staffPerformance" :key="s.name" class="staff-perf-card">
-            <div class="perf-header">
-              <strong>{{ s.name }}</strong>
-              <StatusPill :label="s.role" tone="neutral" />
-            </div>
-            <div class="perf-stats">
-              <span>{{ s.appointments }} luot kham</span>
-              <span class="completion" :class="{ 'completion--high': s.completionRate >= 95 }">
-                {{ s.completionRate }}% hoan tat
-              </span>
-            </div>
-          </article>
-        </div>
+      <section class="charts-grid" aria-label="Reports chart placeholders">
+        <article v-for="chart in reportsChartPlaceholders" :key="chart.id" class="chart-card">
+          <h2>{{ chart.title }}</h2>
+          <div class="chart-placeholder" role="img" :aria-label="chart.label">
+            <span>{{ chart.label }}</span>
+          </div>
+        </article>
       </section>
     </template>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.reports-page {
+.reports-analytics-page {
   display: grid;
-  gap: 24px;
+  gap: var(--space-4);
 }
 
-.toolbar {
+.tabs,
+.range-tabs {
+  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.period-select {
-  min-height: 38px;
-  border: 1px solid #bcccdc;
+  width: max-content;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  padding: 0 12px;
-  font-size: 13px;
-  color: #102a43;
-  background: #ffffff;
+  padding: 4px;
+  background: var(--color-surface-elevated);
 }
 
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 14px;
-}
-
-.report-section {
-  display: grid;
-  gap: 14px;
-}
-
-.section-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: #102a43;
-}
-
-.table-wrapper {
+.tabs {
+  max-width: 100%;
   overflow-x: auto;
 }
 
-.report-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.report-table th,
-.report-table td {
-  text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid #f0f4f8;
-}
-
-.report-table th {
-  font-weight: 800;
-  color: #486581;
-  font-size: 12px;
-  text-transform: uppercase;
-}
-
-.report-table td {
-  color: #102a43;
-}
-
-.bar-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bar {
-  height: 8px;
-  border-radius: 4px;
-  background: #0e7c86;
-}
-
-.bar-cell span {
+.tabs button,
+.range-tabs button {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 14px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: #627d98;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.staff-grid {
+.tabs button.active {
+  color: var(--color-on-brand);
+  background: var(--color-brand-primary);
+}
+
+.range-tabs button.active {
+  color: var(--color-on-brand);
+  background: var(--color-text-primary);
+}
+
+.reports-toolbar {
+  min-width: 0;
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.reports-toolbar :deep(.app-button) {
+  min-height: 34px;
+  padding: 0 14px;
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-muted);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.metrics-grid {
+  min-width: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
-.staff-perf-card {
+.metric-card,
+.chart-card {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+}
+
+.metric-card {
   display: grid;
-  gap: 8px;
-  border: 1px solid #d9e2ec;
-  border-radius: 10px;
-  padding: 16px;
-  background: #ffffff;
+  gap: 4px;
+  padding: 18px 20px;
 }
 
-.perf-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.metric-card p,
+.metric-card strong,
+.metric-card span,
+.chart-card h2 {
+  margin: 0;
 }
 
-.perf-header strong {
-  font-size: 14px;
-  color: #102a43;
+.metric-card p {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
 }
 
-.perf-stats {
-  display: flex;
-  gap: 16px;
+.metric-card strong {
+  color: var(--metric-color, var(--color-brand-primary));
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 36px;
+}
+
+.metric-card span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.metric-card--primary {
+  --metric-color: var(--color-brand-primary);
+}
+
+.metric-card--success {
+  --metric-color: var(--color-status-success);
+}
+
+.metric-card--warning {
+  --metric-color: var(--color-status-warning);
+}
+
+.metric-card--secondary {
+  --metric-color: var(--color-brand-secondary);
+}
+
+.charts-grid {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.chart-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: 18px 20px;
+}
+
+.chart-card h2 {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+.chart-placeholder {
+  min-height: 280px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-surface-muted) 78%, var(--color-surface-elevated));
+}
+
+.chart-placeholder span {
+  color: var(--color-text-muted);
   font-size: 12px;
-  color: #627d98;
-  font-weight: 700;
+  font-weight: 600;
+  text-align: center;
 }
 
-.completion--high {
-  color: #27ab83;
+@media (max-width: 1080px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .reports-toolbar {
+    min-height: auto;
+    align-items: stretch;
+    flex-direction: column;
   }
 
-  .staff-grid {
-    grid-template-columns: 1fr;
+  .tabs,
+  .range-tabs {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .tabs button,
+  .range-tabs button {
+    flex: 1 0 auto;
+  }
+
+  .metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric-card,
+  .chart-card {
+    border-radius: 10px;
+  }
+
+  .chart-placeholder {
+    min-height: 220px;
   }
 }
 </style>

@@ -1,24 +1,39 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { mockTenant } from "@clinic-saas/shared-types";
-import { StatusPill } from "@clinic-saas/ui";
+import { websiteBuilderRoutePaths } from "../router";
+
+type NavItem = {
+  icon: string;
+  label: string;
+  to: string;
+  enabled: boolean;
+};
 
 const route = useRoute();
 const sidebarOpen = ref(false);
 
 const topbarTitle = computed(() => route.meta.title ?? "Clinic Admin");
-const topbarSubtitle = computed(() => route.meta.subtitle ?? "Quản trị vận hành trong tenant hiện tại.");
 
-const navItems = [
-  { label: "T\u1ed5ng quan", to: "/dashboard", enabled: true },
-  { label: "D\u1ecbch v\u1ee5", to: "/services", enabled: true },
-  { label: "Nh\u00e2n s\u1ef1", to: "/staff", enabled: true },
-  { label: "L\u1ecbch h\u1eb9n", to: "/appointments", enabled: true },
-  { label: "B\u1ec7nh nh\u00e2n", to: "/patients", enabled: true },
-  { label: "Website", to: "/website", enabled: true },
-  { label: "Thanh toan", to: "/billing", enabled: true },
-  { label: "B\u00e1o c\u00e1o", to: "/reports", enabled: true }
+const navItems: NavItem[] = [
+  { icon: "▦", label: "Dashboard", to: "/dashboard", enabled: true },
+  { icon: "✎", label: "Website Builder", to: websiteBuilderRoutePaths.builder, enabled: true },
+  { icon: "☰", label: "Menu/Content", to: websiteBuilderRoutePaths.menuContent, enabled: true },
+  { icon: "◷", label: "Publish History", to: websiteBuilderRoutePaths.publishHistory, enabled: true },
+  { icon: "🎨", label: "Brand & Logo", to: websiteBuilderRoutePaths.brandLogo, enabled: true },
+  { icon: "▭", label: "Sliders", to: websiteBuilderRoutePaths.sliders, enabled: true },
+  { icon: "▱", label: "Templates", to: websiteBuilderRoutePaths.templates, enabled: true },
+  { icon: "🌐", label: "Domains", to: websiteBuilderRoutePaths.domains, enabled: true },
+  { icon: "🩺", label: "Services", to: "/services", enabled: true },
+  { icon: "👨‍⚕", label: "Doctors", to: "/staff", enabled: true },
+  { icon: "📅", label: "Appointments", to: "/appointments", enabled: true },
+  { icon: "👥", label: "Patients", to: "/patients", enabled: true },
+  { icon: "📋", label: "Records", to: "/records", enabled: true },
+  { icon: "💳", label: "Payments", to: "/billing", enabled: true },
+  { icon: "📊", label: "Reports", to: "/reports", enabled: true },
+  { icon: "●", label: "Notifications", to: "/notifications", enabled: true },
+  { icon: "⚙", label: "Settings", to: "/settings", enabled: true }
 ];
 
 function toggleSidebar() {
@@ -39,26 +54,19 @@ watch(
   <div class="clinic-layout" :class="{ 'clinic-layout--nav-open': sidebarOpen }">
     <aside class="clinic-sidebar" :class="{ 'clinic-sidebar--open': sidebarOpen }">
       <div class="brand-block">
-        <span class="brand-mark" aria-hidden="true">C</span>
-        <div>
-          <p>Clinic Admin</p>
-          <strong>{{ mockTenant.clinicName }}</strong>
-        </div>
-      </div>
-
-      <div class="tenant-card" aria-label="Tenant context">
-        <span>{{ mockTenant.defaultDomainName }}</span>
-        <StatusPill label="Tenant active" tone="success" />
+        <span class="brand-mark" aria-hidden="true"></span>
+        <strong>Clinic Admin</strong>
       </div>
 
       <nav class="sidebar-nav" aria-label="Clinic admin navigation">
         <template v-for="item in navItems" :key="item.label">
           <RouterLink v-if="item.enabled" class="nav-item" :to="item.to" @click="closeSidebar">
-            {{ item.label }}
+            <span aria-hidden="true">{{ item.icon }}</span>
+            <strong>{{ item.label }}</strong>
           </RouterLink>
-          <span v-else class="nav-item nav-item--disabled">
-            {{ item.label }}
-            <small>Sắp mở</small>
+          <span v-else class="nav-item nav-item--disabled" :title="`${item.label} sẽ được đồng bộ ở slice tiếp theo`">
+            <span aria-hidden="true">{{ item.icon }}</span>
+            <strong>{{ item.label }}</strong>
           </span>
         </template>
       </nav>
@@ -71,15 +79,14 @@ watch(
         <button class="menu-button" type="button" :aria-expanded="sidebarOpen" @click="toggleSidebar">
           Menu
         </button>
-        <div class="topbar-copy">
-          <p>Tenant scoped</p>
-          <h1>{{ topbarTitle }}</h1>
-          <span>{{ topbarSubtitle }}</span>
-        </div>
-        <div class="topbar-status">
-          <StatusPill label="Online" tone="success" />
-          <span>Hôm nay 24 lịch hẹn</span>
-        </div>
+        <h1>{{ topbarTitle }}</h1>
+        <div class="topbar-spacer" aria-hidden="true"></div>
+        <button class="tenant-pill" type="button">
+          <span aria-hidden="true">🏥</span>
+          <strong>{{ mockTenant.slug }}</strong>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <span class="user-avatar" aria-label="Current user">M</span>
       </header>
 
       <main class="clinic-content">
@@ -93,111 +100,91 @@ watch(
 .clinic-layout {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
-  background: #f7fafc;
-  color: #102a43;
+  grid-template-columns: 240px minmax(0, 1fr);
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
 }
 
 .clinic-sidebar {
   min-width: 0;
   display: grid;
   align-content: start;
-  gap: 18px;
-  padding: 24px 18px;
-  background: #102a43;
-  color: #f8fafc;
+  gap: 4px;
+  padding: 24px 16px;
+  background: var(--color-admin-sidebar);
+  color: var(--color-on-brand);
+  overflow: hidden;
 }
 
 .brand-block {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  min-height: 44px;
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 0 8px 16px;
 }
 
 .brand-mark {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
   border-radius: 8px;
-  background: #0e7c86;
-  color: #ffffff;
-  font-weight: 900;
-}
-
-.brand-block p,
-.brand-block strong,
-.tenant-card span,
-.topbar-copy p,
-.topbar-copy h1,
-.topbar-copy span,
-.topbar-status span {
-  margin: 0;
-}
-
-.brand-block p {
-  color: #9fb3c8;
-  font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
+  background: var(--color-brand-primary);
 }
 
 .brand-block strong {
-  display: block;
-  margin-top: 4px;
-  color: #ffffff;
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.tenant-card {
-  display: grid;
-  gap: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  padding: 14px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.tenant-card span {
-  color: #dbeafe;
-  font-size: 12px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
+  color: var(--color-on-brand);
+  font-size: 13px;
+  line-height: 16px;
 }
 
 .sidebar-nav {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .nav-item {
-  min-height: 42px;
+  min-height: 32px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   border-radius: 8px;
-  padding: 0 12px;
-  color: #e0f2fe;
-  font-size: 13px;
-  font-weight: 800;
+  padding: 0 10px;
+  color: color-mix(in srgb, var(--color-on-brand) 70%, var(--color-text-muted));
+  font-size: 12px;
+  line-height: 15px;
 }
 
-.nav-item.router-link-active {
-  background: #0e7c86;
-  color: #ffffff;
+.nav-item span {
+  width: 13px;
+  flex: 0 0 13px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 13px;
+}
+
+.nav-item strong {
+  min-width: 0;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item.router-link-active,
+.nav-item.router-link-exact-active {
+  background: color-mix(in srgb, var(--color-admin-sidebar) 82%, var(--color-surface-elevated));
+  color: var(--color-on-brand);
+}
+
+.nav-item.router-link-active strong,
+.nav-item.router-link-exact-active strong {
+  font-weight: 700;
 }
 
 .nav-item--disabled {
-  color: #9fb3c8;
   cursor: not-allowed;
-}
-
-.nav-item small {
-  color: #d9e2ec;
-  font-size: 11px;
-  font-weight: 800;
+  opacity: 0.78;
 }
 
 .clinic-main {
@@ -208,71 +195,87 @@ watch(
 
 .clinic-topbar {
   min-width: 0;
+  min-height: 128px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid #d9e2ec;
-  padding: 18px 24px;
-  background: #ffffff;
+  border: 1px solid var(--color-border-subtle);
+  border-left: 0;
+  padding: 14px 28px;
+  background: var(--color-surface-elevated);
+}
+
+.clinic-topbar h1 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.topbar-spacer {
+  min-width: 0;
 }
 
 .menu-button {
   display: none;
   min-height: 38px;
-  border: 1px solid #bcccdc;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 0 12px;
-  background: #ffffff;
-  color: #102a43;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
-.topbar-copy {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.topbar-copy p {
-  color: #0e7c86;
+.tenant-pill {
+  min-height: 27px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
   font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
 }
 
-.topbar-copy h1 {
-  color: #102a43;
-  font-size: 24px;
-  line-height: 30px;
+.tenant-pill strong {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.topbar-copy span,
-.topbar-status span {
-  color: #486581;
+.tenant-pill span:last-child {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-brand-secondary);
+  color: var(--color-on-brand);
   font-size: 13px;
   font-weight: 700;
 }
 
-.topbar-status {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  white-space: nowrap;
-}
-
 .clinic-content {
   min-width: 0;
-  padding: 24px;
+  padding: 24px 28px;
 }
 
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(16, 42, 67, 0.52);
+  background: color-mix(in srgb, var(--color-admin-sidebar) 52%, transparent);
 }
 
 @media (max-width: 1023px) {
@@ -286,7 +289,7 @@ watch(
     z-index: 50;
     width: min(280px, 84vw);
     transform: translateX(-100%);
-    transition: transform 180ms ease;
+    transition: transform var(--motion-duration-sm) var(--motion-ease-standard);
   }
 
   .clinic-sidebar--open {
@@ -300,24 +303,33 @@ watch(
   }
 
   .clinic-topbar {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 96px;
   }
 
-  .topbar-status {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
+  .topbar-spacer {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .clinic-topbar,
-  .clinic-content {
-    padding: 16px;
+  .clinic-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 14px 16px;
   }
 
-  .topbar-copy h1 {
-    font-size: 20px;
-    line-height: 26px;
+  .clinic-topbar h1 {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .tenant-pill {
+    display: none;
+  }
+
+  .clinic-content {
+    padding: 16px;
   }
 }
 

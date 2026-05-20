@@ -1,54 +1,43 @@
-﻿<script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import type { Patient, PatientStatus, PatientGender } from "@clinic-saas/shared-types";
-import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import type { Patient, PatientStatus } from "@clinic-saas/shared-types";
+import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
+import {
+  buildPatientDetail,
+  filterPatientDirectoryRows,
+  patientLastVisitOptions,
+  patientTagOptions,
+  toPatientDirectoryRows,
+  type PatientDirectoryFilter,
+  type PatientLastVisitFilter,
+  type PatientTagTone
+} from "../components/patientDirectoryModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
-
-type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
-const searchQuery = ref("");
-const filterStatus = ref<PatientStatus | "all">("all");
-
 const patients = ref<Patient[]>([]);
-const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
-
-const filteredPatients = computed(() => {
-  let result = patients.value;
-  if (filterStatus.value !== "all") {
-    result = result.filter((p) => p.status === filterStatus.value);
-  }
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.toLowerCase();
-    result = result.filter(
-      (p) =>
-        p.fullName.toLowerCase().includes(q) ||
-        p.phone.includes(q) ||
-        p.email.toLowerCase().includes(q)
-    );
-  }
-  return result;
+const selectedPatientId = ref<string | null>(null);
+const activeDetailTab = ref("History");
+const filters = ref<PatientDirectoryFilter>({
+  query: "",
+  status: "active",
+  lastVisit: "all",
+  tag: "all"
 });
 
-function statusTone(status: PatientStatus): PillTone {
-  return status === "active" ? "success" : "neutral";
-}
+const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const filteredPatients = computed(() => filterPatientDirectoryRows(patients.value, filters.value));
+const directoryRows = computed(() => toPatientDirectoryRows(filteredPatients.value));
+const selectedPatient = computed(() =>
+  patients.value.find((patient) => patient.id === selectedPatientId.value) ?? filteredPatients.value[0] ?? null
+);
+const patientDetail = computed(() => (selectedPatient.value ? buildPatientDetail(selectedPatient.value) : null));
 
-function statusLabel(status: PatientStatus): string {
-  return status === "active" ? "Dang theo doi" : "Ngung theo doi";
-}
-
-function genderLabel(gender: PatientGender): string {
-  if (gender === "male") return "Nam";
-  if (gender === "female") return "Nu";
-  return "Khac";
-}
-
-function formatDate(date: string | null): string {
-  if (!date) return "Chua kham";
-  return new Date(date).toLocaleDateString("vi-VN");
+function selectPatient(patientId: string) {
+  selectedPatientId.value = patientId;
+  activeDetailTab.value = "History";
 }
 
 async function loadPatients() {
@@ -58,6 +47,7 @@ async function loadPatients() {
     const result = await clinicOperationsClient.listPatients();
     patients.value = result.items;
     dataSource.value = result.source;
+    selectedPatientId.value = result.items[0]?.id ?? null;
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach benh nhan.";
   } finally {
@@ -69,209 +59,541 @@ onMounted(loadPatients);
 </script>
 
 <template>
-  <div class="patients-page">
-    <StatePanel v-if="loading" title="Dang tai danh sach benh nhan..." tone="info" />
-    <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
+  <section class="patients-directory-page">
+    <StatePanel
+      v-if="loading"
+      title="Dang tai danh sach benh nhan"
+      description="Dang goi Customer Gateway de tai Patient list theo tenant hien tai."
+      tone="loading"
+      busy
+    />
+
+    <StatePanel
+      v-else-if="errorMessage"
+      title="Khong tai duoc danh sach benh nhan"
+      :description="errorMessage"
+      tone="danger"
+    />
 
     <template v-else>
-      <div class="toolbar">
-        <input
-          v-model="searchQuery"
-          type="search"
-          class="search-input"
-          placeholder="Tim benh nhan (ten, SDT, email)..."
-          aria-label="Tim kiem benh nhan"
-        />
-        <select v-model="filterStatus" class="filter-select" aria-label="Loc theo trang thai">
-          <option value="all">Tat ca</option>
-          <option value="active">Dang theo doi</option>
-          <option value="inactive">Ngung theo doi</option>
+      <section class="patient-filters" aria-label="Search and filter patients">
+        <div class="search-field">
+          <span aria-hidden="true">⌕</span>
+          <input
+            v-model="filters.query"
+            type="search"
+            placeholder="Tim ten / SDT / ma BN..."
+            aria-label="Tim kiem benh nhan"
+          />
+        </div>
+
+        <select v-model="filters.status" class="filter-select" aria-label="Loc theo trang thai">
+          <option value="all">Status: Tat ca</option>
+          <option value="active">Status: Active</option>
+          <option value="inactive">Status: Archived</option>
         </select>
-        <AppButton label="Them benh nhan" @click="() => {}" />
+
+        <select v-model="filters.lastVisit" class="filter-select" aria-label="Loc theo lan kham gan nhat">
+          <option v-for="option in patientLastVisitOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+
+        <select v-model="filters.tag" class="filter-select" aria-label="Loc theo tag">
+          <option v-for="option in patientTagOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+
+        <AppButton label="+ Benh nhan moi" />
         <StatusPill :label="dataSourceLabel" tone="info" />
-      </div>
+      </section>
 
-      <EmptyState
-        v-if="filteredPatients.length === 0"
-        label="Khong co benh nhan nao"
-        helper="Chua co benh nhan phu hop voi bo loc hien tai."
-      />
+      <section class="patients-main-grid">
+        <article class="patient-table-card" aria-labelledby="patients-table-title">
+          <div class="table-heading">
+            <div>
+              <h2 id="patients-table-title">API-backed patient list</h2>
+              <p>ListPatients -> /api/tenants/{tenantId}/patients/</p>
+            </div>
+            <span>{{ directoryRows.length }} rows</span>
+          </div>
 
-      <div v-else class="patients-grid">
-        <article v-for="pat in filteredPatients" :key="pat.id" class="patient-card">
-          <div class="card-header">
-            <div class="avatar-placeholder" aria-hidden="true">
-              {{ pat.fullName.charAt(0) }}
+          <EmptyState
+            v-if="directoryRows.length === 0"
+            label="Chua co benh nhan phu hop"
+            helper="Khong co benh nhan sau filter; CTA tao benh nhan moi."
+          />
+
+          <div v-else class="table-scroll">
+            <div class="patient-table" role="table" aria-label="Danh sach benh nhan">
+              <div class="patient-table-row patient-table-row--head" role="row">
+                <span role="columnheader">Name</span>
+                <span role="columnheader">Phone</span>
+                <span role="columnheader">Email</span>
+                <span role="columnheader">Last visit</span>
+                <span role="columnheader">Total appt</span>
+                <span role="columnheader">Tag</span>
+                <span role="columnheader"></span>
+              </div>
+
+              <button
+                v-for="row in directoryRows"
+                :key="row.id"
+                class="patient-table-row"
+                :class="{ 'patient-table-row--active': selectedPatientId === row.id }"
+                type="button"
+                role="row"
+                @click="selectPatient(row.id)"
+              >
+                <span class="patient-name-cell" role="cell">
+                  <span class="avatar" aria-hidden="true">{{ row.name.charAt(0) }}</span>
+                  <strong>{{ row.name }}</strong>
+                </span>
+                <span role="cell">{{ row.phone }}</span>
+                <span role="cell">{{ row.email }}</span>
+                <span role="cell">{{ row.lastVisit }}</span>
+                <strong role="cell">{{ row.totalVisits }}</strong>
+                <span role="cell">
+                  <span class="tag-pill" :class="`tag-pill--${row.tag.tone}`">{{ row.tag.label }}</span>
+                </span>
+                <span class="row-actions" role="cell">
+                  <span>View</span>
+                  <span>...</span>
+                </span>
+              </button>
             </div>
-            <div class="header-info">
-              <h3 class="patient-name">{{ pat.fullName }}</h3>
-              <span class="patient-dob">{{ genderLabel(pat.gender) }} - {{ formatDate(pat.dateOfBirth) }}</span>
-            </div>
-            <StatusPill :label="statusLabel(pat.status)" :tone="statusTone(pat.status)" />
-          </div>
-          <div class="card-meta">
-            <span class="meta-item">{{ pat.phone }}</span>
-            <span class="meta-item">{{ pat.email }}</span>
-          </div>
-          <div class="card-stats">
-            <span class="stat">Lan kham cuoi: <strong>{{ formatDate(pat.lastVisit) }}</strong></span>
-            <span class="stat">Tong luot kham: <strong>{{ pat.totalVisits }}</strong></span>
-          </div>
-          <div v-if="pat.medicalNotes.length > 0" class="card-notes">
-            <span class="notes-label">Ghi chu gan nhat:</span>
-            <p class="note-content">{{ pat.medicalNotes[0].content }}</p>
           </div>
         </article>
-      </div>
+
+        <aside v-if="patientDetail" class="patient-detail-card" aria-labelledby="patient-detail-title">
+          <div class="detail-heading">
+            <div class="avatar avatar-large" aria-hidden="true">{{ patientDetail.title.charAt(0) }}</div>
+            <div>
+              <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
+              <p>{{ patientDetail.summary }}</p>
+            </div>
+          </div>
+
+          <div class="detail-tags">
+            <span v-for="tag in patientDetail.tags" :key="tag.label" class="tag-pill" :class="`tag-pill--${tag.tone}`">
+              {{ tag.label }}
+            </span>
+          </div>
+
+          <div class="pii-box">
+            <div v-for="row in patientDetail.piiRows" :key="row.label">
+              <span>{{ row.label }}</span>
+              <strong>{{ row.value }}</strong>
+            </div>
+          </div>
+
+          <div class="detail-tabs" role="tablist" aria-label="Patient detail tabs">
+            <button
+              v-for="tab in patientDetail.tabs"
+              :key="tab"
+              class="detail-tab"
+              :class="{ 'detail-tab--active': activeDetailTab === tab }"
+              type="button"
+              role="tab"
+              :aria-selected="activeDetailTab === tab"
+              @click="activeDetailTab = tab"
+            >
+              {{ tab }}
+            </button>
+          </div>
+
+          <section class="history-panel" aria-label="Timeline appointment">
+            <h3>Timeline appointment ({{ selectedPatient?.totalVisits ?? 0 }} lan kham)</h3>
+            <article
+              v-for="item in patientDetail.timeline"
+              :key="`${item.date}-${item.title}`"
+              class="history-row"
+              :class="{ 'history-row--pending': item.status === 'Pending' }"
+            >
+              <div>
+                <strong>{{ item.date }}</strong>
+                <span>{{ item.status }}</span>
+              </div>
+              <div>
+                <strong>{{ item.title }}</strong>
+                <p>{{ item.summary }}</p>
+              </div>
+            </article>
+          </section>
+
+          <section class="audit-box" aria-label="PII guard">
+            <strong>PII guard</strong>
+            <p>Che giua so dien thoai trong list; full PII can quyen xem ho so va audit log.</p>
+          </section>
+        </aside>
+      </section>
     </template>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.patients-page {
+.patients-directory-page {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 
-.toolbar {
+.patient-filters,
+.patient-table-card,
+.patient-detail-card {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+}
+
+.patient-filters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  padding: 12px 16px;
 }
 
-.search-input {
-  flex: 1 1 220px;
-  min-height: 38px;
-  border: 1px solid #bcccdc;
+.search-field {
+  min-width: 240px;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border-radius: 8px;
   padding: 0 12px;
-  font-size: 13px;
-  color: #102a43;
-  background: #ffffff;
+  background: var(--color-surface-muted);
 }
 
-.search-input:focus {
-  outline: 2px solid #0e7c86;
-  outline-offset: -1px;
+.search-field span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.search-field input:focus {
+  outline: 0;
 }
 
 .filter-select {
-  min-height: 38px;
-  border: 1px solid #bcccdc;
+  min-height: 34px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 0 12px;
-  font-size: 13px;
-  color: #102a43;
-  background: #ffffff;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
 }
 
-.patients-grid {
+.filter-select:focus,
+.detail-tab:focus-visible,
+.patient-table-row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 2px;
+}
+
+.patients-main-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: minmax(620px, 1fr) minmax(320px, 380px);
   gap: 16px;
 }
 
-.patient-card {
+.patient-table-card,
+.patient-detail-card {
+  min-width: 0;
   display: grid;
-  gap: 12px;
-  border: 1px solid #d9e2ec;
-  border-radius: 10px;
-  padding: 18px;
-  background: #ffffff;
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
 }
 
-.card-header {
+.table-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.table-heading h2,
+.patient-detail-card h2,
+.history-panel h3,
+.history-row p {
+  margin: 0;
+}
+
+.table-heading h2,
+.patient-detail-card h2 {
+  color: var(--color-text-primary);
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.table-heading p,
+.table-heading span,
+.detail-heading p,
+.history-row p,
+.audit-box p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.patient-table {
+  min-width: 760px;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.patient-table-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 1.7fr) minmax(110px, 1fr) minmax(150px, 1.2fr) minmax(100px, 0.9fr) minmax(80px, 0.8fr) minmax(90px, 0.8fr) minmax(90px, auto);
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 12px 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.patient-table-row:not(.patient-table-row--head) {
+  cursor: pointer;
+}
+
+.patient-table-row:not(.patient-table-row--head):hover,
+.patient-table-row--active {
+  border-radius: 10px;
+  padding-inline: 8px;
+  background: var(--color-surface-muted);
+}
+
+.patient-table-row--head {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.patient-name-cell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.patient-name-cell strong,
+.patient-table-row > strong,
+.history-row strong,
+.pii-box strong {
+  color: var(--color-text-primary);
+}
+
+.patient-table-row span,
+.patient-table-row strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-brand-secondary);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.avatar-large {
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+}
+
+.tag-pill {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tag-pill--vip {
+  background: var(--color-status-warning);
+  color: var(--color-on-brand);
+}
+
+.tag-pill--insurance {
+  background: var(--color-brand-accent);
+  color: var(--color-on-brand);
+}
+
+.tag-pill--chronic,
+.tag-pill--senior,
+.tag-pill--active {
+  background: var(--color-status-success);
+  color: var(--color-on-brand);
+}
+
+.tag-pill--pediatric {
+  background: var(--color-surface-muted);
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.row-actions span {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.detail-heading {
+  display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.avatar-placeholder {
-  width: 44px;
-  height: 44px;
+.detail-tags,
+.detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pii-box,
+.history-panel,
+.audit-box {
   display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #3ebd93;
-  color: #ffffff;
+  gap: 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--color-surface-muted);
+}
+
+.pii-box div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.detail-tab {
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail-tab--active {
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.history-panel h3,
+.audit-box strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.history-row--pending {
+  border-color: var(--color-brand-secondary);
+  background: color-mix(in srgb, var(--color-brand-secondary) 18%, var(--color-surface-elevated));
+}
+
+.history-row span {
+  width: fit-content;
+  display: inline-flex;
+  margin-top: 4px;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--color-status-success);
+  color: var(--color-on-brand);
+  font-size: 9px;
   font-weight: 900;
-  font-size: 16px;
 }
 
-.header-info {
-  min-width: 0;
+.history-row--pending span {
+  background: var(--color-status-warning);
 }
 
-.patient-name {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: #102a43;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+@media (max-width: 1180px) {
+  .patients-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.patient-dob {
-  font-size: 12px;
-  color: #627d98;
-  font-weight: 700;
-}
+@media (max-width: 760px) {
+  .patient-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
 
-.card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+  .search-field,
+  .filter-select {
+    width: 100%;
+    box-sizing: border-box;
+  }
 
-.meta-item {
-  font-size: 12px;
-  font-weight: 700;
-  color: #627d98;
-  background: #f0f4f8;
-  border-radius: 6px;
-  padding: 4px 8px;
-}
+  .patient-table-card,
+  .patient-detail-card {
+    border-radius: 10px;
+    padding: 14px;
+  }
 
-.card-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.stat {
-  font-size: 12px;
-  color: #486581;
-}
-
-.stat strong {
-  color: #102a43;
-}
-
-.card-notes {
-  border-top: 1px solid #f0f4f8;
-  padding-top: 10px;
-}
-
-.notes-label {
-  font-size: 11px;
-  font-weight: 800;
-  color: #486581;
-  text-transform: uppercase;
-}
-
-.note-content {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: #627d98;
-  line-height: 1.5;
-}
-
-@media (max-width: 640px) {
-  .patients-grid {
-    grid-template-columns: 1fr;
+  .history-row,
+  .pii-box div {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

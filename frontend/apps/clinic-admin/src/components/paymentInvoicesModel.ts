@@ -1,0 +1,89 @@
+export type PaymentInvoiceStatus = "paid" | "pending" | "refunded" | "overdue";
+
+export type PaymentInvoiceRow = {
+  id: string;
+  patient: string;
+  date: string;
+  amount: string;
+  status: PaymentInvoiceStatus;
+  statusLabel: string;
+};
+
+export type PaymentChartRange = {
+  value: "7d" | "30d" | "90d" | "12m";
+  label: string;
+};
+
+export type RevenueChartBar = {
+  id: string;
+  height: number;
+};
+
+export const paymentChartRanges: PaymentChartRange[] = [
+  { value: "7d", label: "7d" },
+  { value: "30d", label: "30d" },
+  { value: "90d", label: "90d" },
+  { value: "12m", label: "12m" }
+];
+
+export const revenueChartBars: RevenueChartBar[] = [
+  { id: "bar-00", height: 48 },
+  { id: "bar-01", height: 78 },
+  { id: "bar-02", height: 60 },
+  { id: "bar-03", height: 96 },
+  { id: "bar-04", height: 84 },
+  { id: "bar-05", height: 108 },
+  { id: "bar-06", height: 120 },
+  { id: "bar-07", height: 90 },
+  { id: "bar-08", height: 102 },
+  { id: "bar-09", height: 114 },
+  { id: "bar-10", height: 132 },
+  { id: "bar-11", height: 126 },
+  { id: "bar-12", height: 108 },
+  { id: "bar-13", height: 106 }
+];
+
+export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
+  return [
+    {
+      id: "INV-2026-0584",
+      patient: "Trần Thị B",
+      date: "10/05",
+      amount: "150.000đ",
+      status: "paid",
+      statusLabel: "Paid"
+    },
+    {
+      id: "INV-2026-0583",
+      patient: "Nguyễn Văn C",
+      date: "10/05",
+      amount: "750.000đ",
+      status: "pending",
+      statusLabel: "Pending"
+    },
+    {
+      id: "INV-2026-0582",
+      patient: "Lê Hoàng D",
+      date: "09/05",
+      amount: "450.000đ",
+      status: "paid",
+      statusLabel: "Paid"
+    },
+    {
+      id: "INV-2026-0581",
+      patient: "Phạm Thị E",
+      date: "09/05",
+      amount: "1.200.000đ",
+      status: "refunded",
+      statusLabel: "Refunded"
+    },
+    {
+      id: "INV-2026-0580",
+      patient: "Hoàng Văn F",
+      date: "08/05",
+      amount: "350.000đ",
+      status: "overdue",
+      statusLabel: "Overdue"
+    }
+  ];
+}

@@ -1,419 +1,341 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
-import { AppButton, MetricCard, StatePanel, StatusPill } from "@clinic-saas/ui";
-
-type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
-type MetricTone = "primary" | "success" | "warning" | "danger" | "neutral";
-
-type ClinicMetric = {
-  label: string;
-  value: string;
-  meta: string;
-  tone: MetricTone;
-};
-
-type Appointment = {
-  time: string;
-  patient: string;
-  service: string;
-  doctor: string;
-  status: string;
-  tone: PillTone;
-};
-
-type QueueItem = {
-  room: string;
-  patient: string;
-  wait: string;
-  priority: string;
-  tone: PillTone;
-};
-
-type OperationState = {
-  label: string;
-  value: string;
-  detail: string;
-  tone: PillTone;
-};
+import { ref } from "vue";
+import { StatePanel } from "@clinic-saas/ui";
+import {
+  dashboardKpis,
+  dashboardQuickActions,
+  dashboardTimelineSlots,
+  recentPatientRows
+} from "../components/dashboardOverviewModel";
 
 const loading = ref(false);
 const errorMessage = ref("");
-
-const metrics: ClinicMetric[] = [
-  { label: "Lịch hẹn hôm nay", value: "24", meta: "18 đã xác nhận", tone: "primary" },
-  { label: "Đang chờ khám", value: "7", meta: "2 ca ưu tiên", tone: "warning" },
-  { label: "Đã hoàn tất", value: "15", meta: "+12% so với hôm qua", tone: "success" },
-  { label: "Thanh toán chờ xử lý", value: "3", meta: "Cần đối soát", tone: "neutral" }
-];
-
-const appointments: Appointment[] = [
-  {
-    time: "08:30",
-    patient: "Nguyễn Minh Anh",
-    service: "Khám tổng quát",
-    doctor: "BS. Lan",
-    status: "Đang khám",
-    tone: "success"
-  },
-  {
-    time: "09:10",
-    patient: "Trần Quốc Bảo",
-    service: "Tái khám tim mạch",
-    doctor: "BS. Huy",
-    status: "Chờ nhận phòng",
-    tone: "warning"
-  },
-  {
-    time: "10:00",
-    patient: "Lê Hoàng Yến",
-    service: "Tư vấn dinh dưỡng",
-    doctor: "CN. Mai",
-    status: "Đã xác nhận",
-    tone: "info"
-  }
-];
-
-const queueItems: QueueItem[] = [
-  { room: "Phòng 01", patient: "Nguyễn Minh Anh", wait: "04 phút", priority: "Đúng hẹn", tone: "success" },
-  { room: "Phòng 03", patient: "Trần Quốc Bảo", wait: "18 phút", priority: "Ưu tiên", tone: "warning" },
-  { room: "Xét nghiệm", patient: "Lê Hoàng Yến", wait: "09 phút", priority: "Chờ mẫu", tone: "neutral" }
-];
-
-const operationStates: OperationState[] = [
-  { label: "Tiếp đón", value: "Mở", detail: "2 quầy sẵn sàng", tone: "success" },
-  { label: "Phòng khám", value: "5/6", detail: "1 phòng bảo trì", tone: "warning" },
-  { label: "Nhà thuốc", value: "Ổn định", detail: "Không có cảnh báo tồn kho", tone: "success" },
-  { label: "Website", value: "Online", detail: mockTenant.defaultDomainName, tone: "info" }
-];
-
-const hasAppointments = computed(() => appointments.length > 0);
 </script>
 
 <template>
-  <section class="dashboard-page">
+  <section class="dashboard-overview-page">
     <StatePanel
       v-if="loading"
-      title="Đang tải dữ liệu vận hành"
-      description="Dashboard sẽ hiển thị lịch hẹn và hàng đợi trong tenant hiện tại."
+      title="Dang tai dashboard"
+      description="Dashboard se hien thi KPI, timeline va benh nhan moi trong tenant hien tai."
       tone="loading"
       busy
     />
 
     <StatePanel
       v-else-if="errorMessage"
-      title="Không tải được dashboard"
+      title="Khong tai duoc dashboard"
       :description="errorMessage"
       tone="danger"
-    >
-      <template #action>
-        <AppButton label="Thử lại" variant="secondary" />
-      </template>
-    </StatePanel>
+    />
 
     <template v-else>
-      <section class="hero-strip" aria-labelledby="clinic-dashboard-title">
-        <div>
-          <p>{{ mockTenant.specialty }}</p>
-          <h2 id="clinic-dashboard-title">{{ mockTenant.clinicName }}</h2>
-          <span>Tenant: {{ mockTenant.slug }} · {{ mockTenant.defaultDomainName }}</span>
-        </div>
-        <div class="hero-actions">
-          <AppButton label="Tạo lịch hẹn" />
-          <AppButton label="Xem hàng đợi" variant="secondary" />
-        </div>
-      </section>
-
-      <section class="metric-grid" aria-label="Chỉ số vận hành hôm nay">
-        <MetricCard
-          v-for="metric in metrics"
-          :key="metric.label"
-          :label="metric.label"
-          :value="metric.value"
-          :meta="metric.meta"
-          :tone="metric.tone"
-        />
-      </section>
-
-      <div class="dashboard-grid">
-        <section class="work-panel appointments-panel" aria-labelledby="appointments-title">
-          <div class="panel-heading">
-            <div>
-              <p>Timeline</p>
-              <h2 id="appointments-title">Lịch hẹn gần nhất</h2>
-            </div>
-            <StatusPill label="Mock data" tone="neutral" />
-          </div>
-
-          <StatePanel
-            v-if="!hasAppointments"
-            title="Chưa có lịch hẹn"
-            description="Khi có lịch hẹn hôm nay, danh sách sẽ xuất hiện tại đây."
-            tone="neutral"
-          />
-
-          <div v-else class="appointment-list">
-            <article v-for="item in appointments" :key="`${item.time}-${item.patient}`" class="appointment-row">
-              <time>{{ item.time }}</time>
-              <div>
-                <strong>{{ item.patient }}</strong>
-                <span>{{ item.service }} · {{ item.doctor }}</span>
-              </div>
-              <StatusPill :label="item.status" :tone="item.tone" />
-            </article>
-          </div>
-        </section>
-
-        <section class="work-panel queue-panel" aria-labelledby="queue-title">
-          <div class="panel-heading">
-            <div>
-              <p>Queue</p>
-              <h2 id="queue-title">Hàng đợi bệnh nhân</h2>
-            </div>
-            <StatusPill label="Live mock" tone="info" />
-          </div>
-
-          <div class="queue-list">
-            <article v-for="item in queueItems" :key="`${item.room}-${item.patient}`" class="queue-row">
-              <div>
-                <strong>{{ item.room }}</strong>
-                <span>{{ item.patient }}</span>
-              </div>
-              <div>
-                <b>{{ item.wait }}</b>
-                <StatusPill :label="item.priority" :tone="item.tone" />
-              </div>
-            </article>
-          </div>
-        </section>
-      </div>
-
-      <section class="operation-grid" aria-label="Trạng thái vận hành">
-        <article v-for="item in operationStates" :key="item.label" class="operation-card">
-          <div>
-            <p>{{ item.label }}</p>
-            <strong>{{ item.value }}</strong>
-            <span>{{ item.detail }}</span>
-          </div>
-          <StatusPill label="OK" :tone="item.tone" />
+      <section class="kpi-grid" aria-label="Dashboard KPI">
+        <article v-for="kpi in dashboardKpis" :key="kpi.label" class="kpi-card" :class="`kpi-card--${kpi.tone}`">
+          <p>{{ kpi.label }}</p>
+          <strong>{{ kpi.value }}</strong>
+          <span>{{ kpi.meta }}</span>
         </article>
+      </section>
+
+      <section class="dashboard-main-grid">
+        <article class="timeline-card" aria-labelledby="today-appointments-title">
+          <h2 id="today-appointments-title">Lich hen hom nay</h2>
+          <div class="timeline-list">
+            <div v-for="slot in dashboardTimelineSlots" :key="slot.time" class="timeline-row">
+              <time>{{ slot.time }}</time>
+              <div class="timeline-block" :class="`timeline-block--${slot.tone}`">
+                <span>[{{ slot.summary }}]</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="recent-patients-card" aria-labelledby="recent-patients-title">
+          <h2 id="recent-patients-title">Benh nhan moi gan day</h2>
+          <div class="patient-list">
+            <div v-for="patient in recentPatientRows" :key="patient.name" class="patient-row">
+              <span class="patient-avatar" aria-hidden="true"></span>
+              <div>
+                <strong>{{ patient.name }}</strong>
+                <span>Dang ky · {{ patient.registeredDate }}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="quick-actions-card" aria-labelledby="quick-actions-title">
+        <h2 id="quick-actions-title">Quick actions shortcut</h2>
+        <div class="quick-actions-grid">
+          <button v-for="action in dashboardQuickActions" :key="action.label" type="button">
+            {{ action.label }}
+          </button>
+        </div>
       </section>
     </template>
   </section>
 </template>
 
 <style scoped>
-.dashboard-page {
+.dashboard-overview-page {
   display: grid;
-  gap: 18px;
+  gap: 16px;
 }
 
-.hero-strip {
+.kpi-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px;
-  border: 1px solid #d9e2ec;
-  border-radius: 8px;
-  padding: 20px;
-  background: #ffffff;
-}
-
-.hero-strip p,
-.hero-strip h2,
-.hero-strip span,
-.panel-heading p,
-.panel-heading h2,
-.appointment-row strong,
-.appointment-row span,
-.queue-row strong,
-.queue-row span,
-.operation-card p,
-.operation-card strong,
-.operation-card span {
-  margin: 0;
-}
-
-.hero-strip p,
-.panel-heading p,
-.operation-card p {
-  color: #0e7c86;
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.hero-strip h2 {
-  margin-top: 4px;
-  color: #102a43;
-  font-size: 26px;
-  line-height: 32px;
-}
-
-.hero-strip span {
-  display: block;
-  margin-top: 8px;
-  color: #486581;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.metric-grid,
-.operation-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
-  gap: 14px;
-}
-
-.work-panel,
-.operation-card {
-  border: 1px solid #d9e2ec;
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.work-panel {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-}
-
-.panel-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
 
-.panel-heading h2 {
-  margin-top: 4px;
-  color: #102a43;
-  font-size: 18px;
-  line-height: 24px;
+.kpi-card,
+.timeline-card,
+.recent-patients-card,
+.quick-actions-card {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
 }
 
-.appointment-list,
-.queue-list {
+.kpi-card {
+  min-width: 0;
   display: grid;
-  gap: 10px;
-}
-
-.appointment-row,
-.queue-row {
-  display: grid;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid #edf2f7;
-  border-radius: 8px;
-  padding: 12px;
-  background: #f8fafc;
-}
-
-.appointment-row {
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-}
-
-.appointment-row time {
-  color: #0e7c86;
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.appointment-row strong,
-.queue-row strong,
-.operation-card strong {
-  display: block;
-  color: #102a43;
-  font-weight: 900;
-}
-
-.appointment-row span,
-.queue-row span,
-.operation-card span {
-  display: block;
-  margin-top: 4px;
-  color: #627d98;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.queue-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.queue-row > div:last-child {
-  display: grid;
-  justify-items: end;
-  gap: 6px;
-}
-
-.queue-row b {
-  color: #92400e;
-  font-size: 13px;
-}
-
-.operation-card {
-  min-height: 126px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
   padding: 16px;
 }
 
-.operation-card strong {
-  margin-top: 8px;
-  font-size: 22px;
-  line-height: 28px;
+.kpi-card p,
+.kpi-card strong,
+.kpi-card span,
+.timeline-card h2,
+.recent-patients-card h2,
+.quick-actions-card h2,
+.patient-row strong,
+.patient-row span {
+  margin: 0;
 }
 
-@media (max-width: 1180px) {
-  .metric-grid,
-  .operation-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.kpi-card p {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 
-  .dashboard-grid {
-    grid-template-columns: 1fr;
+.kpi-card strong {
+  color: var(--kpi-color, var(--color-brand-primary));
+  font-size: 28px;
+  line-height: 36px;
+}
+
+.kpi-card span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.kpi-card--primary {
+  --kpi-color: var(--color-brand-primary);
+}
+
+.kpi-card--warning {
+  --kpi-color: var(--color-status-warning);
+}
+
+.kpi-card--success {
+  --kpi-color: var(--color-status-success);
+}
+
+.kpi-card--danger {
+  --kpi-color: var(--color-status-danger);
+}
+
+.kpi-card--accent {
+  --kpi-color: var(--color-brand-accent);
+}
+
+.kpi-card--specialty {
+  --kpi-color: var(--color-status-specialty);
+}
+
+.dashboard-main-grid {
+  display: grid;
+  grid-template-columns: minmax(420px, 1fr) minmax(320px, 1fr);
+  gap: 16px;
+}
+
+.timeline-card,
+.recent-patients-card,
+.quick-actions-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 18px;
+}
+
+.timeline-card h2,
+.recent-patients-card h2,
+.quick-actions-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.timeline-list {
+  display: grid;
+  gap: 4px;
+}
+
+.timeline-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.timeline-row time {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.timeline-block {
+  min-height: 40px;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 4px;
+  padding: 8px;
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.timeline-block span {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-block--checkedIn {
+  background: color-mix(in srgb, var(--color-brand-accent) 12%, var(--color-surface-elevated));
+}
+
+.timeline-block--noShow {
+  background: color-mix(in srgb, var(--color-brand-secondary) 26%, var(--color-surface-elevated));
+}
+
+.timeline-block--pending {
+  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
+}
+
+.timeline-block--confirmed {
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.patient-list {
+  display: grid;
+  gap: 8px;
+}
+
+.patient-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.patient-avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--color-brand-secondary);
+}
+
+.patient-row div {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.patient-row strong {
+  color: var(--color-text-primary);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.patient-row span {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quick-actions-grid button {
+  min-height: 36px;
+  min-width: 0;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: 0 14px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-actions-grid button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1280px) {
+  .kpi-grid,
+  .quick-actions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 720px) {
-  .hero-strip {
-    grid-template-columns: 1fr;
+@media (max-width: 900px) {
+  .dashboard-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-grid,
+  .quick-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero-actions,
-  .hero-actions :deep(.app-button) {
-    width: 100%;
+  .timeline-card,
+  .recent-patients-card,
+  .quick-actions-card {
+    border-radius: 10px;
+    padding: 14px;
   }
 
-  .metric-grid,
-  .operation-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .appointment-row,
-  .queue-row {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-
-  .queue-row > div:last-child {
-    justify-items: start;
+  .timeline-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px;
   }
 }
 </style>

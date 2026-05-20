@@ -80,7 +80,7 @@ const totalCount = computed(() => props.total ?? props.items.length);
 }
 
 .module-chips__label {
-  color: var(--color-text-primary, #102a43);
+  color: var(--color-text-primary);
   font-size: var(--text-caption-size, 12px);
   font-weight: 800;
   line-height: var(--text-caption-line-height, 16px);
@@ -88,13 +88,13 @@ const totalCount = computed(() => props.total ?? props.items.length);
 
 .module-chips__helper {
   margin-top: var(--space-1, 4px);
-  color: var(--color-text-secondary, #486581);
+  color: var(--color-text-secondary);
   font-size: 11px;
   line-height: 14px;
 }
 
 .module-chips__count {
-  color: var(--color-text-secondary, #486581);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 800;
   line-height: 16px;
@@ -114,11 +114,11 @@ const totalCount = computed(() => props.total ?? props.items.length);
   align-items: center;
   gap: var(--space-2, 8px);
   max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--chip-color, var(--color-status-success, #047857)) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip-color, var(--color-status-success)) 28%, transparent);
   border-radius: var(--radius-pill, 999px);
   padding: var(--space-1, 4px) var(--space-3, 12px);
-  background: color-mix(in srgb, var(--chip-color, var(--color-status-success, #047857)) 12%, var(--color-surface-elevated, #fffdf8));
-  color: var(--chip-color, var(--color-status-success, #047857));
+  background: color-mix(in srgb, var(--chip-color, var(--color-status-success)) 12%, var(--color-surface-elevated));
+  color: var(--chip-color, var(--color-status-success));
   font-size: 11px;
   font-weight: 800;
   line-height: 14px;
@@ -130,13 +130,13 @@ const totalCount = computed(() => props.total ?? props.items.length);
   border: 0;
   border-radius: 2px;
   padding: 0;
-  background: var(--chip-color, var(--color-status-success, #047857));
+  background: var(--chip-color, var(--color-status-success));
 }
 
 .module-chips__item[data-enabled="false"] {
   border-color: transparent;
-  background: var(--color-surface-muted, #f6f1e8);
-  color: var(--color-text-muted, #627d98);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
 }
 
 .module-chips__dot {
@@ -159,26 +159,26 @@ const totalCount = computed(() => props.total ?? props.items.length);
 }
 
 .module-chips__item[data-tone="success"] {
-  --chip-color: var(--color-status-success, #047857);
+  --chip-color: var(--color-status-success);
 }
 
 .module-chips__item[data-tone="info"] {
-  --chip-color: var(--color-status-info, #1d4ed8);
+  --chip-color: var(--color-status-info);
 }
 
 .module-chips__item[data-tone="warning"] {
-  --chip-color: var(--color-status-warning, #b45309);
+  --chip-color: var(--color-status-warning);
 }
 
 .module-chips__item[data-tone="danger"] {
-  --chip-color: var(--color-status-danger, #b42318);
+  --chip-color: var(--color-status-danger);
 }
 
 .module-chips__item[data-tone="neutral"] {
-  --chip-color: var(--color-status-draft, #475569);
+  --chip-color: var(--color-status-draft);
 }
 
 .module-chips__item[data-tone="specialty"] {
-  --chip-color: var(--color-status-specialty, #7c3aed);
+  --chip-color: var(--color-status-specialty);
 }
 </style>

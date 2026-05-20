@@ -1,187 +1,85 @@
-﻿<script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import type { Appointment, AppointmentStatus } from "@clinic-saas/shared-types";
-import { AppButton, StatusPill, StatePanel, EmptyState } from "@clinic-saas/ui";
+import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
+import {
+  appointmentCalendarDays,
+  appointmentLegendItems,
+  appointmentStatusLabel,
+  buildAppointmentCalendarRows,
+  buildAppointmentDetail,
+  filterAppointmentsForCalendar,
+  type AppointmentCalendarFilter,
+  type AppointmentCalendarMode
+} from "../components/appointmentCalendarModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
-type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
+type SelectOption = {
+  value: string;
+  label: string;
+};
 
 const loading = ref(false);
 const errorMessage = ref("");
+const drawerMessage = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
 const updatingAppointmentId = ref("");
-const filterDate = ref(new Date().toISOString().slice(0, 10));
-const filterStatus = ref<AppointmentStatus | "all">("all");
-
-const mockAppointments: Appointment[] = [
-  {
-    id: "apt-001",
-    tenantId: mockTenant.id,
-    patientName: "Nguyen Minh Anh",
-    patientPhone: "0901234567",
-    serviceId: "svc-001",
-    serviceName: "Kham tong quat",
-    staffId: "staff-001",
-    staffName: "BS. Nguyen Thanh Lan",
-    date: "2026-05-18",
-    startTime: "08:30",
-    endTime: "09:00",
-    status: "in_progress",
-    source: "online",
-    notes: "Tai kham dinh ky",
-    createdAt: "2026-05-17T10:00:00Z",
-    updatedAt: "2026-05-18T08:30:00Z"
-  },
-  {
-    id: "apt-002",
-    tenantId: mockTenant.id,
-    patientName: "Tran Quoc Bao",
-    patientPhone: "0912345678",
-    serviceId: "svc-001",
-    serviceName: "Tai kham tim mach",
-    staffId: "staff-002",
-    staffName: "BS. Tran Quoc Huy",
-    date: "2026-05-18",
-    startTime: "09:10",
-    endTime: "09:40",
-    status: "waiting",
-    source: "phone",
-    notes: "",
-    createdAt: "2026-05-16T14:00:00Z",
-    updatedAt: "2026-05-16T14:00:00Z"
-  },
-  {
-    id: "apt-003",
-    tenantId: mockTenant.id,
-    patientName: "Le Hoang Yen",
-    patientPhone: "0923456789",
-    serviceId: "svc-003",
-    serviceName: "Tu van dinh duong",
-    staffId: "staff-003",
-    staffName: "CN. Le Thi Mai",
-    date: "2026-05-18",
-    startTime: "10:00",
-    endTime: "10:40",
-    status: "confirmed",
-    source: "online",
-    notes: "Lan dau kham",
-    createdAt: "2026-05-15T09:00:00Z",
-    updatedAt: "2026-05-15T09:00:00Z"
-  },
-  {
-    id: "apt-004",
-    tenantId: mockTenant.id,
-    patientName: "Pham Van Duc",
-    patientPhone: "0934567890",
-    serviceId: "svc-002",
-    serviceName: "Nha khoa - Lay cao rang",
-    staffId: "staff-002",
-    staffName: "BS. Tran Quoc Huy",
-    date: "2026-05-18",
-    startTime: "11:00",
-    endTime: "11:45",
-    status: "confirmed",
-    source: "walk_in",
-    notes: "",
-    createdAt: "2026-05-18T07:30:00Z",
-    updatedAt: "2026-05-18T07:30:00Z"
-  },
-  {
-    id: "apt-005",
-    tenantId: mockTenant.id,
-    patientName: "Vo Thi Hoa",
-    patientPhone: "0945678901",
-    serviceId: "svc-001",
-    serviceName: "Kham tong quat",
-    staffId: "staff-001",
-    staffName: "BS. Nguyen Thanh Lan",
-    date: "2026-05-18",
-    startTime: "14:00",
-    endTime: "14:30",
-    status: "cancelled",
-    source: "online",
-    notes: "Benh nhan huy vi ban",
-    createdAt: "2026-05-14T11:00:00Z",
-    updatedAt: "2026-05-17T20:00:00Z"
-  },
-  {
-    id: "apt-006",
-    tenantId: mockTenant.id,
-    patientName: "Dang Thanh Son",
-    patientPhone: "0956789012",
-    serviceId: "svc-004",
-    serviceName: "Vat ly tri lieu",
-    staffId: "staff-003",
-    staffName: "CN. Le Thi Mai",
-    date: "2026-05-18",
-    startTime: "15:00",
-    endTime: "16:00",
-    status: "completed",
-    source: "referral",
-    notes: "Phuc hoi sau phau thuat",
-    createdAt: "2026-05-10T08:00:00Z",
-    updatedAt: "2026-05-18T16:00:00Z"
-  }
-];
-
-const appointments = ref<Appointment[]>(mockAppointments);
-
-const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
-
-const statuses: { value: AppointmentStatus | "all"; label: string }[] = [
-  { value: "all", label: "Tat ca" },
-  { value: "confirmed", label: "Da xac nhan" },
-  { value: "waiting", label: "Cho kham" },
-  { value: "in_progress", label: "Dang kham" },
-  { value: "completed", label: "Hoan tat" },
-  { value: "cancelled", label: "Da huy" },
-  { value: "no_show", label: "Vang mat" }
-];
-
-const filteredAppointments = computed(() => {
-  let result = appointments.value;
-  if (filterStatus.value !== "all") {
-    result = result.filter((a) => a.status === filterStatus.value);
-  }
-  return result;
+const calendarMode = ref<AppointmentCalendarMode>("week");
+const filterDate = ref("2026-05-18");
+const appointments = ref<Appointment[]>([]);
+const selectedAppointmentId = ref<string | null>(null);
+const filters = ref<AppointmentCalendarFilter>({
+  staffId: "all",
+  serviceId: "all",
+  status: "all"
 });
 
-const summaryStats = computed(() => {
-  const all = appointments.value;
-  return {
-    total: all.length,
-    confirmed: all.filter((a) => a.status === "confirmed").length,
-    inProgress: all.filter((a) => a.status === "in_progress").length,
-    completed: all.filter((a) => a.status === "completed").length,
-    cancelled: all.filter((a) => a.status === "cancelled").length
-  };
-});
+const statusOptions: { value: AppointmentStatus | "all"; label: string }[] = [
+  { value: "all", label: "Status: All" },
+  { value: "waiting", label: "Pending" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "in_progress", label: "Checked-in" },
+  { value: "completed", label: "Done" },
+  { value: "no_show", label: "No-show" },
+  { value: "cancelled", label: "Cancelled" }
+];
 
-function statusTone(status: AppointmentStatus): PillTone {
-  switch (status) {
-    case "confirmed": return "info";
-    case "waiting": return "warning";
-    case "in_progress": return "success";
-    case "completed": return "neutral";
-    case "cancelled": return "danger";
-    case "no_show": return "danger";
-    default: return "neutral";
+const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const weekLabel = computed(() => "Tuan 12-18/05/2026");
+const selectedAppointment = computed(() =>
+  appointments.value.find((appointment) => appointment.id === selectedAppointmentId.value) ?? null
+);
+const detail = computed(() => (selectedAppointment.value ? buildAppointmentDetail(selectedAppointment.value) : null));
+const filteredAppointments = computed(() => filterAppointmentsForCalendar(appointments.value, filters.value));
+const calendarRows = computed(() => buildAppointmentCalendarRows(filteredAppointments.value));
+const staffOptions = computed<SelectOption[]>(() => buildUniqueOptions("BS: Tat ca", appointments.value, "staffId", "staffName"));
+const serviceOptions = computed<SelectOption[]>(() => buildUniqueOptions("DV: Tat ca", appointments.value, "serviceId", "serviceName"));
+
+function buildUniqueOptions(
+  allLabel: string,
+  items: Appointment[],
+  valueKey: "staffId" | "serviceId",
+  labelKey: "staffName" | "serviceName"
+): SelectOption[] {
+  const unique = new Map<string, string>();
+  for (const item of items) {
+    unique.set(item[valueKey], item[labelKey]);
   }
+
+  return [
+    { value: "all", label: allLabel },
+    ...Array.from(unique, ([value, label]) => ({ value, label }))
+  ];
 }
 
-function statusLabel(status: AppointmentStatus): string {
-  return statuses.find((s) => s.value === status)?.label ?? status;
+function openDetail(appointment: Appointment) {
+  selectedAppointmentId.value = appointment.id;
+  drawerMessage.value = "";
 }
 
-function sourceLabel(source: string): string {
-  switch (source) {
-    case "online": return "Online";
-    case "phone": return "Dien thoai";
-    case "walk_in": return "Truc tiep";
-    case "referral": return "Gioi thieu";
-    default: return source;
-  }
+function closeDetail() {
+  selectedAppointmentId.value = null;
+  drawerMessage.value = "";
 }
 
 async function loadAppointments() {
@@ -191,6 +89,9 @@ async function loadAppointments() {
     const result = await clinicOperationsClient.listAppointments(filterDate.value);
     appointments.value = result.items;
     dataSource.value = result.source;
+    if (selectedAppointmentId.value && !result.items.some((appointment) => appointment.id === selectedAppointmentId.value)) {
+      closeDetail();
+    }
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc lich hen.";
   } finally {
@@ -198,259 +99,566 @@ async function loadAppointments() {
   }
 }
 
-async function updateStatus(apt: Appointment, newStatus: AppointmentStatus) {
-  const previousStatus = apt.status;
-  const previousUpdatedAt = apt.updatedAt;
-  apt.status = newStatus;
-  apt.updatedAt = new Date().toISOString();
-  updatingAppointmentId.value = apt.id;
+async function updateStatus(appointment: Appointment, newStatus: AppointmentStatus) {
+  const previousStatus = appointment.status;
+  const previousUpdatedAt = appointment.updatedAt;
+  appointment.status = newStatus;
+  appointment.updatedAt = new Date().toISOString();
+  updatingAppointmentId.value = appointment.id;
+  drawerMessage.value = "";
   errorMessage.value = "";
 
   try {
-    const saved = await clinicOperationsClient.updateAppointmentStatus(apt.id, newStatus);
-    Object.assign(apt, saved);
+    const saved = await clinicOperationsClient.updateAppointmentStatus(appointment.id, newStatus);
+    appointments.value = appointments.value.map((item) => (item.id === saved.id ? saved : item));
+    selectedAppointmentId.value = saved.id;
+    drawerMessage.value = "Da cap nhat trang thai lich hen.";
   } catch (error) {
-    apt.status = previousStatus;
-    apt.updatedAt = previousUpdatedAt;
-    errorMessage.value = error instanceof Error ? error.message : "Khong cap nhat duoc trang thai lich hen.";
+    appointment.status = previousStatus;
+    appointment.updatedAt = previousUpdatedAt;
+    drawerMessage.value = error instanceof Error ? error.message : "Khong cap nhat duoc trang thai lich hen.";
   } finally {
     updatingAppointmentId.value = "";
   }
 }
 
 onMounted(loadAppointments);
-watch(filterDate, loadAppointments);
 </script>
 
 <template>
-  <div class="appointments-page">
-    <StatePanel v-if="loading" title="Dang tai lich hen..." tone="info" />
-    <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
+  <section class="appointments-calendar-page">
+    <StatePanel
+      v-if="loading"
+      title="Dang tai lich hen"
+      description="Calendar se hien thi lich hen theo Figma V3 khi du lieu san sang."
+      tone="loading"
+      busy
+    />
+
+    <StatePanel
+      v-else-if="errorMessage"
+      title="Khong tai duoc lich hen"
+      :description="errorMessage"
+      tone="danger"
+    />
 
     <template v-else>
-      <div class="summary-bar">
-        <div class="stat-chip">Tong: <strong>{{ summaryStats.total }}</strong></div>
-        <div class="stat-chip stat-info">Xac nhan: <strong>{{ summaryStats.confirmed }}</strong></div>
-        <div class="stat-chip stat-success">Dang kham: <strong>{{ summaryStats.inProgress }}</strong></div>
-        <div class="stat-chip stat-neutral">Hoan tat: <strong>{{ summaryStats.completed }}</strong></div>
-        <div class="stat-chip stat-danger">Huy: <strong>{{ summaryStats.cancelled }}</strong></div>
-      </div>
+      <div class="calendar-toolbar">
+        <div class="mode-tabs" role="tablist" aria-label="Calendar view mode">
+          <button
+            v-for="mode in ['day', 'week', 'month']"
+            :key="mode"
+            class="mode-tab"
+            :class="{ 'mode-tab--active': calendarMode === mode }"
+            type="button"
+            role="tab"
+            :aria-selected="calendarMode === mode"
+            @click="calendarMode = mode as AppointmentCalendarMode"
+          >
+            {{ mode[0].toUpperCase() + mode.slice(1) }}
+          </button>
+        </div>
 
-      <div class="toolbar">
-        <input
-          v-model="filterDate"
-          type="date"
-          class="date-input"
-          aria-label="Chon ngay"
-        />
-        <select v-model="filterStatus" class="filter-select" aria-label="Loc theo trang thai">
-          <option v-for="s in statuses" :key="s.value" :value="s.value">
-            {{ s.label }}
+        <strong class="week-label">{{ weekLabel }}</strong>
+        <span class="toolbar-spacer"></span>
+
+        <StatusPill :label="dataSourceLabel" tone="info" />
+
+        <select v-model="filters.staffId" class="filter-select" aria-label="Loc theo bac si">
+          <option v-for="option in staffOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
           </option>
         </select>
-        <AppButton label="Dat lich moi" @click="() => {}" />
-        <StatusPill :label="dataSourceLabel" tone="info" />
+
+        <select v-model="filters.serviceId" class="filter-select" aria-label="Loc theo dich vu">
+          <option v-for="option in serviceOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+
+        <select v-model="filters.status" class="filter-select" aria-label="Loc theo trang thai">
+          <option v-for="option in statusOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
       </div>
 
       <EmptyState
-        v-if="filteredAppointments.length === 0"
-        label="Khong co lich hen nao"
-        helper="Chua co lich hen phu hop voi bo loc hien tai."
+        v-if="appointments.length === 0"
+        label="Chua co lich hen"
+        helper="Calendar dang ket noi appointment API hien co; khong dung mock de pass real smoke khi fallback bi tat."
       />
 
-      <div v-else class="appointments-list">
-        <article v-for="apt in filteredAppointments" :key="apt.id" class="apt-card">
-          <div class="apt-time">
-            <span class="time-slot">{{ apt.startTime }}</span>
-            <span class="time-sep">-</span>
-            <span class="time-slot">{{ apt.endTime }}</span>
-          </div>
-          <div class="apt-info">
-            <div class="apt-header">
-              <h3 class="patient-name">{{ apt.patientName }}</h3>
-              <StatusPill :label="statusLabel(apt.status)" :tone="statusTone(apt.status)" />
+      <section v-else class="calendar-shell" aria-label="Appointments calendar">
+        <div class="calendar-scroll">
+          <div class="calendar-grid">
+            <div class="calendar-head calendar-head--blank"></div>
+            <div v-for="day in appointmentCalendarDays" :key="day.date" class="calendar-head">
+              {{ day.label }}
             </div>
-            <div class="apt-meta">
-              <span class="meta-item">{{ apt.serviceName }}</span>
-              <span class="meta-item">{{ apt.staffName }}</span>
-              <span class="meta-item">{{ sourceLabel(apt.source) }}</span>
-            </div>
-            <p v-if="apt.notes" class="apt-notes">{{ apt.notes }}</p>
+
+            <template v-for="row in calendarRows" :key="row.hour">
+              <time class="hour-label">{{ row.hour }}</time>
+              <div v-for="cell in row.cells" :key="`${cell.date}-${cell.hour}`" class="calendar-cell">
+                <button
+                  v-for="event in cell.events"
+                  :key="event.appointment.id"
+                  class="calendar-event"
+                  :class="`calendar-event--${event.tone}`"
+                  type="button"
+                  @click="openDetail(event.appointment)"
+                >
+                  {{ event.title }}
+                </button>
+              </div>
+            </template>
           </div>
-          <div class="apt-actions">
-            <AppButton
-              v-if="apt.status === 'confirmed'"
-              label="Bat dau kham"
-              :loading="updatingAppointmentId === apt.id"
-              @click="updateStatus(apt, 'in_progress')"
-            />
-            <AppButton
-              v-if="apt.status === 'in_progress'"
-              label="Hoan tat"
-              :loading="updatingAppointmentId === apt.id"
-              @click="updateStatus(apt, 'completed')"
-            />
-            <AppButton
-              v-if="apt.status === 'confirmed' || apt.status === 'waiting'"
-              label="Huy"
-              :loading="updatingAppointmentId === apt.id"
-              @click="updateStatus(apt, 'cancelled')"
-            />
-          </div>
-        </article>
+        </div>
+      </section>
+
+      <div class="legend-row" aria-label="Appointment status legend">
+        <span v-for="item in appointmentLegendItems" :key="item.tone" class="legend-item">
+          <span class="legend-swatch" :class="`legend-swatch--${item.tone}`" aria-hidden="true"></span>
+          {{ item.label }}
+        </span>
       </div>
+
+      <aside v-if="detail && selectedAppointment" class="detail-drawer" aria-labelledby="appointment-detail-title">
+        <div class="drawer-header">
+          <h2 id="appointment-detail-title">{{ detail.title }}</h2>
+          <button type="button" class="drawer-close" aria-label="Dong chi tiet lich hen" @click="closeDetail">x</button>
+        </div>
+
+        <span class="detail-status" :class="`detail-status--${detail.tone}`">{{ detail.statusLabel }}</span>
+
+        <section class="detail-section" aria-label="Thong tin lich hen">
+          <div v-for="section in detail.sections" :key="section.label" class="detail-row">
+            <span>{{ section.label }}</span>
+            <strong>{{ section.value }}</strong>
+          </div>
+        </section>
+
+        <h3>Status timeline</h3>
+        <div class="timeline-list">
+          <div v-for="step in detail.timeline" :key="step.label" class="timeline-step">
+            <span class="timeline-dot" :class="`timeline-dot--${step.tone}`" aria-hidden="true"></span>
+            <span :class="{ 'timeline-active': step.active }">{{ step.label }}</span>
+            <time>{{ step.value }}</time>
+          </div>
+        </div>
+
+        <section class="internal-note" aria-label="Internal note">
+          <strong>Internal note</strong>
+          <p>{{ detail.note }}</p>
+        </section>
+
+        <StatePanel
+          v-if="drawerMessage"
+          :title="drawerMessage"
+          :tone="drawerMessage.startsWith('Da ') ? 'success' : 'danger'"
+        />
+
+        <h3>Actions (state machine)</h3>
+        <div class="drawer-actions">
+          <AppButton
+            v-for="action in detail.actions"
+            :key="action.label"
+            :label="action.label"
+            :variant="action.variant"
+            :disabled="!action.enabled || !action.status"
+            :loading="updatingAppointmentId === selectedAppointment.id && action.status === selectedAppointment.status"
+            @click="action.status && updateStatus(selectedAppointment, action.status)"
+          />
+        </div>
+      </aside>
     </template>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.appointments-page {
+.appointments-calendar-page {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 
-.summary-bar {
+.calendar-toolbar {
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.stat-chip {
-  font-size: 12px;
-  font-weight: 700;
-  color: #486581;
-  background: #f0f4f8;
-  border-radius: 6px;
-  padding: 6px 12px;
-}
-
-.stat-chip strong {
-  color: #102a43;
-}
-
-.stat-info strong { color: #0e7c86; }
-.stat-success strong { color: #27ab83; }
-.stat-neutral strong { color: #486581; }
-.stat-danger strong { color: #e12d39; }
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
-.date-input,
+.mode-tabs {
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 4px;
+  background: var(--color-surface-elevated);
+}
+
+.mode-tab {
+  min-height: 30px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mode-tab--active {
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.week-label {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.toolbar-spacer {
+  flex: 1 1 auto;
+}
+
 .filter-select {
-  min-height: 38px;
-  border: 1px solid #bcccdc;
+  min-height: 34px;
+  border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 0 12px;
-  font-size: 13px;
-  color: #102a43;
-  background: #ffffff;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
 }
 
-.date-input:focus,
-.filter-select:focus {
-  outline: 2px solid #0e7c86;
-  outline-offset: -1px;
+.filter-select:focus,
+.mode-tab:focus-visible,
+.calendar-event:focus-visible,
+.drawer-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 2px;
 }
 
-.appointments-list {
+.calendar-shell {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+  overflow: hidden;
+}
+
+.calendar-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.calendar-grid {
+  min-width: 920px;
   display: grid;
+  grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+}
+
+.calendar-head,
+.hour-label,
+.calendar-cell {
+  border-right: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.calendar-head {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.calendar-head--blank,
+.hour-label {
+  background: var(--color-surface-muted);
+}
+
+.hour-label {
+  min-height: 60px;
+  padding: 6px 8px;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.calendar-cell {
+  min-height: 60px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 2px;
+}
+
+.calendar-event {
+  min-width: 0;
+  min-height: 22px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 6px;
+  color: var(--color-on-brand);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-event--pending,
+.legend-swatch--pending,
+.detail-status--pending,
+.timeline-dot--pending {
+  background: var(--color-status-warning);
+}
+
+.calendar-event--confirmed,
+.legend-swatch--confirmed,
+.detail-status--confirmed {
+  background: var(--color-brand-primary);
+}
+
+.calendar-event--checkedIn,
+.legend-swatch--checkedIn,
+.detail-status--checkedIn {
+  background: var(--color-brand-accent);
+}
+
+.calendar-event--done,
+.legend-swatch--done,
+.detail-status--done {
+  background: var(--color-status-draft);
+}
+
+.calendar-event--noShow,
+.legend-swatch--noShow,
+.detail-status--noShow {
+  background: var(--color-status-danger);
+}
+
+.calendar-event--cancelled,
+.legend-swatch--cancelled,
+.detail-status--cancelled {
+  background: var(--color-text-muted);
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.apt-card {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 16px;
-  border: 1px solid #d9e2ec;
-  border-radius: 10px;
-  padding: 16px;
-  background: #ffffff;
-}
-
-.apt-time {
-  display: flex;
-  flex-direction: column;
+.legend-item {
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
-}
-
-.time-slot {
-  font-size: 14px;
-  font-weight: 900;
-  color: #0e7c86;
-}
-
-.time-sep {
-  font-size: 11px;
-  color: #9fb3c8;
-}
-
-.apt-info {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.apt-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.patient-name {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: #102a43;
-}
-
-.apt-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.meta-item {
-  font-size: 12px;
-  font-weight: 700;
-  color: #627d98;
-  background: #f0f4f8;
-  border-radius: 6px;
-  padding: 3px 8px;
-}
-
-.apt-notes {
-  margin: 0;
-  font-size: 12px;
-  color: #486581;
-  font-style: italic;
-}
-
-.apt-actions {
-  display: flex;
-  flex-direction: column;
   gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.detail-drawer {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100vw);
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  border-left: 1px solid var(--color-border-subtle);
+  padding: 24px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-3);
+  overflow-y: auto;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.drawer-header h2,
+.detail-drawer h3,
+.internal-note p {
+  margin: 0;
+}
+
+.drawer-header h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.drawer-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.detail-status {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.detail-section,
+.internal-note {
+  display: grid;
+  gap: 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--color-surface-muted);
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  font-size: 12px;
+}
+
+.detail-row span,
+.timeline-step time {
+  color: var(--color-text-secondary);
+}
+
+.detail-row strong {
+  min-width: 0;
+  color: var(--color-text-primary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.detail-drawer h3,
+.internal-note strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.timeline-list {
+  display: grid;
+  gap: 18px;
+}
+
+.timeline-step {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  font-size: 12px;
+}
+
+.timeline-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+}
+
+.timeline-dot--success {
+  background: var(--color-status-success);
+}
+
+.timeline-dot--checkedIn {
+  background: var(--color-brand-accent);
+}
+
+.timeline-dot--done {
+  background: var(--color-status-draft);
+}
+
+.timeline-dot--muted {
+  background: var(--color-surface-muted);
+}
+
+.timeline-active {
+  color: var(--color-text-primary);
+  font-weight: 800;
+}
+
+.timeline-step time {
+  font-size: 11px;
+}
+
+.internal-note p {
+  color: var(--color-text-primary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.drawer-actions {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .calendar-toolbar {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-spacer {
+    display: none;
+  }
+
+  .filter-select,
+  .week-label {
+    flex: 1 1 180px;
+  }
 }
 
 @media (max-width: 640px) {
-  .apt-card {
-    grid-template-columns: 1fr;
+  .calendar-shell,
+  .detail-section,
+  .internal-note {
+    border-radius: 10px;
   }
 
-  .apt-time {
-    flex-direction: row;
-    gap: 6px;
+  .detail-drawer {
+    width: 100vw;
+    padding: 20px;
   }
 
-  .apt-actions {
-    flex-direction: row;
+  .detail-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .detail-row strong {
+    text-align: left;
   }
 }
 </style>

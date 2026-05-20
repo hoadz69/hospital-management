@@ -19,8 +19,9 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
       logoUrl: null,
       faviconUrl: null,
       brandColors: {
-        primary: "#0e7c86",
-        accent: "#f59e0b"
+        primary: "#1E5BD6",
+        secondary: "#14B8A6",
+        accent: "#FFB7A0"
       },
       contactInfo: {
         phone: "1900 6688",

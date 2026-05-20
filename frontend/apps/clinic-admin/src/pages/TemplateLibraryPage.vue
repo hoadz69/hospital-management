@@ -1,0 +1,636 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import TemplateApplyModesDialog from "../components/TemplateApplyModesDialog.vue";
+import { templateApplyModes, type TemplateApplyMode } from "../components/templateApplyModesDialogModel";
+
+type TemplateTab = "templates" | "custom" | "mine";
+
+type TemplateDefinition = {
+  id: string;
+  name: string;
+  specialty: string;
+  layoutStyle: "Modern" | "Classic" | "Minimal";
+  colorTheme: "Blue" | "Green" | "Pink" | "Purple" | "Dark";
+  previewTone: string;
+  applied: boolean;
+};
+
+const templates: TemplateDefinition[] = [
+  {
+    id: "dental-care",
+    name: "Dental Care",
+    specialty: "Nha khoa",
+    layoutStyle: "Modern",
+    colorTheme: "Blue",
+    previewTone: "blue",
+    applied: false
+  },
+  {
+    id: "vision-plus",
+    name: "Vision Plus",
+    specialty: "Mắt",
+    layoutStyle: "Modern",
+    colorTheme: "Purple",
+    previewTone: "purple",
+    applied: false
+  },
+  {
+    id: "dermatology-studio",
+    name: "Dermatology Studio",
+    specialty: "Da liễu",
+    layoutStyle: "Minimal",
+    colorTheme: "Pink",
+    previewTone: "peach",
+    applied: true
+  },
+  {
+    id: "pediatric-sunshine",
+    name: "Pediatric Sunshine",
+    specialty: "Nhi",
+    layoutStyle: "Classic",
+    colorTheme: "Green",
+    previewTone: "teal",
+    applied: false
+  },
+  {
+    id: "general-health-hub",
+    name: "General Health Hub",
+    specialty: "Đa khoa",
+    layoutStyle: "Modern",
+    colorTheme: "Blue",
+    previewTone: "brand",
+    applied: false
+  },
+  {
+    id: "custom-premium",
+    name: "Custom Premium",
+    specialty: "Đa khoa",
+    layoutStyle: "Minimal",
+    colorTheme: "Dark",
+    previewTone: "dark",
+    applied: false
+  }
+];
+
+const specialties = ["Tất cả", "Nha khoa", "Mắt", "Da liễu", "Nhi", "Đa khoa"] as const;
+const layoutStyles = ["Modern", "Classic", "Minimal"] as const;
+const colorThemes = ["Blue", "Green", "Pink", "Purple"] as const;
+const tabs: Array<{ id: TemplateTab; label: string }> = [
+  { id: "templates", label: "Templates" },
+  { id: "custom", label: "Custom" },
+  { id: "mine", label: "My templates" }
+];
+
+const activeSpecialty = ref<(typeof specialties)[number]>("Tất cả");
+const activeLayoutStyles = ref<Set<TemplateDefinition["layoutStyle"]>>(new Set());
+const activeColorThemes = ref<Set<TemplateDefinition["colorTheme"]>>(new Set());
+const activeTab = ref<TemplateTab>("templates");
+const searchTerm = ref("");
+const pendingApplyTemplate = ref<TemplateDefinition | null>(null);
+const lastApplySelection = ref<{ templateName: string; mode: TemplateApplyMode } | null>(null);
+
+const visibleTemplates = computed(() => {
+  const query = searchTerm.value.trim().toLocaleLowerCase("vi-VN");
+
+  return templates.filter((template) => {
+    const matchesSpecialty = activeSpecialty.value === "Tất cả" || template.specialty === activeSpecialty.value;
+    const matchesLayout =
+      activeLayoutStyles.value.size === 0 || activeLayoutStyles.value.has(template.layoutStyle);
+    const matchesTheme = activeColorThemes.value.size === 0 || activeColorThemes.value.has(template.colorTheme);
+    const matchesSearch =
+      query.length === 0 ||
+      template.name.toLocaleLowerCase("vi-VN").includes(query) ||
+      template.specialty.toLocaleLowerCase("vi-VN").includes(query);
+
+    return matchesSpecialty && matchesLayout && matchesTheme && matchesSearch;
+  });
+});
+
+const lastApplyModeLabel = computed(() => {
+  if (!lastApplySelection.value) {
+    return "";
+  }
+
+  return templateApplyModes.find((mode) => mode.id === lastApplySelection.value?.mode)?.title ?? "Apply Style Only";
+});
+
+function setSpecialty(specialty: (typeof specialties)[number]) {
+  activeSpecialty.value = specialty;
+}
+
+function toggleLayoutStyle(style: TemplateDefinition["layoutStyle"]) {
+  const next = new Set(activeLayoutStyles.value);
+  if (next.has(style)) {
+    next.delete(style);
+  } else {
+    next.add(style);
+  }
+  activeLayoutStyles.value = next;
+}
+
+function toggleColorTheme(theme: TemplateDefinition["colorTheme"]) {
+  const next = new Set(activeColorThemes.value);
+  if (next.has(theme)) {
+    next.delete(theme);
+  } else {
+    next.add(theme);
+  }
+  activeColorThemes.value = next;
+}
+
+function previewApply(template: TemplateDefinition) {
+  pendingApplyTemplate.value = template;
+  lastApplySelection.value = null;
+}
+
+function closeApplyDialog() {
+  pendingApplyTemplate.value = null;
+}
+
+function confirmApplyMode(mode: TemplateApplyMode) {
+  if (!pendingApplyTemplate.value) {
+    return;
+  }
+
+  lastApplySelection.value = {
+    templateName: pendingApplyTemplate.value.name,
+    mode
+  };
+  pendingApplyTemplate.value = null;
+}
+</script>
+
+<template>
+  <section class="template-library-page" aria-labelledby="template-library-title">
+    <aside class="filter-rail" aria-label="Bộ lọc template">
+      <h2 id="template-library-title">Bộ lọc</h2>
+
+      <section class="filter-group" aria-labelledby="template-specialty-filter">
+        <h3 id="template-specialty-filter">Specialty</h3>
+        <button
+          v-for="specialty in specialties"
+          :key="specialty"
+          class="check-row"
+          :class="{ 'check-row--active': activeSpecialty === specialty }"
+          type="button"
+          @click="setSpecialty(specialty)"
+        >
+          <span class="check-box" aria-hidden="true">{{ activeSpecialty === specialty ? "✓" : "" }}</span>
+          <span>{{ specialty }}</span>
+        </button>
+      </section>
+
+      <section class="filter-group" aria-labelledby="template-layout-filter">
+        <h3 id="template-layout-filter">Layout style</h3>
+        <button
+          v-for="style in layoutStyles"
+          :key="style"
+          class="check-row"
+          :class="{ 'check-row--active': activeLayoutStyles.has(style) }"
+          type="button"
+          @click="toggleLayoutStyle(style)"
+        >
+          <span class="check-box" aria-hidden="true">{{ activeLayoutStyles.has(style) ? "✓" : "" }}</span>
+          <span>{{ style }}</span>
+        </button>
+      </section>
+
+      <section class="filter-group" aria-labelledby="template-theme-filter">
+        <h3 id="template-theme-filter">Color theme</h3>
+        <button
+          v-for="theme in colorThemes"
+          :key="theme"
+          class="check-row"
+          :class="{ 'check-row--active': activeColorThemes.has(theme) }"
+          type="button"
+          @click="toggleColorTheme(theme)"
+        >
+          <span class="check-box" aria-hidden="true">{{ activeColorThemes.has(theme) ? "✓" : "" }}</span>
+          <span>{{ theme }}</span>
+        </button>
+      </section>
+    </aside>
+
+    <div class="template-content">
+      <header class="template-toolbar">
+        <div class="template-tabs" role="tablist" aria-label="Template library views">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            :aria-selected="activeTab === tab.id"
+            :class="{ 'template-tab--active': activeTab === tab.id }"
+            type="button"
+            role="tab"
+            @click="activeTab = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <label class="template-search">
+          <span aria-hidden="true">⌕</span>
+          <input v-model="searchTerm" type="search" placeholder="Tìm template..." />
+        </label>
+      </header>
+
+      <p v-if="activeTab !== 'templates'" class="template-note" role="status">
+        {{ activeTab === "custom" ? "Custom templates sẽ được nối với builder sau." : "My templates chưa có dữ liệu lưu." }}
+      </p>
+      <p v-else-if="lastApplySelection" class="template-note" role="status">
+        Đã chọn {{ lastApplyModeLabel }} cho {{ lastApplySelection.templateName }}. Chưa ghi Website CMS cho đến khi có
+        template apply contract.
+      </p>
+
+      <div class="template-grid" aria-live="polite">
+        <article
+          v-for="template in visibleTemplates"
+          :key="template.id"
+          class="template-card"
+          :class="{ 'template-card--applied': template.applied }"
+        >
+          <div class="template-thumb" :data-tone="template.previewTone" aria-hidden="true">
+            <strong>{{ template.name }}</strong>
+            <span class="thumb-grid">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </div>
+
+          <footer class="template-card-footer">
+            <div>
+              <h3>{{ template.name }}</h3>
+              <p>{{ template.specialty }}</p>
+            </div>
+
+            <span v-if="template.applied" class="applied-badge" aria-label="Template đang áp dụng">
+              ✓ Đang áp dụng
+            </span>
+            <button v-else type="button" @click="previewApply(template)">Apply →</button>
+          </footer>
+        </article>
+
+        <p v-if="visibleTemplates.length === 0" class="empty-result" role="status">
+          Không có template khớp bộ lọc hiện tại.
+        </p>
+      </div>
+    </div>
+
+    <TemplateApplyModesDialog
+      :open="pendingApplyTemplate !== null"
+      :template-name="pendingApplyTemplate?.name ?? ''"
+      @close="closeApplyDialog"
+      @confirm="confirmApplyMode"
+    />
+  </section>
+</template>
+
+<style scoped>
+.template-library-page {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.filter-rail {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  background: var(--color-surface-elevated);
+}
+
+.filter-rail h2,
+.filter-group h3,
+.check-row span,
+.template-card h3,
+.template-card p,
+.template-note,
+.empty-result {
+  margin: 0;
+}
+
+.filter-rail h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.filter-group {
+  display: grid;
+  gap: 6px;
+}
+
+.filter-group h3 {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.check-row {
+  width: 100%;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.check-box {
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  color: var(--color-on-brand);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.check-row--active .check-box {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+}
+
+.template-content {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.template-toolbar {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(220px, 280px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.template-tabs {
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  padding: 4px;
+  background: var(--color-surface-elevated);
+}
+
+.template-tabs button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.template-tabs .template-tab--active {
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.template-search {
+  min-width: 0;
+  min-height: 36px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-elevated);
+}
+
+.template-search span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.template-search input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.template-search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.template-note,
+.empty-result {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.template-grid {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.template-card {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--color-surface-elevated);
+}
+
+.template-card--applied {
+  border: 2px solid var(--color-status-success);
+  padding: 13px;
+}
+
+.template-thumb {
+  min-height: 220px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.template-thumb[data-tone="blue"] {
+  background: var(--color-status-info);
+}
+
+.template-thumb[data-tone="purple"] {
+  background: var(--color-status-specialty);
+}
+
+.template-thumb[data-tone="peach"] {
+  background: var(--color-brand-secondary);
+}
+
+.template-thumb[data-tone="teal"] {
+  background: var(--color-brand-accent);
+}
+
+.template-thumb[data-tone="brand"] {
+  background: var(--color-brand-primary);
+}
+
+.template-thumb[data-tone="dark"] {
+  background: var(--color-admin-sidebar);
+}
+
+.template-thumb strong {
+  justify-self: start;
+  border-radius: 4px;
+  padding: 4px 6px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: 9px;
+  line-height: 11px;
+}
+
+.thumb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.thumb-grid span {
+  height: 30px;
+  border-radius: 2px;
+  background: var(--color-surface-elevated);
+}
+
+.template-card-footer {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.template-card-footer div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.template-card h3 {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-card p {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.template-card button,
+.applied-badge {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 12px;
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.template-card button {
+  background: var(--color-brand-primary);
+}
+
+.applied-badge {
+  background: var(--color-status-success);
+  font-size: 10px;
+}
+
+.empty-result {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1180px) {
+  .template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .template-library-page {
+    grid-template-columns: 1fr;
+  }
+
+  .template-toolbar {
+    grid-template-columns: 1fr;
+    justify-content: stretch;
+  }
+
+  .template-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .template-tabs button {
+    flex: 1 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .filter-rail,
+  .template-card {
+    padding: 16px;
+  }
+
+  .template-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .template-thumb {
+    min-height: 180px;
+  }
+
+  .template-card-footer {
+    grid-template-columns: 1fr;
+  }
+
+  .template-card button,
+  .applied-badge {
+    justify-content: center;
+    width: 100%;
+  }
+}
+</style>

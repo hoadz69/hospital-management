@@ -142,6 +142,7 @@ Default Short Prompt Guardrails:
 - Không stage/commit artifact/log/screenshot/generated files.
 - Không stage `.claude/settings.local.json` nếu có.
 - Không xóa source/docs/plan dirty nếu chưa rõ chủ sở hữu.
+- Nếu frontend screen đã có Figma frame/handoff, không cho phép thay bằng UI tạm/dev harness chỉ để test API; implementation và smoke phải bám UI production từ frame đó.
 
 Minimum action checklist cho mọi short prompt:
 
@@ -281,6 +282,7 @@ Lead Agent gom kết quả các lane:
 
 - API contract giữa FE/BE phải khớp.
 - Frontend mode (mock/real) khớp với trạng thái backend.
+- Với UI đã có Figma/handoff, FE implementation không được là placeholder/dev-only API test surface; smoke phải chứng minh API chạy qua UI bám Figma hoặc ghi rõ chỉ là API harness tạm, chưa Done UI.
 - Database migration đã apply hay đang pending.
 - Env/runtime notes (DevOps) đã ghi rõ.
 - Figma alignment so với UI đã code.
@@ -486,6 +488,7 @@ Nhiệm vụ:
 Feature team duty:
 
 - Implement đúng Figma handoff/API contract từ Lead Agent; không tự invent layout/contract khi source đã có.
+- Không dựng UI tạm, form tạm, bảng tạm hoặc developer harness trên production route chỉ để test API nếu screen đã có Figma frame/handoff. API smoke phải chạy qua UI bám Figma; harness tạm chỉ dùng dev/test riêng và không tính là UI Done.
 - Chỉ chạm `frontend/` lane; không sửa `backend/`, không sửa Figma.
 - Báo gap (Figma thiếu, API chưa sẵn, mock vs real mode) để Lead xử lý integration.
 

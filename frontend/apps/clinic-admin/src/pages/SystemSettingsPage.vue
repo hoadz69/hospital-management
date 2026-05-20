@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import {
+  buildSystemSettingsSections,
+  clinicInfoFields,
+  workingHoursRows,
+  type SystemSettingsSection
+} from "../components/systemSettingsModel";
+
+const sections = buildSystemSettingsSections();
+
+function sectionClass(section: SystemSettingsSection) {
+  return {
+    "settings-section-item": true,
+    "settings-section-item--active": section.active
+  };
+}
+</script>
+
+<template>
+  <section class="system-settings-page">
+    <aside class="settings-sections" aria-label="System settings sections">
+      <button v-for="section in sections" :key="section.value" type="button" :class="sectionClass(section)">
+        {{ section.label }}
+      </button>
+    </aside>
+
+    <div class="settings-content">
+      <section class="settings-card" aria-labelledby="clinic-info-title">
+        <h2 id="clinic-info-title">Clinic info</h2>
+
+        <label v-for="field in clinicInfoFields" :key="field.id" class="field-row">
+          <span>{{ field.label }}<strong v-if="field.required"> *</strong></span>
+          <input :value="field.value" readonly />
+        </label>
+      </section>
+
+      <section class="settings-card settings-card--compact" aria-labelledby="working-hours-title">
+        <h2 id="working-hours-title">Working hours weekly</h2>
+
+        <article v-for="row in workingHoursRows" :key="row.id" class="working-hours-row">
+          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+            <span></span>
+          </span>
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.hours }}</span>
+          <button type="button">Edit</button>
+        </article>
+      </section>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.system-settings-page {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.settings-sections,
+.settings-card {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+}
+
+.settings-sections {
+  min-height: calc(100vh - 176px);
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+}
+
+.settings-section-item {
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-section-item--active {
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
+  color: var(--color-brand-primary);
+  font-weight: 800;
+}
+
+.settings-section-item:focus-visible,
+.working-hours-row button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 3px;
+}
+
+.settings-content {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px;
+}
+
+.settings-card--compact {
+  gap: var(--space-2);
+}
+
+.settings-card h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 22px;
+}
+
+.settings-card--compact h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.field-row {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.field-row span {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+}
+
+.field-row input {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.field-row input:focus {
+  outline: 0;
+}
+
+.working-hours-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+}
+
+.switch {
+  width: 32px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  padding: 2px;
+  background: var(--color-border-strong);
+}
+
+.switch span {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-elevated);
+}
+
+.switch--enabled {
+  justify-content: flex-end;
+  background: var(--color-status-success);
+}
+
+.working-hours-row strong {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.working-hours-row > span:not(.switch) {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.working-hours-row button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-brand-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .system-settings-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-sections {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .settings-sections,
+  .settings-card {
+    border-radius: 10px;
+  }
+
+  .settings-card {
+    padding: 18px 16px;
+  }
+
+  .working-hours-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .working-hours-row button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+</style>

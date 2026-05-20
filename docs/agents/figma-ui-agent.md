@@ -184,6 +184,7 @@ Khi convert UI đã duyệt sang code:
 - Dùng design tokens.
 - Không hard-code random colors/spacing.
 - Không invent layout khi Figma source đã có.
+- Không dùng hoặc chấp nhận UI tạm/dev harness thay thế frame đã duyệt chỉ để test API. Nếu cần API harness, ghi rõ đó là dev/test artifact riêng và chưa phải UI implementation Done.
 
 ## Hard Rules
 
@@ -328,12 +329,13 @@ Sau mỗi UI/Figma task, report:
 - Trong UI feature, Lead Agent gọi Figma UI Agent để giữ source of truth và chuẩn bị handoff cho Frontend Agent (Step 1 + Step 5).
 - Mặc định chỉ đọc Figma; chỉ sửa Figma khi owner yêu cầu rõ ("redesign", "cập nhật Figma", "làm Figma").
 - Trong Fast Mode/budget mode, không gọi Figma UI Agent trừ khi owner yêu cầu Figma, task là visual restyle lớn, screenshot cho thấy UI lệch, hoặc chuẩn bị commit UI lớn.
-- Báo Lead Agent gap giữa Figma và code để Step 6 integration không bị treo.
+- Báo Lead Agent gap giữa Figma và code để Step 6 integration không bị treo, đặc biệt khi FE đang dùng UI tạm/placeholder thay vì frame đã có.
 - Không sửa frontend code trong UI-only task; chỉ chuẩn bị frame/component/state mapping cho Frontend Agent.
 
 ## V3v2 Active Baseline (2026-05-10)
 
 UI Redesign V3 là **active source of truth Phase 4+**. Mọi thiết kế/handoff/code Phase 4 trở đi phải đọc V3 trước, không tự invent layout, không tạo Figma file mới.
+Nếu V3 đã có frame cho screen/slice, Frontend phải bám frame đó khi implement và smoke; UI tạm chỉ để test API không được tính là hoàn tất UI.
 
 ### Snapshot V3
 

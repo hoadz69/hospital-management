@@ -12,6 +12,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - `docs/codex-setup.md` chi doc khi setup Codex/MCP/tooling.
 - `clinic_saas_report.md` va `architech.txt` chi doc full khi doi huong product/architecture hoac task can source-of-truth architecture.
 - Figma/web/browser chi dung khi owner yeu cau Figma/visual/research, task restyle lon, screenshot cho thay UI lech, hoac chuan bi commit UI lon.
+- Neu feature/screen da co Figma frame hoac handoff, Frontend phai implement va smoke tren UI bam frame do; khong ve UI tam/placeholder/developer harness trong route san pham chi de test API. Neu can API harness tam, tach thanh dev/test artifact rieng va khong danh dau UI implementation Done.
 
 ## Source Of Truth Ngan
 
@@ -87,6 +88,13 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Command co nhieu DB operations can transaction boundary ro.
 - Khong fire-and-forget task tu request handler neu chua co thiet ke queue/background service.
 
+## Frontend / Figma Handoff Invariants
+
+- Figma V3/frame/handoff da co la source of truth cho layout, hierarchy, spacing, states va visual surface cua screen.
+- Frontend Agent khong duoc thay UI da co Figma bang UI tam, form tam, bang tam, card tam hoac dev-only surface trong production route chi de prove API contract.
+- Real/mock API smoke phai chay tren UI production bam Figma. Neu API chua san sang hoac Figma thieu state, bao gap cho Lead/Figma UI Agent va chi code wiring khong pha layout da chot.
+- API test harness, debug page hoac fixture UI tam chi duoc tao khi Lead/owner cho phep ro, phai nam trong dev/test scope rieng, khong thay the Figma implementation va khong duoc tinh la UI Done.
+
 ## Language Rule
 
 - Tra loi owner, plan, report, handoff, roadmap update va agent docs bang tieng Viet.
@@ -129,7 +137,7 @@ temp/
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **hospital-management** (5035 symbols, 10716 relationships, 293 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **hospital-management** (5035 symbols, 10719 relationships, 293 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

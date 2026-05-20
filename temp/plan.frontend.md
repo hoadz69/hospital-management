@@ -1,12 +1,394 @@
 # Ke Hoach Frontend - Living Active Plan
 
-Ngay cap nhat: 2026-05-19
+Ngay cap nhat: 2026-05-20
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.frontend.history.md`; dashboard lane: `docs/current-task.frontend.md`.
 
 ## Current Active Slice
 
-**No active FE slice selected.**
+**FE-FIGMA-V3-SYNC-01 - Clinic Admin V3 Figma sync + Website Builder cluster.** Active 2026-05-20.
+
+Goal:
+- Đồng bộ Clinic Admin frontend theo Figma V3, lấy page `UI Redesign V3 - 2026-05-10` (`65:2`) làm source-of-truth thay cho các frame legacy trong page `Clinic Website UI Kit`.
+- Ưu tiên Website Builder cluster vì code hiện tại `/website` là bản Website CMS tổng hợp cũ, không khớp V3 `Brand & Logo`, `Slider`, `Template`, `Domain`.
+- Nếu Figma có lỗi tổ chức canvas/layout rõ ràng thì sửa trực tiếp trong Figma; không sửa nội dung nghiệp vụ khi chưa audit từng frame.
+
+Figma audit 2026-05-19:
+- File key: `1nbJ5XkrlDgQ3BmzpXzhCC`.
+- Có 4 page trong file. Source canonical cho sync này là `UI Redesign V3 - 2026-05-10`; page `Clinic Website UI Kit` là legacy/historical.
+- V3 page có 77 top-level frame. Trước cleanup có 14 cặp top-level frame overlap trên canvas, gồm `V3 - Clinic Admin Website Builder` đè `V3 - Clinic Admin Builder · Publish dialog` 250px và nhiều public frames chồng ngang.
+- Đã dùng Figma Plugin API sắp lại 77 top-level frame thành lane không chồng: overview, public, booking, clinic-admin, owner-admin, design-system, handoff, other.
+- Verify Figma sau cleanup: `overlapCount: 0` cho top-level frames trên page V3.
+
+Clinic Admin V3 frame map:
+
+| Area | Figma frame | Frontend status |
+|---|---|---|
+| Website Builder shell | `83:2` V3 - Clinic Admin Website Builder | Implemented UI-only at `/website/builder` with alias `/builder` |
+| Website Builder handoff annotation | `84:40` | Audited; keyboard Move up/down alternative implemented UI-local in `/website/builder`; remaining motion/conflict/persistence notes are handoff |
+| Menu/Content Builder | `121:167` | Implemented UI-only at `/website/menu-content` |
+| Publish History | `121:340` | Implemented UI-only at `/website/publish-history` |
+| Publish dialog | `84:2` | Implemented UI-only on `/website/brand-logo` |
+| Conflict state | `84:28` | Implemented UI-only on `/website/brand-logo` |
+| Brand & Logo | `113:2` | First slice implemented at `/website/brand-logo` |
+| Slider editor | `113:157` | Implemented at `/website/sliders` |
+| Template library | `116:2` | Implemented at `/website/templates` |
+| Template apply dialog | `116:207` | Implemented as UI-only dialog from Template Library Apply |
+| Domain settings | `117:2` | Implemented at `/website/domains` |
+| DNS verify state | `117:176` | Implemented inside `/website/domains` |
+| Services pricing | `119:2` | Implemented at `/services` |
+| Dashboard | `121:2` | Implemented at `/dashboard` |
+| Appointments | `121:433`, `122:2` | Implemented at `/appointments` |
+| Patients | `122:81`, `122:279`, `189:2` | Implemented at `/patients` |
+| Doctors/Staff | `122:377`, `123:2` | Implemented at `/staff`; Figma label Doctors |
+| Records | `123:171` | Implemented at `/records` |
+| Payments | `123:251` | Implemented at `/billing`; Figma label Payments |
+| Reports | `123:398` | Implemented at `/reports` |
+| Notifications | `123:490` | Implemented at `/notifications` |
+| Settings | `123:594` | Implemented at `/settings` |
+
+Current source findings:
+- `frontend/apps/clinic-admin/src/router/index.ts` now maps `/website/builder` to `WebsiteBuilderShellPage.vue`, aliases `/builder`, keeps `/website` redirecting to `/website/brand-logo`, and exports Website Builder route constants. `WebsiteSettingsPage.vue` is retained at `/website/settings-legacy` as temporary reference.
+- `frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue` now uses V3-style 240px sidebar/topbar and sends Website Builder nav to `/website/builder`. Brand & Logo, Sliders, Templates, and Domains are enabled.
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderShellPage.vue` implements Figma `83:2` shell: builder topbar, breakpoint switcher, section list, keyboard Move up/down alternative from annotation `84:40`, canvas preview, property tabs/fields, autosave footer, and conflict chip. `frontend/apps/clinic-admin/src/components/websiteBuilderShellModel.ts` owns static shell data and local section reorder helper until builder draft/autosave/section drag persistence/SignalR contracts exist.
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderMenuContentPage.vue` implements Figma `121:167` Menu/Content Builder with pages rail, navigation tree, nested level-2 rows, and 3-state visibility tags. `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue` implements Figma `121:340` Publish History with version snapshot rows and diff/rollback action surfaces. `frontend/apps/clinic-admin/src/components/websiteBuilderContentModel.ts` owns static content/history rows until Website CMS nav autosave/version snapshot/diff/rollback contracts exist.
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue` implements the first V3 Brand & Logo screen from Figma `113:2`.
+- `frontend/apps/clinic-admin/src/components/WebsiteBuilderPublishDialog.vue` implements V3 Website Builder publish confirm dialog `84:2`; `frontend/apps/clinic-admin/src/components/websiteBuilderPublishModel.ts` owns static publish/conflict state from `84:2`/`84:28`.
+- `frontend/apps/clinic-admin/src/pages/SliderEditorPage.vue` implements V3 Slider Editor Standalone from Figma `113:157` and reads the existing Website CMS slider list.
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue` implements V3 Template Library from Figma `116:2` with local filter/search/tab UI and no fake persistence for Apply.
+- `frontend/apps/clinic-admin/src/components/TemplateApplyModesDialog.vue` implements V3 Template Apply Modes Dialog from Figma `116:207` with 3-mode apply selection, diff preview, and no fake persistence.
+- `frontend/apps/clinic-admin/src/pages/DomainSettingsPage.vue` implements V3 Domain Settings `117:2` and DNS Verify State `117:176` at `/website/domains` with static UI data and no fake DNS/provider persistence.
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue` implements V3 Services & Pricing Editor `119:2` at `/services` with grouped services, editor form, doctor chips, online-booking status toggle, and public preview.
+- `frontend/apps/clinic-admin/src/components/servicesPricingEditorModel.ts` owns Services/Pricing grouping, initial selection, draft mapping, and doctor chip formatting for the page/type guard.
+- `frontend/apps/clinic-admin/src/pages/DashboardPage.vue` implements V3 Dashboard Overview wireframe `121:2` at `/dashboard` with KPI cards, appointment timeline, recent patients, and quick actions.
+- `frontend/apps/clinic-admin/src/components/dashboardOverviewModel.ts` owns static Dashboard wireframe rows until a real dashboard aggregate/realtime contract exists.
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue` implements V3 Appointments Calendar `121:433` and Appointment Detail Drawer `122:2` at `/appointments` with Week calendar, filters, legend, and status transition drawer.
+- `frontend/apps/clinic-admin/src/components/appointmentCalendarModel.ts` owns calendar row building, filter mapping, status legend/detail drawer sections, and action state machine derived from the current appointment contract.
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue` implements V3 Patients List/Detail/API Handoff frames `122:81`/`122:279`/`189:2` at `/patients` with search/filter, masked phone table, detail tabs/history, and PII guard copy.
+- `frontend/apps/clinic-admin/src/components/patientDirectoryModel.ts` owns Patient table rows, PII phone masking, tag derivation, filters, and detail timeline derived from the current read/list contract.
+- `frontend/apps/clinic-admin/src/pages/RecordsPage.vue` implements V3 Records APSO frame `123:171` at `/records` with visit context, Assessment/Plan scan-first cards, e-Prescribe action surface, attachments, and collapsed S/O cards.
+- `frontend/apps/clinic-admin/src/components/recordsApsoModel.ts` owns static Records APSO visit/section/attachment data until EMR/e-prescribe/attachment/audit contracts exist.
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue` implements V3 Doctors List and Doctor Schedule Grid frames `122:377`/`123:2` at `/staff` with doctor card grid, selected doctor schedule grid, weekly/one-off tabs, and conflict/holiday state.
+- `frontend/apps/clinic-admin/src/components/doctorDirectoryModel.ts` owns Staff list to doctor card mapping, initial doctor selection, and schedule grid rows derived from the current read/list contract.
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue` implements V3 Payments & Invoices frame `123:251` at `/billing` with Invoices/Payments tabs, revenue chart range toggle, invoice table, refund/overdue statuses, and View/Export PDF action surface.
+- `frontend/apps/clinic-admin/src/components/paymentInvoicesModel.ts` owns static Payments wireframe rows and chart bars until a real billing/refund/export/insurance reconciliation client contract exists.
+- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue` implements V3 Reports Analytics frame `123:398` at `/reports` with analytics tabs, date range presets, KPI cards, Export CSV action, and chart placeholders.
+- `frontend/apps/clinic-admin/src/components/reportsAnalyticsModel.ts` owns static Reports wireframe tabs/ranges/KPI/chart placeholders until reporting DB/nightly aggregate/export contracts exist.
+- `frontend/apps/clinic-admin/src/pages/NotificationsPage.vue` implements V3 Notifications wireframe `123:490` at `/notifications` with inbox rows, unread/all/type filters, and Mark all read surface.
+- `frontend/apps/clinic-admin/src/components/notificationsInboxModel.ts` owns static Notifications wireframe rows/filter counts until notification-service/realtime/channel-routing contracts exist.
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue` implements V3 System Settings wireframe `123:594` at `/settings` with settings section rail, Clinic info fields, and Working hours weekly rows.
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts` owns static Settings wireframe sections/fields/working-hours rows until tenant settings edit contracts exist.
+- Website CMS contract currently has `logoUrl`, `faviconUrl`, `brandColors`, `seoMeta`, `customDomain`; Figma Brand & Logo additionally shows dark logo, OG image, secondary color, typography controls. Unsupported fields must be local draft/display only until backend contract is extended.
+- V3 tokens already contain `#1E5BD6`, `#14B8A6`, `#FFB7A0`; old Website mock still uses older `#0e7c86`/`#f59e0b`.
+
+Current Active Slice scope:
+- This pass updated Figma canvas organization, docs/plan, Website Builder code slices, and Clinic Admin Services/Pricing/Dashboard/Appointments/Patients/Records/Doctors/Payments/Reports/Notifications/Settings plus Website Builder publish/conflict frames `84:2`/`84:28`.
+- Completed:
+  1. Route/layout: added Website Builder route constants and mapped `/website` to `/website/brand-logo`.
+  2. Screen: created `BrandLogoSettingsPage.vue` from Figma `113:2`.
+  3. Shell: updated Clinic Admin layout toward the V3 sidebar/topbar.
+  4. Data: preserved Website CMS real/mock loading for supported settings and changed mock brand colors to V3 defaults.
+  5. Route/page: added `/website/sliders` and `SliderEditorPage.vue` from Figma `113:157`, using existing slider read data and no fake write persistence.
+  6. Route/page: added `/website/templates` and `TemplateLibraryPage.vue` from Figma `116:2`; Templates nav is enabled, filters/search are local UI state, and Apply persistence/dialog is left for `116:207`.
+  7. Dialog: added `TemplateApplyModesDialog.vue` and model contract from Figma `116:207`; Template Library Apply opens dialog, default mode is Style Only, confirm closes with an explicit non-persisted status.
+  8. Route/page: added `/website/domains` and `DomainSettingsPage.vue` from Figma `117:2` + `117:176`; Domains nav is enabled, DNS/domain data is static UI until real domain management client contract is wired.
+  9. Page/model: restyled `/services` into V3 Services & Pricing Editor from Figma `119:2`; added `servicesPricingEditorModel.ts`; current service create/update contract is preserved, doctor assignments are read-only, and online booking maps to current `status`.
+  10. Page/model: restyled `/dashboard` into V3 Dashboard Overview wireframe from Figma `121:2`; added `dashboardOverviewModel.ts`; Figma `ANNOTATION` is documented but not rendered in production UI.
+  11. Page/model: restyled `/appointments` into V3 Appointments Calendar + Detail Drawer from Figma `121:433`/`122:2`; added `appointmentCalendarModel.ts`; current appointment list/status-update contract is preserved, and drag/reschedule/insurance/fee/birth-year are not faked.
+  12. Page/model: restyled `/patients` into V3 Patients List + Detail Tabs + API handoff states from Figma `122:81`/`122:279`/`189:2`; added `patientDirectoryModel.ts`; current read/list contract is preserved, and create/edit/full PII audit persistence is not faked.
+  13. Page/model: added `/records` and restyled it into V3 Records APSO from Figma `123:171`; added `recordsApsoModel.ts`; no EMR/e-prescribe/attachment/audit persistence is faked.
+  14. Page/model: restyled `/staff` into V3 Doctors List + Doctor Schedule Grid from Figma `122:377`/`123:2`; added `doctorDirectoryModel.ts`; current staff read/list contract is preserved, and invite/create/save/drag schedule persistence is not faked.
+  15. Page/model: restyled `/billing` into V3 Payments & Invoices from Figma `123:251`; added `paymentInvoicesModel.ts`; no billing/refund/export/insurance persistence is faked.
+  16. Page/model: restyled `/reports` into V3 Reports Analytics from Figma `123:398`; added `reportsAnalyticsModel.ts`; no reporting DB/nightly aggregate/export persistence is faked.
+  17. Page/model: added `/notifications` as V3 Notifications inbox from Figma `123:490`; added `notificationsInboxModel.ts`; no notification-service/realtime/channel-routing/mark-read persistence is faked.
+  18. Page/model: added `/settings` as V3 System Settings from Figma `123:594`; added `systemSettingsModel.ts`; no tenant settings edit/working-hours/holiday/integration/security persistence is faked.
+  19. Dialog/banner: added Website Builder publish confirm dialog `84:2` and conflict banner `84:28` on `/website/brand-logo`; added `websiteBuilderPublishModel.ts` and `WebsiteBuilderPublishDialog.vue`; no Website CMS publish API or real conflict resolution is faked.
+  20. Shell/page/model: added `WebsiteBuilderShellPage.vue` and `websiteBuilderShellModel.ts` from Figma `83:2`; `/website/builder` and alias `/builder` render the dedicated Website Builder shell; `Website Builder` nav now targets the shell. Builder draft API, autosave persistence, undo/redo persistence, iframe data, and SignalR conflict handling are not faked.
+  21. Page/model: added `/website/menu-content` from Figma `121:167` with page rail, navigation tree, nested specialty rows, visibility counts/tags, and no fake nav autosave persistence.
+  22. Page/model: added `/website/publish-history` from Figma `121:340` with publish version rows, LIVE badge, View diff/Rollback actions, and no fake version snapshot/diff/rollback persistence.
+  23. Audit/fix: read Figma annotation `84:40`; added local keyboard Move up/down section reorder controls and `getMovedBuilderSectionIds` helper to satisfy the a11y alternative. Motion timing, real drag library, conflict 409 override audit, and persistence remain backend/client handoff gaps.
+- Next code slice should audit nested Website Builder editor states beyond `83:2` or switch to the next approved Figma route mapping slice.
+
+Files touched in this pass:
+- `frontend/apps/clinic-admin/src/layouts/ClinicAdminLayout.vue`
+- `frontend/apps/clinic-admin/src/router/index.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/SliderEditorPage.vue`
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderShellPage.vue`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderMenuContentPage.vue`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- `frontend/apps/clinic-admin/src/pages/DomainSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `frontend/apps/clinic-admin/src/pages/DashboardPage.vue`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/RecordsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue`
+- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/NotificationsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/components/servicesPricingEditorModel.ts`
+- `frontend/apps/clinic-admin/src/components/dashboardOverviewModel.ts`
+- `frontend/apps/clinic-admin/src/components/appointmentCalendarModel.ts`
+- `frontend/apps/clinic-admin/src/components/patientDirectoryModel.ts`
+- `frontend/apps/clinic-admin/src/components/recordsApsoModel.ts`
+- `frontend/apps/clinic-admin/src/components/doctorDirectoryModel.ts`
+- `frontend/apps/clinic-admin/src/components/paymentInvoicesModel.ts`
+- `frontend/apps/clinic-admin/src/components/reportsAnalyticsModel.ts`
+- `frontend/apps/clinic-admin/src/components/notificationsInboxModel.ts`
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/components/TemplateApplyModesDialog.vue`
+- `frontend/apps/clinic-admin/src/components/templateApplyModesDialogModel.ts`
+- `frontend/apps/clinic-admin/src/components/WebsiteBuilderPublishDialog.vue`
+- `frontend/apps/clinic-admin/src/components/websiteBuilderPublishModel.ts`
+- `frontend/apps/clinic-admin/src/components/websiteBuilderShellModel.ts`
+- `frontend/apps/clinic-admin/src/components/websiteBuilderContentModel.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Likely files for next code slice:
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderShellPage.vue` and `frontend/apps/clinic-admin/src/components/websiteBuilderShellModel.ts` if auditing nested builder interactions/states.
+- New page/model files under `frontend/apps/clinic-admin/src/pages/` and `src/components/` for the selected V3 frame. Do not add new FE `src/type-tests/*.type-test.ts` for daily UI slices unless owner explicitly asks for a final test sweep.
+
+Acceptance criteria for completed Clinic Admin V3 slices:
+- `/website/builder` renders V3 Website Builder shell matching Figma `83:2`: 56px builder topbar, tenant selector, Mobile/Tablet/Desktop switcher, undo/redo, draft status, Preview/Publish actions, section rail, canvas preview, property tabs/fields, autosave footer, conflict chip, alias `/builder`, and no horizontal body overflow on desktop/mobile.
+- Website Builder shell keeps UI-only/static status explicit in handoff; builder draft API, autosave, undo/redo persistence, section drag persistence, sandboxed iframe data, and SignalR conflict handling are not faked until backend/client contracts exist. Annotation `84:40` keyboard alternative is implemented as local Move up/down controls; no fake persistence.
+- `/website` or `/website/brand-logo` renders V3 `Brand & Logo Settings` matching Figma `113:2`: dark 240px sidebar, V3 topbar, logo cards, brand color cards, typography controls, right live preview.
+- Website Builder nav shows `Brand & Logo`, `Sliders`, `Templates`, `Domains` as production navigation.
+- V3 token colors are used; no old teal/orange fallback on V3 screen.
+- Desktop and mobile smoke show no text/container overlap.
+- Real/mock Website CMS behavior remains explicit; fallback-disabled real smoke must not silently pass via mock.
+- `/services` renders V3 `Services & Pricing Editor` matching Figma `119:2`: title, Services/Categories tabs, grouped service list, editor form, doctor chips, online booking status toggle, and public preview.
+- Services/Pricing uses existing Catalog service/staff client data; unsupported doctor assignment and distinct online booking persistence are not faked.
+- `/dashboard` renders V3 `Dashboard Overview (wireframe)` matching Figma `121:2`: 6 KPI cards, Today appointment timeline, recent patients list, and quick actions.
+- Dashboard static wireframe data is explicit; do not fake a real dashboard/realtime backend contract until backend exists.
+- `/appointments` renders V3 `Appointments Calendar (wireframe)` matching Figma `121:433`: Day/Week/Month tabs, Week default, 7 day columns, 13 hour rows 08:00-20:00, BS/DV/Status filters, status legend, and no horizontal body overflow.
+- Appointment Detail Drawer from Figma `122:2` opens from a calendar event and exposes the status timeline/action state machine using the existing status-update API; unsupported insurance/fee/birth-year and drag/reschedule persistence are explicit contract gaps, not faked.
+- `/patients` renders V3 `Patients List (wireframe)` matching Figma `122:81`/`189:2`: search/filter bar, table/list rows, masked phone numbers, tag pills, row View action, detail panel/tabs/history, and no horizontal body overflow.
+- Patients keeps current read/list API contract explicit; create/edit mutation and full PII/audit behavior are not faked until backend/client contract exists.
+- `/records` renders V3 `Records APSO — BN Trần Thị B (wireframe)` matching Figma `123:171`: visit context/status, Assessment and Plan priority cards, e-Prescribe action surface, ECG/Echo attachment chips, collapsed Subjective/Objective cards, and no horizontal body overflow.
+- Records keeps static wireframe data explicit; EMR persistence, e-prescribe, attachment management, and audit log are not faked until backend/client contracts exist.
+- `/staff` renders V3 `Doctors List (wireframe)` and `Doctor Schedule Grid (wireframe)` matching Figma `122:377`/`123:2`: doctor card grid, active toggle surface, Add doctor CTA, weekly/one-off tabs, conflict alert, holiday blocks, schedule cells, and no horizontal body overflow.
+- Doctors/Staff keeps current staff read/list API contract explicit; invite/create, active toggle persistence, schedule save, drag-created blocks, and real holiday/appointment conflict checks are not faked until backend/client contract exists.
+- `/billing` renders V3 `Payments & Invoices (wireframe)` matching Figma `123:251`: Invoices/Payments tabs, revenue chart range toggle 7d/30d/90d/12m, 14 chart bars, invoice table, Paid/Pending/Refunded/Overdue statuses, View/Export PDF actions, and no horizontal body overflow.
+- Payments keeps static wireframe data explicit; refund flow, CSV/PDF export, and insurance reconciliation persistence are not faked until backend/client contract exists.
+- `/reports` renders V3 `Reports Analytics (wireframe)` matching Figma `123:398`: Overview/Appointments/Services/Doctors/Revenue/Customers tabs, date range presets default This month, 4 KPI cards, Export CSV action, 2 chart placeholders, and no horizontal body overflow.
+- Reports keeps static wireframe data explicit; reporting DB nightly aggregate and real export persistence are not faked until backend/client contracts exist.
+- `/notifications` renders V3 `Notifications (wireframe)` matching Figma `123:490`: Inbox title, Unread/All/Booking/Payment/Alert filters, Mark all read surface, 6 inbox rows, 4 unread rows, active Notifications nav, and no horizontal body overflow.
+- Notifications keeps static wireframe data explicit; notification-service, realtime push, Email/SMS/Zalo routing, and mark-read persistence are not faked until backend/client contracts exist.
+- `/settings` renders V3 `System Settings (wireframe)` matching Figma `123:594`: active Settings nav, 9-section settings rail, Clinic info card with 5 fields, Working hours weekly card with 4 rows, and no horizontal body overflow.
+- Settings keeps static wireframe data explicit; tenant settings edit, working-hours persistence, holiday calendar, notification preferences, integrations, payment provider, analytics tracker, and security/2FA are not faked until backend/client contracts exist.
+- `/website/brand-logo` exposes V3 Website Builder conflict state `84:28`: warning banner with Refresh/Override actions and no horizontal body overflow.
+- `/website/brand-logo` exposes V3 Website Builder publish dialog `84:2`: Publish v12 button opens dialog, dialog shows version 12 title, 3 change rows, rollback note, Hủy/Publish actions, and mobile/desktop no horizontal body overflow.
+- Website Builder publish/conflict keeps UI-only status explicit; no Website CMS publish API call, version persistence, rollback, refresh, override, or real conflict resolution is faked until backend/client contract exists.
+
+Verify plan:
+```txt
+Clinic Admin route audit sweep latest: Vite `http://127.0.0.1:5174` checked 19 route requests on desktop 1440 and mobile 390. Routes: `/website`, `/website/builder`, `/builder`, `/website/menu-content`, `/website/publish-history`, `/website/brand-logo`, `/website/sliders`, `/website/templates`, `/website/domains`, `/services`, `/dashboard`, `/appointments`, `/patients`, `/staff`, `/records`, `/billing`, `/reports`, `/notifications`, `/settings`. PASS: no body/document horizontal overflow, no rendered `ANNOTATION`, no non-favicon console errors. `/website` redirects to `/website/brand-logo`; all ClinicAdminLayout routes have expected active nav. `/website/builder` and `/builder` intentionally have no ClinicAdmin sidebar active nav because Figma `83:2` is the dedicated full-screen builder shell.
+2026-05-20 cleanup note: FE `src/type-tests/*.type-test.ts` files created during this UI sync were removed from the active worktree because daily Figma UI slices should not create compile-guard/type-test files. Future verification for this slice should use focused diff checks and UI smoke; type-test/contract-test work is deferred to a final FE test sweep only if owner asks.
+Website Builder annotation/a11y RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `getMovedBuilderSectionIds`.
+Website Builder annotation/a11y GREEN: clinic-admin typecheck PASS after adding `getMovedBuilderSectionIds` and local keyboard Move up/down controls to `/website/builder`.
+Website Builder annotation/a11y latest verify: shell files hex/rgba scan PASS no matches, `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Website Builder annotation/a11y visual smoke PASS: `/website/builder` desktop 1440 has 8 section rows, 16 move buttons, 2 disabled edge buttons, `Move Hero up/down` aria labels, no horizontal overflow; clicking `Move Hero down` reorders first rows to Slider/Hero and keeps Hero selected. Mobile 390 has 16 move buttons and no horizontal overflow; console only favicon 404.
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck failed for missing route exports.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+git diff --check PASS, LF/CRLF warnings only.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Visual smoke PASS: clinic-admin Vite `/website` redirects to `/website/brand-logo`; desktop 1440 and mobile 390 snapshots show V3 Brand & Logo shell/page without horizontal overflow. Browser console only had favicon.ico 404.
+Slider RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `sliderEditorRoutePath`.
+Slider GREEN: clinic-admin typecheck PASS after adding `/website/sliders` and `SliderEditorPage.vue`.
+Slider visual smoke PASS: `/website/sliders` desktop 1440 and mobile 390 show V3 slider list/editor/preview without horizontal overflow; browser console only had favicon.ico 404.
+Latest full verify: `git diff --check` PASS, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS. `gitnexus detect-changes --scope all` PASS with risk medium due full dirty worktree and changed mock Website Settings flows.
+Template RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `templateLibraryRoutePath`.
+Template GREEN: clinic-admin typecheck PASS after adding `/website/templates`, `TemplateLibraryPage.vue`, and enabling Templates nav.
+Template visual smoke PASS: `/website/templates` desktop 1440 and mobile 390 show V3 filter rail/tabs/search/template grid without horizontal overflow; browser console only had favicon.ico 404.
+Template latest full verify: `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Template Apply RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `templateApplyModesDialogModel`.
+Template Apply GREEN: clinic-admin typecheck PASS after adding `TemplateApplyModesDialog.vue`, model contract, and wiring Apply buttons from `TemplateLibraryPage.vue`.
+Template Apply latest full verify: `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS, new dialog/template hex/rgba scan PASS.
+Template Apply visual smoke PASS: `/website/templates` desktop 1440 opens Apply Dialog, default selected mode `Apply Style Only`, switching `Apply Content Only` updates CTA, confirm closes dialog and shows non-persisted status; mobile 390 opens stacked dialog without horizontal overflow; browser console only had favicon.ico 404.
+Domain RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `domainSettingsRoutePath`.
+Domain GREEN: clinic-admin typecheck PASS after adding `/website/domains`, `DomainSettingsPage.vue`, and enabling Domains nav.
+Domain latest full verify: `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS, Domain page hex/rgba scan PASS.
+Domain visual smoke PASS: `/website/domains` desktop 1440 shows active nav Domains, 4 domain rows, 3 DNS records, 5 state cards without horizontal overflow; mobile 390 also has no horizontal overflow; browser console only had favicon.ico 404.
+Services/Pricing RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `servicesPricingEditorModel`.
+Services/Pricing GREEN: clinic-admin typecheck PASS after adding `servicesPricingEditorModel.ts`, route meta title, and V3 `/services` editor layout.
+Services/Pricing latest full verify: `git diff --check` PASS with LF/CRLF warnings only, Services page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Services/Pricing visual smoke PASS: `/services` desktop 1440 shows active Services nav, title `Services & Pricing Editor`, Services/Categories tabs, grouped list/editor/preview without horizontal overflow; mobile 390 has no horizontal overflow and Categories tab renders category cards; browser console only had favicon.ico 404.
+Services/Pricing GitNexus detect PASS: `gitnexus detect-changes --scope all` risk medium due full dirty frontend/docs worktree and existing Website Settings mock flows.
+Dashboard RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `dashboardOverviewModel`.
+Dashboard GREEN: clinic-admin typecheck PASS after adding `dashboardOverviewModel.ts`, route meta title, and V3 `/dashboard` overview layout.
+Dashboard latest full verify: `git diff --check` PASS with LF/CRLF warnings only, Dashboard page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Dashboard visual smoke PASS: `/dashboard` desktop 1440 shows active Dashboard nav, title `Dashboard Overview (wireframe)`, 6 KPI cards, 12 timeline rows, 6 recent patients, and 6 quick actions without horizontal overflow; mobile 390 has no horizontal overflow; browser console only had favicon.ico 404.
+Dashboard GitNexus detect PASS: `gitnexus detect-changes --scope all` risk medium due full dirty frontend/docs worktree and existing Website Settings mock flows.
+Appointments RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `appointmentCalendarModel`.
+Appointments GREEN: clinic-admin typecheck PASS after adding `appointmentCalendarModel.ts`, route meta title, and V3 `/appointments` calendar/drawer layout.
+Appointments latest full verify: `git diff --check` PASS with LF/CRLF warnings only, Appointments page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Appointments visual smoke PASS: `/appointments` mock-mode desktop 1440 shows active Appointments nav, title `Appointments Calendar (wireframe)`, 13 hour rows `08:00`-`20:00`, 6 legend states, 2 mock events, and detail drawer with 6 actions without horizontal body overflow; mobile 390 has no horizontal body overflow and drawer opens; browser console only had favicon.ico 404.
+Appointments GitNexus detect PASS: `gitnexus detect-changes --scope all` risk medium due full dirty frontend/docs worktree and existing Website Settings mock flows.
+Patients RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `patientDirectoryModel`.
+Patients GREEN: clinic-admin typecheck PASS after adding `patientDirectoryModel.ts`, route meta title, and V3 `/patients` table/detail layout.
+Patients latest full verify: `git diff --check` PASS with LF/CRLF warnings only, Patients page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Patients visual smoke PASS: `/patients` mock-mode desktop 1440 shows active Patients nav, title `Patients List (wireframe)`, table with 4 active rows, masked phone `0901 *** 567`, 5 detail tabs, and row selection updates detail panel without horizontal body overflow; mobile 390 has no horizontal body overflow. Current page console only had favicon.ico 404; old 5184 HMR errors were from previous stopped smoke tab in the same Playwright session.
+Patients GitNexus detect PASS: `gitnexus detect-changes --scope all` risk medium due full dirty frontend/docs worktree and existing Website Settings mock flows.
+Doctors/Staff RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `doctorDirectoryModel`.
+Doctors/Staff GREEN: clinic-admin typecheck PASS after adding `doctorDirectoryModel.ts`, route meta title, and V3 `/staff` doctors/schedule layout.
+Doctors/Staff latest full verify: `git diff --check` PASS with LF/CRLF warnings only, Staff page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Doctors/Staff visual smoke PASS: `/staff` mock-mode desktop 1440 shows active `/staff` route, title `Doctors List (wireframe)`, 2 doctor cards from current mock staff API, 7 schedule days, 7 time rows, conflict alert, and no horizontal body overflow; mobile 390 has no horizontal body overflow; browser console only had favicon.ico 404.
+Payments RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `paymentInvoicesModel`.
+Payments GREEN: clinic-admin typecheck PASS after adding `paymentInvoicesModel.ts`, route meta title, and V3 `/billing` Payments & Invoices layout.
+Payments latest full verify: Payments page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Payments visual smoke PASS: `/billing` mock-mode desktop 1440 shows active `/billing` route, title `Payments & Invoices (wireframe)`, Invoices/Payments tabs, 7d/30d/90d/12m range toggle, 14 chart bars, 5 invoice rows, statuses Paid/Pending/Refunded/Overdue, View/Export PDF actions, and no horizontal body overflow; mobile 390 has no horizontal body overflow; browser console errors 0.
+Reports RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `reportsAnalyticsModel`.
+Reports GREEN: clinic-admin typecheck PASS after adding `reportsAnalyticsModel.ts`, route meta title, and V3 `/reports` Reports Analytics layout.
+Reports latest full verify: Reports page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Reports visual smoke PASS: `/reports` mock-mode desktop 1440 shows active `/reports` route, title `Reports Analytics (wireframe)`, 6 tabs, active range `This month`, 4 KPI cards, 2 chart placeholders, Export CSV action, and no horizontal body overflow; mobile 390 has no horizontal body overflow; current browser console errors 0.
+Notifications RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `notificationsRoutePath` and `notificationsInboxModel`.
+Notifications GREEN: clinic-admin typecheck PASS after adding `notificationsInboxModel.ts`, route meta title, and V3 `/notifications` Notifications inbox layout.
+Notifications latest full verify: Notifications page/model hex/rgba scan PASS no matches, `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Notifications visual smoke PASS: `/notifications` mock-mode desktop 1440 shows active `/notifications` route, title `Notifications (wireframe)`, `Inbox (12 chưa đọc)`, 5 filters, 6 rows, 4 unread rows, Payment filter narrows to `Payment received`, and no horizontal body overflow; mobile 390 has no horizontal body overflow; browser console only favicon 404.
+Settings RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `settingsRoutePath` and `systemSettingsModel`.
+Settings GREEN: clinic-admin typecheck PASS after adding `systemSettingsModel.ts`, route meta title, and V3 `/settings` System Settings layout.
+Settings latest full verify: Settings page/model hex/rgba scan PASS no matches, `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Settings visual smoke PASS: `/settings` mock-mode desktop 1440 shows active `/settings` route, title `System Settings (wireframe)`, active nav Settings, 9 settings sections, 5 clinic info fields, 4 working-hour rows, and no horizontal body overflow; mobile 390 has no horizontal body overflow; browser console only favicon 404.
+Website Builder shell RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `websiteBuilderShellRoutePath`, `websiteBuilderRoutePaths.builder`, and `websiteBuilderShellModel`.
+Website Builder shell GREEN: clinic-admin typecheck PASS after adding `WebsiteBuilderShellPage.vue`, `websiteBuilderShellModel.ts`, route `/website/builder` alias `/builder`, and updating Website Builder nav target.
+Website Builder shell latest full verify: new shell/model hex/rgba scan PASS no matches, `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Website Builder shell visual smoke PASS: `/website/builder` desktop 1440 shows clinic topbar, Mobile/Tablet/Desktop switcher, draft status, Preview/Publish actions, 8 sections, canvas hero, 4 property tabs, autosave/conflict footer, and no horizontal overflow; mobile 390 has same core regions without horizontal overflow; alias `/builder` renders shell; browser console only favicon 404.
+Website Builder publish/conflict RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `websiteBuilderPublishModel`.
+Website Builder publish/conflict GREEN: clinic-admin typecheck PASS after adding `websiteBuilderPublishModel.ts`, `WebsiteBuilderPublishDialog.vue`, and wiring conflict banner + publish toolbar on `/website/brand-logo`.
+Website Builder publish/conflict latest full verify: new publish dialog/model hex/rgba scan PASS no matches, `git diff --check` PASS with LF/CRLF warnings only, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Website Builder publish/conflict visual smoke PASS: `/website/brand-logo` mock-mode desktop 1440 shows conflict banner `Linh đã sửa section Slider 2 phút trước`, Publish v12 button, dialog `Xuất bản phiên bản 12?`, 3 change rows, rollback note, confirm closes dialog and shows non-persisted status, and no horizontal body overflow; mobile 390 has conflict banner/publish button/dialog without horizontal overflow; browser console only favicon 404.
+Records RED: `npm --workspace @clinic-saas/clinic-admin run typecheck` failed for missing `recordsApsoModel` and `recordsRoutePath`.
+Records GREEN: clinic-admin typecheck PASS after adding `recordsApsoModel.ts`, `RecordsPage.vue`, `/records` route meta, and enabling Records nav.
+Records latest full verify: Records page/model hex/rgba scan PASS no matches, `cd frontend && npm run typecheck` PASS, `cd frontend && npm run build` PASS.
+Records visual smoke PASS: `/records` mock-mode desktop 1440 shows active `/records` route, title `Records APSO — BN Trần Thị B (wireframe)`, visit context/status, Assessment/Plan, e-Prescribe, ECG/Echo attachments, collapsed S/O cards, and no horizontal body overflow; mobile 390 has no horizontal body overflow; browser console only favicon 404.
+```
+
+Blockers/caveats:
+- Figma top-level canvas overlap is fixed, but nested frame internals were not exhaustively linted for every text overflow.
+- Backend Website CMS contract does not model all V3 Brand & Logo fields yet; frontend must not pretend unsupported fields persist.
+- Website Builder shell is UI-only until builder draft API, autosave persistence, undo/redo persistence, iframe preview data, and SignalR `/builder-hub` conflict contract are wired. Website Builder publish/conflict is UI-only until Website CMS publish API conflict resolution contract is wired. Settings is routed as static wireframe data until tenant settings edit/working-hours/holiday/integration/security contracts exist. Notifications is routed as static wireframe data until notification-service/realtime/channel-routing contracts exist. Domain Settings and Template Apply Dialog are Done as UI-only; persistence remains blocked until backend contracts exist. Services/Pricing preserves current Catalog service create/update fields; doctor assignments and a distinct online booking field remain blocked/read-only until backend contract exists. Dashboard remains static wireframe data until a dashboard aggregate/realtime contract exists. Appointments preserves the current date-scoped list/status-update contract; week-range query, drag/reschedule, and drawer insurance/fee/birth-year fields remain blocked until backend contract exists. Patients preserves current read/list contract; create/edit mutation and full PII/audit persistence remain blocked until backend/client contract exists. Records remains static wireframe data until EMR/e-prescribe/attachment/audit contracts exist. Doctors/Staff preserves current staff read/list contract; invite/create, active toggle persistence, schedule save, drag-created blocks, and real holiday/appointment conflict checks remain blocked until backend/client contract exists. Payments remains static wireframe data until billing/refund/export/insurance reconciliation contracts exist. Reports remains static wireframe data until reporting DB/nightly aggregate/export contracts exist.
+- No commit/stage/push unless owner explicitly requests.
+
+Previous completed/current context:
+
+**FE-V3-DS-FOUNDATION-01 - Figma V3 design system foundation audit + base normalization.**
+
+Goal:
+- Đọc lại Figma V3 Design Tokens `66:2` và Component Inventory `127:2`, đối chiếu với `frontend/packages/design-tokens` và `frontend/packages/ui`.
+- Chuẩn hóa base dùng chung để các app áp dụng Figma V3 theo source of truth, không build 38 component inventory một lần ngoài wave/screen cụ thể.
+
+Source of truth đã đọc lại:
+- Figma file `1nbJ5XkrlDgQ3BmzpXzhCC`, page V3 `65:2`.
+- Figma `66:2` Design Tokens: brand/surface/text/status/admin sidebar, Inter scale, spacing 4-base, radius, elevation, motion.
+- Figma `127:2` Component Inventory: 38 components grouped Atoms/Molecules/Organisms/Templates/Public V3v2/Booking+Admin V3v2 và composables.
+- Roadmap `docs/roadmap/clinic-saas-roadmap.md` section 7.1.2/7.1.3/7.1.4.
+
+Progress:
+- [x] Refresh GitNexus index (`npx gitnexus analyze`) because index was stale.
+- [x] GitNexus impact: `v3Motion` LOW, `useReducedMotion` LOW, `useViewTransition` LOW; `CommandPalette` not indexed by symbol, fallback file read/`rg`.
+- [x] Shared UI foundation gap identified for missing `useCommandPalette` and `useReveal` exports; temporary FE compile guard from this pass was removed because daily UI slices should not keep new `src/type-tests/*.type-test.ts` files.
+- [x] GREEN added `useCommandPalette` and `useReveal` in shared UI composables and exported them through `frontend/packages/ui/src/composables/index.ts`.
+- [x] Added missing V3 semantic CSS aliases used by shared UI: `--color-on-brand`, `--color-border-strong`, `--shadow-button`.
+- [x] Shared UI component CSS normalized to V3 CSS variables only; `rg "#...|rgba(" frontend/packages/ui/src` has no matches.
+- [x] Verify PASS: `git diff --check`, `npm --workspace @clinic-saas/owner-admin run typecheck`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`, `gitnexus detect-changes --scope all` risk low.
+- [x] Fresh re-verify 2026-05-19: Figma metadata for `66:2`/`127:2` still confirms Design Tokens Reference and 38-component inventory; `git diff --check`, shared UI hex/rgba scan, alias scan, frontend typecheck/build, and `gitnexus detect-changes --scope all` all PASS; GitNexus risk low.
+
+Foundation status after this slice:
+- **Tokens**: V3 token primitives already existed and match Figma `66:2`; CSS custom properties now also cover shared UI semantic aliases. `v3.css` is still handwritten, not style-dictionary generated; keep as current implementation detail unless owner asks token build tooling.
+- **Composables**: 6 foundation composables are now available from `@clinic-saas/ui`: `useReducedMotion`, `useViewTransition`, `useFocusTrap`, `useTenantContext`, `useCommandPalette`, `useReveal`.
+- **Shared UI**: current base subset covers Owner/Admin foundation components (`AppButton`, `AppCard`, `StatusPill`, `StatePanel`, `MetricCard`, `KPITile`, `PlanBadge`, `ModuleChips`, `DomainStateRow`, `EmptyState`, `TenantSwitcher`, `CommandPalette`). Shared UI component CSS now depends on V3 variables instead of embedded legacy hex/rgba fallbacks. Full Figma `127:2` inventory remains app/wave work, not a single foundation dump.
+
+Plan áp dụng vào các app theo Figma source of truth:
+1. **Wave B / Public Website**: ưu tiên `public-web` vì `/`, `/services`, `/booking` hiện API-backed nhưng chưa visual V3. Slice nhỏ khuyến nghị vẫn là `/doctors` frame `107:2`; dùng token V3 + `useReveal` cho section reveal + staff API hiện có, rồi quay lại homepage/service/contact theo frames `68:2`, `106:2`, `108:132`.
+2. **Wave C / Booking**: restyle `/booking` theo `110:*`/`111:2`; dùng shared state/loading/error, `useReducedMotion`, sau đó mới thêm các auxiliary composable như `useSlotLock` khi backend contract có.
+3. **Wave D / Clinic Admin**: áp dụng shared UI/tokens cho Website Builder, Services/Pricing, Patients/Doctors/Appointments theo frames `113:*`, `119:2`, `122:*`, `123:*`; không dùng form/table tạm nếu frame đã có.
+4. **Wave E / Owner Admin polish**: Owner Admin đã có Wave A foundation/restyle lịch sử; các frame plan/module/audit/monitoring/billing `126:*` dùng shared UI hiện có và chỉ thêm component thiếu theo frame cụ thể.
+
+Acceptance criteria cho foundation/app adoption:
+- Mọi slice UI phải nêu frame Figma trước code, dùng token V3/CSS var thay vì random hex literal trong component production.
+- App smoke/mock-real phải chạy qua UI production bám Figma; API harness tạm không được tính UI Done.
+- Khi thêm shared component/composable mới từ `127:2`, có compile/type guard hoặc test phù hợp và không kéo router/API/store/env vào `frontend/packages/ui`.
+- Verify tối thiểu: `git diff --check`, `cd frontend && npm run typecheck`, `cd frontend && npm run build`; UI layout slice phải smoke desktop/mobile theo scope.
+
+Current stopping point:
+- Base tokens/composables/shared UI đã được chuẩn hóa thêm trong code và full frontend verify đã PASS. Next implementation slice nên chọn một app/screen cụ thể, khuyến nghị Public Doctors/List `public-web /doctors` frame `107:2`.
+
+Previous planning context:
+
+**FE-V3-ROUTE-MAP-01 - Figma route mapping handoff.**
+
+Goal:
+- Chốt mapping route hiện có/route cần thêm giữa code frontend và Figma V3 trước khi mở slice UI implementation tiếp theo.
+- Sửa sai nghĩa của các slice FE-PUB đã Done: API wiring/runtime smoke đã PASS, nhưng Public Web/Booking chưa được tính Done về visual V3 cho tới khi implement theo frame V3 tương ứng.
+
+Source of truth đã đọc:
+- Figma file `1nbJ5XkrlDgQ3BmzpXzhCC`, page V3 `65:2`.
+- Figma handoff: `66:2` Tokens, `128:2` Motion Timeline, `128:84` Performance Budget, `128:178` Route Mapping, `129:2` Implementation Waves.
+- Roadmap section 7.1 V3 source of truth và Wave B/C/D/E.
+
+Route mapping chính từ Figma `128:178`:
+
+| Surface | Figma route hint | Code app route hiện tại | Frame V3 | Backend service | Scope |
+|---|---|---|---|---|---|
+| Public | `/` | `public-web /` | `68:2` | cms-service + public-bff | đã có API-backed shell, cần V3 visual |
+| Public | `/services` | `public-web /services` | `106:2` | service-catalog | đã có list API-backed shell, cần V3 visual |
+| Public | `/services/[slug]` | chưa có | `106:179` | service-catalog | candidate slice nhỏ nếu backend/detail contract đủ |
+| Public | `/doctors` | chưa có route riêng; homepage có section staff | `107:2` | doctor-service/staff catalog | candidate slice nhỏ, có thể dùng staff list hiện có |
+| Public | `/doctors/[slug]` | chưa có | `107:180` | doctor-service/staff catalog | phụ thuộc detail/slug shape |
+| Public | `/contact` | chưa có | `108:132` | tenant-service/cms contact | candidate content route |
+| Public | `/booking/*` | `public-web /booking` | `110:2`, `110:91`, `110:165`, `110:251`, `111:2` | booking-service + catalog/staff | API submit đã PASS, cần Booking V3 UX |
+| Clinic Admin | `/admin/services` | `clinic-admin /services` | `119:2` | service-catalog | real create/update đã PASS, cần V3 visual khi mở Wave D |
+| Clinic Admin | `/admin/patients` | `clinic-admin /patients` | `122:81`, `122:279` | patient-service | list smoke PASS, detail V3 chưa có |
+| Owner Admin | `/owner/plans` | `owner-admin /plans` | `126:2`, `126:173` | billing-service + plan-registry | đã có page mock/API fallback lịch sử, Wave E polish |
+
+Route prefix note:
+- Figma dùng route hint `/admin/*` và `/owner/*` như deployment/surface mapping.
+- Code hiện tại là từng SPA mount ở root (`clinic-admin /services`, `owner-admin /plans`). Không đổi prefix trong slice planning này; khi implement chỉ map logical Figma route sang app route hiện có trừ khi owner duyệt thay đổi deployment/router.
+
+Recommended next FE implementation options:
+1. **Public Doctors/List narrow slice**: thêm `public-web /doctors` theo frame `107:2`, dùng `publicWebsiteClient.listStaff()` đã có để render API-backed list, giữ tenant resolver/domain flow hiện tại.
+2. **Public Service Detail narrow slice**: thêm `public-web /services/:slug` theo frame `106:179`; cần chốt slug/detail contract vì shared client hiện chỉ chắc chắn có list services.
+3. **Booking V3 UX polish slice**: restyle `public-web /booking` theo frame `110:*`/`111:2`; scope lớn hơn vì vừa layout flow, vừa edge states, vừa mobile.
+
+Recommendation:
+- Chọn option 1 trước nếu tiếp tục frontend: ít phụ thuộc backend mới, tận dụng staff API đã smoke qua public-web, mở route còn thiếu trong Figma mapping, và tạo nền cho doctor profile/detail sau.
+
+Acceptance criteria nếu owner duyệt option 1:
+- `public-web /doctors` tồn tại, desktop/mobile bám frame `107:2` ở mức production UI, không phải harness tạm.
+- Real mode fallback disabled dùng tenant resolver hiện có và `listStaff()`; UI hiển thị `API-backed` khi API thành công.
+- Empty/error/loading state rõ ràng, không silently render mock khi fallback disabled.
+- Navigation từ homepage/public nav trỏ tới `/doctors` thay vì chỉ hash section nếu phù hợp với layout V3.
+- Không sửa backend, không sửa Figma, không commit/stage/push.
+
+Likely files nếu owner duyệt option 1:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/DoctorsPage.vue` (new)
+- `frontend/apps/public-web/src/pages/HomePage.vue` hoặc shared public nav nếu cần link route
+- `frontend/apps/public-web/src/services/publicWebsiteClient.ts` chỉ khi cần type/shape nhỏ; trước khi sửa symbol phải chạy GitNexus impact hoặc fallback theo rule repo nếu GitNexus unavailable.
+- Docs handoff: `docs/current-task.frontend.md`, `temp/plan.frontend.md`, `docs/current-task.md` nếu trạng thái tổng thay đổi.
+
+Verify plan nếu owner duyệt option 1:
+```txt
+git diff --check
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Optional runtime smoke khi BE ports/tunnel sẵn:
+  public-web real mode fallback-disabled
+  /doctors HTTP 200
+  UI shows API-backed
+  network resolver 200 and staff/catalog request 200 with resolved tenant GUID
+  mobile viewport smoke for layout clipping
+```
+
+Current stopping point:
+- Đã chốt route mapping/handoff. Chưa code vì cần owner duyệt slice implement tiếp theo.
 
 Latest completed slice:
 - **FE-PUB-04 Public-web server-test resolver smoke**: Done/Verified 2026-05-19.
@@ -219,11 +601,14 @@ Blockers/caveats:
 - Use Vue 3/Vite/TypeScript/Pinia/Vue Router and existing shared UI/API client patterns.
 - Tenant context stays in API client/request layer; send `X-Tenant-Id` matching route.
 - Real smoke must not silently pass via mock fallback.
+- If a screen/slice already has Figma V3 frame or handoff, implement and smoke against the Figma-aligned production UI. Do not replace it with a temporary form/table/card/debug route just to prove API wiring.
+- Temporary API harnesses are allowed only as explicit dev/test artifacts with Lead/owner approval; they do not satisfy UI implementation acceptance criteria and must be reported as such.
 - For UI changes, verify desktop/mobile when layout changes; avoid Figma/browser unless visual task or large UI commit requires it.
 - No commit/stage/push unless owner explicitly asks.
 
 ## Acceptance Criteria For Next Real Smoke
 
+- Existing Figma frame/handoff target is named in the slice plan before code when UI exists.
 - UI shows `API-backed`, not `Mock fallback`.
 - Network path uses configured gateway and tenant GUID.
 - Create/update result appears after list reload.
