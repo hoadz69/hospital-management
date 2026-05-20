@@ -13,6 +13,7 @@ type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 
 const loading = ref(false);
 const errorMessage = ref("");
+const recordsActionStatus = ref("");
 const sections = buildRecordsApsoSections();
 const primarySections = computed(() => sections.filter((section) => !section.collapsed));
 const collapsedSections = computed(() => sections.filter((section) => section.collapsed));
@@ -27,6 +28,17 @@ function markerClass(tone: RecordsApsoSectionTone) {
 
 function statusTone(): PillTone {
   return "success";
+}
+
+function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsApsoSection) {
+  if (action === "prescribe") {
+    recordsActionStatus.value =
+      "UI-only: e-Prescribe chờ EMR/e-prescribe contract và audit trail; chưa gọi persistence.";
+    return;
+  }
+
+  recordsActionStatus.value =
+    `UI-only: Expand ${section?.title ?? "section"} chờ EMR section detail/audit contract; chưa tải thêm hồ sơ.`;
 }
 </script>
 
@@ -61,7 +73,7 @@ function statusTone(): PillTone {
               <h2>{{ section.title }}</h2>
               <p>{{ section.helper }}</p>
             </div>
-            <AppButton v-if="section.key === 'plan'" label="e-Prescribe" />
+            <AppButton v-if="section.key === 'plan'" label="e-Prescribe" @click="recordRecordsAction('prescribe')" />
           </header>
 
           <p class="section-body">{{ section.body }}</p>
@@ -81,9 +93,13 @@ function statusTone(): PillTone {
             <h2>{{ section.title }}</h2>
             <p>{{ section.helper }}</p>
           </div>
-          <button type="button">Expand</button>
+          <button type="button" @click="recordRecordsAction('expand', section)">Expand</button>
         </article>
       </section>
+
+      <p v-if="recordsActionStatus" class="records-action-status" role="status" aria-live="polite">
+        {{ recordsActionStatus }}
+      </p>
     </template>
   </section>
 </template>
@@ -191,6 +207,18 @@ function statusTone(): PillTone {
   padding: 0 8px;
   border-radius: 6px;
   font-size: 11px;
+}
+
+.records-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .section-marker {
