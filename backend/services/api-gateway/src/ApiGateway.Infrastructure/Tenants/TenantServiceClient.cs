@@ -150,6 +150,19 @@ public sealed class TenantServiceClient : ITenantServiceClient
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<HttpResponseMessage> RequestTenantDomainSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/domains/{domainId}/ssl-request",
+            tenantId,
+            correlationId,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task<HttpResponseMessage> ListOwnerPlansAsync(string? correlationId, CancellationToken cancellationToken)
         => SendOwnerGetAsync("/api/owner/plans", correlationId, cancellationToken);
 

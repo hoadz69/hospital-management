@@ -86,6 +86,43 @@ public sealed class TenantDomainOperationsHandlerTests
     }
 
     /// <summary>
+    /// Xac nhan DNS retry ghi lai ket qua tu provider port thay vi request handler tu doc DNS truc tiep.
+    /// </summary>
+    [Fact]
+    public async Task RetryDnsAsync_ProviderVerifiedDomain_PersistsProviderSnapshot()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 9, 15, 0, TimeSpan.Zero);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId);
+        var provider = new FakeDnsVerificationProvider(
+            "verified",
+            "DNS verified by provider.",
+            [new DomainDnsRecordResponse(
+                "CNAME",
+                "demo.clinicos.local",
+                "cname.clinicos.local",
+                "cname.clinicos.local",
+                "verified",
+                "CNAME matched provider lookup.")]);
+        var handler = new TenantDomainOperationsHandler(
+            repository,
+            provider,
+            new FixedTimeProvider(now));
+
+        var result = await handler.RetryDnsAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("verified", result.Value!.DnsStatus);
+        Assert.Equal("verified", Assert.Single(result.Value.DnsRecords).Status);
+        Assert.Equal("DNS verified by provider.", result.Value.Message);
+        Assert.Equal(repository.DomainId, provider.LastRequest!.DomainId);
+        Assert.Equal("demo.clinicos.local", provider.LastRequest.DomainName);
+        Assert.Equal("verified", repository.LastRetryDnsStatus);
+        Assert.Equal("DNS verified by provider.", repository.LastRetryStatusMessage);
+        Assert.Equal("verified", Assert.Single(repository.LastRetryDnsRecords!).Status);
+    }
+
+    /// <summary>
     /// Xac nhan dang ky domain moi ghi vao registry persisted va tra response Domain Service can.
     /// </summary>
     [Fact]
@@ -142,6 +179,208 @@ public sealed class TenantDomainOperationsHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Equal("domains.not_found", result.Error.Code);
         Assert.Contains("Domain", result.Error.Message);
+    }
+
+    /// <summary>
+    /// Xac nhan request SSL chi chuyen state sang pending an toan, khong ghi certificate/private key vao persistence.
+    /// </summary>
+    [Fact]
+    public async Task RequestSslIssuanceAsync_VerifiedDnsDomain_MarksSslPendingWithoutCertificateMaterial()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 11, 0, 0, TimeSpan.Zero);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "verified"
+        };
+        var handler = new TenantDomainOperationsHandler(repository, new FixedTimeProvider(now));
+
+        var result = await handler.RequestSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("pending", result.Value!.SslStatus);
+        Assert.Equal("SSL issuance queued after DNS verification.", result.Value.Message);
+        Assert.Equal(now, repository.LastSslRequestedAt);
+        Assert.Equal("pending", repository.LastSslStatus);
+        Assert.Equal("SSL issuance queued after DNS verification.", repository.LastSslStatusMessage);
+        Assert.Null(repository.LastCertificateMaterial);
+        Assert.Null(repository.LastPrivateKeyMaterial);
+    }
+
+    /// <summary>
+    /// Xac nhan SSL khong duoc queue khi DNS chua verified, tranh ACME/worker chay sai domain.
+    /// </summary>
+    [Fact]
+    public async Task RequestSslIssuanceAsync_DnsNotVerified_ReturnsValidationAndDoesNotPersist()
+    {
+        var tenantId = Guid.NewGuid();
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "propagating"
+        };
+        var handler = new TenantDomainOperationsHandler(repository);
+
+        var result = await handler.RequestSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.validation", result.Error.Code);
+        Assert.Contains("dnsStatus", result.Error.Details!.Keys);
+        Assert.Null(repository.LastSslRequestedAt);
+    }
+
+    /// <summary>
+    /// Xac nhan HTTP request SSL chi queue pending va khong goi issuer provider trong request lifecycle.
+    /// </summary>
+    [Fact]
+    public async Task RequestSslIssuanceAsync_VerifiedDnsDomain_DoesNotCallIssuerProvider()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 11, 30, 0, TimeSpan.Zero);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "verified"
+        };
+        var issuer = new FakeSslCertificateIssuer(
+            "issued",
+            "test-acme",
+            now.AddDays(90),
+            "SSL certificate issued by provider.");
+        var handler = new TenantDomainOperationsHandler(
+            repository,
+            PendingDnsVerificationProvider.Instance,
+            issuer,
+            new FixedTimeProvider(now));
+
+        var result = await handler.RequestSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("pending", result.Value!.SslStatus);
+        Assert.Equal(0, issuer.CallCount);
+        Assert.Equal("pending", repository.LastSslStatus);
+        Assert.Null(repository.LastIssuedStatus);
+    }
+
+    /// <summary>
+    /// Xac nhan worker boundary rieng moi duoc goi issuer provider va chi persist metadata SSL an toan.
+    /// </summary>
+    [Fact]
+    public async Task ProcessPendingSslIssuanceAsync_PendingVerifiedDomain_CallsIssuerAndPersistsSafeMetadata()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.Zero);
+        var notBefore = now.AddMinutes(-5);
+        var expiresAt = now.AddDays(90);
+        var renewalDueAt = expiresAt.AddDays(-14);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "verified",
+            CurrentSslStatus = "pending"
+        };
+        var issuer = new FakeSslCertificateIssuer(
+            "issued",
+            "test-acme",
+            expiresAt,
+            "SSL certificate issued and stored by provider boundary.",
+            "vault://tenant-domain-certificates/demo",
+            "AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899",
+            notBefore,
+            renewalDueAt);
+        var handler = new TenantDomainOperationsHandler(
+            repository,
+            PendingDnsVerificationProvider.Instance,
+            issuer,
+            new FixedTimeProvider(now));
+
+        var result = await handler.ProcessPendingSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, issuer.CallCount);
+        Assert.Equal(tenantId, issuer.LastRequest!.TenantId);
+        Assert.Equal(repository.DomainId, issuer.LastRequest.DomainId);
+        Assert.Equal("demo.clinicos.local", issuer.LastRequest.DomainName);
+        Assert.Equal("issued", result.Value!.SslStatus);
+        Assert.Equal("test-acme", result.Value.SslIssuer);
+        Assert.Equal(expiresAt, result.Value.ExpiresAt);
+        Assert.Equal("issued", repository.LastIssuedStatus);
+        Assert.Equal("test-acme", repository.LastIssuedIssuer);
+        Assert.Equal(expiresAt, repository.LastIssuedExpiresAt);
+        Assert.Equal("vault://tenant-domain-certificates/demo", repository.LastIssuedCertificateReference);
+        Assert.Equal("AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899", repository.LastIssuedFingerprintSha256);
+        Assert.Equal(notBefore, repository.LastIssuedNotBefore);
+        Assert.Equal(renewalDueAt, repository.LastIssuedRenewalDueAt);
+        Assert.Equal("SSL certificate issued and stored by provider boundary.", repository.LastIssuedStatusMessage);
+        Assert.Null(repository.LastCertificateMaterial);
+        Assert.Null(repository.LastPrivateKeyMaterial);
+    }
+
+    /// <summary>
+    /// Xac nhan worker tu tinh renewal due an toan khi issuer issued certificate nhung chua tra lich renew.
+    /// </summary>
+    [Fact]
+    public async Task ProcessPendingSslIssuanceAsync_IssuedWithoutRenewalDueAt_PersistsDefaultRenewalPolicy()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 12, 15, 0, TimeSpan.Zero);
+        var expiresAt = now.AddDays(90);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "verified",
+            CurrentSslStatus = "pending"
+        };
+        var issuer = new FakeSslCertificateIssuer(
+            "issued",
+            "test-acme",
+            expiresAt,
+            "SSL certificate issued and stored by provider boundary.",
+            "vault://tenant-domain-certificates/default-renewal",
+            "BBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899AA",
+            now.AddMinutes(-5));
+        var handler = new TenantDomainOperationsHandler(
+            repository,
+            PendingDnsVerificationProvider.Instance,
+            issuer,
+            new FixedTimeProvider(now));
+
+        var result = await handler.ProcessPendingSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("issued", result.Value!.SslStatus);
+        Assert.Equal(expiresAt.AddDays(-14), repository.LastIssuedRenewalDueAt);
+        Assert.Null(repository.LastCertificateMaterial);
+        Assert.Null(repository.LastPrivateKeyMaterial);
+    }
+
+    /// <summary>
+    /// Xac nhan worker boundary khong goi issuer khi SSL khong con o trang thai pending.
+    /// </summary>
+    [Fact]
+    public async Task ProcessPendingSslIssuanceAsync_IssuedDomain_ReturnsValidationAndDoesNotCallIssuer()
+    {
+        var tenantId = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 5, 20, 12, 30, 0, TimeSpan.Zero);
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            CurrentDnsStatus = "verified",
+            CurrentSslStatus = "issued"
+        };
+        var issuer = new FakeSslCertificateIssuer(
+            "issued",
+            "test-acme",
+            now.AddDays(90),
+            "SSL certificate issued and stored by provider boundary.");
+        var handler = new TenantDomainOperationsHandler(
+            repository,
+            PendingDnsVerificationProvider.Instance,
+            issuer,
+            new FixedTimeProvider(now));
+
+        var result = await handler.ProcessPendingSslIssuanceAsync(tenantId, repository.DomainId, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.validation", result.Error.Code);
+        Assert.Contains("sslStatus", result.Error.Details!.Keys);
+        Assert.Equal(0, issuer.CallCount);
+        Assert.Null(repository.LastIssuedStatus);
     }
 
     /// <summary>
@@ -267,6 +506,42 @@ public sealed class TenantDomainOperationsHandlerTests
 
         public DateTimeOffset? LastRetryNextRetryAt { get; private set; }
 
+        public string? LastRetryDnsStatus { get; private set; }
+
+        public IReadOnlyList<DomainDnsRecordResponse>? LastRetryDnsRecords { get; private set; }
+
+        public string? LastRetryStatusMessage { get; private set; }
+
+        public DateTimeOffset? LastSslRequestedAt { get; private set; }
+
+        public string? LastSslStatus { get; private set; }
+
+        public string? LastSslStatusMessage { get; private set; }
+
+        public string? LastIssuedStatus { get; private set; }
+
+        public string? LastIssuedIssuer { get; private set; }
+
+        public DateTimeOffset? LastIssuedExpiresAt { get; private set; }
+
+        public string? LastIssuedCertificateReference { get; private set; }
+
+        public string? LastIssuedFingerprintSha256 { get; private set; }
+
+        public DateTimeOffset? LastIssuedNotBefore { get; private set; }
+
+        public DateTimeOffset? LastIssuedRenewalDueAt { get; private set; }
+
+        public string? LastIssuedStatusMessage { get; private set; }
+
+        public string? LastCertificateMaterial { get; private set; }
+
+        public string? LastPrivateKeyMaterial { get; private set; }
+
+        public string CurrentDnsStatus { get; init; } = "pending";
+
+        public string CurrentSslStatus { get; init; } = "pending";
+
         public FakeResolveDomainResult ResolveResult { get; init; } = FakeResolveDomainResult.Active;
 
         public Task<bool> TenantExistsAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -283,21 +558,29 @@ public sealed class TenantDomainOperationsHandlerTests
             Guid domainId,
             CancellationToken cancellationToken)
             => Task.FromResult<DomainDnsSslStateResponse?>(
-                tenantId == _tenantId && domainId == DomainId ? BuildResponse(0, "pending") : null);
+                tenantId == _tenantId && domainId == DomainId
+                    ? BuildResponse(0, CurrentDnsStatus, sslStatus: CurrentSslStatus)
+                    : null);
 
         public Task<DomainDnsSslStateResponse?> RetryDnsAsync(
             Guid tenantId,
             Guid domainId,
             DateTimeOffset now,
             DateTimeOffset nextRetryAt,
+            string dnsStatus,
+            IReadOnlyList<DomainDnsRecordResponse> dnsRecords,
+            string statusMessage,
             CancellationToken cancellationToken)
         {
             LastRetryNow = now;
             LastRetryNextRetryAt = nextRetryAt;
+            LastRetryDnsStatus = dnsStatus;
+            LastRetryDnsRecords = dnsRecords;
+            LastRetryStatusMessage = statusMessage;
 
             return Task.FromResult<DomainDnsSslStateResponse?>(
                 tenantId == _tenantId && domainId == DomainId
-                    ? BuildResponse(1, "propagating", now, nextRetryAt)
+                    ? BuildResponse(1, dnsStatus, now, nextRetryAt, dnsRecords, message: statusMessage)
                     : null);
         }
 
@@ -323,6 +606,58 @@ public sealed class TenantDomainOperationsHandlerTests
                     now,
                     "Domain is waiting for DNS propagation and SSL provisioning."))
                 : Result<DomainResponse>.Failure(TenantDomainOperationErrors.TenantNotFound(tenantId)));
+        }
+
+        public Task<DomainDnsSslStateResponse?> RequestSslIssuanceAsync(
+            Guid tenantId,
+            Guid domainId,
+            DateTimeOffset requestedAt,
+            string sslStatus,
+            string statusMessage,
+            CancellationToken cancellationToken)
+        {
+            LastSslRequestedAt = requestedAt;
+            LastSslStatus = sslStatus;
+            LastSslStatusMessage = statusMessage;
+
+            return Task.FromResult<DomainDnsSslStateResponse?>(
+                tenantId == _tenantId && domainId == DomainId
+                    ? BuildResponse(0, "verified", sslStatus: sslStatus, message: statusMessage)
+                    : null);
+        }
+
+        public Task<DomainDnsSslStateResponse?> CompleteSslIssuanceAsync(
+            Guid tenantId,
+            Guid domainId,
+            string sslStatus,
+            string? sslIssuer,
+            DateTimeOffset? expiresAt,
+            string? certificateReference,
+            string? fingerprintSha256,
+            DateTimeOffset? notBefore,
+            DateTimeOffset? renewalDueAt,
+            string statusMessage,
+            CancellationToken cancellationToken)
+        {
+            LastIssuedStatus = sslStatus;
+            LastIssuedIssuer = sslIssuer;
+            LastIssuedExpiresAt = expiresAt;
+            LastIssuedCertificateReference = certificateReference;
+            LastIssuedFingerprintSha256 = fingerprintSha256;
+            LastIssuedNotBefore = notBefore;
+            LastIssuedRenewalDueAt = renewalDueAt;
+            LastIssuedStatusMessage = statusMessage;
+
+            return Task.FromResult<DomainDnsSslStateResponse?>(
+                tenantId == _tenantId && domainId == DomainId
+                    ? BuildResponse(
+                        0,
+                        CurrentDnsStatus,
+                        sslStatus: sslStatus,
+                        sslIssuer: sslIssuer,
+                        expiresAt: expiresAt,
+                        message: statusMessage)
+                    : null);
         }
 
         public Task<DomainPublishResponse?> PublishAsync(
@@ -376,12 +711,17 @@ public sealed class TenantDomainOperationsHandlerTests
             int retryCount,
             string dnsStatus,
             DateTimeOffset? lastCheckedAt = null,
-            DateTimeOffset? nextRetryAt = null)
+            DateTimeOffset? nextRetryAt = null,
+            IReadOnlyList<DomainDnsRecordResponse>? dnsRecords = null,
+            string sslStatus = "pending",
+            string? sslIssuer = null,
+            DateTimeOffset? expiresAt = null,
+            string? message = null)
             => new(
                 DomainId,
                 "demo.clinicos.local",
                 dnsStatus,
-                [new DomainDnsRecordResponse(
+                dnsRecords ?? [new DomainDnsRecordResponse(
                     "CNAME",
                     "demo.clinicos.local",
                     "cname.clinicos.local",
@@ -392,10 +732,72 @@ public sealed class TenantDomainOperationsHandlerTests
                 retryCount,
                 nextRetryAt,
                 true,
-                "pending",
-                null,
-                null,
-                "Domain is waiting for DNS propagation and SSL provisioning.");
+                sslStatus,
+                sslIssuer,
+                expiresAt,
+                message ?? "Domain is waiting for DNS propagation and SSL provisioning.");
+    }
+
+    private sealed class FakeDnsVerificationProvider : IDnsVerificationProvider
+    {
+        private readonly DnsVerificationResult _result;
+
+        public FakeDnsVerificationProvider(
+            string dnsStatus,
+            string statusMessage,
+            IReadOnlyList<DomainDnsRecordResponse> dnsRecords)
+        {
+            _result = new DnsVerificationResult(dnsStatus, dnsRecords, statusMessage);
+        }
+
+        public DnsVerificationRequest? LastRequest { get; private set; }
+
+        public Task<DnsVerificationResult> VerifyAsync(
+            DnsVerificationRequest request,
+            CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult(_result);
+        }
+    }
+
+    private sealed class FakeSslCertificateIssuer : ISslCertificateIssuer
+    {
+        private readonly SslCertificateIssuanceResult _result;
+
+        public FakeSslCertificateIssuer(
+            string sslStatus,
+            string? sslIssuer,
+            DateTimeOffset? expiresAt,
+            string statusMessage,
+            string? certificateReference = null,
+            string? fingerprintSha256 = null,
+            DateTimeOffset? notBefore = null,
+            DateTimeOffset? renewalDueAt = null)
+        {
+            _result = new SslCertificateIssuanceResult(
+                sslStatus,
+                sslIssuer,
+                expiresAt,
+                statusMessage,
+                certificateReference,
+                fingerprintSha256,
+                notBefore,
+                renewalDueAt);
+        }
+
+        public int CallCount { get; private set; }
+
+        public SslCertificateIssuanceRequest? LastRequest { get; private set; }
+
+        public Task<SslCertificateIssuanceResult> IssueAsync(
+            SslCertificateIssuanceRequest request,
+            CancellationToken cancellationToken)
+        {
+            CallCount++;
+            LastRequest = request;
+            return Task.FromResult(_result);
+        }
     }
 
     private sealed class FixedTimeProvider : TimeProvider

@@ -104,6 +104,20 @@ public interface ITenantServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward request queue SSL pending state cua mot domain sang Tenant Service.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu domain.</param>
+    /// <param name="domainId">Domain can request SSL issuance.</param>
+    /// <param name="correlationId">Correlation id can propagate sang Tenant Service neu co.</param>
+    /// <param name="cancellationToken">Token huy request forwarding.</param>
+    /// <returns>HTTP response goc tu Tenant Service.</returns>
+    Task<HttpResponseMessage> RequestTenantDomainSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward request đọc owner plan catalog sang Tenant Service.
     /// </summary>
     /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>

@@ -324,3 +324,105 @@ COMMENT ON CONSTRAINT ck_tenant_domains_ssl_status ON platform.tenant_domains IS
 COMMENT ON CONSTRAINT ck_tenant_domains_retry_count ON platform.tenant_domains IS 'Dam bao retry_count khong am.';
 COMMENT ON INDEX platform.ix_tenant_domains_tenant_dns_status IS 'Tang toc truy van domain theo tenant va trang thai DNS.';
 COMMENT ON INDEX platform.ix_tenant_domains_tenant_ssl_status IS 'Tang toc truy van domain theo tenant va trang thai SSL.';
+
+-- Addendum mirror cho migration 0005_add_ssl_certificate_reference_metadata.sql.
+-- Chi luu opaque reference va metadata an toan; certificate body/key material nam ngoai PostgreSQL.
+ALTER TABLE platform.tenant_domains
+  ADD COLUMN IF NOT EXISTS ssl_certificate_ref text NULL,
+  ADD COLUMN IF NOT EXISTS ssl_fingerprint_sha256 text NULL,
+  ADD COLUMN IF NOT EXISTS ssl_not_before_utc timestamptz NULL,
+  ADD COLUMN IF NOT EXISTS ssl_renewal_due_at_utc timestamptz NULL;
+
+CREATE INDEX IF NOT EXISTS ix_tenant_domains_ssl_renewal_due
+  ON platform.tenant_domains (ssl_status, ssl_renewal_due_at_utc)
+  WHERE ssl_renewal_due_at_utc IS NOT NULL;
+
+COMMENT ON COLUMN platform.tenant_domains.ssl_certificate_ref IS 'Opaque reference toi certificate store runtime ben ngoai PostgreSQL; khong chua certificate body/key material.';
+COMMENT ON COLUMN platform.tenant_domains.ssl_fingerprint_sha256 IS 'Fingerprint SHA-256 an toan cua certificate de audit hoac edge verify.';
+COMMENT ON COLUMN platform.tenant_domains.ssl_not_before_utc IS 'Thoi diem certificate SSL bat dau hop le theo UTC neu da cap.';
+COMMENT ON COLUMN platform.tenant_domains.ssl_renewal_due_at_utc IS 'Thoi diem nen renew certificate SSL truoc khi het han.';
+COMMENT ON INDEX platform.ix_tenant_domains_ssl_renewal_due IS 'Tang toc tim domain SSL da den han renew bang metadata an toan.';
+
+-- Addendum mirror cho migration 0004_create_ssl_issuance_jobs.sql.
+-- Tao durable queue metadata cho SSL issuance jobs; khong luu certificate/private key/provider secret.
+CREATE TABLE IF NOT EXISTS platform.ssl_issuance_jobs (
+  -- Dinh danh job noi bo cua Tenant Service.
+  id uuid not null,
+
+  -- Tenant so huu domain can cap SSL.
+  tenant_id uuid not null,
+
+  -- Domain dang cho worker cap SSL.
+  domain_id uuid not null,
+
+  -- Trang thai durable queue: queued, processing, completed hoac dead_letter.
+  status text not null,
+
+  -- So lan worker da thu xu ly job.
+  attempt integer not null default 1,
+
+  -- Ma loi an toan gan nhat neu job fail/dead-letter.
+  last_error_code text null,
+
+  -- Thoi diem job san sang duoc claim.
+  available_at_utc timestamptz not null,
+
+  -- Thoi diem job duoc tao.
+  created_at_utc timestamptz not null,
+
+  -- Thoi diem job cap nhat gan nhat.
+  updated_at_utc timestamptz not null,
+
+  -- Thoi diem job ket thuc thanh cong hoac dead-letter.
+  completed_at_utc timestamptz null,
+
+  CONSTRAINT pk_ssl_issuance_jobs PRIMARY KEY (id),
+  CONSTRAINT fk_ssl_issuance_jobs_tenant_id
+    FOREIGN KEY (tenant_id)
+    REFERENCES platform.tenants (id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_ssl_issuance_jobs_domain_id
+    FOREIGN KEY (domain_id)
+    REFERENCES platform.tenant_domains (id)
+    ON DELETE CASCADE,
+  CONSTRAINT ck_ssl_issuance_jobs_status
+    CHECK (status IN ('queued', 'processing', 'completed', 'dead_letter')),
+  CONSTRAINT ck_ssl_issuance_jobs_attempt
+    CHECK (attempt >= 1)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_ssl_issuance_jobs_active_domain
+  ON platform.ssl_issuance_jobs (tenant_id, domain_id)
+  WHERE status IN ('queued', 'processing');
+
+CREATE INDEX IF NOT EXISTS ix_ssl_issuance_jobs_status_available
+  ON platform.ssl_issuance_jobs (status, available_at_utc, created_at_utc);
+
+-- Query path recovery: tim job processing da qua lease de retry hoac dead-letter an toan.
+CREATE INDEX IF NOT EXISTS ix_ssl_issuance_jobs_processing_updated
+  ON platform.ssl_issuance_jobs (status, updated_at_utc, attempt)
+  WHERE status = 'processing';
+
+CREATE INDEX IF NOT EXISTS ix_ssl_issuance_jobs_tenant_domain
+  ON platform.ssl_issuance_jobs (tenant_id, domain_id, created_at_utc DESC);
+
+COMMENT ON TABLE platform.ssl_issuance_jobs IS 'Luu durable queue metadata cho SSL issuance jobs cua Tenant Service.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.id IS 'Dinh danh job noi bo cua durable queue.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.tenant_id IS 'Tenant so huu domain can cap SSL.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.domain_id IS 'Domain dang cho worker cap SSL.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.status IS 'Trang thai durable queue: queued, processing, completed hoac dead_letter.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.attempt IS 'So lan worker da thu xu ly job.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.last_error_code IS 'Ma loi an toan gan nhat; khong chua secret/provider payload.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.available_at_utc IS 'Thoi diem job san sang duoc worker claim.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.created_at_utc IS 'Thoi diem tao job theo UTC.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.updated_at_utc IS 'Thoi diem cap nhat job gan nhat theo UTC.';
+COMMENT ON COLUMN platform.ssl_issuance_jobs.completed_at_utc IS 'Thoi diem job completed hoac dead-letter theo UTC.';
+COMMENT ON CONSTRAINT pk_ssl_issuance_jobs ON platform.ssl_issuance_jobs IS 'Khoa chinh cua durable SSL issuance queue.';
+COMMENT ON CONSTRAINT fk_ssl_issuance_jobs_tenant_id ON platform.ssl_issuance_jobs IS 'Dam bao job thuoc tenant ton tai trong platform.tenants.';
+COMMENT ON CONSTRAINT fk_ssl_issuance_jobs_domain_id ON platform.ssl_issuance_jobs IS 'Dam bao job thuoc domain ton tai trong platform.tenant_domains.';
+COMMENT ON CONSTRAINT ck_ssl_issuance_jobs_status ON platform.ssl_issuance_jobs IS 'Gioi han trang thai durable queue SSL issuance.';
+COMMENT ON CONSTRAINT ck_ssl_issuance_jobs_attempt ON platform.ssl_issuance_jobs IS 'Dam bao attempt cua worker khong nho hon 1.';
+COMMENT ON INDEX platform.ux_ssl_issuance_jobs_active_domain IS 'Ngan cap SSL trung lap khi tenant/domain dang queued hoac processing.';
+COMMENT ON INDEX platform.ix_ssl_issuance_jobs_status_available IS 'Tang toc worker claim job queued da den han.';
+COMMENT ON INDEX platform.ix_ssl_issuance_jobs_processing_updated IS 'Tang toc recovery job SSL dang processing qua lease.';
+COMMENT ON INDEX platform.ix_ssl_issuance_jobs_tenant_domain IS 'Tang toc audit job SSL theo tenant/domain.';

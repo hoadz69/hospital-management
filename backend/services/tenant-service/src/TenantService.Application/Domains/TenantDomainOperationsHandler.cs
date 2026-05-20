@@ -9,8 +9,13 @@ namespace TenantService.Application.Domains;
 public sealed class TenantDomainOperationsHandler
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan DefaultSslRenewalLeadTime = TimeSpan.FromDays(14);
+    private const string SslPendingStatus = "pending";
+    private const string SslPendingMessage = "SSL issuance queued after DNS verification.";
 
     private readonly ITenantDomainOperationsRepository _repository;
+    private readonly IDnsVerificationProvider _dnsVerificationProvider;
+    private readonly ISslCertificateIssuer _sslCertificateIssuer;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>
@@ -18,7 +23,7 @@ public sealed class TenantDomainOperationsHandler
     /// </summary>
     /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
     public TenantDomainOperationsHandler(ITenantDomainOperationsRepository repository)
-        : this(repository, TimeProvider.System)
+        : this(repository, PendingDnsVerificationProvider.Instance, DisabledSslCertificateIssuer.Instance, TimeProvider.System)
     {
     }
 
@@ -30,8 +35,66 @@ public sealed class TenantDomainOperationsHandler
     public TenantDomainOperationsHandler(
         ITenantDomainOperationsRepository repository,
         TimeProvider timeProvider)
+        : this(repository, PendingDnsVerificationProvider.Instance, DisabledSslCertificateIssuer.Instance, timeProvider)
+    {
+    }
+
+    /// <summary>
+    /// Khoi tao handler voi DNS provider port va clock he thong.
+    /// </summary>
+    /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
+    /// <param name="dnsVerificationProvider">Port verify DNS duoc Application layer so huu.</param>
+    public TenantDomainOperationsHandler(
+        ITenantDomainOperationsRepository repository,
+        IDnsVerificationProvider dnsVerificationProvider)
+        : this(repository, dnsVerificationProvider, DisabledSslCertificateIssuer.Instance, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Khoi tao handler voi DNS provider port va clock cau hinh duoc.
+    /// </summary>
+    /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
+    /// <param name="dnsVerificationProvider">Port verify DNS duoc Application layer so huu.</param>
+    /// <param name="timeProvider">Clock UTC dung de ghi moc retry/next retry.</param>
+    public TenantDomainOperationsHandler(
+        ITenantDomainOperationsRepository repository,
+        IDnsVerificationProvider dnsVerificationProvider,
+        TimeProvider timeProvider)
+        : this(repository, dnsVerificationProvider, DisabledSslCertificateIssuer.Instance, timeProvider)
+    {
+    }
+
+    /// <summary>
+    /// Khoi tao handler voi DNS provider port, SSL issuer port va clock he thong.
+    /// </summary>
+    /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
+    /// <param name="dnsVerificationProvider">Port verify DNS duoc Application layer so huu.</param>
+    /// <param name="sslCertificateIssuer">Port cap SSL duoc worker/background boundary goi rieng.</param>
+    public TenantDomainOperationsHandler(
+        ITenantDomainOperationsRepository repository,
+        IDnsVerificationProvider dnsVerificationProvider,
+        ISslCertificateIssuer sslCertificateIssuer)
+        : this(repository, dnsVerificationProvider, sslCertificateIssuer, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Khoi tao handler voi DNS provider port, SSL issuer port va clock cau hinh duoc.
+    /// </summary>
+    /// <param name="repository">Repository Dapper/Npgsql cho bang tenant_domains.</param>
+    /// <param name="dnsVerificationProvider">Port verify DNS duoc Application layer so huu.</param>
+    /// <param name="sslCertificateIssuer">Port cap SSL duoc worker/background boundary goi rieng.</param>
+    /// <param name="timeProvider">Clock UTC dung de ghi moc retry/next retry.</param>
+    public TenantDomainOperationsHandler(
+        ITenantDomainOperationsRepository repository,
+        IDnsVerificationProvider dnsVerificationProvider,
+        ISslCertificateIssuer sslCertificateIssuer,
+        TimeProvider timeProvider)
     {
         _repository = repository;
+        _dnsVerificationProvider = dnsVerificationProvider;
+        _sslCertificateIssuer = sslCertificateIssuer;
         _timeProvider = timeProvider;
     }
 
@@ -79,12 +142,29 @@ public sealed class TenantDomainOperationsHandler
             return Result<DomainDnsSslStateResponse>.Failure(validation);
         }
 
+        var current = await _repository.GetDomainAsync(tenantId, domainId, cancellationToken);
+        if (current is null)
+        {
+            return await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
+        }
+
+        var providerResult = await _dnsVerificationProvider.VerifyAsync(
+            new DnsVerificationRequest(
+                tenantId,
+                domainId,
+                current.DomainName,
+                current.DnsStatus,
+                current.DnsRecords),
+            cancellationToken);
         var now = _timeProvider.GetUtcNow();
         var response = await _repository.RetryDnsAsync(
             tenantId,
             domainId,
             now,
             now.Add(RetryDelay),
+            providerResult.DnsStatus,
+            providerResult.DnsRecords,
+            providerResult.StatusMessage,
             cancellationToken);
 
         return response is not null
@@ -170,6 +250,124 @@ public sealed class TenantDomainOperationsHandler
         }
 
         var response = await _repository.GetDomainAsync(tenantId, domainId, cancellationToken);
+        return response is not null
+            ? Result<DomainDnsSslStateResponse>.Success(response)
+            : await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Ghi nhan yeu cau SSL issuance an toan sau khi DNS da verified.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu domain.</param>
+    /// <param name="domainId">Domain can queue SSL issuance.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Domain DNS/SSL state moi hoac loi validation/not found.</returns>
+    public async Task<Result<DomainDnsSslStateResponse>> RequestSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        CancellationToken cancellationToken)
+    {
+        var validation = ValidateTenantAndDomainId(tenantId, domainId);
+        if (validation is not null)
+        {
+            return Result<DomainDnsSslStateResponse>.Failure(validation);
+        }
+
+        var current = await _repository.GetDomainAsync(tenantId, domainId, cancellationToken);
+        if (current is null)
+        {
+            return await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
+        }
+
+        if (!string.Equals(current.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<DomainDnsSslStateResponse>.Failure(
+                TenantDomainOperationErrors.Validation(new Dictionary<string, string[]>
+                {
+                    ["dnsStatus"] = ["SSL issuance requires verified DNS."]
+                }));
+        }
+
+        var response = await _repository.RequestSslIssuanceAsync(
+            tenantId,
+            domainId,
+            _timeProvider.GetUtcNow(),
+            SslPendingStatus,
+            SslPendingMessage,
+            cancellationToken);
+
+        return response is not null
+            ? Result<DomainDnsSslStateResponse>.Success(response)
+            : await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Xu ly mot domain SSL pending tu worker/background boundary, khong duoc goi truc tiep tu HTTP request handler.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu domain.</param>
+    /// <param name="domainId">Domain dang cho cap SSL.</param>
+    /// <param name="cancellationToken">Token huy request/worker iteration.</param>
+    /// <returns>Domain DNS/SSL state moi hoac loi validation/not found.</returns>
+    public async Task<Result<DomainDnsSslStateResponse>> ProcessPendingSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        CancellationToken cancellationToken)
+    {
+        var validation = ValidateTenantAndDomainId(tenantId, domainId);
+        if (validation is not null)
+        {
+            return Result<DomainDnsSslStateResponse>.Failure(validation);
+        }
+
+        var current = await _repository.GetDomainAsync(tenantId, domainId, cancellationToken);
+        if (current is null)
+        {
+            return await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
+        }
+
+        if (!string.Equals(current.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<DomainDnsSslStateResponse>.Failure(
+                TenantDomainOperationErrors.Validation(new Dictionary<string, string[]>
+                {
+                    ["dnsStatus"] = ["SSL issuance worker requires verified DNS."]
+                }));
+        }
+
+        if (!string.Equals(current.SslStatus, SslPendingStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<DomainDnsSslStateResponse>.Failure(
+                TenantDomainOperationErrors.Validation(new Dictionary<string, string[]>
+                {
+                    ["sslStatus"] = ["SSL issuance worker only processes pending domains."]
+                }));
+        }
+
+        var issuance = await _sslCertificateIssuer.IssueAsync(
+            new SslCertificateIssuanceRequest(
+                tenantId,
+                domainId,
+                current.DomainName,
+                current.DnsRecords),
+            cancellationToken);
+        var sslStatus = NormalizeIssuerSslStatus(issuance.SslStatus);
+        var safeMessage = string.IsNullOrWhiteSpace(issuance.StatusMessage)
+            ? "SSL issuance finished with no provider message."
+            : issuance.StatusMessage;
+        var isIssued = string.Equals(sslStatus, "issued", StringComparison.Ordinal);
+        var response = await _repository.CompleteSslIssuanceAsync(
+            tenantId,
+            domainId,
+            sslStatus,
+            isIssued ? issuance.SslIssuer : null,
+            isIssued ? issuance.ExpiresAt : null,
+            isIssued ? issuance.CertificateReference : null,
+            isIssued ? issuance.FingerprintSha256 : null,
+            isIssued ? issuance.NotBefore : null,
+            isIssued ? ResolveRenewalDueAt(issuance) : null,
+            safeMessage,
+            cancellationToken);
+
         return response is not null
             ? Result<DomainDnsSslStateResponse>.Success(response)
             : await NotFoundAsync<DomainDnsSslStateResponse>(tenantId, domainId, cancellationToken);
@@ -322,5 +520,22 @@ public sealed class TenantDomainOperationsHandler
         return string.Equals(resolution.DomainStatus, "Active", StringComparison.Ordinal)
             ? "Active"
             : "Verified";
+    }
+
+    private static string NormalizeIssuerSslStatus(string? sslStatus)
+    {
+        return string.Equals(sslStatus, "issued", StringComparison.OrdinalIgnoreCase)
+            ? "issued"
+            : "failed";
+    }
+
+    private static DateTimeOffset? ResolveRenewalDueAt(SslCertificateIssuanceResult issuance)
+    {
+        if (issuance.RenewalDueAt is not null)
+        {
+            return issuance.RenewalDueAt;
+        }
+
+        return issuance.ExpiresAt?.Subtract(DefaultSslRenewalLeadTime);
     }
 }

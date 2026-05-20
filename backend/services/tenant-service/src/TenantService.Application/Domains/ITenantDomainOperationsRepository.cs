@@ -45,6 +45,9 @@ public interface ITenantDomainOperationsRepository
     /// <param name="domainId">Domain can retry DNS.</param>
     /// <param name="now">Thoi diem retry theo UTC.</param>
     /// <param name="nextRetryAt">Thoi diem he thong du kien check lai.</param>
+    /// <param name="dnsStatus">Trang thai DNS tong hop da duoc provider port chuan hoa.</param>
+    /// <param name="dnsRecords">Snapshot DNS records moi can persist cho FE/audit.</param>
+    /// <param name="statusMessage">Thong diep an toan ve ket qua retry DNS.</param>
     /// <param name="cancellationToken">Token huy thao tac I/O.</param>
     /// <returns>Domain state moi neu cap nhat thanh cong; null neu tenant/domain khong khop.</returns>
     Task<DomainDnsSslStateResponse?> RetryDnsAsync(
@@ -52,6 +55,55 @@ public interface ITenantDomainOperationsRepository
         Guid domainId,
         DateTimeOffset now,
         DateTimeOffset nextRetryAt,
+        string dnsStatus,
+        IReadOnlyList<DomainDnsRecordResponse> dnsRecords,
+        string statusMessage,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Chuyen SSL state sang pending sau khi DNS da verified, chua luu certificate/private key.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu domain.</param>
+    /// <param name="domainId">Domain can queue SSL issuance.</param>
+    /// <param name="requestedAt">Thoi diem owner yeu cau SSL issuance theo UTC.</param>
+    /// <param name="sslStatus">Trang thai SSL an toan can persist.</param>
+    /// <param name="statusMessage">Thong diep an toan cho FE/audit, khong chua secret.</param>
+    /// <param name="cancellationToken">Token huy thao tac I/O.</param>
+    /// <returns>Domain state moi neu cap nhat thanh cong; null neu tenant/domain/DNS state khong khop.</returns>
+    Task<DomainDnsSslStateResponse?> RequestSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        DateTimeOffset requestedAt,
+        string sslStatus,
+        string statusMessage,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Hoan tat mot lan SSL issuance pending bang metadata an toan do issuer provider tra ve.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu domain.</param>
+    /// <param name="domainId">Domain dang o trang thai SSL pending.</param>
+    /// <param name="sslStatus">Trang thai SSL ket qua, chi nen la `issued` hoac `failed`.</param>
+    /// <param name="sslIssuer">Issuer an toan neu cap thanh cong; null neu failed.</param>
+    /// <param name="expiresAt">Thoi diem het han certificate neu cap thanh cong; null neu failed.</param>
+    /// <param name="certificateReference">Opaque reference toi certificate store ngoai PostgreSQL; null neu failed.</param>
+    /// <param name="fingerprintSha256">Fingerprint SHA-256 an toan de audit/edge verify; null neu failed.</param>
+    /// <param name="notBefore">Thoi diem certificate bat dau hop le; null neu failed.</param>
+    /// <param name="renewalDueAt">Thoi diem nen renew certificate; null neu failed.</param>
+    /// <param name="statusMessage">Thong diep an toan cho FE/audit, khong chua secret.</param>
+    /// <param name="cancellationToken">Token huy thao tac I/O.</param>
+    /// <returns>Domain state moi neu cap nhat thanh cong; null neu tenant/domain/state khong khop.</returns>
+    Task<DomainDnsSslStateResponse?> CompleteSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        string sslStatus,
+        string? sslIssuer,
+        DateTimeOffset? expiresAt,
+        string? certificateReference,
+        string? fingerprintSha256,
+        DateTimeOffset? notBefore,
+        DateTimeOffset? renewalDueAt,
+        string statusMessage,
         CancellationToken cancellationToken);
 
     /// <summary>

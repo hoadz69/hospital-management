@@ -86,6 +86,9 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
         Guid domainId,
         DateTimeOffset now,
         DateTimeOffset nextRetryAt,
+        string dnsStatus,
+        IReadOnlyList<DomainDnsRecordResponse> dnsRecords,
+        string statusMessage,
         CancellationToken cancellationToken)
     {
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
@@ -96,22 +99,9 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
                 retry_count = d.retry_count + 1,
                 last_checked_at_utc = @Now,
                 next_retry_at_utc = @NextRetryAt,
-                dns_status = case
-                    when d.dns_status = 'verified' then 'verified'
-                    else 'propagating'
-                end,
-                status_message = case
-                    when d.dns_status = 'verified' then 'DNS already verified. Retry timestamp updated.'
-                    else 'DNS retry accepted. Next automated check scheduled.'
-                end,
-                dns_records = coalesce(d.dns_records, jsonb_build_array(jsonb_build_object(
-                    'recordType', 'CNAME',
-                    'host', d.domain_name,
-                    'expectedValue', 'cname.clinicos.local',
-                    'actualValue', null,
-                    'status', case when d.dns_status = 'verified' then 'verified' else 'propagating' end,
-                    'message', 'CNAME should point to the Clinic SaaS gateway.'
-                )))
+                dns_status = @DnsStatus,
+                status_message = @StatusMessage,
+                dns_records = @DnsRecords::jsonb
             where d.tenant_id = @TenantId
               and d.id = @DomainId
             returning
@@ -133,7 +123,125 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
                 TenantId = tenantId,
                 DomainId = domainId,
                 Now = now,
-                NextRetryAt = nextRetryAt
+                NextRetryAt = nextRetryAt,
+                DnsStatus = dnsStatus,
+                DnsRecords = JsonSerializer.Serialize(dnsRecords, JsonOptions),
+                StatusMessage = statusMessage
+            },
+            cancellationToken: cancellationToken));
+
+        return row is null ? null : ToResponse(row);
+    }
+
+    /// <inheritdoc />
+    public async Task<DomainDnsSslStateResponse?> RequestSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        DateTimeOffset requestedAt,
+        string sslStatus,
+        string statusMessage,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        var row = await connection.QuerySingleOrDefaultAsync<DomainOperationRow>(new CommandDefinition(
+            """
+            update platform.tenant_domains d
+            set
+                ssl_status = @SslStatus,
+                ssl_issuer = null,
+                expires_at_utc = null,
+                ssl_certificate_ref = null,
+                ssl_fingerprint_sha256 = null,
+                ssl_not_before_utc = null,
+                ssl_renewal_due_at_utc = null,
+                status_message = @StatusMessage
+            where d.tenant_id = @TenantId
+              and d.id = @DomainId
+              and d.dns_status = 'verified'
+            returning
+                d.id as domain_id,
+                d.domain_name,
+                d.dns_status,
+                coalesce(d.dns_records, '[]'::jsonb)::text as dns_records_json,
+                d.last_checked_at_utc as last_checked_at,
+                d.retry_count,
+                d.next_retry_at_utc as next_retry_at,
+                d.is_primary,
+                d.ssl_status,
+                d.ssl_issuer,
+                d.expires_at_utc as expires_at,
+                d.status_message as message;
+            """,
+            new
+            {
+                TenantId = tenantId,
+                DomainId = domainId,
+                RequestedAt = requestedAt,
+                SslStatus = sslStatus,
+                StatusMessage = statusMessage
+            },
+            cancellationToken: cancellationToken));
+
+        return row is null ? null : ToResponse(row);
+    }
+
+    /// <inheritdoc />
+    public async Task<DomainDnsSslStateResponse?> CompleteSslIssuanceAsync(
+        Guid tenantId,
+        Guid domainId,
+        string sslStatus,
+        string? sslIssuer,
+        DateTimeOffset? expiresAt,
+        string? certificateReference,
+        string? fingerprintSha256,
+        DateTimeOffset? notBefore,
+        DateTimeOffset? renewalDueAt,
+        string statusMessage,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        var row = await connection.QuerySingleOrDefaultAsync<DomainOperationRow>(new CommandDefinition(
+            """
+            update platform.tenant_domains d
+            set
+                ssl_status = @SslStatus,
+                ssl_issuer = @SslIssuer,
+                expires_at_utc = @ExpiresAt,
+                ssl_certificate_ref = @CertificateReference,
+                ssl_fingerprint_sha256 = @FingerprintSha256,
+                ssl_not_before_utc = @NotBefore,
+                ssl_renewal_due_at_utc = @RenewalDueAt,
+                status_message = @StatusMessage
+            where d.tenant_id = @TenantId
+              and d.id = @DomainId
+              and d.dns_status = 'verified'
+              and d.ssl_status = 'pending'
+            returning
+                d.id as domain_id,
+                d.domain_name,
+                d.dns_status,
+                coalesce(d.dns_records, '[]'::jsonb)::text as dns_records_json,
+                d.last_checked_at_utc as last_checked_at,
+                d.retry_count,
+                d.next_retry_at_utc as next_retry_at,
+                d.is_primary,
+                d.ssl_status,
+                d.ssl_issuer,
+                d.expires_at_utc as expires_at,
+                d.status_message as message;
+            """,
+            new
+            {
+                TenantId = tenantId,
+                DomainId = domainId,
+                SslStatus = sslStatus,
+                SslIssuer = sslIssuer,
+                ExpiresAt = expiresAt,
+                CertificateReference = certificateReference,
+                FingerprintSha256 = fingerprintSha256,
+                NotBefore = notBefore,
+                RenewalDueAt = renewalDueAt,
+                StatusMessage = statusMessage
             },
             cancellationToken: cancellationToken));
 

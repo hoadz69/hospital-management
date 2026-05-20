@@ -46,16 +46,41 @@ public sealed class DomainManagementGatewayEndpointTests
         Assert.Equal("corr-domain-get", fixture.DomainClient.LastCorrelationId);
     }
 
+    [Fact]
+    public async Task RequestSslRoute_ValidTenantHeader_ForwardsToTenantService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/domains/{domainId}/ssl-request");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-ssl-request");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<DomainDnsSslStateResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal("pending", body.SslStatus);
+        Assert.Equal(1, fixture.TenantClient.InvocationCount);
+        Assert.Equal($"/api/tenants/{tenantId}/domains/{domainId}/ssl-request", fixture.TenantClient.LastPath);
+        Assert.Equal("corr-ssl-request", fixture.TenantClient.LastCorrelationId);
+    }
+
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         var domainClient = new RecordingDomainServiceClient();
+        var tenantClient = new RecordingTenantServiceClient();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
-        builder.Services.AddSingleton<ITenantServiceClient, ThrowingTenantServiceClient>();
         builder.Services.AddSingleton<IWebsiteCmsServiceClient, ThrowingWebsiteCmsServiceClient>();
         builder.Services.AddSingleton(domainClient);
+        builder.Services.AddSingleton(tenantClient);
+        builder.Services.AddSingleton<ITenantServiceClient>(provider =>
+            provider.GetRequiredService<RecordingTenantServiceClient>());
         builder.Services.AddSingleton<IDomainServiceClient>(provider =>
             provider.GetRequiredService<RecordingDomainServiceClient>());
         var app = builder.Build();
@@ -68,13 +93,14 @@ public sealed class DomainManagementGatewayEndpointTests
 
         await app.StartAsync();
 
-        return new GatewayFixture(app, app.GetTestClient(), domainClient);
+        return new GatewayFixture(app, app.GetTestClient(), domainClient, tenantClient);
     }
 
     private sealed record GatewayFixture(
         WebApplication App,
         HttpClient Client,
-        RecordingDomainServiceClient DomainClient) : IAsyncDisposable
+        RecordingDomainServiceClient DomainClient,
+        RecordingTenantServiceClient TenantClient) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
@@ -83,8 +109,14 @@ public sealed class DomainManagementGatewayEndpointTests
         }
     }
 
-    private sealed class ThrowingTenantServiceClient : ITenantServiceClient
+    private sealed class RecordingTenantServiceClient : ITenantServiceClient
     {
+        public int InvocationCount { get; private set; }
+
+        public string? LastPath { get; private set; }
+
+        public string? LastCorrelationId { get; private set; }
+
         public Task<HttpResponseMessage> CreateTenantAsync(CreateTenantRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListTenantsAsync(string? status, string? search, int? limit, int? offset, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetTenantByIdAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -92,6 +124,33 @@ public sealed class DomainManagementGatewayEndpointTests
         public Task<HttpResponseMessage> ListTenantDomainDnsSslStatesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RetryTenantDomainDnsAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetTenantDomainSslStatusAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> RequestTenantDomainSslIssuanceAsync(
+            Guid tenantId,
+            Guid domainId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPath = $"/api/tenants/{tenantId}/domains/{domainId}/ssl-request";
+            LastCorrelationId = correlationId;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new DomainDnsSslStateResponse(
+                    domainId,
+                    "persisted.clinicos.local",
+                    "verified",
+                    [],
+                    DateTimeOffset.UtcNow,
+                    0,
+                    null,
+                    true,
+                    "pending",
+                    null,
+                    null,
+                    "SSL issuance queued after DNS verification."))
+            });
+        }
+
         public Task<HttpResponseMessage> ListOwnerPlansAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListOwnerModulesAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListOwnerTenantPlanAssignmentsAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -88,6 +88,18 @@ public static class TenantDomainOperationsEndpoints
             .WithName("TenantServiceInternalGetTenantDomainSslStatus")
             .WithSummary("Reads SSL state for Domain Service.");
 
+        internalGroup.MapPost("/domains/{domainId:guid}/ssl-request", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            ISslIssuanceQueue sslIssuanceQueue,
+            CancellationToken cancellationToken) => ToDomainResponseResultAsync(
+                tenantId,
+                RequestSslIssuanceAndEnqueueAsync(tenantId, domainId, handler, sslIssuanceQueue, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("TenantServiceInternalRequestTenantDomainSslIssuance")
+            .WithSummary("Queues safe SSL pending state for Domain Service without issuing certificates.");
+
         internalGroup.MapPost("/publish", (
             Guid tenantId,
             TenantDomainOperationsHandler handler,
@@ -128,6 +140,17 @@ public static class TenantDomainOperationsEndpoints
             .RequirePermission(PermissionCodes.DomainsRead)
             .WithName("TenantServiceGetTenantDomainSslStatus")
             .WithSummary("Returns persisted SSL state for one tenant domain.");
+
+        group.MapPost("/domains/{domainId:guid}/ssl-request", (
+            Guid tenantId,
+            Guid domainId,
+            TenantDomainOperationsHandler handler,
+            ISslIssuanceQueue sslIssuanceQueue,
+            CancellationToken cancellationToken) => ToResultAsync(
+                RequestSslIssuanceAndEnqueueAsync(tenantId, domainId, handler, sslIssuanceQueue, cancellationToken)))
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("TenantServiceRequestTenantDomainSslIssuance")
+            .WithSummary("Persists SSL pending state after DNS verification without issuing certificates.");
 
         return endpoints;
     }
@@ -175,6 +198,24 @@ public static class TenantDomainOperationsEndpoints
     {
         return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
             || string.Equals(role, "OwnerSuperAdmin", StringComparison.Ordinal);
+    }
+
+    private static async Task<Result<DomainDnsSslStateResponse>> RequestSslIssuanceAndEnqueueAsync(
+        Guid tenantId,
+        Guid domainId,
+        TenantDomainOperationsHandler handler,
+        ISslIssuanceQueue sslIssuanceQueue,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.RequestSslIssuanceAsync(tenantId, domainId, cancellationToken);
+        if (result.IsSuccess)
+        {
+            await sslIssuanceQueue.EnqueueAsync(
+                new SslIssuanceWorkItem(tenantId, domainId),
+                cancellationToken);
+        }
+
+        return result;
     }
 
     private static IResult ToResult<T>(Result<T> result)

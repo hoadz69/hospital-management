@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using TenantService.Application.Domains;
 using TenantService.Application.Plans;
 using TenantService.Application.Tenants;
+using TenantService.Infrastructure.Dns;
 using TenantService.Infrastructure.Persistence;
+using TenantService.Infrastructure.Ssl;
 
 namespace TenantService.Infrastructure;
 
@@ -27,10 +29,22 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
+        services.AddOptions<SslIssuanceQueueOptions>()
+            .Bind(configuration.GetSection(SslIssuanceQueueOptions.SectionName))
+            .Validate(options => options.MaxAttempts >= 1, "SslIssuanceQueue MaxAttempts phai lon hon hoac bang 1.")
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "SslIssuanceQueue PollDelay phai lon hon 0.")
+            .Validate(options => options.RetryDelay > TimeSpan.Zero, "SslIssuanceQueue RetryDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "SslIssuanceQueue ProcessingLease phai lon hon 0.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
+        services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
+        services.AddSingleton<ISslIssuanceQueue, DapperSslIssuanceQueue>();
+        services.AddScoped<IDnsVerificationProvider, SystemDnsVerificationProvider>();
+        services.AddScoped<ISslCertificateIssuer>(_ => DisabledSslCertificateIssuer.Instance);
         services.AddScoped<ITenantRepository, DapperTenantRepository>();
         services.AddScoped<ITenantDomainOperationsRepository, DapperTenantDomainOperationsRepository>();
         services.AddScoped<IOwnerPlanCatalogRepository, DapperOwnerPlanCatalogRepository>();
+        services.AddHostedService<SslIssuanceBackgroundWorker>();
 
         RegisterDapperTypeHandlersOnce();
 

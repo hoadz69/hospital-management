@@ -41,6 +41,7 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
             ["/api/internal/domains/resolve"] = PermissionCodes.DomainsRead,
             ["/api/tenants/{tenantId:guid}/domains"] = PermissionCodes.DomainsRead,
             ["/api/tenants/{tenantId:guid}/domains/{domainId:guid}/dns-retry"] = PermissionCodes.DomainsWrite,
+            ["/api/tenants/{tenantId:guid}/domains/{domainId:guid}/ssl-request"] = PermissionCodes.DomainsWrite,
             ["/api/tenants/{tenantId:guid}/domains/{domainId:guid}/ssl-status"] = PermissionCodes.DomainsRead
         };
 
@@ -91,6 +92,32 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
             Guid domainId,
             DateTimeOffset now,
             DateTimeOffset nextRetryAt,
+            string dnsStatus,
+            IReadOnlyList<DomainDnsRecordResponse> dnsRecords,
+            string statusMessage,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke repository.");
+
+        public Task<DomainDnsSslStateResponse?> RequestSslIssuanceAsync(
+            Guid tenantId,
+            Guid domainId,
+            DateTimeOffset requestedAt,
+            string sslStatus,
+            string statusMessage,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke repository.");
+
+        public Task<DomainDnsSslStateResponse?> CompleteSslIssuanceAsync(
+            Guid tenantId,
+            Guid domainId,
+            string sslStatus,
+            string? sslIssuer,
+            DateTimeOffset? expiresAt,
+            string? certificateReference,
+            string? fingerprintSha256,
+            DateTimeOffset? notBefore,
+            DateTimeOffset? renewalDueAt,
+            string statusMessage,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke repository.");
 

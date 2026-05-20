@@ -175,6 +175,25 @@ public static class Phase4ContractEndpoints
             .WithName("ApiGatewayPhase4GetDomainSslStatus")
             .WithSummary("Forwards tenant domain SSL status requests to Domain Service.");
 
+        group.MapPost("/domains/{domainId:guid}/ssl-request", async (
+            Guid tenantId,
+            Guid domainId,
+            ITenantServiceClient tenantServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await tenantServiceClient.RequestTenantDomainSslIssuanceAsync(
+                    tenantId,
+                    domainId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.DomainsWrite)
+            .WithName("ApiGatewayPhase4RequestDomainSslIssuance")
+            .WithSummary("Forwards safe SSL pending-state requests to Tenant Service persistence.");
+
         group.MapPost("/publish", async (
             Guid tenantId,
             [FromServices] IDomainServiceClient domainServiceClient,
