@@ -40,12 +40,28 @@ export type BuilderPreviewService = {
   label: string;
 };
 
+export type BuilderConflictBannerState = {
+  code: "409";
+  editorName: string;
+  sectionName: string;
+  actionLabel: string;
+  message: string;
+};
+
 export const builderTopbarState = {
   clinicName: "Phòng Khám Răng Hàm Mặt Hà Đông",
   statusLabel: "Bản nháp · đã lưu 12s",
   footerSavedLabel: "Đã lưu lúc 14:32 (autosave 800ms debounce)",
   conflictLabel: "Linh đang sửa Slider"
 } as const;
+
+export const builderConflictBanner: BuilderConflictBannerState = {
+  code: "409",
+  editorName: "Linh",
+  sectionName: "Slider",
+  actionLabel: "update section",
+  message: "Conflict 409 từ /sections/slider/update. Refresh để lấy bản mới hoặc Override để giữ thay đổi local."
+};
 
 export const builderBreakpoints: readonly BuilderBreakpoint[] = [
   { id: "mobile", icon: "📱", label: "Mobile" },

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import {
   builderBreakpoints,
+  builderConflictBanner,
   builderInspectorTabs,
   builderSections,
   builderTopbarState,
@@ -23,6 +24,7 @@ const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => se
 const openSectionMenuId = ref<BuilderSectionId | null>(null);
 const isSectionRailCollapsed = ref(false);
 const isPropertyPanelCollapsed = ref(false);
+const conflictAuditMessage = ref("");
 
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
   mobile: { label: "390 width", width: 390, minHeight: 760 },
@@ -74,6 +76,17 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = openSectionMenuId.value === sectionId ? null : sectionId;
 }
+
+function recordConflictAudit(action: "refresh" | "override") {
+  const actionLabel = action === "refresh" ? "Refresh" : "Override";
+  const intent =
+    action === "refresh"
+      ? "tải lại section mới nhất trước khi tiếp tục chỉnh sửa"
+      : "giữ thay đổi local và yêu cầu audit actor khi backend hỗ trợ";
+
+  conflictAuditMessage.value =
+    `Audit local: ${actionLabel} ${builderConflictBanner.code} cho ${builderConflictBanner.sectionName} để ${intent}. Chưa gọi builder API.`;
+}
 </script>
 
 <template>
@@ -111,6 +124,24 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
         <button class="primary-action" type="button">🚀 Publish</button>
       </div>
     </header>
+
+    <section class="builder-conflict-banner" aria-label="Website Builder conflict 409">
+      <span class="builder-conflict-banner__icon" aria-hidden="true">!</span>
+      <div>
+        <strong>
+          {{ builderConflictBanner.editorName }} đang {{ builderConflictBanner.actionLabel }}
+          {{ builderConflictBanner.sectionName }}
+        </strong>
+        <p>{{ builderConflictBanner.message }}</p>
+        <p v-if="conflictAuditMessage" class="builder-conflict-banner__audit" role="status" aria-live="polite">
+          {{ conflictAuditMessage }}
+        </p>
+      </div>
+      <button type="button" @click="recordConflictAudit('refresh')">Refresh</button>
+      <button type="button" class="builder-conflict-banner__override" @click="recordConflictAudit('override')">
+        Override
+      </button>
+    </section>
 
     <div
       class="builder-body"
@@ -286,7 +317,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   min-width: 0;
   min-height: 100vh;
   display: grid;
-  grid-template-rows: 56px minmax(0, 1fr) 32px;
+  grid-template-rows: 56px auto minmax(0, 1fr) 32px;
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
 }
@@ -437,6 +468,75 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
   box-shadow: var(--shadow-button);
+}
+
+.builder-conflict-banner {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-status-warning) 35%, var(--color-border-subtle));
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
+}
+
+.builder-conflict-banner__icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-status-warning) 20%, var(--color-surface-elevated));
+  color: var(--color-status-warning);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.builder-conflict-banner div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.builder-conflict-banner strong,
+.builder-conflict-banner p {
+  margin: 0;
+}
+
+.builder-conflict-banner strong {
+  color: var(--color-status-warning);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.builder-conflict-banner p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.builder-conflict-banner__audit {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.builder-conflict-banner button {
+  min-height: 32px;
+  border: 1px solid var(--color-status-warning);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-status-warning);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.builder-conflict-banner button.builder-conflict-banner__override {
+  border-color: transparent;
+  background: var(--color-status-warning);
+  color: var(--color-on-brand);
 }
 
 .builder-body {
@@ -996,7 +1096,7 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
 
 @media (max-width: 1180px) {
   .builder-shell {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
 
   .builder-topbar {
@@ -1008,6 +1108,14 @@ function toggleSectionMenu(sectionId: BuilderSectionId) {
   .builder-actions {
     justify-content: flex-start;
     overflow-x: auto;
+  }
+
+  .builder-conflict-banner {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .builder-conflict-banner button {
+    width: 100%;
   }
 
   .builder-body {

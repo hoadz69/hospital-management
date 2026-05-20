@@ -309,7 +309,7 @@ function recordConflictAudit(action: "refresh" | "override") {
   color: var(--color-status-warning);
 }
 
-.builder-conflict-banner__override {
+.builder-conflict-banner button.builder-conflict-banner__override {
   border-color: transparent;
   background: var(--color-status-warning);
   color: var(--color-on-brand);
