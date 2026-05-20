@@ -11,6 +11,7 @@ import {
 } from "../components/websiteBuilderContentModel";
 
 const navigationRows = ref<BuilderNavigationRow[]>(builderNavigationRows.map((row) => ({ ...row })));
+const selectedPageId = ref(builderContentPages.find((page) => page.isSelected)?.id ?? builderContentPages[0]?.id ?? "");
 const autosaveStatus = ref("Đã lưu lúc 14:32 (autosave 800ms debounce)");
 
 const visibilityCounts = computed(() => getBuilderNavigationVisibilityCounts(navigationRows.value));
@@ -31,6 +32,16 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
 
   autosaveStatus.value = `Autosave local: ${rowId} chuyển sang ${target}. Chưa gọi Website CMS nav API.`;
 }
+
+function selectPage(pageId: string) {
+  selectedPageId.value = pageId;
+  autosaveStatus.value = `UI-only: đang xem page ${pageId}; chưa tải/sửa content từ Website CMS page API.`;
+}
+
+function recordAddCustomPage() {
+  autosaveStatus.value =
+    "UI-only: Thêm trang custom chờ Website CMS page/nav create API; chưa tạo page hoặc lưu navigation.";
+}
 </script>
 
 <template>
@@ -47,14 +58,15 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
           :key="page.id"
           type="button"
           class="page-row"
-          :class="{ 'is-selected': page.isSelected }"
+          :class="{ 'is-selected': selectedPageId === page.id }"
+          @click="selectPage(page.id)"
         >
           <span aria-hidden="true">≡</span>
           <strong>{{ page.label }}</strong>
         </button>
       </div>
 
-      <button class="add-page-button" type="button">+ Thêm trang custom</button>
+      <button class="add-page-button" type="button" @click="recordAddCustomPage">+ Thêm trang custom</button>
     </aside>
 
     <section class="navigation-panel" aria-labelledby="navigation-tree-title">
