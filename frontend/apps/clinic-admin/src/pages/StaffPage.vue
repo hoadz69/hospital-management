@@ -19,6 +19,7 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const staff = ref<StaffMember[]>([]);
 const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
+const staffActionStatus = ref("");
 
 const doctorCards = computed(() => createDoctorCards(staff.value));
 const selectedDoctor = computed(() => staff.value.find((member) => member.id === selectedDoctorId.value) ?? null);
@@ -38,6 +39,16 @@ function statusTone(card: DoctorCard): PillTone {
 
 function selectDoctor(id: string) {
   selectedDoctorId.value = id;
+}
+
+function recordStaffAction(action: "add" | "save") {
+  if (action === "add") {
+    staffActionStatus.value = "UI-only: Add doctor chờ staff invite/create API; chưa gọi mutation.";
+    return;
+  }
+
+  const doctorName = selectedDoctorCard.value?.displayName ?? "bác sĩ đang chọn";
+  staffActionStatus.value = `UI-only: Schedule save cho ${doctorName} chờ staff schedule mutation; chưa gọi API.`;
 }
 
 function blockClass(tone: DoctorScheduleBlockTone) {
@@ -75,9 +86,13 @@ onMounted(loadStaff);
         </div>
         <div class="header-actions">
           <StatusPill :label="dataSourceLabel" tone="info" />
-          <AppButton label="+ Add doctor" @click="() => {}" />
+          <AppButton label="+ Add doctor" @click="recordStaffAction('add')" />
         </div>
       </section>
+
+      <p v-if="staffActionStatus" class="staff-action-status" role="status" aria-live="polite">
+        {{ staffActionStatus }}
+      </p>
 
       <EmptyState
         v-if="doctorCards.length === 0"
@@ -138,7 +153,7 @@ onMounted(loadStaff);
                 One-off
               </button>
             </div>
-            <AppButton label="Save" @click="() => {}" />
+            <AppButton label="Save" @click="recordStaffAction('save')" />
           </div>
         </div>
 
@@ -202,11 +217,20 @@ onMounted(loadStaff);
 }
 
 .doctors-header p,
-.schedule-toolbar p {
+.schedule-toolbar p,
+.staff-action-status {
   margin: 4px 0 0;
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
+}
+
+.staff-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
 }
 
 .header-actions,
