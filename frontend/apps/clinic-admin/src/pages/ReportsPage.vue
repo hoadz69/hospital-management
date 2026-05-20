@@ -15,10 +15,18 @@ const loading = ref(false);
 const errorMessage = ref("");
 const activeTab = ref<ReportsAnalyticsTabValue>("overview");
 const selectedRange = ref<ReportsAnalyticsRange["value"]>("month");
+const exportActionStatus = ref("");
 const metrics = buildReportsAnalyticsMetrics();
 
 function metricClass(tone: ReportsMetricTone) {
   return `metric-card metric-card--${tone}`;
+}
+
+function recordExportAction() {
+  const range = reportsAnalyticsRanges.find((item) => item.value === selectedRange.value);
+  const tab = reportsAnalyticsTabs.find((item) => item.value === activeTab.value);
+  exportActionStatus.value =
+    `UI-only: Export CSV cho ${tab?.label ?? "Reports"} (${range?.label ?? "current range"}) chờ reporting export API; chưa tạo file hoặc gọi persistence.`;
 }
 </script>
 
@@ -64,8 +72,12 @@ function metricClass(tone: ReportsMetricTone) {
             {{ range.label }}
           </button>
         </div>
-        <AppButton label="Export CSV" variant="secondary" />
+        <AppButton label="Export CSV" variant="secondary" @click="recordExportAction" />
       </div>
+
+      <p v-if="exportActionStatus" class="reports-action-status" role="status" aria-live="polite">
+        {{ exportActionStatus }}
+      </p>
 
       <section class="metrics-grid" aria-label="Reports KPI">
         <article v-for="metric in metrics" :key="metric.label" :class="metricClass(metric.tone)">
@@ -150,6 +162,18 @@ function metricClass(tone: ReportsMetricTone) {
   background: var(--color-surface-muted);
   border-radius: 8px;
   font-size: 12px;
+}
+
+.reports-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .metrics-grid {
