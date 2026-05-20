@@ -20,6 +20,7 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const patients = ref<Patient[]>([]);
 const selectedPatientId = ref<string | null>(null);
 const activeDetailTab = ref("History");
+const patientActionStatus = ref("");
 const filters = ref<PatientDirectoryFilter>({
   query: "",
   status: "active",
@@ -38,6 +39,11 @@ const patientDetail = computed(() => (selectedPatient.value ? buildPatientDetail
 function selectPatient(patientId: string) {
   selectedPatientId.value = patientId;
   activeDetailTab.value = "History";
+}
+
+function recordCreatePatientAction() {
+  patientActionStatus.value =
+    "UI-only: Create patient chờ Customer patient mutation API và PII audit contract; chưa gọi persistence.";
 }
 
 async function loadPatients() {
@@ -105,9 +111,13 @@ onMounted(loadPatients);
           </option>
         </select>
 
-        <AppButton label="+ Benh nhan moi" />
+        <AppButton label="+ Benh nhan moi" @click="recordCreatePatientAction" />
         <StatusPill :label="dataSourceLabel" tone="info" />
       </section>
+
+      <p v-if="patientActionStatus" class="patient-action-status" role="status" aria-live="polite">
+        {{ patientActionStatus }}
+      </p>
 
       <section class="patients-main-grid">
         <article class="patient-table-card" aria-labelledby="patients-table-title">
@@ -293,6 +303,18 @@ onMounted(loadPatients);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
+}
+
+.patient-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .filter-select:focus,
