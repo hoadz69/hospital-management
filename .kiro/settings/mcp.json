@@ -4,11 +4,17 @@
       "type": "http",
       "url": "https://mcp.figma.com/mcp",
       "disabled": false,
-      "autoApprove": []
+      "autoApprove": [
+        "get_metadata",
+        "use_figma"
+      ]
     },
     "gitnexus": {
       "command": "npx",
-      "args": ["gitnexus", "mcp"],
+      "args": [
+        "gitnexus",
+        "mcp"
+      ],
       "disabled": false,
       "autoApprove": [
         "gitnexus_query",
@@ -20,7 +26,9 @@
     },
     "playwright": {
       "command": "npx",
-      "args": ["@playwright/mcp@latest"],
+      "args": [
+        "@playwright/mcp@latest"
+      ],
       "disabled": false,
       "autoApprove": []
     }
