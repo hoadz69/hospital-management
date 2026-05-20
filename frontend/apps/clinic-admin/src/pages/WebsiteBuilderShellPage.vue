@@ -48,7 +48,7 @@ const orderedBuilderSections = computed(() => {
 const selectedSection = computed<BuilderSection>(
   () => orderedBuilderSections.value.find((section) => section.id === selectedSectionId.value) ?? orderedBuilderSections.value[0]
 );
-const inspectorFields = computed(() => getBuilderInspectorFields(selectedSection.value.id));
+const inspectorFields = computed(() => getBuilderInspectorFields(selectedSection.value.id, activeTab.value));
 const previewServices = computed(() => getBuilderPreviewServices());
 const activePreviewCanvas = computed(() => previewCanvasConfig[activeBreakpoint.value]);
 const previewViewportStyle = computed(() => ({
@@ -292,7 +292,7 @@ function recordConflictAudit(action: "refresh" | "override") {
               {{ field.value }}
             </button>
             <button v-else-if="field.fieldType === 'toggle'" class="toggle-field" type="button">
-              <span>{{ field.label }}</span>
+              <span>{{ field.value }}</span>
               <i aria-hidden="true"></i>
             </button>
             <textarea v-else-if="field.fieldType === 'textarea'" :value="field.value" rows="2" readonly></textarea>

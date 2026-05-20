@@ -107,7 +107,47 @@ const heroFields: readonly BuilderInspectorField[] = [
   { label: "Reduced motion preview", value: "Off", fieldType: "toggle" }
 ] as const;
 
-export function getBuilderInspectorFields(sectionId: BuilderSectionId): readonly BuilderInspectorField[] {
+const brandFields: readonly BuilderInspectorField[] = [
+  { label: "Primary color", value: "#1E5BD6", fieldType: "text" },
+  { label: "Secondary color", value: "#14B8A6", fieldType: "text" },
+  { label: "Logo asset", value: "Light logo · 240x96", fieldType: "upload" },
+  { label: "Heading font", value: "Inter / Semi Bold", fieldType: "text" },
+  { label: "Body font", value: "Inter / Regular", fieldType: "text" }
+] as const;
+
+const layoutFields: readonly BuilderInspectorField[] = [
+  { label: "Max content width", value: "1180px", fieldType: "text" },
+  { label: "Section padding", value: "56px top · 48px sides", fieldType: "text" },
+  { label: "Column layout", value: "3 cards on desktop", fieldType: "text" },
+  { label: "Stack on mobile", value: "On", fieldType: "toggle" }
+] as const;
+
+const advancedFields: readonly BuilderInspectorField[] = [
+  { label: "Anchor URL", value: "#hero", fieldType: "url" },
+  { label: "Analytics event", value: "hero_cta_click", fieldType: "text" },
+  { label: "Custom CSS", value: "Locked by plan · request Growth upgrade", fieldType: "textarea" },
+  { label: "Search indexing", value: "Visible", fieldType: "toggle" }
+] as const;
+
+export function getBuilderInspectorFields(
+  sectionId: BuilderSectionId,
+  tabId: BuilderInspectorTabId = "content"
+): readonly BuilderInspectorField[] {
+  if (tabId === "brand") {
+    return brandFields;
+  }
+
+  if (tabId === "layout") {
+    return layoutFields;
+  }
+
+  if (tabId === "advanced") {
+    return [
+      { label: "Anchor URL", value: `#${sectionId}`, fieldType: "url" },
+      ...advancedFields.slice(1)
+    ] as const;
+  }
+
   if (sectionId === "hero") {
     return heroFields;
   }
