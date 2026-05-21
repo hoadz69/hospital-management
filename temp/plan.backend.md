@@ -127,7 +127,7 @@ Current stopping point:
 - Source implementation complete: shared Tenancy contracts, Tenant Application handler/port, Dapper repository, migration `0006`, Tenant Service endpoints, Gateway forward route/client, and focused tests.
 - Verify PASS local/source: TDD RED/GREEN TenantService handler + endpoint tests and ApiGateway client + endpoint tests; TenantService.Tests 91/91; ApiGateway.Tests 91/91; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 345/345; docker compose config PASS; GitNexus detect-changes MEDIUM expected Tenant/Gateway flow plus pre-existing AGENTS/CLAUDE metadata.
 - Runtime/server-test PASS after loading `deploy.local.ps1`: migration `0006` applied, Tenant Service + API Gateway published/restarted from current source, health `200/200`, Gateway POST template/logo/domain/invite all `202`, GET operation-requests count `4`, missing Owner role `403`, missing logoFileName `400`, cleanup `DELETE 4`.
-- Next action: frontend wire Owner Admin onboarding actions to verified onboarding operation-intent contracts, or later worker/provider slices for template mutation, logo media storage, custom-domain DNS/ACME, and Clinic Admin invite delivery.
+- Next action: later worker/provider slices for template mutation, logo media storage, custom-domain DNS/ACME, and Clinic Admin invite delivery, or another approved backend/API slice.
 
 ## Completed Billing Operations Slice
 

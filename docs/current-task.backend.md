@@ -51,9 +51,8 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Frontend wire Owner Admin onboarding actions to verified Gateway onboarding operation-intent APIs.
-2. Later worker/provider slices for template mutation, logo storage, custom-domain DNS/ACME, Clinic Admin invite delivery, or billing payment provider/webhook/PDF/email worker.
-3. ACME staging env fill/readiness after real operator values exist.
+1. Later worker/provider slices for template mutation, logo storage, custom-domain DNS/ACME, Clinic Admin invite delivery, or billing payment provider/webhook/PDF/email worker.
+2. ACME staging env fill/readiness after real operator values exist.
 
 ## Archive Index
 

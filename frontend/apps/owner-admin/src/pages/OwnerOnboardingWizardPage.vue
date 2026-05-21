@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Full-screen Owner Admin onboarding theo V3 missing frame.
-// Chỉ gửi các field mà Tenant API hiện hỗ trợ; template/logo/custom-domain/email invite là UI draft rõ ràng.
+// Tenant create chạy trước, các bước template/logo/domain/invite được ghi nhận bằng operation-intent provider-free.
 import { isApiConflictError } from "@clinic-saas/api-client";
 import type { ApiConflictError, TenantConflictField, TenantPlanCode } from "@clinic-saas/shared-types";
 import { AppButton, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
@@ -16,6 +16,7 @@ import {
   syncDomainFromSlug
 } from "../components/ownerOnboardingWizardModel";
 import { formatModuleCode } from "../services/labels";
+import { ownerOnboardingClient } from "../services/ownerOnboardingClient";
 import { tenantClient } from "../services/tenantClient";
 
 const router = useRouter();
@@ -25,7 +26,7 @@ const submitting = ref(false);
 const conflict = ref<ApiConflictError | undefined>();
 const error = ref<string | null>(null);
 const statusMessage = ref(
-  "Template, logo, custom domain và email invite đang ở trạng thái UI draft cho tới khi service contract sẵn sàng."
+  "Tenant API tạo phòng khám; template, logo, custom domain và email invite sẽ được queue bằng onboarding operation intents."
 );
 
 const activeStep = computed(() => ownerOnboardingSteps[activeStepIndex.value]);
@@ -122,15 +123,69 @@ function focusConflictStep(fields: TenantConflictField[]) {
   }
 }
 
+function requestedBy() {
+  return "Owner Admin UI";
+}
+
+function operationReason(action: string) {
+  return `${action} requested from Owner Admin onboarding wizard`;
+}
+
+async function queueOnboardingOperations(tenantId: string) {
+  const operations = [];
+  const requestedByValue = requestedBy();
+
+  if (draft.selectedTemplateId.trim() !== "") {
+    operations.push(ownerOnboardingClient.requestTemplateApply(tenantId, {
+      templateId: draft.selectedTemplateId.trim(),
+      reason: operationReason("Template apply"),
+      requestedBy: requestedByValue
+    }));
+  }
+
+  if (draft.logoFileName.trim() !== "") {
+    operations.push(ownerOnboardingClient.requestLogoUpload(tenantId, {
+      logoFileName: draft.logoFileName.trim(),
+      reason: operationReason("Logo metadata intake"),
+      requestedBy: requestedByValue
+    }));
+  }
+
+  if (draft.customDomainName.trim() !== "") {
+    operations.push(ownerOnboardingClient.requestCustomDomain(tenantId, {
+      customDomainName: draft.customDomainName.trim(),
+      reason: operationReason("Custom domain intake"),
+      requestedBy: requestedByValue
+    }));
+  }
+
+  if (draft.contactEmail.trim() !== "") {
+    operations.push(ownerOnboardingClient.requestAdminInvite(tenantId, {
+      inviteEmail: draft.contactEmail.trim(),
+      reason: operationReason("Clinic Admin invite"),
+      requestedBy: requestedByValue
+    }));
+  }
+
+  if (operations.length === 0) {
+    return 0;
+  }
+
+  await Promise.all(operations);
+  const operationList = await ownerOnboardingClient.listOnboardingOperations(tenantId);
+  return operationList.items.length;
+}
+
 async function activateClinic() {
   submitting.value = true;
   conflict.value = undefined;
   error.value = null;
-  statusMessage.value = "Đang gửi Tenant API create với các field đã có contract.";
+  statusMessage.value = "Đang tạo tenant và queue onboarding operation intents.";
 
   try {
     const tenant = await tenantClient.createTenant(buildTenantCreateRequest(draft));
-    statusMessage.value = `${tenant.displayName} đã được tạo. Email invite và template apply vẫn chờ backend contract.`;
+    const operationCount = await queueOnboardingOperations(tenant.id);
+    statusMessage.value = `${tenant.displayName} đã được tạo. Đã queue ${operationCount} onboarding operation intents.`;
     await router.push(`/clinics/${tenant.id}`);
   } catch (createError) {
     if (isApiConflictError(createError)) {
@@ -141,7 +196,7 @@ async function activateClinic() {
       return;
     }
 
-    error.value = createError instanceof Error ? createError.message : "Không kích hoạt được phòng khám.";
+    error.value = createError instanceof Error ? createError.message : "Không kích hoạt hoặc queue onboarding được phòng khám.";
   } finally {
     submitting.value = false;
   }
@@ -193,7 +248,7 @@ async function activateClinic() {
             <p class="eyebrow">{{ progressLabel }}</p>
             <h2>{{ activeStep.label }}</h2>
           </div>
-          <StatusPill label="UI draft + Tenant API" tone="warning" />
+        <StatusPill label="API-backed onboarding" tone="success" />
         </div>
 
         <StatePanel v-if="error" title="Không kích hoạt được phòng khám" :description="error" tone="danger">
@@ -272,7 +327,7 @@ async function activateClinic() {
 
         <section v-else-if="activeStep.id === 'template'" class="template-section">
           <div class="optional-row">
-            <p>Template selection chỉ giữ trong UI draft cho tới khi template-service expose apply contract.</p>
+            <p>Template selection sẽ queue operation-intent; template-service apply side effect vẫn là worker/provider bước sau.</p>
             <AppButton label="Skip cấu hình" variant="secondary" @click="skipTemplateStep" />
           </div>
           <div class="template-grid">
@@ -305,8 +360,8 @@ async function activateClinic() {
           <div class="domain-note wide">
             <strong>Domain handoff</strong>
             <p>
-              Submit hiện chỉ gửi default subdomain vào Tenant API. Custom domain, DNS verify và SSL order sẽ chờ
-              domain-service/template-service contract.
+              Submit gửi default subdomain vào Tenant API và queue custom-domain operation-intent nếu có. DNS verify và SSL order
+              vẫn chờ worker/provider bước sau.
             </p>
             <AppButton label="Skip custom domain" variant="secondary" @click="skipCustomDomain" />
           </div>

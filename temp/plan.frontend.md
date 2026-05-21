@@ -6,6 +6,48 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-ONBOARDING-OPERATIONS-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Wire Owner Admin onboarding wizard follow-up actions to verified provider-free Gateway onboarding operation-intent APIs.
+- Keep real template mutation, logo media upload, DNS/ACME, and email delivery out of scope; this slice only queues auditable operation intents after tenant creation.
+
+Scope:
+- Frontend only.
+- Add shared onboarding operation types and Owner onboarding API client methods.
+- Update `/owner/tenants/onboard` so tenant creation queues template/logo/custom-domain/admin-invite operation intents when corresponding fields are present.
+- Do not add frontend test/type-test/mock-test files and do not add mock fallback.
+
+Allowed files:
+- `frontend/packages/shared-types/src/ownerOnboarding.ts`
+- `frontend/packages/shared-types/src/index.ts`
+- `frontend/packages/api-client/src/ownerOnboardingClient.ts`
+- `frontend/packages/api-client/src/index.ts`
+- `frontend/apps/owner-admin/src/services/ownerOnboardingClient.ts`
+- `frontend/apps/owner-admin/src/pages/OwnerOnboardingWizardPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- After Tenant API create succeeds, onboarding wizard calls real Gateway onboarding operation-intent endpoints for selected template, logo file name, custom domain, and invite email.
+- UI status clearly reports queued operation count and keeps tenant create conflict handling.
+- If operation queueing fails after tenant create, UI surfaces the error without adding mock-only behavior.
+- No new frontend type-test/contract-test/mock-test files.
+
+Verify plan:
+```powershell
+git diff --check PASS with LF/CRLF warnings only.
+frontend typecheck PASS.
+frontend build PASS.
+```
+
+Runtime smoke:
+- Real UI/API smoke PASS through Vite proxy + SSH tunnel to server-test Gateway: `/owner/tenants/onboard` created tenant `201`, queued admin-invite/template/logo/custom-domain operation intents `202/202/202/202`, listed operation requests `200`, DB operation count `4`, cleanup deleted operation/tenant rows `4/1`. Console only existing favicon 404 and pre-existing Vue compiler warning noise.
+
+Next decision:
+- Later provider/worker slices for template mutation, logo storage, custom-domain DNS/ACME, and Clinic Admin invite delivery, or next approved V3/API/UI slice.
+
+## Completed Billing Operations Slice
+
 **FE-OA-BILLING-OPERATIONS-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
 
 Goal:

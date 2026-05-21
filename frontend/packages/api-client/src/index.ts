@@ -4,6 +4,7 @@ export * from "./httpClient";
 export * from "./mockTenantClient";
 export * from "./owner";
 export * from "./ownerBillingClient";
+export * from "./ownerOnboardingClient";
 export * from "./ownerPlanCatalogClient";
 export * from "./public";
 export * from "./tenantAdapter";
