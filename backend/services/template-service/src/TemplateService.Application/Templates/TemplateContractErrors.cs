@@ -24,6 +24,15 @@ public static class TemplateContractErrors
         $"Template '{templateKey}' was not found.");
 
     /// <summary>
+    /// Tạo lỗi tenant chưa có template active được persist.
+    /// </summary>
+    /// <param name="tenantId">Tenant chưa có trạng thái template active.</param>
+    /// <returns>Lỗi not found cho API layer.</returns>
+    public static Error ActiveTemplateNotFound(Guid tenantId) => new(
+        "templates.not_found",
+        $"Active template for tenant '{tenantId}' was not found.");
+
+    /// <summary>
     /// Tạo lỗi validation theo field.
     /// </summary>
     /// <param name="field">Field request bị lỗi.</param>

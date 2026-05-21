@@ -6,6 +6,93 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-TPL-ACTIVE-PERSISTENCE-01 — Done/Verified source/local + server-test.**
+
+Decision:
+- Tenant onboarding template worker already calls the Owner Template Service apply contract.
+- Template Service still returns `accepted-owner-stub` and `GET /api/tenants/{tenantId}/template/active` returns a dummy `dental/style-only` response.
+- The next narrow backend step is SQL-backed active template state inside Template Service. This lets onboarding worker side effects become durable without adding Website CMS mutation, media storage, DNS/ACME, or frontend changes.
+
+Goal:
+- Add Template Service-owned PostgreSQL table for active tenant template state.
+- When Clinic Admin or Owner Super Admin applies a template, persist/upsert the tenant active template row.
+- Read active template from repository; return `404` when a tenant has no active template instead of fabricated dummy state.
+- Keep template registry and preview diff in-memory/stub for now.
+
+Architecture:
+- Template Service owns template registry/apply semantics and active template state.
+- Tenant Service remains the orchestrator for onboarding operation status; it calls Template Service through the existing Owner apply contract.
+- API Gateway remains forward-only.
+
+Agents:
+- Lead + Architect + Backend + Database + QA + Documentation.
+
+Allowed files:
+- Template Application:
+  - `backend/services/template-service/src/TemplateService.Application/Templates/**`
+- Template Infrastructure:
+  - `backend/services/template-service/src/TemplateService.Infrastructure/**`
+- Template API config only if required:
+  - `backend/services/template-service/src/TemplateService.Api/appsettings*.json`
+- Template tests:
+  - `backend/services/template-service/tests/TemplateService.Tests/**`
+- Docs after verify:
+  - `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No Website CMS mutation, publish flow, public website content generation, or MongoDB layout persistence.
+- No logo/media storage.
+- No custom-domain DNS/ACME.
+- No frontend changes, no frontend tests/mocks.
+- No Tenant Service worker change unless Template contract compatibility breaks.
+
+Implementation rules:
+- TDD for handler/repository SQL shape before production code.
+- Run GitNexus impact before editing existing symbols.
+- Use parameterized SQL only.
+- Migration must be idempotent, schema-owned by Template Service, tenant-owned rows must include `tenant_id`, and SQL comments must be Vietnamese.
+- Config must fail fast when Template persistence is enabled/required but PostgreSQL connection string is missing or placeholder.
+- Do not persist raw request headers, tokens, connection strings, or stack traces.
+
+Acceptance criteria:
+- Owner apply valid request persists active template and returns `status=applied`.
+- Clinic Admin tenant-scoped apply persists active template and keeps tenant scope enforcement.
+- `GET /api/tenants/{tenantId}/template/active` returns persisted active template.
+- Missing active template returns `404` instead of dummy data.
+- Unknown template still returns `404`; invalid mode/request still returns validation `400`.
+- Existing Gateway/Tenant worker contract remains compatible with Template Service Owner apply response shape.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\template-service\tests\TemplateService.Tests\TemplateService.Tests.csproj
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Runtime/server-test smoke after implementation if env is available:
+```powershell
+. .\deploy.local.ps1
+# Apply Template Service migration.
+# Publish/restart Template Service and API Gateway if needed.
+# POST Gateway Owner template apply valid => 202 status applied.
+# GET tenant active template with Clinic Admin tenant context => 200 persisted row.
+# Unknown tenant active template => 404.
+# Cleanup smoke row by tenant id.
+```
+
+Current stopping point:
+- Source implementation complete: Template Service Application port `ITenantTemplateStateRepository`, Dapper/Npgsql repository, migration `0001_create_active_tenant_templates.sql`, DI fail-fast for `ConnectionStrings:TemplateDb` / `CLINICSAAS_TEMPLATE_POSTGRESQL`, async handler methods for Owner/Clinic Admin apply, and tenant active-template read from persistence.
+- TDD RED confirmed missing `ITenantTemplateStateRepository`; GREEN TemplateService.Tests PASS `9/9`.
+- Verify PASS source/local: backend restore PASS; backend build PASS `0` warnings/errors; backend test PASS `360/360`; docker compose config PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect MEDIUM expected Template endpoint/handler/contract flow.
+- Server-test PASS after loading `deploy.local.ps1`: published Template Service and stale API Gateway runtime to `/opt/clinic-saas/runtime-smoke`, applied Template migration `0001`, restarted Template Service with gitignored PostgreSQL env and Gateway with internal `TEMPLATE_SERVICE_URL`, health Template/Gateway `200/200`, Gateway Owner apply `202` with `status=applied`, Template active read `200` with `dental/full`, missing active `404`, unknown template `404`, missing Owner role `403`, DB row count `1`, cleanup `DELETE 1`.
+- Current next decision: later provider/worker slices for logo storage, custom-domain DNS/ACME, Clinic Admin invite delivery, billing providers/webhooks/PDF/email, or ACME staging after operator values exist.
+
+## Completed Template Apply Worker Slice
+
 **BE-OA-ONBOARDING-TEMPLATE-WORKER-01 — Done/Verified local/source + server-test.**
 
 Decision:

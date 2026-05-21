@@ -16,7 +16,7 @@ public sealed class TemplateContractStubHandlerTests
     [Fact]
     public void ListTemplates_ReturnsRegistryItems()
     {
-        var handler = new TemplateContractStubHandler(new TenantContextAccessor());
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor(), new FakeTenantTemplateStateRepository());
 
         var result = handler.ListTemplates();
 
@@ -27,14 +27,17 @@ public sealed class TemplateContractStubHandlerTests
     /// Xác nhận mode apply không hợp lệ trả lỗi validation rõ.
     /// </summary>
     [Fact]
-    public void ApplyTemplate_InvalidMode_ReturnsValidation()
+    public async Task ApplyTemplate_InvalidMode_ReturnsValidation()
     {
         var tenantId = Guid.NewGuid();
         var accessor = new TenantContextAccessor();
         accessor.SetCurrent(new TenantContext(tenantId.ToString(), "test"));
-        var handler = new TemplateContractStubHandler(accessor);
+        var handler = new TemplateContractStubHandler(accessor, new FakeTenantTemplateStateRepository());
 
-        var result = handler.ApplyTemplate(tenantId, new ApplyTemplateRequest("dental", "bad-mode", "tester"));
+        var result = await handler.ApplyTemplateAsync(
+            tenantId,
+            new ApplyTemplateRequest("dental", "bad-mode", "tester"),
+            CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("templates.validation", result.Error.Code);
@@ -44,37 +47,122 @@ public sealed class TemplateContractStubHandlerTests
     /// Xác nhận Owner Super Admin có contract riêng để apply template cho tenant mà không cần giả lập Clinic Admin.
     /// </summary>
     [Fact]
-    public void ApplyTemplateAsOwner_ValidRequest_ReturnsOwnerAcceptedStatus()
+    public async Task ApplyTemplateAsOwner_ValidRequest_PersistsActiveTemplateAndReturnsAppliedStatus()
     {
         var tenantId = Guid.NewGuid();
-        var handler = new TemplateContractStubHandler(new TenantContextAccessor());
+        var repository = new FakeTenantTemplateStateRepository();
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor(), repository);
 
-        var result = handler.ApplyTemplateAsOwner(
+        var result = await handler.ApplyTemplateAsOwnerAsync(
             tenantId,
-            new OwnerApplyTemplateRequest("dental", "full", "Khoi tao onboarding", "owner@clinic.local"));
+            new OwnerApplyTemplateRequest("dental", "full", "Khoi tao onboarding", "owner@clinic.local"),
+            CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(tenantId, result.Value!.TenantId);
         Assert.Equal("dental", result.Value.TemplateKey);
-        Assert.Equal("accepted-owner-stub", result.Value.Status);
+        Assert.Equal("applied", result.Value.Status);
         Assert.Equal("owner@clinic.local", result.Value.AppliedBy);
+        Assert.Equal(tenantId, repository.LastUpsert!.TenantId);
+        Assert.Equal("Khoi tao onboarding", repository.LastUpsert.Reason);
     }
 
     /// <summary>
     /// Xác nhận Owner apply vẫn bắt buộc lý do audit trước khi worker onboarding gọi contract này.
     /// </summary>
     [Fact]
-    public void ApplyTemplateAsOwner_MissingReason_ReturnsValidation()
+    public async Task ApplyTemplateAsOwner_MissingReason_ReturnsValidation()
     {
         var tenantId = Guid.NewGuid();
-        var handler = new TemplateContractStubHandler(new TenantContextAccessor());
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor(), new FakeTenantTemplateStateRepository());
 
-        var result = handler.ApplyTemplateAsOwner(
+        var result = await handler.ApplyTemplateAsOwnerAsync(
             tenantId,
-            new OwnerApplyTemplateRequest("dental", "full", " ", "owner@clinic.local"));
+            new OwnerApplyTemplateRequest("dental", "full", " ", "owner@clinic.local"),
+            CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("templates.validation", result.Error.Code);
         Assert.Contains("reason", result.Error.Details!.Keys);
     }
+
+    /// <summary>
+    /// Xác nhận GET active template đọc trạng thái đã persist thay vì trả dummy hardcoded.
+    /// </summary>
+    [Fact]
+    public async Task GetActiveTemplate_PersistedRow_ReturnsRepositoryState()
+    {
+        var tenantId = Guid.NewGuid();
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(new TenantContext(tenantId.ToString(), "test"));
+        var appliedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var repository = new FakeTenantTemplateStateRepository
+        {
+            ActiveTemplate = new ActiveTemplateResponse(tenantId, "general", "content-only", appliedAt)
+        };
+        var handler = new TemplateContractStubHandler(accessor, repository);
+
+        var result = await handler.GetActiveTemplateAsync(tenantId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("general", result.Value!.TemplateKey);
+        Assert.Equal("content-only", result.Value.Mode);
+        Assert.Equal(appliedAt, result.Value.AppliedAtUtc);
+    }
+
+    /// <summary>
+    /// Xác nhận tenant chưa có active template không bị che bởi dữ liệu dummy.
+    /// </summary>
+    [Fact]
+    public async Task GetActiveTemplate_MissingRow_ReturnsNotFound()
+    {
+        var tenantId = Guid.NewGuid();
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(new TenantContext(tenantId.ToString(), "test"));
+        var handler = new TemplateContractStubHandler(accessor, new FakeTenantTemplateStateRepository());
+
+        var result = await handler.GetActiveTemplateAsync(tenantId, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("templates.not_found", result.Error.Code);
+    }
+
+    private sealed class FakeTenantTemplateStateRepository : ITenantTemplateStateRepository
+    {
+        public ActiveTemplateResponse? ActiveTemplate { get; init; }
+
+        public TemplateApplyUpsert? LastUpsert { get; private set; }
+
+        public Task<TemplateApplyResponse> UpsertActiveTemplateAsync(
+            Guid tenantId,
+            string templateKey,
+            string mode,
+            string? appliedBy,
+            string? reason,
+            CancellationToken cancellationToken)
+        {
+            LastUpsert = new TemplateApplyUpsert(tenantId, templateKey, mode, appliedBy, reason);
+            return Task.FromResult(new TemplateApplyResponse(
+                tenantId,
+                templateKey,
+                mode,
+                DateTimeOffset.UtcNow,
+                appliedBy,
+                "applied"));
+        }
+
+        public Task<ActiveTemplateResponse?> GetActiveTemplateAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(ActiveTemplate?.TenantId == tenantId ? ActiveTemplate : null);
+        }
+    }
+
+    private sealed record TemplateApplyUpsert(
+        Guid TenantId,
+        string TemplateKey,
+        string Mode,
+        string? AppliedBy,
+        string? Reason);
 }

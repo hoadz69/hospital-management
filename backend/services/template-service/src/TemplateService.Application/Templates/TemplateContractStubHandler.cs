@@ -5,9 +5,11 @@ using ClinicSaaS.Contracts.Templates;
 namespace TemplateService.Application.Templates;
 
 /// <summary>
-/// Handler Application trả contract/stub cho Template Service Wave A.
+/// Handler Application cho registry template in-memory và trạng thái active template đã persist.
 /// </summary>
-public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantContextAccessor)
+public sealed class TemplateContractStubHandler(
+    ITenantContextAccessor tenantContextAccessor,
+    ITenantTemplateStateRepository templateStateRepository)
 {
     private static readonly string[] SupportedModes = ["full", "style-only", "content-only"];
     private static readonly TemplateDetailResponse[] Templates =
@@ -67,12 +69,15 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
     }
 
     /// <summary>
-    /// Trả response apply template dummy sau khi validate tenant và mode.
+    /// Persist active template sau khi validate tenant và mode.
     /// </summary>
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
     /// <param name="request">Payload apply template.</param>
-    /// <returns>Kết quả apply dummy hoặc lỗi validation/not found.</returns>
-    public Result<TemplateApplyResponse> ApplyTemplate(Guid tenantId, ApplyTemplateRequest request)
+    /// <returns>Kết quả apply đã persist hoặc lỗi validation/not found.</returns>
+    public async Task<Result<TemplateApplyResponse>> ApplyTemplateAsync(
+        Guid tenantId,
+        ApplyTemplateRequest request,
+        CancellationToken cancellationToken)
     {
         var validation = ValidateTenantAndRequest(tenantId, request.TemplateKey, request.Mode);
         if (validation is not null)
@@ -80,13 +85,15 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
             return Result<TemplateApplyResponse>.Failure(validation);
         }
 
-        return Result<TemplateApplyResponse>.Success(new TemplateApplyResponse(
+        var response = await templateStateRepository.UpsertActiveTemplateAsync(
             tenantId,
             request.TemplateKey,
             request.Mode,
-            DateTimeOffset.UtcNow,
             request.RequestedBy,
-            "accepted-stub"));
+            reason: null,
+            cancellationToken);
+
+        return Result<TemplateApplyResponse>.Success(response);
     }
 
     /// <summary>
@@ -94,8 +101,11 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
     /// </summary>
     /// <param name="tenantId">Tenant được Owner chọn để áp template.</param>
     /// <param name="request">Payload Owner apply template đã có lý do audit.</param>
-    /// <returns>Kết quả apply contract/stub hoặc lỗi validation/not found.</returns>
-    public Result<TemplateApplyResponse> ApplyTemplateAsOwner(Guid tenantId, OwnerApplyTemplateRequest request)
+    /// <returns>Kết quả apply đã persist hoặc lỗi validation/not found.</returns>
+    public async Task<Result<TemplateApplyResponse>> ApplyTemplateAsOwnerAsync(
+        Guid tenantId,
+        OwnerApplyTemplateRequest request,
+        CancellationToken cancellationToken)
     {
         var validation = ValidateOwnerRequest(request);
         if (validation is not null)
@@ -115,30 +125,36 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
             return Result<TemplateApplyResponse>.Failure(TemplateContractErrors.NotFound(request.TemplateKey));
         }
 
-        return Result<TemplateApplyResponse>.Success(new TemplateApplyResponse(
+        var response = await templateStateRepository.UpsertActiveTemplateAsync(
             tenantId,
             request.TemplateKey,
             request.Mode,
-            DateTimeOffset.UtcNow,
             request.RequestedBy,
-            "accepted-owner-stub"));
+            request.Reason,
+            cancellationToken);
+
+        return Result<TemplateApplyResponse>.Success(response);
     }
 
     /// <summary>
-    /// Trả template active dummy của tenant.
+    /// Đọc template active đã persist của tenant.
     /// </summary>
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
-    /// <returns>Kết quả chứa active template dummy.</returns>
-    public Result<ActiveTemplateResponse> GetActiveTemplate(Guid tenantId)
+    /// <returns>Kết quả chứa active template đã persist hoặc lỗi not found.</returns>
+    public async Task<Result<ActiveTemplateResponse>> GetActiveTemplateAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
     {
         var scopeError = ValidateTenantScope(tenantId);
-        return scopeError is not null
-            ? Result<ActiveTemplateResponse>.Failure(scopeError)
-            : Result<ActiveTemplateResponse>.Success(new ActiveTemplateResponse(
-                tenantId,
-                "dental",
-                "style-only",
-                DateTimeOffset.UtcNow.AddDays(-1)));
+        if (scopeError is not null)
+        {
+            return Result<ActiveTemplateResponse>.Failure(scopeError);
+        }
+
+        var activeTemplate = await templateStateRepository.GetActiveTemplateAsync(tenantId, cancellationToken);
+        return activeTemplate is null
+            ? Result<ActiveTemplateResponse>.Failure(TemplateContractErrors.ActiveTemplateNotFound(tenantId))
+            : Result<ActiveTemplateResponse>.Success(activeTemplate);
     }
 
     /// <summary>

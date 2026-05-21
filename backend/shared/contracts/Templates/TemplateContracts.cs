@@ -64,14 +64,14 @@ public sealed record TemplateDetailResponse(
 public sealed record TemplateListResponse(IReadOnlyList<TemplateSummaryResponse> Items);
 
 /// <summary>
-/// Response sau khi áp template ở trạng thái stub.
+/// Response sau khi áp template cho tenant.
 /// </summary>
 /// <param name="TenantId">Tenant nhận template.</param>
 /// <param name="TemplateKey">Template đã được chọn.</param>
 /// <param name="Mode">Mode apply đã dùng.</param>
-/// <param name="AppliedAtUtc">Thời điểm apply dummy.</param>
+/// <param name="AppliedAtUtc">Thời điểm apply theo UTC.</param>
 /// <param name="AppliedBy">Actor/user thực hiện apply nếu có.</param>
-/// <param name="Status">Trạng thái apply dummy.</param>
+/// <param name="Status">Trạng thái apply, ví dụ `applied` khi Template Service đã persist.</param>
 public sealed record TemplateApplyResponse(
     Guid TenantId,
     string TemplateKey,
@@ -84,7 +84,7 @@ public sealed record TemplateApplyResponse(
 /// Response template active hiện tại của tenant.
 /// </summary>
 /// <param name="TenantId">Tenant đang được truy vấn.</param>
-/// <param name="TemplateKey">Template active placeholder.</param>
+/// <param name="TemplateKey">Template active hiện tại của tenant.</param>
 /// <param name="Mode">Mode apply gần nhất.</param>
 /// <param name="AppliedAtUtc">Thời điểm apply gần nhất.</param>
 public sealed record ActiveTemplateResponse(

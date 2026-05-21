@@ -44,10 +44,11 @@ public static class TemplateEndpoints
             .RequireRole(RoleNames.OwnerSuperAdmin)
             .AddEndpointFilter(RequireOwnerSuperAdminAsync);
 
-        ownerTemplates.MapPost("/apply", (
+        ownerTemplates.MapPost("/apply", async (
             Guid tenantId,
             OwnerApplyTemplateRequest request,
-            TemplateContractStubHandler handler) => ToAcceptedResult(handler.ApplyTemplateAsOwner(tenantId, request)))
+            TemplateContractStubHandler handler,
+            CancellationToken ct) => ToAcceptedResult(await handler.ApplyTemplateAsOwnerAsync(tenantId, request, ct)))
             .RequirePermission(PermissionCodes.TemplatesWrite)
             .WithName("TemplateServiceOwnerApplyTemplate")
             .WithSummary("Applies a tenant template from an Owner Super Admin contract route.");
@@ -57,20 +58,22 @@ public static class TemplateEndpoints
             .RequireTenantContext()
             .RequireRole(RoleNames.ClinicAdmin);
 
-        tenantTemplates.MapPost("/apply", (
+        tenantTemplates.MapPost("/apply", async (
             Guid tenantId,
             ApplyTemplateRequest request,
-            TemplateContractStubHandler handler) => ToResult(handler.ApplyTemplate(tenantId, request)))
+            TemplateContractStubHandler handler,
+            CancellationToken ct) => ToResult(await handler.ApplyTemplateAsync(tenantId, request, ct)))
             .RequirePermission(PermissionCodes.TemplatesWrite)
             .WithName("TemplateServiceApplyTemplate")
-            .WithSummary("Applies a template in contract stub mode.");
+            .WithSummary("Applies a template and persists active tenant template state.");
 
-        tenantTemplates.MapGet("/active", (
+        tenantTemplates.MapGet("/active", async (
             Guid tenantId,
-            TemplateContractStubHandler handler) => ToResult(handler.GetActiveTemplate(tenantId)))
+            TemplateContractStubHandler handler,
+            CancellationToken ct) => ToResult(await handler.GetActiveTemplateAsync(tenantId, ct)))
             .RequirePermission(PermissionCodes.TemplatesRead)
             .WithName("TemplateServiceGetActiveTemplate")
-            .WithSummary("Gets active tenant template from contract stub.");
+            .WithSummary("Gets active tenant template from persisted Template Service state.");
 
         tenantTemplates.MapPost("/preview-diff", (
             Guid tenantId,
