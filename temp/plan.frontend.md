@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**Commit split + docs token cleanup**: owner requested finishing the in-flight patient emergency task, committing code by function, and re-optimizing active current/plan files per `temp/codex-token-workflow-audit.md`.
+**FE-CAD-PAT-MEDICAL-01**: wire patient history/allergy tabs to backend medical-background API.
 
 ## Completed Runtime Slice
 
@@ -42,7 +42,8 @@ No push unless owner asks.
 
 ## Blockers / Caveats
 
-- Patient history/allergy/encryption/audit contracts remain pending.
+- Backend medical-background contract exists; FE history/allergy wiring pending.
+- Field-level encryption write and audit contracts remain pending.
 - Owner onboarding/billing stay UI draft/read-only until backend services exist.
 - Keep active docs concise; do not paste full smoke transcripts or old wave logs here.
 

@@ -146,4 +146,35 @@ public sealed class CustomerHandler
         await _repo.UpdateEmergencyContactAsync(entity);
         return entity;
     }
+
+    public async Task<PatientEntity?> UpdatePatientMedicalBackgroundAsync(
+        Guid tenantId,
+        Guid patientId,
+        string medicalHistoryChronic,
+        string medicalHistorySurgeries,
+        string medicalHistoryFamily,
+        string allergyDrug,
+        string allergyFood,
+        string allergyEnvironmental)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var entity = await _repo.GetByIdAsync(tenantId, patientId);
+        if (entity is null)
+            return null;
+
+        entity.MedicalHistoryChronic = medicalHistoryChronic?.Trim() ?? string.Empty;
+        entity.MedicalHistorySurgeries = medicalHistorySurgeries?.Trim() ?? string.Empty;
+        entity.MedicalHistoryFamily = medicalHistoryFamily?.Trim() ?? string.Empty;
+        entity.AllergyDrug = allergyDrug?.Trim() ?? string.Empty;
+        entity.AllergyFood = allergyFood?.Trim() ?? string.Empty;
+        entity.AllergyEnvironmental = allergyEnvironmental?.Trim() ?? string.Empty;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _repo.UpdateMedicalBackgroundAsync(entity);
+        return entity;
+    }
 }

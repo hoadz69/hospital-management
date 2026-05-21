@@ -59,6 +59,15 @@ public static class CustomerEndpoints
                 tenantId, patientId, request.Name, request.Relationship, request.Phone);
             return entity is null ? Results.NotFound() : Results.Ok(entity);
         });
+
+        group.MapPut("/{patientId:guid}/medical-background", async (Guid tenantId, Guid patientId, UpdatePatientMedicalBackgroundRequest request, CustomerHandler handler) =>
+        {
+            var entity = await handler.UpdatePatientMedicalBackgroundAsync(
+                tenantId, patientId,
+                request.MedicalHistoryChronic, request.MedicalHistorySurgeries, request.MedicalHistoryFamily,
+                request.AllergyDrug, request.AllergyFood, request.AllergyEnvironmental);
+            return entity is null ? Results.NotFound() : Results.Ok(entity);
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -121,3 +130,7 @@ public sealed record UpdatePatientInsuranceRequest(
 
 public sealed record UpdatePatientEmergencyContactRequest(
     string Name, string Relationship, string Phone);
+
+public sealed record UpdatePatientMedicalBackgroundRequest(
+    string MedicalHistoryChronic, string MedicalHistorySurgeries, string MedicalHistoryFamily,
+    string AllergyDrug, string AllergyFood, string AllergyEnvironmental);

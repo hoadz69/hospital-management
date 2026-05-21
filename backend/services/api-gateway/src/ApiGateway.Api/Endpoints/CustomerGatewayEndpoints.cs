@@ -91,6 +91,17 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdatePatientEmergencyContact");
 
+        group.MapPut("/{patientId:guid}/medical-background", async (
+            Guid tenantId,
+            Guid patientId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdatePatientMedicalBackgroundAsync(tenantId, patientId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdatePatientMedicalBackground");
+
         return endpoints;
     }
 

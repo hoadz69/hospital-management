@@ -28,6 +28,12 @@ public sealed class DapperPatientRepository : IPatientRepository
         emergency_contact_name AS EmergencyContactName,
         emergency_contact_relationship AS EmergencyContactRelationship,
         emergency_contact_phone AS EmergencyContactPhone,
+        medical_history_chronic AS MedicalHistoryChronic,
+        medical_history_surgeries AS MedicalHistorySurgeries,
+        medical_history_family AS MedicalHistoryFamily,
+        allergy_drug AS AllergyDrug,
+        allergy_food AS AllergyFood,
+        allergy_environmental AS AllergyEnvironmental,
         last_visit AS LastVisit,
         total_visits AS TotalVisits,
         created_at AS CreatedAt,
@@ -107,6 +113,25 @@ public sealed class DapperPatientRepository : IPatientRepository
             ToDbWriteParameters(entity));
     }
 
+    public async Task UpdateMedicalBackgroundAsync(PatientEntity entity)
+    {
+        entity.UpdatedAt = DateTime.UtcNow;
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            UPDATE customer.patients
+            SET medical_history_chronic = @MedicalHistoryChronic,
+                medical_history_surgeries = @MedicalHistorySurgeries,
+                medical_history_family = @MedicalHistoryFamily,
+                allergy_drug = @AllergyDrug,
+                allergy_food = @AllergyFood,
+                allergy_environmental = @AllergyEnvironmental,
+                updated_at = @UpdatedAt
+            WHERE tenant_id = @TenantId AND id = @Id
+            """,
+            ToDbWriteParameters(entity));
+    }
+
     public async Task UpdateAsync(PatientEntity entity)
     {
         entity.UpdatedAt = DateTime.UtcNow;
@@ -139,6 +164,12 @@ public sealed class DapperPatientRepository : IPatientRepository
         entity.EmergencyContactName,
         entity.EmergencyContactRelationship,
         entity.EmergencyContactPhone,
+        entity.MedicalHistoryChronic,
+        entity.MedicalHistorySurgeries,
+        entity.MedicalHistoryFamily,
+        entity.AllergyDrug,
+        entity.AllergyFood,
+        entity.AllergyEnvironmental,
         entity.LastVisit,
         entity.TotalVisits,
         entity.CreatedAt,

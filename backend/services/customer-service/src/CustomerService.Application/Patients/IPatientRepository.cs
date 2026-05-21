@@ -13,4 +13,5 @@ public interface IPatientRepository
     Task UpdateAsync(PatientEntity entity);
     Task UpdateInsuranceAsync(PatientEntity entity);
     Task UpdateEmergencyContactAsync(PatientEntity entity);
+    Task UpdateMedicalBackgroundAsync(PatientEntity entity);
 }

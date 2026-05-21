@@ -239,6 +239,67 @@ public class CustomerHandlerTests
     }
 
     [Fact]
+    public async Task UpdatePatientMedicalBackground_ValidInput_UpdatesHistoryAndAllergyFields()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var existing = new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        };
+        _repo.GetByIdAsync(tenantId, patientId).Returns(existing);
+
+        var result = await _handler.UpdatePatientMedicalBackgroundAsync(
+            tenantId,
+            patientId,
+            "  Tang huyet ap  ",
+            "  Mo ruot thua 2020  ",
+            "  Me dai thao duong  ",
+            "  Penicillin  ",
+            "  Hai san  ",
+            "  Phan hoa  ");
+
+        Assert.NotNull(result);
+        Assert.Equal("Tang huyet ap", result.MedicalHistoryChronic);
+        Assert.Equal("Mo ruot thua 2020", result.MedicalHistorySurgeries);
+        Assert.Equal("Me dai thao duong", result.MedicalHistoryFamily);
+        Assert.Equal("Penicillin", result.AllergyDrug);
+        Assert.Equal("Hai san", result.AllergyFood);
+        Assert.Equal("Phan hoa", result.AllergyEnvironmental);
+        await _repo.Received(1).UpdateMedicalBackgroundAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.MedicalHistoryChronic == "Tang huyet ap"
+            && entity.AllergyDrug == "Penicillin"
+            && entity.AllergyEnvironmental == "Phan hoa"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientMedicalBackground_MissingPatient_ReturnsNullWithoutUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+
+        var result = await _handler.UpdatePatientMedicalBackgroundAsync(
+            tenantId,
+            patientId,
+            "Tang huyet ap",
+            "Mo ruot thua",
+            "Me dai thao duong",
+            "Penicillin",
+            "Hai san",
+            "Phan hoa");
+
+        Assert.Null(result);
+        await _repo.DidNotReceive().UpdateMedicalBackgroundAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
     public async Task UpdatePatient_EmptyTenant_Throws()
     {
         await Assert.ThrowsAsync<ArgumentException>(

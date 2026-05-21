@@ -6,40 +6,40 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**Commit split + docs token cleanup**: owner requested finishing the in-flight patient emergency task, committing code by function, and re-optimizing active current/plan files per `temp/codex-token-workflow-audit.md`.
+**BE-CUS-PATIENT-MEDICAL-01**: patient medical history/allergy persistence contract.
 
 ## Completed Runtime Slice
 
-**BE-CUS-PATIENT-EMERGENCY-01**: Done/Verified local + server-test 2026-05-21.
+**BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local 2026-05-21.
 
 Implemented:
-- Customer migration `0003_add_patient_emergency_contact_fields.sql`.
-- Customer entity/repository/handler/endpoint for emergency contact fields.
+- Customer migration `0004_add_patient_medical_background_fields.sql`.
+- Patient fields: medical history chronic/surgeries/family and allergy drug/food/environmental.
+- Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/medical-background`.
 - API Gateway forward-only route/client.
-- FE shared/API/client wiring is paired with frontend lane.
 
 Verify:
 ```txt
-CustomerService targeted tests PASS.
-ApiGateway targeted tests PASS.
-Backend restore/build/test PASS 290/290.
-Frontend typecheck/build PASS.
-Server-test migration/redeploy PASS.
-Gateway smoke PASS: create 201, update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
+CustomerService.Tests PASS 33/33.
+ApiGateway.Tests PASS 79/79.
+Backend restore/build/test PASS 296/296.
+Docker compose config PASS.
+Server-test not run yet; migration 0004 still needs runtime apply before API smoke.
 ```
 
 ## Commit Plan
 
-1. Patient profile persistence contracts: Customer/API Gateway/Clinic Admin patient core+insurance+emergency files and migrations.
-2. Owner Admin onboarding/billing UI slice.
-3. ACME HTTP-01 readiness tooling and runtime scaffold.
-4. Docs/workflow token cleanup and active handoff files.
+1. BE-CUS-PATIENT-MEDICAL-01 backend contract.
+2. FE-CAD-PAT-MEDICAL-01 frontend wiring for history/allergy tabs.
+3. Medical-background server-test smoke after migration 0004 runtime apply.
+4. ACME staging env fill/readiness if real operator values exist.
 
 No push unless owner asks.
 
 ## Blockers / Caveats
 
-- Patient history/allergy/encryption/audit contracts remain pending.
+- Field-level encryption write and audit contracts remain pending.
+- FE history/allergy wiring pending after backend contract.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.
 

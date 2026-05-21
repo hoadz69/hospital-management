@@ -46,7 +46,8 @@ public sealed class CustomerEndpointTests
             ("POST", "/api/tenants/{tenantId:guid}/patients/"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/insurance"),
-            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact")
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/medical-background")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -296,6 +297,44 @@ public sealed class CustomerEndpointTests
             && entity.TenantId == tenantId
             && entity.EmergencyContactName == "Nguyen Minh Anh"
             && entity.EmergencyContactPhone == "0901000222"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientMedicalBackgroundRoute_ValidTenantHeader_UpdatesMedicalBackground()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/medical-background");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientMedicalBackgroundRequest(
+            "Tang huyet ap",
+            "Mo ruot thua 2020",
+            "Me dai thao duong",
+            "Penicillin",
+            "Hai san",
+            "Phan hoa"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal("Tang huyet ap", body.MedicalHistoryChronic);
+        Assert.Equal("Penicillin", body.AllergyDrug);
+        await fixture.PatientRepository.Received(1).UpdateMedicalBackgroundAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.MedicalHistoryChronic == "Tang huyet ap"
+            && entity.AllergyDrug == "Penicillin"));
     }
 
     private static async Task<CustomerFixture> CreateFixtureAsync()

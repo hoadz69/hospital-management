@@ -71,6 +71,29 @@ public class DapperPatientRepositoryTests
         Assert.Equal("0901000222", connection.CapturedParameters["EmergencyContactPhone"]);
     }
 
+    [Fact]
+    public async Task UpdateMedicalBackgroundAsync_SendsHistoryAndAllergyParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var patient = CreatePatient();
+        patient.MedicalHistoryChronic = "Tang huyet ap";
+        patient.MedicalHistorySurgeries = "Mo ruot thua 2020";
+        patient.MedicalHistoryFamily = "Me dai thao duong";
+        patient.AllergyDrug = "Penicillin";
+        patient.AllergyFood = "Hai san";
+        patient.AllergyEnvironmental = "Phan hoa";
+
+        await repository.UpdateMedicalBackgroundAsync(patient);
+
+        Assert.Equal("Tang huyet ap", connection.CapturedParameters["MedicalHistoryChronic"]);
+        Assert.Equal("Mo ruot thua 2020", connection.CapturedParameters["MedicalHistorySurgeries"]);
+        Assert.Equal("Me dai thao duong", connection.CapturedParameters["MedicalHistoryFamily"]);
+        Assert.Equal("Penicillin", connection.CapturedParameters["AllergyDrug"]);
+        Assert.Equal("Hai san", connection.CapturedParameters["AllergyFood"]);
+        Assert.Equal("Phan hoa", connection.CapturedParameters["AllergyEnvironmental"]);
+    }
+
     private static DapperPatientRepository CreateRepository(CapturingDbConnection connection)
     {
         var constructor = typeof(DapperPatientRepository).GetConstructor(

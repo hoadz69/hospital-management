@@ -22,6 +22,12 @@ public sealed class PatientEntity
     public string EmergencyContactName { get; set; } = string.Empty;
     public string EmergencyContactRelationship { get; set; } = string.Empty;
     public string EmergencyContactPhone { get; set; } = string.Empty;
+    public string MedicalHistoryChronic { get; set; } = string.Empty;
+    public string MedicalHistorySurgeries { get; set; } = string.Empty;
+    public string MedicalHistoryFamily { get; set; } = string.Empty;
+    public string AllergyDrug { get; set; } = string.Empty;
+    public string AllergyFood { get; set; } = string.Empty;
+    public string AllergyEnvironmental { get; set; } = string.Empty;
     public DateTime? LastVisit { get; set; }
     public int TotalVisits { get; set; }
     public DateTime CreatedAt { get; set; }

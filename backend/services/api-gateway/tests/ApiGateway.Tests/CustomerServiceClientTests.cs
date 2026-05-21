@@ -98,6 +98,25 @@ public sealed class CustomerServiceClientTests
         Assert.Equal("corr-emergency", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
     }
 
+    [Fact]
+    public async Task UpdatePatientMedicalBackgroundAsync_ForwardsPutBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"medicalHistoryChronic":"Tang huyet ap"}"""u8.ToArray());
+
+        using var response = await client.UpdatePatientMedicalBackgroundAsync(tenantId, patientId, body, "corr-medical", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients/{patientId}/medical-background", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-medical", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
     private static CustomerServiceClient CreateClient(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler)

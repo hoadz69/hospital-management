@@ -11,6 +11,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 - **FE-CAD-PAT-UPDATE-01**: Done/Verified source/typecheck/build + backend server-test. Core fields save through `updatePatient`.
 - **FE-OA-ONBOARDING-WIZARD-01 / FE-OA-BILLING-DETAIL-01 / FE-OA-FINAL-A11Y-SWEEP-01**: Done/Verified. Onboarding and billing remain explicit UI draft/read-only where backend contracts are absent.
 - Current tracked UI/Figma scope reached 42/42 in `docs/project-progress.md`.
+- Backend medical-background contract now exists for patient history/allergy fields; FE wiring is the next patient edit slice.
 
 ## Verify Snapshot
 
@@ -23,7 +24,8 @@ Server-test patient emergency smoke PASS through Gateway.
 
 ## Blockers / Caveats
 
-- Patient history, allergies, field-level encryption write, and audit log still need backend/product contracts.
+- Patient history/allergy FE wiring pending against the new backend medical-background contract.
+- Field-level encryption write and audit log still need backend/product contracts.
 - Owner onboarding template/logo/custom-domain/email invite remains draft until template/media/domain/invite contracts exist.
 - Owner billing remains read-only until billing-service contracts exist.
 - No push unless owner asks.
@@ -31,7 +33,7 @@ Server-test patient emergency smoke PASS through Gateway.
 ## Next
 
 1. Commit current work by function as requested by owner.
-2. Frontend follow-up only after backend/product contract: patient history/allergy or new V3 frame.
+2. Frontend follow-up: wire patient history/allergy tabs to medical-background API, or new V3 frame.
 3. Keep active frontend docs concise; archive cold history only.
 
 ## Archive Index

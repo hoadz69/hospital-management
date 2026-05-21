@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local. Added migration `0004_add_patient_medical_background_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/medical-background`, repository/handler fields for medical history + allergies, and API Gateway forward route/client.
 - **BE-CUS-PATIENT-EMERGENCY-01**: Done/Verified local + server-test. Added migration `0003_add_patient_emergency_contact_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/emergency-contact`, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
 - **BE-CUS-PATIENT-INSURANCE-01**: Done/Verified local + server-test. Added migration `0002_add_patient_insurance_fields.sql`, Customer insurance route, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives PASS, cleanup PASS.
 - **BE-CUS-PATIENT-UPDATE-01**: Done/Verified local + server-test. Core patient fields update route/client works through Gateway with tenant/role guards.
@@ -16,23 +17,26 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ```txt
 git diff --check PASS with LF/CRLF warnings only.
-Backend restore/build/test PASS: 290/290, build 0 warnings/errors.
+Backend restore/build/test PASS: 296/296, build 0 warnings/errors.
 Frontend typecheck/build PASS for paired client wiring.
 Server-test patient emergency smoke PASS: create 201, update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
-GitNexus detect-changes risk critical because full dirty worktree spans multiple backend/frontend/docs slices; latest focused patient slice verified independently.
+Targeted medical-background tests PASS: CustomerService.Tests 33/33, ApiGateway.Tests 79/79.
+Docker compose config PASS.
+GitNexus detect-changes risk HIGH because full dirty worktree includes AGENTS/CLAUDE GitNexus metadata plus customer/gateway endpoint/test symbols; focused slice verified independently.
 ```
 
 ## Blockers / Caveats
 
-- Patient history, allergies, field-level encryption write, and audit log contracts are still pending.
+- Field-level encryption write and audit log contracts are still pending.
+- Medical-background server-test smoke is still pending until migration `0004` is applied in runtime env.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
 - No real ACME account key/certificate material, ACME CA call, or edge reload has been applied.
 - No push unless owner asks.
 
 ## Next
 
-1. Commit current work by function as requested by owner.
-2. Backend follow-up: patient history/allergy contract, or ACME staging env fill/readiness if real operator values exist.
+1. Commit BE-CUS-PATIENT-MEDICAL-01 backend contract slice as requested by owner.
+2. Backend follow-up: medical-background server-test smoke after migration apply, or ACME staging env fill/readiness if real operator values exist.
 3. Keep docs/current/plan short; move only cold history to archive.
 
 ## Archive Index
