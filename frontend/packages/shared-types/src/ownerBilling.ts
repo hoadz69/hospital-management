@@ -1,0 +1,51 @@
+import type { TenantPlanCode } from "./tenant";
+
+export type OwnerBillingInvoiceStatus = "Paid" | "Pending" | "Overdue" | "Failed";
+
+export type OwnerBillingPaymentStatus = "Succeeded" | "Pending" | "Failed";
+
+export type OwnerBillingInvoice = {
+  id: string;
+  invoiceNumber: string;
+  period: string;
+  amount: number;
+  dueDate: string;
+  status: OwnerBillingInvoiceStatus;
+};
+
+export type OwnerBillingPayment = {
+  id: string;
+  date: string;
+  amount: number;
+  method: string;
+  status: OwnerBillingPaymentStatus;
+  receipt: string;
+};
+
+export type OwnerBillingPlanChange = {
+  id: string;
+  date: string;
+  fromPlan: string;
+  toPlan: string;
+  actor: string;
+};
+
+export type OwnerBillingUsageMetric = {
+  label: string;
+  value: string;
+  helper: string;
+};
+
+export type OwnerTenantBillingDetail = {
+  tenantId: string;
+  planName: string;
+  planCode: TenantPlanCode;
+  mrr: number;
+  outstanding: number;
+  nextInvoiceDate: string;
+  invoices: OwnerBillingInvoice[];
+  payments: OwnerBillingPayment[];
+  planChanges: OwnerBillingPlanChange[];
+  usage: OwnerBillingUsageMetric[];
+  source: string;
+};

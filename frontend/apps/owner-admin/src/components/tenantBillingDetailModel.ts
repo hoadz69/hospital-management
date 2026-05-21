@@ -1,8 +1,13 @@
-import type { TenantDetail, TenantPlanCode } from "@clinic-saas/shared-types";
+import type {
+  OwnerTenantBillingDetail,
+  OwnerBillingInvoiceStatus,
+  TenantDetail,
+  TenantPlanCode
+} from "@clinic-saas/shared-types";
 
 export type TenantBillingTab = "Invoices" | "Payment history" | "Plan changes" | "Usage";
 
-export type TenantInvoiceStatus = "Paid" | "Pending" | "Overdue" | "Failed";
+export type TenantInvoiceStatus = OwnerBillingInvoiceStatus;
 
 export type TenantBillingInvoice = {
   id: string;
@@ -47,6 +52,7 @@ export type TenantBillingDetail = {
   payments: TenantBillingPayment[];
   planChanges: TenantBillingPlanChange[];
   usage: TenantBillingUsageMetric[];
+  source: string;
 };
 
 export const tenantBillingTabs = ["Invoices", "Payment history", "Plan changes", "Usage"] as const satisfies readonly TenantBillingTab[];
@@ -163,6 +169,27 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
         value: `${tenant.moduleCodes.length}`,
         helper: tenant.moduleCodes.join(", ")
       }
-    ]
+    ],
+    source: "ui-derived"
+  };
+}
+
+export function buildTenantBillingDetailFromContract(
+  tenant: TenantDetail | undefined,
+  billing: OwnerTenantBillingDetail
+): TenantBillingDetail {
+  return {
+    tenantId: billing.tenantId,
+    tenantName: tenant?.displayName ?? billing.tenantId,
+    planName: billing.planName,
+    planCode: billing.planCode,
+    mrr: billing.mrr,
+    outstanding: billing.outstanding,
+    nextInvoiceDate: billing.nextInvoiceDate,
+    invoices: billing.invoices,
+    payments: billing.payments,
+    planChanges: billing.planChanges,
+    usage: billing.usage,
+    source: billing.source
   };
 }

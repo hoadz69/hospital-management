@@ -3,10 +3,12 @@ import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import {
-  buildTenantBillingDetail,
+  buildTenantBillingDetailFromContract,
   tenantBillingTabs,
+  type TenantBillingDetail,
   type TenantInvoiceStatus
 } from "../components/tenantBillingDetailModel";
+import { ownerBillingClient } from "../services/ownerBillingClient";
 import { tenantClient } from "../services/tenantClient";
 
 const props = defineProps<{
@@ -16,8 +18,8 @@ const props = defineProps<{
 const activeTab = ref<TenantBillingTab>("Invoices");
 const loading = ref(false);
 const error = ref<string | null>(null);
-const tenantBilling = ref<ReturnType<typeof buildTenantBillingDetail>>();
-const actionStatus = ref("Billing-service persistence chưa được wire; các thao tác dưới đây là UI-only/read-only.");
+const tenantBilling = ref<TenantBillingDetail>();
+const actionStatus = ref("Billing Service contract-stub chưa có persistence; thao tác export/reminder/change-plan/suspend vẫn UI-only.");
 
 const billing = computed(() => tenantBilling.value);
 
@@ -46,7 +48,7 @@ function invoiceTone(status: TenantInvoiceStatus) {
 }
 
 function actionPending(label: string) {
-  actionStatus.value = `${label}: UI-only cho tới khi billing-service expose invoice detail, plan change, reminder, export và suspend contract.`;
+  actionStatus.value = `${label}: UI-only cho tới khi Billing Service expose persistence/payment lifecycle contract.`;
 }
 
 function tabId(tab: TenantBillingTab) {
@@ -62,8 +64,18 @@ async function loadTenantBilling() {
   error.value = null;
 
   try {
-    const tenant = await tenantClient.getTenant(props.tenantId);
-    tenantBilling.value = buildTenantBillingDetail(tenant);
+    const [tenantResult, billingDetail] = await Promise.all([
+      tenantClient.getTenant(props.tenantId).then(
+        (tenant) => tenant,
+        () => undefined
+      ),
+      ownerBillingClient.getTenantBillingDetail(props.tenantId)
+    ]);
+    tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
+    actionStatus.value =
+      billingDetail.source === "contract-stub"
+        ? "API-backed: Billing Service đang trả read-only contract-stub, chưa có persistence/payment lifecycle."
+        : `API-backed: Billing Service source ${billingDetail.source}.`;
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -104,7 +116,7 @@ watch(() => props.tenantId, loadTenantBilling);
     <StatePanel
       v-else-if="loading && !billing"
       title="Đang tải billing detail"
-      description="Owner Admin đang lấy tenant detail hiện có và dựng billing read-only view."
+      description="Owner Admin đang gọi Gateway billing contract và tenant detail hiện có."
       tone="loading"
       busy
     />
@@ -129,7 +141,7 @@ watch(() => props.tenantId, loadTenantBilling);
             <strong>{{ billing.tenantName }}</strong>
           </div>
           <PlanBadge :label="billing.planName" :tone="billing.planCode === 'premium' ? 'warning' : 'info'" />
-          <StatusPill label="Billing read-only" tone="warning" />
+          <StatusPill :label="billing.source === 'contract-stub' ? 'API contract-stub' : 'API-backed'" tone="warning" />
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
       </AppCard>

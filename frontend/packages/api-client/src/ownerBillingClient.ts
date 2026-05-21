@@ -1,0 +1,187 @@
+import type {
+  OwnerBillingInvoiceStatus,
+  OwnerBillingPaymentStatus,
+  OwnerTenantBillingDetail,
+  TenantPlanCode
+} from "@clinic-saas/shared-types";
+import type { HttpHeaderSource } from "./httpClient";
+import { createOwnerHttpClient } from "./owner";
+
+type BackendTenantBillingDetail = {
+  tenantId?: unknown;
+  planCode?: unknown;
+  planName?: unknown;
+  mrr?: unknown;
+  outstanding?: unknown;
+  nextInvoiceDate?: unknown;
+  invoices?: BackendBillingInvoice[];
+  payments?: BackendBillingPayment[];
+  planChanges?: BackendBillingPlanChange[];
+  usage?: BackendBillingUsageMetric[];
+  source?: unknown;
+};
+
+type BackendBillingInvoice = {
+  invoiceId?: unknown;
+  invoiceNumber?: unknown;
+  issuedDate?: unknown;
+  dueDate?: unknown;
+  amount?: unknown;
+  status?: unknown;
+};
+
+type BackendBillingPayment = {
+  paymentId?: unknown;
+  paidAt?: unknown;
+  amount?: unknown;
+  method?: unknown;
+  status?: unknown;
+};
+
+type BackendBillingPlanChange = {
+  changedAt?: unknown;
+  fromPlanCode?: unknown;
+  toPlanCode?: unknown;
+  reason?: unknown;
+};
+
+type BackendBillingUsageMetric = {
+  metric?: unknown;
+  used?: unknown;
+  limit?: unknown;
+  unit?: unknown;
+};
+
+export type OwnerBillingClientOptions = {
+  baseUrl: string;
+  ownerRole: string;
+  headers?: HttpHeaderSource;
+};
+
+export type OwnerBillingClient = {
+  getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+};
+
+function toString(value: unknown, fallback: string) {
+  return typeof value === "string" && value.trim() !== "" ? value : fallback;
+}
+
+function toNumber(value: unknown, fallback = 0) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  return fallback;
+}
+
+function toPlanCode(value: unknown): TenantPlanCode {
+  return value === "starter" || value === "growth" || value === "premium" ? value : "starter";
+}
+
+function toInvoiceStatus(value: unknown): OwnerBillingInvoiceStatus {
+  const normalized = toString(value, "Pending").toLowerCase();
+  if (normalized === "paid" || normalized === "settled") {
+    return "Paid";
+  }
+  if (normalized === "overdue") {
+    return "Overdue";
+  }
+  if (normalized === "failed") {
+    return "Failed";
+  }
+  return "Pending";
+}
+
+function toPaymentStatus(value: unknown): OwnerBillingPaymentStatus {
+  const normalized = toString(value, "Pending").toLowerCase();
+  if (normalized === "succeeded" || normalized === "settled" || normalized === "paid") {
+    return "Succeeded";
+  }
+  if (normalized === "failed") {
+    return "Failed";
+  }
+  return "Pending";
+}
+
+function toDateString(value: unknown, fallback: string) {
+  const raw = toString(value, fallback);
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? fallback : parsed.toISOString();
+}
+
+function toDateOnlyString(value: unknown, fallback: string) {
+  return toDateString(value, fallback).slice(0, 10);
+}
+
+function adaptTenantBillingDetail(raw: BackendTenantBillingDetail, requestedTenantId: string): OwnerTenantBillingDetail {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+
+  return {
+    tenantId,
+    planCode: toPlanCode(raw.planCode),
+    planName: toString(raw.planName, toString(raw.planCode, "Starter")),
+    mrr: toNumber(raw.mrr),
+    outstanding: toNumber(raw.outstanding),
+    nextInvoiceDate: toDateOnlyString(raw.nextInvoiceDate, "2026-06-01"),
+    invoices: Array.isArray(raw.invoices)
+      ? raw.invoices.map((invoice, index) => ({
+          id: toString(invoice.invoiceId, `${tenantId}-invoice-${index + 1}`),
+          invoiceNumber: toString(invoice.invoiceNumber, `INV-${index + 1}`),
+          period: toString(invoice.invoiceNumber, `Invoice ${index + 1}`),
+          amount: toNumber(invoice.amount),
+          dueDate: toDateOnlyString(invoice.dueDate, "2026-06-01"),
+          status: toInvoiceStatus(invoice.status)
+        }))
+      : [],
+    payments: Array.isArray(raw.payments)
+      ? raw.payments.map((payment, index) => ({
+          id: toString(payment.paymentId, `${tenantId}-payment-${index + 1}`),
+          date: toDateString(payment.paidAt, "2026-04-20T09:00:00.000Z"),
+          amount: toNumber(payment.amount),
+          method: toString(payment.method, "unknown"),
+          status: toPaymentStatus(payment.status),
+          receipt: toString(payment.paymentId, `Payment ${index + 1}`)
+        }))
+      : [],
+    planChanges: Array.isArray(raw.planChanges)
+      ? raw.planChanges.map((change, index) => ({
+          id: `${tenantId}-plan-change-${index + 1}`,
+          date: toDateString(change.changedAt, "2026-04-01T09:00:00.000Z"),
+          fromPlan: toString(change.fromPlanCode, "Initial"),
+          toPlan: toString(change.toPlanCode, toString(raw.planCode, "starter")),
+          actor: toString(change.reason, "Billing Service")
+        }))
+      : [],
+    usage: Array.isArray(raw.usage)
+      ? raw.usage.map((metric, index) => {
+          const used = toNumber(metric.used);
+          const limit = typeof metric.limit === "number" || typeof metric.limit === "string"
+            ? toNumber(metric.limit)
+            : undefined;
+          const unit = toString(metric.unit, "");
+          return {
+            label: toString(metric.metric, `Usage ${index + 1}`),
+            value: `${used.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`,
+            helper: limit === undefined ? "Không có giới hạn gói" : `Giới hạn ${limit.toLocaleString("en-US")} ${unit}`.trim()
+          };
+        })
+      : [],
+    source: toString(raw.source, "unknown")
+  };
+}
+
+export function createOwnerBillingClient(options: OwnerBillingClientOptions): OwnerBillingClient {
+  const http = createOwnerHttpClient(options);
+
+  return {
+    async getTenantBillingDetail(tenantId) {
+      const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing`);
+      return adaptTenantBillingDetail(raw, tenantId);
+    }
+  };
+}

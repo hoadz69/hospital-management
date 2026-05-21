@@ -166,11 +166,11 @@ export function createTenantClient(options: TenantClientOptions = {}): TenantCli
   const mode = options.mode ?? "auto";
   const mockClient = createMockTenantClient();
 
-  if (mode === "mock" || (!options.baseUrl && mode === "auto")) {
+  if (mode === "mock" || (options.baseUrl === undefined && mode === "auto")) {
     return mockClient;
   }
 
-  if (!options.baseUrl) {
+  if (options.baseUrl === undefined) {
     throw new Error("Tenant API baseUrl is required in real mode.");
   }
 

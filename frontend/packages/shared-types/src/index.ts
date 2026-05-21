@@ -1,5 +1,6 @@
 ﻿export * from "./tenant";
 export * from "./ownerPlanCatalog";
+export * from "./ownerBilling";
 export * from "./websiteCms";
 export * from "./catalog";
 export * from "./booking";

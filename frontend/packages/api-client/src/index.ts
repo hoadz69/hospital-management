@@ -3,6 +3,7 @@ export * from "./clinicOperationsClient";
 export * from "./httpClient";
 export * from "./mockTenantClient";
 export * from "./owner";
+export * from "./ownerBillingClient";
 export * from "./ownerPlanCatalogClient";
 export * from "./public";
 export * from "./tenantAdapter";
