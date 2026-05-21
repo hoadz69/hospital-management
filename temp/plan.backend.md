@@ -6,6 +6,131 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-OA-ONBOARDING-TEMPLATE-WORKER-01 — Plan ready, pending implementation gate.**
+
+Decision:
+- `BE-OA-ONBOARDING-CONTRACTS-01` already persists provider-free onboarding operation-intents in Tenant Service.
+- `BE-TPL-OWNER-APPLY-CONTRACT-01` now exposes a correct Owner Super Admin Template Service/Gateway contract for `POST /api/owner/tenants/{tenantId}/template/apply`.
+- The next useful backend slice is a narrow Tenant Service background worker that processes queued `template-apply` rows through that Owner Template contract, then persists operation status. This should not add logo storage, DNS/ACME, email invite delivery, Website CMS mutation, or real template persistence.
+
+Goal:
+- Add a durable, single-operation worker for onboarding `template-apply` operation-intents:
+  - claim queued `template-apply` rows as `processing`;
+  - call Template Service Owner apply contract with tenant id, template key, `mode=full`, reason, and requestedBy;
+  - mark the operation `completed` on 2xx response;
+  - mark the operation `failed` with a safe error code/message on validation/not-found/provider failure.
+- Keep existing Owner Admin create/list operation APIs unchanged.
+
+Architecture:
+- Tenant Service owns onboarding operation request status and worker orchestration.
+- Template Service owns template apply semantics; Tenant Service calls it through an application port implemented by Infrastructure typed HTTP client.
+- API Gateway remains forward-only and is not used by the internal worker unless runtime config explicitly points to Gateway; default internal client should point to Template Service.
+- No fire-and-forget from request handlers. The worker is a hosted background service with explicit polling, retry/lease rules, and safe logging.
+
+Agents:
+- Lead + Architect + Backend + Database + QA + Documentation.
+
+Allowed files:
+- Tenant Application onboarding:
+  - `backend/services/tenant-service/src/TenantService.Application/Onboarding/**`
+- Tenant Infrastructure onboarding worker/client/persistence:
+  - `backend/services/tenant-service/src/TenantService.Infrastructure/Onboarding/**`
+  - `backend/services/tenant-service/src/TenantService.Infrastructure/Persistence/DapperTenantOnboardingOperationRepository.cs`
+  - `backend/services/tenant-service/src/TenantService.Infrastructure/DependencyInjection.cs`
+- Tenant Service config:
+  - `backend/services/tenant-service/src/TenantService.Api/appsettings.json`
+  - `backend/services/tenant-service/src/TenantService.Api/appsettings.Development.json`
+- Migration only if needed for safe worker status metadata:
+  - `backend/services/tenant-service/src/TenantService.Infrastructure/Migrations/0007_*`
+- Focused tests:
+  - `backend/services/tenant-service/tests/TenantService.Tests/**`
+- Docs after verify:
+  - `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No logo blob upload/storage.
+- No custom-domain DNS/ACME side effects.
+- No Clinic Admin invite email/Identity user creation.
+- No Website CMS mutation, public website publish, or real Template Service persistence beyond the existing Owner apply contract/stub.
+- No frontend changes in this slice.
+- No payment/billing worker work.
+
+Implementation rules:
+- Run GitNexus impact before editing each existing symbol that will be modified.
+- Do not change the create/list API contract unless needed for status evidence; if response fields change, update shared contract and FE compatibility deliberately.
+- Use parameterized SQL only.
+- Claim queued work with `for update skip locked` or equivalent row-claim pattern so multiple workers do not process the same operation.
+- Add stale `processing` recovery or avoid leaving a row permanently processing after transient exceptions.
+- Store only safe error code/message. Do not persist raw stack traces, URLs containing secrets, tokens, headers, or connection strings.
+- Config must fail fast for invalid Template Service base URL if worker is enabled; default can keep worker disabled until runtime config is ready if safer.
+- Worker loop must have poll delay/options and cancellation support.
+- Tests must cover claim/complete/fail behavior; backend tests are required for this backend slice.
+
+Proposed contracts/internal ports:
+```txt
+IOnboardingTemplateApplyClient
+- ApplyTemplateAsync(Guid tenantId, TenantOnboardingTemplateApplyWorkItem item, CancellationToken ct)
+
+ITenantOnboardingOperationRepository additions:
+- ClaimNextTemplateApplyAsync(CancellationToken ct)
+- MarkCompletedAsync(Guid operationId, CancellationToken ct)
+- MarkFailedAsync(Guid operationId, string errorCode, string errorMessage, CancellationToken ct)
+```
+
+Proposed config:
+```json
+"OnboardingTemplateApplyWorker": {
+  "Enabled": false,
+  "PollDelay": "00:00:05",
+  "ProcessingLease": "00:05:00"
+},
+"Services": {
+  "TemplateService": {
+    "BaseUrl": "http://localhost:5011",
+    "BaseUrlEnvironmentVariable": "TEMPLATE_SERVICE_URL"
+  }
+}
+```
+
+Acceptance criteria:
+- Queued `template-apply` rows can be claimed exactly once and move to `processing`.
+- Successful Template Service Owner apply response moves operation to `completed`.
+- Template Service validation/not-found/non-success response moves operation to `failed` with safe error metadata.
+- Worker does not process `logo-upload`, `custom-domain`, or `admin-invite` rows.
+- Existing onboarding operation create/list endpoints keep current behavior.
+- Tenant Service builds and tests pass.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\tenant-service\tests\TenantService.Tests\TenantService.Tests.csproj
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Runtime/server-test smoke after implementation:
+```powershell
+. .\deploy.local.ps1
+# Apply migration 0007 if created.
+# Publish/restart Tenant Service and Template Service/API Gateway as needed.
+# Seed or create one template-apply operation through Gateway.
+# Enable worker against Template Service/Gateway URL.
+# Verify operation moves queued/processing -> completed.
+# Verify unknown template or invalid payload moves operation -> failed.
+# Cleanup smoke operation rows by tenant id.
+```
+
+Current stopping point:
+- Plan written from current source/GitNexus context.
+- GitNexus query found active flow `MapTenantOnboardingOperationEndpoints -> CreateOpenConnectionAsync`.
+- Source evidence: current Tenant Service only has create/list operation-intents; repository has no claim/complete/fail worker methods yet.
+- Implementation is pending the next action/approval gate.
+
+## Completed Template Owner Apply Contract Slice
+
 **BE-TPL-OWNER-APPLY-CONTRACT-01 — Done/Verified local/source.**
 
 Decision:
