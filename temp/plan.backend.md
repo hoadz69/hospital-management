@@ -6,6 +6,135 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-BIL-OPERATIONS-PLAN-01 — Lead-plan written, approval gate.**
+
+Decision:
+- Billing persistence/read model is Done/Verified, and Owner Admin UI now labels `source=read-model`.
+- The next useful backend step is not a payment-provider integration yet. Start with a narrow, provider-free operation-intent slice so Owner Admin action buttons can call real backend contracts without Stripe/VNPay credentials, PDF generation, email queue, or suspension side effects.
+- This slice is not implemented yet. It needs owner approval before code because it creates new Billing command APIs and a new Billing schema table.
+
+Goal:
+- Add auditable Billing operation-intent contracts for Owner Admin actions: request invoice export, request payment reminder, request plan change, and request non-payment suspension review.
+- Persist operation intents in Billing Service so every Owner Admin action has tenant scope, actor, reason, status, and immutable audit trail.
+
+Architecture:
+- Billing Service remains the owner of billing operation intent data under schema `billing`.
+- API Gateway stays forward-only and does not touch DB.
+- This slice does not call payment providers, email/SMS queues, PDF renderers, Tenant Service mutation endpoints, or suspension side-effect handlers.
+- Later provider/webhook/export-worker slices can consume `billing.operation_requests` rows.
+
+Agents:
+- Lead + Architect + Backend + Database + QA + Documentation.
+
+Allowed files:
+- Create migration: `backend/services/billing-service/src/BillingService.Infrastructure/Migrations/0002_create_billing_operation_requests.sql`
+- Create contracts under `backend/shared/contracts/Billing/**`
+- Create/modify Billing Application files under `backend/services/billing-service/src/BillingService.Application/Billing/**`
+- Create/modify Billing Infrastructure files under `backend/services/billing-service/src/BillingService.Infrastructure/**`
+- Modify Billing API endpoint file: `backend/services/billing-service/src/BillingService.Api/Endpoints/TenantBillingEndpoints.cs`
+- Modify API Gateway billing client/route files under `backend/services/api-gateway/src/**/Billing/**` and `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/OwnerBillingGatewayEndpoints.cs`
+- Modify/add focused tests only under `backend/services/billing-service/tests/BillingService.Tests/**` and `backend/services/api-gateway/tests/ApiGateway.Tests/**`
+- Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No Stripe/VNPay/webhook/payment capture/refund.
+- No card/payment PII storage.
+- No PDF file generation or storage.
+- No email/SMS/Zalo send.
+- No tenant suspension side effect outside Billing Service.
+- No frontend change until backend contract is verified.
+- No production credentials or real customer billing data seed.
+
+Proposed API contract:
+```txt
+POST /api/owner/tenants/{tenantId}/billing/export-requests
+POST /api/owner/tenants/{tenantId}/billing/reminder-requests
+POST /api/owner/tenants/{tenantId}/billing/plan-change-requests
+POST /api/owner/tenants/{tenantId}/billing/suspension-requests
+GET  /api/owner/tenants/{tenantId}/billing/operation-requests
+
+Role: OwnerSuperAdmin
+Request:
+{
+  invoiceId?: uuid,
+  targetPlanCode?: string,
+  reason: string,
+  requestedBy: string
+}
+Response:
+{
+  operationId,
+  tenantId,
+  operationType,
+  status: "queued",
+  requestedBy,
+  reason,
+  createdAtUtc
+}
+```
+
+Proposed schema:
+```txt
+billing.operation_requests
+- id uuid primary key
+- tenant_id uuid not null
+- operation_type text not null
+- status text not null default 'queued'
+- invoice_id uuid null
+- target_plan_code text null
+- requested_by text not null
+- reason text not null
+- metadata_json jsonb not null default '{}'::jsonb
+- created_at_utc timestamptz not null default now()
+- updated_at_utc timestamptz not null default now()
+```
+
+Implementation rules:
+- Validate `tenantId` is non-empty GUID.
+- Require `OwnerSuperAdmin` using the same guard as billing detail.
+- Require non-empty `reason` and `requestedBy` for every operation.
+- `invoice_id` is required for export/reminder; `target_plan_code` is required for plan-change; suspension requires `reason`.
+- Repository uses parameterized SQL only.
+- New migration must be idempotent, lowercase `snake_case`, Vietnamese-commented, with `COMMENT ON`, tenant-owned rows have `tenant_id`, and indexes:
+  - `(tenant_id, created_at_utc desc)`
+  - `(tenant_id, operation_type, status)`
+
+Acceptance criteria:
+- Billing Service builds as part of backend solution.
+- Each operation endpoint returns `202 Accepted` or `201 Created` with persisted operation response for valid Owner Super Admin request.
+- Missing/invalid Owner role returns `403`; malformed tenant id returns `400`; missing required fields return validation `400`.
+- Gateway forwards all operation endpoints and preserves status/body.
+- Operation list endpoint returns only rows for the requested tenant.
+- No external provider/email/PDF/suspension side effect occurs in this slice.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Runtime/server-test smoke after approval + implementation:
+```powershell
+. .\deploy.local.ps1
+# Apply billing migration 0002 to configured PostgreSQL.
+# Start Billing Service 5033 and Gateway 5018 with BILLING_SERVICE_URL.
+# POST reminder/export/plan-change/suspension operation through Gateway as OwnerSuperAdmin => 201/202.
+# GET operation-requests for tenant => rows returned.
+# Missing Owner role => 403.
+# Missing reason/requestedBy => 400.
+# Cleanup smoke operation rows by tenant id.
+```
+
+Current stopping point:
+- Plan written only; implementation not started.
+- Approval gate: owner must approve `BE-BIL-OPERATIONS-PLAN-01` before code because this adds new backend command APIs and schema.
+
+## Completed Billing Persistence Slice
+
 **BE-BIL-PERSISTENCE-01 — Done/Verified local + server-test.**
 
 Decision:

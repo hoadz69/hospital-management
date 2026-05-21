@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-BIL-OPERATIONS-PLAN-01**: Lead-plan written / approval gate. Proposed next backend Billing slice adds provider-free operation-intent APIs for Owner Admin billing actions: export request, reminder request, plan-change request, suspension review request, and list operation requests. It would persist auditable tenant-scoped operation rows in Billing Service without Stripe/VNPay, PDF generation, email send, webhook, or tenant suspension side effects. No implementation started.
 - **BE-BIL-PERSISTENCE-01**: Done/Verified local + server-test. Billing Service now has SQL-backed read-model source: migration `0001_create_billing_read_model.sql`, application port `ITenantBillingReadModelRepository`, Dapper/Npgsql repository for `billing.*`, handler no longer fabricates contract-stub data, endpoint maps missing read model to `404`, and infrastructure fail-fast validates `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`. Server-test applied migration, seeded a dev read-model row, restarted Billing Service and API Gateway with internal `BILLING_SERVICE_URL`, verified Gateway `200 source=read-model`, missing row `404`, missing/wrong Owner role `403`, then cleaned seed rows.
 - **BE-BIL-TENANT-DETAIL-CONTRACT-01**: Done/Verified local + runtime smoke. Added first Billing Service Clean Architecture shell and read-only Owner Admin contract-stub `GET /api/owner/tenants/{tenantId}/billing`, shared `ClinicSaaS.Contracts.Billing` response DTOs, API Gateway forward-only route/client, and focused service/gateway tests. Billing Service startup now registers tenant context accessor required by RBAC placeholder middleware. Scope is explicitly contract-stub/no persistence: no Stripe/VNPay, payment capture, card/PII storage, cross-service DB read, or billing migrations.
 - **BE-CUS-DP-KEYRING-01**: Done/Verified local + server-test. Customer Service now supports opt-in ASP.NET Data Protection key-ring persistence via `CustomerService:DataProtection:KeyRingPath` / `CustomerService__DataProtection__KeyRingPath`, keeps previous behavior when unset, creates configured key-ring directory, and fails fast for unsafe placeholder/relative/whitespace paths. Server-test runtime was published/restarted with a non-repo key-ring path; sensitive patient field read-back remains valid after restart.
@@ -38,6 +39,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
+- `BE-BIL-OPERATIONS-PLAN-01` needs owner approval before implementation because it creates new Billing command APIs and migration `0002`.
 - Payment lifecycle, payment provider integration, webhook handling, PDF export, reminders, and production billing credentials remain out of scope.
 - Data Protection key-ring persistence is verified on server-test. Production/staging still need an operator-owned mounted key-ring path decision before production rollout.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
@@ -46,8 +48,8 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
-2. Later billing payment lifecycle/provider/webhook/export slice when explicitly approved.
+1. Owner approval for `BE-BIL-OPERATIONS-PLAN-01`, or ACME staging env fill/readiness after real operator values exist.
+2. Later billing payment provider/webhook/PDF/email worker slice after operation-intent contracts are verified.
 
 ## Archive Index
 
