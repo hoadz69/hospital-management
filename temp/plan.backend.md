@@ -1596,7 +1596,7 @@ No push unless owner asks.
 
 ## Blockers / Caveats
 
-- 2026-05-22 provider/runtime preflight after commit split: `deploy.local.ps1` has SSH/API Gateway basics, but tenant id is still placeholder and `IDENTITY_SERVICE_URL`, SMTP/setup URL, stable `ClinicAdminJwt` issuer/audience/signing key, ACME account email, and public HTTP-01 host are missing. Treat SMTP runtime smoke, stable JWT enablement, and ACME staging as blocked until operator fills gitignored values.
+- 2026-05-22 provider/runtime preflight after route/logout smoke: ignored local `deploy.local.ps1` has SSH/API Gateway basics, a real tenant GUID from VPS runtime, and `IdentityService__ClinicAdminJwt__*` smoke config with a non-printed signing key. `IDENTITY_SERVICE_URL`, SMTP/setup URL, ACME account email, and public HTTP-01 host are still missing. Treat SMTP runtime smoke and ACME staging as blocked until operator fills gitignored values; stable JWT runtime still needs service restart/smoke with the local config.
 - Production/staging Data Protection key-ring persistence decision remains pending before production use.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.

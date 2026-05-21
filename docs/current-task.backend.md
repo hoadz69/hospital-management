@@ -80,7 +80,7 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
-- Fresh 2026-05-22 provider preflight after route/logout smoke loaded `deploy.local.ps1` safely: SSH/API Gateway env exists and local `VITE_CLINIC_TENANT_ID` now contains a real tenant GUID from VPS runtime, but `IDENTITY_SERVICE_URL`, SMTP/setup URL, stable `ClinicAdminJwt` config, ACME account email, and `ACME_HTTP01_PUBLIC_HOST` are absent. Do not enable invite-email worker, stable JWT runtime, or ACME staging until those gitignored operator values exist.
+- Fresh 2026-05-22 provider preflight after route/logout smoke loaded `deploy.local.ps1` safely: SSH/API Gateway env exists, local `VITE_CLINIC_TENANT_ID` now contains a real tenant GUID from VPS runtime, and local `IdentityService__ClinicAdminJwt__*` smoke config exists with a non-printed signing key. `IDENTITY_SERVICE_URL`, SMTP/setup URL, ACME account email, and `ACME_HTTP01_PUBLIC_HOST` are still absent. Do not enable invite-email worker or ACME staging until those gitignored operator values exist; stable JWT runtime still needs service restart/smoke with this local config.
 - VPS moi da clone runtime smoke stack hien co va da bo sung Identity/Redis/Kafka runtime noi bo.
 - New public password setup Gateway route is source/local and server-runtime verified through Gateway to Identity; public-web UI/API smoke also passed.
 - Identity runtime worker email invite van disabled; local `deploy.local.ps1` recheck 2026-05-22 shows SMTP/provider config, password setup base URL, va local `IDENTITY_SERVICE_URL` missing, nen chua bat worker hoac chay invite-email runtime smoke. Source now fail-fast neu worker duoc bat voi setup URL thieu/placeholder/non-http.
