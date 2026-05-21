@@ -6,6 +6,43 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-READMODEL-SOURCE-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Align Owner Admin tenant billing detail with backend Billing persistence now that `GET /api/owner/tenants/{tenantId}/billing` can return `source=read-model`.
+- Keep action buttons UI-only until payment lifecycle/export/reminder/change-plan/suspend contracts exist.
+
+Scope:
+- Frontend only.
+- Update status copy and pill logic in `/clinics/:tenantId/billing`.
+- Do not add frontend test/type-test/mock-test files.
+- Do not add mock fallback.
+
+Allowed files:
+- Modify: `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `source=read-model` renders a clear `SQL read-model` status with success tone.
+- `source=contract-stub` still renders explicit `API contract-stub` warning copy.
+- Export/reminder/change-plan/suspend actions remain UI-only and mention future payment lifecycle/export/reminder contracts.
+- No new frontend type-test/contract-test/mock-test files.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+gitnexus detect-changes --scope all
+```
+
+Current stopping point:
+- Source updated and verified.
+- Verify PASS: `git diff --check` with LF/CRLF warnings only, `npm run typecheck`, `npm run build`, GitNexus detect LOW.
+
+## Completed Billing API Slice
+
 **FE-OA-BILLING-API-01 — Done/Verified source/typecheck/build.**
 
 Goal:
@@ -54,7 +91,7 @@ Current stopping point:
 - Tenant detail side request returned 500 because Tenant Service was not started in this narrow smoke; page degraded to tenant GUID and Billing data remained API-backed.
 
 Next decision:
-- Move to the next approved backend/frontend slice, or approve backend billing persistence/payment lifecycle.
+- Move to next approved backend/frontend slice, or billing payment lifecycle/export/reminder slice when approved.
 
 ## Latest Completed Runtime Slice
 

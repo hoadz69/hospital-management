@@ -19,7 +19,7 @@ const activeTab = ref<TenantBillingTab>("Invoices");
 const loading = ref(false);
 const error = ref<string | null>(null);
 const tenantBilling = ref<TenantBillingDetail>();
-const actionStatus = ref("Billing Service contract-stub chưa có persistence; thao tác export/reminder/change-plan/suspend vẫn UI-only.");
+const actionStatus = ref("Đang tải Billing Service read model; thao tác export/reminder/change-plan/suspend vẫn UI-only.");
 
 const billing = computed(() => tenantBilling.value);
 
@@ -48,7 +48,43 @@ function invoiceTone(status: TenantInvoiceStatus) {
 }
 
 function actionPending(label: string) {
-  actionStatus.value = `${label}: UI-only cho tới khi Billing Service expose persistence/payment lifecycle contract.`;
+  actionStatus.value = `${label}: UI-only cho tới khi Billing Service expose payment lifecycle/export/reminder contract.`;
+}
+
+function billingSourceLabel(source: string) {
+  if (source === "read-model") {
+    return "SQL read-model";
+  }
+
+  if (source === "contract-stub") {
+    return "API contract-stub";
+  }
+
+  return "API-backed";
+}
+
+function billingSourceTone(source: string): "success" | "warning" | "info" {
+  if (source === "read-model") {
+    return "success";
+  }
+
+  if (source === "contract-stub") {
+    return "warning";
+  }
+
+  return "info";
+}
+
+function billingSourceMessage(source: string) {
+  if (source === "read-model") {
+    return "API-backed: Billing Service đang đọc SQL read-model; payment lifecycle/export/reminder vẫn là future contract.";
+  }
+
+  if (source === "contract-stub") {
+    return "API-backed: Billing Service đang trả read-only contract-stub, chưa có persistence/payment lifecycle.";
+  }
+
+  return `API-backed: Billing Service source ${source}.`;
 }
 
 function tabId(tab: TenantBillingTab) {
@@ -72,10 +108,7 @@ async function loadTenantBilling() {
       ownerBillingClient.getTenantBillingDetail(props.tenantId)
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
-    actionStatus.value =
-      billingDetail.source === "contract-stub"
-        ? "API-backed: Billing Service đang trả read-only contract-stub, chưa có persistence/payment lifecycle."
-        : `API-backed: Billing Service source ${billingDetail.source}.`;
+    actionStatus.value = billingSourceMessage(billingDetail.source);
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -141,7 +174,7 @@ watch(() => props.tenantId, loadTenantBilling);
             <strong>{{ billing.tenantName }}</strong>
           </div>
           <PlanBadge :label="billing.planName" :tone="billing.planCode === 'premium' ? 'warning' : 'info'" />
-          <StatusPill :label="billing.source === 'contract-stub' ? 'API contract-stub' : 'API-backed'" tone="warning" />
+          <StatusPill :label="billingSourceLabel(billing.source)" :tone="billingSourceTone(billing.source)" />
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
       </AppCard>
