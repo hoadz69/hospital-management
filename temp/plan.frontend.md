@@ -6,7 +6,49 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-ID-CLINIC-ADMIN-LOGOUT-UI-01 — Done/Verified source/typecheck/build + local browser smoke.**
+**FE-WCMS-LOGO-UPLOAD-UI-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Wire the Clinic Admin Brand & Logo screen to the backend Website CMS logo binary storage endpoint from `BE-WCMS-LOGO-BINARY-STORAGE-01`.
+
+Scope:
+- Frontend Clinic Admin + shared Website CMS API/types only.
+- Add typed `WebsiteLogoAssetResponse` and `WebsiteCmsClient.uploadLogo(file)`.
+- Upload uses `multipart/form-data` to `/api/tenants/{tenantId}/website/assets/logos` with tenant context and existing Clinic Admin role header.
+- Brand & Logo light-logo card opens file picker, uploads PNG/JPG/WebP, then saves returned `logoUrl` back into Website CMS settings.
+- Website CMS real mode accepts empty `VITE_API_BASE_URL` so Vite proxy smoke can call same-origin `/api/...` without CORS or `/api/api` double-prefix.
+- Do not call Clinic Admin website routes from Owner onboarding; Owner onboarding remains provider-free operation-intent metadata flow.
+
+Files touched:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Type contract exposes `WebsiteLogoAssetResponse` with `tenantId`, `storedFileName`, `logoUrl`, `contentType`, `sizeBytes`, `sha256`.
+- Website CMS client sends multipart upload without JSON `Content-Type`.
+- Clinic Admin wrapper exposes `uploadLogo(file)` and real mode does not mock a failed upload.
+- Brand & Logo UI updates current `logoUrl` by saving settings after upload.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+TDD RED frontend typecheck failed on missing WebsiteLogoAssetResponse/uploadLogo contracts.
+GREEN full frontend typecheck PASS.
+Full frontend build PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Real UI/API smoke PASS after loading deploy.local.ps1: temporary Website CMS/Gateway/Vite local ports plus SSH Mongo tunnel; Brand & Logo loaded API-backed; upload POST 200; settings PUT 200; settings logoUrl matched /assets/tenants/{tenantId}/logos/*.png; public asset GET 200; checksum matched PNG smoke; settings cleanup restored default logoUrl; temp ports/tunnel stopped.
+GitNexus detect critical due full dirty backend Website CMS logo storage/Phase4 route + AGENTS/CLAUDE metadata; expected new frontend scope is Website CMS shared type/client, Clinic Admin wrapper/page/type-test.
+2026-05-22 fresh FE gate after server runtime asset route: git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS.
+```
+
+Current stopping point:
+- Source/typecheck/build and real UI/API smoke complete; fresh full FE gate also passes after Website CMS server runtime asset route.
+- Provider/runtime blockers remain SMTP/setup URL, production auth/OIDC, custom-domain DNS/ACME, and billing provider/PDF/email workers.
+
+**FE-ID-CLINIC-ADMIN-LOGIN-BACKED-ROUTE-LOGOUT-01 — Done/Verified real browser smoke.**
 
 Goal:
 - Them entry point dang xuat toi thieu tren cac route public-web `/patient/*` da duoc guard, xoa `jwt-internal` session trong `sessionStorage`, roi dua nguoi dung ve `/auth/login` va giu `tenantId` neu session hop le con doc duoc.
@@ -49,7 +91,7 @@ Current stopping point:
 - Verify PASS: TDD RED public-web typecheck failed on missing `buildClinicAdminLogoutRedirect`; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only.
 - Local ignored `deploy.local.ps1` now has a real tenant GUID from VPS runtime.
 - Local browser smoke PASS: unauthenticated `/patient/dashboard` redirected to login with `redirect`; seeded non-expired `jwt-internal` session rendered `/patient/dashboard`; logout cleared sessionStorage and routed to `/auth/login`.
-- Login-backed JWT browser smoke remains skipped because stable JWT runtime config is still missing.
+- Login-backed JWT browser smoke PASS after stable primary Identity/Gateway JWT runtime was refreshed: real `/auth/login` stored a complete non-expired `jwt-internal` session, `/patient/dashboard` rendered through the guard, logout cleared sessionStorage and routed to `/auth/login?tenantId=...`, and direct guarded access after logout redirected to `/auth/login?redirect=/patient/dashboard`. DB smoke user cleanup leftovers `0`; token was not printed.
 
 **FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Done/Verified source/typecheck/build.**
 
@@ -92,7 +134,7 @@ Runtime smoke gate:
 Current stopping point:
 - Implemented public-web route guard metadata for `/patient/*`, login redirect helper, and minimal `logoutClinicAdminSession()` clear-session API.
 - Verify PASS: TDD RED public-web typecheck failed on missing guard exports/logout helper; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect LOW.
-- Local browser smoke PASS with seeded session as part of `FE-ID-CLINIC-ADMIN-LOGOUT-UI-01`; login-backed JWT browser smoke remains skipped because stable JWT runtime config is still missing.
+- Local browser smoke PASS with seeded session as part of `FE-ID-CLINIC-ADMIN-LOGOUT-UI-01`; login-backed JWT browser smoke is now verified by `FE-ID-CLINIC-ADMIN-LOGIN-BACKED-ROUTE-LOGOUT-01` on the primary runtime-smoke path.
 
 ## Completed JWT Session UI Slice
 

@@ -6,31 +6,206 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-ID-CLINIC-ADMIN-JWT-SESSION-01 — Done/Verified source/local + server-test runtime smoke.**
+**BE-TPL-GATEWAY-FORWARD-01 — Done/Verified source/local.**
 
-Summary:
-- Identity login can now optionally issue a first-party signed JWT after the provider-free Clinic Admin credential check passes.
-- Added `IClinicAdminTokenIssuer`, `ClinicAdminJwtOptions`, `ClinicAdminJwtTokenIssuer`, token metadata on `ClinicAdminLoginResponse`, and matching frontend shared response fields.
-- Default remains compatible: JWT disabled returns `authMode=placeholder-rbac` with null token metadata.
-- Enabled config returns `authMode=jwt-internal`, `tokenType=Bearer`, expiry, and JWT claims for `sub`, `email`, `tenant_id`, and `clinic.admin` role.
+Goal:
+- Replace the remaining API Gateway-local Template Service contract stubs with forward-only routes to Template Service, now that Template Service owns registry/detail/apply/active/diff contract behavior.
+
+Scope:
+- Backend API Gateway only: `ITemplateServiceClient`, `TemplateServiceClient`, `Phase4ContractEndpoints`, and focused ApiGateway tests.
+- No Template Service persistence/schema change.
+- No provider, DNS, ACME, SMTP, billing, or frontend change.
+
+Acceptance criteria:
+- `GET /api/templates/` forwards to Template Service.
+- `GET /api/templates/{templateKey}` forwards escaped `templateKey`.
+- Clinic Admin `POST /api/tenants/{tenantId}/template/apply`, `GET /active`, and `POST /preview-diff` forward to Template Service with `X-Tenant-Id` and correlation id.
+- Existing Owner Super Admin template apply forwarding stays compatible.
+- Missing/mismatched tenant header still fails at Gateway guard before forwarding.
 
 Verify:
 ```txt
-TDD RED confirmed missing JWT options/issuer/token response contract.
-Focused Identity login/JWT tests PASS 20/20.
-Focused Gateway public Identity tests PASS 4/4.
-Frontend typecheck PASS.
+GitNexus pre-edit impact LOW for ITemplateServiceClient, TemplateServiceClient, and MapTemplateContract.
+TDD RED focused ApiGateway Template tests failed on missing forward methods.
+Focused Template tests PASS 12/12.
+Full ApiGateway.Tests PASS 111/111.
 git diff --check PASS with LF/CRLF warnings only.
-Backend restore/build/test PASS 446/446, build 0 warnings/errors.
-Frontend build PASS.
-GitNexus detect MEDIUM expected Identity/Gateway/public-web dirty scope plus pre-existing metadata.
-2026-05-22 runtime JWT smoke PASS on VPS temporary Identity/Gateway containers: focused Identity login/JWT tests PASS 20/20, focused Gateway public Identity tests PASS 4/4, publish Release Identity/Gateway PASS, health 200/200, valid login returned authMode=jwt-internal, token signature/issuer/audience/sub/email/tenant_id/clinic.admin claims PASS, wrong password 400, cleanup leftovers 0. Signing key/token were temporary and not printed or committed.
+Backend restore/build/test PASS after build: build 0 warnings/errors, backend tests 473/473.
+Runtime/server smoke skipped because this is a source-only Gateway forward slice with no migration/provider side effect; run Template/Gateway runtime smoke on the next deploy wave.
 ```
 
 Current stopping point:
-- Source/local implementation and runtime JWT proof are complete.
-- Stable/operator JWT issuer/audience/signing key config still needs a gitignored runtime decision before production-like enablement.
-- Next decision: frontend session/auth guard follow-up, production auth provider/OIDC selection, SMTP/provider runtime smoke, or next provider slice.
+- Source/local verification complete.
+- Next implementation step is provider config-dependent runtime smoke (SMTP/ACME), Template/Gateway runtime deploy smoke, or another approved Customer/Clinic Admin API slice.
+
+**DEVOPS-WCMS-ASSET-ROUTE-01 — Done/Verified server runtime smoke.**
+
+Goal:
+- Chốt hướng triển khai production/staging cho asset logo Website CMS sau khi `BE-WCMS-LOGO-BINARY-STORAGE-01` và `FE-WCMS-LOGO-UPLOAD-UI-01` đã verified.
+
+Decision:
+- Website CMS Service tiếp tục sở hữu upload/storage và public read endpoint `/assets/tenants/{tenantId}/logos/{fileName}`.
+- Production/staging dùng filesystem runtime mount trước: operator tạo thư mục/volume ngoài repo, mount vào container Website CMS, và set `WebsiteCms__Assets__AssetRootPath` tới path absolute trong container.
+- `WebsiteCms__Assets__PublicBasePath` giữ mặc định `/assets/tenants` để tương thích Tenant onboarding logo metadata worker và FE Brand & Logo UI.
+- Edge/reverse proxy không đọc trực tiếp file trong phase này; route `/assets/tenants/...` nên proxy tới Website CMS Service để giữ validation path traversal ở service. Nếu sau này dùng CDN/object storage, tách thành provider slice riêng.
+
+Likely files / areas if owner approves runtime apply:
+- Runtime/server only: Website CMS container env + volume mount on VPS/runtime compose or operator deployment script.
+- Optional edge config: nginx/edge forwards `/assets/tenants/` to Website CMS internal URL without rewriting tenant/file path.
+- Docs: `docs/deployment/server-bootstrap.md`, `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`.
+
+Acceptance criteria:
+- No secret, real host, real server path, connection string, uploaded customer logo, token, or SSH key is written to tracked files.
+- Website CMS container has `WebsiteCms__Assets__AssetRootPath` set to an absolute mounted path outside repo.
+- Public asset URL stays `/assets/tenants/{tenantId}/logos/{fileName}`.
+- Runtime smoke uploads a small PNG through Gateway, saves `logoUrl`, reads the public asset URL, checksum matches, and cleanup removes uploaded smoke file/settings.
+- Edge/proxy smoke, if configured, proves `/assets/tenants/...` works from the same public origin used by frontend.
+
+Verify plan before runtime apply:
+```powershell
+git diff --check
+docker compose -f infrastructure/docker/docker-compose.prod.yml config
+```
+
+Runtime smoke plan after operator/runtime values exist:
+```powershell
+. .\deploy.local.ps1
+# restart only Website CMS and API Gateway/edge if their env/route changes
+# upload logo through Gateway, GET returned logoUrl, compare SHA-256, cleanup
+```
+
+Verify:
+```txt
+Focused Website CMS logo tests PASS 45/45.
+Focused API Gateway Website CMS tests PASS 52/52.
+Published current Website CMS and API Gateway artifacts to VPS runtime-smoke.
+Restarted Website CMS under the Gateway-expected internal DNS name with server-local asset root mount and `WebsiteCms__Assets__PublicBasePath=/assets/tenants`.
+Restarted API Gateway with `CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL` pointing to the Website CMS internal DNS name.
+Edge nginx server-local config added `/assets/tenants/` proxy to Website CMS; `nginx -t` PASS and reload PASS.
+Runtime smoke PASS: Gateway health 200, Gateway logo upload 200, returned checksum matched PNG smoke, Website CMS direct asset read 200/68 bytes, edge `/assets/tenants/...` read 200/68 bytes, SHA-256 matched, uploaded smoke files cleaned.
+Gateway direct `/assets/...` remains 404 by design; public asset route is owned by edge/nginx, not API Gateway.
+Full backend restore/build/test PASS after runtime docs update: build 0 warnings/errors, backend tests 465/465.
+`git diff --check` PASS with LF/CRLF warnings only.
+GitNexus detect exit 0, risk critical because full dirty worktree includes AGENTS/CLAUDE metadata plus shared Phase4 Website CMS route and existing FE logo upload scope; expected runtime scope remains Website CMS logo storage/endpoint + Gateway forward route/client/tests + DevOps runtime handoff docs.
+```
+
+Blockers / caveats:
+- Runtime apply used server-local env/config and did not write real host/path/connection string/token/SSH key into tracked files.
+- This is filesystem provider-free runtime storage; no S3/CDN/image processing was added.
+- Production hardening still needs operator backup/retention policy for the mounted Website CMS asset directory.
+
+Current stopping point:
+- Runtime smoke is complete for Website CMS logo upload/read through Gateway + Website CMS + edge asset route.
+- Next implementation step is another approved Customer/Clinic Admin API slice, SMTP/provider runtime when config exists, auth/OIDC decision, ACME staging env fill, or billing provider worker slice.
+
+## Last Completed Slice
+
+**BE-WCMS-LOGO-BINARY-STORAGE-01 — Done/Verified source/local + local runtime smoke.**
+
+Status:
+- Implemented provider-free Website CMS filesystem logo storage, Gateway multipart forward, and public asset read path.
+- GitNexus was re-indexed before implementation; pre-edit impact was MEDIUM for `WebsiteCmsHandler`, LOW for the Website CMS endpoint/DI and Gateway client/route symbols.
+
+Goal:
+- Add provider-free logo binary storage for Website CMS so the already verified onboarding `logo-upload` metadata worker can point `LogoUrl` at a real tenant-owned file, not only a future placeholder path.
+
+Decision:
+- Website CMS Service owns logo binary intake/storage because it already owns public website settings and Mongo CMS data.
+- API Gateway stays forward-only for Clinic Admin website routes.
+- Tenant Service onboarding metadata worker remains mostly unchanged: it receives a safe stored file name and writes `/assets/tenants/{tenantId}/logos/{fileName}` into Website CMS settings.
+- Use filesystem storage first, behind explicit runtime config, as a provider-free step. Do not add S3/CDN/image transformation yet.
+
+Architecture:
+- `POST /api/tenants/{tenantId}/website/assets/logos` accepts `multipart/form-data` field `file` through API Gateway and Website CMS Service.
+- Website CMS validates tenant context, Clinic Admin role, file size, extension, and content type; accepts only `png`, `jpg/jpeg`, and `webp` for this slice.
+- Website CMS writes bytes under a configured absolute runtime asset root in a tenant-scoped path: `{AssetRootPath}/{tenantId}/logos/{storedFileName}`.
+- Response returns `StoredFileName`, `LogoUrl`, `ContentType`, `SizeBytes`, and a non-secret checksum for smoke/read-back.
+- `LogoUrl` uses `PublicBasePath` default `/assets/tenants`, matching current `OnboardingLogoMetadataWorkerOptions.LogoUrlPrefix`.
+- Add a public read path for dev/server smoke, either explicit minimal endpoint or static-file mapping, with path traversal protection. Prefer an explicit endpoint if static-file middleware cannot validate tenant/file safely.
+
+Likely files / areas:
+- Shared contract:
+  - Modify: `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- Website CMS Application:
+  - Create: `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/WebsiteLogoAssetHandler.cs`
+  - Create: `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/IWebsiteLogoAssetStorage.cs`
+  - Optionally modify: `backend/services/website-cms-service/src/WebsiteCmsService.Application/DependencyInjection.cs`
+- Website CMS Infrastructure:
+  - Create: `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Assets/WebsiteLogoAssetStorageOptions.cs`
+  - Create: `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Assets/FileSystemWebsiteLogoAssetStorage.cs`
+  - Modify: `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/DependencyInjection.cs`
+- Website CMS API:
+  - Modify: `backend/services/website-cms-service/src/WebsiteCmsService.Api/Endpoints/WebsiteCmsEndpoints.cs`
+  - Optionally modify: `backend/services/website-cms-service/src/WebsiteCmsService.Api/Program.cs` if public asset serving needs middleware.
+- API Gateway:
+  - Modify: `backend/services/api-gateway/src/ApiGateway.Application/WebsiteCms/IWebsiteCmsServiceClient.cs`
+  - Modify: `backend/services/api-gateway/src/ApiGateway.Infrastructure/WebsiteCms/WebsiteCmsServiceClient.cs`
+  - Modify: `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/Phase4ContractEndpoints.cs`
+- Tests:
+  - Add/modify focused Website CMS tests under `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/`
+  - Add/modify focused Gateway tests under `backend/services/api-gateway/tests/ApiGateway.Tests/`
+- Docs after verify:
+  - `temp/plan.backend.md`, `docs/current-task.backend.md`, and `docs/current-task.md` if checkpoint/Done state changes.
+
+Out of scope:
+- No frontend upload UI in this backend slice.
+- No S3/Azure Blob/CDN/provider SDK, image resize, virus scan, EXIF processing, favicon upload, slider media upload, Website CMS publish, DNS/ACME, or email delivery.
+- No Mongo schema migration unless the implementation proves asset metadata must be persisted; the first slice can return upload response and let current settings `LogoUrl` store the public path.
+- No secret, host path, IP, connection string, token, SSH key, or uploaded real customer logo committed or pasted into docs.
+
+Acceptance criteria:
+- Website CMS rejects missing file, zero-byte file, oversized file, unsafe filename, unsupported extension/content type, tenant mismatch, and wrong/missing Clinic Admin role.
+- Website CMS accepts a small PNG/JPEG/WebP logo and stores it only below the configured tenant-scoped logo directory.
+- Response `LogoUrl` is exactly compatible with current metadata worker path format: `/assets/tenants/{tenantId}/logos/{storedFileName}`.
+- Public asset read path returns the uploaded bytes for that tenant/file and rejects path traversal.
+- API Gateway forwards multipart upload to Website CMS, preserves tenant/correlation headers, and does not buffer/log file bytes beyond normal request handling.
+- Existing Website CMS settings/sliders/pages and Tenant onboarding metadata worker tests continue to pass.
+
+Required GitNexus pre-edit impact targets after re-index:
+```powershell
+npx gitnexus analyze
+gitnexus impact "MapWebsiteCmsEndpoints" --direction upstream
+gitnexus impact "WebsiteCmsHandler" --direction upstream
+gitnexus impact "AddWebsiteCmsServiceInfrastructure" --direction upstream
+gitnexus impact "IWebsiteCmsServiceClient" --direction upstream
+gitnexus impact "WebsiteCmsServiceClient" --direction upstream
+gitnexus impact "MapWebsiteCmsContract" --direction upstream
+```
+
+TDD / verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\website-cms-service\tests\WebsiteCmsService.Tests\WebsiteCmsService.Tests.csproj --filter "LogoAsset|WebsiteCmsEndpoint" --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter "WebsiteCmsServiceClient|WebsiteCmsGateway" --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Verify:
+```txt
+Focused Website CMS tests PASS 45/45.
+Focused API Gateway Website CMS tests PASS 52/52.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose config PASS.
+backend restore PASS.
+backend build PASS 0 warnings/errors.
+backend test PASS 445/445.
+GitNexus detect exit 0, risk critical due full dirty worktree including AGENTS/CLAUDE metadata plus Phase4ContractEndpoints spanning many flows; expected runtime scope is Website CMS logo asset storage/endpoint + Gateway forward-only route/client/tests.
+Local runtime smoke PASS: temporary Website CMS + API Gateway processes with asset root under %TEMP%; CMS/Gateway health 200/200; POST logo through Gateway returned 200 and `/assets/tenants/{tenantId}/logos/{storedFileName}`; GET public asset from Website CMS returned 68 bytes and SHA-256 checksum matched response/file; temp processes/files cleaned.
+```
+
+Blockers / caveats:
+- Production/staging still need an operator-owned mounted asset root path and edge/static asset routing decision.
+- If owner wants cloud object storage/CDN instead of filesystem MVP, stop and split a provider-specific plan before implementation.
+- If public asset serving belongs to edge/nginx rather than Website CMS Service, keep upload/storage in Website CMS and make edge routing a separate DevOps slice.
+
+Current stopping point:
+- Source/local implementation and local runtime smoke are complete.
+- No frontend logo upload UI was added in this backend slice.
+- Previous JWT runtime/login route work remains Done/Verified in `docs/current-task.backend.md` and `docs/current-task.md`.
 
 ## Completed JWT Session Slice
 
@@ -1596,7 +1771,7 @@ No push unless owner asks.
 
 ## Blockers / Caveats
 
-- 2026-05-22 provider/runtime preflight after route/logout smoke: ignored local `deploy.local.ps1` has SSH/API Gateway basics, a real tenant GUID from VPS runtime, internal Docker-network `IDENTITY_SERVICE_URL`, and `IdentityService__ClinicAdminJwt__*` smoke config with a non-printed signing key. SMTP/setup URL, ACME account email, and public HTTP-01 host are still missing. Treat SMTP runtime smoke and ACME staging as blocked until operator fills gitignored values; stable JWT runtime still needs service restart/smoke with the local config.
+- 2026-05-22 provider/runtime preflight after stable JWT runtime smoke: ignored local `deploy.local.ps1` has SSH/API Gateway basics, a real tenant GUID from VPS runtime, internal Docker-network `IDENTITY_SERVICE_URL`, and `IdentityService__ClinicAdminJwt__*` smoke config with a non-printed signing key. Primary Identity/Gateway runtime is now verified with that JWT config. SMTP/setup URL, ACME account email, and public HTTP-01 host are still missing; treat SMTP runtime smoke and ACME staging as blocked until operator fills gitignored values.
 - Production/staging Data Protection key-ring persistence decision remains pending before production use.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.

@@ -100,6 +100,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/bootstrap-da
 - Cap nhat `deploy.local.ps1` local voi Mongo URL noi bo dang `mongodb://<user>:<password>@clinic-saas-mongodb:27017/?authSource=admin`. File local nay gitignored, khong commit gia tri that.
 - Cap nhat `CLINICSAAS_TENANT_SERVICE_BASE_URL` va `DOMAIN_SERVICE_URL` local cho cac service/gateway chay trong Docker network server test.
 
+## Website CMS Logo Asset Runtime
+
+Website CMS logo upload dùng filesystem storage provider-free trong phase hiện tại. Runtime production/staging phải mount asset root ngoài repo vào container Website CMS và cấu hình bằng biến môi trường gitignored/server-local:
+
+```bash
+WebsiteCms__Assets__AssetRootPath=/var/lib/clinic-saas/website-cms-assets
+WebsiteCms__Assets__PublicBasePath=/assets/tenants
+```
+
+Quy tắc:
+- `AssetRootPath` phải là absolute path trong container, trỏ tới volume/thư mục operator quản lý ngoài repo.
+- Không ghi server path thật, host, connection string, token hoặc logo thật vào tracked docs.
+- Website CMS vẫn là service đọc/ghi file logo; edge/proxy route `/assets/tenants/` nên forward về Website CMS Service để giữ validation tenant/file và path traversal guard ở Application/API layer.
+- Nếu sau này chọn S3/CDN/object storage hoặc edge đọc file trực tiếp từ shared volume, tách thành provider/DevOps slice riêng trước khi sửa runtime.
+
+Runtime smoke tối thiểu sau khi mount/env được áp dụng:
+
+```powershell
+. .\deploy.local.ps1
+# upload small PNG through Gateway POST /api/tenants/{tenantId}/website/assets/logos
+# save returned logoUrl to Website CMS settings
+# GET logoUrl from same public/API origin, compare SHA-256, then cleanup settings/file
+```
+
 ## PostgreSQL Smoke Container
 
 Container dự kiến:
