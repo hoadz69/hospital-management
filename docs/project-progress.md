@@ -30,30 +30,29 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 | Metric | Value |
 |---|---:|
 | Total tracked items | 42 |
-| Done / Verified | 39 |
-| Remaining | 3 |
-| Percent done | 92.9% |
-| Percent remaining | 7.1% |
+| Done / Verified | 40 |
+| Remaining | 2 |
+| Percent done | 95.2% |
+| Percent remaining | 4.8% |
 
 Last completed:
-- **Frame/slice**: `V3 - Clinic Admin · Notification Preferences`
+- **Frame/slice**: `V3 - Clinic Admin · Patient Full Profile Edit`
 - **Source**: `temp/figma-v3-missing-frames-spec.md` (Source spec only, no Figma node id yet)
-- **Route/app**: `clinic-admin /settings/notifications`
-- **Commit**: `949a9e4 feat: add clinic admin notification preferences`
+- **Route/app**: `clinic-admin /patients/:patientId/edit`
+- **Commit**: pending
 - **Status**: Done/Verified mock visual
 
 Current next candidate:
-- **Frame/slice**: `V3 - Clinic Admin · Patient Full Profile Edit`
+- **Frame/slice**: `V3 - Owner Admin · Tenant Billing Detail`
 - **Source**: `temp/figma-v3-missing-frames-spec.md` (Source spec only, no Figma node id yet)
-- **Route/app**: `clinic-admin /patients/:id/edit`
+- **Route/app**: `owner-admin /owner/tenants/:id/billing`
 - **Status**: Remaining
-- **Persistence caveat**: customer-service edit, field-level encryption, and audit log contracts are not wired; frontend must stay UI-only/read-only unless backend/client contracts are opened.
+- **Persistence caveat**: billing-service detail, payment history, plan changes, usage, export/reminder/suspend contracts are not wired; frontend must stay UI-only/read-only unless backend/client contracts are opened.
 
 ## Tracked Remaining Items
 
 | Item | Source | Target | Status |
 |---|---|---|---|
-| Clinic Admin Patient Full Profile Edit | `temp/figma-v3-missing-frames-spec.md` | `clinic-admin /patients/:id/edit` | Remaining |
 | Owner Admin Tenant Billing Detail | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /owner/tenants/:id/billing` | Remaining |
 | Owner Admin Onboarding Wizard | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /owner/tenants/onboard` | Remaining |
 
@@ -62,6 +61,7 @@ Current next candidate:
 | Item | Source | Target | Status |
 |---|---|---|---|
 | Clinic Admin Notification Preferences | `temp/figma-v3-missing-frames-spec.md` | `clinic-admin /settings/notifications` | Done/Verified |
+| Clinic Admin Patient Full Profile Edit | `temp/figma-v3-missing-frames-spec.md` | `clinic-admin /patients/:patientId/edit` | Done/Verified |
 | Patient Portal Mobile | `temp/figma-v3-missing-frames-spec.md` | `public-web patient routes` | Done/Verified |
 | Patient Portal Messaging | `temp/figma-v3-missing-frames-spec.md` | `public-web /patient/messages` | Done/Verified |
 | Patient Portal Lab Results | `temp/figma-v3-missing-frames-spec.md` | `public-web /patient/lab-results` | Done/Verified |

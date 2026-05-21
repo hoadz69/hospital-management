@@ -6,6 +6,48 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-PAT-PROFILE-EDIT-01 - Clinic Admin Patient Full Profile Edit V3.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` frame `V3 - Clinic Admin · Patient Full Profile Edit`.
+- Source spec only, no Figma node id yet.
+
+Goal:
+- Add a production Clinic Admin `/patients/:patientId/edit` route for the Patient Full Profile Edit missing frame.
+- Keep the screen UI-only/read-only until customer-service exposes patient profile update, field-level encryption writes, emergency contacts, insurance, history/allergy persistence, and audit log contracts.
+- Do not fake patient update persistence, encrypted field writes, audit writes, token/cookie/storage writes, or redirect mutation.
+
+Implementation:
+- Added `patientProfileEditModel.ts` to build readonly draft sections from the existing Patient list contract plus explicit contract-gap placeholders.
+- Added `PatientProfileEditPage.vue` with header avatar/name/tags/status, 5 tabs, readonly info/insurance/emergency/history/allergy content, PII note, and UI-only save/cancel status.
+- Added `patientEditRoutePath = "/patients/:patientId/edit"` and the `patients/:patientId/edit` child route.
+- Added an `Edit profile` link from the existing `/patients` selected patient detail panel.
+
+Verify snapshot:
+```txt
+GitNexus impact before edit: `clinicAdminChildRoutes` LOW; `PatientsPage` SFC UNKNOWN/not indexed so fallback file/typecheck scope used.
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck failed on missing `patientEditRoutePath`, `patientProfileEditModel`, and route component.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+No-side-effect scan PASS for localStorage/sessionStorage/document.cookie/accessToken/refreshToken/fetch/axios/updatePatient/createPatient/deletePatient/router.push/window.location.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5195 PASS:
+- /patients desktop 1440 selected detail `Edit profile` navigates to `/patients/pat-001/edit`.
+- /patients/pat-001/edit desktop 1440 renders route, 5 tabs, PII note, emergency tab content, save UI-only pending status, and body overflow 0.
+- /patients/pat-001/edit mobile 390 renders route, 5 tabs, PII note, and body overflow 0.
+- Current console warnings/errors 0; Vite/log/Playwright artifacts cleaned.
+Progress after slice: `docs/project-progress.md` 40/42 tracked items Done = 95.2%, 4.8% remaining.
+```
+
+Current stopping point:
+- FE-CAD-PAT-PROFILE-EDIT-01 is complete in UI-only/read-only visual scope.
+- Customer-service patient update, field-level encryption writes, emergency contacts, insurance, history/allergy persistence, and audit logging remain backend/product contract gaps.
+- Next likely FE tracked frame: Owner Admin Tenant Billing Detail or Owner Admin Onboarding Wizard from `temp/figma-v3-missing-frames-spec.md`.
+
+Previous completed slice:
+
 **FE-CAD-NOTIF-PREF-01 - Clinic Admin Notification Preferences V3.** Done/Verified mock visual 2026-05-21.
 
 Source:

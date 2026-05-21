@@ -6,6 +6,7 @@ import AppointmentsPage from "../pages/AppointmentsPage.vue";
 import DoctorFormPage from "../pages/DoctorFormPage.vue";
 import StaffPage from "../pages/StaffPage.vue";
 import PatientsPage from "../pages/PatientsPage.vue";
+import PatientProfileEditPage from "../pages/PatientProfileEditPage.vue";
 import RecordsPage from "../pages/RecordsPage.vue";
 import ReportsPage from "../pages/ReportsPage.vue";
 import NotificationsPage from "../pages/NotificationsPage.vue";
@@ -27,6 +28,7 @@ export const recordsRoutePath = "/records" as const;
 export const notificationsRoutePath = "/notifications" as const;
 export const settingsRoutePath = "/settings" as const;
 export const notificationPreferencesRoutePath = "/settings/notifications" as const;
+export const patientEditRoutePath = "/patients/:patientId/edit" as const;
 export const doctorCreateRoutePath = "/staff/new" as const;
 export const doctorEditRoutePath = "/staff/:staffId/edit" as const;
 export const websiteRootRoutePath = "/website" as const;
@@ -109,6 +111,14 @@ export const clinicAdminChildRoutes = [
     meta: {
       title: "Patients List",
       subtitle: "API-backed patient list, PII guard va detail tabs theo Figma V3."
+    }
+  },
+  {
+    path: "patients/:patientId/edit",
+    component: PatientProfileEditPage,
+    meta: {
+      title: "Patient Full Profile Edit",
+      subtitle: "Ho so day du voi PII/encryption/audit handoff theo missing-frame V3."
     }
   },
   {

@@ -183,6 +183,9 @@ onMounted(loadPatients);
               <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
               <p>{{ patientDetail.summary }}</p>
             </div>
+            <RouterLink v-if="selectedPatient" class="detail-edit-link" :to="`/patients/${selectedPatient.id}/edit`">
+              Edit profile
+            </RouterLink>
           </div>
 
           <div class="detail-tags">
@@ -507,6 +510,21 @@ onMounted(loadPatients);
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.detail-edit-link {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  margin-left: auto;
+  padding: 0 12px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font-size: 12px;
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .detail-tags,
