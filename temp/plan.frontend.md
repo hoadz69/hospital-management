@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-ID-CLINIC-ADMIN-LOGOUT-UI-01 — Done/Verified source/typecheck/build.**
+**FE-ID-CLINIC-ADMIN-LOGOUT-UI-01 — Done/Verified source/typecheck/build + local browser smoke.**
 
 Goal:
 - Them entry point dang xuat toi thieu tren cac route public-web `/patient/*` da duoc guard, xoa `jwt-internal` session trong `sessionStorage`, roi dua nguoi dung ve `/auth/login` va giu `tenantId` neu session hop le con doc duoc.
@@ -47,7 +47,9 @@ GitNexus note:
 Current stopping point:
 - Added typed logout redirect builder, visible logout controls on all guarded public-web patient topbars, and route push back to `/auth/login` after clearing the stored session.
 - Verify PASS: TDD RED public-web typecheck failed on missing `buildClinicAdminLogoutRedirect`; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only.
-- Runtime browser smoke skipped because stable JWT runtime config and non-placeholder tenant env remain unavailable; behavior is source/typecheck/build verified only.
+- Local ignored `deploy.local.ps1` now has a real tenant GUID from VPS runtime.
+- Local browser smoke PASS: unauthenticated `/patient/dashboard` redirected to login with `redirect`; seeded non-expired `jwt-internal` session rendered `/patient/dashboard`; logout cleared sessionStorage and routed to `/auth/login`.
+- Login-backed JWT browser smoke remains skipped because stable JWT runtime config is still missing.
 
 **FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Done/Verified source/typecheck/build.**
 
@@ -90,7 +92,7 @@ Runtime smoke gate:
 Current stopping point:
 - Implemented public-web route guard metadata for `/patient/*`, login redirect helper, and minimal `logoutClinicAdminSession()` clear-session API.
 - Verify PASS: TDD RED public-web typecheck failed on missing guard exports/logout helper; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect LOW.
-- Runtime browser smoke skipped because stable JWT runtime config and non-placeholder tenant env are still not available.
+- Local browser smoke PASS with seeded session as part of `FE-ID-CLINIC-ADMIN-LOGOUT-UI-01`; login-backed JWT browser smoke remains skipped because stable JWT runtime config is still missing.
 
 ## Completed JWT Session UI Slice
 
