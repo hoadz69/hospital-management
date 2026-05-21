@@ -6,6 +6,8 @@ import type {
   Appointment,
   AppointmentStatus,
   ClinicService,
+  CreateAppointmentRequest,
+  CreatePatientRequest,
   CreateStaffRequest,
   Patient,
   UpdatePatientEmergencyContactRequest,
@@ -59,6 +61,8 @@ export type ClinicOperationsClient = {
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(date: string): Promise<ClinicOperationsResult<Appointment[]>>;
+  createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
+  createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
@@ -224,6 +228,14 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       );
     },
 
+    async createAppointment(request) {
+      if (!realClient) {
+        throw new Error("Create appointment requires the real Clinic Operations API.");
+      }
+
+      return realClient.createAppointment(request);
+    },
+
     async updateAppointmentStatus(appointmentId, status) {
       if (!realClient) {
         return updateMockAppointmentStatus(appointmentId, status);
@@ -247,6 +259,14 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async createPatient(request) {
+      if (!realClient) {
+        throw new Error("Create patient requires the real Clinic Operations API.");
+      }
+
+      return realClient.createPatient(request);
     },
 
     async updatePatient(patientId, request) {

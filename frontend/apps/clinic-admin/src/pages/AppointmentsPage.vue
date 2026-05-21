@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { Appointment, AppointmentStatus } from "@clinic-saas/shared-types";
+import type { Appointment, AppointmentStatus, BookingSource, CreateAppointmentRequest } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   appointmentCalendarDays,
@@ -23,8 +23,11 @@ const loading = ref(false);
 const errorMessage = ref("");
 const drawerMessage = ref("");
 const calendarModeStatus = ref("");
+const createAppointmentStatus = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
 const updatingAppointmentId = ref("");
+const creatingAppointment = ref(false);
+const showCreateAppointmentForm = ref(false);
 const calendarMode = ref<AppointmentCalendarMode>("week");
 const filterDate = ref("2026-05-18");
 const appointments = ref<Appointment[]>([]);
@@ -34,6 +37,7 @@ const filters = ref<AppointmentCalendarFilter>({
   serviceId: "all",
   status: "all"
 });
+const createAppointmentForm = ref<CreateAppointmentRequest>(buildEmptyCreateAppointmentForm());
 
 const statusOptions: { value: AppointmentStatus | "all"; label: string }[] = [
   { value: "all", label: "Status: All" },
@@ -83,6 +87,34 @@ function closeDetail() {
   drawerMessage.value = "";
 }
 
+function buildEmptyCreateAppointmentForm(): CreateAppointmentRequest {
+  return {
+    patientName: "",
+    patientPhone: "",
+    serviceId: "",
+    serviceName: "",
+    staffId: "",
+    staffName: "",
+    date: filterDate.value,
+    startTime: "08:30",
+    endTime: "09:00",
+    source: "phone",
+    notes: ""
+  };
+}
+
+function openCreateAppointmentForm() {
+  createAppointmentForm.value = buildEmptyCreateAppointmentForm();
+  showCreateAppointmentForm.value = true;
+  createAppointmentStatus.value = "";
+}
+
+function cancelCreateAppointment() {
+  showCreateAppointmentForm.value = false;
+  createAppointmentForm.value = buildEmptyCreateAppointmentForm();
+  createAppointmentStatus.value = "";
+}
+
 function selectCalendarMode(mode: AppointmentCalendarMode) {
   if (mode === "week") {
     calendarMode.value = mode;
@@ -92,6 +124,34 @@ function selectCalendarMode(mode: AppointmentCalendarMode) {
 
   calendarModeStatus.value =
     `UI-only: ${mode[0].toUpperCase() + mode.slice(1)} view chờ day/month range query và layout contract; vẫn giữ Week grid hiện tại.`;
+}
+
+async function createAppointment() {
+  creatingAppointment.value = true;
+  createAppointmentStatus.value = "";
+  errorMessage.value = "";
+
+  try {
+    const saved = await clinicOperationsClient.createAppointment({
+      ...createAppointmentForm.value,
+      patientName: createAppointmentForm.value.patientName.trim(),
+      patientPhone: createAppointmentForm.value.patientPhone.trim(),
+      serviceId: createAppointmentForm.value.serviceId.trim(),
+      serviceName: createAppointmentForm.value.serviceName?.trim() ?? "",
+      staffId: createAppointmentForm.value.staffId.trim(),
+      staffName: createAppointmentForm.value.staffName?.trim() ?? "",
+      notes: createAppointmentForm.value.notes.trim()
+    });
+    appointments.value = [saved, ...appointments.value.filter((item) => item.id !== saved.id)];
+    selectedAppointmentId.value = saved.id;
+    showCreateAppointmentForm.value = false;
+    createAppointmentForm.value = buildEmptyCreateAppointmentForm();
+    createAppointmentStatus.value = "Da tao lich hen moi qua Appointment API.";
+  } catch (error) {
+    createAppointmentStatus.value = error instanceof Error ? error.message : "Khong tao duoc lich hen moi.";
+  } finally {
+    creatingAppointment.value = false;
+  }
 }
 
 async function loadAppointments() {
@@ -175,6 +235,7 @@ onMounted(loadAppointments);
         <span class="toolbar-spacer"></span>
 
         <StatusPill :label="dataSourceLabel" tone="info" />
+        <AppButton label="+ Lich hen" @click="openCreateAppointmentForm" />
 
         <select v-model="filters.staffId" class="filter-select" aria-label="Loc theo bac si">
           <option v-for="option in staffOptions" :key="option.value" :value="option.value">
@@ -198,6 +259,70 @@ onMounted(loadAppointments);
       <p v-if="calendarModeStatus" class="calendar-mode-status" role="status" aria-live="polite">
         {{ calendarModeStatus }}
       </p>
+      <p v-if="createAppointmentStatus" class="calendar-mode-status" role="status" aria-live="polite">
+        {{ createAppointmentStatus }}
+      </p>
+
+      <form
+        v-if="showCreateAppointmentForm"
+        class="create-appointment-panel"
+        aria-label="Tao lich hen moi"
+        @submit.prevent="createAppointment"
+      >
+        <label>
+          <span>Benh nhan</span>
+          <input v-model="createAppointmentForm.patientName" type="text" autocomplete="name" required />
+        </label>
+        <label>
+          <span>So dien thoai</span>
+          <input v-model="createAppointmentForm.patientPhone" type="tel" autocomplete="tel" required />
+        </label>
+        <label>
+          <span>Service ID</span>
+          <input v-model="createAppointmentForm.serviceId" type="text" required />
+        </label>
+        <label>
+          <span>Service name</span>
+          <input v-model="createAppointmentForm.serviceName" type="text" required />
+        </label>
+        <label>
+          <span>Staff ID</span>
+          <input v-model="createAppointmentForm.staffId" type="text" required />
+        </label>
+        <label>
+          <span>Staff name</span>
+          <input v-model="createAppointmentForm.staffName" type="text" required />
+        </label>
+        <label>
+          <span>Ngay hen</span>
+          <input v-model="createAppointmentForm.date" type="date" required />
+        </label>
+        <label>
+          <span>Bat dau</span>
+          <input v-model="createAppointmentForm.startTime" type="time" required />
+        </label>
+        <label>
+          <span>Ket thuc</span>
+          <input v-model="createAppointmentForm.endTime" type="time" required />
+        </label>
+        <label>
+          <span>Nguon</span>
+          <select v-model="createAppointmentForm.source" required>
+            <option value="online">Online</option>
+            <option value="phone">Phone</option>
+            <option value="walk_in">Walk-in</option>
+            <option value="referral">Referral</option>
+          </select>
+        </label>
+        <label class="create-appointment-notes">
+          <span>Ghi chu</span>
+          <input v-model="createAppointmentForm.notes" type="text" />
+        </label>
+        <div class="create-appointment-actions">
+          <AppButton label="Huy" variant="secondary" :disabled="creatingAppointment" @click="cancelCreateAppointment" />
+          <AppButton label="Tao lich hen" type="submit" :loading="creatingAppointment" />
+        </div>
+      </form>
 
       <EmptyState
         v-if="appointments.length === 0"
@@ -369,6 +494,60 @@ onMounted(loadAppointments);
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.create-appointment-panel {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--color-surface-elevated);
+}
+
+.create-appointment-panel label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.create-appointment-panel span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.create-appointment-panel input,
+.create-appointment-panel select {
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.create-appointment-panel input:focus,
+.create-appointment-panel select:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 2px;
+}
+
+.create-appointment-notes,
+.create-appointment-actions {
+  grid-column: span 2;
+}
+
+.create-appointment-actions {
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .calendar-shell {
@@ -666,6 +845,10 @@ onMounted(loadAppointments);
   .week-label {
     flex: 1 1 180px;
   }
+
+  .create-appointment-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {
@@ -678,6 +861,19 @@ onMounted(loadAppointments);
   .detail-drawer {
     width: 100vw;
     padding: 20px;
+  }
+
+  .create-appointment-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .create-appointment-notes,
+  .create-appointment-actions {
+    grid-column: auto;
+  }
+
+  .create-appointment-actions {
+    justify-content: stretch;
   }
 
   .detail-row {

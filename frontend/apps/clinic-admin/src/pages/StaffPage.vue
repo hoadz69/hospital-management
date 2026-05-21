@@ -22,6 +22,7 @@ const staff = ref<StaffMember[]>([]);
 const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
 const staffActionStatus = ref("");
+const savingSchedule = ref(false);
 const router = useRouter();
 
 const doctorCards = computed(() => createDoctorCards(staff.value));
@@ -52,9 +53,29 @@ function openEditDoctorForm(id: string) {
   void router.push(`/staff/${id}/edit`);
 }
 
-function recordScheduleSave() {
-  const doctorName = selectedDoctorCard.value?.displayName ?? "bác sĩ đang chọn";
-  staffActionStatus.value = `UI-only: Schedule save cho ${doctorName} chờ staff schedule mutation; chưa gọi API.`;
+async function saveSchedule() {
+  const doctor = selectedDoctor.value;
+  if (!doctor) {
+    staffActionStatus.value = "Chon bac si truoc khi luu lich lam viec.";
+    return;
+  }
+
+  savingSchedule.value = true;
+  staffActionStatus.value = "";
+
+  try {
+    const saved = await clinicOperationsClient.updateStaffSchedule(doctor.id, {
+      schedule: doctor.schedule,
+      assignedServices: doctor.assignedServices
+    });
+    staff.value = staff.value.map((member) => member.id === saved.id ? saved : member);
+    selectedDoctorId.value = saved.id;
+    staffActionStatus.value = `Da luu lich lam viec cho ${saved.fullName}.`;
+  } catch (error) {
+    staffActionStatus.value = error instanceof Error ? error.message : "Khong luu duoc lich lam viec.";
+  } finally {
+    savingSchedule.value = false;
+  }
 }
 
 function selectScheduleMode(mode: "weekly" | "one-off") {
@@ -170,7 +191,7 @@ onMounted(loadStaff);
                 One-off
               </button>
             </div>
-            <AppButton label="Save" @click="recordScheduleSave" />
+            <AppButton label="Save" :loading="savingSchedule" @click="saveSchedule" />
           </div>
         </div>
 

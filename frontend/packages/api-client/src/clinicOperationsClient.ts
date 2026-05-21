@@ -5,6 +5,7 @@ import type {
   BookingSource,
   ClinicService,
   CreateAppointmentRequest,
+  CreatePatientRequest,
   CreateStaffRequest,
   Patient,
   PatientGender,
@@ -74,6 +75,7 @@ export type ClinicOperationsClient = {
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(date: string): Promise<AppointmentListResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
+  createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<PatientListResponse>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
@@ -430,6 +432,24 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptAppointment(raw);
+    },
+
+    async createPatient(request) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/`,
+        {
+          method: "POST",
+          body: {
+            fullName: request.fullName,
+            gender: request.gender,
+            dateOfBirth: request.dateOfBirth,
+            phone: request.phone,
+            email: request.email,
+            address: request.address
+          }
+        }
+      );
+      return adaptPatient(raw);
     },
 
     async updateAppointmentStatus(appointmentId, status) {

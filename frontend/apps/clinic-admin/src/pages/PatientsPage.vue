@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { Patient, PatientStatus } from "@clinic-saas/shared-types";
+import type { CreatePatientRequest, Patient, PatientStatus } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildPatientDetail,
@@ -21,12 +21,15 @@ const patients = ref<Patient[]>([]);
 const selectedPatientId = ref<string | null>(null);
 const activeDetailTab = ref("History");
 const patientActionStatus = ref("");
+const showCreatePatientForm = ref(false);
+const creatingPatient = ref(false);
 const filters = ref<PatientDirectoryFilter>({
   query: "",
   status: "active",
   lastVisit: "all",
   tag: "all"
 });
+const createPatientForm = ref<CreatePatientRequest>(buildEmptyCreatePatientForm());
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const filteredPatients = computed(() => filterPatientDirectoryRows(patients.value, filters.value));
@@ -41,9 +44,50 @@ function selectPatient(patientId: string) {
   activeDetailTab.value = "History";
 }
 
-function recordCreatePatientAction() {
-  patientActionStatus.value =
-    "UI-only: Create patient chờ Customer patient mutation API và PII audit contract; chưa gọi persistence.";
+function buildEmptyCreatePatientForm(): CreatePatientRequest {
+  return {
+    fullName: "",
+    gender: "other",
+    dateOfBirth: "",
+    phone: "",
+    email: "",
+    address: ""
+  };
+}
+
+function openCreatePatientForm() {
+  showCreatePatientForm.value = true;
+  patientActionStatus.value = "";
+}
+
+function cancelCreatePatient() {
+  showCreatePatientForm.value = false;
+  createPatientForm.value = buildEmptyCreatePatientForm();
+  patientActionStatus.value = "";
+}
+
+async function createPatient() {
+  creatingPatient.value = true;
+  patientActionStatus.value = "";
+  try {
+    const created = await clinicOperationsClient.createPatient({
+      ...createPatientForm.value,
+      fullName: createPatientForm.value.fullName.trim(),
+      phone: createPatientForm.value.phone.trim(),
+      email: createPatientForm.value.email.trim(),
+      address: createPatientForm.value.address.trim()
+    });
+    patients.value = [created, ...patients.value.filter((patient) => patient.id !== created.id)];
+    selectedPatientId.value = created.id;
+    activeDetailTab.value = "History";
+    showCreatePatientForm.value = false;
+    createPatientForm.value = buildEmptyCreatePatientForm();
+    patientActionStatus.value = "Da tao benh nhan moi qua Patient API.";
+  } catch (error) {
+    patientActionStatus.value = error instanceof Error ? error.message : "Khong tao duoc benh nhan moi.";
+  } finally {
+    creatingPatient.value = false;
+  }
 }
 
 async function loadPatients() {
@@ -111,9 +155,49 @@ onMounted(loadPatients);
           </option>
         </select>
 
-        <AppButton label="+ Benh nhan moi" @click="recordCreatePatientAction" />
+        <AppButton label="+ Benh nhan moi" @click="openCreatePatientForm" />
         <StatusPill :label="dataSourceLabel" tone="info" />
       </section>
+
+      <form
+        v-if="showCreatePatientForm"
+        class="create-patient-panel"
+        aria-label="Tao benh nhan moi"
+        @submit.prevent="createPatient"
+      >
+        <label>
+          <span>Ho ten</span>
+          <input v-model="createPatientForm.fullName" type="text" autocomplete="name" required />
+        </label>
+        <label>
+          <span>Gioi tinh</span>
+          <select v-model="createPatientForm.gender" required>
+            <option value="female">Nu</option>
+            <option value="male">Nam</option>
+            <option value="other">Khac</option>
+          </select>
+        </label>
+        <label>
+          <span>Ngay sinh</span>
+          <input v-model="createPatientForm.dateOfBirth" type="date" required />
+        </label>
+        <label>
+          <span>So dien thoai</span>
+          <input v-model="createPatientForm.phone" type="tel" autocomplete="tel" required />
+        </label>
+        <label>
+          <span>Email</span>
+          <input v-model="createPatientForm.email" type="email" autocomplete="email" />
+        </label>
+        <label class="create-patient-address">
+          <span>Dia chi</span>
+          <input v-model="createPatientForm.address" type="text" autocomplete="street-address" />
+        </label>
+        <div class="create-patient-actions">
+          <AppButton label="Huy" variant="secondary" :disabled="creatingPatient" @click="cancelCreatePatient" />
+          <AppButton label="Tao benh nhan" type="submit" :loading="creatingPatient" />
+        </div>
+      </form>
 
       <p v-if="patientActionStatus" class="patient-action-status" role="status" aria-live="polite">
         {{ patientActionStatus }}
@@ -252,6 +336,7 @@ onMounted(loadPatients);
 }
 
 .patient-filters,
+.create-patient-panel,
 .patient-table-card,
 .patient-detail-card {
   border: 1px solid var(--color-border-subtle);
@@ -321,10 +406,56 @@ onMounted(loadPatients);
 }
 
 .filter-select:focus,
+.create-patient-panel input:focus,
+.create-patient-panel select:focus,
 .detail-tab:focus-visible,
 .patient-table-row:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 2px;
+}
+
+.create-patient-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.create-patient-panel label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.create-patient-panel span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.create-patient-panel input,
+.create-patient-panel select {
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.create-patient-address {
+  grid-column: span 2;
+}
+
+.create-patient-actions {
+  grid-column: span 2;
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .patients-main-grid {
@@ -623,6 +754,19 @@ onMounted(loadPatients);
   .filter-select {
     width: 100%;
     box-sizing: border-box;
+  }
+
+  .create-patient-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .create-patient-address,
+  .create-patient-actions {
+    grid-column: auto;
+  }
+
+  .create-patient-actions {
+    justify-content: stretch;
   }
 
   .patient-table-card,

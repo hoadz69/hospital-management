@@ -12,6 +12,175 @@ Next frontend decision:
 - New V3 frame only when owner/Lead approves a concrete frame/slice.
 - Next Clinic Admin API/UI slice must define scope/files/acceptance/verify here before coding.
 
+## Latest Completed Runtime Slice
+
+**FE-CAD-STAFF-SCHEDULE-UI-01**: Done/Verified source + real UI/API smoke 2026-05-21.
+
+Implemented:
+- Clinic Admin `/staff` Save button now calls `clinicOperationsClient.updateStaffSchedule` for the selected doctor.
+- UI updates the selected staff row from API response and shows success/error status.
+- No new frontend test/type-test/mock-test files were added.
+
+Verify:
+```txt
+git diff --check PASS with LF/CRLF warnings only.
+frontend typecheck PASS.
+frontend build PASS.
+Real UI/API smoke PASS through Vite proxy + SSH tunnel to server-test Gateway: prepared one smoke doctor through Gateway; `/staff` showed `API-backed`; GET `/api/tenants/{tenantId}/catalog/staff` returned 200; Save called PUT `/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule` and returned 200; UI showed success; Gateway read-back matched 1 schedule; DB cleanup deleted 1 smoke staff and remaining count 0. Console only favicon 404 noise.
+```
+
+Runtime note:
+- Real smoke used gitignored SSH/runtime env from `deploy.local.ps1`; no host, tenant GUID, key path, or connection string was written to docs.
+- Local `5018` SSH tunnel and Vite dev server were stopped after smoke.
+
+## Previous Slice Plan - FE-CAD-STAFF-SCHEDULE-UI-01
+
+Scope:
+- Frontend only.
+- Replace the UI-only schedule Save placeholder on `/staff` with `clinicOperationsClient.updateStaffSchedule`.
+- Keep the existing weekly schedule UI and submit the selected doctor's current schedule/assignedServices.
+- No new mock fallback implementation; use the existing wrapper behavior.
+
+Allowed files:
+- Modify: `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `/staff` Save calls the existing schedule mutation for the selected doctor.
+- UI shows success/error status and updates the selected staff row from API response.
+- Real UI/API smoke through server-test Gateway shows `API-backed`, PUT returns 200, read-back keeps the selected schedule.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+## Completed Runtime Slice
+
+**FE-CAD-APT-CREATE-01**: Done/Verified source + real UI/API smoke 2026-05-21.
+
+Implemented:
+- `createAppointment` added to the Clinic Admin operations wrapper using the existing package API client contract.
+- `/appointments` now has a compact inline appointment create form on the existing calendar surface.
+- Create action posts to `POST /api/tenants/{tenantId}/appointments/` in real mode.
+- No new frontend type-test/contract-test/mock-test files and no new mock fallback implementation were added.
+
+Verify:
+```txt
+git diff --check PASS with LF/CRLF warnings only.
+frontend typecheck PASS.
+frontend build PASS.
+Real UI/API smoke PASS through Vite proxy + SSH tunnel to server-test Gateway: `/appointments` showed `API-backed`; GET `/api/tenants/{tenantId}/appointments/?date=2026-05-18` returned 200; POST create returned 201; UI inserted and selected the created appointment; Gateway read-back matched 1; DB cleanup deleted 1 and remaining count 0. Console only favicon 404 noise.
+```
+
+Runtime note:
+- Real smoke used gitignored SSH/runtime env from `deploy.local.ps1`; no host, tenant GUID, key path, or connection string was written to docs.
+- Local `5018` SSH tunnel and Vite dev server were stopped after smoke.
+
+## Previous Slice Plan - FE-CAD-APT-CREATE-01
+
+Scope:
+- Frontend only.
+- Add `createAppointment` to the Clinic Admin operations wrapper using existing package API client contract.
+- Add a compact inline appointment create form on `/appointments`, keeping the current calendar layout.
+- Real mode posts to `POST /api/tenants/{tenantId}/appointments/`.
+- No new mock fallback implementation; if no real API client is configured, create action fails clearly instead of adding mock-only behavior.
+
+Allowed files:
+- Modify: `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- Modify: `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Out of scope:
+- No backend change.
+- No Figma change.
+- No new frontend tests/type-tests/mock tests.
+- No appointment reschedule/cancel/slot-lock work.
+
+Acceptance criteria:
+- `/appointments` exposes an inline create form with required patient/service/staff/date/time fields.
+- Save calls `clinicOperationsClient.createAppointment`.
+- Created appointment is inserted/selected in the current calendar state and success/error state is visible.
+- Real UI/API smoke through server-test Gateway shows `API-backed`, POST returns `201`, read-back matches, and DB cleanup removes the smoke row.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+## Completed Runtime Slice
+
+**FE-CAD-PAT-CREATE-01**: Done/Verified source + real UI/API smoke 2026-05-21.
+
+Implemented:
+- `ClinicOperationsClient` now exposes `createPatient(request: CreatePatientRequest): Promise<Patient>` in package and app wrapper.
+- Package API client posts create patient payload to `POST /api/tenants/{tenantId}/patients/`.
+- No new frontend type-test/contract-test/mock-test files and no new mock fallback implementation remain in the diff.
+- `/patients` CTA now opens an inline create form, saves through `clinicOperationsClient.createPatient`, inserts/selects the returned patient, and reports success/error state.
+
+Verify:
+```txt
+git diff --check PASS with LF/CRLF warnings only.
+frontend typecheck PASS.
+frontend build PASS.
+GitNexus detect-changes MEDIUM: expected frontend API/client/page symbols plus GitNexus metadata.
+Real UI/API smoke PASS through Vite proxy + SSH tunnel to server-test Gateway: `/patients` showed `API-backed`; network GET `/api/tenants/{tenantId}/patients/` returned 200; POST create returned 201; UI row count 0 -> 1; new patient selected; Gateway read-back matched 1; DB cleanup deleted 1 and remaining count 0.
+```
+
+Scope:
+- Frontend only.
+- No backend changes; backend/Gateway create patient route already exists.
+- No new Figma file or visual redesign.
+- No patient PII/sensitive fields on create; insurance/emergency/medical background stay in the existing edit page with audit reason.
+
+Runtime note:
+- Real smoke used gitignored SSH/runtime env from `deploy.local.ps1`; no host, tenant GUID, key path, or connection string was written to docs.
+- Local `5018` SSH tunnel and Vite dev server were stopped after smoke.
+
+## Previous Slice Plan - FE-CAD-PAT-CREATE-01
+
+Scope:
+- Frontend only.
+- Add `createPatient` to shared/clinic operations clients.
+- Replace the `/patients` CTA placeholder with a compact production create form on the existing page; keep current layout and Figma-derived surface.
+- No new mock fallback implementation; if no real API client is configured, create action fails clearly instead of adding mock-only behavior.
+
+Agents:
+- Lead + Frontend + QA + Documentation.
+
+Allowed files:
+- Modify: `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- Modify: `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- Modify: `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Out of scope:
+- No backend changes; backend/Gateway create patient route already exists.
+- No new Figma file or visual redesign.
+- No patient PII/sensitive fields on create; insurance/emergency/medical background stay in the existing edit page with audit reason.
+- No real UI smoke marked Done unless backend services and real tenant env are available.
+
+Acceptance criteria:
+- `ClinicOperationsClient` exposes `createPatient(request: CreatePatientRequest): Promise<Patient>` in package and app wrapper.
+- API client posts the `CreatePatientRequest` body to `/api/tenants/{tenantId}/patients/` and adapts the created patient response.
+- `/patients` CTA opens an inline create form, validates required name/phone/gender/date fields through HTML controls, saves through `clinicOperationsClient.createPatient`, inserts/selects the returned patient, and reports success/error state.
+- `npm run typecheck` and `npm run build` under `frontend` PASS.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+
 ## Completed Runtime Slice
 
 **FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke 2026-05-21.
