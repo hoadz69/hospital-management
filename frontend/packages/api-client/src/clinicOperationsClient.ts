@@ -10,6 +10,7 @@ import type {
   PatientGender,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
+  UpdatePatientMedicalBackgroundRequest,
   PatientListResponse,
   PatientStatus,
   ServiceCategory,
@@ -55,6 +56,12 @@ type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   emergencyContactName?: unknown;
   emergencyContactRelationship?: unknown;
   emergencyContactPhone?: unknown;
+  medicalHistoryChronic?: unknown;
+  medicalHistorySurgeries?: unknown;
+  medicalHistoryFamily?: unknown;
+  allergyDrug?: unknown;
+  allergyFood?: unknown;
+  allergyEnvironmental?: unknown;
 };
 
 export type ClinicOperationsClient = {
@@ -72,6 +79,7 @@ export type ClinicOperationsClient = {
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
+  updatePatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Promise<Patient>;
 };
 
 function resolveTenantId(source: ClinicTenantContext): string {
@@ -256,6 +264,18 @@ function adaptPatient(raw: BackendPatient): Patient {
       name: toString(raw.emergencyContactName, ""),
       relationship: toString(raw.emergencyContactRelationship, ""),
       phone: toString(raw.emergencyContactPhone, "")
+    },
+    medicalBackground: {
+      history: {
+        chronic: toString(raw.medicalHistoryChronic, ""),
+        surgeries: toString(raw.medicalHistorySurgeries, ""),
+        family: toString(raw.medicalHistoryFamily, "")
+      },
+      allergies: {
+        drug: toString(raw.allergyDrug, ""),
+        food: toString(raw.allergyFood, ""),
+        environmental: toString(raw.allergyEnvironmental, "")
+      }
     },
     medicalNotes: Array.isArray(raw.medicalNotes) ? raw.medicalNotes as Patient["medicalNotes"] : [],
     lastVisit: toNullableString(raw.lastVisit),
@@ -476,6 +496,24 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
             name: request.name,
             relationship: request.relationship,
             phone: request.phone
+          }
+        }
+      );
+      return adaptPatient(raw);
+    },
+
+    async updatePatientMedicalBackground(patientId, request) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/medical-background`,
+        {
+          method: "PUT",
+          body: {
+            medicalHistoryChronic: request.history.chronic,
+            medicalHistorySurgeries: request.history.surgeries,
+            medicalHistoryFamily: request.history.family,
+            allergyDrug: request.allergies.drug,
+            allergyFood: request.allergies.food,
+            allergyEnvironmental: request.allergies.environmental
           }
         }
       );

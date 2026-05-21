@@ -7,6 +7,7 @@ import type {
   Patient,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
+  UpdatePatientMedicalBackgroundRequest,
   StaffMember,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
@@ -146,6 +147,18 @@ const mockPatients: Patient[] = [
       relationship: "Nguoi than",
       phone: "0901000222"
     },
+    medicalBackground: {
+      history: {
+        chronic: "Tang huyet ap nhe, theo doi dinh ky",
+        surgeries: "",
+        family: "Me dai thao duong type 2"
+      },
+      allergies: {
+        drug: "Penicillin - can xac minh truoc khi ke toa",
+        food: "Hai san - benh nhan tu khai",
+        environmental: "Bui min, phan hoa theo mua"
+      }
+    },
     medicalNotes: [
       { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyen Thanh Lan", content: "Kham tong quat dinh ky, chi so binh thuong." }
     ],
@@ -175,6 +188,18 @@ const mockPatients: Patient[] = [
       name: "Tran Gia Bao",
       relationship: "Lien he du phong",
       phone: "0901000333"
+    },
+    medicalBackground: {
+      history: {
+        chronic: "Tang huyet ap, roi loan lipid mau",
+        surgeries: "",
+        family: "Cha co tien su benh tim mach"
+      },
+      allergies: {
+        drug: "",
+        food: "",
+        environmental: ""
+      }
     },
     medicalNotes: [
       { id: "note-2", date: "2026-05-10", staffName: "BS. Tran Quoc Huy", content: "Tai kham tim mach, huyet ap on dinh." }
@@ -206,6 +231,18 @@ const mockPatients: Patient[] = [
       relationship: "",
       phone: ""
     },
+    medicalBackground: {
+      history: {
+        chronic: "",
+        surgeries: "",
+        family: ""
+      },
+      allergies: {
+        drug: "",
+        food: "",
+        environmental: ""
+      }
+    },
     medicalNotes: [],
     lastVisit: "2026-04-20",
     totalVisits: 3,
@@ -233,6 +270,18 @@ const mockPatients: Patient[] = [
       name: "Pham Thi Mai",
       relationship: "Vo",
       phone: "0901000444"
+    },
+    medicalBackground: {
+      history: {
+        chronic: "",
+        surgeries: "",
+        family: ""
+      },
+      allergies: {
+        drug: "",
+        food: "",
+        environmental: ""
+      }
     },
     medicalNotes: [
       { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyen Thanh Lan", content: "Benh nhan khong tai kham theo hen." }
@@ -263,6 +312,18 @@ const mockPatients: Patient[] = [
       name: "",
       relationship: "",
       phone: ""
+    },
+    medicalBackground: {
+      history: {
+        chronic: "",
+        surgeries: "",
+        family: ""
+      },
+      allergies: {
+        drug: "",
+        food: "",
+        environmental: ""
+      }
     },
     medicalNotes: [],
     lastVisit: null,
@@ -435,6 +496,25 @@ export function updateMockPatientEmergencyContact(patientId: string, request: Up
       name: request.name,
       relationship: request.relationship,
       phone: request.phone
+    },
+    updatedAt: new Date().toISOString()
+  };
+  const patientIndex = mockPatients.findIndex((item) => item.id === patientId);
+  mockPatients.splice(patientIndex, 1, updated);
+  return clone(updated);
+}
+
+export function updateMockPatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Patient {
+  const patient = mockPatients.find((item) => item.id === patientId);
+  if (!patient) {
+    throw new Error("Patient not found.");
+  }
+
+  const updated: Patient = {
+    ...patient,
+    medicalBackground: {
+      history: { ...request.history },
+      allergies: { ...request.allergies }
     },
     updatedAt: new Date().toISOString()
   };

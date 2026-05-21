@@ -25,3 +25,5 @@ draft satisfies PatientProfileEditDraft;
 draft.info.fullName satisfies string;
 draft.insurance.verifyStatus satisfies string;
 draft.emergencyContacts[0]?.phone satisfies string | undefined;
+draft.history.chronic satisfies string;
+draft.allergies.drug satisfies string;

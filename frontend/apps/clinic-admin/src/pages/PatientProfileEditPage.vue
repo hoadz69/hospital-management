@@ -5,6 +5,7 @@ import type {
   Patient,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
+  UpdatePatientMedicalBackgroundRequest,
   UpdatePatientRequest
 } from "@clinic-saas/shared-types";
 import { StatePanel, StatusPill } from "@clinic-saas/ui";
@@ -26,15 +27,12 @@ const saving = ref(false);
 const coreForm = ref<UpdatePatientRequest | null>(null);
 const insuranceForm = ref<UpdatePatientInsuranceRequest | null>(null);
 const emergencyContactForm = ref<UpdatePatientEmergencyContactRequest | null>(null);
+const medicalBackgroundForm = ref<UpdatePatientMedicalBackgroundRequest | null>(null);
 
 const patientId = computed(() => String(route.params.patientId ?? ""));
 const patient = computed(() => patients.value.find((item) => item.id === patientId.value) ?? null);
 const draft = computed(() => (patient.value ? buildPatientProfileEditDraft(patient.value) : null));
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
-
-function fieldRows(values: object) {
-  return Object.entries(values).map(([label, value]) => ({ label, value }));
-}
 
 function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
   return {
@@ -66,6 +64,13 @@ function buildEmergencyContactForm(patientRecord: Patient): UpdatePatientEmergen
   };
 }
 
+function buildMedicalBackgroundForm(patientRecord: Patient): UpdatePatientMedicalBackgroundRequest {
+  return {
+    history: { ...patientRecord.medicalBackground.history },
+    allergies: { ...patientRecord.medicalBackground.allergies }
+  };
+}
+
 async function saveCoreProfile() {
   if (!patient.value || !coreForm.value) {
     return;
@@ -77,7 +82,7 @@ async function saveCoreProfile() {
     const saved = await clinicOperationsClient.updatePatient(patient.value.id, coreForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
     editStatus.value =
-      "Đã lưu thông tin cơ bản qua Customer patient update API; bảo hiểm, liên hệ khẩn, tiền sử, dị ứng và audit mã hóa vẫn chưa được persistence.";
+      "Đã lưu thông tin cơ bản qua Customer patient update API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
   } catch (error) {
     editStatus.value = error instanceof Error ? error.message : "Không lưu được hồ sơ bệnh nhân.";
   } finally {
@@ -123,6 +128,25 @@ async function saveEmergencyContactProfile() {
   }
 }
 
+async function saveMedicalBackgroundProfile() {
+  if (!patient.value || !medicalBackgroundForm.value) {
+    return;
+  }
+
+  saving.value = true;
+  editStatus.value = "";
+  try {
+    const saved = await clinicOperationsClient.updatePatientMedicalBackground(patient.value.id, medicalBackgroundForm.value);
+    patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
+    editStatus.value =
+      "Đã lưu tiền sử và dị ứng qua Customer patient medical-background API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
+  } catch (error) {
+    editStatus.value = error instanceof Error ? error.message : "Không lưu được tiền sử và dị ứng.";
+  } finally {
+    saving.value = false;
+  }
+}
+
 function saveActiveSection() {
   if (activeTab.value === "Bảo hiểm") {
     void saveInsuranceProfile();
@@ -131,6 +155,11 @@ function saveActiveSection() {
 
   if (activeTab.value === "Liên hệ khẩn") {
     void saveEmergencyContactProfile();
+    return;
+  }
+
+  if (activeTab.value === "Tiền sử" || activeTab.value === "Dị ứng") {
+    void saveMedicalBackgroundProfile();
     return;
   }
 
@@ -164,6 +193,7 @@ watch(
     coreForm.value = patientRecord ? buildCoreForm(patientRecord) : null;
     insuranceForm.value = patientRecord ? buildInsuranceForm(patientRecord) : null;
     emergencyContactForm.value = patientRecord ? buildEmergencyContactForm(patientRecord) : null;
+    medicalBackgroundForm.value = patientRecord ? buildMedicalBackgroundForm(patientRecord) : null;
   },
   { immediate: true }
 );
@@ -303,24 +333,40 @@ watch(
           </label>
         </div>
 
-        <div v-else-if="activeTab === 'Tiền sử'" class="field-grid">
-          <label v-for="row in fieldRows(draft.history)" :key="row.label" class="profile-field profile-field--wide">
-            <span>{{ row.label }}</span>
-            <textarea :value="row.value" readonly rows="3"></textarea>
+        <div v-else-if="activeTab === 'Tiền sử' && medicalBackgroundForm" class="field-grid">
+          <label class="profile-field profile-field--wide">
+            <span>Bệnh mạn tính</span>
+            <textarea v-model="medicalBackgroundForm.history.chronic" rows="3"></textarea>
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Phẫu thuật/thủ thuật</span>
+            <textarea v-model="medicalBackgroundForm.history.surgeries" rows="3"></textarea>
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Tiền sử gia đình</span>
+            <textarea v-model="medicalBackgroundForm.history.family" rows="3"></textarea>
           </label>
         </div>
 
-        <div v-else class="field-grid">
-          <label v-for="row in fieldRows(draft.allergies)" :key="row.label" class="profile-field profile-field--wide">
-            <span>{{ row.label }}</span>
-            <textarea :value="row.value" readonly rows="3"></textarea>
+        <div v-else-if="medicalBackgroundForm" class="field-grid">
+          <label class="profile-field profile-field--wide">
+            <span>Dị ứng thuốc</span>
+            <textarea v-model="medicalBackgroundForm.allergies.drug" rows="3"></textarea>
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Dị ứng thực phẩm</span>
+            <textarea v-model="medicalBackgroundForm.allergies.food" rows="3"></textarea>
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Dị ứng môi trường</span>
+            <textarea v-model="medicalBackgroundForm.allergies.environmental" rows="3"></textarea>
           </label>
         </div>
       </section>
 
       <section class="pii-note" aria-label="PII audit note">
         <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
-        <p>Thông tin cơ bản, bảo hiểm và liên hệ khẩn đã có Customer patient API riêng; mã hóa field-level, audit write, tiền sử và dị ứng vẫn chờ contract riêng.</p>
+        <p>Thông tin cơ bản, bảo hiểm, liên hệ khẩn, tiền sử và dị ứng đã có Customer patient API riêng; mã hóa field-level và audit write vẫn chờ contract riêng.</p>
       </section>
 
       <footer class="edit-actions">
@@ -332,6 +378,7 @@ watch(
               || (!coreForm && activeTab === 'Thông tin')
               || (!insuranceForm && activeTab === 'Bảo hiểm')
               || (!emergencyContactForm && activeTab === 'Liên hệ khẩn')
+              || (!medicalBackgroundForm && (activeTab === 'Tiền sử' || activeTab === 'Dị ứng'))
           "
           @click="saveActiveSection"
         >

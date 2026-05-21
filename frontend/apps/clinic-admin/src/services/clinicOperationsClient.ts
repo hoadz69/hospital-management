@@ -10,6 +10,7 @@ import type {
   Patient,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
+  UpdatePatientMedicalBackgroundRequest,
   StaffMember,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
@@ -28,6 +29,7 @@ import {
   updateMockPatient,
   updateMockPatientEmergencyContact,
   updateMockPatientInsurance,
+  updateMockPatientMedicalBackground,
   updateMockStaff,
   updateMockStaffSchedule,
   updateMockService
@@ -62,6 +64,7 @@ export type ClinicOperationsClient = {
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
+  updatePatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Promise<Patient>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -291,6 +294,22 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         }
 
         return updateMockPatientEmergencyContact(patientId, request);
+      }
+    },
+
+    async updatePatientMedicalBackground(patientId, request) {
+      if (!realClient) {
+        return updateMockPatientMedicalBackground(patientId, request);
+      }
+
+      try {
+        return await realClient.updatePatientMedicalBackground(patientId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockPatientMedicalBackground(patientId, request);
       }
     }
   };

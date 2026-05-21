@@ -8,6 +8,7 @@ import type {
   UpdatePatientRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientEmergencyContactRequest,
+  UpdatePatientMedicalBackgroundRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
@@ -47,6 +48,18 @@ async function assertClinicOperationsClient() {
     name: "Nguyen Minh Anh",
     relationship: "Nguoi than",
     phone: "0901000222"
+  };
+  const patientMedicalBackgroundRequest: UpdatePatientMedicalBackgroundRequest = {
+    history: {
+      chronic: "Tang huyet ap",
+      surgeries: "Mo ruot thua 2020",
+      family: "Me dai thao duong"
+    },
+    allergies: {
+      drug: "Penicillin",
+      food: "Hai san",
+      environmental: "Phan hoa"
+    }
   };
   const updatedPatient = await client.updatePatient("pat-001", patientUpdateRequest);
   const serviceRequest: UpsertServiceRequest = {
@@ -92,6 +105,7 @@ async function assertClinicOperationsClient() {
   patients.items[0] satisfies Patient | undefined;
   (await client.updatePatientInsurance("pat-001", patientInsuranceRequest)) satisfies Patient;
   (await client.updatePatientEmergencyContact("pat-001", patientEmergencyContactRequest)) satisfies Patient;
+  (await client.updatePatientMedicalBackground("pat-001", patientMedicalBackgroundRequest)) satisfies Patient;
   createdService satisfies ClinicService;
   updatedService satisfies ClinicService;
   createdStaff satisfies StaffMember;
@@ -99,6 +113,8 @@ async function assertClinicOperationsClient() {
   scheduledStaff.schedule[0]?.dayOfWeek satisfies number | undefined;
   scheduledStaff.assignedServices[0] satisfies string | undefined;
   updatedPatient satisfies Patient;
+  updatedPatient.medicalBackground.history.chronic satisfies string;
+  updatedPatient.medicalBackground.allergies.drug satisfies string;
   services.source satisfies "api" | "mock";
 }
 

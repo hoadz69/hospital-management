@@ -59,9 +59,6 @@ export const patientProfileEditTabs = [
 ] as const satisfies readonly PatientProfileEditTab[];
 
 export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEditDraft {
-  const chronicNote = patient.medicalNotes.find((note) => /man tinh|chronic|tăng huyết áp|đái tháo đường/i.test(note.content));
-  const allergyNote = patient.medicalNotes.find((note) => /di ung|dị ứng|allerg/i.test(note.content));
-
   return {
     id: patient.id,
     avatarInitial: patient.fullName.charAt(0),
@@ -91,14 +88,14 @@ export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEd
       }
     ],
     history: {
-      chronic: chronicNote?.content ?? "Chưa có dữ liệu bệnh mạn tính từ customer-service.",
-      surgeries: "Chưa có dữ liệu phẫu thuật từ customer-service.",
-      family: "Chưa có dữ liệu tiền sử gia đình từ customer-service."
+      chronic: patient.medicalBackground.history.chronic,
+      surgeries: patient.medicalBackground.history.surgeries,
+      family: patient.medicalBackground.history.family
     },
     allergies: {
-      drug: allergyNote?.content ?? "Penicillin - cần xác minh trước khi kê toa",
-      food: "Hải sản - bệnh nhân tự khai",
-      environmental: "Bụi mịn, phấn hoa theo mùa"
+      drug: patient.medicalBackground.allergies.drug,
+      food: patient.medicalBackground.allergies.food,
+      environmental: patient.medicalBackground.allergies.environmental
     }
   };
 }

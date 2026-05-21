@@ -21,6 +21,7 @@ export type Patient = {
   status: PatientStatus;
   insurance: PatientInsurance;
   emergencyContact: PatientEmergencyContact;
+  medicalBackground: PatientMedicalBackground;
   medicalNotes: MedicalNote[];
   lastVisit: string | null;
   totalVisits: number;
@@ -63,3 +64,22 @@ export type PatientEmergencyContact = {
 };
 
 export type UpdatePatientEmergencyContactRequest = PatientEmergencyContact;
+
+export type PatientMedicalHistory = {
+  chronic: string;
+  surgeries: string;
+  family: string;
+};
+
+export type PatientAllergyProfile = {
+  drug: string;
+  food: string;
+  environmental: string;
+};
+
+export type PatientMedicalBackground = {
+  history: PatientMedicalHistory;
+  allergies: PatientAllergyProfile;
+};
+
+export type UpdatePatientMedicalBackgroundRequest = PatientMedicalBackground;
