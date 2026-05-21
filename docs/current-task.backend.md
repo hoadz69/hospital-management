@@ -41,7 +41,8 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
+1. Approve or reject proposed `BE-BIL-TENANT-DETAIL-CONTRACT-01` in `temp/plan.backend.md` to unblock Owner Admin billing backend contract.
+2. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
 
 ## Archive Index
 

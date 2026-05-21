@@ -6,11 +6,90 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**No active implementation slice approved.**
+**BE-BIL-TENANT-DETAIL-CONTRACT-01 — proposed lead-plan, approval gate.**
 
-Next backend decision:
-- ACME staging can resume only after real gitignored operator values exist: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store env.
-- Otherwise choose the next approved Customer/Clinic Admin API slice and write scope/files/acceptance/verify here before coding.
+Decision needed before coding:
+- Owner/Lead approve this backend slice explicitly, or choose another slice.
+- ACME staging remains blocked until real gitignored operator values exist: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store env.
+
+Goal:
+- Create the first Billing Service contract/runtime slice so Owner Admin tenant billing detail can stop being UI-only in a later FE wire.
+- Keep scope read-only: tenant billing summary, invoices, payments, plan changes, and usage snapshot for one tenant.
+
+Architecture:
+- `billing-service` owns billing read-model contracts and future PostgreSQL schema under a `billing` schema.
+- API Gateway forwards Owner Admin `/api/owner/tenants/{tenantId}/billing` to Billing Service.
+- This slice does **not** query Tenant Service private tables from Billing Service. Any tenant display data needed by FE can stay in Owner Admin from existing Tenant API until a later orchestration/BFF slice.
+
+Agents:
+- Lead + Architect + Backend + Database + QA + Documentation.
+
+Allowed file areas:
+- Create/modify Billing Service projects only under `backend/services/billing-service/src/**` and `backend/services/billing-service/tests/**`.
+- Add shared billing contracts under `backend/shared/contracts/Billing/**`.
+- Add API Gateway forward-only route/client files under `backend/services/api-gateway/src/**` and focused tests under `backend/services/api-gateway/tests/**`.
+- Update solution/project references if Billing Service projects are missing.
+- Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`.
+
+Out of scope:
+- No frontend changes in this slice.
+- No Stripe/VNPay, webhook, payment capture/refund, PDF export, reminder email, suspension side effect, or production payment credentials.
+- No cross-service DB read from Billing Service into Tenant Service schema.
+- No real payment PII/card storage.
+
+Planned API contract:
+```txt
+GET /api/owner/tenants/{tenantId}/billing
+Role: OwnerSuperAdmin
+Permission: billing/read or existing Owner billing read permission if already present.
+Response:
+{
+  tenantId,
+  planCode,
+  planName,
+  mrr,
+  outstanding,
+  nextInvoiceDate,
+  invoices[],
+  payments[],
+  planChanges[],
+  usage[]
+}
+```
+
+Implementation rules:
+- Use Clean Architecture projects like Domain/Template/Website CMS services.
+- Shared contract XML docs and code comments must be Vietnamese where added.
+- If persistence is included in the approved slice, migration must be SQL-first, idempotent, lowercase `snake_case`, with Vietnamese comments and `tenant_id` on tenant-owned tables.
+- If the approved slice stays contract-stub only, response must clearly mark stub/read-model status and must not be documented as full billing persistence.
+
+Acceptance criteria:
+- Billing Service builds as part of backend solution.
+- Billing endpoint returns deterministic read-only data for a valid tenant GUID without hardcoded real tenant/secret values.
+- Missing/invalid owner role returns `403`; malformed tenant id returns `400`; valid owner request returns `200`.
+- API Gateway forwards the same endpoint and preserves status/body.
+- Docs clearly state contract/stub vs persistence status.
+
+Verify plan:
+```powershell
+git diff --check
+D:\tools\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln
+D:\tools\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore
+D:\tools\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Server-test smoke after implementation if runtime env is available:
+```powershell
+. .\deploy.local.ps1
+# Start/publish Billing Service and API Gateway with internal Billing Service URL.
+# GET /api/owner/tenants/{tenantId}/billing with OwnerSuperAdmin header => 200.
+# Wrong owner role => 403.
+```
+
+Current stopping point:
+- Plan-only. No code has been changed for `BE-BIL-TENANT-DETAIL-CONTRACT-01`.
+- Owner/Lead approval is required before implementation because this is a new backend service slice with DB/service-boundary implications.
 
 ## Completed Runtime Slice
 
