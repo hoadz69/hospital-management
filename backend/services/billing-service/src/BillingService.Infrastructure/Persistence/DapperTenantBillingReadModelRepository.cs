@@ -79,7 +79,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
 
-        var payments = await db.QueryAsync<TenantBillingPaymentResponse>(
+        var paymentRows = await db.QueryAsync<TenantBillingPaymentRow>(
             new CommandDefinition(
                 """
                 select
@@ -95,7 +95,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
 
-        var planChanges = await db.QueryAsync<TenantBillingPlanChangeResponse>(
+        var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
                 select
@@ -133,10 +133,27 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
             summary.Outstanding,
             summary.NextInvoiceDate,
             invoices.AsList(),
-            payments.AsList(),
-            planChanges.AsList(),
+            paymentRows.Select(row => new TenantBillingPaymentResponse(
+                row.PaymentId,
+                ToUtcOffset(row.PaidAt),
+                row.Amount,
+                row.Method,
+                row.Status)).ToList(),
+            planChangeRows.Select(row => new TenantBillingPlanChangeResponse(
+                ToUtcOffset(row.ChangedAt),
+                row.FromPlanCode,
+                row.ToPlanCode,
+                row.Reason)).ToList(),
             usage.AsList(),
             summary.Source);
+    }
+
+    private static DateTimeOffset ToUtcOffset(DateTime value)
+    {
+        var utcValue = value.Kind == DateTimeKind.Utc
+            ? value
+            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return new DateTimeOffset(utcValue);
     }
 
     private sealed record TenantBillingSummaryRow(
@@ -147,4 +164,17 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         decimal Outstanding,
         DateOnly NextInvoiceDate,
         string Source);
+
+    private sealed record TenantBillingPaymentRow(
+        Guid PaymentId,
+        DateTime PaidAt,
+        decimal Amount,
+        string Method,
+        string Status);
+
+    private sealed record TenantBillingPlanChangeRow(
+        DateTime ChangedAt,
+        string? FromPlanCode,
+        string ToPlanCode,
+        string Reason);
 }

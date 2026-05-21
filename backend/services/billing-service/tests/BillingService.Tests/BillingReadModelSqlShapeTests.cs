@@ -44,6 +44,21 @@ public sealed class BillingReadModelSqlShapeTests
         Assert.Contains("limit_value as Limit", source, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Xác nhận repository map `timestamptz` qua row nội bộ trước khi tạo DTO có DateTimeOffset.
+    /// </summary>
+    [Fact]
+    public void DapperBillingRepository_ConvertsTimestampRowsToDateTimeOffsetDtos()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.Contains("TenantBillingPaymentRow", source, StringComparison.Ordinal);
+        Assert.Contains("TenantBillingPlanChangeRow", source, StringComparison.Ordinal);
+        Assert.Contains("ToUtcOffset", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("QueryAsync<TenantBillingPaymentResponse>", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("QueryAsync<TenantBillingPlanChangeResponse>", source, StringComparison.Ordinal);
+    }
+
     private static string FindMigration()
     {
         var root = FindRepositoryRoot();

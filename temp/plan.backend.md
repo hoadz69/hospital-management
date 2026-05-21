@@ -6,11 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-BIL-PERSISTENCE-01 — In Progress, source/local verified; runtime smoke pending.**
+**BE-BIL-PERSISTENCE-01 — Done/Verified local + server-test.**
 
 Decision:
 - Active full-team continuation prompt was treated as the implementation trigger for the scoped plan.
-- Runtime DB migration/seed/Gateway smoke still must pass before this slice is Done.
+- Runtime DB migration/seed/Gateway smoke passed on server-test; seed rows were cleaned after smoke.
 
 Goal:
 - Replace Billing Service deterministic `contract-stub` with a SQL-backed read model owned by Billing Service.
@@ -96,7 +96,7 @@ Index/query paths:
 TDD/implementation plan:
 1. DONE: Update Billing handler tests to assert repository-backed data by injecting a fake repository returning summary/children for a tenant, and assert `Source == "read-model"`.
 2. DONE: Add handler test for repository miss: valid tenant with no read model returns `billing.not_found`.
-3. DONE: Add SQL shape and repository alias tests; full repository DB behavior remains covered by runtime smoke when DB is available.
+3. DONE: Add SQL shape, repository alias, and timestamptz mapping regression tests; full repository DB behavior covered by server-test runtime smoke.
 4. DONE: Implement `ITenantBillingReadModelRepository.GetTenantBillingAsync(Guid tenantId, CancellationToken ct)`.
 5. DONE: Implement Dapper repository with parameterized SQL and no dynamic user input.
 6. DONE: Add migration SQL with Vietnamese comments, `COMMENT ON`, lowercase snake_case, idempotent objects, constraints, and indexes.
@@ -134,10 +134,11 @@ Runtime/server-test smoke after implementation:
 ```
 
 Current stopping point:
-- Source/local implementation complete.
+- Source/local implementation complete and server-test runtime smoke passed.
 - Files touched: Billing Service Application handler/port, API endpoint/Program, Infrastructure csproj/DI/Dapper repository/migration, BillingService.Tests.
-- Verify PASS: BillingService.Tests 11/11; backend restore/build/test 323/323; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW.
-- Runtime smoke pending: apply migration to configured PostgreSQL, seed one non-secret/dev read-model row, run Billing Service with `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`, run Gateway with `BILLING_SERVICE_URL`, verify `200 source=read-model`, missing row `404`, wrong/missing Owner role `403`.
+- Verify PASS: BillingService.Tests 12/12; backend restore/build/test 324/324; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW/no changes detected after focused fix.
+- Server-test runtime smoke PASS after loading `deploy.local.ps1`: migration apply PASS; seed counts summaries/invoices/payments/plan_changes/usage all 1; Billing health 200; Gateway health 200; Gateway billing seeded tenant 200 with source `read-model`, planCode `enterprise`, invoices 1, payments 1, usage 1; missing read model row 404; missing Owner role 403; wrong Owner role 403; seed cleanup counts all 0.
+- Follow-up: payment lifecycle/provider/webhook/export/reminder remains out of scope until a later approved billing slice.
 
 ## Completed Runtime Slice - Billing Contract
 
