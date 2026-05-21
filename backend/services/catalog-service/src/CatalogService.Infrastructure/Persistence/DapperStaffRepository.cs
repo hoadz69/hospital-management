@@ -29,15 +29,23 @@ public sealed class DapperStaffRepository : IStaffRepository
         var result = await db.QueryAsync<StaffMemberEntity>(
             """SELECT id, tenant_id AS TenantId, full_name AS FullName, role, specialization, phone, email, avatar_url AS AvatarUrl, status, created_at AS CreatedAt, updated_at AS UpdatedAt FROM catalog.staff_members WHERE tenant_id = @TenantId ORDER BY full_name""",
             new { TenantId = tenantId });
-        return result.AsList();
+        var staff = result.AsList();
+        await AttachStaffDetailsAsync(db, tenantId, staff);
+        return staff;
     }
 
     public async Task<StaffMemberEntity?> GetByIdAsync(Guid tenantId, Guid staffId)
     {
         using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<StaffMemberEntity>(
+        var staff = await db.QuerySingleOrDefaultAsync<StaffMemberEntity>(
             """SELECT id, tenant_id AS TenantId, full_name AS FullName, role, specialization, phone, email, avatar_url AS AvatarUrl, status, created_at AS CreatedAt, updated_at AS UpdatedAt FROM catalog.staff_members WHERE tenant_id = @TenantId AND id = @Id""",
             new { TenantId = tenantId, Id = staffId });
+        if (staff is not null)
+        {
+            await AttachStaffDetailsAsync(db, tenantId, [staff]);
+        }
+
+        return staff;
     }
 
     public async Task InsertAsync(StaffMemberEntity entity)
@@ -56,4 +64,131 @@ public sealed class DapperStaffRepository : IStaffRepository
             """UPDATE catalog.staff_members SET full_name = @FullName, role = @Role, specialization = @Specialization, phone = @Phone, email = @Email, avatar_url = @AvatarUrl, status = @Status, updated_at = @UpdatedAt WHERE tenant_id = @TenantId AND id = @Id""",
             entity);
     }
+
+    public async Task ReplaceScheduleAsync(
+        Guid tenantId,
+        Guid staffId,
+        IReadOnlyList<StaffWorkScheduleEntity> schedule,
+        IReadOnlyList<Guid> assignedServiceIds)
+    {
+        await using var db = new NpgsqlConnection(_connectionString);
+        await db.OpenAsync();
+        await using var transaction = await db.BeginTransactionAsync();
+        var now = DateTime.UtcNow;
+
+        await db.ExecuteAsync(
+            """
+            delete from catalog.staff_work_schedules
+            where tenant_id = @TenantId and staff_id = @StaffId
+            """,
+            new { TenantId = tenantId, StaffId = staffId },
+            transaction);
+
+        await db.ExecuteAsync(
+            """
+            delete from catalog.staff_service_assignments
+            where tenant_id = @TenantId and staff_id = @StaffId
+            """,
+            new { TenantId = tenantId, StaffId = staffId },
+            transaction);
+
+        foreach (var item in schedule)
+        {
+            await db.ExecuteAsync(
+                """
+                insert into catalog.staff_work_schedules
+                    (id, tenant_id, staff_id, day_of_week, start_time, end_time, is_available, created_at, updated_at)
+                values
+                    (@Id, @TenantId, @StaffId, @DayOfWeek, @StartTime, @EndTime, @IsAvailable, @CreatedAt, @UpdatedAt)
+                """,
+                new
+                {
+                    Id = item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
+                    TenantId = tenantId,
+                    StaffId = staffId,
+                    item.DayOfWeek,
+                    item.StartTime,
+                    item.EndTime,
+                    item.IsAvailable,
+                    CreatedAt = item.CreatedAt == default ? now : item.CreatedAt,
+                    UpdatedAt = now
+                },
+                transaction);
+        }
+
+        foreach (var serviceId in assignedServiceIds.Distinct())
+        {
+            await db.ExecuteAsync(
+                """
+                insert into catalog.staff_service_assignments
+                    (tenant_id, staff_id, service_id, created_at, updated_at)
+                values
+                    (@TenantId, @StaffId, @ServiceId, @Now, @Now)
+                """,
+                new { TenantId = tenantId, StaffId = staffId, ServiceId = serviceId, Now = now },
+                transaction);
+        }
+
+        await db.ExecuteAsync(
+            """
+            update catalog.staff_members
+            set updated_at = @Now
+            where tenant_id = @TenantId and id = @StaffId
+            """,
+            new { TenantId = tenantId, StaffId = staffId, Now = now },
+            transaction);
+
+        await transaction.CommitAsync();
+    }
+
+    private static async Task AttachStaffDetailsAsync(
+        IDbConnection db,
+        Guid tenantId,
+        IReadOnlyList<StaffMemberEntity> staff)
+    {
+        if (staff.Count == 0)
+        {
+            return;
+        }
+
+        var staffIds = staff.Select(item => item.Id).ToArray();
+        var schedules = (await db.QueryAsync<StaffWorkScheduleEntity>(
+            """
+            select
+                id,
+                tenant_id as TenantId,
+                staff_id as StaffId,
+                day_of_week as DayOfWeek,
+                start_time as StartTime,
+                end_time as EndTime,
+                is_available as IsAvailable,
+                created_at as CreatedAt,
+                updated_at as UpdatedAt
+            from catalog.staff_work_schedules
+            where tenant_id = @TenantId and staff_id = any(@StaffIds)
+            order by staff_id, day_of_week
+            """,
+            new { TenantId = tenantId, StaffIds = staffIds })).AsList();
+        var assignments = (await db.QueryAsync<StaffServiceAssignmentRow>(
+            """
+            select staff_id as StaffId, service_id as ServiceId
+            from catalog.staff_service_assignments
+            where tenant_id = @TenantId and staff_id = any(@StaffIds)
+            order by staff_id, service_id
+            """,
+            new { TenantId = tenantId, StaffIds = staffIds })).AsList();
+
+        var schedulesByStaff = schedules.GroupBy(item => item.StaffId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<StaffWorkScheduleEntity>)group.ToArray());
+        var assignmentsByStaff = assignments.GroupBy(item => item.StaffId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<Guid>)group.Select(item => item.ServiceId).ToArray());
+
+        foreach (var member in staff)
+        {
+            member.Schedule = schedulesByStaff.TryGetValue(member.Id, out var memberSchedule) ? memberSchedule : [];
+            member.AssignedServices = assignmentsByStaff.TryGetValue(member.Id, out var memberAssignments) ? memberAssignments : [];
+        }
+    }
+
+    private sealed record StaffServiceAssignmentRow(Guid StaffId, Guid ServiceId);
 }

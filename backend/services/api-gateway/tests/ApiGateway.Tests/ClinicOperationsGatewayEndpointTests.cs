@@ -47,6 +47,8 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("PUT", "/api/tenants/{tenantId:guid}/catalog/services/{serviceId:guid}"),
             ("GET", "/api/tenants/{tenantId:guid}/catalog/staff"),
             ("POST", "/api/tenants/{tenantId:guid}/catalog/staff"),
+            ("PUT", "/api/tenants/{tenantId:guid}/catalog/staff/{staffId:guid}"),
+            ("PUT", "/api/tenants/{tenantId:guid}/catalog/staff/{staffId:guid}/schedule"),
             ("GET", "/api/tenants/{tenantId:guid}/appointments/"),
             ("POST", "/api/tenants/{tenantId:guid}/appointments/"),
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
@@ -218,6 +220,65 @@ public sealed class ClinicOperationsGatewayEndpointTests
     }
 
     [Fact]
+    public async Task CatalogUpdateStaffRoute_ValidTenantHeader_ForwardsToCatalogService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-staff-update");
+        request.Content = JsonContent.Create(new
+        {
+            fullName = "BS. Moi",
+            role = "doctor",
+            specialization = "Noi tong quat",
+            phone = "0901999888",
+            email = "new@clinic.local",
+            status = "on_leave"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(1, fixture.CatalogClient.InvocationCount);
+        Assert.Equal("corr-staff-update", fixture.CatalogClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task CatalogUpdateStaffScheduleRoute_ValidTenantHeader_ForwardsToCatalogService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-staff-schedule");
+        request.Content = JsonContent.Create(new
+        {
+            schedule = new[]
+            {
+                new { dayOfWeek = 1, startTime = "08:00", endTime = "12:00", isAvailable = true }
+            },
+            assignedServices = new[] { Guid.NewGuid() }
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(1, fixture.CatalogClient.InvocationCount);
+        Assert.Equal("corr-staff-schedule", fixture.CatalogClient.LastCorrelationId);
+    }
+
+    [Fact]
     public async Task BookingRoute_ValidTenantHeader_ForwardsToBookingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -309,6 +370,28 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
         public Task<HttpResponseMessage> CreateStaffAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes service list.");
+
+        public Task<HttpResponseMessage> UpdateStaffAsync(Guid tenantId, Guid staffId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> UpdateStaffScheduleAsync(Guid tenantId, Guid staffId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
     }
 
     private sealed class RecordingBookingServiceClient : IBookingServiceClient

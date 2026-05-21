@@ -100,6 +100,28 @@ public static class CatalogGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayCreateCatalogStaff");
 
+        group.MapPut("/staff/{staffId:guid}", async (
+            Guid tenantId,
+            Guid staffId,
+            ICatalogServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdateStaffAsync(tenantId, staffId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdateCatalogStaff");
+
+        group.MapPut("/staff/{staffId:guid}/schedule", async (
+            Guid tenantId,
+            Guid staffId,
+            ICatalogServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdateStaffScheduleAsync(tenantId, staffId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdateCatalogStaffSchedule");
+
         return endpoints;
     }
 

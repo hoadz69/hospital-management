@@ -49,7 +49,9 @@ public sealed class CatalogEndpointTests
             ("PUT", "/api/tenants/{tenantId:guid}/catalog/services/{serviceId:guid}"),
             ("GET", "/api/tenants/{tenantId:guid}/catalog/staff"),
             ("GET", "/api/tenants/{tenantId:guid}/catalog/staff/{staffId:guid}"),
-            ("POST", "/api/tenants/{tenantId:guid}/catalog/staff")
+            ("POST", "/api/tenants/{tenantId:guid}/catalog/staff"),
+            ("PUT", "/api/tenants/{tenantId:guid}/catalog/staff/{staffId:guid}"),
+            ("PUT", "/api/tenants/{tenantId:guid}/catalog/staff/{staffId:guid}/schedule")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -166,6 +168,128 @@ public sealed class CatalogEndpointTests
         await fixture.ServiceRepository.DidNotReceive().UpdateAsync(Arg.Any<ClinicServiceEntity>());
     }
 
+    [Fact]
+    public async Task UpdateStaff_BlankName_ReturnsBadRequest()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        fixture.StaffRepository.GetByIdAsync(tenantId, staffId).Returns(new StaffMemberEntity
+        {
+            Id = staffId,
+            TenantId = tenantId,
+            FullName = "BS. Cu",
+            Role = "doctor",
+            Specialization = "Noi tong quat",
+            Phone = "0901000000",
+            Email = "old@clinic.local",
+            Status = "active",
+            CreatedAt = DateTime.UtcNow.AddDays(-2),
+            UpdatedAt = DateTime.UtcNow.AddDays(-2)
+        });
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdateStaffRequest(
+            " ",
+            "doctor",
+            "Noi tong quat",
+            "0901999888",
+            "new@clinic.local",
+            "active"));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.StaffRepository.DidNotReceive().UpdateAsync(Arg.Any<StaffMemberEntity>());
+    }
+
+    [Fact]
+    public async Task UpdateStaffSchedule_InvalidDay_ReturnsBadRequestWithoutRepositoryWrite()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        fixture.StaffRepository.GetByIdAsync(tenantId, staffId).Returns(new StaffMemberEntity
+        {
+            Id = staffId,
+            TenantId = tenantId,
+            FullName = "BS. Lan",
+            Role = "doctor",
+            Status = "active"
+        });
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdateStaffScheduleRequest(
+        [
+            new StaffWorkScheduleRequest(8, "08:00", "12:00", true)
+        ], []));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.StaffRepository.DidNotReceive().ReplaceScheduleAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyList<StaffWorkScheduleEntity>>(),
+            Arg.Any<IReadOnlyList<Guid>>());
+    }
+
+    [Fact]
+    public async Task UpdateStaffSchedule_MissingSchedule_ReturnsBadRequestWithoutRepositoryWrite()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new { assignedServices = Array.Empty<Guid>() });
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.StaffRepository.DidNotReceive().ReplaceScheduleAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyList<StaffWorkScheduleEntity>>(),
+            Arg.Any<IReadOnlyList<Guid>>());
+    }
+
+    [Fact]
+    public async Task UpdateStaffSchedule_MissingAssignedServices_ReturnsBadRequestWithoutRepositoryWrite()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        fixture.StaffRepository.GetByIdAsync(tenantId, staffId).Returns(new StaffMemberEntity
+        {
+            Id = staffId,
+            TenantId = tenantId,
+            FullName = "BS. Lan",
+            Role = "doctor",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new
+        {
+            schedule = new[]
+            {
+                new StaffWorkScheduleRequest(1, "08:00", "12:00", true)
+            }
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.StaffRepository.DidNotReceive().ReplaceScheduleAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyList<StaffWorkScheduleEntity>>(),
+            Arg.Any<IReadOnlyList<Guid>>());
+    }
+
     private static async Task<CatalogFixture> CreateFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();
@@ -186,13 +310,14 @@ public sealed class CatalogEndpointTests
 
         await app.StartAsync();
 
-        return new CatalogFixture(app, app.GetTestClient(), serviceRepository);
+        return new CatalogFixture(app, app.GetTestClient(), serviceRepository, staffRepository);
     }
 
     private sealed record CatalogFixture(
         WebApplication App,
         HttpClient Client,
-        IClinicServiceRepository ServiceRepository) : IAsyncDisposable
+        IClinicServiceRepository ServiceRepository,
+        IStaffRepository StaffRepository) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {

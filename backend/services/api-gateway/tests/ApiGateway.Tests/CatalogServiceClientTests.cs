@@ -33,6 +33,29 @@ public sealed class CatalogServiceClientTests
         Assert.Equal("inactive", forwarded["status"].ToString());
     }
 
+    [Fact]
+    public async Task UpdateStaffScheduleAsync_ForwardsPutPathHeadersAndBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream(
+            """{"schedule":[{"dayOfWeek":1,"startTime":"08:00","endTime":"12:00","isAvailable":true}],"assignedServices":[]}"""u8.ToArray());
+
+        using var response = await client.UpdateStaffScheduleAsync(tenantId, staffId, body, "corr-staff-schedule", CancellationToken.None);
+        var forwarded = await handler.Request!.Content!.ReadFromJsonAsync<Dictionary<string, object>>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Put, handler.Request.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/catalog/staff/{staffId}/schedule", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-staff-schedule", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.True(forwarded!.ContainsKey("schedule"));
+        Assert.True(forwarded.ContainsKey("assignedServices"));
+    }
+
     private static CatalogServiceClient CreateClient(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler)

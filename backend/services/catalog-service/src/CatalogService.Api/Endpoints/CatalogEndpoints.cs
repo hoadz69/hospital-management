@@ -79,6 +79,59 @@ public static class CatalogEndpoints
                 request.Phone, request.Email);
             return Results.Created($"/api/tenants/{tenantId}/catalog/staff/{entity.Id}", entity);
         });
+
+        group.MapPut("/staff/{staffId:guid}", async Task<IResult> (
+            Guid tenantId,
+            Guid staffId,
+            UpdateStaffRequest request,
+            CatalogHandler handler) =>
+        {
+            try
+            {
+                var entity = await handler.UpdateStaffAsync(
+                    tenantId,
+                    staffId,
+                    request.FullName,
+                    request.Role,
+                    request.Specialization,
+                    request.Phone,
+                    request.Email,
+                    request.Status);
+                return entity is null ? Results.NotFound() : Results.Ok(entity);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.ValidationProblem(ToValidationDetails(ex));
+            }
+        });
+
+        group.MapPut("/staff/{staffId:guid}/schedule", async Task<IResult> (
+            Guid tenantId,
+            Guid staffId,
+            UpdateStaffScheduleRequest request,
+            CatalogHandler handler) =>
+        {
+            try
+            {
+                var schedule = request.Schedule.Select(item => new CatalogService.Domain.Entities.StaffWorkScheduleEntity
+                {
+                    DayOfWeek = item.DayOfWeek,
+                    StartTime = item.StartTime,
+                    EndTime = item.EndTime,
+                    IsAvailable = item.IsAvailable
+                }).ToArray();
+                var entity = await handler.ReplaceStaffScheduleAsync(
+                    tenantId,
+                    staffId,
+                    schedule,
+                    request.AssignedServices);
+                return entity is null ? Results.NotFound() : Results.Ok(entity);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.ValidationProblem(ToValidationDetails(ex));
+            }
+        });
     }
 
     private static IDictionary<string, string[]> ToValidationDetails(ArgumentException exception)
@@ -171,3 +224,38 @@ public sealed record UpdateServiceRequest(
 public sealed record CreateStaffRequest(
     string FullName, string Role, string Specialization,
     string Phone, string Email);
+
+/// <summary>
+/// Request body cap nhat nhan su phong kham.
+/// </summary>
+/// <param name="FullName">Ho ten nhan su bat buoc.</param>
+/// <param name="Role">Vai tro (doctor, nurse, technician...).</param>
+/// <param name="Specialization">Chuyen mon.</param>
+/// <param name="Phone">So dien thoai.</param>
+/// <param name="Email">Email lien he.</param>
+/// <param name="Status">Trang thai hien hanh cua nhan su.</param>
+public sealed record UpdateStaffRequest(
+    string FullName, string Role, string Specialization,
+    string Phone, string Email, string Status);
+
+/// <summary>
+/// Request body cap nhat lich lam viec va dich vu duoc gan cho nhan su.
+/// </summary>
+/// <param name="Schedule">Danh sach lich lam viec theo thu trong tuan.</param>
+/// <param name="AssignedServices">Danh sach ID dich vu duoc gan cho nhan su.</param>
+public sealed record UpdateStaffScheduleRequest(
+    IReadOnlyList<StaffWorkScheduleRequest> Schedule,
+    IReadOnlyList<Guid> AssignedServices);
+
+/// <summary>
+/// Mot dong lich lam viec theo thu trong tuan cua nhan su.
+/// </summary>
+/// <param name="DayOfWeek">Thu trong tuan, tu 1 den 7.</param>
+/// <param name="StartTime">Gio bat dau lam viec khi co lich.</param>
+/// <param name="EndTime">Gio ket thuc lam viec khi co lich.</param>
+/// <param name="IsAvailable">Cho biet nhan su co lam viec trong ngay nay hay khong.</param>
+public sealed record StaffWorkScheduleRequest(
+    int DayOfWeek,
+    string StartTime,
+    string EndTime,
+    bool IsAvailable);

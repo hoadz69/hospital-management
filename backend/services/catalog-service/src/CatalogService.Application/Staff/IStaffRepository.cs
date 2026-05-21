@@ -35,4 +35,18 @@ public interface IStaffRepository
     /// <param name="entity">Entity nhan su voi du lieu moi.</param>
     /// <returns>Task hoan thanh khi update xong.</returns>
     Task UpdateAsync(StaffMemberEntity entity);
+
+    /// <summary>
+    /// Thay the lich lam viec va danh sach dich vu duoc gan cho mot nhan su trong tenant.
+    /// </summary>
+    /// <param name="tenantId">ID tenant so huu nhan su.</param>
+    /// <param name="staffId">ID nhan su can cap nhat lich va dich vu.</param>
+    /// <param name="schedule">Danh sach lich theo ngay trong tuan da validate.</param>
+    /// <param name="assignedServiceIds">Danh sach ID dich vu duoc gan trong cung tenant.</param>
+    /// <returns>Task hoan thanh khi thay the du lieu xong.</returns>
+    Task ReplaceScheduleAsync(
+        Guid tenantId,
+        Guid staffId,
+        IReadOnlyList<StaffWorkScheduleEntity> schedule,
+        IReadOnlyList<Guid> assignedServiceIds);
 }

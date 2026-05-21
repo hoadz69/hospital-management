@@ -73,4 +73,26 @@ public interface ICatalogServiceClient
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu CatalogService.</returns>
     Task<HttpResponseMessage> CreateStaffAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cap nhat mot nhan su.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="staffId">ID nhan su.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CatalogService.</returns>
+    Task<HttpResponseMessage> UpdateStaffAsync(Guid tenantId, Guid staffId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cap nhat lich lam viec va dich vu duoc gan cho nhan su.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="staffId">ID nhan su.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CatalogService.</returns>
+    Task<HttpResponseMessage> UpdateStaffScheduleAsync(Guid tenantId, Guid staffId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

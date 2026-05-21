@@ -194,4 +194,139 @@ public sealed class CatalogHandler
         await _staffRepo.InsertAsync(entity);
         return entity;
     }
+
+    /// <summary>
+    /// Cap nhat thong tin nhan su trong tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bat buoc.</param>
+    /// <param name="staffId">ID nhan su can cap nhat.</param>
+    /// <param name="fullName">Ho ten moi cua nhan su.</param>
+    /// <param name="role">Vai tro moi cua nhan su.</param>
+    /// <param name="specialization">Chuyen mon moi.</param>
+    /// <param name="phone">So dien thoai moi.</param>
+    /// <param name="email">Email lien he moi.</param>
+    /// <param name="status">Trang thai hien hanh cua nhan su.</param>
+    /// <returns>Entity da cap nhat, hoac null neu nhan su khong thuoc tenant.</returns>
+    public async Task<StaffMemberEntity?> UpdateStaffAsync(
+        Guid tenantId,
+        Guid staffId,
+        string fullName,
+        string role,
+        string specialization,
+        string phone,
+        string email,
+        string status)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (staffId == Guid.Empty)
+            throw new ArgumentException("ID nhan su bat buoc.", nameof(staffId));
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new ArgumentException("Ho ten bat buoc.", nameof(fullName));
+
+        var entity = await _staffRepo.GetByIdAsync(tenantId, staffId);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        entity.FullName = fullName.Trim();
+        entity.Role = role;
+        entity.Specialization = specialization;
+        entity.Phone = phone;
+        entity.Email = email;
+        entity.Status = string.IsNullOrWhiteSpace(status) ? entity.Status : status;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _staffRepo.UpdateAsync(entity);
+        return entity;
+    }
+
+    /// <summary>
+    /// Thay the lich lam viec va dich vu duoc gan cho nhan su trong tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bat buoc.</param>
+    /// <param name="staffId">ID nhan su can cap nhat.</param>
+    /// <param name="schedule">Danh sach lich lam viec theo thu trong tuan.</param>
+    /// <param name="assignedServiceIds">Danh sach ID dich vu duoc gan cho nhan su.</param>
+    /// <returns>Entity nhan su sau khi cap nhat, hoac null neu khong thuoc tenant.</returns>
+    public async Task<StaffMemberEntity?> ReplaceStaffScheduleAsync(
+        Guid tenantId,
+        Guid staffId,
+        IReadOnlyList<StaffWorkScheduleEntity> schedule,
+        IReadOnlyList<Guid> assignedServiceIds)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (staffId == Guid.Empty)
+            throw new ArgumentException("ID nhan su bat buoc.", nameof(staffId));
+
+        var entity = await _staffRepo.GetByIdAsync(tenantId, staffId);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var normalizedSchedule = NormalizeSchedule(tenantId, staffId, schedule);
+        var normalizedServiceIds = assignedServiceIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray();
+
+        foreach (var serviceId in normalizedServiceIds)
+        {
+            var service = await _serviceRepo.GetByIdAsync(tenantId, serviceId);
+            if (service is null)
+            {
+                throw new ArgumentException("Dich vu duoc gan khong thuoc tenant.", nameof(assignedServiceIds));
+            }
+        }
+
+        await _staffRepo.ReplaceScheduleAsync(tenantId, staffId, normalizedSchedule, normalizedServiceIds);
+        entity.Schedule = normalizedSchedule;
+        entity.AssignedServices = normalizedServiceIds;
+        entity.UpdatedAt = DateTime.UtcNow;
+        return entity;
+    }
+
+    private static IReadOnlyList<StaffWorkScheduleEntity> NormalizeSchedule(
+        Guid tenantId,
+        Guid staffId,
+        IReadOnlyList<StaffWorkScheduleEntity> schedule)
+    {
+        var normalized = new List<StaffWorkScheduleEntity>();
+        foreach (var item in schedule)
+        {
+            if (item.DayOfWeek is < 1 or > 7)
+            {
+                throw new ArgumentException("Ngay trong tuan phai nam trong khoang 1..7.", nameof(schedule));
+            }
+
+            if (item.IsAvailable
+                && (string.IsNullOrWhiteSpace(item.StartTime) || string.IsNullOrWhiteSpace(item.EndTime)))
+            {
+                throw new ArgumentException("Gio bat dau va ket thuc bat buoc khi nhan su co lam viec.", nameof(schedule));
+            }
+
+            normalized.Add(new StaffWorkScheduleEntity
+            {
+                Id = item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
+                TenantId = tenantId,
+                StaffId = staffId,
+                DayOfWeek = item.DayOfWeek,
+                StartTime = item.IsAvailable ? item.StartTime.Trim() : string.Empty,
+                EndTime = item.IsAvailable ? item.EndTime.Trim() : string.Empty,
+                IsAvailable = item.IsAvailable,
+                CreatedAt = item.CreatedAt == default ? DateTime.UtcNow : item.CreatedAt,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+
+        if (normalized.Select(item => item.DayOfWeek).Distinct().Count() != normalized.Count)
+        {
+            throw new ArgumentException("Moi ngay trong tuan chi duoc co mot lich.", nameof(schedule));
+        }
+
+        return normalized;
+    }
 }
