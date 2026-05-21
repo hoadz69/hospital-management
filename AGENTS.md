@@ -20,6 +20,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Workflow canonical: `docs/agent-playbook.md`.
 - Session/resume/checkpoint: `docs/session-continuity.md`.
 - Dashboard tong: `docs/current-task.md`.
+- Figma/UI slice progress dashboard: `docs/project-progress.md` (doc theo yeu cau status/progress; khong phai tien do toan bo project).
 - Backend lane: `docs/current-task.backend.md`, `temp/plan.backend.md`.
 - Frontend lane: `docs/current-task.frontend.md`, `temp/plan.frontend.md`.
 - Agent details cho Codex: `docs/agents/*.md`.
@@ -42,7 +43,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Khong sua ngoai scope. Neu thay van de ngoai scope, ghi note/report thay vi tu sua.
 - Khong tao Figma file moi neu owner chua yeu cau ro.
 - Khong stage/commit screenshot/log/generated artifacts.
-- Sau moi task phai report: lane, action, files changed/reviewed, verify, blocker/skipped, dirty, next.
+- Sau moi task phai report: lane, action, files changed/reviewed, verify, blocker/skipped, dirty, next. Chi report Figma frame/slice va `% done / % remaining` khi owner hoi status/progress/Figma, task la UI tracked slice, hoac task co cap nhat `docs/project-progress.md`.
 
 ## Approval / Execution Rule
 
@@ -76,6 +77,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Khi phase/wave/task lon Done, danh dau phase tong trong `docs/roadmap/clinic-saas-roadmap.md`; trong active plan chi giu Done summary ngan va chuyen sang next active slice.
 - `docs/current-task.*.md` la handoff/dashboard ngan: latest state, verify snapshot, blocker, next. Khong thay the active plan.
 - `docs/current-task.md` chi la dashboard cross-lane ngan va link sang lane; khong nhung plan chi tiet hoac history lane vao day.
+- `docs/project-progress.md` la dashboard tien do ngan cho Figma V3/UI/user-flow slice duoc track rieng, khong phai % hoan thanh toan bo project. Chi doc/report file nay khi owner hoi status/progress/Figma, khi task la UI tracked slice, hoac khi cap nhat tracker.
 - `docs/archive/**` va `temp/archive/**` chi giu history lanh. Khong copy nguoc toan bo archive vao active plan; chi trich distilled facts can cho active work.
 - `docs/session-continuity.md` chi giu rule resume/checkpoint; khong dung lam noi chua active task data.
 
@@ -85,7 +87,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - PASS chi ghi PASS. FAIL chi paste loi lien quan truc tiep.
 - Khong paste full logs, full diff, full file lon, hoac tom tat lai toan bo `AGENTS.md`.
 - Docs update chi ghi file + section, khong paste toan bo noi dung.
-- Fast report mac dinh: `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`.
+- Fast report mac dinh: `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`. Khong them `Figma/progress` mac dinh de tiet kiem token; chi them khi owner hoi hoac task lien quan tracker.
 
 ## Architecture / Security Invariants
 
@@ -145,7 +147,7 @@ temp/
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **hospital-management** (5912 symbols, 12385 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **hospital-management** (6806 symbols, 14193 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

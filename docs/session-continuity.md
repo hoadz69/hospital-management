@@ -49,6 +49,7 @@ Stub chi la fallback cuoi cung de kiem contract path khi server test khong truy 
 - `docs/current-task.backend.md`: handoff ngan cho Backend/DevOps lane.
 - `temp/plan.frontend.md`: living active plan frontend, du de resume task dang lam.
 - `temp/plan.backend.md`: living active plan Backend/DevOps, du de resume task dang lam.
+- `docs/project-progress.md`: dashboard tien do Figma V3/UI/user-flow slice duoc track rieng, khong phai tien do toan bo project. Doc/report file nay khi owner hoi status/progress/Figma, task la UI tracked slice, hoac task co cap nhat tracker.
 - `temp/plan.md`: index tuong thich cu, khong chua plan chi tiet cua lane.
 - `docs/roadmap/clinic-saas-roadmap.md`: phase/wave tracker dai han; danh Done/In Progress/Blocked cho phase lon, khong thay the active plan.
 - `docs/archive/**`, `temp/archive/**`: history lanh, khong doc mac dinh.
@@ -150,8 +151,9 @@ Sau khi owner duyet:
 4. Verify theo plan.
 5. Ghi checkpoint giua chung neu task dai/sua nhieu file.
 6. Cap nhat lane current-task va active plan bang summary ngan.
-7. Neu phase/wave lon doi trang thai, cap nhat roadmap.
-8. Report lai cho owner: da lam gi, file nao, verify gi, con thieu/blocker gi, buoc tiep theo.
+7. Cap nhat `docs/project-progress.md` neu task hoan tat/thay doi tracked Figma V3/UI/user-flow slice.
+8. Neu phase/wave lon doi trang thai, cap nhat roadmap.
+9. Report lai cho owner: da lam gi, file nao, verify gi, con thieu/blocker gi, buoc tiep theo. Chi them Figma frame/slice va `% done / % remaining` khi owner hoi status/progress/Figma hoac task lien quan tracker.
 
 ## Khi Nao Cap Nhat Roadmap
 

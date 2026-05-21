@@ -97,7 +97,7 @@ $env:VITE_CLINIC_TENANT_ID="<SET_REAL_TENANT_GUID>"
 - Không xóa file cũ nếu owner chưa yêu cầu; ưu tiên sửa/bổ sung để phù hợp Clinic SaaS.
 - Không dùng secret/server/database thật khi owner chưa cung cấp.
 - Mọi tenant-owned data phải có tenant context.
-- Sau mỗi lần làm xong, phải report lại cho owner: đã làm gì, sửa file nào, kiểm tra gì, còn thiếu/bị chặn gì, bước tiếp theo là gì.
+- Sau mỗi lần làm xong, phải report lại cho owner: đã làm gì, sửa file nào, kiểm tra gì, còn thiếu/bị chặn gì, bước tiếp theo là gì. Chỉ report Figma frame/slice và `% done / % remaining` khi owner hỏi status/progress/Figma, task là UI tracked slice, hoặc task có cập nhật `docs/project-progress.md`.
 - Với task dài hơn 30 phút, sửa/tạo từ 5 file trở lên, hoặc có nguy cơ context compact/chết session, phải ghi checkpoint ngắn vào lane current-task phù hợp theo `docs/session-continuity.md`.
 - Khi kế thừa tài liệu cũ, chỉ giữ rule/kỹ thuật còn phù hợp; không giữ domain, endpoint, credentials hoặc service name không còn thuộc Clinic SaaS.
 - Với task nhiều bước, phải biến request thành success criteria rõ ràng và nêu cách verify từng bước trước khi implement.
@@ -167,6 +167,8 @@ Full Team Mode chỉ chạy khi owner nói rõ `chạy Feature Team`, `full team
 Token budget rule: không paste full logs/diff nếu PASS, PASS chỉ ghi PASS, FAIL chỉ paste lỗi liên quan, không tóm tắt lại toàn bộ `AGENTS.md`, không nhắc lại guardrail dài, subagent report tối đa 3-5 dòng mỗi agent, docs update chỉ ghi file + section.
 
 Fast Mode final report mặc định chỉ gồm: `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`.
+
+`Figma/progress` là mục on-demand, không phải mục bắt buộc cho mọi final report. Chỉ ghi khi owner hỏi rõ status/progress/Figma, task là UI tracked slice, hoặc task có cập nhật `docs/project-progress.md`. Số liệu trong `docs/project-progress.md` chỉ là tracker Figma V3/UI/user-flow slice đang được theo dõi, không được diễn giải là % hoàn thành toàn bộ project. Nếu task hoàn tất hoặc thay đổi một tracked frame/slice, cập nhật `docs/project-progress.md` trước khi report: current/last frame, source/node id nếu có, route/app, Done/total, `% done`, `% remaining`, và next candidate.
 
 Nếu chưa đủ dữ kiện, Lead phải tạo/update lane plan với scope, out of scope, agents, allowed files/file areas, acceptance criteria, verify commands, rollback/cleanup notes và cần owner duyệt gì. Sau đó mới dừng; không được chỉ ghi "đã ghi nhận".
 
@@ -316,6 +318,7 @@ Documentation Agent cập nhật:
 - Lane current-task file (`docs/current-task.<lane>.md`).
 - Lane plan file (`temp/plan.<lane>.md`) ghi nhận trạng thái thực hiện.
 - Roadmap (`docs/roadmap/clinic-saas-roadmap.md`) khi phase/status thay đổi thật.
+- Progress dashboard (`docs/project-progress.md`) khi task hoàn tất hoặc thay đổi tracked Figma V3/user-flow slice; không append log dài, chỉ cập nhật số Done/total, %, last completed và next candidate.
 - Testing checklist nếu có thay đổi đáng kể.
 - In-progress checkpoint khi task chưa xong hoặc có nguy cơ mất session. Không ghi checkpoint như Done nếu verify chưa pass.
 
