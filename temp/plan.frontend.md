@@ -1,55 +1,830 @@
 # Ke Hoach Frontend - Living Active Plan
 
-Ngay cap nhat: 2026-05-20
+Ngay cap nhat: 2026-05-21
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.frontend.history.md`; dashboard lane: `docs/current-task.frontend.md`.
 
 ## Current Active Slice
 
-**FE-PUB-08 - Public Service Detail V3.** Done/Verified 2026-05-20.
+**FE-PAT-PORTAL-05 - Patient Portal Mobile frame audit/implementation.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` Patient Portal frame `V3 - Patient Portal · Mobile (375w)`.
 
 Goal:
-- Implement public-web service detail route from Figma `106:179` without opening a new backend contract.
-- Reuse existing `publicWebsiteClient.listServices()` and `listStaff()` data; keep detail slug UI derived client-side until backend exposes a dedicated slug/detail API.
-- Keep booking as the only mutation path by linking detail CTA to `/booking?service={id}`.
+- Add the mobile-first patient portal shell promised by the missing-frames spec across existing public-web patient routes.
+- Keep pull-to-refresh/PWA/offline/account/prescription behavior UI-only until patient auth/session, PWA install/offline cache, prescription, profile/account, and patient data contracts exist.
+- Do not fake refresh, offline storage, service worker registration, notification subscription, auth/session, prescription/profile persistence, PII audit writes, or patient API calls.
 
-Implemented scope:
-- Added `serviceDetailRoutePath = "/services/:slug"` and `ServiceDetailPage.vue`.
-- Added `publicServiceDetailModel.ts` for slug matching, service detail sections, pricing rows, doctor-count label, visual image selection, and related service cards.
-- Added slug support to `publicServicesV3Model.ts` and changed `/services` card links from booking preselect to service detail.
-- Added `publicServiceDetailRoute.type-test.ts` as RED/GREEN compile guard for route/model shape.
+Design:
+- Add a focused shared `PatientMobileShell.vue` component visible only on small screens.
+- Render a mobile refresh affordance, fixed bottom tab bar with labels `Trang chu`, `Lich hen`, `XN`, `Thuoc`, `Tai khoan`, and sticky booking FAB.
+- Route-backed tabs link only to existing patient routes; unsupported `Thuoc`/`Tai khoan` and refresh surface an explicit UI-only/PWA-offline pending status.
+- Import the component in `/patient/dashboard`, `/patient/appointments`, `/patient/lab-results`, and `/patient/messages`; keep desktop topbar/layout unchanged.
 
-Out of scope:
-- No backend service detail endpoint, slug lookup API, public search, insurance/availability filters, doctor assignment mutation, or persistence change.
-- No real resolver/API smoke because existing API client wiring was unchanged; previous API-backed public services/booking smoke remains runtime evidence.
+Likely files:
+- `frontend/apps/public-web/src/components/patientMobileNavModel.ts`
+- `frontend/apps/public-web/src/components/PatientMobileShell.vue`
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `frontend/apps/public-web/src/pages/PatientLabResultsPage.vue`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- Optional compile guard: `frontend/apps/public-web/src/type-tests/patientMobileShell.type-test.ts`
+- Handoff docs: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
 
 Acceptance criteria:
-- Figma `106:179` layout structure is represented: topbar, breadcrumb, hero image, metadata cards, sticky booking CTA, side nav, content sections, pricing rows, and related services.
-- `/services` links to `/services/{slug}` and detail CTA links to `/booking?service={id}`.
-- Missing/unknown slug surfaces a clear not-found state instead of mock success.
-- Touched files contain no raw hex/rgba or production handoff text.
-- Public-web typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+- Mobile viewport 375/390 renders stacked patient portal content without horizontal overflow on existing patient routes.
+- Bottom tab bar is visible on mobile with 5 spec labels and min 44px tap targets; desktop remains unchanged.
+- Booking FAB links to existing `/booking`.
+- Pull refresh, prescription, and account actions only surface explicit UI-only/offline pending status; no API call, service worker, notification subscription, storage write, token/session write, audit write, fake persistence, or unsupported redirect.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+RED: npm --workspace @clinic-saas/public-web run typecheck after adding compile guard for missing patient mobile shell/model exports.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck.
+git diff --check -- frontend/apps/public-web/src/components/PatientMobileShell.vue frontend/apps/public-web/src/components/patientMobileNavModel.ts frontend/apps/public-web/src/pages/PatientDashboardPage.vue frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/pages/PatientMessagesPage.vue frontend/apps/public-web/src/type-tests/patientMobileShell.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" frontend/apps/public-web/src/components/PatientMobileShell.vue frontend/apps/public-web/src/components/patientMobileNavModel.ts
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|fetch\\(|serviceWorker|caches|indexedDB|Notification|subscribe|pushManager|audit|download|window\\.location|router\\.push" frontend/apps/public-web/src/components/PatientMobileShell.vue frontend/apps/public-web/src/components/patientMobileNavModel.ts frontend/apps/public-web/src/pages/PatientDashboardPage.vue frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/pages/PatientMessagesPage.vue
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke desktop 1440 and mobile 390 for patient routes: desktop unaffected; mobile bottom tabs/FAB/refresh status visible and no horizontal overflow.
+```
+
+Current stopping point:
+- FE-PAT-PORTAL-05 is complete in UI-only/PWA-offline visual scope.
+- Patient auth/session, prescription/profile/account contracts, real pull-to-refresh, service worker/PWA install, offline cache, notification subscription, PII audit logging, and patient API reads/writes remain backend/product contract gaps; no fake refresh/offline/storage/API behavior was added.
 
 Verify snapshot:
 ```txt
 GitNexus status up-to-date.
-GitNexus impact: createPublicWebsiteClient LOW; servicesRoutePath/ServicesPage/toPublicServiceCard/filterPublicServiceCards UNKNOWN/not indexed, fallback file scope used.
-RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing publicServiceDetailModel and serviceDetailRoutePath.
+Impact before edit: patientDashboardRoutePath UNKNOWN/not indexed; patient SFC/mobile shell fallback file/typecheck scope used.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing patientMobileNavModel from patientMobileShell.type-test.ts.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS after adding patientMobileNavModel.ts, PatientMobileShell.vue, page imports, and compile guard fix.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+Touched mobile shell raw hex/rgba scan PASS no matches.
+No-side-effect scan PASS after excluding existing `patientLabResultsNotificationNote` name false positive: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/fetch/serviceWorker/caches/indexedDB/window.Notification/subscribe/pushManager/audit/download/window.location/router.push.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5193 PASS:
+- /patient/dashboard, /patient/appointments, /patient/lab-results, /patient/messages desktop 1440 no horizontal overflow; mobile shell hidden with 0 bounding box.
+- Same routes mobile 390 no horizontal overflow; mobile shell visible, bottom tab labels `Trang chu`, `Lich hen`, `XN`, `Thuoc`, `Tai khoan`, booking FAB 52px high, refresh control 44px high, and refresh action shows explicit PWA/offline pending status.
+- Console warnings/errors 0 after current-route checks; initial favicon-only noise was ignored.
+Cleanup: Vite 5193 stopped, temp/vite-public-mobile-5193 logs and .playwright-mcp artifacts removed.
+```
+
+Previous completed slice:
+
+**FE-PAT-PORTAL-04 - Patient Portal Messaging V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` Patient Portal frame `V3 - Patient Portal · Messaging`.
+
+Goal:
+- Add a production public-web `/patient/messages` route that matches the V3 Patient Portal messaging handoff.
+- Keep it UI-only/read-only until notification-service, SignalR realtime messaging, attachment upload, delivery/read receipts, patient auth/session, and E2E encryption contracts exist.
+- Do not fake message send, attachment upload, realtime updates, read/unread persistence, encryption, token/session storage, PII audit, or emergency escalation.
+
+Design:
+- Reuse the simple patient portal topbar pattern from `/patient/dashboard`, `/patient/appointments`, and `/patient/lab-results`.
+- Render a two-panel layout: left conversation list around 360px, right chat area.
+- Conversation rows include doctor, unread badge, last message preview, and timestamp.
+- Chat area renders patient/doctor bubbles, timestamps, attachment chips, composer input, attach action, send action, and the safety note from handoff.
+- Composer/attach/send actions only surface explicit UI-only pending status; no API call, storage write, upload, realtime subscription, or route redirect.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- `frontend/apps/public-web/src/components/patientMessagesModel.ts`
+- `frontend/apps/public-web/src/type-tests/patientMessagesRoute.type-test.ts`
+- Existing patient portal nav links in `/patient/dashboard`, `/patient/appointments`, and `/patient/lab-results`
+- Handoff docs: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `patientMessagesRoutePath = "/patient/messages"` is exported and routed.
+- `/patient/messages` renders topbar, conversation list, unread badge, last message preview, timestamp, chat bubbles, attachment chip/support, composer input, attach/send actions, and safety note.
+- Selecting a conversation updates the chat panel locally without API calls, persistence, read receipt writes, or audit writes.
+- Composer/attach/send actions surface explicit UI-only/read-only pending status; no token/session storage, API call, upload, realtime subscription, encryption claim, PII audit write, emergency escalation, redirect, or fake persistence.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/PatientMessagesPage.vue frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/components/patientMessagesModel.ts frontend/apps/public-web/src/type-tests/patientMessagesRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" frontend/apps/public-web/src/pages/PatientMessagesPage.vue frontend/apps/public-web/src/components/patientMessagesModel.ts
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|fetch\\(|sendMessage|upload|FormData|WebSocket|SignalR|HubConnection|Notification|serviceWorker|subscribe|crypto|encrypt|audit|emergency" frontend/apps/public-web/src/pages/PatientMessagesPage.vue frontend/apps/public-web/src/components/patientMessagesModel.ts
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /patient/messages desktop 1440 and mobile 390: route loads, conversations/chat/composer/pending status visible, no horizontal overflow.
+```
+
+Current stopping point:
+- FE-PAT-PORTAL-04 is complete in UI-only/read-only visual scope.
+- Patient auth/session, notification-service, SignalR realtime messaging, attachment upload, delivery/read receipts, read/unread persistence, E2E encryption, PII audit logging, and emergency escalation remain backend/product contract gaps; no fake messaging persistence or realtime behavior was added.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: patientMessagesRoutePath UNKNOWN/not indexed; public-web router LOW.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing patientMessagesRoutePath and patientMessagesModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS after adding patientMessagesModel.ts, PatientMessagesPage.vue, route export, route registration, patient nav links, and compile guard.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Messages no-side-effect scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/fetch/sendMessage/upload/FormData/WebSocket/SignalR/HubConnection/Notification/serviceWorker/subscribe/crypto/encrypt/audit/emergency.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5192 PASS:
+- /patient/messages desktop 1440 renders title, topbar, 3 conversations, unread badges, chat bubbles, attachment chip, composer, safety note, explicit messaging pending status, and no horizontal overflow.
+- Mobile 390 renders conversations/chat/composer/status and no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup: Vite 5192 stopped, temp/vite-public-messages-5192 logs and .playwright-mcp artifacts removed.
+```
+
+Previous completed slice:
+
+**FE-PAT-PORTAL-03 - Patient Portal Lab Results V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` Patient Portal frame `V3 - Patient Portal · Lab Results`.
+
+Goal:
+- Add a production public-web `/patient/lab-results` route that matches the V3 Patient Portal lab results handoff.
+- Keep it UI-only/read-only until patient-service exposes lab result list/detail, PDF download, unread tracking, push notification, and PII audit contracts.
+- Do not fake patient auth/session, lab API calls, PII audit writes, PDF file download, unread persistence, push notification, or secure document access.
+
+Design:
+- Reuse the simple patient portal topbar pattern from `/patient/dashboard` and `/patient/appointments`.
+- Render a lab result list with lab name, date, ordering doctor, status pills (`Binh thuong`, `Bat thuong`, `Cho ket qua`) and a `MOI` unread badge.
+- Render a right-side detail drawer/panel for the selected result with values, reference ranges, doctor notes, and a PDF action that only surfaces UI-only pending status.
+- Show the push notification note from the handoff as informational text, not as a fake subscription feature.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/PatientLabResultsPage.vue`
+- `frontend/apps/public-web/src/components/patientLabResultsModel.ts`
+- `frontend/apps/public-web/src/type-tests/patientLabResultsRoute.type-test.ts`
+- Existing patient portal nav links in `/patient/dashboard` and `/patient/appointments`
+- Handoff docs: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `patientLabResultsRoutePath = "/patient/lab-results"` is exported and routed.
+- `/patient/lab-results` renders topbar, lab list, detail panel/drawer content, status pills, unread `MOI` badge, result values/reference ranges/doctor notes, PDF action, and push notification note.
+- Selecting a lab row updates the detail panel locally without API calls or audit writes.
+- PDF/download and notification-related actions surface explicit UI-only/read-only pending status; no token/session storage, API call, file download, PII audit write, push subscription, redirect, or fake persistence.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/pages/PatientDashboardPage.vue frontend/apps/public-web/src/components/patientLabResultsModel.ts frontend/apps/public-web/src/components/patientDashboardModel.ts frontend/apps/public-web/src/type-tests/patientLabResultsRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/components/patientLabResultsModel.ts
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|fetch\\(|download|audit|pushNotification|window\\.Notification|serviceWorker|subscribe" frontend/apps/public-web/src/pages/PatientLabResultsPage.vue frontend/apps/public-web/src/components/patientLabResultsModel.ts
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /patient/lab-results desktop 1440 and mobile 390: route loads, list/detail/PDF pending status visible, no horizontal overflow.
+```
+
+Current stopping point:
+- FE-PAT-PORTAL-03 is complete in UI-only/read-only visual scope.
+- Patient auth/session, lab result list/detail API, secure PDF download, unread tracking persistence, push notification subscription, PII audit logging, secure document access, and offline/PWA behavior remain backend/product contract gaps; no fake patient lab persistence or file download was added.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact: patientLabResultsRoutePath UNKNOWN/not indexed; fallback file/typecheck scope used.
+Current worktree already contained route/page/model/type-test when resumed; this turn verified and completed the slice.
+npm --workspace @clinic-saas/public-web run typecheck PASS.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Lab results no-side-effect scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/fetch/download/audit/pushNotification/window.Notification/serviceWorker/subscribe.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5191 PASS:
+- /patient/lab-results desktop 1440 renders title, topbar, 3 lab rows, MOI badges, normal/abnormal/pending status pills, detail values/reference ranges, doctor notes, PDF action, explicit patient-service pending status, and no horizontal overflow.
+- Mobile 390 renders list/detail/status and no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup: Vite 5191 stopped, temp/vite-public-lab-results-5191 logs and .playwright-mcp artifacts removed. Pre-existing temp/vite-public-lab-results-5190 logs remain untracked.
+```
+
+Previous completed slice:
+
+**FE-PAT-PORTAL-02 - Patient Portal Appointment History V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority Patient Portal frame `V3 - Patient Portal · Appointment History`.
+
+Goal:
+- Add a production public-web `/patient/appointments` route that matches the V3 Patient Portal appointment history handoff.
+- Keep it UI-only/read-only until booking-service exposes patient appointment history, detail, rebooking, rating, and pagination contracts.
+- Do not fake booking history API calls, patient auth/session, appointment detail reads, rebooking mutation, rating submission, pagination persistence, notification, or PII audit behavior.
+
+Design:
+- Reuse the simple patient portal topbar pattern already introduced by `/patient/dashboard`.
+- Render filter chips for `Tat ca`, `Sap toi`, `Da kham`, and `Da huy`; filtering is local over static handoff rows only.
+- Render appointment cards with date/time, doctor avatar/name, service, status pill, and row actions.
+- Only appointment detail/rebook/rating actions update a local `aria-live` status explaining the missing backend contract; no redirect or fake mutation is performed.
+- Include the specified empty state text for filters with no rows.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `frontend/apps/public-web/src/components/patientAppointmentsModel.ts`
+- `frontend/apps/public-web/src/type-tests/patientAppointmentsRoute.type-test.ts`
+- Handoff docs: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `patientAppointmentsRoutePath = "/patient/appointments"` is exported and routed.
+- `/patient/appointments` renders topbar, filter bar, appointment list cards, status pills, actions `Xem chi tiet`, `Dat lai`, and `Danh gia` where appropriate, plus empty state `Chua co lich hen nao`.
+- Filtering updates the visible cards locally and can show the empty state without API calls.
+- Unsupported actions surface clear UI-only/read-only pending status; no API call, token/session storage, appointment mutation, rating submit, pagination write, redirect, or fake persistence.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/components/patientAppointmentsModel.ts frontend/apps/public-web/src/type-tests/patientAppointmentsRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/components/patientAppointmentsModel.ts
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|createAppointment|updateAppointment|rating|audit|pagination|fetch\\(" frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue frontend/apps/public-web/src/components/patientAppointmentsModel.ts
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /patient/appointments desktop 1440 and mobile 390: route loads, filters/actions/empty state visible, no horizontal overflow.
+```
+
+Current stopping point:
+- FE-PAT-PORTAL-02 is complete in UI-only/read-only visual scope.
+- Booking-service patient appointment history/detail, rebooking, rating, pagination, patient auth/session, notification, and PII audit remain backend/product contract gaps; no fake patient appointment persistence was added.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; new `patientAppointmentsRoutePath` and patient appointment model fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing patientAppointmentsRoutePath and patientAppointmentsModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Patient appointments no-side-effect scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/createAppointment/updateAppointment/rating/audit/pagination/fetch.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5189 PASS:
+- /patient/appointments desktop 1440 renders title, 4 filters, 4 appointment cards, status pills, detail/rebook/rate actions, and no horizontal overflow.
+- Da huy filter renders empty state `Chua co lich hen nao`.
+- Xem chi tiet action shows explicit UI-only/read-only booking-service pending status; no API/token/session/mutation/redirect behavior was added.
+- Mobile 390 renders route with 4 cards and no horizontal overflow after CSS box-sizing fix.
+- Current route console only favicon.ico 404; older all-console HMR disconnects were from previous stopped Vite ports in the same Playwright session.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new patient appointment files are unindexed/fallback file scope.
+```
+
+Previous completed slice:
+
+**FE-PAT-PORTAL-01 - Patient Portal Dashboard V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority #3, frame `V3 - Patient Portal · Dashboard`.
+
+Goal:
+- Add a production public-web `/patient/dashboard` route that matches the V3 Patient Portal Dashboard handoff.
+- Keep it UI-only/read-only until customer-service, booking-service, patient-service, notification-service, lab result, prescription, and secure messaging contracts are exposed to frontend.
+- Do not fake patient auth/session, patient data API calls, lab PDF download, prescription refill, secure messaging, push notifications, PII audit logging, or offline/PWA behavior.
+
+Design:
+- Use the public-web app because the current repo has no separate patient portal app yet and the route is in the public/patient flow spec.
+- Render a simple patient topbar without sidebar: ClinicOS mark, nav labels for appointment/lab/prescription/profile/message areas, and avatar.
+- Render dashboard sections from a static model: welcome, upcoming appointment, 4 quick actions, visit history, lab results, current prescription, latest message, and profile summary with masked phone/allergy warning.
+- Only the existing booking quick action may navigate to `/booking`; all unavailable patient portal actions update a local `aria-live` status explaining the contract gap.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `frontend/apps/public-web/src/components/patientDashboardModel.ts`
+- `frontend/apps/public-web/src/type-tests/patientDashboardRoute.type-test.ts`
+
+Acceptance criteria:
+- `patientDashboardRoutePath = "/patient/dashboard"` is exported and routed.
+- `/patient/dashboard` renders V3 patient portal dashboard: topbar nav/avatar, welcome for Mai Lan, upcoming appointment card, 4 quick action cards, 3 visit history rows, 2 lab result rows, prescription card, latest message preview, and profile summary with masked phone/BHYT/allergy warning.
+- Unsupported actions surface clear UI-only/read-only pending status; no API call, token/session storage, PII audit write, PDF download, secure message send, route redirect to missing patient pages, or fake persistence.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/PatientDashboardPage.vue frontend/apps/public-web/src/components/patientDashboardModel.ts frontend/apps/public-web/src/type-tests/patientDashboardRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" touched patient dashboard files
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|download|audit|sendMessage|pushNotification" touched patient dashboard files
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /patient/dashboard desktop 1440 and mobile 390: route loads, key sections visible, unavailable actions show UI-only status, no horizontal overflow.
+```
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; new `patientDashboardRoutePath` and patient dashboard model fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing patientDashboardRoutePath and patientDashboardModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Patient portal no-side-effect scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/download/audit/sendMessage/pushNotification writes.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5188 PASS:
+- /patient/dashboard desktop 1440 renders patient topbar/nav/avatar, welcome, upcoming appointment, 4 quick actions, 3 visit history rows, 2 lab rows, prescription, message, and profile summary.
+- Unsupported quick actions/history actions show explicit UI-only/read-only backend contract pending status; no patient API/token/session/file/message behavior was added.
+- Desktop and mobile 390 have no horizontal overflow.
+- Console warning/error check after current route showed 0 warnings/errors.
+Cleanup PASS: Vite listener on 5188 stopped, temp logs and Playwright artifacts removed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new patient dashboard files are unindexed/fallback file scope.
+```
+
+Current stopping point:
+- FE-PAT-PORTAL-01 is complete in UI-only/read-only visual scope.
+- Patient auth/session, patient dashboard API aggregation, appointment history pagination, lab result detail/PDF, prescription/refill, secure messaging, notification push, PII audit logging, PWA/offline behavior remain backend/product contract gaps; no fake patient persistence was added.
+
+Previous completed slice:
+
+**FE-PUB-AUTH-04 - Public Auth OTP Verify V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority #7, frame `V3 - Auth · OTP Verify`.
+
+Goal:
+- Add a production public-web `/auth/verify-otp` route that matches the V3 OTP verification handoff.
+- Keep the flow UI-only until Identity Service/SMS/Zalo/TOTP contracts are exposed to frontend.
+- Do not fake OTP verification, resend delivery, attempt counting, token/session storage, account activation, or redirect.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/AuthVerifyOtpPage.vue`
+- `frontend/apps/public-web/src/components/publicAuthVerifyOtpModel.ts`
+- `frontend/apps/public-web/src/type-tests/publicAuthVerifyOtpRoute.type-test.ts`
+
+Acceptance criteria:
+- `authVerifyOtpRoutePath = "/auth/verify-otp"` is exported and routed.
+- `/auth/verify-otp` renders centered V3 card with masked recipient, 6 OTP boxes, confirm CTA, resend countdown copy, email fallback link/action, and back-to-login link.
+- Submit/resend/email fallback surface clear UI-only Identity Service pending statuses; no API call, token write, attempt counter persistence, localStorage/sessionStorage auth write, or fake redirect.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/AuthVerifyOtpPage.vue frontend/apps/public-web/src/components/publicAuthVerifyOtpModel.ts frontend/apps/public-web/src/type-tests/publicAuthVerifyOtpRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" touched public-web OTP files
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|otpToken|attempt|verifyToken" touched public-web OTP files
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /auth/verify-otp desktop 1440 and mobile 390: route loads, OTP inputs visible, submit/resend/fallback UI-only statuses, no horizontal overflow.
+```
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; new `authVerifyOtpRoutePath` and public auth OTP model fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing authVerifyOtpRoutePath and publicAuthVerifyOtpModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Auth no-token-write scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/otpToken/attempt/verifyToken writes.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5187 PASS:
+- /auth/verify-otp desktop 1440 renders centered OTP card, masked recipient, 6 fixed 44x56 OTP inputs, confirm CTA, resend countdown action, email fallback action, and login link.
+- Submit, resend, and email fallback each show explicit UI-only Identity Service/SMS/Zalo/email pending statuses; no OTP API/token/session/redirect behavior was added.
+- Desktop and mobile 390 have no horizontal overflow.
+- Console warning/error check after current route showed 0 warnings/errors.
+Cleanup PASS: Vite listener on 5187 stopped, temp logs and Playwright artifacts removed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new public auth OTP files are unindexed/fallback file scope.
+```
+
+Current stopping point:
+- FE-PUB-AUTH-04 is complete in UI-only visual scope.
+- Identity Service OTP verification, resend delivery, max-attempt enforcement, token/session creation, role redirect, SMS/Zalo ZNS, and Phase 8 TOTP remain backend/product contract gaps; no fake OTP persistence was added.
+
+Previous completed slice:
+
+**FE-PUB-AUTH-03 - Public Auth Forgot Password V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority #7, frame `V3 - Auth · Forgot Password`.
+
+Goal:
+- Add a production public-web `/auth/forgot-password` route that matches the V3 forgot-password handoff structure.
+- Keep the flow UI-only until Identity Service password reset/rate-limit/audit contracts are exposed to frontend.
+- Do not fake reset email delivery, reset token creation, rate-limit state, audit logging, or account lookup.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/AuthForgotPasswordPage.vue`
+- `frontend/apps/public-web/src/components/publicAuthForgotPasswordModel.ts`
+- `frontend/apps/public-web/src/type-tests/publicAuthForgotPasswordRoute.type-test.ts`
+
+Acceptance criteria:
+- `authForgotPasswordRoutePath = "/auth/forgot-password"` is exported and routed.
+- `/auth/forgot-password` renders centered card on V3 surface: reset badge/icon substitute, title/subtitle, email field, submit CTA, back-to-login link, and success/pending state.
+- Submit surfaces a clear UI-only status that reset email is waiting for Identity Service; no API call, token write, account lookup, localStorage/sessionStorage auth write, or fake email sent state.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/AuthForgotPasswordPage.vue frontend/apps/public-web/src/components/publicAuthForgotPasswordModel.ts frontend/apps/public-web/src/type-tests/publicAuthForgotPasswordRoute.type-test.ts temp/plan.frontend.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" touched public-web forgot-password files
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location|resetToken|rateLimit" touched public-web forgot-password files
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /auth/forgot-password desktop 1440 and mobile 390: route loads, key content visible, submit UI-only status, no horizontal overflow.
+```
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; new `authForgotPasswordRoutePath` and public auth forgot-password model fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing authForgotPasswordRoutePath and publicAuthForgotPasswordModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Auth no-token-write scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/resetToken/rateLimit write.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5186 PASS:
+- /auth/forgot-password desktop 1440 renders centered reset card, email field, submit CTA, security notes, and login link.
+- Submit shows UI-only Identity Service pending status; no reset API/token/email/audit/rate-limit behavior was added.
+- Desktop and mobile 390 have no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup PASS: Vite node processes for port 5186 stopped, temp logs and Playwright artifacts removed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new public auth forgot-password files are unindexed/fallback file scope.
+```
+
+Current stopping point:
+- FE-PUB-AUTH-03 is complete in UI-only visual scope.
+- Identity Service password reset, rate-limit enforcement, reset-token creation, email delivery, account lookup, and audit logging remain backend/product contract gaps; no fake reset persistence was added.
+
+Previous completed slice:
+
+**FE-PUB-AUTH-02 - Public Auth Register V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority #2, frame `V3 - Auth · Register`.
+
+Goal:
+- Add a production public-web `/auth/register` route that matches the V3 register handoff structure.
+- Keep the flow UI-only until Identity Service tenant draft creation/email verification contracts are exposed to frontend.
+- Do not fake tenant creation, JWT/refresh-token storage, auto-login, email verification, or Owner approval state.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/AuthRegisterPage.vue`
+- `frontend/apps/public-web/src/components/publicAuthRegisterModel.ts`
+- `frontend/apps/public-web/src/type-tests/publicAuthRegisterRoute.type-test.ts`
+
+Acceptance criteria:
+- `authRegisterRoutePath = "/auth/register"` is exported and routed.
+- `/auth/register` renders V3 split pattern: ClinicOS brand/trial panel, full name/email/phone/password/confirm/clinic name fields, trial chip, terms checkbox, submit CTA, login footer.
+- Submit surfaces a clear UI-only status that registration is waiting for Identity Service; no API call, token write, tenant creation, localStorage/sessionStorage auth write, or fake redirect.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/AuthRegisterPage.vue frontend/apps/public-web/src/components/publicAuthRegisterModel.ts frontend/apps/public-web/src/type-tests/publicAuthRegisterRoute.type-test.ts temp/plan.frontend.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" touched public-web register files
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|router\\.push|window\\.location" touched public-web register files
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /auth/register desktop 1440 and mobile 390: route loads, key content visible, submit UI-only status, no horizontal overflow.
+```
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; new `authRegisterRoutePath` and public auth register model fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing authRegisterRoutePath and publicAuthRegisterModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Auth no-token-write scan PASS: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/router.push/window.location/tenant write.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5185 PASS:
+- /auth/register desktop 1440 renders split ClinicOS onboarding/trial panel, required register form, terms checkbox, login link, and activation notes.
+- Submit shows UI-only Identity Service pending status; no auth API/token/tenant-create/email-verify/redirect behavior was added.
+- Desktop and mobile 390 have no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup PASS: Vite node processes for port 5185 stopped, temp logs and Playwright artifacts removed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new public auth register files are unindexed/fallback file scope.
+```
+
+Current stopping point:
+- FE-PUB-AUTH-02 is complete in UI-only visual scope.
+- Identity Service register, auto-create tenant Draft/default subdomain, email verify, Owner approval state, token storage, and auto-login remain backend/product contract gaps; no fake registration persistence was added.
+
+Previous completed slice:
+
+**FE-PUB-AUTH-01 - Public Auth Login V3 route.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` priority #1, frame `V3 - Auth · Login`.
+
+Goal:
+- Add a production public-web `/auth/login` route that matches the V3 login handoff structure.
+- Keep the flow UI-only until Identity Service/JWT/refresh/role redirect contracts are exposed to frontend.
+- Do not fake authentication, token storage, tenant resolution, or role-based redirect.
+
+Likely files:
+- `frontend/apps/public-web/src/router/index.ts`
+- `frontend/apps/public-web/src/pages/AuthLoginPage.vue`
+- `frontend/apps/public-web/src/components/publicAuthLoginModel.ts`
+- `frontend/apps/public-web/src/type-tests/publicAuthLoginRoute.type-test.ts`
+
+Acceptance criteria:
+- `authLoginRoutePath = "/auth/login"` is exported and routed.
+- `/auth/login` renders split-panel V3 login: ClinicOS brand/trust panel, email/password form, forgot-password link, Google outline action, register footer, role redirect contract note.
+- Submit surfaces a clear UI-only status that login is waiting for Identity Service; no API call, token write, localStorage/sessionStorage auth write, or fake redirect.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile smoke pass.
+
+Verify plan:
+```txt
+npm --workspace @clinic-saas/public-web run typecheck
+git diff --check -- frontend/apps/public-web/src/router/index.ts frontend/apps/public-web/src/pages/AuthLoginPage.vue frontend/apps/public-web/src/components/publicAuthLoginModel.ts frontend/apps/public-web/src/type-tests/publicAuthLoginRoute.type-test.ts temp/plan.frontend.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" touched public-web auth files
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke /auth/login desktop 1440 and mobile 390: route loads, key content visible, submit UI-only status, no horizontal overflow.
+```
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: public-web router LOW; `authLoginRoutePath` and public auth model are new so fallback file/typecheck.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing authLoginRoutePath and publicAuthLoginModel.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+Auth no-token-write scan PASS: no localStorage/sessionStorage/document.cookie/token/redirect writes.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5179 PASS:
+- /auth/login desktop 1440 renders split ClinicOS brand/trust panel, email/password form, forgot-password link, Google action, register link, and role redirect note.
+- Submit shows UI-only Identity Service pending status; no auth API/token/redirect behavior was added.
+- Desktop and mobile 390 have no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup PASS: Vite node processes for port 5179 stopped and temp logs removed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit router impact was LOW and new public auth files are unindexed/fallback file scope.
+```
+
+Current stopping point:
+- FE-PUB-AUTH-01 is complete in UI-only visual scope.
+- Identity Service login, JWT/refresh-token persistence, tenant resolve by email domain, Google OAuth, forgot-password/register/OTP screens, and role-based redirect remain backend/product contract gaps; no fake auth persistence was added.
+
+Previous completed slice:
+
+**FE-CAD-04 - Clinic Admin doctor schedule/assigned-services real Catalog staff API wiring.** Done/Verified real UI smoke 2026-05-21.
+
+Goal:
+- Wire doctor create/edit schedule and assigned-service persistence to the server-test-verified Catalog staff schedule route.
+- Keep existing V3 doctor form UI; do not add conflict/holiday/capacity logic because backend does not expose those contracts yet.
+- Preserve mock fallback for dev/offline mode, but verify real UI smoke with fallback disabled and `API-backed`.
+
+Contract evidence:
+- BE-CAT-STAFF-UPDATE-01 server-test verified `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}`.
+- BE-CAT-STAFF-SCHEDULE-01 server-test verified `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}/schedule` with body `{ schedule, assignedServices }`.
+
+Likely files:
+- `frontend/packages/shared-types/src/catalog.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsMock.ts`
+- `frontend/apps/clinic-admin/src/components/doctorFormModel.ts`
+- `frontend/apps/clinic-admin/src/pages/DoctorFormPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- `frontend/apps/clinic-admin/src/type-tests/doctorFormRoute.type-test.ts`
+
+Acceptance criteria:
+- Shared/app clinic operations clients expose `updateStaffSchedule(staffId, request)` using real `PUT /catalog/staff/{staffId}/schedule`.
+- Doctor form maps weekly schedule and comma-separated assigned service ids into `UpdateStaffScheduleRequest`.
+- `/staff/new` creates staff then saves schedule/assigned services.
+- `/staff/:staffId/edit` updates profile/status then saves schedule/assigned services and surfaces `API-backed` or `Mock fallback` save status.
+- Mock schedule update changes the staff member schedule/assigned services for subsequent list reads.
+- Typecheck/build pass; real UI route smoke proves API-backed schedule save and no horizontal overflow.
+
+Verify snapshot:
+```txt
+GitNexus impact: createClinicOperationsApiClient LOW; createClinicOperationsClient LOW; createDoctorFormDraft UNKNOWN/not indexed, fallback file/typecheck.
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck failed on missing UpdateStaffScheduleRequest, updateStaffSchedule, and createDoctorStaffScheduleRequest.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+Touched git diff --check PASS, LF/CRLF warnings only.
+Touched runtime raw hex/rgba scan PASS no matches.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Real UI smoke Vite 5184 PASS through Vite proxy to server-test gateway tunnel:
+- Seeded generated service/staff through gateway.
+- /staff/{staffId}/edit loaded API-backed.
+- Submit sent GET staff 200, PUT staff 200, PUT staff/{id}/schedule 200.
+- UI status confirmed schedule/assigned services saved through Catalog staff schedule.
+- Gateway read-back assigned service true and 7 schedule rows.
+- Mobile 390 no horizontal overflow.
+- Console only favicon.ico 404.
+Cleanup PASS: generated tenant catalog rows deleted, Vite/tunnel/temp files cleaned.
+```
+
+Current stopping point:
+- FE-CAD-04 is complete for doctor create/edit schedule and assigned-service persistence.
+- Doctor create/profile/status/schedule persistence are wired through Catalog staff APIs.
+- Remaining doctor schedule gaps are backend/product gaps: conflict detection, holiday exceptions, capacity, drag-created blocks, realtime availability.
+
+Previous completed slice:
+
+**FE-CAD-03 - Clinic Admin doctor edit/status real Catalog staff API wiring.** Done/Verified mock UI + FE client contract 2026-05-21.
+
+- `/staff/:staffId/edit` profile/status submit uses `updateStaff(UpdateStaffRequest)`.
+- FE-CAD-04 supersedes this slice's schedule caveat by wiring schedule/assigned-services persistence through Catalog staff schedule.
+
+Previous completed slice:
+
+**FE-CAD-02 - Clinic Admin create doctor real Catalog staff API wiring.** Done/Verified mock UI + FE client contract 2026-05-20.
+
+- `/staff/new` submit uses `createStaff(CreateStaffRequest)` against `POST /api/tenants/{tenantId}/catalog/staff`.
+- Mock fallback appends created doctors to later staff list reads.
+- Schedule, assigned services, and edit persistence were still out of scope in that slice; FE-CAD-03 now supersedes edit profile/status persistence.
+
+Previous completed slice:
+
+**FE-CAD-01 - Clinic Admin Doctor Create/Edit form routes.** Done/Verified mock UI 2026-05-20.
+
+Goal:
+- Add Clinic Admin doctor create/edit form UI routes from the existing Doctors/Staff area.
+- Reuse the current staff read/list contract for edit context.
+- Keep save/create, active toggle persistence, assigned services, and schedule mutations UI-local until staff create/update/schedule APIs exist.
+
+Likely files:
+- `frontend/apps/clinic-admin/src/router/index.ts`
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `frontend/apps/clinic-admin/src/pages/DoctorFormPage.vue`
+- `frontend/apps/clinic-admin/src/components/doctorFormModel.ts`
+- `frontend/apps/clinic-admin/src/type-tests/doctorFormRoute.type-test.ts`
+
+Acceptance criteria:
+- `/staff/new` renders a create doctor form and records a local save status without calling a mutation.
+- `/staff/:staffId/edit` loads the selected doctor from `listStaff()` and pre-fills the form.
+- `/staff` Add doctor and Edit actions navigate to the new routes.
+- Missing edit target surfaces a clear state and link back to `/staff`.
+- Clinic-admin typecheck, full frontend typecheck/build, and desktop/mobile route smoke pass.
+
+Verify snapshot:
+```txt
+GitNexus impact: clinicAdminChildRoutes LOW; StaffPage/DoctorFormPage SFC and doctorFormModel not indexed, fallback file/typecheck used.
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck failed on missing doctorFormModel, doctorCreateRoutePath, doctorEditRoutePath, and child route extracts.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS.
+git diff --check scoped PASS, LF/CRLF warnings only.
+New form/model/type-test raw hex/rgba scan PASS no matches.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock smoke Vite 5180 PASS:
+- /staff/new renders create form, profile, weekly schedule, local draft chip, local save status, no horizontal overflow.
+- /staff/staff-001/edit desktop 1440 pre-fills BS. Nguyen Thanh Lan and Noi tong quat, local save status renders, no horizontal overflow.
+- /staff/new mobile 390 no horizontal overflow.
+Console errors 0 after route checks.
+Temp Vite logs cleaned.
+```
+
+Current stopping point:
+- FE-CAD-01 is complete in UI-local scope.
+- Later FE-CAD-02/03/04 wired create, profile/status update, and schedule/assigned-services persistence through Catalog staff APIs.
+- `gitnexus detect-changes --scope all` should be run after docs update for final scope check.
+
+Previous completed slice:
+
+**FE-PUB-13 - Public Search Results V3.** Done/Verified mock visual 2026-05-20.
+
+Goal:
+- Implement public-web `/search` from source spec `temp/figma-v3-missing-frames-spec.md` (`V3 - Public · Search Results`) without opening a new backend search contract.
+- Reuse existing public services/staff API wiring and keep Blog/Search API/Elasticsearch/Meilisearch as explicit future backend gaps.
+
+Implemented scope:
+- Added `searchRoutePath = "/search"`, `SearchPage.vue`, `publicSearchResultsModel.ts`, and `publicSearchRoute.type-test.ts`.
+- `/search` renders topbar, search bar, tabs `Tat ca/Bac si/Dich vu/Bai viet`, 280px filter rail, service/doctor mixed result cards, article pending-content state, and empty state.
+- Public nav/search entry now links to `/search` from homepage/services/doctors/booking/contact/detail routes.
+- Search results are client-side projection over existing `publicWebsiteClient.listServices()` and `listStaff()`.
+
+Out of scope:
+- No backend Search API, Blog API, Elasticsearch/Meilisearch, fuzzy-search service, API client contract, route persistence, or service/staff schema change.
+- No real API smoke because client wiring is unchanged; FE-PUB-12 remains resolver-backed runtime evidence.
+
+Acceptance criteria:
+- Route/model compile guard has a RED/GREEN cycle.
+- `/search?q=` renders source-spec structure without raw color literals or visible internal handoff/Search API copy.
+- Article tab does not fake blog cards while Blog/Search API is missing.
+- Frontend typecheck/build and desktop/mobile smoke pass.
+
+Verify snapshot:
+```txt
+Source handoff: temp/figma-v3-missing-frames-spec.md lines 216-226.
+GitNexus impact: searchRoutePath UNKNOWN/new; public-web router LOW; createPublicWebsiteClient LOW; publicWebsiteClient LOW.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing publicSearchResultsModel and searchRoutePath.
+GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
+git diff --check PASS, LF/CRLF warnings only.
+Search page/model/type-test scan PASS: no raw hex/rgba or internal handoff/Search API text.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock smoke Vite 5178 PASS:
+- /search?q=kham desktop 1440: title, 4 tabs, 5 filter buttons, 3 result cards, Mock fallback, no horizontal overflow, no internal handoff text.
+- Bai viet tab: pending-content panel, 0 fake result cards, no horizontal overflow.
+- /search?q=xyz mobile 390: empty state, 4 tabs, nav hidden, no horizontal overflow.
+Console only favicon.ico 404.
+Temp Vite/log/Playwright artifacts cleaned.
+```
+
+Current stopping point:
+- FE-PUB-13 is complete in mock visual scope using existing service/staff data.
+- Next frontend candidate can continue another missing public frame from `temp/figma-v3-missing-frames-spec.md` only after scope/files/acceptance are written; otherwise switch lanes to backend SSL provider/renewal work.
+
+Latest completed slice:
+
+**FE-PUB-12 - Public resolver real smoke after default-subdomain backend fix.** Done/Verified 2026-05-20.
+
+Summary:
+- Re-smoked public-web real mode without `VITE_PUBLIC_TENANT_ID` after BE-DOM-RESOLVE-DEFAULT-01.
+- Proved generated `DefaultSubdomain` domains that remain `Pending` resolve through API Gateway and drive public-web API-backed reads.
+- Verify PASS: server-test resolver/Website CMS/Catalog requests, Playwright `/`, `/services`, `/doctors`, `/booking`, public-web typecheck/build.
+
+Previous completed slice:
+
+**FE-PUB-11 - Public Doctor Profile V3.** Done/Verified 2026-05-20.
+
+Goal:
+- Implement public-web doctor detail route from Figma `107:180` without opening a new backend contract.
+- Reuse existing public staff data through `publicWebsiteClient.listStaff()`.
+- Keep schedule slots and profile facts as UI/model projection until staff availability/profile fields exist in backend.
+
+Implemented scope:
+- Added `doctorProfileRoutePath = "/doctors/:doctorId"` and `DoctorProfilePage.vue`.
+- Added `publicDoctorProfileModel.ts` for profile facts, tabs, focus chips, and 7-day schedule projection.
+- Updated `/doctors` cards with `Xem ho so` links to `/doctors/{doctorId}`.
+- Added `publicDoctorProfileRoute.type-test.ts` as RED/GREEN compile guard for route/model shape.
+
+Out of scope:
+- No backend doctor-detail endpoint, staff profile persistence, availability API, public search route, real resolver/API smoke, or staff API/client contract change.
+- Existing API-backed public website smoke remains runtime evidence because the API client wiring was unchanged.
+
+Acceptance criteria:
+- Figma `107:180` layout structure is represented: topbar, breadcrumb, portrait/facts card, booking CTA, tabs, bio/focus chips, and 7-day schedule.
+- Doctor profile loads existing public staff list and resolves the selected active doctor by route param.
+- Booking CTA keeps existing booking preselect path `/booking?doctor={id}`.
+- Touched files contain no raw hex/rgba or production handoff text.
+- Public-web typecheck, full frontend typecheck/build, and desktop/mobile doctor profile smoke pass.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date. doctorsRoutePath impact LOW; DoctorProfilePage/publicDoctorProfileModel are new or not indexed, fallback file scope used.
+RED: npm --workspace @clinic-saas/public-web run typecheck failed on missing doctorProfileRoutePath.
 GREEN: npm --workspace @clinic-saas/public-web run typecheck PASS.
 Touched-file raw hex/rgba/handoff scan PASS no matches.
 Scoped git diff --check PASS, LF/CRLF warnings only.
 cd frontend && npm run typecheck PASS.
 cd frontend && npm run build PASS.
-Playwright mock smoke Vite 5174 PASS: /services desktop 1440 has 3 cards and first detail link /services/kham-tong-quat; /services/kham-tong-quat desktop 1440 and mobile 390 render title, loaded image, booking CTA /booking?service=svc-001, related services, no horizontal overflow.
-Temporary Vite/log/screenshot artifacts cleaned; local Vite 5174 stopped.
-gitnexus detect-changes --scope all risk CRITICAL because full dirty worktree spans existing backend/frontend/docs slices.
+Playwright mock smoke Vite 5177 PASS: /doctors/staff-001 desktop 1440 and mobile 390 no horizontal overflow; profile title, Mock fallback, 4 tabs, 7 schedule days, 19 slots, booking CTA /booking?doctor=staff-001 render. /doctors exposes profile links including /doctors/staff-001. Console only favicon.ico 404.
+gitnexus detect-changes --scope all risk medium; indexed affected flow still limited to prior backend DI flow because new public-web page/model files are not indexed as execution-flow symbols.
 ```
 
 Current stopping point:
-- FE-PUB-08 is complete. Next public-web candidate is homepage/contact V3, or public search once a Figma/source frame exists.
-- Backend/domain caveat remains: generated default-domain public resolver can still return `403` while domain is `Pending`.
+- FE-PUB-11 is complete, and the backend/domain resolver caveat is cleared by BE-DOM-RESOLVE-DEFAULT-01 + FE-PUB-12 server-test smoke.
+- Next public-web candidate is public search only after a Figma/source frame exists; otherwise switch lanes to the backend SSL provider/renewal work.
 
 Latest completed slice:
+
+**FE-PUB-10 - Public Contact V3.** Done/Verified 2026-05-20.
+
+Summary:
+- Implemented public-web contact route from Figma `108:132` using existing Website CMS contact settings.
+- Added V3 contact/map layout, UI-local contact form submit status, and `/contact` routing from homepage/services.
+- Verify PASS: public-web typecheck, raw color/handoff scan, full frontend typecheck/build, Playwright desktop/mobile mock smoke.
+
+Previous completed slice:
+
+**FE-PUB-09 - Public Homepage V3.** Done/Verified 2026-05-20.
+
+Summary:
+- Implemented public-web homepage from Figma `68:2` using existing Website CMS snapshot, service list, and staff list APIs.
+- Added V3 homepage model and composition: topbar, hero, trust strip, specialties, doctors, booking steps, testimonials, payment strip, FAQ, footer, and sticky FAB.
+- Verify PASS: public-web typecheck, raw color/handoff scan, full frontend typecheck/build, Playwright desktop/mobile mock smoke.
+
+Previous completed slice:
+
+**FE-PUB-08 - Public Service Detail V3.** Done/Verified 2026-05-20.
+
+Summary:
+- Implemented public-web service detail route from Figma `106:179` using existing service/staff list APIs only.
+- Added `/services/:slug`, client-side slug/detail model, related services, and booking CTA `/booking?service={id}`.
+- Verify PASS: public-web typecheck, raw color/handoff scan, full frontend typecheck/build, Playwright desktop/mobile mock smoke.
+
+Previous completed slice:
 
 **FE-FIGMA-V3-SYNC-01 - Clinic Admin V3 Figma sync + Website Builder cluster.** Active 2026-05-20.
 
@@ -662,9 +1437,10 @@ Blockers/caveats:
 
 ## Next Decision
 
-1. **FE-PUB-04 is Done/Verified**: public-web server-test resolver smoke no longer needs temporary local gateway.
-2. **Next FE option**: public staff/detail pages or public booking UX polish, but only after scope/files/acceptance/verify are written.
-3. **Backend option**: switch to Domain Service real domain registry persistence if continuing Phase 5 backend.
+1. **FE-PAT-PORTAL-04 is Done/Verified**: public-web `/patient/messages` is implemented in UI-only/read-only visual scope from the missing-frames spec.
+2. **Next FE option**: audit/implement the Patient Portal Mobile frame from `temp/figma-v3-missing-frames-spec.md` across existing patient routes, or continue Notification Preferences if prioritizing the next missing engagement frame. Keep any mobile/offline/push behavior UI-only until PWA/offline/notification contracts exist.
+3. **Other FE option**: run a final Clinic Admin doctor contract sweep or continue another approved V3/public frame only after scope/files/acceptance/verify are written. Doctor create/profile/status/schedule persistence is already wired through server-test-verified Catalog staff routes.
+4. **Backend option**: ACME staging only after gitignored account/challenge webroot prerequisites exist.
 
 ## Implementation Rules
 

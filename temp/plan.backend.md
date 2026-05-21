@@ -1,56 +1,456 @@
 # Ke Hoach Backend/DevOps - Living Active Plan
 
-Ngay cap nhat: 2026-05-20
+Ngay cap nhat: 2026-05-21
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.backend.history.md`; dashboard lane: `docs/current-task.backend.md`.
 
 ## Current Active Slice
 
-**BE-DOM-SSL-11 renewal due fallback policy**: Done/Verified local 2026-05-20.
+**BE-CAT-STAFF-SCHEDULE-01 Catalog staff schedule/assigned-services contract**: Done/Verified server-test 2026-05-21.
 
 Goal:
-- Add a narrow renewal scheduling fallback after the certificate-reference metadata foundation: when an issuer returns `issued` with `ExpiresAt` but leaves `RenewalDueAt` null, Tenant Service should persist a safe default renewal due timestamp.
-- Keep provider-supplied `RenewalDueAt` authoritative.
-- Preserve failed issuance behavior with null renewal metadata and avoid adding schema, routes, runtime deploy, real ACME/provider, certificate store, renewal worker, or edge reload.
+- Open the backend/gateway contract needed before Clinic Admin doctor weekly schedule and assigned service persistence can become real.
+- Persist staff weekly availability and service assignments in Catalog Service under tenant scope, without pushing this into the FE as mock-only persistence.
+- Keep API Gateway forward-only; Catalog Service owns schema, repository, validation, and response shape.
 
 Implemented scope:
-- Updated `TenantDomainOperationsHandler.ProcessPendingSslIssuanceAsync(...)` so issued results without provider renewal metadata persist `ExpiresAt - 14 days` into existing `ssl_renewal_due_at_utc`.
-- Kept provider-provided renewal due values unchanged.
-- Kept failed issuance results clearing/nulling reference metadata and renewal metadata.
-- Added/updated targeted handler tests for the fallback, provider override, and failed-result null behavior.
+- Added Catalog-owned relational tables in migration/bootstrap mirror:
+  - `catalog.staff_work_schedules`: `id`, `tenant_id`, `staff_id`, `day_of_week`, `start_time`, `end_time`, `is_available`, timestamps; unique `(tenant_id, staff_id, day_of_week)`.
+  - `catalog.staff_service_assignments`: `tenant_id`, `staff_id`, `service_id`, timestamps; composite primary key `(tenant_id, staff_id, service_id)` enforces one assignment per service/staff/tenant.
+- Extended `StaffMemberEntity` with schedule/assigned-service collections for reads.
+- Added Dapper read enrichment and transactional replace for schedule/assignments for one staff member.
+- Added handler validation for tenant/staff id, day range `1..7`, required times when available, duplicate day prevention, and tenant-scoped assigned service ids.
+- Added tenant-scoped Catalog route `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}/schedule` with body `{ schedule, assignedServices }`.
+- Added API Gateway forward route/client method and tests.
 
 Out of scope:
-- No schema migration, route/API contract, runtime deploy, real ACME/provider integration, certificate body/key material, secure store provider, renewal scheduler/worker, operator UI, or edge/nginx reload.
+- No appointment conflict detection, holiday exceptions, drag-created blocks, provider calendar integration, service capacity, or realtime schedule updates.
+- No FE wiring in this backend slice.
+- Server-test migration/runtime smoke is complete; no FE wiring in this backend slice.
+- No ACME staging work in this slice.
+
+Likely files/areas:
+- `backend/services/catalog-service/src/CatalogService.Domain/Entities/StaffMemberEntity.cs`
+- `backend/services/catalog-service/src/CatalogService.Application/Staff/IStaffRepository.cs`
+- `backend/services/catalog-service/src/CatalogService.Application/CatalogHandler.cs`
+- `backend/services/catalog-service/src/CatalogService.Infrastructure/Persistence/DapperStaffRepository.cs`
+- `backend/services/catalog-service/src/CatalogService.Infrastructure/Migrations/0002_*staff_schedule*.sql`
+- `infrastructure/postgres/init.sql`
+- `backend/services/catalog-service/src/CatalogService.Api/Endpoints/CatalogEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.*Catalog*`
+- Catalog/Gateway tests
 
 Acceptance criteria:
-- GitNexus impact is run before editing the handler; no HIGH/CRITICAL pre-edit risk is accepted without warning.
-- RED/GREEN proves issued-with-expiry/no-renewal persists `ExpiresAt - 14 days`.
-- Provider-supplied renewal due remains authoritative.
-- Failed issuance does not persist renewal due metadata.
-- Backend local verify, Docker compose config, and material scan pass; runtime smoke can be skipped because no runtime config/route/schema changed.
+- GitNexus impact is run before editing Catalog/Gateway symbols; HIGH/CRITICAL risk must be reported before continuing. PASS: LOW/MEDIUM only before edits.
+- Migration is idempotent, tenant-owned, named with lowercase snake_case, has tenant indexes and Vietnamese comments. PASS local SQL shape.
+- Staff list/get responses include persisted schedule/assigned service ids. PASS via Dapper enrichment tests/source verification.
+- Schedule update validates tenant/staff id, day range `1..7`, non-empty times when available, duplicate days, and service ids are tenant-scoped services. PASS local tests/source verification.
+- Update replaces schedule/assignments transactionally for the one staff member. PASS SQL shape/source verification.
+- Gateway exposes matching tenant-scoped route and forwards context. PASS ApiGateway tests.
+- Tests cover happy path and negatives: missing tenant/header, tenant mismatch, wrong role, missing staff, invalid schedule, and request-body list resilience. PASS local tests and runtime guard smoke.
+- Backend restore/build/test pass; no stage/commit/push. PASS.
+
+Verify plan:
+```txt
+git diff --check
+docker compose -f infrastructure\docker\docker-compose.dev.yml config
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build
+```
 
 Verify snapshot:
 ```txt
 GitNexus status up-to-date.
-GitNexus impact before edit: TenantDomainOperationsHandler MEDIUM with 12 direct test callers and no HIGH/CRITICAL warning; SslCertificateIssuanceResult UNKNOWN/not indexed, fallback file scope used.
-RED: targeted handler test failed because issued result without provider RenewalDueAt persisted null.
-GREEN: targeted TenantDomainOperationsHandlerTests PASS 19/19 after adding ExpiresAt - 14 days fallback while preserving provider-supplied renewal due and failed-result null metadata.
-TenantService.Tests PASS 54/54.
-git diff --check PASS, LF/CRLF warnings only.
+Impact before edit: CatalogHandler LOW; IStaffRepository MEDIUM; DapperStaffRepository LOW; MapCatalogEndpoints LOW; StaffMemberEntity LOW; ICatalogServiceClient LOW; CatalogServiceClient LOW; MapCatalogGatewayEndpoints LOW.
+Worktree already contained most schedule implementation when resumed; this turn verified against current state and added two request-body resilience tests.
+Targeted Catalog/ApiGateway tests PASS: CatalogService.Tests 25/25; ApiGateway.Tests 71/71.
+git diff --check PASS with LF/CRLF warnings only.
 docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
-Touched-file material scan PASS no certificate/private-key body terms.
 C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
 C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
-C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 223/223.
-Runtime smoke skipped because this slice changed only local worker metadata policy and did not change schema, route, runtime config, or deploy target.
-gitnexus detect-changes --scope all risk CRITICAL because full dirty worktree spans existing backend/frontend/docs slices.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 266/266.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans 44 files/139 symbols across previous backend/frontend/docs slices; this slice's pre-edit impacts were LOW/MEDIUM.
+Runtime follow-up:
+- Initial server-test migration apply exposed idempotency issue: assignment table uses composite PK `pk_staff_service_assignments`; redundant unique constraint `ux_staff_service_assignments_tenant_staff_service` does not exist, so its `COMMENT ON CONSTRAINT` failed.
+- RED/GREEN added `StaffScheduleMigration_DoesNotCommentMissingRedundantAssignmentUniqueConstraint`; migration and `infrastructure/postgres/init.sql` now comment `pk_staff_service_assignments` and use the composite PK as the uniqueness invariant.
+- CatalogService.Tests PASS 26/26; backend build PASS 0 warnings/errors; backend test PASS 267/267; docker compose config PASS; scoped `git diff --check` PASS with LF/CRLF warnings only.
+- Catalog Service/API Gateway Release publish+redeploy PASS; migration `0002` apply/verify PASS; gateway smoke PASS create service `201`, create staff `201`, schedule update `200`, get read-back `200`, invalid assigned service `400`, missing tenant `400`, tenant mismatch `403`, wrong role `403`, cleanup PASS.
+- Local and remote publish/smoke artifacts cleaned. GitNexus detect risk critical because full dirty worktree spans existing slices; this follow-up touched only Catalog migration/init SQL and SQL-shape test.
 ```
 
 Current stopping point:
-- Renewal due fallback policy is local-code verified on top of existing certificate reference metadata.
-- Next backend slice should plan/configure the real external certificate store provider/fallback before ACME issuance, or design the renewal scheduler/worker around existing `ssl_renewal_due_at_utc` after provider/store strategy is explicit.
+- Backend/gateway contract is server-test verified and ready for FE persistence wiring.
+- Next frontend action: wire Clinic Admin doctor schedule/assigned-services persistence to `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}/schedule`.
+
+Previous completed slice:
+
+**BE-CAT-STAFF-UPDATE-01 Catalog staff update contract**: Done/Verified server-test 2026-05-21.
+
+Goal:
+- Open the backend/gateway contract needed before Clinic Admin doctor edit/status persistence can become real.
+- Reuse the existing `catalog.staff_members` shape and `IStaffRepository.UpdateAsync`; do not add schedule/service-assignment persistence without schema/API scope.
+- Keep API Gateway forward-only and tenant-scoped.
+
+Implemented scope:
+- Added `CatalogHandler.UpdateStaffAsync(...)` for existing staff fields: `FullName`, `Role`, `Specialization`, `Phone`, `Email`, `Status`.
+- Added Catalog Service `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}` with validation mapping and 404 for missing staff.
+- Added API Gateway forward route and `ICatalogServiceClient.UpdateStaffAsync(...)` / `CatalogServiceClient.UpdateStaffAsync(...)`.
+- Added RED/GREEN tests for handler update, endpoint route/validation, gateway route metadata, and gateway forwarding.
+
+Out of scope:
+- No schema migration, schedule table/API, assigned service persistence, staff availability contract, or frontend API client wiring.
+- No ACME staging smoke because runtime prerequisites are missing from gitignored env.
+
+Acceptance criteria:
+- GitNexus impact is run before editing Catalog/Gateway symbols and risk is acceptable.
+- Handler update preserves tenant/id/created-at and returns null without update for missing staff.
+- Catalog Service route is tenant-scoped Clinic Admin route and rejects blank staff name before repository update.
+- API Gateway exposes matching `PUT /staff/{staffId}` route and forwards tenant/correlation context.
+- Backend restore/build/test pass; no stage/commit/push.
+
+Verify snapshot:
+```txt
+ACME prerequisite check: deploy.local.ps1 has no ACME/challenge/webroot runtime env, so ACME staging smoke remains blocked.
+GitNexus status up-to-date.
+Impact before edits: CatalogHandler LOW; IStaffRepository LOW; DapperStaffRepository LOW; MapCatalogEndpoints LOW; ICatalogServiceClient LOW; CatalogServiceClient LOW; MapCatalogGatewayEndpoints LOW.
+RED: CatalogService.Tests failed on missing UpdateStaffAsync/UpdateStaffRequest.
+RED: ApiGateway.Tests failed because PUT /staff/{staffId} was not mapped.
+GREEN targeted: CatalogService.Tests filter UpdateStaff|MapCatalogEndpoints PASS 4/4.
+GREEN targeted: ApiGateway.Tests filter CatalogUpdateStaffRoute|MapClinicOperationRoutes PASS 2/2.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 257/257.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit impacts were LOW.
+Runtime deploy/smoke PASS: deploy.local.ps1 loaded, SSH PASS, Catalog Service + API Gateway Release publish PASS, server-test smoke containers redeployed/readiness checked, gateway staff create/update/get PASS with 201/200/200, guard negatives PASS missing tenant/header 400, tenant mismatch 403, wrong role 403.
+Cleanup PASS: local publish artifact removed; remote upload tarballs/env temp files and fresh runtime backup dirs removed.
+```
+
+Current stopping point:
+- Backend contract is available and server-test verified for staff update/status persistence.
+- FE can wire Clinic Admin doctor edit/status persistence to `PUT /api/tenants/{tenantId}/catalog/staff/{staffId}`.
+- Schedule save and assigned service persistence remain blocked until explicit schema/API scope.
+
+Previous completed slice:
+
+**BE-DOM-SSL-20 renewal scheduler server-test runtime smoke**: Done/Verified server-test 2026-05-21.
+
+Goal:
+- Prove the disabled-by-default `SslRenewalScheduler` can run in server-test runtime when explicitly enabled by gitignored env.
+- Keep certificate/key material out of PostgreSQL, queue rows, repo, docs, logs, HTTP responses, and committed config.
+- Use the already-proven `FileSystemPem` issuer + `FileSystem` store bridge so this slice validates scheduler claim/enqueue/worker integration without ACME network dependencies.
+
+Implemented scope:
+- Re-ran TenantService.Tests on the current worktree before deploy.
+- Published current TenantService.Api Release output and redeployed `clinic-saas-tenant-service-smoke`.
+- Temporarily started Tenant Service with gitignored runtime env selecting `SslCertificateIssuer.Provider=FileSystemPem`, `SslCertificateStore.Provider=FileSystem`, and `SslRenewalScheduler.Enabled=true`.
+- Created a generated smoke tenant through API Gateway, seeded its domain as DNS-verified `issued` with existing opaque certificate reference and due renewal metadata, generated short-lived runtime PEM material, and mounted the runtime material/store root into the container.
+- Verified scheduler claim moved the domain through the durable queue, worker issued new material through the store bridge, DB persisted safe metadata and opaque reference only, gateway `/ssl-status` returned `200`, and filesystem store wrote cert/key.
+- Cleaned generated tenant/jobs/material dirs, remote upload zip, and local publish artifact; restarted Tenant Service with original disabled SSL env.
+
+Out of scope:
+- No source edit, schema migration, real ACME issuance, account key generation, HTTP-01/DNS-01 challenge publication, production runtime enablement, cloud secret manager, or edge/nginx reload.
+
+Acceptance criteria:
+- Server-test Tenant Service/API Gateway health pass before smoke and disabled restart health passes after cleanup.
+- Scheduler claims a due DNS-verified issued domain with existing certificate reference and durable queue job completes.
+- Worker persists `issued` with safe issuer, expiry/not-before/renewal/fingerprint, and opaque reference under `tenant-domains/ssl/{tenant}/{domain}/current`.
+- Store writes cert/key under runtime filesystem root; generated material and DB rows are removed after smoke.
+- No secret, host/IP, connection string, tenant id, domain id, PEM body, or private key body is written to repo/docs/log.
+
+Verify snapshot:
+```txt
+deploy.local.ps1 loaded; preflight -SkipPorts PASS, SSH PASS.
+TenantService.Tests PASS 84/84.
+TenantService.Api publish Release PASS; remote upload PASS.
+Smoke script root-cause notes: server host API Gateway port is 5005, not local tunnel convention 5018; PostgreSQL boolean concat output is true/false, not t/f. Both were smoke-script fixes only.
+Runtime smoke PASS: create tenant 201; scheduler claimed due issued domain; durable queue completed 1; domain DB state issued; issuer safe match; renewal due future; opaque reference under tenant-domains/ssl/{tenant}/{domain}/current; gateway /ssl-status 200; store cert/key present.
+Cleanup PASS: generated smoke tenant/jobs deleted; runtime PEM/store dirs removed; remote zip removed; local publish artifact removed; Tenant Service restarted with disabled env and health 200; no codex-renewal% tenants remain; runtime override env unset.
+ACME runtime smoke remains skipped because gitignored account key path, ACME directory/email, HTTP-01 challenge webroot, and public edge routing are not configured.
+```
+
+Current stopping point:
+- Renewal scheduler runtime path is smoke-proven with safe pre-provisioned FileSystemPem material and FileSystem store.
+- Next backend slice should focus on ACME staging prerequisites: runtime account key/directory/email, public HTTP-01 webroot/edge route, then edge/nginx reload after certificate reference changes.
+
+Previous completed slice:
+
+**BE-DOM-SSL-19 ACME HTTP-01 material issuer foundation**: Done/Verified local 2026-05-21.
+
+Goal:
+- Add the first real ACME provider path behind `ISslCertificateMaterialIssuer` without committing ACME account keys, provider tokens, challenge material, certificate material, or runtime paths.
+- Keep default committed runtime disabled; ACME is selected only by gitignored/runtime config with `SslCertificateIssuer.Provider=AcmeHttp01`.
+- Use HTTP-01 webroot challenge publication under a configured runtime absolute root, then pass issued certificate/key material only in memory to the existing store bridge.
+
+Implemented scope:
+- Added `Certes` dependency to Tenant Service Infrastructure for ACME protocol support.
+- Extended `SslCertificateIssuerOptions` with `AcmeHttp01` allow-list/config fields: directory URL, account email, account key path, and HTTP-01 challenge webroot path.
+- Added `AcmeHttp01SslCertificateMaterialIssuer`, testable `IAcmeHttp01Client`, request/result records, and `CertesAcmeHttp01Client`.
+- Updated Infrastructure DI to register the Certes-backed ACME client and select `AcmeHttp01SslCertificateMaterialIssuer` only when runtime config explicitly chooses the provider.
+- Added RED/GREEN tests for ACME option validation, ACME client delegation, issued material metadata, and safe generic failure when ACME client throws.
+
+Out of scope:
+- No committed ACME directory/account key/challenge root runtime config, no real ACME network smoke, no account key generation, no DNS-01 provider, no production enablement, no edge/nginx reload, no schema/route change, and no renewal scheduler runtime enablement.
+
+Acceptance criteria:
+- GitNexus impact is run before editing DI/options/provider symbols.
+- RED/GREEN proves `AcmeHttp01` options require safe runtime config and issuer maps ACME material into safe in-memory material metadata.
+- Failures do not leak runtime account key/challenge paths.
+- Default appsettings remain disabled and contain no ACME key path/material.
+- Backend restore/build/test, Docker compose config, material scan, and GitNexus detect run.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: AddTenantServiceInfrastructure LOW; SslCertificateIssuerOptions UNKNOWN/not indexed; ISslCertificateMaterialIssuer UNKNOWN/not indexed, fallback file scope used.
+RED: targeted TenantService tests failed on missing IAcmeHttp01Client/AcmeHttp01CertificateResult/AcmeHttp01CertificateRequest symbols.
+GREEN: targeted AcmeHttp01 + SslCertificateIssuerOptions filter PASS 7/7.
+TenantService.Tests PASS 84/84.
+git diff --check scoped backend SSL/provider files PASS, LF/CRLF warnings only.
+Touched production material scan PASS no matches for certificate_body/certificate_pem/private_key/BEGIN certificate/private-key markers.
+docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 253/253.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; this slice's pre-edit DI impact was LOW and new ACME symbols were unindexed/fallback file scope.
+Runtime ACME smoke skipped because no runtime ACME account key/challenge webroot/edge route is configured in gitignored env yet.
+```
+
+Current stopping point:
+- Tenant Service can now select a Certes-backed ACME HTTP-01 material issuer via runtime-only config and feed material through the existing store bridge.
+- Next backend slice should add a server-test ACME staging smoke plan/config gate only after a gitignored account key path and challenge webroot served by edge/nginx are available, or implement edge/nginx reload after issued references are stored.
+
+Previous completed slice:
+
+**BE-DOM-SSL-18 FileSystemPem + FileSystem server-test runtime smoke**: Done/Verified server-test 2026-05-21.
+
+Goal:
+- Prove the current BE-DOM-SSL-14..17 runtime path on server-test: `FileSystemPem` material issuer -> `StoredSslCertificateIssuer` bridge -> `FileSystem` certificate store -> opaque reference metadata persistence.
+- Keep certificate/key material out of PostgreSQL, queue rows, repo, docs, logs, HTTP responses, and committed config.
+- Return Tenant Service runtime to the original disabled SSL env after smoke.
+
+Implemented scope:
+- Published current TenantService.Api worktree Release output and redeployed `clinic-saas-tenant-service-smoke`.
+- Temporarily started Tenant Service with gitignored runtime env selecting `SslCertificateIssuer.Provider=FileSystemPem` and `SslCertificateStore.Provider=FileSystem`.
+- Generated a short-lived smoke certificate/key on server-test runtime filesystem only, created a generated smoke tenant/domain through API Gateway, marked that smoke domain DNS verified in internal PostgreSQL, called gateway `/ssl-request`, and let the hosted worker process the durable queue.
+- Verified DB persisted only safe metadata: `issued` status, safe issuer, expiry/not-before/renewal/fingerprint, and opaque certificate reference that is not a filesystem path or PEM/key material.
+- Verified filesystem store wrote cert/key under runtime store root and durable queue completed.
+- Cleaned generated tenant row, generated PEM/key/store directories, remote upload zip, and local publish artifact; restarted Tenant Service with original disabled SSL runtime env.
+
+Out of scope:
+- No source edit, schema migration, ACME provider/client/package, ACME account key, HTTP/DNS challenge publication, production runtime enablement, cloud secret manager, renewal scheduler runtime enablement, or edge/nginx reload.
+
+Acceptance criteria:
+- Server-test Tenant Service/API Gateway health pass before and after smoke.
+- Gateway `/ssl-request` returns `200` for DNS-verified smoke domain.
+- Worker reaches `ssl_status=issued`, durable queue status `completed`, and store writes cert/key to runtime filesystem.
+- Persisted DB metadata remains safe and opaque; no material/path is logged or committed.
+- Smoke tenant/material artifacts are cleaned and runtime returns to disabled SSL env.
+
+Verify snapshot:
+```txt
+deploy.local.ps1 loaded; preflight -SkipPorts PASS, SSH PASS.
+git diff --check scoped backend/docs PASS, LF/CRLF warnings only.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 249/249.
+TenantService.Api publish Release PASS; server-test redeploy PASS.
+Tenant Service/API Gateway health PASS 200/200; disabled restart health PASS 200.
+Smoke PASS: create tenant 201, DNS seed 1, /ssl-request 200, issued true, DB safe metadata true, storeWritten true, durable job completed 1, materialCleaned true, dbCleaned 1.
+Initial smoke script issue root-caused to docker exec -i consuming stdin and psql update returning not being scalar-stable; rerun used CTE count and passed, no source change needed.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices.
+```
+
+Current stopping point:
+- Server-test has proven the FileSystemPem -> FileSystem store bridge path end-to-end with generated/pre-provisioned PEM material and safe cleanup.
+- Tenant Service runtime is back on the original disabled SSL env after smoke.
+- Next backend slice should implement an actual ACME challenge/provider behind `ISslCertificateMaterialIssuer`, then smoke renewal scheduler behind safe gitignored config.
 
 Latest completed slice:
+
+**BE-DOM-SSL-17 FileSystem PEM material issuer provider**: Done/Verified local 2026-05-21.
+
+Goal:
+- Add the first configurable material issuer behind `ISslCertificateMaterialIssuer` so server/runtime can smoke the issuer -> store -> opaque reference path without ACME network automation yet.
+- Read pre-provisioned certificate/key PEM from runtime filesystem templates, parse safe expiry/fingerprint metadata, and pass bytes only in-memory to the existing store bridge.
+- Keep default runtime disabled until operator/gitignored config explicitly selects `FileSystemPem`.
+
+Implemented scope:
+- Added `SslCertificateIssuerOptions` with `Provider=Disabled|FileSystemPem`, `IssuerName`, certificate/key/chain path templates, and renewal lead time.
+- Added `FileSystemPemSslCertificateMaterialIssuer` to resolve `{tenantId:N}`/`{domainId:N}` templates, read cert/key/chain files, parse certificate validity/fingerprint, and return safe `SslCertificateMaterialIssuanceResult`.
+- Updated Tenant Service DI to bind/validate `SslCertificateIssuer` options and instantiate `FileSystemPemSslCertificateMaterialIssuer` only when explicitly configured.
+- Added disabled `SslCertificateIssuer` defaults to production/development appsettings; no material paths are committed.
+- Added RED/GREEN tests for options defaults/validation, PEM provider happy path, missing-file safe failure, and DI registration.
+
+Out of scope:
+- No real ACME provider/client/package, ACME account key, HTTP/DNS challenge publication, schema migration, route/API change, runtime deploy, edge reload, cloud secret manager, or production config enablement.
+
+Acceptance criteria:
+- GitNexus impact is run before editing issuer/DI symbols; new PEM issuer symbols use fallback file scope.
+- RED/GREEN proves `FileSystemPem` can read configured PEM files and returns material plus safe metadata.
+- Missing PEM files return safe failed metadata without leaking configured paths.
+- Default config remains disabled and commits no certificate/key path or material.
+- Backend local verify, Docker compose config, material scan, and full backend tests pass.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: AddTenantServiceInfrastructure LOW; ISslCertificateIssuer LOW; StoredSslCertificateIssuer UNKNOWN/not indexed, fallback file scope used.
+RED: targeted TenantService tests failed on missing SslCertificateIssuerOptions/FileSystemPemSslCertificateMaterialIssuer symbols.
+GREEN: targeted FileSystemPem issuer/options/DI filter PASS 6/6.
+TenantService.Tests PASS 79/79.
+git diff --check PASS, LF/CRLF warnings only.
+docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
+Runtime touched-file material scan PASS no matches for certificate_body/certificate_pem/private_key/BEGIN certificate patterns.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 248/248.
+gitnexus detect-changes --scope all risk critical because full dirty worktree spans previous backend/frontend/docs slices; affected indexed flows include prior Tenant Service domain operation, frontend update, and DI paths.
+```
+
+Current stopping point:
+- Tenant Service can now be configured in server-test/local runtime to load pre-provisioned PEM material, write it through the existing certificate store, and persist only opaque reference metadata.
+- The issuer remains disabled by default in committed config.
+- Next backend slice can run a server-test smoke with gitignored `FileSystemPem` + `FileSystem` runtime config, or implement the actual ACME challenge/provider path.
+
+Latest completed slice:
+
+**BE-DOM-SSL-16 issuer material store bridge foundation**: Done/Verified local 2026-05-21.
+
+Summary:
+- Tenant Service worker DI now has a store-backed issuer bridge, but the material issuer remains disabled by default.
+- Future provider implementations can supply `ISslCertificateMaterialIssuer`; material is stored through the existing store boundary and only opaque reference metadata reaches Application persistence.
+- Verify PASS: targeted bridge tests 4/4, TenantService.Tests 74/74, `git diff --check`, Docker compose config, material scan, backend restore/build/test 243/243.
+
+Previous completed slice:
+
+**BE-DOM-SSL-15 SSL renewal scheduler foundation**: Done/Verified local 2026-05-21.
+
+Summary:
+- Tenant Service can now schedule due certificate renewals when explicitly enabled, without clearing current certificate references before replacement issuance.
+- Scheduler remains disabled by default because the issuer provider is still disabled.
+- Verify PASS: targeted scheduler/DI/SQL-shape tests 5/5, TenantService.Tests 70/70, `git diff --check`, Docker compose config, material scan, backend restore/build/test 239/239.
+
+Previous completed slice:
+
+**BE-DOM-SSL-14 filesystem certificate store adapter foundation**: Done/Verified local 2026-05-21.
+
+Summary:
+- Tenant Service now has a concrete `FileSystem` certificate store adapter behind `SslCertificateStore` for mounted/runtime paths outside repo/database.
+- Defaults remain `Provider=Disabled`; `FileSystem` is allowed only with an absolute `RootPath`, and store writes return opaque references under `ReferencePrefix` without exposing the filesystem root.
+- Verify PASS: targeted store tests 9/9, TenantService.Tests 65/65, `git diff --check`, Docker compose config, material scan, backend restore/build/test 234/234.
+
+Previous completed slice:
+
+**BE-DOM-SSL-13 unsupported certificate store provider fail-fast gate**: Done/Verified local 2026-05-20.
+
+Summary:
+- Tenant Service now treats `SslCertificateStore.Provider=Disabled` as the only supported certificate store provider until a real external store adapter exists.
+- Startup options validation rejects unsupported names such as future Vault/filesystem/cloud providers instead of silently accepting config that cannot store certificate material safely.
+- Verify PASS: targeted provider allow-list tests, TenantService.Tests 61/61, `git diff --check`, Docker compose config, production material scan, backend restore/build/test 230/230.
+
+Previous completed slice:
+
+**BE-DOM-RESOLVE-DEFAULT-01 default subdomain public resolver policy**: Done/Verified server-test 2026-05-20.
+
+Goal:
+- Fix public tenant resolver blocker where generated/default tenant subdomain returned `403` while its persisted domain stayed `Pending`.
+- Keep custom `Pending` domains blocked unless DNS is verified; only platform-owned `DefaultSubdomain` may resolve while pending for an `Active` tenant.
+
+Implemented scope:
+- Extended Tenant Service public resolver read-model with `DomainType`.
+- Updated resolver SQL to select `d.domain_type`.
+- Updated `TenantDomainOperationsHandler` public-ready policy to allow `Active` tenant + `DefaultSubdomain` + `Pending` domain, while preserving `Active` domain and `dns_status=verified` paths.
+- Added RED/GREEN handler and SQL-shape tests.
+
+Out of scope:
+- No schema migration, API route/contract shape change, DNS/SSL automation, Domain Service/API Gateway code change, frontend code, or real smoke data logging.
+
+Acceptance criteria:
+- GitNexus impact is run before editing resolver handler/repository/read-model symbols.
+- RED/GREEN proves pending default subdomain resolves and resolver SQL reads domain type.
+- Custom pending domain still requires `dns_status=verified`; suspended domain still returns forbidden.
+- Backend restore/build/test and Docker compose config pass.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edits: TenantDomainOperationsHandler LOW; DapperTenantDomainOperationsRepository LOW; ITenantDomainOperationsRepository LOW; PublicDomainResolution LOW.
+RED: targeted TenantService test compile failed because PublicDomainResolution lacked DomainType constructor parameter.
+GREEN: targeted TenantDomainOperationsHandlerTests + DapperTenantRepositorySqlShapeTests PASS 26/26.
+git diff --check PASS, LF/CRLF warnings only.
+docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 229/229.
+TenantService.Api publish Release PASS; server-test Tenant Service redeploy PASS.
+Server-test health PASS: gateway 200, Tenant Service Docker-network health 200.
+Gateway resolver smoke PASS: create tenant 201, default domain stayed Pending, activate tenant 200, resolver 200 with tenant match and Active public status, unknown domain 404.
+gitnexus detect-changes --scope all risk high because full dirty worktree spans existing backend/frontend/docs slices; affected resolver flow includes ResolvePublicDomainAsync -> PublicDomainResolution.
+```
+
+Current stopping point:
+- Resolver runtime blocker is cleared on server-test for generated `DefaultSubdomain` domains.
+- Next backend candidate remains SSL external certificate store adapter or renewal scheduler after provider/store strategy is explicit.
+
+Latest completed slice:
+
+**BE-DOM-SSL-12 disabled certificate store config gate**: Done/Verified local 2026-05-20.
+
+Goal:
+- Add a narrow disabled-by-default certificate store config gate before any real ACME/provider/store implementation.
+- Bind and validate `SslCertificateStore` options with safe provider/reference metadata only.
+- Keep certificate body/key material and provider credentials out of appsettings, repo, tests, HTTP responses, queue rows, and PostgreSQL.
+
+Implemented scope:
+- Added `TenantService.Infrastructure.Ssl.SslCertificateStoreOptions` with `SectionName=SslCertificateStore`, default `Provider=Disabled`, and `ReferencePrefix=tenant-domains/ssl`.
+- Updated Infrastructure DI to bind and validate `SslCertificateStoreOptions` with `ValidateOnStart`.
+- Added disabled `SslCertificateStore` sections to Tenant Service production/development appsettings.
+- Added RED/GREEN tests for options defaults, config shape, and DI binding.
+
+Out of scope:
+- No schema migration, route/API contract, runtime deploy, real ACME/provider integration, certificate body/key material, secure store adapter implementation, renewal scheduler/worker, operator UI, or edge/nginx reload.
+
+Acceptance criteria:
+- GitNexus status/impact is run before editing DI/config symbols; no HIGH/CRITICAL pre-edit risk is accepted without warning.
+- RED/GREEN proves `SslCertificateStoreOptions` exists with disabled safe defaults.
+- DI binds and validates the `SslCertificateStore` section at startup.
+- Appsettings contain only disabled provider/reference metadata, not certificate/key material.
+- Backend local verify, Docker compose config, and production material scan pass; runtime smoke can be skipped because no route/schema/provider runtime changed.
+
+Verify snapshot:
+```txt
+GitNexus status up-to-date.
+GitNexus impact before edit: AddTenantServiceInfrastructure LOW with no direct upstream callers/processes; SslIssuanceQueueOptions LOW as nearby config pattern.
+RED: targeted SslCertificateStore tests failed because SslCertificateStoreOptions did not exist.
+GREEN: targeted SslCertificateStore filter PASS 4/4 after adding options, DI binding, disabled appsettings section, and config/DI shape tests.
+TenantService.Tests PASS 58/58.
+git diff --check PASS, LF/CRLF warnings only.
+docker compose -f infrastructure\docker\docker-compose.dev.yml config PASS.
+Production touched-file material scan PASS no certificate/private-key body terms.
+C:\Program Files\dotnet\dotnet.exe restore backend\ClinicSaaS.Backend.sln PASS.
+C:\Program Files\dotnet\dotnet.exe build backend\ClinicSaaS.Backend.sln --no-restore PASS, 0 warnings/errors.
+C:\Program Files\dotnet\dotnet.exe test backend\ClinicSaaS.Backend.sln --no-build PASS 227/227.
+Runtime smoke skipped because this slice changed only disabled options/config and did not change schema, route, provider runtime, or deploy target.
+gitnexus detect-changes --scope all risk medium; affected flow AddTenantServiceInfrastructure -> DateTimeOffsetTypeHandler; dirty also includes pre-existing AGENTS.md/CLAUDE.md metadata changes.
+```
+
+Current stopping point:
+- Disabled certificate store config gate is local-code verified on top of existing certificate reference metadata and renewal due fallback.
+- Next backend slice can implement/wire a real external certificate store adapter behind `SslCertificateStore`, or design the renewal scheduler/worker around existing `ssl_renewal_due_at_utc` after provider/store strategy is explicit.
+
+Latest completed slice:
+
+**BE-DOM-SSL-11 renewal due fallback policy**: Done/Verified local 2026-05-20.
+
+Summary:
+- Tenant Service worker computes a safe default renewal due timestamp when an issuer returns `issued` with `ExpiresAt` but leaves `RenewalDueAt` null.
+- Provider-supplied `RenewalDueAt` remains authoritative, failed issuance still persists null renewal metadata, and no schema/route/runtime deploy/real ACME/provider/certificate store/certificate body/key material/renewal worker/edge reload was added.
+- Verify PASS: targeted handler RED/GREEN, TenantService.Tests 54/54, `git diff --check`, Docker compose config, production material scan, backend restore/build/test 223/223.
+
+Previous completed slice:
 
 **BE-DOM-SSL-10 certificate reference metadata foundation**: Done/Verified server-test 2026-05-20.
 
