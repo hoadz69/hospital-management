@@ -20,22 +20,21 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 Full frontend typecheck PASS.
 Full frontend build PASS.
 Backend paired verify PASS: restore/build/test 296/296.
+Server-test patient medical-background smoke PASS through Gateway.
 Server-test patient emergency smoke PASS through Gateway.
 ```
 
 ## Blockers / Caveats
 
 - Field-level encryption write and audit log still need backend/product contracts.
-- Medical-background real server smoke still pending until backend migration `0004` is applied in runtime env.
 - Owner onboarding template/logo/custom-domain/email invite remains draft until template/media/domain/invite contracts exist.
 - Owner billing remains read-only until billing-service contracts exist.
 - No push unless owner asks.
 
 ## Next
 
-1. Commit FE-CAD-PAT-MEDICAL-01 frontend wiring slice as requested by owner.
-2. Frontend follow-up: medical-background real smoke after runtime migration, or new V3 frame.
-3. Keep active frontend docs concise; archive cold history only.
+1. Frontend follow-up: wait for encryption/audit contract, or new V3 frame.
+2. Keep active frontend docs concise; archive cold history only.
 
 ## Archive Index
 

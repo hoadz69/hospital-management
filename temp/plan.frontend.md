@@ -6,11 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-CAD-PAT-MEDICAL-01**: Done/Verified local; wire patient history/allergy tabs to backend medical-background API.
+**FE-CAD-PAT-MEDICAL-01**: Done/Verified local + server-test; wire patient history/allergy tabs to backend medical-background API.
 
 ## Completed Runtime Slice
 
-**FE-CAD-PAT-MEDICAL-01**: Done/Verified source/typecheck/build 2026-05-21.
+**FE-CAD-PAT-MEDICAL-01**: Done/Verified source/typecheck/build + server-test 2026-05-21.
 
 Implemented:
 - Shared `PatientMedicalBackground` and `UpdatePatientMedicalBackgroundRequest`.
@@ -23,10 +23,10 @@ Verify:
 Full frontend typecheck PASS.
 Full frontend build PASS.
 Backend paired restore/build/test PASS 296/296.
-Server-test medical-background smoke not run yet; migration 0004 must be applied in runtime env first.
+Server-test medical-background smoke PASS through Gateway: create 201, update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
 ```
 
-## Other Completed Frontend Slices In Dirty Worktree
+## Other Completed Frontend Slices
 
 - Patient core update, insurance, and emergency wiring are Done/Verified.
 - Owner Admin onboarding wizard and tenant billing detail are Done/Verified mock visual/source.
@@ -35,7 +35,7 @@ Server-test medical-background smoke not run yet; migration 0004 must be applied
 ## Commit Plan
 
 1. FE-CAD-PAT-MEDICAL-01 frontend wiring.
-2. Medical-background real smoke after backend migration 0004 runtime apply.
+2. Field-level encryption/audit frontend follow-up after backend/product contract.
 3. Owner Admin backend services or new V3 frame when approved.
 
 No push unless owner asks.
@@ -43,7 +43,6 @@ No push unless owner asks.
 ## Blockers / Caveats
 
 - Field-level encryption write and audit contracts remain pending.
-- Medical-background real smoke pending after runtime migration apply.
 - Owner onboarding/billing stay UI draft/read-only until backend services exist.
 - Keep active docs concise; do not paste full smoke transcripts or old wave logs here.
 

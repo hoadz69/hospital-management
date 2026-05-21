@@ -6,11 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-CUS-PATIENT-MEDICAL-01**: patient medical history/allergy persistence contract.
+**BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local + server-test; patient medical history/allergy persistence contract.
 
 ## Completed Runtime Slice
 
-**BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local 2026-05-21.
+**BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local + server-test 2026-05-21.
 
 Implemented:
 - Customer migration `0004_add_patient_medical_background_fields.sql`.
@@ -24,14 +24,14 @@ CustomerService.Tests PASS 33/33.
 ApiGateway.Tests PASS 79/79.
 Backend restore/build/test PASS 296/296.
 Docker compose config PASS.
-Server-test not run yet; migration 0004 still needs runtime apply before API smoke.
+Server-test PASS after runtime publish/restart: migration apply/schema 6, create 201, medical update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
 ```
 
 ## Commit Plan
 
 1. BE-CUS-PATIENT-MEDICAL-01 backend contract.
 2. FE-CAD-PAT-MEDICAL-01 frontend wiring for history/allergy tabs.
-3. Medical-background server-test smoke after migration 0004 runtime apply.
+3. Field-level encryption/audit contract when approved.
 4. ACME staging env fill/readiness if real operator values exist.
 
 No push unless owner asks.
@@ -39,7 +39,6 @@ No push unless owner asks.
 ## Blockers / Caveats
 
 - Field-level encryption write and audit contracts remain pending.
-- FE history/allergy wiring pending after backend contract.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.
 
