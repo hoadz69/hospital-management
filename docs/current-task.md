@@ -5,6 +5,7 @@ Ngay cap nhat: 2026-05-21
 File nay chi la dashboard tong ngan de resume nhanh. Chi tiet active nam trong:
 - Backend/DevOps: `docs/current-task.backend.md`, `temp/plan.backend.md`
 - Frontend: `docs/current-task.frontend.md`, `temp/plan.frontend.md`
+- Progress dashboard: `docs/project-progress.md`
 - Archive lanh: `docs/archive/**`, `temp/archive/**`
 
 Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file tro toi section archive cu the, hoac can bang chung debug cu.
