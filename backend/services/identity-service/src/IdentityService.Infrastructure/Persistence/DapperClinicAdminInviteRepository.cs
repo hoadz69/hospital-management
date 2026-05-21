@@ -1,6 +1,4 @@
 using System.Data;
-using System.Security.Cryptography;
-using System.Text;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Identity;
 using Dapper;
@@ -100,40 +98,6 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                 transaction,
                 cancellationToken: cancellationToken));
 
-        var setupTokenId = Guid.NewGuid();
-        var rawSetupToken = GeneratePasswordSetupToken();
-        var setupTokenHash = HashPasswordSetupToken(rawSetupToken);
-        await db.ExecuteAsync(
-            new CommandDefinition(
-                """
-                insert into identity.password_setup_tokens (
-                    id,
-                    tenant_id,
-                    user_id,
-                    token_hash,
-                    status,
-                    expires_at_utc
-                )
-                values (
-                    @TokenId,
-                    @TenantId,
-                    @UserId,
-                    @TokenHash,
-                    'active',
-                    @ExpiresAtUtc
-                );
-                """,
-                new
-                {
-                    TokenId = setupTokenId,
-                    invite.TenantId,
-                    UserId = provisionedUserId,
-                    TokenHash = setupTokenHash,
-                    ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(7)
-                },
-                transaction,
-                cancellationToken: cancellationToken));
-
         var row = await db.QuerySingleAsync<ClinicAdminInviteRow>(
             new CommandDefinition(
                 """
@@ -204,8 +168,7 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     'clinic_admin_invite',
                     jsonb_build_object(
                         'inviteId', @InviteId,
-                        'userId', @UserId,
-                        'passwordSetupTokenId', @PasswordSetupTokenId),
+                        'userId', @UserId),
                     'queued'
                 );
                 """,
@@ -215,30 +178,13 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     invite.TenantId,
                     InviteId = inviteId,
                     UserId = provisionedUserId,
-                    RecipientEmail = invite.Email,
-                    PasswordSetupTokenId = setupTokenId
+                    RecipientEmail = invite.Email
                 },
                 transaction,
                 cancellationToken: cancellationToken));
 
         transaction.Commit();
         return row.ToResponse();
-    }
-
-    private static string GeneratePasswordSetupToken()
-    {
-        Span<byte> bytes = stackalloc byte[32];
-        RandomNumberGenerator.Fill(bytes);
-        return Convert.ToBase64String(bytes)
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
-    }
-
-    private static string HashPasswordSetupToken(string rawToken)
-    {
-        var bytes = Encoding.UTF8.GetBytes(rawToken);
-        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     }
 
     private sealed record ClinicAdminInviteRow(

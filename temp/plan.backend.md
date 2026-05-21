@@ -6,6 +6,32 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-INVITE-EMAIL-DELIVERY-WORKER-01 — Done/Verified source/local.**
+
+Summary:
+- Added disabled-by-default Identity invite email delivery worker.
+- Worker claims `identity.invite_delivery_outbox` rows, issues a fresh setup token only at send time, builds setup links, sends through SMTP provider port when configured, and marks outbox/invite `sent` or outbox `failed` with safe metadata.
+- Invite creation no longer creates a setup token before delivery, avoiding unusable raw-token loss.
+- Migration now supports `processing`, delivery attempts, sent timestamp, safe last error fields, and stale-processing claim index.
+
+Verify:
+```txt
+TDD RED confirmed missing delivery contracts/processor/worker/options/repository and invite-create still issuing setup token before delivery.
+Focused Identity invite delivery tests PASS 15/15.
+IdentityService.Tests PASS 33/33.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 411/411, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect MEDIUM expected Identity invite flow plus pre-existing AGENTS/CLAUDE dirty metadata.
+Runtime/server-test smoke skipped; worker disabled by default and needs real SMTP/provider config plus password setup base URL before runtime enablement.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: SMTP/provider runtime smoke after real gitignored config exists, auth provider login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Password Setup Redemption Slice
+
 **BE-ID-PASSWORD-SETUP-REDEMPTION-01 — Done/Verified source/local.**
 
 Summary:
@@ -36,8 +62,8 @@ Current stopping point:
 **BE-ID-CLINIC-ADMIN-INVITE-SETUP-OUTBOX-01 — Done/Verified source/local.**
 
 Summary:
-- Identity invite creation now creates an `identity.password_setup_tokens` row with only SHA-256 `token_hash` stored.
-- Invite creation queues an `identity.invite_delivery_outbox` email message referencing invite/user/token ids without storing the raw setup token in outbox payload.
+- Historical note: this slice originally added `identity.password_setup_tokens` and `identity.invite_delivery_outbox`; `BE-ID-INVITE-EMAIL-DELIVERY-WORKER-01` later moved setup token issuance from invite-create to delivery time.
+- Invite creation queues an `identity.invite_delivery_outbox` email message referencing invite/user ids without storing the raw setup token in outbox payload.
 - Migration `0001_create_clinic_admin_invites.sql` includes token/outbox tables, FK/index coverage for later worker claim paths, and Vietnamese DB comments.
 - No real email provider delivery, password setup endpoint/token redemption, auth provider integration, frontend change, or FE tests/mocks were added.
 

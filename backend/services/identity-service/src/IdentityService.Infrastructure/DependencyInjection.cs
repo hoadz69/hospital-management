@@ -1,6 +1,7 @@
 using ClinicSaaS.BuildingBlocks.Options;
 using IdentityService.Application.Invites;
 using IdentityService.Application.PasswordSetup;
+using IdentityService.Infrastructure.Invites;
 using IdentityService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,8 +30,20 @@ public static class DependencyInjection
         var connectionString = ResolveIdentityDbConnectionString(configuration);
         services.AddScoped<IClinicAdminInviteRepository>(
             _ => new DapperClinicAdminInviteRepository(connectionString));
+        services.AddScoped<IClinicAdminInviteDeliveryRepository>(
+            _ => new DapperClinicAdminInviteDeliveryRepository(connectionString));
         services.AddScoped<IPasswordSetupRepository>(
             _ => new DapperPasswordSetupRepository(connectionString));
+        services.AddScoped<IPasswordSetupLinkBuilder, PasswordSetupLinkBuilder>();
+        services.AddScoped<IClinicAdminInviteEmailSender, SmtpClinicAdminInviteEmailSender>();
+
+        services.AddOptions<InviteEmailDeliveryWorkerOptions>()
+            .Bind(configuration.GetSection(InviteEmailDeliveryWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "InviteEmailDeliveryWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "InviteEmailDeliveryWorker ProcessingLease phai lon hon 0.")
+            .Validate(options => options.PasswordSetupTokenTtl > TimeSpan.Zero, "InviteEmailDeliveryWorker PasswordSetupTokenTtl phai lon hon 0.")
+            .Validate(options => options.HasValidSmtpConfiguration(), "InviteEmailDeliveryWorker SMTP config phai hop le khi worker duoc bat.");
+        services.AddHostedService<InviteEmailDeliveryWorker>();
 
         return services;
     }

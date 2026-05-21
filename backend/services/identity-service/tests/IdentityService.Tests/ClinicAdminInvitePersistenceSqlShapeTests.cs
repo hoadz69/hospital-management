@@ -44,14 +44,19 @@ public sealed class ClinicAdminInvitePersistenceSqlShapeTests
         Assert.Contains("@NormalizedEmail", source, StringComparison.Ordinal);
         Assert.Contains("insert into identity.users", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("insert into identity.user_roles", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("insert into identity.password_setup_tokens", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("insert into identity.invite_delivery_outbox", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("RandomNumberGenerator", source, StringComparison.Ordinal);
-        Assert.Contains("SHA256", source, StringComparison.Ordinal);
-        Assert.Contains("password_setup", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("on conflict", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("RoleNames.ClinicAdmin", source, StringComparison.Ordinal);
         Assert.Contains("returning", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Repository_DoesNotCreateUnsendablePasswordSetupTokenBeforeDelivery()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.DoesNotContain("insert into identity.password_setup_tokens", source, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PasswordSetupTokenId", source, StringComparison.Ordinal);
     }
 
     private static string FindRepositorySource()

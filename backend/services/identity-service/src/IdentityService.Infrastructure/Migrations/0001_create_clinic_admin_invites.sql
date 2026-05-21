@@ -135,8 +135,16 @@ create table if not exists identity.invite_delivery_outbox (
     template_key text not null,
     -- Payload an toàn cho worker; không chứa raw password setup token.
     payload_json jsonb not null default '{}'::jsonb,
-    -- Trạng thái outbox: queued, sent, failed, cancelled.
+    -- Trạng thái outbox: queued, processing, sent, failed, cancelled.
     status text not null,
+    -- Số lần worker đã claim message để gửi.
+    delivery_attempts integer not null default 0,
+    -- Thời điểm provider đã nhận email để gửi.
+    sent_at_utc timestamptz null,
+    -- Mã lỗi an toàn gần nhất nếu gửi thất bại.
+    last_error_code text null,
+    -- Thông điệp lỗi an toàn gần nhất nếu gửi thất bại.
+    last_error_message text null,
     -- Thời điểm tạo message theo UTC.
     created_at_utc timestamptz not null default now(),
     -- Thời điểm cập nhật gần nhất theo UTC.
@@ -144,13 +152,33 @@ create table if not exists identity.invite_delivery_outbox (
     constraint pk_invite_delivery_outbox primary key (id),
     constraint fk_invite_delivery_outbox_invite_id foreign key (invite_id) references identity.clinic_admin_invites (id),
     constraint fk_invite_delivery_outbox_user_id foreign key (user_id) references identity.users (id),
-    constraint ck_invite_delivery_outbox_status check (status in ('queued', 'sent', 'failed', 'cancelled')),
+    constraint ck_invite_delivery_outbox_status check (status in ('queued', 'processing', 'sent', 'failed', 'cancelled')),
     constraint ck_invite_delivery_outbox_channel check (delivery_channel in ('email'))
 );
+
+alter table if exists identity.invite_delivery_outbox
+    add column if not exists delivery_attempts integer not null default 0,
+    add column if not exists sent_at_utc timestamptz null,
+    add column if not exists last_error_code text null,
+    add column if not exists last_error_message text null;
+
+do $$
+begin
+    alter table if exists identity.invite_delivery_outbox
+        drop constraint if exists ck_invite_delivery_outbox_status;
+
+    alter table if exists identity.invite_delivery_outbox
+        add constraint ck_invite_delivery_outbox_status
+        check (status in ('queued', 'processing', 'sent', 'failed', 'cancelled'));
+end $$;
 
 -- Query path chính: worker lấy outbox queued cũ nhất trước theo tenant.
 create index if not exists idx_invite_delivery_outbox_status_created_at
     on identity.invite_delivery_outbox (status, created_at_utc, tenant_id);
+
+-- Query path chính: worker claim lại message processing quá lease.
+create index if not exists idx_invite_delivery_outbox_status_updated_at
+    on identity.invite_delivery_outbox (status, updated_at_utc, created_at_utc);
 
 comment on table identity.clinic_admin_invites is 'Lưu lời mời Clinic Admin thuộc tenant để Identity Service xử lý onboarding.';
 comment on table identity.users is 'Lưu user tenant-scoped tối thiểu của Identity Service.';
@@ -167,8 +195,13 @@ comment on column identity.user_roles.role_name is 'Role chuẩn gán cho user, 
 comment on column identity.password_setup_tokens.token_hash is 'Hash SHA-256 của raw token đặt mật khẩu; không lưu raw token trong DB.';
 comment on column identity.password_setup_tokens.expires_at_utc is 'Thời điểm token đặt mật khẩu hết hạn theo UTC.';
 comment on column identity.invite_delivery_outbox.payload_json is 'Payload an toàn cho worker gửi email, không chứa raw password setup token.';
+comment on column identity.invite_delivery_outbox.delivery_attempts is 'Số lần worker đã claim message email invite để gửi.';
+comment on column identity.invite_delivery_outbox.sent_at_utc is 'Thời điểm provider đã nhận email invite để gửi.';
+comment on column identity.invite_delivery_outbox.last_error_code is 'Mã lỗi an toàn gần nhất khi gửi email invite thất bại.';
+comment on column identity.invite_delivery_outbox.last_error_message is 'Thông điệp lỗi an toàn gần nhất khi gửi email invite thất bại.';
 comment on index identity.ux_clinic_admin_invites_tenant_email is 'Đảm bảo một email chỉ có một lời mời Clinic Admin trong cùng tenant ở MVP.';
 comment on index identity.ux_identity_users_tenant_email is 'Đảm bảo một email chỉ có một user Identity trong cùng tenant.';
 comment on index identity.ux_identity_user_roles_user_role is 'Đảm bảo mỗi user chỉ nhận một role cùng tên một lần.';
 comment on index identity.idx_invite_delivery_outbox_status_created_at is 'Hỗ trợ worker claim outbox queued cũ nhất theo tenant.';
+comment on index identity.idx_invite_delivery_outbox_status_updated_at is 'Hỗ trợ worker claim lại outbox processing quá lease.';
 comment on index identity.idx_password_setup_tokens_hash_status is 'Hỗ trợ redeem token đặt mật khẩu theo hash và trạng thái active.';

@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         services.AddScoped<ClinicAdminInviteHandler>();
+        services.AddScoped<ClinicAdminInviteDeliveryProcessor>();
         services.AddScoped<PasswordSetupHandler>();
 
         return services;
