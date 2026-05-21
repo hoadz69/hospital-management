@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-OA-BILLING-API-01**: Done/Verified source/typecheck/build + local real UI/API smoke. Owner Admin tenant billing detail now calls the real Gateway Billing contract `GET /api/owner/tenants/{tenantId}/billing` through a new Owner Billing API client and renders API-backed MRR, outstanding, invoice/payment/plan-change/usage data. UI keeps the tenant display name from existing tenant detail when available and clearly labels the response as `API contract-stub`/read-only. Owner Billing and Tenant clients now allow empty `VITE_API_BASE_URL` for same-origin Vite proxy smoke. No new frontend type-test/contract-test/mock-test files and no new billing mock fallback were added.
 - **FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke. Shared patient update request types now include `auditReason`; Clinic Admin patient edit supplies a stable audit reason for insurance, emergency-contact, and medical-background writes; package API client sends `auditReason` to backend sensitive-write endpoints. UI layout unchanged.
 - **FE-CAD-PAT-CREATE-01**: Done/Verified source + real UI/API smoke. Clinic Admin patient list opens an inline create form from the existing CTA, calls `clinicOperationsClient.createPatient`, and package API client posts to Customer `POST /patients` in real mode. No new frontend type-test/contract-test/mock-test files and no new mock fallback implementation remain in the diff. Real smoke through Vite proxy + server-test Gateway returned GET `200`, POST create `201`, UI selected the created patient, Gateway read-back matched, and DB cleanup removed the smoke row.
 - **FE-CAD-APT-CREATE-01**: Done/Verified source + real UI/API smoke. Clinic Admin appointment calendar now opens an inline create form from the existing toolbar, calls `clinicOperationsClient.createAppointment`, and posts to Booking `POST /appointments` in real mode. No new frontend type-test/contract-test/mock-test files and no new mock fallback implementation were added. Real smoke through Vite proxy + server-test Gateway returned GET `200`, POST create `201`, UI selected the created appointment, Gateway read-back matched, and DB cleanup removed the smoke row.
@@ -21,6 +22,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-OA-BILLING-API-01 verify PASS: git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS; GitNexus detect-changes LOW. Local real UI/API smoke PASS with deploy.local.ps1 loaded, Billing 5033 + Gateway 5018 + Owner Admin Vite 5185 via Vite proxy: Gateway billing API 200 source contract-stub, Playwright saw `/api/owner/tenants/{tenantId}/billing` 200 and UI text `API-backed: Billing Service đang trả read-only contract-stub`. Tenant detail side request returned 500 because Tenant Service was not started in this narrow smoke; page degraded to tenant GUID and Billing data remained API-backed. Temporary processes were stopped after smoke.
 Full frontend typecheck PASS.
 Full frontend build PASS.
 Backend paired verify PASS: restore/build/test 298/298.
@@ -36,14 +38,13 @@ Server-test patient emergency smoke PASS through Gateway.
 ## Blockers / Caveats
 
 - Owner onboarding template/logo/custom-domain/email invite remains draft until template/media/domain/invite contracts exist.
-- Owner billing remains read-only until billing-service contracts exist.
+- Owner billing now uses the Billing Service read-only `contract-stub`; persistence/payment lifecycle, export, reminder, plan-change, and suspension side effects remain backend future work.
 - No push unless owner asks.
 
 ## Next
 
-1. No active implementation slice approved.
-2. New V3 frame when approved.
-3. Next approved Clinic Admin API/UI slice.
+1. Later backend billing persistence/payment lifecycle slice when approved.
+2. New V3 frame or next approved Clinic Admin API/UI slice.
 
 ## Archive Index
 

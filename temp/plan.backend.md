@@ -6,10 +6,143 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-BIL-TENANT-DETAIL-CONTRACT-01 — proposed lead-plan, approval gate.**
+**BE-BIL-PERSISTENCE-01 — proposed lead-plan, approval gate.**
 
 Decision needed before coding:
-- Owner/Lead approve this backend slice explicitly, or choose another slice.
+- Owner/Lead approve this backend DB/runtime slice explicitly, or choose another slice.
+- This slice changes PostgreSQL schema/data access for `billing-service`, so it must not start implementation without approval.
+
+Goal:
+- Replace Billing Service deterministic `contract-stub` with a SQL-backed read model owned by Billing Service.
+- Keep scope read-only from the public API: Owner Admin still calls `GET /api/owner/tenants/{tenantId}/billing`, but data comes from `billing.*` tables with dev seed rows instead of handler constants.
+
+Architecture:
+- `billing-service` owns PostgreSQL schema `billing`.
+- Billing Service does not query Tenant Service private tables; tenant name/profile remains resolved by Owner Admin via Tenant API.
+- API Gateway stays forward-only and does not touch DB.
+- Persistence uses SQL migrations + Dapper/Npgsql, following Customer/Catalog service patterns.
+
+Allowed files:
+- Create migration: `backend/services/billing-service/src/BillingService.Infrastructure/Migrations/0001_create_billing_read_model.sql`
+- Modify project: `backend/services/billing-service/src/BillingService.Infrastructure/BillingService.Infrastructure.csproj`
+- Create application port: `backend/services/billing-service/src/BillingService.Application/Billing/ITenantBillingReadModelRepository.cs`
+- Create repository: `backend/services/billing-service/src/BillingService.Infrastructure/Persistence/DapperTenantBillingReadModelRepository.cs`
+- Modify handler: `backend/services/billing-service/src/BillingService.Application/Billing/TenantBillingReadModelHandler.cs`
+- Modify DI: `backend/services/billing-service/src/BillingService.Infrastructure/DependencyInjection.cs`
+- Modify/add tests only under `backend/services/billing-service/tests/BillingService.Tests/**`
+- Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No frontend changes in this slice.
+- No Stripe/VNPay/webhook/payment capture/refund.
+- No card/payment PII storage.
+- No PDF export, reminder email, suspension side effect, invoice detail endpoint, or plan-change mutation.
+- No cross-service DB read into Tenant Service.
+- No production credentials or real tenant data seed.
+
+Proposed schema:
+```txt
+billing.tenant_billing_summaries
+- tenant_id uuid primary key
+- plan_code text
+- plan_name text
+- mrr numeric(12,2)
+- outstanding numeric(12,2)
+- next_invoice_date date
+- source text default 'read-model'
+- created_at_utc timestamptz
+- updated_at_utc timestamptz
+
+billing.invoices
+- id uuid primary key
+- tenant_id uuid not null
+- invoice_number text not null
+- issued_date date not null
+- due_date date not null
+- amount numeric(12,2) not null
+- status text not null
+- created_at_utc timestamptz
+
+billing.payments
+- id uuid primary key
+- tenant_id uuid not null
+- paid_at_utc timestamptz not null
+- amount numeric(12,2) not null
+- method text not null
+- status text not null
+
+billing.plan_changes
+- id uuid primary key
+- tenant_id uuid not null
+- changed_at_utc timestamptz not null
+- from_plan_code text null
+- to_plan_code text not null
+- reason text not null
+
+billing.usage_snapshots
+- id uuid primary key
+- tenant_id uuid not null
+- metric text not null
+- used_value numeric(14,2) not null
+- limit_value numeric(14,2) null
+- unit text not null
+```
+
+Index/query paths:
+- Summary lookup: `tenant_id` primary key.
+- Child list queries: `(tenant_id, due_date desc)` invoices, `(tenant_id, paid_at_utc desc)` payments, `(tenant_id, changed_at_utc desc)` plan changes, `(tenant_id, metric)` usage.
+- Optional uniqueness: `ux_billing_invoices_tenant_invoice_number` on `(tenant_id, invoice_number)`.
+
+TDD/implementation plan:
+1. Update Billing handler tests to assert repository-backed data by injecting a fake repository returning summary/children for a tenant, and assert `Source == "read-model"`.
+2. Add a handler test for repository miss: valid tenant with no read model returns deterministic empty/default read model or a `billing.not_found` result. Recommended: return `billing.not_found` so Owner Admin can distinguish no seeded billing record.
+3. Add repository mapping tests with a fake `Func<IDbConnection>` if practical, or keep repository covered by integration/server smoke when DB is available.
+4. Implement `ITenantBillingReadModelRepository.GetTenantBillingAsync(Guid tenantId, CancellationToken ct)`.
+5. Implement Dapper repository with parameterized SQL and no dynamic user input.
+6. Add migration SQL with Vietnamese comments, `COMMENT ON`, lowercase snake_case, idempotent objects, constraints, and indexes.
+7. Register repository in `AddBillingServiceInfrastructure`.
+8. Keep contract-stub fallback out of production path unless explicitly named; if DB has no row, return a structured 404/400 result instead of silently fabricating data.
+
+Acceptance criteria:
+- Billing Service builds as part of backend solution.
+- `GET /api/owner/tenants/{tenantId}/billing` reads from Billing Service repository, not hardcoded constants.
+- Missing billing read model returns explicit not-found/empty state; it must not silently claim persisted billing data.
+- Missing/invalid owner role remains `403`; malformed tenant id remains `400`; valid owner + seeded billing tenant returns `200`.
+- Migration is SQL-first, idempotent, Vietnamese-commented, lower `snake_case`, tenant-owned rows have `tenant_id`, and query indexes match the plan above.
+- API Gateway remains forward-only.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Runtime/server-test smoke after implementation:
+```powershell
+. .\deploy.local.ps1
+# Apply billing migration to configured PostgreSQL.
+# Seed one fake/dev billing read-model row for a non-secret tenant GUID.
+# Start Billing Service 5033 and Gateway 5018 with BILLING_SERVICE_URL.
+# GET /health Billing => 200.
+# GET /health Gateway => 200.
+# GET /api/owner/tenants/{tenantId}/billing with X-Owner-Role OwnerSuperAdmin => 200 source read-model.
+# GET same route without/wrong Owner role => 403 and no DB data leaked.
+```
+
+Current stopping point:
+- Plan-only. No DB/schema/persistence code has been changed for `BE-BIL-PERSISTENCE-01`.
+- Approval required before implementation because this creates Billing Service owned schema and runtime persistence.
+
+## Completed Runtime Slice - Billing Contract
+
+**BE-BIL-TENANT-DETAIL-CONTRACT-01 — Done/Verified local.**
+
+Decision:
+- Implemented from active full-team continuation prompt as the next backend slice.
 - ACME staging remains blocked until real gitignored operator values exist: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store env.
 
 Goal:
@@ -88,8 +221,14 @@ Server-test smoke after implementation if runtime env is available:
 ```
 
 Current stopping point:
-- Plan-only. No code has been changed for `BE-BIL-TENANT-DETAIL-CONTRACT-01`.
-- Owner/Lead approval is required before implementation because this is a new backend service slice with DB/service-boundary implications.
+- Source implemented and locally verified.
+- Added Billing Service Clean Architecture shell, shared billing contracts, deterministic read-only `contract-stub` handler, Billing API endpoint, API Gateway forward-only client/route, and focused service/gateway tests.
+- No billing persistence/schema/payment provider integration was added.
+- Verify PASS: BillingService.Tests 6/6; ApiGateway billing focused tests 4/4; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 318/318; `gitnexus detect-changes --scope all` LOW.
+- Runtime smoke PASS local after loading `deploy.local.ps1`: Billing health 200, Gateway health 200, Gateway billing GET 200 with `X-Owner-Role`, source `contract-stub`, invoices/payments/usage present. Billing startup fix registered `ITenantContextAccessor` for RBAC placeholder middleware.
+
+Next decision:
+- Backend persistence/payment lifecycle remains a later approved slice.
 
 ## Completed Runtime Slice
 

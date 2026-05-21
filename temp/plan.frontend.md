@@ -6,11 +6,55 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**No active implementation slice approved.**
+**FE-OA-BILLING-API-01 — Done/Verified source/typecheck/build.**
 
-Next frontend decision:
-- New V3 frame only when owner/Lead approves a concrete frame/slice.
-- Next Clinic Admin API/UI slice must define scope/files/acceptance/verify here before coding.
+Goal:
+- Wire Owner Admin tenant billing detail page to the new backend/API Gateway read-only Billing contract.
+- Keep the UI explicit that the response is `contract-stub`/read-only until billing persistence/payment lifecycle exists.
+
+Scope:
+- Frontend only.
+- Add shared billing types/client under `frontend/packages/**`.
+- Add Owner Admin app service wrapper and update `/clinics/:tenantId/billing`.
+- Do not add frontend test/type-test/mock-test files.
+- Do not add a new mock fallback for billing; real API errors must surface clearly.
+
+Allowed files:
+- `frontend/packages/shared-types/src/**`
+- `frontend/packages/api-client/src/**`
+- `frontend/apps/owner-admin/src/services/**`
+- `frontend/apps/owner-admin/src/components/tenantBillingDetailModel.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Owner Admin billing page calls Gateway `GET /api/owner/tenants/{tenantId}/billing`.
+- Page renders API-backed invoices, payments, plan changes, usage, MRR/outstanding/next invoice from backend contract.
+- Page keeps tenant display name from existing tenant detail when available.
+- Status copy clearly says Billing Service returns read-only `contract-stub`; action buttons remain UI-only for export/reminder/change-plan/suspend.
+- No new frontend type-test/contract-test/mock-test files.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+Runtime smoke:
+- Real UI/API smoke may be skipped until Billing Service is published/running behind Gateway. Do not mark real UI smoke Done without confirming the page is `API-backed`.
+
+Current stopping point:
+- Implemented shared `OwnerTenantBillingDetail` types and `createOwnerBillingClient`.
+- Added Owner Admin `ownerBillingClient` service with no mock fallback.
+- Updated `/clinics/:tenantId/billing` to load Gateway Billing contract and render API-backed read-only `contract-stub` data.
+- Verify PASS: `git diff --check` with LF/CRLF warnings only, `npm run typecheck`, `npm run build`, GitNexus detect LOW.
+- Local real UI/API smoke PASS via Vite proxy after loading `deploy.local.ps1`: Billing 5033 + Gateway 5018 + Owner Admin Vite 5185; Gateway billing API returned 200 source `contract-stub`; Playwright saw `/api/owner/tenants/{tenantId}/billing` 200 and UI text `API-backed: Billing Service đang trả read-only contract-stub`.
+- Tenant detail side request returned 500 because Tenant Service was not started in this narrow smoke; page degraded to tenant GUID and Billing data remained API-backed.
+
+Next decision:
+- Move to the next approved backend/frontend slice, or approve backend billing persistence/payment lifecycle.
 
 ## Latest Completed Runtime Slice
 
