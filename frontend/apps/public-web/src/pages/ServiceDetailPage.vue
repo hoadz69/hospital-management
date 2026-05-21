@@ -63,6 +63,7 @@ onMounted(async () => {
       </RouterLink>
       <div class="nav-links">
         <RouterLink to="/">Trang chu</RouterLink>
+        <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
         <RouterLink to="/booking">Bang gia</RouterLink>

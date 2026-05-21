@@ -1,0 +1,525 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
+import PatientMobileShell from "../components/PatientMobileShell.vue";
+import {
+  patientMessageConversations,
+  patientMessageSafetyNote,
+  patientMessageUnavailableStatus
+} from "../components/patientMessagesModel";
+import {
+  bookingRoutePath,
+  patientAppointmentsRoutePath,
+  patientDashboardRoutePath,
+  patientLabResultsRoutePath,
+  patientMessagesRoutePath
+} from "../router";
+
+const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
+const draftMessage = ref("");
+const messageStatus = ref("");
+
+const selectedThread = computed(
+  () => patientMessageConversations.find((thread) => thread.id === selectedThreadId.value) ?? patientMessageConversations[0]
+);
+
+function selectThread(threadId: string) {
+  selectedThreadId.value = threadId;
+  messageStatus.value = "";
+}
+
+function showPendingStatus(context: string) {
+  messageStatus.value = `${context}: ${patientMessageUnavailableStatus}`;
+}
+</script>
+
+<template>
+  <main class="patient-messages-page">
+    <header class="patient-topbar">
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
+        <span aria-hidden="true"></span>
+        <strong>ClinicOS</strong>
+      </RouterLink>
+
+      <nav class="patient-nav" aria-label="Patient portal">
+        <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
+        <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
+        <RouterLink :to="patientLabResultsRoutePath">Ket qua XN</RouterLink>
+        <button type="button" @click="showPendingStatus('Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientMessagesRoutePath" aria-current="page">Tin nhan</RouterLink>
+      </nav>
+
+      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+    </header>
+
+    <PatientMobileShell @pending="messageStatus = $event" />
+
+    <section class="messages-shell" aria-labelledby="patient-messages-title">
+      <div class="messages-heading">
+        <div>
+          <p>Patient Portal</p>
+          <h1 id="patient-messages-title">Tin nhan voi bac si</h1>
+          <span>{{ patientMessageSafetyNote }}</span>
+        </div>
+        <button type="button" @click="showPendingStatus('Tuy chon thong bao')">Tuy chon thong bao</button>
+      </div>
+
+      <section class="messages-layout">
+        <aside class="conversation-list" aria-label="Danh sach hoi thoai">
+          <button
+            v-for="thread in patientMessageConversations"
+            :key="thread.id"
+            type="button"
+            class="conversation-row"
+            :class="{ active: selectedThread?.id === thread.id }"
+            @click="selectThread(thread.id)"
+          >
+            <span class="conversation-title">
+              <strong>{{ thread.doctorName }}</strong>
+              <mark v-if="thread.unreadCount">{{ thread.unreadCount }}</mark>
+            </span>
+            <span>{{ thread.specialty }}</span>
+            <small>{{ thread.lastMessage }}</small>
+            <em>{{ thread.timestamp }}</em>
+          </button>
+        </aside>
+
+        <article v-if="selectedThread" class="chat-panel" aria-label="Noi dung hoi thoai">
+          <div class="chat-heading">
+            <div>
+              <p>Dang trao doi</p>
+              <h2>{{ selectedThread.doctorName }}</h2>
+              <span>{{ selectedThread.specialty }}</span>
+            </div>
+            <button type="button" @click="showPendingStatus('Trang thai da doc')">Danh dau da doc</button>
+          </div>
+
+          <div class="message-list">
+            <section
+              v-for="message in selectedThread.messages"
+              :key="message.id"
+              class="message-bubble"
+              :class="`from-${message.sender}`"
+            >
+              <p>{{ message.body }}</p>
+              <a v-if="message.attachment" href="#" @click.prevent="showPendingStatus(`Mo dinh kem ${message.attachment}`)">
+                {{ message.attachment }}
+              </a>
+              <span>{{ message.timestamp }}</span>
+            </section>
+          </div>
+
+          <form class="composer" @submit.prevent="showPendingStatus('Gui tin nhan')">
+            <label for="patient-message-draft">Noi dung tin nhan</label>
+            <textarea
+              id="patient-message-draft"
+              v-model="draftMessage"
+              rows="3"
+              placeholder="Nhap tin nhan cho phong kham"
+            ></textarea>
+            <div class="composer-actions">
+              <button type="button" @click="showPendingStatus('Dinh kem tep')">Dinh kem</button>
+              <button type="submit">Gui</button>
+            </div>
+          </form>
+        </article>
+      </section>
+
+      <p v-if="messageStatus" class="message-status" role="status" aria-live="polite">{{ messageStatus }}</p>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+.patient-messages-page {
+  min-height: 100vh;
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+}
+
+.patient-topbar,
+.messages-shell,
+.messages-heading,
+.messages-layout,
+.conversation-list,
+.conversation-row,
+.chat-panel,
+.chat-heading,
+.message-list,
+.composer {
+  display: grid;
+}
+
+.patient-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  padding: var(--space-4) clamp(20px, 5vw, 56px);
+}
+
+.brand-mark,
+.patient-nav a,
+.booking-link,
+.message-bubble a {
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.brand-mark span {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-button);
+  background: var(--color-brand-primary);
+}
+
+.patient-nav {
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.patient-nav a,
+.patient-nav button,
+.booking-link,
+.messages-heading button,
+.conversation-row,
+.chat-heading button,
+.composer-actions button {
+  box-sizing: border-box;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 850;
+}
+
+.patient-nav a,
+.patient-nav button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.patient-nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.patient-nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+  color: var(--color-brand-primary);
+}
+
+.booking-link,
+.composer-actions button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  box-shadow: var(--shadow-button);
+  padding: 0 var(--space-4);
+}
+
+.messages-shell {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  gap: var(--space-5);
+  padding: clamp(28px, 5vw, 56px) 0;
+}
+
+.messages-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-5);
+}
+
+.messages-heading p,
+.messages-heading h1,
+.messages-heading span,
+.chat-heading p,
+.chat-heading h2,
+.chat-heading span,
+.message-bubble p,
+.message-bubble span,
+.message-status {
+  margin: 0;
+}
+
+.messages-heading p,
+.chat-heading p {
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.messages-heading h1 {
+  margin: var(--space-2) 0;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.05;
+}
+
+.messages-heading span,
+.conversation-row span,
+.conversation-row small,
+.conversation-row em,
+.chat-heading span,
+.message-bubble span,
+.message-status {
+  color: var(--color-text-secondary);
+}
+
+.messages-heading button,
+.conversation-row,
+.chat-heading button,
+.composer-actions button {
+  border: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+}
+
+.messages-heading button,
+.chat-heading button,
+.composer-actions button[type="button"] {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand-primary);
+  padding: 0 var(--space-4);
+}
+
+.messages-layout {
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.conversation-list,
+.chat-panel,
+.message-status {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.conversation-list {
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.conversation-row {
+  justify-items: stretch;
+  gap: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  padding: var(--space-4);
+  text-align: left;
+}
+
+.conversation-row.active {
+  border-color: var(--color-brand-primary);
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.conversation-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.conversation-title mark {
+  min-width: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font-size: 12px;
+  font-weight: 950;
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+}
+
+.conversation-row em {
+  font-style: normal;
+  font-weight: 850;
+}
+
+.chat-panel {
+  gap: var(--space-5);
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.chat-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.chat-heading h2 {
+  margin: var(--space-2) 0;
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.message-list {
+  gap: var(--space-3);
+}
+
+.message-bubble {
+  max-width: min(78%, 520px);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+}
+
+.message-bubble p {
+  line-height: 24px;
+}
+
+.message-bubble a {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  font-weight: 850;
+  padding: var(--space-2) var(--space-3);
+}
+
+.message-bubble span {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: 13px;
+}
+
+.from-doctor {
+  justify-self: start;
+  background: var(--color-surface-muted);
+}
+
+.from-patient {
+  justify-self: end;
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+}
+
+.composer {
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-4);
+}
+
+.composer label {
+  font-weight: 900;
+}
+
+.composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  line-height: 24px;
+  padding: var(--space-3);
+}
+
+.composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.message-status {
+  padding: var(--space-3) var(--space-4);
+}
+
+.patient-nav a:hover,
+.patient-nav button:hover,
+.messages-heading button:hover,
+.conversation-row:hover,
+.chat-heading button:hover,
+.composer-actions button:hover,
+.message-bubble a:hover {
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.brand-mark:focus-visible,
+.patient-nav a:focus-visible,
+.patient-nav button:focus-visible,
+.booking-link:focus-visible,
+.messages-heading button:focus-visible,
+.conversation-row:focus-visible,
+.chat-heading button:focus-visible,
+.composer textarea:focus-visible,
+.composer-actions button:focus-visible,
+.message-bubble a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 980px) {
+  .patient-topbar,
+  .messages-heading,
+  .messages-layout,
+  .chat-heading {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-topbar {
+    justify-items: start;
+  }
+
+  .patient-nav {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .message-bubble {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  .messages-shell {
+    width: min(100% - 28px, 1180px);
+  }
+
+  .patient-topbar {
+    padding: var(--space-3) 14px;
+  }
+
+  .booking-link,
+  .messages-heading button,
+  .chat-heading button,
+  .composer-actions,
+  .composer-actions button {
+    width: 100%;
+  }
+
+  .composer-actions {
+    flex-direction: column;
+  }
+}
+</style>

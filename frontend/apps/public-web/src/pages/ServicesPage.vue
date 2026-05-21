@@ -59,10 +59,11 @@ function toggleCategory(label: string) {
       </RouterLink>
       <div class="nav-links">
         <RouterLink to="/">Trang chu</RouterLink>
+        <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
         <RouterLink to="/booking">Bang gia</RouterLink>
-        <RouterLink to="/#contact">Ve chung toi</RouterLink>
+        <RouterLink to="/contact">Ve chung toi</RouterLink>
       </div>
       <RouterLink to="/booking" class="topbar-cta">Dat lich ngay</RouterLink>
     </nav>

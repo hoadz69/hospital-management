@@ -266,6 +266,7 @@ function markManagementHandoff(action: "reschedule" | "cancel") {
       </RouterLink>
       <div class="nav-links">
         <RouterLink to="/">Trang chủ</RouterLink>
+        <RouterLink to="/search">Tìm kiếm</RouterLink>
         <RouterLink to="/services">Dịch vụ</RouterLink>
         <RouterLink to="/doctors">Bác sĩ</RouterLink>
         <RouterLink to="/booking">Đặt lịch</RouterLink>

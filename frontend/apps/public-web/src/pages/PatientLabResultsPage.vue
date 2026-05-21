@@ -1,0 +1,462 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
+import PatientMobileShell from "../components/PatientMobileShell.vue";
+import {
+  patientLabResultRows,
+  patientLabResultStatusLabels,
+  patientLabResultUnavailableStatus,
+  patientLabResultsNotificationNote
+} from "../components/patientLabResultsModel";
+import {
+  bookingRoutePath,
+  patientAppointmentsRoutePath,
+  patientDashboardRoutePath,
+  patientLabResultsRoutePath,
+  patientMessagesRoutePath
+} from "../router";
+
+const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
+const labStatus = ref("");
+
+const selectedLab = computed(() => patientLabResultRows.find((result) => result.id === selectedLabId.value) ?? patientLabResultRows[0]);
+
+function selectLab(resultId: string) {
+  selectedLabId.value = resultId;
+  labStatus.value = "";
+}
+
+function showPendingStatus(context: string) {
+  labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
+}
+</script>
+
+<template>
+  <main class="patient-lab-page">
+    <header class="patient-topbar">
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
+        <span aria-hidden="true"></span>
+        <strong>ClinicOS</strong>
+      </RouterLink>
+
+      <nav class="patient-nav" aria-label="Patient portal">
+        <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
+        <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
+        <RouterLink :to="patientLabResultsRoutePath" aria-current="page">Ket qua XN</RouterLink>
+        <button type="button" @click="showPendingStatus('Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
+      </nav>
+
+      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+    </header>
+
+    <PatientMobileShell active-tab="labs" @pending="labStatus = $event" />
+
+    <section class="lab-shell" aria-labelledby="patient-lab-title">
+      <div class="lab-heading">
+        <div>
+          <p>Patient Portal</p>
+          <h1 id="patient-lab-title">Ket qua xet nghiem</h1>
+          <span>{{ patientLabResultsNotificationNote }}</span>
+        </div>
+        <button type="button" @click="showPendingStatus('Thong bao ket qua moi')">Bat thong bao</button>
+      </div>
+
+      <section class="lab-layout">
+        <aside class="lab-list" aria-label="Danh sach ket qua xet nghiem">
+          <button
+            v-for="result in patientLabResultRows"
+            :key="result.id"
+            type="button"
+            class="lab-list-row"
+            :class="{ active: selectedLab?.id === result.id }"
+            @click="selectLab(result.id)"
+          >
+            <span class="lab-row-title">
+              <strong>{{ result.name }}</strong>
+              <mark v-if="result.unread">MOI</mark>
+            </span>
+            <span>{{ result.date }} · {{ result.orderingDoctor }}</span>
+            <em :class="`status-${result.status}`">{{ patientLabResultStatusLabels[result.status] }}</em>
+          </button>
+        </aside>
+
+        <article v-if="selectedLab" class="lab-detail" aria-label="Chi tiet ket qua">
+          <div class="detail-heading">
+            <div>
+              <p>Chi tiet</p>
+              <h2>{{ selectedLab.name }}</h2>
+              <span>{{ selectedLab.date }} · {{ selectedLab.orderingDoctor }}</span>
+            </div>
+            <em :class="`status-${selectedLab.status}`">{{ patientLabResultStatusLabels[selectedLab.status] }}</em>
+          </div>
+
+          <div class="result-values">
+            <div v-for="value in selectedLab.values" :key="`${selectedLab.id}-${value.label}`" class="result-value-row">
+              <strong>{{ value.label }}</strong>
+              <span>{{ value.value }}</span>
+              <small>{{ value.reference }}</small>
+            </div>
+          </div>
+
+          <section class="doctor-notes" aria-label="Ghi chu bac si">
+            <h3>Ghi chu bac si</h3>
+            <p>{{ selectedLab.notes }}</p>
+          </section>
+
+          <button class="pdf-action" type="button" @click="showPendingStatus(`Tai PDF ${selectedLab.name}`)">
+            Tai PDF
+          </button>
+        </article>
+      </section>
+
+      <p v-if="labStatus" class="lab-status" role="status" aria-live="polite">{{ labStatus }}</p>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+.patient-lab-page {
+  min-height: 100vh;
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+}
+
+.patient-topbar,
+.lab-shell,
+.lab-heading,
+.lab-layout,
+.lab-list,
+.lab-list-row,
+.lab-detail,
+.detail-heading,
+.result-values,
+.result-value-row,
+.doctor-notes {
+  display: grid;
+}
+
+.patient-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  padding: var(--space-4) clamp(20px, 5vw, 56px);
+}
+
+.brand-mark,
+.patient-nav a,
+.booking-link {
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.brand-mark span {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-button);
+  background: var(--color-brand-primary);
+}
+
+.patient-nav {
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.patient-nav a,
+.patient-nav button,
+.booking-link,
+.lab-heading button,
+.lab-list-row,
+.pdf-action {
+  box-sizing: border-box;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 850;
+}
+
+.patient-nav a,
+.patient-nav button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.patient-nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.patient-nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+  color: var(--color-brand-primary);
+}
+
+.booking-link,
+.pdf-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  box-shadow: var(--shadow-button);
+  padding: 0 var(--space-4);
+}
+
+.lab-shell {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  gap: var(--space-5);
+  padding: clamp(28px, 5vw, 56px) 0;
+}
+
+.lab-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-5);
+}
+
+.lab-heading p,
+.lab-heading h1,
+.lab-heading span,
+.detail-heading p,
+.detail-heading h2,
+.detail-heading span,
+.doctor-notes h3,
+.doctor-notes p,
+.lab-status {
+  margin: 0;
+}
+
+.lab-heading p,
+.detail-heading p {
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.lab-heading h1 {
+  margin: var(--space-2) 0;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.05;
+}
+
+.lab-heading span,
+.detail-heading span,
+.lab-list-row span,
+.result-value-row small,
+.doctor-notes p,
+.lab-status {
+  color: var(--color-text-secondary);
+}
+
+.lab-heading button,
+.lab-list-row,
+.pdf-action {
+  border: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+}
+
+.lab-heading button {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand-primary);
+  padding: 0 var(--space-4);
+}
+
+.lab-layout {
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.lab-list,
+.lab-detail,
+.lab-status {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.lab-list {
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.lab-list-row {
+  justify-items: stretch;
+  gap: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  padding: var(--space-4);
+  text-align: left;
+}
+
+.lab-list-row.active {
+  border-color: var(--color-brand-primary);
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.lab-row-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.lab-row-title mark {
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  padding: var(--space-1) var(--space-2);
+  font-size: 12px;
+  font-weight: 950;
+}
+
+.lab-list-row em,
+.detail-heading em {
+  width: max-content;
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  font-style: normal;
+  font-weight: 900;
+}
+
+.status-normal {
+  background: color-mix(in srgb, var(--color-brand-accent) 16%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+}
+
+.status-abnormal {
+  background: color-mix(in srgb, var(--color-status-danger) 12%, var(--color-surface-elevated));
+  color: var(--color-status-danger);
+}
+
+.status-pending {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+}
+
+.lab-detail {
+  gap: var(--space-5);
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.detail-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.detail-heading h2 {
+  margin: var(--space-2) 0;
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.result-values {
+  gap: var(--space-3);
+}
+
+.result-value-row {
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(160px, 1fr);
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-3);
+}
+
+.doctor-notes {
+  gap: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+  padding: var(--space-4);
+}
+
+.doctor-notes h3 {
+  font-size: 18px;
+}
+
+.pdf-action {
+  justify-self: start;
+}
+
+.lab-status {
+  padding: var(--space-3) var(--space-4);
+}
+
+.patient-nav a:hover,
+.patient-nav button:hover,
+.lab-heading button:hover,
+.lab-list-row:hover,
+.pdf-action:hover {
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.brand-mark:focus-visible,
+.patient-nav a:focus-visible,
+.patient-nav button:focus-visible,
+.booking-link:focus-visible,
+.lab-heading button:focus-visible,
+.lab-list-row:focus-visible,
+.pdf-action:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 980px) {
+  .patient-topbar,
+  .lab-heading,
+  .lab-layout,
+  .detail-heading,
+  .result-value-row {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-topbar {
+    justify-items: start;
+  }
+
+  .patient-nav {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 620px) {
+  .lab-shell {
+    width: min(100% - 28px, 1180px);
+  }
+
+  .patient-topbar {
+    padding: var(--space-3) 14px;
+  }
+
+  .booking-link,
+  .lab-heading button,
+  .pdf-action {
+    width: 100%;
+  }
+}
+</style>

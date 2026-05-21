@@ -4,12 +4,34 @@ import ServicesPage from "../pages/ServicesPage.vue";
 import ServiceDetailPage from "../pages/ServiceDetailPage.vue";
 import BookingPage from "../pages/BookingPage.vue";
 import DoctorsPage from "../pages/DoctorsPage.vue";
+import DoctorProfilePage from "../pages/DoctorProfilePage.vue";
+import ContactPage from "../pages/ContactPage.vue";
+import SearchPage from "../pages/SearchPage.vue";
+import AuthLoginPage from "../pages/AuthLoginPage.vue";
+import AuthRegisterPage from "../pages/AuthRegisterPage.vue";
+import AuthForgotPasswordPage from "../pages/AuthForgotPasswordPage.vue";
+import AuthVerifyOtpPage from "../pages/AuthVerifyOtpPage.vue";
+import PatientDashboardPage from "../pages/PatientDashboardPage.vue";
+import PatientAppointmentsPage from "../pages/PatientAppointmentsPage.vue";
+import PatientLabResultsPage from "../pages/PatientLabResultsPage.vue";
+import PatientMessagesPage from "../pages/PatientMessagesPage.vue";
 
 export const homeRoutePath = "/";
 export const servicesRoutePath = "/services";
 export const serviceDetailRoutePath = "/services/:slug";
 export const doctorsRoutePath = "/doctors";
+export const doctorProfileRoutePath = "/doctors/:doctorId";
 export const bookingRoutePath = "/booking";
+export const contactRoutePath = "/contact";
+export const searchRoutePath = "/search";
+export const authLoginRoutePath = "/auth/login";
+export const authRegisterRoutePath = "/auth/register";
+export const authForgotPasswordRoutePath = "/auth/forgot-password";
+export const authVerifyOtpRoutePath = "/auth/verify-otp";
+export const patientDashboardRoutePath = "/patient/dashboard";
+export const patientAppointmentsRoutePath = "/patient/appointments";
+export const patientLabResultsRoutePath = "/patient/lab-results";
+export const patientMessagesRoutePath = "/patient/messages";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -38,8 +60,52 @@ export const router = createRouter({
       component: DoctorsPage
     },
     {
+      path: doctorProfileRoutePath,
+      component: DoctorProfilePage
+    },
+    {
       path: bookingRoutePath,
       component: BookingPage
+    },
+    {
+      path: contactRoutePath,
+      component: ContactPage
+    },
+    {
+      path: searchRoutePath,
+      component: SearchPage
+    },
+    {
+      path: authLoginRoutePath,
+      component: AuthLoginPage
+    },
+    {
+      path: authRegisterRoutePath,
+      component: AuthRegisterPage
+    },
+    {
+      path: authForgotPasswordRoutePath,
+      component: AuthForgotPasswordPage
+    },
+    {
+      path: authVerifyOtpRoutePath,
+      component: AuthVerifyOtpPage
+    },
+    {
+      path: patientDashboardRoutePath,
+      component: PatientDashboardPage
+    },
+    {
+      path: patientAppointmentsRoutePath,
+      component: PatientAppointmentsPage
+    },
+    {
+      path: patientLabResultsRoutePath,
+      component: PatientLabResultsPage
+    },
+    {
+      path: patientMessagesRoutePath,
+      component: PatientMessagesPage
     },
     {
       path: "/:pathMatch(.*)*",

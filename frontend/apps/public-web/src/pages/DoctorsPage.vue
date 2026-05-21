@@ -101,6 +101,7 @@ function selectFilter(groupLabel: string, option: string) {
       </RouterLink>
       <div class="nav-links">
         <RouterLink to="/">Trang chu</RouterLink>
+        <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
         <RouterLink to="/booking">Dat lich</RouterLink>
@@ -160,6 +161,7 @@ function selectFilter(groupLabel: string, option: string) {
             <span>· {{ doctor.experienceYears }} nam</span>
           </div>
           <span class="slot-pill">{{ doctor.nextSlot }}</span>
+          <RouterLink :to="`/doctors/${doctor.id}`" class="profile-link">Xem ho so</RouterLink>
           <RouterLink :to="`/booking?doctor=${doctor.id}`" class="doctor-cta">Dat voi bac si nay</RouterLink>
         </article>
 
@@ -211,6 +213,7 @@ function selectFilter(groupLabel: string, option: string) {
 
 .brand-mark,
 .nav-links a,
+.profile-link,
 .doctor-cta {
   text-decoration: none;
 }
@@ -484,6 +487,12 @@ function selectFilter(groupLabel: string, option: string) {
   border-radius: 999px;
   background: currentColor;
   vertical-align: middle;
+}
+
+.profile-link {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 850;
 }
 
 .doctor-cta {

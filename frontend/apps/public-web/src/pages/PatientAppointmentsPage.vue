@@ -1,0 +1,484 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
+import PatientMobileShell from "../components/PatientMobileShell.vue";
+import {
+  patientAppointmentActionLabels,
+  patientAppointmentFilters,
+  patientAppointmentRows,
+  patientAppointmentUnavailableStatus,
+  type PatientAppointmentAction,
+  type PatientAppointmentFilterId
+} from "../components/patientAppointmentsModel";
+import { bookingRoutePath, patientDashboardRoutePath, patientLabResultsRoutePath, patientMessagesRoutePath } from "../router";
+
+const activeFilter = ref<PatientAppointmentFilterId>("all");
+const appointmentStatus = ref("");
+
+const visibleAppointments = computed(() => {
+  if (activeFilter.value === "all") {
+    return patientAppointmentRows;
+  }
+
+  return patientAppointmentRows.filter((row) => row.statusGroup === activeFilter.value);
+});
+
+function selectFilter(filterId: PatientAppointmentFilterId) {
+  activeFilter.value = filterId;
+  appointmentStatus.value = "";
+}
+
+function showPendingStatus(action: PatientAppointmentAction, service: string) {
+  appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}: ${patientAppointmentUnavailableStatus}`;
+}
+</script>
+
+<template>
+  <main class="patient-appointments-page">
+    <header class="patient-topbar">
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
+        <span aria-hidden="true"></span>
+        <strong>ClinicOS</strong>
+      </RouterLink>
+
+      <nav class="patient-nav" aria-label="Patient portal">
+        <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
+        <RouterLink to="/patient/appointments" aria-current="page">Lich hen</RouterLink>
+        <RouterLink :to="patientLabResultsRoutePath">Ket qua XN</RouterLink>
+        <button type="button" @click="showPendingStatus('detail', 'Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
+      </nav>
+
+      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+    </header>
+
+    <PatientMobileShell active-tab="appointments" @pending="appointmentStatus = $event" />
+
+    <section class="appointments-shell" aria-labelledby="patient-appointments-title">
+      <div class="appointments-heading">
+        <div>
+          <p>Patient Portal</p>
+          <h1 id="patient-appointments-title">Lich hen cua Mai Lan</h1>
+          <span>Theo doi lich sap toi va lich su kham gan day trong mot noi.</span>
+        </div>
+        <div class="appointment-count" aria-label="Tong lich hen">
+          <strong>{{ visibleAppointments.length }}</strong>
+          <span>lich hen</span>
+        </div>
+      </div>
+
+      <div class="filter-bar" aria-label="Loc lich hen">
+        <button
+          v-for="filter in patientAppointmentFilters"
+          :key="filter.id"
+          type="button"
+          :class="{ active: activeFilter === filter.id }"
+          :aria-pressed="activeFilter === filter.id"
+          @click="selectFilter(filter.id)"
+        >
+          {{ filter.label }}
+        </button>
+      </div>
+
+      <section v-if="visibleAppointments.length" class="appointment-list" aria-label="Danh sach lich hen">
+        <article v-for="appointment in visibleAppointments" :key="appointment.id" class="appointment-card">
+          <div class="appointment-date">
+            <strong>{{ appointment.date }}</strong>
+            <span>{{ appointment.time }}</span>
+          </div>
+
+          <div class="doctor-avatar" aria-hidden="true">{{ appointment.doctorInitials }}</div>
+
+          <div class="appointment-main">
+            <h2>{{ appointment.service }}</h2>
+            <span>{{ appointment.doctorName }}</span>
+          </div>
+
+          <mark :class="`status-${appointment.statusGroup}`">{{ appointment.status }}</mark>
+
+          <div class="appointment-actions">
+            <button
+              v-for="action in appointment.actions"
+              :key="`${appointment.id}-${action}`"
+              type="button"
+              @click="showPendingStatus(action, appointment.service)"
+            >
+              {{ patientAppointmentActionLabels[action] }}
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <section v-else class="empty-state" aria-live="polite">
+        <strong>Chua co lich hen nao</strong>
+        <span>Bo loc nay hien chua co lich hen phu hop.</span>
+        <RouterLink :to="bookingRoutePath">Dat lich moi</RouterLink>
+      </section>
+
+      <p v-if="appointmentStatus" class="appointments-status" role="status" aria-live="polite">
+        {{ appointmentStatus }}
+      </p>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+.patient-appointments-page {
+  min-height: 100vh;
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+}
+
+.patient-topbar,
+.appointments-shell,
+.appointments-heading,
+.filter-bar,
+.appointment-list,
+.appointment-card,
+.appointment-date,
+.appointment-main,
+.appointment-actions,
+.empty-state {
+  display: grid;
+}
+
+.patient-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  padding: var(--space-4) clamp(20px, 5vw, 56px);
+}
+
+.brand-mark,
+.patient-nav a,
+.booking-link,
+.empty-state a {
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.brand-mark span {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-button);
+  background: var(--color-brand-primary);
+}
+
+.patient-nav {
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+}
+
+.patient-nav a,
+.patient-nav button,
+.booking-link,
+.filter-bar button,
+.appointment-actions button,
+.empty-state a {
+  box-sizing: border-box;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.patient-nav a,
+.patient-nav button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
+}
+
+.patient-nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.patient-nav a[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+  color: var(--color-brand-primary);
+}
+
+.booking-link,
+.empty-state a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  box-shadow: var(--shadow-button);
+  padding: 0 var(--space-4);
+}
+
+.appointments-shell {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  gap: var(--space-5);
+  padding: clamp(28px, 5vw, 56px) 0;
+}
+
+.appointments-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-5);
+}
+
+.appointments-heading p,
+.appointments-heading h1,
+.appointments-heading span,
+.appointment-count strong,
+.appointment-count span,
+.appointment-date strong,
+.appointment-date span,
+.appointment-main h2,
+.appointment-main span,
+.appointments-status,
+.empty-state strong,
+.empty-state span {
+  margin: 0;
+}
+
+.appointments-heading p {
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.appointments-heading h1 {
+  margin: var(--space-2) 0;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.05;
+}
+
+.appointments-heading span,
+.appointment-date span,
+.appointment-main span,
+.appointments-status,
+.empty-state span {
+  color: var(--color-text-secondary);
+}
+
+.appointment-count,
+.filter-bar,
+.appointment-card,
+.empty-state,
+.appointments-status {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-elevated);
+}
+
+.appointment-count {
+  display: grid;
+  min-width: 132px;
+  justify-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+}
+
+.appointment-count strong {
+  color: var(--color-brand-primary);
+  font-size: 32px;
+  line-height: 36px;
+}
+
+.filter-bar {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  border-radius: var(--radius-card);
+  padding: var(--space-2);
+}
+
+.filter-bar button,
+.appointment-actions button {
+  border: 1px solid transparent;
+  cursor: pointer;
+  padding: 0 var(--space-3);
+}
+
+.filter-bar button {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.filter-bar button.active {
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.appointment-list {
+  gap: var(--space-4);
+}
+
+.appointment-card {
+  grid-template-columns: 120px 52px minmax(0, 1fr) auto minmax(220px, auto);
+  align-items: center;
+  gap: var(--space-4);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-elevation-2);
+  padding: clamp(16px, 3vw, 22px);
+}
+
+.appointment-date {
+  gap: var(--space-1);
+}
+
+.appointment-date strong {
+  font-size: 18px;
+}
+
+.doctor-avatar {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-muted));
+  color: var(--color-brand-primary);
+  font-weight: 950;
+}
+
+.appointment-main {
+  gap: var(--space-1);
+}
+
+.appointment-main h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.appointment-card mark {
+  border-radius: var(--radius-pill);
+  padding: var(--space-2) var(--space-3);
+  font-weight: 900;
+}
+
+.status-upcoming {
+  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-elevated));
+  color: var(--color-brand-primary);
+}
+
+.status-done {
+  background: color-mix(in srgb, var(--color-brand-accent) 16%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+}
+
+.status-cancelled {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+}
+
+.appointment-actions {
+  grid-template-columns: repeat(3, auto);
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+.appointment-actions button {
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+}
+
+.empty-state {
+  justify-items: center;
+  gap: var(--space-3);
+  border-radius: var(--radius-card);
+  padding: clamp(28px, 6vw, 56px);
+  text-align: center;
+}
+
+.empty-state strong {
+  font-size: 24px;
+}
+
+.appointments-status {
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+}
+
+.patient-nav a:hover,
+.patient-nav button:hover,
+.filter-bar button:hover,
+.appointment-actions button:hover {
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.brand-mark:focus-visible,
+.patient-nav a:focus-visible,
+.patient-nav button:focus-visible,
+.booking-link:focus-visible,
+.filter-bar button:focus-visible,
+.appointment-actions button:focus-visible,
+.empty-state a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 980px) {
+  .patient-topbar,
+  .appointments-heading,
+  .appointment-card {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-topbar {
+    justify-items: start;
+  }
+
+  .patient-nav {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .appointment-count {
+    justify-items: start;
+  }
+
+  .appointment-actions {
+    justify-content: start;
+  }
+}
+
+@media (max-width: 620px) {
+  .appointments-shell {
+    width: min(100% - 28px, 1120px);
+  }
+
+  .patient-topbar {
+    padding: var(--space-3) 14px;
+  }
+
+  .filter-bar,
+  .appointment-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-bar button,
+  .appointment-actions button,
+  .booking-link,
+  .empty-state a {
+    width: 100%;
+  }
+}
+</style>
