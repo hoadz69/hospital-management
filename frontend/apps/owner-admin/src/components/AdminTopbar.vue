@@ -58,7 +58,7 @@ const emit = defineEmits<{
         <kbd>⌘K</kbd>
       </button>
       <button type="button" class="icon-button" aria-label="Thông báo">•</button>
-      <RouterLink v-if="showCreateAction" to="/clinics/create" class="create-link">
+      <RouterLink v-if="showCreateAction" to="/owner/tenants/onboard" class="create-link">
         <AppButton label="Thêm phòng khám" />
       </RouterLink>
     </div>

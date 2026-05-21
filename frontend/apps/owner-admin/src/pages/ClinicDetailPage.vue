@@ -9,6 +9,7 @@ import DomainDnsRetryState from "../components/DomainDnsRetryState.vue";
 import SslPendingState from "../components/SslPendingState.vue";
 import TenantAuditLogDrawer, { type TenantAuditEvent } from "../components/TenantAuditLogDrawer.vue";
 import TenantLifecycleConfirmModal from "../components/TenantLifecycleConfirmModal.vue";
+import { ownerTenantBillingRoutePath } from "../router";
 import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
 import { tenantClient } from "../services/tenantClient";
 import { applyTenantLifecycleAction, tenantStatusForLifecycleAction } from "../services/tenantLifecycleClient";
@@ -75,6 +76,9 @@ const primaryLifecycleLabel = computed(() => lifecycleActionLabel(primaryLifecyc
 const isLifecycleBusy = computed(() => lifecycleState.value === "loading");
 const lifecycleTargetStatus = computed(() => targetStatusForAction(lifecycleAction.value));
 const domainSourceLabel = computed(() => (domainStates.value.length > 0 ? "API-backed" : "Mock fallback"));
+const billingRoute = computed(() =>
+  tenant.value ? ownerTenantBillingRoutePath.replace(":tenantId", tenant.value.id) : "/clinics"
+);
 
 const domainCards = computed<TenantDomain[]>(() => {
   if (!tenant.value) {
@@ -716,6 +720,9 @@ watch(() => props.tenantId, loadTenant);
       <div class="heading-actions">
         <RouterLink to="/clinics">
           <AppButton label="Quay lại danh sách" variant="secondary" />
+        </RouterLink>
+        <RouterLink v-if="tenant" :to="billingRoute">
+          <AppButton label="Billing detail" variant="secondary" />
         </RouterLink>
         <AppButton v-if="tenant" label="Audit log" variant="secondary" @click="openAuditDrawer" />
         <AppButton

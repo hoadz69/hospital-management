@@ -1,22 +1,23 @@
-# Project Progress - Figma V3 / Full Team Loop
+# Figma/UI Slice Progress - Figma V3 / Full Team Loop
 
 Ngay cap nhat: 2026-05-21
 
-File nay la dashboard tri thuc tien do ngan de moi agent biet dang o frame/slice nao va tinh % khi bao cao sau moi task. Khong thay the `docs/current-task.md` hoac lane plan.
+File nay la dashboard tri thuc tien do ngan cho Figma V3/UI/user-flow slice dang duoc track rieng. Day khong phai % hoan thanh toan bo project va khong thay the `docs/current-task.md` hoac lane plan.
 
 ## Reporting Rule
 
-Sau moi task/slice, report bat buoc co:
+Khi owner hoi status/progress/Figma, hoac khi task hoan tat/thay doi tracked UI slice, report nen co:
 - **Current Figma frame/slice**: ten frame, node id neu co, route/app.
 - **Progress**: so frame/slice Done tren tong tracked, %, con lai %.
 - **Evidence**: verify chinh da chay.
 - **Next**: frame/slice tiep theo.
 
 Neu frame den tu `temp/figma-v3-missing-frames-spec.md` va chua co node id trong Figma, ghi `Source spec only, no Figma node id yet`.
+Neu task khong lien quan UI/Figma va owner khong hoi progress, khong dua muc nay vao final report de tiet kiem token.
 
 ## Progress Formula
 
-Current tracked project scope = Figma V3 frontend/user-flow frames va runtime FE slices dang duoc full-team loop track trong active docs.
+Current tracked scope = Figma V3 frontend/user-flow frames va runtime FE slices dang duoc full-team loop track trong active docs. Scope nay khong bao gom toan bo backend, DevOps, database, billing, production hardening, security, QA, docs va cac milestone chua dua vao tracker.
 
 ```txt
 percent_done = round(done_tracked_items / total_tracked_items * 100, 1)
@@ -30,36 +31,34 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 | Metric | Value |
 |---|---:|
 | Total tracked items | 42 |
-| Done / Verified | 40 |
-| Remaining | 2 |
-| Percent done | 95.2% |
-| Percent remaining | 4.8% |
+| Done / Verified | 42 |
+| Remaining | 0 |
+| Percent done | 100.0% |
+| Percent remaining | 0.0% |
 
 Last completed:
-- **Frame/slice**: `V3 - Clinic Admin · Patient Full Profile Edit`
+- **Frame/slice**: `V3 - Owner Admin · Onboarding Wizard`
 - **Source**: `temp/figma-v3-missing-frames-spec.md` (Source spec only, no Figma node id yet)
-- **Route/app**: `clinic-admin /patients/:patientId/edit`
+- **Route/app**: `owner-admin /owner/tenants/onboard`
 - **Commit**: pending
 - **Status**: Done/Verified mock visual
 
 Current next candidate:
-- **Frame/slice**: `V3 - Owner Admin · Tenant Billing Detail`
-- **Source**: `temp/figma-v3-missing-frames-spec.md` (Source spec only, no Figma node id yet)
-- **Route/app**: `owner-admin /owner/tenants/:id/billing`
-- **Status**: Remaining
-- **Persistence caveat**: billing-service detail, payment history, plan changes, usage, export/reminder/suspend contracts are not wired; frontend must stay UI-only/read-only unless backend/client contracts are opened.
+- **Frame/slice**: none in current tracked UI scope
+- **Status**: Tracked UI/Figma scope complete; next work should be chosen by Lead from backend/platform candidates, final contract sweep, or new owner-approved frames.
 
 ## Tracked Remaining Items
 
 | Item | Source | Target | Status |
 |---|---|---|---|
-| Owner Admin Tenant Billing Detail | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /owner/tenants/:id/billing` | Remaining |
-| Owner Admin Onboarding Wizard | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /owner/tenants/onboard` | Remaining |
+| None | - | - | Complete |
 
 ## Recently Completed Figma/User-Flow Items
 
 | Item | Source | Target | Status |
 |---|---|---|---|
+| Owner Admin Onboarding Wizard | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /owner/tenants/onboard` | Done/Verified |
+| Owner Admin Tenant Billing Detail | `temp/figma-v3-missing-frames-spec.md` | `owner-admin /clinics/:tenantId/billing` | Done/Verified |
 | Clinic Admin Notification Preferences | `temp/figma-v3-missing-frames-spec.md` | `clinic-admin /settings/notifications` | Done/Verified |
 | Clinic Admin Patient Full Profile Edit | `temp/figma-v3-missing-frames-spec.md` | `clinic-admin /patients/:patientId/edit` | Done/Verified |
 | Patient Portal Mobile | `temp/figma-v3-missing-frames-spec.md` | `public-web patient routes` | Done/Verified |

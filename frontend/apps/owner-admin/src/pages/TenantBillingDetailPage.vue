@@ -1,0 +1,455 @@
+<script setup lang="ts">
+import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
+import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { computed, onMounted, ref, watch } from "vue";
+import {
+  buildTenantBillingDetail,
+  tenantBillingTabs,
+  type TenantInvoiceStatus
+} from "../components/tenantBillingDetailModel";
+import { tenantClient } from "../services/tenantClient";
+
+const props = defineProps<{
+  tenantId: string;
+}>();
+
+const activeTab = ref<TenantBillingTab>("Invoices");
+const loading = ref(false);
+const error = ref<string | null>(null);
+const tenantBilling = ref<ReturnType<typeof buildTenantBillingDetail>>();
+const actionStatus = ref("Billing-service persistence chưa được wire; các thao tác dưới đây là UI-only/read-only.");
+
+const billing = computed(() => tenantBilling.value);
+
+function formatCurrency(value: number) {
+  return `$${value.toLocaleString("en-US")}`;
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(new Date(value));
+}
+
+function invoiceTone(status: TenantInvoiceStatus) {
+  if (status === "Paid") {
+    return "success";
+  }
+
+  if (status === "Overdue" || status === "Failed") {
+    return "danger";
+  }
+
+  return "warning";
+}
+
+function actionPending(label: string) {
+  actionStatus.value = `${label}: UI-only cho tới khi billing-service expose invoice detail, plan change, reminder, export và suspend contract.`;
+}
+
+function tabId(tab: TenantBillingTab) {
+  return `tenant-billing-tab-${tab.toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+function panelId(tab: TenantBillingTab) {
+  return `tenant-billing-panel-${tab.toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+async function loadTenantBilling() {
+  loading.value = true;
+  error.value = null;
+
+  try {
+    const tenant = await tenantClient.getTenant(props.tenantId);
+    tenantBilling.value = buildTenantBillingDetail(tenant);
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadTenantBilling();
+});
+
+watch(() => props.tenantId, loadTenantBilling);
+</script>
+
+<template>
+  <div class="tenant-billing-page">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">Owner Admin · Tenant Billing Detail</p>
+        <h2>{{ billing?.tenantName ?? "Đang tải billing tenant..." }}</h2>
+        <p>Invoices, payment history, plan changes và usage cho tenant đang chọn.</p>
+      </div>
+      <div class="heading-actions">
+        <RouterLink :to="`/clinics/${tenantId}`">
+          <AppButton label="Quay lại tenant" variant="secondary" />
+        </RouterLink>
+        <AppButton label="Export" variant="secondary" @click="actionPending('Export')" />
+        <AppButton label="Send reminder" @click="actionPending('Send reminder')" />
+      </div>
+    </section>
+
+    <StatePanel v-if="error" title="Không tải được billing detail" :description="error" tone="danger">
+      <template #action>
+        <AppButton label="Thử lại" variant="secondary" @click="loadTenantBilling" />
+      </template>
+    </StatePanel>
+
+    <StatePanel
+      v-else-if="loading && !billing"
+      title="Đang tải billing detail"
+      description="Owner Admin đang lấy tenant detail hiện có và dựng billing read-only view."
+      tone="loading"
+      busy
+    />
+
+    <template v-else-if="billing">
+      <div class="kpi-grid">
+        <KPITile label="MRR" :value="formatCurrency(billing.mrr)" :meta="billing.planName" tone="primary" />
+        <KPITile
+          label="Outstanding"
+          :value="formatCurrency(billing.outstanding)"
+          meta="Overdue + failed invoices"
+          :tone="billing.outstanding > 0 ? 'danger' : 'success'"
+        />
+        <KPITile label="Next invoice" :value="formatDate(billing.nextInvoiceDate)" meta="Billing cycle" tone="info" />
+        <KPITile label="Usage modules" :value="billing.usage.length" meta="Tracked usage dimensions" tone="specialty" />
+      </div>
+
+      <AppCard class="summary-card">
+        <div class="tenant-summary">
+          <div>
+            <span class="summary-label">Tenant</span>
+            <strong>{{ billing.tenantName }}</strong>
+          </div>
+          <PlanBadge :label="billing.planName" :tone="billing.planCode === 'premium' ? 'warning' : 'info'" />
+          <StatusPill label="Billing read-only" tone="warning" />
+        </div>
+        <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
+      </AppCard>
+
+      <AppCard class="billing-card" :padded="false">
+        <div class="tabs" role="tablist" aria-label="Tenant billing tabs">
+          <button
+            v-for="tab in tenantBillingTabs"
+            :key="tab"
+            type="button"
+            role="tab"
+            :id="tabId(tab)"
+            :data-active="activeTab === tab"
+            :aria-selected="activeTab === tab"
+            :aria-controls="panelId(tab)"
+            :tabindex="activeTab === tab ? 0 : -1"
+            @click="activeTab = tab"
+          >
+            {{ tab }}
+          </button>
+        </div>
+
+        <div
+          v-if="activeTab === 'Invoices'"
+          class="tab-panel"
+          role="tabpanel"
+          :id="panelId('Invoices')"
+          :aria-labelledby="tabId('Invoices')"
+        >
+          <div class="table-panel" role="table" aria-label="Invoices">
+            <div class="table-row table-row--head" role="row">
+              <span>Invoice</span>
+              <span>Amount</span>
+              <span>Due date</span>
+              <span>Status</span>
+              <span>Action</span>
+            </div>
+            <div v-for="invoice in billing.invoices" :key="invoice.id" class="table-row" role="row">
+              <strong>{{ invoice.period }}</strong>
+              <span>{{ formatCurrency(invoice.amount) }}</span>
+              <span>{{ formatDate(invoice.dueDate) }}</span>
+              <StatusPill :label="invoice.status" :tone="invoiceTone(invoice.status)" />
+              <button type="button" @click="actionPending(`View invoice ${invoice.period}`)">View</button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-else-if="activeTab === 'Payment history'"
+          class="tab-panel"
+          role="tabpanel"
+          :id="panelId('Payment history')"
+          :aria-labelledby="tabId('Payment history')"
+        >
+          <div class="table-panel" role="table" aria-label="Payment history">
+            <div class="table-row table-row--head" role="row">
+              <span>Date</span>
+              <span>Amount</span>
+              <span>Method</span>
+              <span>Status</span>
+              <span>Receipt</span>
+            </div>
+            <div v-for="payment in billing.payments" :key="payment.id" class="table-row" role="row">
+              <strong>{{ formatDate(payment.date) }}</strong>
+              <span>{{ formatCurrency(payment.amount) }}</span>
+              <span>{{ payment.method }}</span>
+              <StatusPill :label="payment.status" :tone="payment.status === 'Succeeded' ? 'success' : 'warning'" />
+              <button type="button" @click="actionPending(`Receipt ${payment.receipt}`)">Receipt</button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-else-if="activeTab === 'Plan changes'"
+          class="timeline-panel"
+          role="tabpanel"
+          :id="panelId('Plan changes')"
+          :aria-labelledby="tabId('Plan changes')"
+        >
+          <article v-for="change in billing.planChanges" :key="change.id" class="timeline-item">
+            <span>{{ formatDate(change.date) }}</span>
+            <strong>{{ change.fromPlan }} -> {{ change.toPlan }}</strong>
+            <p>{{ change.actor }}</p>
+          </article>
+          <AppButton label="Change plan" variant="secondary" @click="actionPending('Change plan')" />
+        </div>
+
+        <div
+          v-else
+          class="usage-grid"
+          role="tabpanel"
+          :id="panelId('Usage')"
+          :aria-labelledby="tabId('Usage')"
+        >
+          <article v-for="metric in billing.usage" :key="metric.label" class="usage-card">
+            <span>{{ metric.label }}</span>
+            <strong>{{ metric.value }}</strong>
+            <p>{{ metric.helper }}</p>
+          </article>
+        </div>
+      </AppCard>
+
+      <div class="danger-actions">
+        <AppButton label="Suspend for non-payment" variant="danger" @click="actionPending('Suspend for non-payment')" />
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.tenant-billing-page {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.page-heading,
+.heading-actions,
+.tenant-summary,
+.danger-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.page-heading {
+  justify-content: space-between;
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-brand-primary));
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--color-status-warning) 9%, transparent), transparent 44%),
+    var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-1);
+}
+
+.page-heading p,
+.page-heading h2,
+.summary-card p,
+.usage-card p,
+.timeline-item p {
+  margin: 0;
+}
+
+.eyebrow {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.page-heading h2 {
+  margin-top: var(--space-1);
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  font-size: 24px;
+  line-height: 32px;
+}
+
+a {
+  text-decoration: none;
+}
+
+.kpi-grid,
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.summary-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tenant-summary {
+  flex-wrap: wrap;
+}
+
+.tenant-summary strong {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-primary);
+}
+
+.summary-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.action-status {
+  border-radius: var(--radius-input);
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-muted));
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: var(--space-4);
+}
+
+.tabs button,
+.table-row button {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tabs button {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+}
+
+.tabs button[data-active="true"] {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 42%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+  color: var(--color-brand-primary);
+}
+
+.table-panel {
+  display: grid;
+  overflow-x: auto;
+}
+
+.table-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(100px, 0.7fr) minmax(120px, 0.7fr) minmax(100px, 0.6fr) minmax(92px, 0.5fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 720px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: var(--space-4);
+}
+
+.table-row--head {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.table-row button {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+}
+
+.timeline-panel,
+.usage-grid {
+  padding: var(--space-4);
+}
+
+.timeline-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.timeline-item,
+.usage-card {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  background: var(--color-surface-elevated);
+}
+
+.timeline-item span,
+.usage-card span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.timeline-item strong,
+.usage-card strong {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-primary);
+}
+
+.usage-card p,
+.timeline-item p {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.danger-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 1100px) {
+  .kpi-grid,
+  .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .page-heading,
+  .heading-actions,
+  .danger-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .kpi-grid,
+  .usage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

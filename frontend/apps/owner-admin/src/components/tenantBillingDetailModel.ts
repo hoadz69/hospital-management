@@ -1,0 +1,168 @@
+import type { TenantDetail, TenantPlanCode } from "@clinic-saas/shared-types";
+
+export type TenantBillingTab = "Invoices" | "Payment history" | "Plan changes" | "Usage";
+
+export type TenantInvoiceStatus = "Paid" | "Pending" | "Overdue" | "Failed";
+
+export type TenantBillingInvoice = {
+  id: string;
+  period: string;
+  amount: number;
+  dueDate: string;
+  status: TenantInvoiceStatus;
+};
+
+export type TenantBillingPayment = {
+  id: string;
+  date: string;
+  amount: number;
+  method: string;
+  status: "Succeeded" | "Pending" | "Failed";
+  receipt: string;
+};
+
+export type TenantBillingPlanChange = {
+  id: string;
+  date: string;
+  fromPlan: string;
+  toPlan: string;
+  actor: string;
+};
+
+export type TenantBillingUsageMetric = {
+  label: string;
+  value: string;
+  helper: string;
+};
+
+export type TenantBillingDetail = {
+  tenantId: string;
+  tenantName: string;
+  planName: string;
+  planCode: TenantPlanCode;
+  mrr: number;
+  outstanding: number;
+  nextInvoiceDate: string;
+  invoices: TenantBillingInvoice[];
+  payments: TenantBillingPayment[];
+  planChanges: TenantBillingPlanChange[];
+  usage: TenantBillingUsageMetric[];
+};
+
+export const tenantBillingTabs = ["Invoices", "Payment history", "Plan changes", "Usage"] as const satisfies readonly TenantBillingTab[];
+
+const planMrr: Record<TenantPlanCode, number> = {
+  starter: 199,
+  growth: 499,
+  premium: 899
+};
+
+function addDays(base: Date, days: number) {
+  const next = new Date(base);
+  next.setDate(next.getDate() + days);
+  return next.toISOString();
+}
+
+function planDisplayName(planCode: TenantPlanCode) {
+  if (planCode === "starter") {
+    return "Starter";
+  }
+
+  if (planCode === "growth") {
+    return "Growth";
+  }
+
+  return "Premium";
+}
+
+export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDetail {
+  const baseDate = new Date(tenant.createdAt);
+  const currentMrr = planMrr[tenant.planCode];
+  const previousPlan = tenant.planCode === "premium" ? "Growth" : "Starter";
+  const failedInvoice: TenantBillingInvoice | undefined =
+    tenant.status === "Suspended"
+      ? {
+          id: `${tenant.id}-inv-overdue`,
+          period: "Tháng 05/2026",
+          amount: currentMrr,
+          dueDate: addDays(baseDate, 28),
+          status: "Overdue"
+        }
+      : undefined;
+
+  return {
+    tenantId: tenant.id,
+    tenantName: tenant.displayName,
+    planName: tenant.planDisplayName || planDisplayName(tenant.planCode),
+    planCode: tenant.planCode,
+    mrr: currentMrr,
+    outstanding: failedInvoice ? failedInvoice.amount : 0,
+    nextInvoiceDate: addDays(baseDate, 42),
+    invoices: [
+      {
+        id: `${tenant.id}-inv-current`,
+        period: "Tháng 06/2026",
+        amount: currentMrr,
+        dueDate: addDays(baseDate, 42),
+        status: tenant.status === "Draft" ? "Pending" : "Paid"
+      },
+      failedInvoice,
+      {
+        id: `${tenant.id}-inv-prev`,
+        period: "Tháng 04/2026",
+        amount: Math.max(currentMrr - 120, 99),
+        dueDate: addDays(baseDate, 14),
+        status: "Paid"
+      }
+    ].filter((invoice): invoice is TenantBillingInvoice => Boolean(invoice)),
+    payments: [
+      {
+        id: `${tenant.id}-pay-card`,
+        date: addDays(baseDate, 43),
+        amount: currentMrr,
+        method: "Visa ending 4242",
+        status: tenant.status === "Draft" ? "Pending" : "Succeeded",
+        receipt: "Receipt pending billing-service"
+      },
+      {
+        id: `${tenant.id}-pay-bank`,
+        date: addDays(baseDate, 15),
+        amount: Math.max(currentMrr - 120, 99),
+        method: "Bank transfer",
+        status: "Succeeded",
+        receipt: "RCPT-2026-04"
+      }
+    ],
+    planChanges: [
+      {
+        id: `${tenant.id}-plan-current`,
+        date: addDays(baseDate, 7),
+        fromPlan: previousPlan,
+        toPlan: planDisplayName(tenant.planCode),
+        actor: tenant.ownerName ?? tenant.contactEmail
+      }
+    ],
+    usage: [
+      {
+        label: "API calls",
+        value: tenant.planCode === "premium" ? "1.2M" : "320K",
+        helper: "Tính theo usage metering contract"
+      },
+      {
+        label: "Storage",
+        value: tenant.planCode === "starter" ? "18 GB" : "86 GB",
+        helper: "Bao gồm media website và hồ sơ đính kèm"
+      },
+      {
+        label: "Bandwidth",
+        value: tenant.planCode === "premium" ? "920 GB" : "210 GB",
+        helper: "Public website + API egress"
+      },
+      {
+        label: "Enabled modules",
+        value: `${tenant.moduleCodes.length}`,
+        helper: tenant.moduleCodes.join(", ")
+      }
+    ]
+  };
+}

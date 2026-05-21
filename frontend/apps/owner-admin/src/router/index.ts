@@ -2,9 +2,10 @@ import { createRouter, createWebHistory } from "vue-router";
 import OwnerAdminLayout from "../layouts/OwnerAdminLayout.vue";
 import ClinicDetailPage from "../pages/ClinicDetailPage.vue";
 import ClinicsPage from "../pages/ClinicsPage.vue";
-import CreateClinicPage from "../pages/CreateClinicPage.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
+import OwnerOnboardingWizardPage from "../pages/OwnerOnboardingWizardPage.vue";
 import PlanModuleCatalogPage from "../pages/PlanModuleCatalogPage.vue";
+import TenantBillingDetailPage from "../pages/TenantBillingDetailPage.vue";
 
 // Khai báo meta chứa title/subtitle hiển thị ở topbar và cờ điều khiển hiển thị nút tạo tenant.
 // Việc tập trung tại router giúp Layout không phải hardcode mapping route -> tiêu đề.
@@ -17,9 +18,20 @@ declare module "vue-router" {
   }
 }
 
+export const ownerTenantBillingRoutePath = "/clinics/:tenantId/billing";
+export const ownerTenantOnboardingRoutePath = "/owner/tenants/onboard";
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    {
+      path: ownerTenantOnboardingRoutePath,
+      component: OwnerOnboardingWizardPage,
+      meta: {
+        title: "Owner onboarding wizard",
+        subtitle: "Thiết lập tenant mới bằng wizard full-screen."
+      }
+    },
     {
       path: "/",
       redirect: "/dashboard"
@@ -46,12 +58,7 @@ export const router = createRouter({
         },
         {
           path: "clinics/create",
-          component: CreateClinicPage,
-          meta: {
-            title: "Thêm phòng khám",
-            subtitle: "Wizard 4 bước: thông tin phòng khám, gói & module, tên miền và xác nhận.",
-            showCreateAction: false
-          }
+          redirect: ownerTenantOnboardingRoutePath
         },
         {
           path: "plans",
@@ -69,6 +76,16 @@ export const router = createRouter({
           meta: {
             title: "Chi tiết phòng khám",
             subtitle: "Hồ sơ chi tiết của phòng khám đang được quản trị viên theo dõi."
+          }
+        },
+        {
+          path: "clinics/:tenantId/billing",
+          component: TenantBillingDetailPage,
+          props: true,
+          meta: {
+            title: "Tenant billing detail",
+            subtitle: "Invoices, payment history, plan changes và usage theo tenant.",
+            showCreateAction: false
           }
         }
       ]

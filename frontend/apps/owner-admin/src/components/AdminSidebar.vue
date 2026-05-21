@@ -62,7 +62,7 @@ function handleNavigate() {
     </nav>
 
     <div class="sidebar-footer">
-      <RouterLink to="/clinics/create" class="sidebar-create" @click="handleNavigate">+ Tạo phòng khám</RouterLink>
+      <RouterLink to="/owner/tenants/onboard" class="sidebar-create" @click="handleNavigate">+ Tạo phòng khám</RouterLink>
     </div>
   </aside>
 </template>

@@ -213,7 +213,7 @@ onMounted(loadTenants);
         helper="Thêm phòng khám đầu tiên để bắt đầu vận hành nền tảng Clinic SaaS."
       >
         <template #action>
-          <RouterLink to="/clinics/create">
+          <RouterLink to="/owner/tenants/onboard">
             <AppButton label="Thêm phòng khám đầu tiên" />
           </RouterLink>
         </template>
@@ -252,8 +252,8 @@ onMounted(loadTenants);
             <strong>Wizard tạo phòng khám</strong>
             <span class="status-tag info">Xem trước</span>
           </div>
-          <p>4 bước: thông tin phòng khám, gói &amp; module, tên miền mặc định và xác nhận trước khi tạo.</p>
-          <RouterLink to="/clinics/create" class="footer-cta">
+          <p>5 bước: thông tin phòng khám, chọn gói, cấu hình template, domain và xác nhận kích hoạt.</p>
+          <RouterLink to="/owner/tenants/onboard" class="footer-cta">
             <AppButton label="Mở wizard tạo phòng khám" />
           </RouterLink>
         </div>
