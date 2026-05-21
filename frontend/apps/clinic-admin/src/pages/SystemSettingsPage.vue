@@ -34,15 +34,23 @@ function recordWorkingHoursEdit(row: WorkingHoursRow) {
 <template>
   <section class="system-settings-page">
     <aside class="settings-sections" aria-label="System settings sections">
-      <button
-        v-for="section in sections"
-        :key="section.value"
-        type="button"
-        :class="sectionClass(section)"
-        @click="selectSection(section)"
-      >
-        {{ section.label }}
-      </button>
+      <template v-for="section in sections" :key="section.value">
+        <RouterLink
+          v-if="section.routePath"
+          :to="section.routePath"
+          :class="sectionClass(section)"
+        >
+          {{ section.label }}
+        </RouterLink>
+        <button
+          v-else
+          type="button"
+          :class="sectionClass(section)"
+          @click="selectSection(section)"
+        >
+          {{ section.label }}
+        </button>
+      </template>
     </aside>
 
     <div class="settings-content">
@@ -103,6 +111,8 @@ function recordWorkingHoursEdit(row: WorkingHoursRow) {
 .settings-section-item {
   min-width: 0;
   min-height: 36px;
+  display: flex;
+  align-items: center;
   border: 0;
   border-radius: 6px;
   padding: 0 10px;
@@ -111,6 +121,7 @@ function recordWorkingHoursEdit(row: WorkingHoursRow) {
   font: inherit;
   font-size: 12px;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;

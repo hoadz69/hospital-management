@@ -1,0 +1,380 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import {
+  defaultDigestMode,
+  isChannelEnabled,
+  notificationDigestOptions,
+  notificationPreferenceChannels,
+  notificationPreferenceRows,
+  quietHoursPreference,
+  type DigestOption,
+  type PreferenceChannel,
+  type PreferenceRow
+} from "../components/notificationPreferencesModel";
+
+const preferenceStatus = ref("");
+
+function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
+  preferenceStatus.value =
+    `UI-only: ${row.label} qua ${channel.label} chờ notification-service preference API và channel routing; chưa lưu thay đổi.`;
+}
+
+function recordQuietHoursAction() {
+  preferenceStatus.value =
+    "UI-only: Quiet hours 22:00 - 07:00 chờ notification-service preference API; chưa lưu thay đổi.";
+}
+
+function recordDigestAction(option: DigestOption) {
+  preferenceStatus.value =
+    `UI-only: Digest mode ${option.label} chờ notification-service preference API; chưa lưu thay đổi.`;
+}
+
+function recordProbeAction() {
+  preferenceStatus.value =
+    "UI-only: Test thông báo chờ notification-service delivery contract; chưa phát In-app, Email, SMS hoặc Zalo OA.";
+}
+</script>
+
+<template>
+  <section class="notification-preferences-page" aria-labelledby="notification-preferences-title">
+    <header class="preferences-header">
+      <div>
+        <p>System settings</p>
+        <h2 id="notification-preferences-title">Cài đặt thông báo</h2>
+      </div>
+      <button type="button" class="test-button" @click="recordProbeAction">Test notification</button>
+    </header>
+
+    <section class="preferences-card" aria-label="Channel matrix table">
+      <div class="matrix matrix--header">
+        <span>Sự kiện</span>
+        <span v-for="channel in notificationPreferenceChannels" :key="channel.value">{{ channel.label }}</span>
+      </div>
+
+      <article v-for="row in notificationPreferenceRows" :key="row.id" class="matrix matrix--row">
+        <div class="event-copy">
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.description }}</span>
+        </div>
+
+        <button
+          v-for="channel in notificationPreferenceChannels"
+          :key="channel.value"
+          type="button"
+          class="matrix-toggle"
+          :class="{ 'matrix-toggle--enabled': isChannelEnabled(row, channel.value) }"
+          :aria-pressed="isChannelEnabled(row, channel.value)"
+          :aria-label="`${row.label} ${channel.label}`"
+          @click="recordMatrixAction(row, channel)"
+        >
+          <span></span>
+        </button>
+      </article>
+    </section>
+
+    <div class="preferences-grid">
+      <section class="preferences-card preference-panel" aria-labelledby="quiet-hours-title">
+        <div>
+          <p>Quiet hours</p>
+          <h3 id="quiet-hours-title">{{ quietHoursPreference.start }} - {{ quietHoursPreference.end }}</h3>
+        </div>
+        <button
+          type="button"
+          class="quiet-toggle"
+          :class="{ 'quiet-toggle--enabled': quietHoursPreference.enabled }"
+          :aria-pressed="quietHoursPreference.enabled"
+          @click="recordQuietHoursAction"
+        >
+          <span></span>
+        </button>
+      </section>
+
+      <section class="preferences-card preference-panel preference-panel--stack" aria-labelledby="digest-title">
+        <div>
+          <p>Digest mode</p>
+          <h3 id="digest-title">Cadence nhận thông báo</h3>
+        </div>
+        <div class="digest-options" role="group" aria-label="Digest mode">
+          <button
+            v-for="option in notificationDigestOptions"
+            :key="option.value"
+            type="button"
+            :class="{ 'digest-option--active': option.value === defaultDigestMode }"
+            @click="recordDigestAction(option)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <p v-if="preferenceStatus" class="preference-status" role="status" aria-live="polite">
+      {{ preferenceStatus }}
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.notification-preferences-page {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.preferences-header,
+.preferences-card {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+}
+
+.preferences-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 20px 24px;
+}
+
+.preferences-header p,
+.preference-panel p,
+.event-copy span {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.preferences-header h2,
+.preference-panel h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-weight: 900;
+}
+
+.preferences-header h2 {
+  font-size: 22px;
+  line-height: 30px;
+}
+
+.test-button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.preferences-card {
+  display: grid;
+  overflow: hidden;
+}
+
+.matrix {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) repeat(4, minmax(96px, 120px));
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.matrix--header {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.matrix--row + .matrix--row {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.event-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.event-copy strong {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matrix-toggle,
+.quiet-toggle {
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  background: var(--color-border-strong);
+  cursor: pointer;
+}
+
+.matrix-toggle {
+  width: 44px;
+  height: 24px;
+  justify-self: start;
+}
+
+.matrix-toggle span,
+.quiet-toggle span {
+  display: block;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-elevated);
+}
+
+.matrix-toggle span {
+  width: 18px;
+  height: 18px;
+}
+
+.matrix-toggle--enabled,
+.quiet-toggle--enabled {
+  background: var(--color-status-success);
+}
+
+.matrix-toggle--enabled span,
+.quiet-toggle--enabled span {
+  margin-left: auto;
+}
+
+.preferences-grid {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.preference-panel {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  padding: 18px 20px;
+}
+
+.preference-panel--stack {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.preference-panel h3 {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.quiet-toggle {
+  width: 52px;
+  height: 30px;
+}
+
+.quiet-toggle span {
+  width: 24px;
+  height: 24px;
+}
+
+.digest-options {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.digest-options button {
+  min-height: 36px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.digest-options .digest-option--active {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 32%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
+  color: var(--color-brand-primary);
+}
+
+.test-button:focus-visible,
+.matrix-toggle:focus-visible,
+.quiet-toggle:focus-visible,
+.digest-options button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 3px;
+}
+
+.preference-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+@media (max-width: 980px) {
+  .preferences-header,
+  .preferences-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preferences-header {
+    display: grid;
+  }
+
+  .matrix {
+    grid-template-columns: minmax(180px, 1fr) repeat(4, minmax(68px, 1fr));
+    gap: 8px;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .preferences-header,
+  .preferences-card {
+    border-radius: 10px;
+  }
+
+  .preferences-header {
+    padding: 18px 16px;
+  }
+
+  .preferences-header h2 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .preferences-card {
+    overflow-x: auto;
+  }
+
+  .matrix {
+    min-width: 620px;
+  }
+
+  .preference-panel {
+    padding: 16px;
+  }
+}
+</style>

@@ -13,6 +13,7 @@ export type SystemSettingsSection = {
   value: SystemSettingsSectionValue;
   label: string;
   active: boolean;
+  routePath?: string;
 };
 
 export type ClinicInfoField = {
@@ -34,7 +35,7 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
     { value: "clinic-info", label: "Clinic info", active: true },
     { value: "working-hours", label: "Working hours", active: false },
     { value: "holiday-calendar", label: "Holiday calendar", active: false },
-    { value: "notification-preferences", label: "Notification preferences", active: false },
+    { value: "notification-preferences", label: "Notification preferences", active: false, routePath: "/settings/notifications" },
     { value: "integrations", label: "Integrations (Zalo / SMS)", active: false },
     { value: "payment-provider", label: "Payment provider", active: false },
     { value: "domain-dns", label: "Domain & DNS", active: false },

@@ -9,6 +9,7 @@ import PatientsPage from "../pages/PatientsPage.vue";
 import RecordsPage from "../pages/RecordsPage.vue";
 import ReportsPage from "../pages/ReportsPage.vue";
 import NotificationsPage from "../pages/NotificationsPage.vue";
+import NotificationPreferencesPage from "../pages/NotificationPreferencesPage.vue";
 import SystemSettingsPage from "../pages/SystemSettingsPage.vue";
 import WebsiteSettingsPage from "../pages/WebsiteSettingsPage.vue";
 import BillingPage from "../pages/BillingPage.vue";
@@ -25,6 +26,7 @@ export const billingRoutePath = `/${billingRouteSegment}` as const;
 export const recordsRoutePath = "/records" as const;
 export const notificationsRoutePath = "/notifications" as const;
 export const settingsRoutePath = "/settings" as const;
+export const notificationPreferencesRoutePath = "/settings/notifications" as const;
 export const doctorCreateRoutePath = "/staff/new" as const;
 export const doctorEditRoutePath = "/staff/:staffId/edit" as const;
 export const websiteRootRoutePath = "/website" as const;
@@ -211,6 +213,14 @@ export const clinicAdminChildRoutes = [
     meta: {
       title: "System Settings",
       subtitle: "Cau hinh clinic info, working hours va integration surface theo Figma V3."
+    }
+  },
+  {
+    path: "settings/notifications",
+    component: NotificationPreferencesPage,
+    meta: {
+      title: "Cài đặt thông báo",
+      subtitle: "Channel matrix, quiet hours va digest mode theo missing-frame V3."
     }
   }
 ] as const satisfies readonly RouteRecordRaw[];

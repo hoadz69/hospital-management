@@ -6,6 +6,85 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIF-PREF-01 - Clinic Admin Notification Preferences V3.** Done/Verified mock visual 2026-05-21.
+
+Source:
+- `temp/figma-v3-missing-frames-spec.md` frame `V3 - Clinic Admin · Notification Preferences`.
+- Existing Clinic Admin V3 `/settings` frame `123:594` already has a `Notification preferences` rail item, but no `/settings/notifications` route/screen exists yet.
+
+Goal:
+- Add a production Clinic Admin `/settings/notifications` route for per-user notification channel preferences from the missing-frames spec.
+- Keep the screen UI-only/read-only until notification-service exposes preference read/write, channel routing, quiet hours, digest mode, Zalo OA/SMS provider, and test notification contracts.
+- Do not fake notification-service persistence, user preference saves, channel routing, SMS/Zalo/Email delivery, test notification send, realtime push, localStorage/sessionStorage token writes, cookie writes, or audit writes.
+
+Design:
+- Add a focused static model for notification preference events, channels, quiet-hours defaults, and digest options.
+- Add a `NotificationPreferencesPage.vue` under Clinic Admin settings with title `Cài đặt thông báo`, channel matrix rows `Booking mới`, `Booking hủy`, `Payment received`, `No-show`, `Reschedule`, `Lab result ready`, `System alert`, columns `In-app`, `Email`, `SMS`, `Zalo OA`, quiet hours `22:00 - 07:00`, digest segmented control `Realtime`/`Hourly`/`Daily summary`, and a test notification button.
+- Route `/settings/notifications` should have its own route constant and meta title, while `/settings` section rail should link `Notification preferences` to the new route rather than only showing a local section status.
+- All toggles/quiet-hours/digest/test actions update an `aria-live` UI-only status explaining the missing notification-service contract; they must not mutate persisted state or call an API.
+
+Likely files:
+- `frontend/apps/clinic-admin/src/router/index.ts`
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- Optional compile guard: `frontend/apps/clinic-admin/src/type-tests/notificationPreferencesRoute.type-test.ts`
+- Handoff docs: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `notificationPreferencesRoutePath = "/settings/notifications"` is exported and routed under Clinic Admin.
+- `/settings/notifications` renders the V3 notification preferences surface with title, 7 event rows, 4 channel columns, toggles in each cell, quiet hours `22:00 - 07:00`, digest mode options, and test notification action.
+- `/settings` `Notification preferences` rail item navigates to `/settings/notifications` without breaking existing `/settings` Clinic info/Working hours layout.
+- Toggle, quiet-hours, digest, and test actions only surface explicit UI-only notification-service pending status; no API call, local/session storage write, cookie write, token write, notification send, SMS/Zalo/Email delivery, realtime subscription, or fake persistence.
+- Touched production files use existing V3 tokens/CSS variables and contain no raw hex/rgba literals.
+- Clinic-admin typecheck, full frontend typecheck/build, and desktop/mobile smoke pass before marking Done.
+
+Verify plan:
+```txt
+Pre-edit GitNexus impact already captured after `npx gitnexus analyze`:
+- `clinicAdminChildRoutes` LOW, direct callers 0, affected processes 0.
+- `settingsRoutePath` LOW, direct callers 0, affected processes 0.
+- `buildSystemSettingsSections` LOW, direct caller `SystemSettingsPage.vue`, affected processes 0.
+- `SystemSettingsPage` SFC UNKNOWN/not indexed, fallback file/typecheck scope.
+
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck after adding compile guard for missing `notificationPreferencesRoutePath`/model exports.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck.
+git diff --check -- frontend/apps/clinic-admin/src/router/index.ts frontend/apps/clinic-admin/src/components/systemSettingsModel.ts frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue frontend/apps/clinic-admin/src/type-tests/notificationPreferencesRoute.type-test.ts temp/plan.frontend.md docs/current-task.frontend.md docs/current-task.md
+rg -n "#[0-9A-Fa-f]{3,8}|rgba\\(" frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue
+rg -n "localStorage|sessionStorage|document\\.cookie|accessToken|refreshToken|fetch\\(|axios|send|testNotification|Notification|serviceWorker|subscribe|pushManager|WebSocket|SignalR|HubConnection|audit|router\\.push|window\\.location" frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue
+cd frontend && npm run typecheck
+cd frontend && npm run build
+Playwright smoke `/settings/notifications` desktop 1440 and mobile 390: route loads, matrix/quiet-hours/digest/test status visible, `/settings` rail navigation works, no horizontal overflow.
+gitnexus detect-changes --scope all
+```
+
+Current stopping point:
+- FE-CAD-NOTIF-PREF-01 is complete in UI-only/read-only visual scope.
+- Notification-service preference persistence, channel routing, provider delivery, test notification send, realtime push, and audit contracts remain backend/product gaps; no fake notification preference persistence or delivery behavior was added.
+
+Verify snapshot:
+```txt
+GitNexus index refreshed before edit and status up-to-date.
+Impact before edit: `clinicAdminChildRoutes` LOW, `settingsRoutePath` LOW, `buildSystemSettingsSections` LOW with direct caller `SystemSettingsPage.vue`; `SystemSettingsPage` SFC UNKNOWN/not indexed so fallback file/typecheck scope used.
+RED: npm --workspace @clinic-saas/clinic-admin run typecheck failed on missing `notificationPreferencesRoutePath`, `notificationPreferencesModel`, and route component.
+GREEN: npm --workspace @clinic-saas/clinic-admin run typecheck PASS after adding `notificationPreferencesModel.ts`, `NotificationPreferencesPage.vue`, route constant/child route, settings rail link, and compile guard.
+Scoped git diff --check PASS, LF/CRLF warnings only.
+Touched raw hex/rgba scan PASS no matches.
+No-side-effect scan PASS after neutralizing false-positive type names: no localStorage/sessionStorage/document.cookie/accessToken/refreshToken/fetch/axios/send/testNotification/window.Notification/serviceWorker/subscribe/pushManager/WebSocket/SignalR/HubConnection/audit/router.push/window.location.
+cd frontend && npm run typecheck PASS.
+cd frontend && npm run build PASS.
+Playwright mock visual smoke Vite 5194 PASS:
+- /settings/notifications desktop 1440 route loads with title, 7 event rows, channel headers `In-app`/`Email`/`SMS`/`Zalo OA`, quiet hours `22:00 - 07:00`, 3 digest options, Test notification action, no body horizontal overflow.
+- Test notification action shows explicit UI-only notification-service delivery pending status.
+- /settings rail `Notification preferences` navigates to /settings/notifications.
+- Mobile 390 route loads with body horizontal overflow 0; matrix scroll is contained inside the card.
+- Current console warnings/errors 0; only favicon/history noise ignored.
+Cleanup: Vite 5194 stopped; temp Vite logs and .playwright-mcp artifacts removed.
+```
+
+Previous completed slice:
+
 **FE-PAT-PORTAL-05 - Patient Portal Mobile frame audit/implementation.** Done/Verified mock visual 2026-05-21.
 
 Source:
