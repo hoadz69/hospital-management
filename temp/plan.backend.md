@@ -6,6 +6,31 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-CLINIC-ADMIN-USER-PROVISIONING-01 — Done/Verified source/local.**
+
+Summary:
+- Identity invite creation now provisions a tenant-owned pending user and assigns `clinic.admin` role in the same Dapper transaction.
+- `OwnerClinicAdminInviteResponse` includes `ProvisionedUserId`.
+- Migration `0001_create_clinic_admin_invites.sql` creates `identity.users`, `identity.user_roles`, and links invites through `provisioned_user_id`.
+- No real email delivery, password setup token, auth provider integration, frontend change, or FE tests/mocks were added.
+
+Verify:
+```txt
+TDD RED confirmed missing ProvisionedUserId and SQL user/role provisioning shape.
+Identity focused ClinicAdminInvite tests PASS 8/8.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 389/389, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect MEDIUM expected CreateClinicAdminInviteAsync -> OwnerClinicAdminInviteResponse flow.
+Runtime/server-test smoke not run; email delivery/password setup remains future provider work.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: Clinic Admin invite email/password setup provider, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Invite Persistence Slice
+
 **BE-ID-CLINIC-ADMIN-INVITE-PERSISTENCE-01 — Done/Verified source/local.**
 
 Summary:

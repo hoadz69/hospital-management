@@ -22,6 +22,7 @@ public sealed record OwnerClinicAdminInviteRequest(
 /// <param name="Reason">Lý do audit đi kèm yêu cầu tạo lời mời.</param>
 /// <param name="CreatedAtUtc">Thời điểm Identity Service nhận lời mời theo UTC.</param>
 /// <param name="Source">Nguồn dữ liệu contract, hiện là contract-stub cho provider-free flow.</param>
+/// <param name="ProvisionedUserId">Định danh user pending đã được provision cho Clinic Admin.</param>
 public sealed record OwnerClinicAdminInviteResponse(
     Guid InviteId,
     Guid TenantId,
@@ -30,4 +31,5 @@ public sealed record OwnerClinicAdminInviteResponse(
     string RequestedBy,
     string Reason,
     DateTimeOffset CreatedAtUtc,
-    string Source);
+    string Source,
+    Guid ProvisionedUserId);

@@ -1,4 +1,5 @@
 using System.Data;
+using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Identity;
 using Dapper;
 using IdentityService.Application.Invites;
@@ -33,6 +34,69 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
+        if (db.State != ConnectionState.Open)
+        {
+            db.Open();
+        }
+
+        using var transaction = db.BeginTransaction();
+        var provisionedUserId = await db.QuerySingleAsync<Guid>(
+            new CommandDefinition(
+                """
+                insert into identity.users (
+                    id,
+                    tenant_id,
+                    email,
+                    normalized_email,
+                    status
+                )
+                values (
+                    @UserId,
+                    @TenantId,
+                    @Email,
+                    @NormalizedEmail,
+                    'pending_invite'
+                )
+                on conflict (tenant_id, normalized_email)
+                do update set
+                    email = excluded.email,
+                    updated_at_utc = now()
+                returning id;
+                """,
+                new
+                {
+                    UserId = Guid.NewGuid(),
+                    invite.TenantId,
+                    invite.Email,
+                    NormalizedEmail = invite.Email.ToLowerInvariant()
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+
+        await db.ExecuteAsync(
+            new CommandDefinition(
+                """
+                insert into identity.user_roles (
+                    user_id,
+                    tenant_id,
+                    role_name
+                )
+                values (
+                    @UserId,
+                    @TenantId,
+                    @RoleName
+                )
+                on conflict (user_id, role_name) do nothing;
+                """,
+                new
+                {
+                    UserId = provisionedUserId,
+                    invite.TenantId,
+                    RoleName = RoleNames.ClinicAdmin
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+
         var row = await db.QuerySingleAsync<ClinicAdminInviteRow>(
             new CommandDefinition(
                 """
@@ -42,6 +106,7 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     email,
                     normalized_email,
                     status,
+                    provisioned_user_id,
                     requested_by,
                     reason
                 )
@@ -51,6 +116,7 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     @Email,
                     @NormalizedEmail,
                     'queued',
+                    @ProvisionedUserId,
                     @RequestedBy,
                     @Reason
                 )
@@ -59,6 +125,7 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     tenant_id as TenantId,
                     email as Email,
                     status as Status,
+                    provisioned_user_id as ProvisionedUserId,
                     requested_by as RequestedBy,
                     reason as Reason,
                     created_at_utc as CreatedAt
@@ -69,11 +136,14 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                     invite.TenantId,
                     invite.Email,
                     NormalizedEmail = invite.Email.ToLowerInvariant(),
+                    ProvisionedUserId = provisionedUserId,
                     invite.RequestedBy,
                     invite.Reason
                 },
+                transaction,
                 cancellationToken: cancellationToken));
 
+        transaction.Commit();
         return row.ToResponse();
     }
 
@@ -82,6 +152,7 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
         Guid TenantId,
         string Email,
         string Status,
+        Guid ProvisionedUserId,
         string RequestedBy,
         string Reason,
         DateTime CreatedAt)
@@ -100,7 +171,8 @@ public sealed class DapperClinicAdminInviteRepository : IClinicAdminInviteReposi
                 RequestedBy,
                 Reason,
                 new DateTimeOffset(utcValue),
-                "read-model");
+                "read-model",
+                ProvisionedUserId);
         }
     }
 }

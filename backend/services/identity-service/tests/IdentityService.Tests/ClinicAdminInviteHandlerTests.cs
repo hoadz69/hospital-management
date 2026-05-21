@@ -28,6 +28,7 @@ public sealed class ClinicAdminInviteHandlerTests
         Assert.Equal("admin@clinic.local", result.Value.Email);
         Assert.Equal("queued", result.Value.Status);
         Assert.Equal("read-model", result.Value.Source);
+        Assert.NotEqual(Guid.Empty, result.Value.ProvisionedUserId);
         Assert.NotNull(repository.LastInvite);
         Assert.Equal("admin@clinic.local", repository.LastInvite.Email);
     }
@@ -71,10 +72,11 @@ public sealed class ClinicAdminInviteHandlerTests
                 invite.TenantId,
                 invite.Email,
                 "queued",
-                invite.RequestedBy,
-                invite.Reason,
-                new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
-                "read-model"));
+            invite.RequestedBy,
+            invite.Reason,
+            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+            "read-model",
+            Guid.Parse("99999999-1111-4222-8333-aaaaaaaaaaaa")));
         }
     }
 }

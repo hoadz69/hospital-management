@@ -13,10 +13,15 @@ public sealed class ClinicAdminInvitePersistenceSqlShapeTests
         var source = File.ReadAllText(FindMigrationSource());
 
         Assert.Contains("create schema if not exists identity", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("create table if not exists identity.users", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("create table if not exists identity.user_roles", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("create table if not exists identity.clinic_admin_invites", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("tenant_id uuid not null", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("normalized_email text not null", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("status text not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("provisioned_user_id uuid not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ux_identity_users_tenant_email", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ux_identity_user_roles_user_role", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ux_clinic_admin_invites_tenant_email", source, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -29,6 +34,10 @@ public sealed class ClinicAdminInvitePersistenceSqlShapeTests
         Assert.Contains("@TenantId", source, StringComparison.Ordinal);
         Assert.Contains("@Email", source, StringComparison.Ordinal);
         Assert.Contains("@NormalizedEmail", source, StringComparison.Ordinal);
+        Assert.Contains("insert into identity.users", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("insert into identity.user_roles", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("on conflict", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("RoleNames.ClinicAdmin", source, StringComparison.Ordinal);
         Assert.Contains("returning", source, StringComparison.OrdinalIgnoreCase);
     }
 

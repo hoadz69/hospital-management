@@ -43,6 +43,7 @@ public sealed class ClinicAdminInviteEndpointTests
         Assert.Equal("admin@clinic.local", body.Email);
         Assert.Equal("queued", body.Status);
         Assert.Equal("read-model", body.Source);
+        Assert.NotEqual(Guid.Empty, body.ProvisionedUserId);
     }
 
     [Fact]
@@ -100,7 +101,8 @@ public sealed class ClinicAdminInviteEndpointTests
                 invite.RequestedBy,
                 invite.Reason,
                 new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
-                "read-model"));
+                "read-model",
+                Guid.Parse("99999999-1111-4222-8333-aaaaaaaaaaaa")));
         }
     }
 }
