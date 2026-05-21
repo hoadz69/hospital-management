@@ -40,8 +40,8 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 ## Next
 
 1. No active implementation slice approved.
-2. Backend follow-up: ACME staging env fill/readiness after real operator values exist.
-3. Next approved Customer/Clinic Admin API slice.
+2. Proposed next backend slice pending approval: `BE-CUS-DP-KEYRING-01` for Customer Service Data Protection key-ring persistence, documented in `temp/plan.backend.md`.
+3. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
 
 ## Archive Index
 

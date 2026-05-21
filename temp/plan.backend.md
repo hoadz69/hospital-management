@@ -12,6 +12,47 @@ Next backend decision:
 - ACME staging can resume only after real gitignored operator values exist: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store env.
 - Otherwise choose the next approved Customer/Clinic Admin API slice and write scope/files/acceptance/verify here before coding.
 
+## Proposed Next Slice - Pending Approval
+
+**BE-CUS-DP-KEYRING-01**: persist Customer Service ASP.NET Data Protection key ring when configured, so patient PII encrypted before service restart remains decryptable after restart.
+
+Scope:
+- Backend only, Customer Service infrastructure/security config.
+- Add opt-in key-ring persistence through env/config; default local/dev behavior remains current ephemeral/in-memory host defaults.
+- Do not store keys, secrets, host paths, or server values in repo.
+
+Likely files:
+- `backend/services/customer-service/src/CustomerService.Infrastructure/DependencyInjection.cs`
+- Create `backend/services/customer-service/src/CustomerService.Infrastructure/Security/CustomerDataProtectionOptions.cs`
+- Add tests in `backend/services/customer-service/tests/CustomerService.Tests/CustomerDataProtectionOptionsTests.cs`
+- Optional docs update: `docs/current-task.backend.md`, `temp/plan.backend.md`
+
+Implementation sketch:
+- Bind config section `CustomerService:DataProtection` or env `CustomerService__DataProtection__KeyRingPath`.
+- If `KeyRingPath` is non-empty, resolve it with `Path.GetFullPath`, reject traversal/path roots that cannot be created, create directory, then call `PersistKeysToFileSystem(new DirectoryInfo(path))`.
+- Always keep `.SetApplicationName("ClinicSaaS.CustomerService")`.
+- Keep fail-fast error message clear when configured path is invalid.
+
+Acceptance criteria:
+- Empty key-ring path keeps current behavior and service registration succeeds.
+- Configured valid path registers Data Protection with file-system key persistence and creates the directory.
+- Invalid path such as whitespace-only or path containing unresolved placeholder is rejected with explicit error.
+- Backend restore/build/test PASS.
+- Server-test smoke: create patient, sensitive update, restart Customer Service, get patient, read-back still YES.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Approval gate:
+- Owner/Lead must approve this slice before code changes.
+- Runtime operator must provide a gitignored server-test key-ring path before server restart smoke can be marked PASS.
+
 ## Completed Runtime Slice
 
 **BE-CUS-PATIENT-SECURITY-01**: Done/Verified local + server-test 2026-05-21.
