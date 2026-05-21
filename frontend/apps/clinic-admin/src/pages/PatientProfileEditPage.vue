@@ -33,6 +33,7 @@ const patientId = computed(() => String(route.params.patientId ?? ""));
 const patient = computed(() => patients.value.find((item) => item.id === patientId.value) ?? null);
 const draft = computed(() => (patient.value ? buildPatientProfileEditDraft(patient.value) : null));
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const patientSensitiveAuditReason = "Clinic Admin cập nhật field PII bệnh nhân từ màn hình hồ sơ.";
 
 function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
   return {
@@ -52,7 +53,8 @@ function buildInsuranceForm(patientRecord: Patient): UpdatePatientInsuranceReque
     policyCode: patientRecord.insurance.policyCode,
     expiresAt: patientRecord.insurance.expiresAt ? patientRecord.insurance.expiresAt.slice(0, 10) : null,
     plan: patientRecord.insurance.plan,
-    verifyStatus: patientRecord.insurance.verifyStatus
+    verifyStatus: patientRecord.insurance.verifyStatus,
+    auditReason: patientSensitiveAuditReason
   };
 }
 
@@ -60,14 +62,16 @@ function buildEmergencyContactForm(patientRecord: Patient): UpdatePatientEmergen
   return {
     name: patientRecord.emergencyContact.name,
     relationship: patientRecord.emergencyContact.relationship,
-    phone: patientRecord.emergencyContact.phone
+    phone: patientRecord.emergencyContact.phone,
+    auditReason: patientSensitiveAuditReason
   };
 }
 
 function buildMedicalBackgroundForm(patientRecord: Patient): UpdatePatientMedicalBackgroundRequest {
   return {
     history: { ...patientRecord.medicalBackground.history },
-    allergies: { ...patientRecord.medicalBackground.allergies }
+    allergies: { ...patientRecord.medicalBackground.allergies },
+    auditReason: patientSensitiveAuditReason
   };
 }
 
@@ -82,7 +86,7 @@ async function saveCoreProfile() {
     const saved = await clinicOperationsClient.updatePatient(patient.value.id, coreForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
     editStatus.value =
-      "Đã lưu thông tin cơ bản qua Customer patient update API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
+      "Đã lưu thông tin cơ bản qua Customer patient update API.";
   } catch (error) {
     editStatus.value = error instanceof Error ? error.message : "Không lưu được hồ sơ bệnh nhân.";
   } finally {
@@ -101,7 +105,7 @@ async function saveInsuranceProfile() {
     const saved = await clinicOperationsClient.updatePatientInsurance(patient.value.id, insuranceForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
     editStatus.value =
-      "Đã lưu bảo hiểm qua Customer patient insurance API; provider verification tự động và audit mã hóa vẫn chờ contract riêng.";
+      "Đã lưu bảo hiểm qua Customer patient insurance API với audit reason cho field PII.";
   } catch (error) {
     editStatus.value = error instanceof Error ? error.message : "Không lưu được thông tin bảo hiểm.";
   } finally {
@@ -120,7 +124,7 @@ async function saveEmergencyContactProfile() {
     const saved = await clinicOperationsClient.updatePatientEmergencyContact(patient.value.id, emergencyContactForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
     editStatus.value =
-      "Đã lưu liên hệ khẩn qua Customer patient emergency contact API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
+      "Đã lưu liên hệ khẩn qua Customer patient emergency contact API với audit reason cho field PII.";
   } catch (error) {
     editStatus.value = error instanceof Error ? error.message : "Không lưu được liên hệ khẩn.";
   } finally {
@@ -139,7 +143,7 @@ async function saveMedicalBackgroundProfile() {
     const saved = await clinicOperationsClient.updatePatientMedicalBackground(patient.value.id, medicalBackgroundForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
     editStatus.value =
-      "Đã lưu tiền sử và dị ứng qua Customer patient medical-background API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
+      "Đã lưu tiền sử và dị ứng qua Customer patient medical-background API với audit reason cho field PII.";
   } catch (error) {
     editStatus.value = error instanceof Error ? error.message : "Không lưu được tiền sử và dị ứng.";
   } finally {
@@ -366,7 +370,7 @@ watch(
 
       <section class="pii-note" aria-label="PII audit note">
         <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
-        <p>Thông tin cơ bản, bảo hiểm, liên hệ khẩn, tiền sử và dị ứng đã có Customer patient API riêng; mã hóa field-level và audit write vẫn chờ contract riêng.</p>
+        <p>Thông tin bảo hiểm, liên hệ khẩn, tiền sử và dị ứng gửi kèm audit reason khi lưu qua Customer patient API.</p>
       </section>
 
       <footer class="edit-actions">

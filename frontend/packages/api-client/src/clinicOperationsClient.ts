@@ -480,7 +480,8 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
             policyCode: request.policyCode,
             expiresAt: request.expiresAt,
             plan: request.plan,
-            verifyStatus: request.verifyStatus
+            verifyStatus: request.verifyStatus,
+            auditReason: request.auditReason
           }
         }
       );
@@ -495,7 +496,8 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
           body: {
             name: request.name,
             relationship: request.relationship,
-            phone: request.phone
+            phone: request.phone,
+            auditReason: request.auditReason
           }
         }
       );
@@ -513,7 +515,8 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
             medicalHistoryFamily: request.history.family,
             allergyDrug: request.allergies.drug,
             allergyFood: request.allergies.food,
-            allergyEnvironmental: request.allergies.environmental
+            allergyEnvironmental: request.allergies.environmental,
+            auditReason: request.auditReason
           }
         }
       );

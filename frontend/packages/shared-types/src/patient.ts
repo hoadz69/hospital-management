@@ -55,7 +55,11 @@ export type PatientInsurance = {
   verifyStatus: string;
 };
 
-export type UpdatePatientInsuranceRequest = PatientInsurance;
+export type PatientSensitiveWriteAudit = {
+  auditReason: string;
+};
+
+export type UpdatePatientInsuranceRequest = PatientInsurance & PatientSensitiveWriteAudit;
 
 export type PatientEmergencyContact = {
   name: string;
@@ -63,7 +67,7 @@ export type PatientEmergencyContact = {
   phone: string;
 };
 
-export type UpdatePatientEmergencyContactRequest = PatientEmergencyContact;
+export type UpdatePatientEmergencyContactRequest = PatientEmergencyContact & PatientSensitiveWriteAudit;
 
 export type PatientMedicalHistory = {
   chronic: string;
@@ -82,4 +86,4 @@ export type PatientMedicalBackground = {
   allergies: PatientAllergyProfile;
 };
 
-export type UpdatePatientMedicalBackgroundRequest = PatientMedicalBackground;
+export type UpdatePatientMedicalBackgroundRequest = PatientMedicalBackground & PatientSensitiveWriteAudit;

@@ -42,12 +42,14 @@ async function assertClinicOperationsClient() {
     policyCode: "HS-123",
     expiresAt: "2027-12-31",
     plan: "Goi tieu chuan",
-    verifyStatus: "verified"
+    verifyStatus: "verified",
+    auditReason: "Clinic Admin cap nhat bao hiem benh nhan"
   };
   const patientEmergencyContactRequest: UpdatePatientEmergencyContactRequest = {
     name: "Nguyen Minh Anh",
     relationship: "Nguoi than",
-    phone: "0901000222"
+    phone: "0901000222",
+    auditReason: "Clinic Admin cap nhat lien he khan benh nhan"
   };
   const patientMedicalBackgroundRequest: UpdatePatientMedicalBackgroundRequest = {
     history: {
@@ -59,7 +61,8 @@ async function assertClinicOperationsClient() {
       drug: "Penicillin",
       food: "Hai san",
       environmental: "Phan hoa"
-    }
+    },
+    auditReason: "Clinic Admin cap nhat tien su va di ung benh nhan"
   };
   const updatedPatient = await client.updatePatient("pat-001", patientUpdateRequest);
   const serviceRequest: UpsertServiceRequest = {
