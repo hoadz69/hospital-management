@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-OA-ONBOARDING-CUSTOM-DOMAIN-WORKER-01 — Done/Verified source/local; server-test pending.**
+**BE-OA-ONBOARDING-CUSTOM-DOMAIN-WORKER-01 — Done/Verified source/local + server-test.**
 
 Decision:
 - Owner Admin onboarding already queues provider-free `custom-domain` operation-intents.
@@ -42,12 +42,13 @@ Backend restore/build/test PASS.
 docker compose config PASS.
 git diff --check PASS with LF/CRLF warnings only.
 GitNexus detect MEDIUM expected Tenant onboarding repository/DI flow.
+Server-test PASS: publish Tenant Service current source, enable worker temporarily, Tenant health 200, Gateway create tenant 201, custom-domain request 202, operation completed, domain row count 1, duplicate operation failed with custom_domain.register.domains.conflict, cleanup PASS, worker restored disabled.
 ```
 
 Current stopping point:
-- Source implementation complete and locally verified.
-- Server-test smoke not yet run in this loop. Suggested smoke: load `deploy.local.ps1`, apply existing Tenant migrations if needed, publish/restart Tenant Service, enable `OnboardingCustomDomainWorker`, create custom-domain operation through Gateway, verify operation moves to `completed` and `platform.tenant_domains` has the custom domain, verify duplicate domain moves operation to `failed`, cleanup rows/domain, restore worker disabled.
-- Current next decision: run server-test custom-domain worker smoke, then choose later logo storage, Clinic Admin invite delivery, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+- Source/local and server-test implementation complete.
+- Server-test after loading `deploy.local.ps1`: published Tenant Service to runtime-smoke, restarted with `OnboardingCustomDomainWorker__Enabled=true`, verified Gateway create tenant `201`, custom-domain operation `202 -> completed`, persisted domain row `1`, duplicate custom-domain operation `202 -> failed` with `custom_domain.register.domains.conflict`, cleanup left `0` smoke tenants/ops, then restarted worker disabled with Tenant health `200`.
+- Current next decision: choose later logo storage, Clinic Admin invite delivery, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
 
 ## Completed Template Active Persistence Slice
 
