@@ -18,6 +18,17 @@ public sealed class TenantOnboardingTemplateApplySqlShapeTests
     }
 
     [Fact]
+    public void Repository_ClaimsOnlyQueuedCustomDomainRowsWithSkipLocked()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.Contains("operation_type = 'custom-domain'", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("custom_domain_name is not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("operation.custom_domain_name as CustomDomainName", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("for update skip locked", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Repository_MarksCompletedAndFailedWithSafeMetadata()
     {
         var source = File.ReadAllText(FindRepositorySource());

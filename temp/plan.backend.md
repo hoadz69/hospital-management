@@ -6,6 +6,51 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-OA-ONBOARDING-CUSTOM-DOMAIN-WORKER-01 — Done/Verified source/local; server-test pending.**
+
+Decision:
+- Owner Admin onboarding already queues provider-free `custom-domain` operation-intents.
+- Tenant Service already owns persisted domain registry/DNS/SSL state.
+- The next narrow backend step is a disabled-by-default worker that turns queued `custom-domain` operation rows into persisted Tenant domain registry records. This does not attempt DNS provider automation, ACME issuance, Website CMS publish, or frontend changes.
+
+Goal:
+- Claim queued/stale `custom-domain` onboarding operation-intents.
+- Register `custom_domain_name` through the existing Tenant domain registry Application flow as `CustomDomain`, primary.
+- Mark operation `completed` after successful registry write.
+- Mark operation `failed` with safe error code/message for validation/conflict/not-found/provider exceptions.
+
+Allowed files:
+- Tenant Application onboarding/domain orchestration.
+- Tenant Infrastructure onboarding worker/persistence/DI/config.
+- Tenant Service tests.
+- Docs after verify.
+
+Out of scope:
+- No DNS provider change, ACME call, certificate generation, edge reload, Website CMS publish, logo storage, invite email, frontend change, or FE tests/mocks.
+
+Acceptance criteria:
+- Worker is disabled by default and does not run unless enabled.
+- Queued `custom-domain` rows can be claimed with `for update skip locked` and stale processing lease support.
+- Successful registry write marks operation `completed`.
+- Validation/conflict errors mark operation `failed` with safe metadata.
+- Existing `template-apply` worker and onboarding create/list APIs remain compatible.
+
+Verify:
+```txt
+TenantService.Tests PASS 101/101.
+Backend restore/build/test PASS.
+docker compose config PASS.
+git diff --check PASS with LF/CRLF warnings only.
+GitNexus detect MEDIUM expected Tenant onboarding repository/DI flow.
+```
+
+Current stopping point:
+- Source implementation complete and locally verified.
+- Server-test smoke not yet run in this loop. Suggested smoke: load `deploy.local.ps1`, apply existing Tenant migrations if needed, publish/restart Tenant Service, enable `OnboardingCustomDomainWorker`, create custom-domain operation through Gateway, verify operation moves to `completed` and `platform.tenant_domains` has the custom domain, verify duplicate domain moves operation to `failed`, cleanup rows/domain, restore worker disabled.
+- Current next decision: run server-test custom-domain worker smoke, then choose later logo storage, Clinic Admin invite delivery, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Template Active Persistence Slice
+
 **BE-TPL-ACTIVE-PERSISTENCE-01 — Done/Verified source/local + server-test.**
 
 Decision:

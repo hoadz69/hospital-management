@@ -29,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<TenantDomainOperationsHandler>();
         services.AddScoped<OwnerPlanCatalogHandler>();
         services.AddScoped<TenantOnboardingOperationHandler>();
+        services.AddScoped<IOnboardingCustomDomainClient, TenantServiceOnboardingCustomDomainClient>();
+        services.AddScoped<TenantOnboardingCustomDomainProcessor>();
         services.AddScoped<TenantOnboardingTemplateApplyProcessor>();
 
         return services;

@@ -189,6 +189,13 @@ public sealed class TenantOnboardingOperationEndpointTests
             throw new NotSupportedException("Endpoint tests do not process template apply worker items.");
         }
 
+        public Task<TenantOnboardingCustomDomainWorkItem?> ClaimNextCustomDomainAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Endpoint tests do not process custom-domain worker items.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Endpoint tests do not complete worker items.");

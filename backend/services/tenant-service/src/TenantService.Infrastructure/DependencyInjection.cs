@@ -64,6 +64,11 @@ public static class DependencyInjection
             .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingTemplateApplyWorker PollDelay phai lon hon 0.")
             .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingTemplateApplyWorker ProcessingLease phai lon hon 0.")
             .ValidateOnStart();
+        services.AddOptions<OnboardingCustomDomainWorkerOptions>()
+            .Bind(configuration.GetSection(OnboardingCustomDomainWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingCustomDomainWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingCustomDomainWorker ProcessingLease phai lon hon 0.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
@@ -107,6 +112,7 @@ public static class DependencyInjection
         });
         services.AddHostedService<SslIssuanceBackgroundWorker>();
         services.AddHostedService<SslRenewalScheduler>();
+        services.AddHostedService<OnboardingCustomDomainWorker>();
         services.AddHostedService<OnboardingTemplateApplyWorker>();
 
         RegisterDapperTypeHandlersOnce();

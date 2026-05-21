@@ -110,6 +110,13 @@ public sealed class TenantOnboardingTemplateApplyProcessorTests
             return Task.FromResult(_workItem);
         }
 
+        public Task<TenantOnboardingCustomDomainWorkItem?> ClaimNextCustomDomainAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Template apply processor test does not claim custom-domain operations.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             CompletedOperationId = operationId;
