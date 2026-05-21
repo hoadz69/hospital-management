@@ -7,6 +7,7 @@ export * from "./ownerBillingClient";
 export * from "./ownerOnboardingClient";
 export * from "./ownerPlanCatalogClient";
 export * from "./public";
+export * from "./publicIdentityClient";
 export * from "./tenantAdapter";
 export * from "./tenantClient";
 export * from "./websiteCmsClient";

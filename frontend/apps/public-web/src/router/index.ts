@@ -11,6 +11,7 @@ import AuthLoginPage from "../pages/AuthLoginPage.vue";
 import AuthRegisterPage from "../pages/AuthRegisterPage.vue";
 import AuthForgotPasswordPage from "../pages/AuthForgotPasswordPage.vue";
 import AuthVerifyOtpPage from "../pages/AuthVerifyOtpPage.vue";
+import PasswordSetupPage from "../pages/PasswordSetupPage.vue";
 import PatientDashboardPage from "../pages/PatientDashboardPage.vue";
 import PatientAppointmentsPage from "../pages/PatientAppointmentsPage.vue";
 import PatientLabResultsPage from "../pages/PatientLabResultsPage.vue";
@@ -28,6 +29,7 @@ export const authLoginRoutePath = "/auth/login";
 export const authRegisterRoutePath = "/auth/register";
 export const authForgotPasswordRoutePath = "/auth/forgot-password";
 export const authVerifyOtpRoutePath = "/auth/verify-otp";
+export const passwordSetupRoutePath = "/password-setup";
 export const patientDashboardRoutePath = "/patient/dashboard";
 export const patientAppointmentsRoutePath = "/patient/appointments";
 export const patientLabResultsRoutePath = "/patient/lab-results";
@@ -90,6 +92,10 @@ export const router = createRouter({
     {
       path: authVerifyOtpRoutePath,
       component: AuthVerifyOtpPage
+    },
+    {
+      path: passwordSetupRoutePath,
+      component: PasswordSetupPage
     },
     {
       path: patientDashboardRoutePath,

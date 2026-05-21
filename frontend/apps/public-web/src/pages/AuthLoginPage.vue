@@ -1,24 +1,75 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 import {
   publicAuthLoginFormFields,
   publicAuthLoginTrustMetrics,
   publicAuthRoleRedirectNote
 } from "../components/publicAuthLoginModel";
+import { storeClinicAdminSession } from "../services/clinicAdminSession";
+import { publicIdentityClient } from "../services/publicIdentityClient";
 
+const route = useRoute();
 const formValues = ref<Record<string, string>>({
   email: "",
   password: ""
 });
 const authStatus = ref("");
+const authError = ref("");
+const isSubmitting = ref(false);
 
-function submitLogin() {
-  authStatus.value = "Dang cho Identity Service. Chua tao phien dang nhap hay chuyen trang.";
+const tenantId = computed(() => {
+  const fromQuery = readQueryValue(route.query.tenantId);
+  return fromQuery ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+});
+
+async function submitLogin() {
+  authStatus.value = "";
+  authError.value = "";
+
+  if (!tenantId.value) {
+    authError.value = "Thieu tenantId cho Clinic Admin login.";
+    return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    const response = await publicIdentityClient.clinicAdminLogin({
+      tenantId: tenantId.value,
+      email: formValues.value.email,
+      password: formValues.value.password
+    });
+    const session = storeClinicAdminSession(response);
+    authStatus.value = session
+      ? `Dang nhap hop le cho ${response.email}. Phien JWT noi bo da duoc luu tam thoi den ${formatExpiry(session.expiresAtUtc)}.`
+      : `Dang nhap hop le cho ${response.email}. Identity Service dang tra ${response.authMode}, chua tao phien JWT production.`;
+    formValues.value.password = "";
+  } catch (error) {
+    authError.value = error instanceof Error
+      ? error.message
+      : "Khong the dang nhap luc nay.";
+  } finally {
+    isSubmitting.value = false;
+  }
 }
 
 function submitGoogleLogin() {
   authStatus.value = "Dang cho OAuth Identity Service. Chua tao phien dang nhap hay token.";
+}
+
+function readQueryValue(value: unknown): string | null {
+  if (typeof value === "string" && value.trim() !== "") {
+    return value.trim();
+  }
+
+  return null;
+}
+
+function formatExpiry(expiresAtUtc: string): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short"
+  }).format(new Date(expiresAtUtc));
 }
 </script>
 
@@ -52,6 +103,10 @@ function submitGoogleLogin() {
           <h2 id="login-title">Dang nhap</h2>
         </div>
 
+        <p v-if="!tenantId" class="auth-status error" role="alert">
+          Thieu tenant context. Hay mo lai link dang nhap co tenantId hoac cau hinh tenant local.
+        </p>
+
         <form class="login-form" @submit.prevent="submitLogin">
           <label v-for="field in publicAuthLoginFormFields" :key="field.id" :for="`auth-${field.id}`">
             <span>{{ field.label }}</span>
@@ -63,11 +118,14 @@ function submitGoogleLogin() {
               :autocomplete="field.autocomplete"
               :placeholder="field.placeholder"
               required
+              :disabled="isSubmitting"
             />
           </label>
 
           <RouterLink to="/auth/forgot-password" class="forgot-link">Quen mat khau?</RouterLink>
-          <button type="submit" class="primary-action">Dang nhap</button>
+          <button type="submit" class="primary-action" :disabled="isSubmitting || !tenantId">
+            {{ isSubmitting ? "Dang xac thuc..." : "Dang nhap" }}
+          </button>
         </form>
 
         <div class="divider" aria-hidden="true">
@@ -80,7 +138,8 @@ function submitGoogleLogin() {
           Dang nhap voi Google
         </button>
 
-        <p v-if="authStatus" class="auth-status" role="status" aria-live="polite">{{ authStatus }}</p>
+        <p v-if="authStatus" class="auth-status success" role="status" aria-live="polite">{{ authStatus }}</p>
+        <p v-if="authError" class="auth-status error" role="alert">{{ authError }}</p>
 
         <p class="register-link">
           Chua co tai khoan?
@@ -321,6 +380,18 @@ function submitGoogleLogin() {
   border-radius: var(--radius-input);
   background: var(--color-surface-muted);
   padding: var(--space-3) var(--space-4);
+}
+
+.auth-status.success {
+  border-color: color-mix(in srgb, var(--color-status-success) 34%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-success) 10%, var(--color-surface-muted));
+  color: var(--color-status-success);
+}
+
+.auth-status.error {
+  border-color: color-mix(in srgb, var(--color-status-danger) 34%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-muted));
+  color: var(--color-status-danger);
 }
 
 .register-link {
