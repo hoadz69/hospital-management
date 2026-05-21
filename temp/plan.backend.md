@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-TPL-GATEWAY-FORWARD-01 — Done/Verified source/local.**
+**BE-TPL-GATEWAY-FORWARD-01 — Done/Verified source/local + server runtime smoke.**
 
 Goal:
 - Replace the remaining API Gateway-local Template Service contract stubs with forward-only routes to Template Service, now that Template Service owns registry/detail/apply/active/diff contract behavior.
@@ -31,12 +31,12 @@ Focused Template tests PASS 12/12.
 Full ApiGateway.Tests PASS 111/111.
 git diff --check PASS with LF/CRLF warnings only.
 Backend restore/build/test PASS after build: build 0 warnings/errors, backend tests 473/473.
-Runtime/server smoke skipped because this is a source-only Gateway forward slice with no migration/provider side effect; run Template/Gateway runtime smoke on the next deploy wave.
+Server runtime smoke PASS after API Gateway publish/restart on VPS runtime-smoke: Gateway health 200, Template list 200, Template detail 200, Owner apply 202, active template read 200, preview diff 200, tenant mismatch 403, Template DB cleanup leftovers 0.
 ```
 
 Current stopping point:
-- Source/local verification complete.
-- Next implementation step is provider config-dependent runtime smoke (SMTP/ACME), Template/Gateway runtime deploy smoke, or another approved Customer/Clinic Admin API slice.
+- Source/local verification and Gateway runtime smoke complete.
+- Next implementation step is provider config-dependent runtime smoke (SMTP/ACME) or another approved Customer/Clinic Admin API slice.
 
 **DEVOPS-WCMS-ASSET-ROUTE-01 — Done/Verified server runtime smoke.**
 
