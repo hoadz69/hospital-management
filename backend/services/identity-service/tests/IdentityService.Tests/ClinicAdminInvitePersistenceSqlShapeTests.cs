@@ -1,0 +1,80 @@
+using Xunit;
+
+namespace IdentityService.Tests;
+
+/// <summary>
+/// Source-shape tests cho SQL persistence của Clinic Admin invite trong Identity Service.
+/// </summary>
+public sealed class ClinicAdminInvitePersistenceSqlShapeTests
+{
+    [Fact]
+    public void Migration_CreatesTenantOwnedClinicAdminInvitesTable()
+    {
+        var source = File.ReadAllText(FindMigrationSource());
+
+        Assert.Contains("create schema if not exists identity", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("create table if not exists identity.clinic_admin_invites", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("tenant_id uuid not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("normalized_email text not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("status text not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ux_clinic_admin_invites_tenant_email", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Repository_InsertsInviteWithParameterizedSql()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.Contains("insert into identity.clinic_admin_invites", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("@TenantId", source, StringComparison.Ordinal);
+        Assert.Contains("@Email", source, StringComparison.Ordinal);
+        Assert.Contains("@NormalizedEmail", source, StringComparison.Ordinal);
+        Assert.Contains("returning", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FindRepositorySource()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            var candidate = Path.Combine(
+                current.FullName,
+                "src",
+                "IdentityService.Infrastructure",
+                "Persistence",
+                "DapperClinicAdminInviteRepository.cs");
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new FileNotFoundException("DapperClinicAdminInviteRepository.cs was not found from test output path.");
+    }
+
+    private static string FindMigrationSource()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            var candidate = Path.Combine(
+                current.FullName,
+                "src",
+                "IdentityService.Infrastructure",
+                "Migrations",
+                "0001_create_clinic_admin_invites.sql");
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new FileNotFoundException("0001_create_clinic_admin_invites.sql was not found from test output path.");
+    }
+}

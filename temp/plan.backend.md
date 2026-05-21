@@ -6,6 +6,31 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-CLINIC-ADMIN-INVITE-PERSISTENCE-01 — Done/Verified source/local.**
+
+Summary:
+- Identity Service Owner Clinic Admin invite now persists tenant-owned rows in PostgreSQL schema `identity`.
+- Added migration `0001_create_clinic_admin_invites.sql`, `IClinicAdminInviteRepository`, Dapper/Npgsql repository, and handler/endpoint now return persisted `queued` + `read-model`.
+- Infrastructure fail-fast requires `ConnectionStrings:IdentityDb` or `CLINICSAAS_IDENTITY_POSTGRESQL`.
+- No real email delivery, password setup, Identity user provisioning, frontend change, or FE tests/mocks were added.
+
+Verify:
+```txt
+TDD RED confirmed missing repository persistence and SQL shape.
+Identity focused ClinicAdminInvite tests PASS 8/8.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 389/389, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect LOW.
+Runtime/server-test smoke not run; Identity runtime needs IdentityDb connection string/env before start.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: real invite email/user provisioning provider, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Admin Invite Worker Slice
+
 **BE-ID-CLINIC-ADMIN-INVITE-CONTRACT-01 / BE-OA-ONBOARDING-ADMIN-INVITE-WORKER-01 — Done/Verified source/local.**
 
 Summary:

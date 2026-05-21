@@ -1,4 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Options;
+using IdentityService.Application.Invites;
+using IdentityService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +11,9 @@ namespace IdentityService.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
+    private const string IdentityDbConnectionStringName = "IdentityDb";
+    private const string IdentityDbEnvironmentVariable = "CLINICSAAS_IDENTITY_POSTGRESQL";
+
     /// <summary>
     /// Đăng ký PostgreSQL placeholder options cho Identity Service.
     /// </summary>
@@ -20,7 +25,29 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
+        var connectionString = ResolveIdentityDbConnectionString(configuration);
+        services.AddScoped<IClinicAdminInviteRepository>(
+            _ => new DapperClinicAdminInviteRepository(connectionString));
 
         return services;
+    }
+
+    private static string ResolveIdentityDbConnectionString(IConfiguration configuration)
+    {
+        var fromConfiguration = configuration.GetConnectionString(IdentityDbConnectionStringName);
+        var fromEnvironment = Environment.GetEnvironmentVariable(IdentityDbEnvironmentVariable);
+        var connectionString = string.IsNullOrWhiteSpace(fromConfiguration) ? fromEnvironment : fromConfiguration;
+
+        if (string.IsNullOrWhiteSpace(connectionString)
+            || connectionString.Contains('<', StringComparison.Ordinal)
+            || connectionString.Contains('>', StringComparison.Ordinal)
+            || connectionString.Contains("${", StringComparison.Ordinal)
+            || connectionString.Contains('}', StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Identity PostgreSQL connection string is missing. Set ConnectionStrings:{IdentityDbConnectionStringName} or {IdentityDbEnvironmentVariable}.");
+        }
+
+        return connectionString;
     }
 }

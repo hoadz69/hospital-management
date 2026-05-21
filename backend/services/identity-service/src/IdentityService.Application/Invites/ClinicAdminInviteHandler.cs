@@ -8,15 +8,28 @@ namespace IdentityService.Application.Invites;
 /// </summary>
 public sealed class ClinicAdminInviteHandler
 {
+    private readonly IClinicAdminInviteRepository _repository;
+
     /// <summary>
-    /// Tạo response contract-stub cho lời mời Clinic Admin sau khi validate input bắt buộc.
+    /// Khởi tạo handler với repository lời mời Clinic Admin.
+    /// </summary>
+    /// <param name="repository">Repository persistence thuộc Identity Service.</param>
+    public ClinicAdminInviteHandler(IClinicAdminInviteRepository repository)
+    {
+        _repository = repository;
+    }
+
+    /// <summary>
+    /// Tạo lời mời Clinic Admin sau khi validate input bắt buộc.
     /// </summary>
     /// <param name="tenantId">Tenant được Owner Super Admin chọn để mời Clinic Admin.</param>
     /// <param name="request">Payload lời mời gồm email, actor và lý do audit.</param>
-    /// <returns>Kết quả chứa lời mời accepted-stub hoặc lỗi validation.</returns>
-    public Result<OwnerClinicAdminInviteResponse> CreateClinicAdminInvite(
+    /// <param name="cancellationToken">Token hủy thao tác persistence.</param>
+    /// <returns>Kết quả chứa lời mời đã persist hoặc lỗi validation.</returns>
+    public async Task<Result<OwnerClinicAdminInviteResponse>> CreateClinicAdminInviteAsync(
         Guid tenantId,
-        OwnerClinicAdminInviteRequest request)
+        OwnerClinicAdminInviteRequest request,
+        CancellationToken cancellationToken)
     {
         var validation = Validate(request);
         if (validation is not null)
@@ -24,17 +37,13 @@ public sealed class ClinicAdminInviteHandler
             return Result<OwnerClinicAdminInviteResponse>.Failure(validation);
         }
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var response = new OwnerClinicAdminInviteResponse(
-            Guid.NewGuid(),
+        var invite = new ClinicAdminInviteCreateModel(
             tenantId,
-            normalizedEmail,
-            "accepted-stub",
+            request.Email.Trim().ToLowerInvariant(),
             request.RequestedBy.Trim(),
-            request.Reason.Trim(),
-            DateTimeOffset.UtcNow,
-            "contract-stub");
+            request.Reason.Trim());
 
+        var response = await _repository.CreateAsync(invite, cancellationToken);
         return Result<OwnerClinicAdminInviteResponse>.Success(response);
     }
 

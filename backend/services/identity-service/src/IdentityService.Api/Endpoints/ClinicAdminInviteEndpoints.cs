@@ -21,10 +21,11 @@ public static class ClinicAdminInviteEndpoints
     /// <returns>Endpoint route builder sau khi map route invite.</returns>
     public static IEndpointRouteBuilder MapClinicAdminInviteEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/owner/tenants/{tenantId:guid}/identity/clinic-admin-invites", (
+        endpoints.MapPost("/api/owner/tenants/{tenantId:guid}/identity/clinic-admin-invites", async (
             Guid tenantId,
             OwnerClinicAdminInviteRequest request,
-            ClinicAdminInviteHandler handler) => ToAcceptedResult(handler.CreateClinicAdminInvite(tenantId, request)))
+            ClinicAdminInviteHandler handler,
+            CancellationToken ct) => ToAcceptedResult(await handler.CreateClinicAdminInviteAsync(tenantId, request, ct)))
             .WithTags("Owner Identity")
             .AllowPlatformScope()
             .RequireRole(RoleNames.OwnerSuperAdmin)

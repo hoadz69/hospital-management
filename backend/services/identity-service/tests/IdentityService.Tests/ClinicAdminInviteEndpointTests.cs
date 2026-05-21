@@ -4,9 +4,11 @@ using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Identity;
 using IdentityService.Api.Endpoints;
 using IdentityService.Application;
+using IdentityService.Application.Invites;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace IdentityService.Tests;
@@ -17,7 +19,7 @@ namespace IdentityService.Tests;
 public sealed class ClinicAdminInviteEndpointTests
 {
     [Fact]
-    public async Task CreateClinicAdminInvite_ValidOwnerRole_ReturnsAcceptedContractStub()
+    public async Task CreateClinicAdminInvite_ValidOwnerRole_ReturnsAcceptedPersistedInvite()
     {
         await using var fixture = await CreateFixtureAsync();
         var tenantId = Guid.NewGuid();
@@ -39,7 +41,8 @@ public sealed class ClinicAdminInviteEndpointTests
         Assert.NotNull(body);
         Assert.Equal(tenantId, body.TenantId);
         Assert.Equal("admin@clinic.local", body.Email);
-        Assert.Equal("accepted-stub", body.Status);
+        Assert.Equal("queued", body.Status);
+        Assert.Equal("read-model", body.Source);
     }
 
     [Fact]
@@ -63,6 +66,7 @@ public sealed class ClinicAdminInviteEndpointTests
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddIdentityServiceApplication();
+        builder.Services.AddSingleton<IClinicAdminInviteRepository, StubClinicAdminInviteRepository>();
         var app = builder.Build();
 
         app.UseRouting();
@@ -79,6 +83,24 @@ public sealed class ClinicAdminInviteEndpointTests
         {
             Client.Dispose();
             await App.DisposeAsync();
+        }
+    }
+
+    private sealed class StubClinicAdminInviteRepository : IClinicAdminInviteRepository
+    {
+        public Task<OwnerClinicAdminInviteResponse> CreateAsync(
+            ClinicAdminInviteCreateModel invite,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new OwnerClinicAdminInviteResponse(
+                Guid.NewGuid(),
+                invite.TenantId,
+                invite.Email,
+                "queued",
+                invite.RequestedBy,
+                invite.Reason,
+                new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+                "read-model"));
         }
     }
 }
