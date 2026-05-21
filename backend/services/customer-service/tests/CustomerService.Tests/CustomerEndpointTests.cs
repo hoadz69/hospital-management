@@ -247,7 +247,8 @@ public sealed class CustomerEndpointTests
             "HS-123",
             new DateOnly(2027, 12, 31),
             "Goi tieu chuan",
-            "verified"));
+            "verified",
+            "Cap nhat bao hiem theo yeu cau benh nhan"));
 
         using var response = await fixture.Client.SendAsync(request);
         var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
@@ -260,7 +261,35 @@ public sealed class CustomerEndpointTests
             entity.Id == patientId
             && entity.TenantId == tenantId
             && entity.InsuranceProvider == "BHYT"
-            && entity.InsurancePolicyCode == "HS-123"));
+            && entity.InsurancePolicyCode == "HS-123"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "insurance.update"
+                && context.AuditReason == "Cap nhat bao hiem theo yeu cau benh nhan"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientInsuranceRoute_MissingAuditReason_ReturnsBadRequestWithoutUpdate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/insurance");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientInsuranceRequest(
+            "BHYT",
+            "HS-123",
+            new DateOnly(2027, 12, 31),
+            "Goi tieu chuan",
+            "verified",
+            ""));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await fixture.PatientRepository.DidNotReceive().UpdateInsuranceAsync(
+            Arg.Any<PatientEntity>(),
+            Arg.Any<PatientSensitiveWriteContext>());
     }
 
     [Fact]
@@ -282,7 +311,8 @@ public sealed class CustomerEndpointTests
         request.Content = JsonContent.Create(new UpdatePatientEmergencyContactRequest(
             "Nguyen Minh Anh",
             "Nguoi than",
-            "0901000222"));
+            "0901000222",
+            "Cap nhat lien he khan theo yeu cau benh nhan"));
 
         using var response = await fixture.Client.SendAsync(request);
         var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
@@ -296,7 +326,10 @@ public sealed class CustomerEndpointTests
             entity.Id == patientId
             && entity.TenantId == tenantId
             && entity.EmergencyContactName == "Nguyen Minh Anh"
-            && entity.EmergencyContactPhone == "0901000222"));
+            && entity.EmergencyContactPhone == "0901000222"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "emergency-contact.update"
+                && context.AuditReason == "Cap nhat lien he khan theo yeu cau benh nhan"));
     }
 
     [Fact]
@@ -321,7 +354,8 @@ public sealed class CustomerEndpointTests
             "Me dai thao duong",
             "Penicillin",
             "Hai san",
-            "Phan hoa"));
+            "Phan hoa",
+            "Cap nhat tien su va di ung theo yeu cau benh nhan"));
 
         using var response = await fixture.Client.SendAsync(request);
         var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
@@ -334,7 +368,11 @@ public sealed class CustomerEndpointTests
             entity.Id == patientId
             && entity.TenantId == tenantId
             && entity.MedicalHistoryChronic == "Tang huyet ap"
-            && entity.AllergyDrug == "Penicillin"));
+            && entity.AllergyDrug == "Penicillin"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "medical-background.update"
+                && context.FieldKeys.Contains("allergy_drug")
+                && context.AuditReason == "Cap nhat tien su va di ung theo yeu cau benh nhan"));
     }
 
     private static async Task<CustomerFixture> CreateFixtureAsync()

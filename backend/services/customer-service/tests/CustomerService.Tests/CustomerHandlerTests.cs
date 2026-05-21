@@ -150,7 +150,8 @@ public class CustomerHandlerTests
             "  HS-123  ",
             new DateOnly(2027, 12, 31),
             "  Goi tieu chuan  ",
-            "  verified  ");
+            "  verified  ",
+            CreateSensitiveWriteContext("insurance.update"));
 
         Assert.NotNull(result);
         Assert.Equal("BHYT", result.InsuranceProvider);
@@ -163,7 +164,10 @@ public class CustomerHandlerTests
             && entity.TenantId == tenantId
             && entity.InsuranceProvider == "BHYT"
             && entity.InsurancePolicyCode == "HS-123"
-            && entity.InsuranceVerifyStatus == "verified"));
+            && entity.InsuranceVerifyStatus == "verified"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "insurance.update"
+                && context.AuditReason == "Cap nhat bao hiem theo yeu cau benh nhan"));
     }
 
     [Fact]
@@ -180,10 +184,13 @@ public class CustomerHandlerTests
             "HS-123",
             new DateOnly(2027, 12, 31),
             "Goi tieu chuan",
-            "verified");
+            "verified",
+            CreateSensitiveWriteContext("insurance.update"));
 
         Assert.Null(result);
-        await _repo.DidNotReceive().UpdateInsuranceAsync(Arg.Any<PatientEntity>());
+        await _repo.DidNotReceive().UpdateInsuranceAsync(
+            Arg.Any<PatientEntity>(),
+            Arg.Any<PatientSensitiveWriteContext>());
     }
 
     [Fact]
@@ -206,7 +213,8 @@ public class CustomerHandlerTests
             patientId,
             "  Nguyen Minh Anh  ",
             "  Nguoi than  ",
-            " 0901000222 ");
+            " 0901000222 ",
+            CreateSensitiveWriteContext("emergency-contact.update"));
 
         Assert.NotNull(result);
         Assert.Equal("Nguyen Minh Anh", result.EmergencyContactName);
@@ -217,7 +225,10 @@ public class CustomerHandlerTests
             && entity.TenantId == tenantId
             && entity.EmergencyContactName == "Nguyen Minh Anh"
             && entity.EmergencyContactRelationship == "Nguoi than"
-            && entity.EmergencyContactPhone == "0901000222"));
+            && entity.EmergencyContactPhone == "0901000222"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "emergency-contact.update"
+                && context.AuditReason == "Cap nhat bao hiem theo yeu cau benh nhan"));
     }
 
     [Fact]
@@ -232,10 +243,13 @@ public class CustomerHandlerTests
             patientId,
             "Nguyen Minh Anh",
             "Nguoi than",
-            "0901000222");
+            "0901000222",
+            CreateSensitiveWriteContext("emergency-contact.update"));
 
         Assert.Null(result);
-        await _repo.DidNotReceive().UpdateEmergencyContactAsync(Arg.Any<PatientEntity>());
+        await _repo.DidNotReceive().UpdateEmergencyContactAsync(
+            Arg.Any<PatientEntity>(),
+            Arg.Any<PatientSensitiveWriteContext>());
     }
 
     [Fact]
@@ -261,7 +275,8 @@ public class CustomerHandlerTests
             "  Me dai thao duong  ",
             "  Penicillin  ",
             "  Hai san  ",
-            "  Phan hoa  ");
+            "  Phan hoa  ",
+            CreateSensitiveWriteContext("medical-background.update"));
 
         Assert.NotNull(result);
         Assert.Equal("Tang huyet ap", result.MedicalHistoryChronic);
@@ -275,7 +290,11 @@ public class CustomerHandlerTests
             && entity.TenantId == tenantId
             && entity.MedicalHistoryChronic == "Tang huyet ap"
             && entity.AllergyDrug == "Penicillin"
-            && entity.AllergyEnvironmental == "Phan hoa"));
+            && entity.AllergyEnvironmental == "Phan hoa"),
+            Arg.Is<PatientSensitiveWriteContext>(context =>
+                context.Operation == "medical-background.update"
+                && context.FieldKeys.Contains("medical_history_chronic")
+                && context.FieldKeys.Contains("allergy_drug")));
     }
 
     [Fact]
@@ -293,10 +312,41 @@ public class CustomerHandlerTests
             "Me dai thao duong",
             "Penicillin",
             "Hai san",
-            "Phan hoa");
+            "Phan hoa",
+            CreateSensitiveWriteContext("medical-background.update"));
 
         Assert.Null(result);
-        await _repo.DidNotReceive().UpdateMedicalBackgroundAsync(Arg.Any<PatientEntity>());
+        await _repo.DidNotReceive().UpdateMedicalBackgroundAsync(
+            Arg.Any<PatientEntity>(),
+            Arg.Any<PatientSensitiveWriteContext>());
+    }
+
+    [Fact]
+    public async Task UpdatePatientMedicalBackground_EmptyAuditReason_ThrowsWithoutUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _handler.UpdatePatientMedicalBackgroundAsync(
+            tenantId,
+            patientId,
+            "Tang huyet ap",
+            "Mo ruot thua",
+            "Me dai thao duong",
+            "Penicillin",
+            "Hai san",
+            "Phan hoa",
+            new PatientSensitiveWriteContext(
+                "medical-background.update",
+                ["medical_history_chronic"],
+                "",
+                "user-1",
+                "corr-1")));
+
+        await _repo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await _repo.DidNotReceive().UpdateMedicalBackgroundAsync(
+            Arg.Any<PatientEntity>(),
+            Arg.Any<PatientSensitiveWriteContext>());
     }
 
     [Fact]
@@ -334,4 +384,11 @@ public class CustomerHandlerTests
                 Guid.NewGuid(), Guid.NewGuid(), "Name", "male", new DateOnly(1990, 1, 1),
                 "", "", "", "active"));
     }
+
+    private static PatientSensitiveWriteContext CreateSensitiveWriteContext(string operation) => new(
+        operation,
+        ["insurance_policy_code", "emergency_contact_phone", "medical_history_chronic", "allergy_drug"],
+        "Cap nhat bao hiem theo yeu cau benh nhan",
+        "clinic-admin-1",
+        "corr-patient-write");
 }

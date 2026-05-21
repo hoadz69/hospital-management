@@ -11,7 +11,7 @@ public interface IPatientRepository
     Task<PatientEntity?> GetByIdAsync(Guid tenantId, Guid patientId);
     Task InsertAsync(PatientEntity entity);
     Task UpdateAsync(PatientEntity entity);
-    Task UpdateInsuranceAsync(PatientEntity entity);
-    Task UpdateEmergencyContactAsync(PatientEntity entity);
-    Task UpdateMedicalBackgroundAsync(PatientEntity entity);
+    Task UpdateInsuranceAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
+    Task UpdateEmergencyContactAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
+    Task UpdateMedicalBackgroundAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
 }

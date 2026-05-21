@@ -100,12 +100,14 @@ public sealed class CustomerHandler
         string policyCode,
         DateOnly? expiresAt,
         string plan,
-        string verifyStatus)
+        string verifyStatus,
+        PatientSensitiveWriteContext writeContext)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        EnsureSensitiveWriteContext(writeContext);
 
         var entity = await _repo.GetByIdAsync(tenantId, patientId);
         if (entity is null)
@@ -118,7 +120,7 @@ public sealed class CustomerHandler
         entity.InsuranceVerifyStatus = verifyStatus?.Trim() ?? string.Empty;
         entity.UpdatedAt = DateTime.UtcNow;
 
-        await _repo.UpdateInsuranceAsync(entity);
+        await _repo.UpdateInsuranceAsync(entity, writeContext);
         return entity;
     }
 
@@ -127,12 +129,14 @@ public sealed class CustomerHandler
         Guid patientId,
         string name,
         string relationship,
-        string phone)
+        string phone,
+        PatientSensitiveWriteContext writeContext)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        EnsureSensitiveWriteContext(writeContext);
 
         var entity = await _repo.GetByIdAsync(tenantId, patientId);
         if (entity is null)
@@ -143,7 +147,7 @@ public sealed class CustomerHandler
         entity.EmergencyContactPhone = phone?.Trim() ?? string.Empty;
         entity.UpdatedAt = DateTime.UtcNow;
 
-        await _repo.UpdateEmergencyContactAsync(entity);
+        await _repo.UpdateEmergencyContactAsync(entity, writeContext);
         return entity;
     }
 
@@ -155,12 +159,14 @@ public sealed class CustomerHandler
         string medicalHistoryFamily,
         string allergyDrug,
         string allergyFood,
-        string allergyEnvironmental)
+        string allergyEnvironmental,
+        PatientSensitiveWriteContext writeContext)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        EnsureSensitiveWriteContext(writeContext);
 
         var entity = await _repo.GetByIdAsync(tenantId, patientId);
         if (entity is null)
@@ -174,7 +180,17 @@ public sealed class CustomerHandler
         entity.AllergyEnvironmental = allergyEnvironmental?.Trim() ?? string.Empty;
         entity.UpdatedAt = DateTime.UtcNow;
 
-        await _repo.UpdateMedicalBackgroundAsync(entity);
+        await _repo.UpdateMedicalBackgroundAsync(entity, writeContext);
         return entity;
+    }
+
+    private static void EnsureSensitiveWriteContext(PatientSensitiveWriteContext writeContext)
+    {
+        if (string.IsNullOrWhiteSpace(writeContext.Operation))
+            throw new ArgumentException("Sensitive write operation bat buoc.", nameof(writeContext));
+        if (writeContext.FieldKeys.Count == 0)
+            throw new ArgumentException("Danh sach field PII bat buoc.", nameof(writeContext));
+        if (string.IsNullOrWhiteSpace(writeContext.AuditReason))
+            throw new ArgumentException("Audit reason bat buoc khi ghi PII benh nhan.", nameof(writeContext));
     }
 }

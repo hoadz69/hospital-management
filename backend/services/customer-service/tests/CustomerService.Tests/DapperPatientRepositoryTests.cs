@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using System.Reflection;
+using CustomerService.Application.Patients;
 using CustomerService.Domain.Entities;
 using CustomerService.Infrastructure.Persistence;
 using Xunit;
@@ -47,7 +48,7 @@ public class DapperPatientRepositoryTests
         var patient = CreatePatient();
         patient.InsuranceExpiresAt = new DateOnly(2027, 12, 31);
 
-        await repository.UpdateInsuranceAsync(patient);
+        await repository.UpdateInsuranceAsync(patient, CreateSensitiveWriteContext("insurance.update", ["insurance_policy_code"]));
 
         var expiresAt = connection.CapturedParameters["InsuranceExpiresAt"];
         Assert.IsType<DateTime>(expiresAt);
@@ -64,11 +65,11 @@ public class DapperPatientRepositoryTests
         patient.EmergencyContactRelationship = "Nguoi than";
         patient.EmergencyContactPhone = "0901000222";
 
-        await repository.UpdateEmergencyContactAsync(patient);
+        await repository.UpdateEmergencyContactAsync(patient, CreateSensitiveWriteContext("emergency-contact.update", ["emergency_contact_phone"]));
 
-        Assert.Equal("Nguyen Minh Anh", connection.CapturedParameters["EmergencyContactName"]);
-        Assert.Equal("Nguoi than", connection.CapturedParameters["EmergencyContactRelationship"]);
-        Assert.Equal("0901000222", connection.CapturedParameters["EmergencyContactPhone"]);
+        Assert.Equal("enc:v1:Nguyen Minh Anh", connection.CapturedParameters["EmergencyContactName"]);
+        Assert.Equal("enc:v1:Nguoi than", connection.CapturedParameters["EmergencyContactRelationship"]);
+        Assert.Equal("enc:v1:0901000222", connection.CapturedParameters["EmergencyContactPhone"]);
     }
 
     [Fact]
@@ -84,14 +85,19 @@ public class DapperPatientRepositoryTests
         patient.AllergyFood = "Hai san";
         patient.AllergyEnvironmental = "Phan hoa";
 
-        await repository.UpdateMedicalBackgroundAsync(patient);
+        await repository.UpdateMedicalBackgroundAsync(
+            patient,
+            CreateSensitiveWriteContext("medical-background.update", ["medical_history_chronic", "allergy_drug"]));
 
-        Assert.Equal("Tang huyet ap", connection.CapturedParameters["MedicalHistoryChronic"]);
-        Assert.Equal("Mo ruot thua 2020", connection.CapturedParameters["MedicalHistorySurgeries"]);
-        Assert.Equal("Me dai thao duong", connection.CapturedParameters["MedicalHistoryFamily"]);
-        Assert.Equal("Penicillin", connection.CapturedParameters["AllergyDrug"]);
-        Assert.Equal("Hai san", connection.CapturedParameters["AllergyFood"]);
-        Assert.Equal("Phan hoa", connection.CapturedParameters["AllergyEnvironmental"]);
+        Assert.Equal("enc:v1:Tang huyet ap", connection.CapturedParameters["MedicalHistoryChronic"]);
+        Assert.Equal("enc:v1:Mo ruot thua 2020", connection.CapturedParameters["MedicalHistorySurgeries"]);
+        Assert.Equal("enc:v1:Me dai thao duong", connection.CapturedParameters["MedicalHistoryFamily"]);
+        Assert.Equal("enc:v1:Penicillin", connection.CapturedParameters["AllergyDrug"]);
+        Assert.Equal("enc:v1:Hai san", connection.CapturedParameters["AllergyFood"]);
+        Assert.Equal("enc:v1:Phan hoa", connection.CapturedParameters["AllergyEnvironmental"]);
+        Assert.Equal("medical-background.update", connection.CapturedParameters["AuditOperation"]);
+        Assert.Equal("medical_history_chronic,allergy_drug", connection.CapturedParameters["AuditFieldKeys"]);
+        Assert.Equal("Cap nhat PII benh nhan", connection.CapturedParameters["AuditReason"]);
     }
 
     private static DapperPatientRepository CreateRepository(CapturingDbConnection connection)
@@ -99,12 +105,19 @@ public class DapperPatientRepositoryTests
         var constructor = typeof(DapperPatientRepository).GetConstructor(
             BindingFlags.NonPublic | BindingFlags.Instance,
             binder: null,
-            types: new[] { typeof(Func<IDbConnection>) },
+            types: new[] { typeof(Func<IDbConnection>), typeof(IPatientFieldProtector) },
             modifiers: null);
 
         Assert.NotNull(constructor);
-        return Assert.IsType<DapperPatientRepository>(constructor.Invoke(new object[] { () => connection }));
+        return Assert.IsType<DapperPatientRepository>(constructor.Invoke(new object[] { () => connection, new PrefixPatientFieldProtector() }));
     }
+
+    private static PatientSensitiveWriteContext CreateSensitiveWriteContext(string operation, IReadOnlyCollection<string> fieldKeys) => new(
+        operation,
+        fieldKeys,
+        "Cap nhat PII benh nhan",
+        "clinic-admin-1",
+        "corr-1");
 
     private static PatientEntity CreatePatient() => new()
     {
@@ -148,18 +161,51 @@ public class DapperPatientRepositoryTests
         public override void Open() => _state = ConnectionState.Open;
 
         protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
-            throw new NotSupportedException();
+            new CapturingDbTransaction(this, isolationLevel);
 
         protected override DbCommand CreateDbCommand() => new CapturingDbCommand(this);
 
         internal void Capture(CapturingDbParameterCollection parameters)
         {
-            CapturedParameters = parameters.Items
+            var merged = CapturedParameters.ToDictionary(
+                item => item.Key,
+                item => item.Value,
+                StringComparer.Ordinal);
+            foreach (var item in parameters.Items
                 .OfType<DbParameter>()
-                .ToDictionary(
-                    parameter => parameter.ParameterName.TrimStart('@'),
-                    parameter => parameter.Value);
+                .Select(parameter => new KeyValuePair<string, object?>(
+                    parameter.ParameterName.TrimStart('@'),
+                    parameter.Value)))
+            {
+                merged[item.Key] = item.Value;
+            }
+
+            CapturedParameters = merged;
         }
+    }
+
+    private sealed class CapturingDbTransaction(CapturingDbConnection connection, IsolationLevel isolationLevel) : DbTransaction
+    {
+        public override IsolationLevel IsolationLevel { get; } = isolationLevel;
+
+        protected override DbConnection DbConnection { get; } = connection;
+
+        public override void Commit()
+        {
+        }
+
+        public override void Rollback()
+        {
+        }
+    }
+
+    private sealed class PrefixPatientFieldProtector : IPatientFieldProtector
+    {
+        public string Protect(string value) => string.IsNullOrEmpty(value) ? string.Empty : $"enc:v1:{value}";
+
+        public string Unprotect(string value) => value.StartsWith("enc:v1:", StringComparison.Ordinal)
+            ? value["enc:v1:".Length..]
+            : value;
     }
 
     private sealed class CapturingDbCommand(CapturingDbConnection connection) : DbCommand
