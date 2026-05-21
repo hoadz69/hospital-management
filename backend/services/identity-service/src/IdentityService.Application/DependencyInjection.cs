@@ -1,5 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.BuildingBlocks.Security;
+using IdentityService.Application.Auth;
 using IdentityService.Application.Invites;
 using IdentityService.Application.PasswordSetup;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ClinicAdminInviteHandler>();
         services.AddScoped<ClinicAdminInviteDeliveryProcessor>();
         services.AddScoped<PasswordSetupHandler>();
+        services.AddScoped<ClinicAdminLoginHandler>();
 
         return services;
     }

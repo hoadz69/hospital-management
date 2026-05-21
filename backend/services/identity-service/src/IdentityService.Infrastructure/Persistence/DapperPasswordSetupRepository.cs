@@ -4,6 +4,7 @@ using System.Text;
 using ClinicSaaS.Contracts.Identity;
 using Dapper;
 using IdentityService.Application.PasswordSetup;
+using IdentityService.Infrastructure.Auth;
 using Npgsql;
 
 namespace IdentityService.Infrastructure.Persistence;
@@ -13,9 +14,6 @@ namespace IdentityService.Infrastructure.Persistence;
 /// </summary>
 public sealed class DapperPasswordSetupRepository : IPasswordSetupRepository
 {
-    private const int PasswordHashIterations = 100_000;
-    private const int PasswordSaltSize = 16;
-    private const int PasswordHashSize = 32;
     private readonly Func<IDbConnection> _connectionFactory;
 
     /// <summary>
@@ -41,7 +39,7 @@ public sealed class DapperPasswordSetupRepository : IPasswordSetupRepository
         db.Open();
         using var transaction = db.BeginTransaction();
         var tokenHash = HashPasswordSetupToken(model.RawToken);
-        var passwordHash = HashPassword(model.NewPassword);
+        var passwordHash = PasswordHashing.HashPassword(model.NewPassword);
 
         var row = await db.QuerySingleOrDefaultAsync<PasswordSetupRow>(
             new CommandDefinition(
@@ -107,25 +105,6 @@ public sealed class DapperPasswordSetupRepository : IPasswordSetupRepository
     {
         var bytes = Encoding.UTF8.GetBytes(rawToken);
         return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-    }
-
-    private static string HashPassword(string password)
-    {
-        Span<byte> salt = stackalloc byte[PasswordSaltSize];
-        RandomNumberGenerator.Fill(salt);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            salt,
-            PasswordHashIterations,
-            HashAlgorithmName.SHA256,
-            PasswordHashSize);
-
-        return string.Join(
-            '$',
-            "pbkdf2_sha256",
-            PasswordHashIterations.ToString(),
-            Convert.ToBase64String(salt),
-            Convert.ToBase64String(hash));
     }
 
     private sealed record PasswordSetupRow(

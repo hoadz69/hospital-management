@@ -1,4 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Options;
+using IdentityService.Application.Auth;
+using IdentityService.Infrastructure.Auth;
 using IdentityService.Application.Invites;
 using IdentityService.Application.PasswordSetup;
 using IdentityService.Infrastructure.Invites;
@@ -34,6 +36,17 @@ public static class DependencyInjection
             _ => new DapperClinicAdminInviteDeliveryRepository(connectionString));
         services.AddScoped<IPasswordSetupRepository>(
             _ => new DapperPasswordSetupRepository(connectionString));
+        services.AddScoped<IClinicAdminLoginRepository>(
+            _ => new DapperClinicAdminLoginRepository(connectionString));
+        services.AddOptions<ClinicAdminJwtOptions>()
+            .Bind(configuration.GetSection(ClinicAdminJwtOptions.SectionName))
+            .Validate(options =>
+            {
+                options.Validate();
+                return true;
+            }, "IdentityService ClinicAdminJwt config phai hop le khi JWT issuer duoc bat.")
+            .ValidateOnStart();
+        services.AddScoped<IClinicAdminTokenIssuer, ClinicAdminJwtTokenIssuer>();
         services.AddScoped<IPasswordSetupLinkBuilder, PasswordSetupLinkBuilder>();
         services.AddScoped<IClinicAdminInviteEmailSender, SmtpClinicAdminInviteEmailSender>();
 
@@ -42,6 +55,7 @@ public static class DependencyInjection
             .Validate(options => options.PollDelay > TimeSpan.Zero, "InviteEmailDeliveryWorker PollDelay phai lon hon 0.")
             .Validate(options => options.ProcessingLease > TimeSpan.Zero, "InviteEmailDeliveryWorker ProcessingLease phai lon hon 0.")
             .Validate(options => options.PasswordSetupTokenTtl > TimeSpan.Zero, "InviteEmailDeliveryWorker PasswordSetupTokenTtl phai lon hon 0.")
+            .Validate(options => options.HasValidPasswordSetupBaseUrl(), "InviteEmailDeliveryWorker PasswordSetupBaseUrl phai la absolute http/https URL khi worker duoc bat.")
             .Validate(options => options.HasValidSmtpConfiguration(), "InviteEmailDeliveryWorker SMTP config phai hop le khi worker duoc bat.");
         services.AddHostedService<InviteEmailDeliveryWorker>();
 

@@ -92,6 +92,28 @@ public sealed class InviteEmailDeliveryWorkerOptions
     }
 
     /// <summary>
+    /// Kiểm tra URL setup link chỉ khi worker được bật để startup fail-fast trước khi claim outbox.
+    /// </summary>
+    /// <returns>True nếu worker tắt hoặc setup URL absolute http/https hợp lệ.</returns>
+    public bool HasValidPasswordSetupBaseUrl()
+    {
+        if (!Enabled)
+        {
+            return true;
+        }
+
+        try
+        {
+            _ = ResolvePasswordSetupBaseUrl();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Kiểm tra cấu hình SMTP tối thiểu khi worker được bật.
     /// </summary>
     /// <returns>True nếu worker tắt hoặc SMTP host/from/port hợp lệ.</returns>

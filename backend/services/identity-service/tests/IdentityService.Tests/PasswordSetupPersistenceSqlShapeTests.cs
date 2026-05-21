@@ -29,7 +29,7 @@ public sealed class PasswordSetupPersistenceSqlShapeTests
         Assert.Contains("status = 'used'", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("token_hash = @TokenHash", source, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("expires_at_utc > now()", source, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Rfc2898DeriveBytes.Pbkdf2", source, StringComparison.Ordinal);
+        Assert.Contains("PasswordHashing.HashPassword", source, StringComparison.Ordinal);
         Assert.Contains("SHA256", source, StringComparison.Ordinal);
     }
 

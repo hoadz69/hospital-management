@@ -12,6 +12,8 @@ using ApiGateway.Infrastructure.Catalog;
 using ApiGateway.Infrastructure.Domains;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
+using ApiGateway.Application.Identity;
+using ApiGateway.Infrastructure.Identity;
 using ApiGateway.Infrastructure.Templates;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
@@ -137,6 +139,18 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Billing Service",
                 "Services:BillingService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<IdentityServiceClientOptions>(configuration.GetSection(IdentityServiceClientOptions.SectionName));
+        services.AddHttpClient<IIdentityServiceClient, IdentityServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<IdentityServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Identity Service",
+                "Services:IdentityService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 
