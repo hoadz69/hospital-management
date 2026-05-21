@@ -3,6 +3,7 @@ import ClinicAdminLayout from "../layouts/ClinicAdminLayout.vue";
 import DashboardPage from "../pages/DashboardPage.vue";
 import ServicesPage from "../pages/ServicesPage.vue";
 import AppointmentsPage from "../pages/AppointmentsPage.vue";
+import DoctorFormPage from "../pages/DoctorFormPage.vue";
 import StaffPage from "../pages/StaffPage.vue";
 import PatientsPage from "../pages/PatientsPage.vue";
 import RecordsPage from "../pages/RecordsPage.vue";
@@ -24,6 +25,8 @@ export const billingRoutePath = `/${billingRouteSegment}` as const;
 export const recordsRoutePath = "/records" as const;
 export const notificationsRoutePath = "/notifications" as const;
 export const settingsRoutePath = "/settings" as const;
+export const doctorCreateRoutePath = "/staff/new" as const;
+export const doctorEditRoutePath = "/staff/:staffId/edit" as const;
 export const websiteRootRoutePath = "/website" as const;
 export const websiteBuilderShellRoutePath = "/website/builder" as const;
 export const menuContentBuilderRoutePath = "/website/menu-content" as const;
@@ -64,6 +67,22 @@ export const clinicAdminChildRoutes = [
     meta: {
       title: "Services & Pricing Editor",
       subtitle: "Dong bo danh muc dich vu, gia va live preview public site theo Figma V3."
+    }
+  },
+  {
+    path: "staff/new",
+    component: DoctorFormPage,
+    meta: {
+      title: "Create Doctor",
+      subtitle: "Tao ho so bac si UI-local trong khi cho staff create API."
+    }
+  },
+  {
+    path: "staff/:staffId/edit",
+    component: DoctorFormPage,
+    meta: {
+      title: "Edit Doctor",
+      subtitle: "Chinh sua form bac si tu staff list hien co, chua goi mutation."
     }
   },
   {

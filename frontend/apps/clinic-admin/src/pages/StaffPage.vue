@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import type { StaffMember } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
@@ -9,6 +10,7 @@ import {
   type DoctorCard,
   type DoctorScheduleBlockTone
 } from "../components/doctorDirectoryModel";
+import { doctorCreateRoutePath } from "../router";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
@@ -20,6 +22,7 @@ const staff = ref<StaffMember[]>([]);
 const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
 const staffActionStatus = ref("");
+const router = useRouter();
 
 const doctorCards = computed(() => createDoctorCards(staff.value));
 const selectedDoctor = computed(() => staff.value.find((member) => member.id === selectedDoctorId.value) ?? null);
@@ -41,12 +44,15 @@ function selectDoctor(id: string) {
   selectedDoctorId.value = id;
 }
 
-function recordStaffAction(action: "add" | "save") {
-  if (action === "add") {
-    staffActionStatus.value = "UI-only: Add doctor chờ staff invite/create API; chưa gọi mutation.";
-    return;
-  }
+function openCreateDoctorForm() {
+  void router.push(doctorCreateRoutePath);
+}
 
+function openEditDoctorForm(id: string) {
+  void router.push(`/staff/${id}/edit`);
+}
+
+function recordScheduleSave() {
   const doctorName = selectedDoctorCard.value?.displayName ?? "bác sĩ đang chọn";
   staffActionStatus.value = `UI-only: Schedule save cho ${doctorName} chờ staff schedule mutation; chưa gọi API.`;
 }
@@ -97,7 +103,7 @@ onMounted(loadStaff);
         </div>
         <div class="header-actions">
           <StatusPill :label="dataSourceLabel" tone="info" />
-          <AppButton label="+ Add doctor" @click="recordStaffAction('add')" />
+          <AppButton label="+ Add doctor" @click="openCreateDoctorForm" />
         </div>
       </section>
 
@@ -135,7 +141,7 @@ onMounted(loadStaff);
             </span>
             <StatusPill :label="doctor.statusLabel" :tone="statusTone(doctor)" />
             <span class="doctor-meta">{{ doctor.scheduleSummary }} · {{ doctor.serviceCount }} dịch vụ</span>
-            <button class="edit-link" type="button" @click="selectDoctor(doctor.id)">Edit →</button>
+            <button class="edit-link" type="button" @click="openEditDoctorForm(doctor.id)">Edit →</button>
           </div>
         </article>
       </section>
@@ -164,7 +170,7 @@ onMounted(loadStaff);
                 One-off
               </button>
             </div>
-            <AppButton label="Save" @click="recordStaffAction('save')" />
+            <AppButton label="Save" @click="recordScheduleSave" />
           </div>
         </div>
 

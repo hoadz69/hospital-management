@@ -71,4 +71,10 @@ export type StaffListResponse = {
 
 export type UpsertServiceRequest = Omit<ClinicService, "id" | "tenantId" | "createdAt" | "updatedAt">;
 
+export type CreateStaffRequest = Pick<StaffMember, "fullName" | "role" | "specialization" | "phone" | "email">;
+
+export type UpdateStaffRequest = Pick<StaffMember, "fullName" | "role" | "specialization" | "phone" | "email" | "status">;
+
+export type UpdateStaffScheduleRequest = Pick<StaffMember, "schedule" | "assignedServices">;
+
 export type UpsertStaffRequest = Omit<StaffMember, "id" | "tenantId" | "createdAt" | "updatedAt">;

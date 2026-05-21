@@ -1,4 +1,13 @@
-import type { Appointment, ClinicService, Patient, StaffMember, UpsertServiceRequest } from "@clinic-saas/shared-types";
+import type {
+  Appointment,
+  ClinicService,
+  CreateStaffRequest,
+  Patient,
+  StaffMember,
+  UpdateStaffScheduleRequest,
+  UpdateStaffRequest,
+  UpsertServiceRequest
+} from "@clinic-saas/shared-types";
 import { createClinicOperationsClient } from "../services/clinicOperationsClient";
 
 const tenantId = "11111111-1111-1111-1111-111111111111";
@@ -30,6 +39,27 @@ async function assertClinicOperationsClient() {
     name: "Kham ngoai gio cap nhat",
     status: "inactive"
   });
+  const staffRequest: CreateStaffRequest = {
+    fullName: "BS. Le Minh Tam",
+    role: "doctor",
+    specialization: "Nhi khoa",
+    phone: "0909999888",
+    email: "tam.le@clinic.local"
+  };
+  const createdStaff = await client.createStaff(staffRequest);
+  const staffUpdateRequest: UpdateStaffRequest = {
+    ...staffRequest,
+    status: "on_leave"
+  };
+  const updatedStaff = await client.updateStaff(createdStaff.id, staffUpdateRequest);
+  const scheduleRequest: UpdateStaffScheduleRequest = {
+    schedule: [
+      { dayOfWeek: 1, startTime: "08:00", endTime: "12:00", isAvailable: true },
+      { dayOfWeek: 7, startTime: "", endTime: "", isAvailable: false }
+    ],
+    assignedServices: [createdService.id]
+  };
+  const scheduledStaff = await client.updateStaffSchedule(createdStaff.id, scheduleRequest);
 
   services.items[0] satisfies ClinicService | undefined;
   staff.items[0] satisfies StaffMember | undefined;
@@ -37,6 +67,10 @@ async function assertClinicOperationsClient() {
   patients.items[0] satisfies Patient | undefined;
   createdService satisfies ClinicService;
   updatedService satisfies ClinicService;
+  createdStaff satisfies StaffMember;
+  updatedStaff satisfies StaffMember;
+  scheduledStaff.schedule[0]?.dayOfWeek satisfies number | undefined;
+  scheduledStaff.assignedServices[0] satisfies string | undefined;
   services.source satisfies "api" | "mock";
 }
 

@@ -6,18 +6,24 @@ import type {
   Appointment,
   AppointmentStatus,
   ClinicService,
+  CreateStaffRequest,
   Patient,
   StaffMember,
+  UpdateStaffScheduleRequest,
+  UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
 import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
 import {
   createMockService,
+  createMockStaff,
   listMockAppointments,
   listMockPatients,
   listMockServices,
   listMockStaff,
   updateMockAppointmentStatus,
+  updateMockStaff,
+  updateMockStaffSchedule,
   updateMockService
 } from "./clinicOperationsMock";
 
@@ -41,6 +47,9 @@ export type ClinicOperationsClient = {
   createService(request: UpsertServiceRequest): Promise<ClinicService>;
   updateService(serviceId: string, request: UpsertServiceRequest): Promise<ClinicService>;
   listStaff(): Promise<ClinicOperationsResult<StaffMember[]>>;
+  createStaff(request: CreateStaffRequest): Promise<StaffMember>;
+  updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
+  updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(date: string): Promise<ClinicOperationsResult<Appointment[]>>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
@@ -144,6 +153,54 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async createStaff(request) {
+      if (!realClient) {
+        return createMockStaff(request);
+      }
+
+      try {
+        return await realClient.createStaff(request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockStaff(request);
+      }
+    },
+
+    async updateStaff(staffId, request) {
+      if (!realClient) {
+        return updateMockStaff(staffId, request);
+      }
+
+      try {
+        return await realClient.updateStaff(staffId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockStaff(staffId, request);
+      }
+    },
+
+    async updateStaffSchedule(staffId, request) {
+      if (!realClient) {
+        return updateMockStaffSchedule(staffId, request);
+      }
+
+      try {
+        return await realClient.updateStaffSchedule(staffId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockStaffSchedule(staffId, request);
+      }
     },
 
     listAppointments(date) {

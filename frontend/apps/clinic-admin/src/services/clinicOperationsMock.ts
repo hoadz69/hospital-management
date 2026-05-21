@@ -3,8 +3,11 @@ import type {
   Appointment,
   AppointmentStatus,
   ClinicService,
+  CreateStaffRequest,
   Patient,
   StaffMember,
+  UpdateStaffScheduleRequest,
+  UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
 
@@ -244,6 +247,65 @@ export function updateMockService(serviceId: string, request: UpsertServiceReque
 
 export function listMockStaff(): StaffMember[] {
   return clone(mockStaff);
+}
+
+export function createMockStaff(request: CreateStaffRequest): StaffMember {
+  const now = new Date().toISOString();
+  const staffMember: StaffMember = {
+    id: `staff-${Date.now()}`,
+    tenantId: mockTenant.id,
+    fullName: request.fullName,
+    role: request.role,
+    specialization: request.specialization,
+    phone: request.phone,
+    email: request.email,
+    avatarUrl: null,
+    status: "active",
+    schedule: [],
+    assignedServices: [],
+    createdAt: now,
+    updatedAt: now
+  };
+  mockStaff.unshift(staffMember);
+  return clone(staffMember);
+}
+
+export function updateMockStaff(staffId: string, request: UpdateStaffRequest): StaffMember {
+  const staffMember = mockStaff.find((item) => item.id === staffId);
+  if (!staffMember) {
+    throw new Error("Staff member not found.");
+  }
+
+  const updated: StaffMember = {
+    ...staffMember,
+    fullName: request.fullName,
+    role: request.role,
+    specialization: request.specialization,
+    phone: request.phone,
+    email: request.email,
+    status: request.status,
+    updatedAt: new Date().toISOString()
+  };
+  const staffIndex = mockStaff.findIndex((item) => item.id === staffId);
+  mockStaff.splice(staffIndex, 1, updated);
+  return clone(updated);
+}
+
+export function updateMockStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): StaffMember {
+  const staffMember = mockStaff.find((item) => item.id === staffId);
+  if (!staffMember) {
+    throw new Error("Staff member not found.");
+  }
+
+  const updated: StaffMember = {
+    ...staffMember,
+    schedule: request.schedule.map((item) => ({ ...item })),
+    assignedServices: [...request.assignedServices],
+    updatedAt: new Date().toISOString()
+  };
+  const staffIndex = mockStaff.findIndex((item) => item.id === staffId);
+  mockStaff.splice(staffIndex, 1, updated);
+  return clone(updated);
 }
 
 export function listMockAppointments(date: string): Appointment[] {

@@ -5,6 +5,7 @@ import type {
   BookingSource,
   ClinicService,
   CreateAppointmentRequest,
+  CreateStaffRequest,
   Patient,
   PatientGender,
   PatientListResponse,
@@ -16,6 +17,8 @@ import type {
   StaffMember,
   StaffRole,
   StaffStatus,
+  UpdateStaffScheduleRequest,
+  UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
 import type { HttpHeaderSource } from "./httpClient";
@@ -47,6 +50,9 @@ export type ClinicOperationsClient = {
   createService(request: UpsertServiceRequest): Promise<ClinicService>;
   updateService(serviceId: string, request: UpsertServiceRequest): Promise<ClinicService>;
   listStaff(): Promise<StaffListResponse>;
+  createStaff(request: CreateStaffRequest): Promise<StaffMember>;
+  updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
+  updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(date: string): Promise<AppointmentListResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -292,6 +298,60 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptStaff);
       return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async createStaff(request) {
+      const raw = await http.request<BackendStaffMember>(
+        `/api/tenants/${tenantId()}/catalog/staff`,
+        {
+          method: "POST",
+          body: {
+            fullName: request.fullName,
+            role: request.role,
+            specialization: request.specialization,
+            phone: request.phone,
+            email: request.email
+          }
+        }
+      );
+      return adaptStaff(raw);
+    },
+
+    async updateStaff(staffId, request) {
+      const raw = await http.request<BackendStaffMember>(
+        `/api/tenants/${tenantId()}/catalog/staff/${encodeURIComponent(staffId)}`,
+        {
+          method: "PUT",
+          body: {
+            fullName: request.fullName,
+            role: request.role,
+            specialization: request.specialization,
+            phone: request.phone,
+            email: request.email,
+            status: request.status
+          }
+        }
+      );
+      return adaptStaff(raw);
+    },
+
+    async updateStaffSchedule(staffId, request) {
+      const raw = await http.request<BackendStaffMember>(
+        `/api/tenants/${tenantId()}/catalog/staff/${encodeURIComponent(staffId)}/schedule`,
+        {
+          method: "PUT",
+          body: {
+            schedule: request.schedule.map((item) => ({
+              dayOfWeek: item.dayOfWeek,
+              startTime: item.startTime,
+              endTime: item.endTime,
+              isAvailable: item.isAvailable
+            })),
+            assignedServices: request.assignedServices
+          }
+        }
+      );
+      return adaptStaff(raw);
     },
 
     async listAppointments(date) {
