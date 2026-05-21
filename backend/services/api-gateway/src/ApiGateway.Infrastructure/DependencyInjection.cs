@@ -1,9 +1,11 @@
 ﻿using ClinicSaaS.BuildingBlocks.Options;
+using ApiGateway.Application.Billing;
 using ApiGateway.Application.Domains;
 using ApiGateway.Application.Tenants;
 using ApiGateway.Application.WebsiteCms;
 using ApiGateway.Application.Catalog;
 using ApiGateway.Application.Booking;
+using ApiGateway.Infrastructure.Billing;
 using ApiGateway.Infrastructure.Booking;
 using ApiGateway.Infrastructure.Catalog;
 using ApiGateway.Infrastructure.Domains;
@@ -100,6 +102,18 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Customer Service",
                 "Services:CustomerService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<BillingServiceClientOptions>(configuration.GetSection(BillingServiceClientOptions.SectionName));
+        services.AddHttpClient<IBillingServiceClient, BillingServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<BillingServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Billing Service",
+                "Services:BillingService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 

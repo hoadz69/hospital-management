@@ -1,0 +1,53 @@
+using System.Net;
+using ApiGateway.Infrastructure.Billing;
+using ClinicSaaS.Contracts.Authorization;
+using Xunit;
+
+namespace ApiGateway.Tests;
+
+/// <summary>
+/// Unit test cho HTTP client forward Billing Service tu API Gateway sang BillingService.
+/// </summary>
+public sealed class BillingServiceClientTests
+{
+    [Fact]
+    public async Task GetTenantBillingAsync_ForwardsOwnerHeaderAndPath()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Get, handler.Request!.Method);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, handler.Request.Headers.GetValues("X-Owner-Role").Single());
+        Assert.Equal("corr-billing", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    private static BillingServiceClient CreateClient(HttpMessageHandler handler)
+    {
+        var httpClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://billing-service")
+        };
+
+        return new BillingServiceClient(httpClient);
+    }
+
+    private sealed class CapturingHandler : HttpMessageHandler
+    {
+        public HttpRequestMessage? Request { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Request = request;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+}

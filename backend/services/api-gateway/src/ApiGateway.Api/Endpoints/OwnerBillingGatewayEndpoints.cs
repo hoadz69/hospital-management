@@ -1,0 +1,98 @@
+using ApiGateway.Application.Billing;
+using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Observability.Correlation;
+using HttpResults = Microsoft.AspNetCore.Http.Results;
+
+namespace ApiGateway.Api.Endpoints;
+
+/// <summary>
+/// API Gateway forward-only routes cho Owner Admin billing tenant detail.
+/// </summary>
+public static class OwnerBillingGatewayEndpoints
+{
+    /// <summary>
+    /// Map route Owner billing tai gateway.
+    /// </summary>
+    /// <param name="endpoints">Endpoint route builder cua API Gateway.</param>
+    /// <returns>Endpoint route builder sau khi map Owner billing route.</returns>
+    public static IEndpointRouteBuilder MapOwnerBillingGatewayEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing", async (
+            string tenantId,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            using var response = await client.GetTenantBillingAsync(
+                parsedTenantId,
+                GetOwnerRole(httpContext),
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, ct);
+        })
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayGetTenantBillingDetail");
+
+        return endpoints;
+    }
+
+    private static ValueTask<object?> RequireOwnerSuperAdminAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var httpContext = context.HttpContext;
+        var ownerRoleHeader = GetOwnerRole(httpContext);
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+
+        if (IsOwnerSuperAdmin(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
+            return next(context);
+
+        return ValueTask.FromResult<object?>(HttpResults.Problem(
+            detail: "Owner Super Admin role is required for tenant billing.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Owner role required"));
+    }
+
+    private static string? GetOwnerRole(HttpContext httpContext)
+    {
+        return httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+    }
+
+    private static string? GetCorrelationId(HttpContext httpContext)
+    {
+        return httpContext.Items.TryGetValue(CorrelationIdMiddleware.HeaderName, out var value)
+            ? value as string
+            : httpContext.Request.Headers[CorrelationIdMiddleware.HeaderName].FirstOrDefault();
+    }
+
+    private static bool IsOwnerSuperAdmin(string? role)
+    {
+        return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
+            || string.Equals(role, "OwnerSuperAdmin", StringComparison.Ordinal);
+    }
+
+    private static async Task<IResult> ToGatewayResultAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrEmpty(body))
+        {
+            return HttpResults.StatusCode((int)response.StatusCode);
+        }
+
+        return HttpResults.Text(body, "application/json", statusCode: (int)response.StatusCode);
+    }
+}
