@@ -26,6 +26,38 @@ public interface ITenantOnboardingOperationRepository
     Task<IReadOnlyCollection<TenantOnboardingOperationResponse>> ListAsync(
         Guid tenantId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Claim operation template-apply tiếp theo để worker xử lý, bao gồm item processing quá lease.
+    /// </summary>
+    /// <param name="processingLease">Thời gian tối đa một operation được giữ ở trạng thái processing trước khi claim lại.</param>
+    /// <param name="cancellationToken">Token hủy thao tác claim.</param>
+    /// <returns>Operation template-apply đã claim hoặc null nếu chưa có việc.</returns>
+    Task<TenantOnboardingTemplateApplyWorkItem?> ClaimNextTemplateApplyAsync(
+        TimeSpan processingLease,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đánh dấu operation onboarding đã hoàn tất sau khi side-effect thành công.
+    /// </summary>
+    /// <param name="operationId">Operation-intent cần chuyển sang completed.</param>
+    /// <param name="cancellationToken">Token hủy thao tác cập nhật.</param>
+    /// <returns>Task hoàn tất khi trạng thái đã được cập nhật.</returns>
+    Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đánh dấu operation onboarding thất bại với metadata lỗi đã được làm sạch.
+    /// </summary>
+    /// <param name="operationId">Operation-intent cần chuyển sang failed.</param>
+    /// <param name="errorCode">Mã lỗi an toàn, không chứa secret/raw stack trace.</param>
+    /// <param name="errorMessage">Thông điệp lỗi an toàn cho audit/operator.</param>
+    /// <param name="cancellationToken">Token hủy thao tác cập nhật.</param>
+    /// <returns>Task hoàn tất khi trạng thái đã được cập nhật.</returns>
+    Task MarkFailedAsync(
+        Guid operationId,
+        string errorCode,
+        string errorMessage,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

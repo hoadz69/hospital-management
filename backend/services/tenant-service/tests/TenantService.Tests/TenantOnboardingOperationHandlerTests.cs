@@ -109,6 +109,27 @@ public sealed class TenantOnboardingOperationHandlerTests
                     : [];
             return Task.FromResult(items);
         }
+
+        public Task<TenantOnboardingTemplateApplyWorkItem?> ClaimNextTemplateApplyAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Operation handler tests do not process template apply worker items.");
+        }
+
+        public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Operation handler tests do not complete worker items.");
+        }
+
+        public Task MarkFailedAsync(
+            Guid operationId,
+            string errorCode,
+            string errorMessage,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Operation handler tests do not fail worker items.");
+        }
     }
 
     private static TenantOnboardingOperationResponse CreateOperation(Guid tenantId, string operationType)

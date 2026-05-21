@@ -8,6 +8,7 @@ using TenantService.Application.Onboarding;
 using TenantService.Application.Plans;
 using TenantService.Application.Tenants;
 using TenantService.Infrastructure.Dns;
+using TenantService.Infrastructure.Onboarding;
 using TenantService.Infrastructure.Persistence;
 using TenantService.Infrastructure.Ssl;
 
@@ -58,6 +59,11 @@ public static class DependencyInjection
             .Validate(options => options.BatchSize >= 1, "SslRenewalScheduler BatchSize phai lon hon hoac bang 1.")
             .Validate(options => options.PollDelay > TimeSpan.Zero, "SslRenewalScheduler PollDelay phai lon hon 0.")
             .ValidateOnStart();
+        services.AddOptions<OnboardingTemplateApplyWorkerOptions>()
+            .Bind(configuration.GetSection(OnboardingTemplateApplyWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingTemplateApplyWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingTemplateApplyWorker ProcessingLease phai lon hon 0.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
@@ -94,8 +100,14 @@ public static class DependencyInjection
         services.AddScoped<ITenantDomainOperationsRepository, DapperTenantDomainOperationsRepository>();
         services.AddScoped<IOwnerPlanCatalogRepository, DapperOwnerPlanCatalogRepository>();
         services.AddScoped<ITenantOnboardingOperationRepository, DapperTenantOnboardingOperationRepository>();
+        services.AddHttpClient<IOnboardingTemplateApplyClient, TemplateServiceOnboardingTemplateApplyClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<OnboardingTemplateApplyWorkerOptions>>().Value;
+            httpClient.BaseAddress = new Uri(options.ResolveTemplateServiceBaseUrl(), UriKind.Absolute);
+        });
         services.AddHostedService<SslIssuanceBackgroundWorker>();
         services.AddHostedService<SslRenewalScheduler>();
+        services.AddHostedService<OnboardingTemplateApplyWorker>();
 
         RegisterDapperTypeHandlersOnce();
 

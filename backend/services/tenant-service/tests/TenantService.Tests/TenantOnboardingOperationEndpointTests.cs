@@ -181,5 +181,26 @@ public sealed class TenantOnboardingOperationEndpointTests
             return Task.FromResult<IReadOnlyCollection<TenantOnboardingOperationResponse>>(
                 _items.Where(item => item.TenantId == tenantId).ToList());
         }
+
+        public Task<TenantOnboardingTemplateApplyWorkItem?> ClaimNextTemplateApplyAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Endpoint tests do not process template apply worker items.");
+        }
+
+        public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Endpoint tests do not complete worker items.");
+        }
+
+        public Task MarkFailedAsync(
+            Guid operationId,
+            string errorCode,
+            string errorMessage,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Endpoint tests do not fail worker items.");
+        }
     }
 }
