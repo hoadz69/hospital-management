@@ -1,11 +1,15 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-21
+Ngay cap nhat: 2026-05-22
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01**: Done/Verified source/typecheck/build + real UI/API smoke. Public web `/auth/login` stores a minimal Clinic Admin JWT session in `sessionStorage` only when Gateway/Identity returns complete `jwt-internal` metadata, clears stale/placeholder sessions otherwise, and never renders the token. This is not refresh-token/OIDC/logout/route-guard production auth yet.
+- **FE-ID-CLINIC-ADMIN-LOGIN-API-01**: Done/Verified source/local. Public web `/auth/login` now calls the provider-free Gateway/Identity Clinic Admin login contract with `tenantId` from query/env plus email/password, shows placeholder-RBAC or JWT-session success/error state, and password setup links back to login with the activated tenant id.
+- **FE-ID-CLINIC-ADMIN-JWT-CONTRACT-01**: Done/Verified source/typecheck/build. Shared public Identity response type accepts optional JWT metadata (`accessToken`, `tokenType`, `expiresAtUtc`, `claimsMode`) returned by backend `BE-ID-CLINIC-ADMIN-JWT-SESSION-01`.
+- **BE/FE-ID-PASSWORD-SETUP-PUBLIC-01**: Done/Verified source/local + real UI/API smoke. Public web now has `/password-setup`, shared Identity request/response types, `createPublicIdentityClient`, app-level `publicIdentityClient`, and an activation form that reads `tokenId`/`token` from invite email query params and calls Gateway `POST /api/identity/password-setup/complete`; Playwright smoke showed activation success through Gateway + Identity runtime.
 - **FE-OA-ONBOARDING-OPERATIONS-01**: Done/Verified source/typecheck/build + real UI/API smoke. Owner Admin onboarding wizard now creates the tenant through the existing real Tenant API, then queues verified Gateway onboarding operation-intent APIs for selected template, logo metadata, custom domain, and Clinic Admin invite. No new frontend test/type-test/mock-test files and no new mock fallback were added.
 - **FE-OA-BILLING-OPERATIONS-01**: Done/Verified source/typecheck/build + real UI/API smoke. Owner Admin tenant billing detail now wires Export, Send reminder, Change plan, and Suspend for non-payment buttons to the verified Billing operation-intent Gateway APIs, shows queued operation status, and refreshes/list-counts operation intents for the tenant. No new frontend type-test/contract-test/mock-test files and no new mock fallback were added.
 - **FE-OA-BILLING-READMODEL-SOURCE-01**: Done/Verified source/typecheck/build. Owner Admin tenant billing detail now distinguishes Billing Service `source=read-model` from legacy `contract-stub`: `read-model` shows a success `SQL read-model` pill and copy says persisted SQL read model is backing the page while payment provider/webhook/PDF/email side effects remain future work. No new frontend type-test/contract-test/mock-test files and no new mock fallback were added.
@@ -25,6 +29,10 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-ID-CLINIC-ADMIN-LOGIN-API-01 verify PASS source/local + real UI/API smoke: TDD RED confirmed missing ClinicAdminLogin shared/API client contract; full frontend typecheck PASS; full frontend build PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect MEDIUM due full dirty Identity/Gateway + FE scope. Runtime Gateway API smoke for same login contract PASS after Identity/Gateway redeploy: valid 200, wrong password 400, authMode placeholder-rbac, cleanup 0. Browser UI smoke PASS through Vite same-origin proxy + SSH tunnel: `/auth/login?tenantId=...` POST `/api/identity/clinic-admin/login` returned 200 and UI showed placeholder-rbac success; cleanup leftovers 0.
+FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01 verify PASS source/typecheck/build + real UI/API smoke: TDD RED public-web typecheck failed on missing `clinicAdminSession`; GREEN added `clinicAdminSession` helper plus login-page sessionStorage wiring. Full frontend typecheck PASS, full frontend build PASS, `git diff --check` PASS with LF/CRLF warnings only, GitNexus detect MEDIUM due full dirty Identity/Gateway/public-web scope. Real UI/API smoke PASS through Vite same-origin proxy + SSH tunnel to temporary VPS JWT Gateway/Identity: login status showed JWT session saved, sessionStorage metadata `authMode=jwt-internal`, `tokenType=Bearer`, `claimsMode=jwt-claims`, tenant/email/role match, token present but not printed, expiry future; DB cleanup leftovers `0`, temp containers/tunnels/processes cleaned. Console only favicon `404` plus first discarded smoke attempt env mismatch noise.
+FE-ID-CLINIC-ADMIN-JWT-CONTRACT-01 verify PASS source/typecheck/build as part of BE-ID-CLINIC-ADMIN-JWT-SESSION-01: frontend typecheck PASS, frontend build PASS. Backend JWT runtime smoke now PASS with temporary VPS config.
+BE/FE-ID-PASSWORD-SETUP-PUBLIC-01 verify PASS source/local + real UI/API smoke; 2026-05-22 fresh reverify dirty worktree PASS: full frontend typecheck/build PASS, paired backend restore/build/test PASS 419/419, GitNexus detect LOW. Earlier Playwright public-web smoke through Vite proxy + SSH tunnel POSTed `/api/identity/password-setup/complete` to Gateway runtime, received 200, and showed activation success; seeded Identity token/user cleanup left leftovers 0/0. First attempt hit stale local Vite on port 5173; root cause was port already bound by PID 14204, reran on port 5183. Console only favicon 404 noise.
 FE-OA-ONBOARDING-OPERATIONS-01 verify PASS: no new frontend test/type-test/mock-test files; git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS. Real UI/API smoke PASS via Vite proxy + SSH tunnel to server-test Gateway after BE-OA-ONBOARDING-CONTRACTS-01 deploy: `/owner/tenants/onboard` created tenant 201, queued admin-invite/template/logo/custom-domain operation intents 202/202/202/202, listed operation requests 200, DB operation count 4, cleanup deleted operation/tenant rows 4/1. Console only favicon 404 and pre-existing Vue compiler warning noise.
 FE-OA-BILLING-OPERATIONS-01 verify PASS: no new frontend test/type-test/mock-test files; git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS. Real UI/API smoke PASS via Vite proxy + SSH tunnel to server-test Gateway after BE-BIL-OPERATIONS-01 deploy: seeded one temporary Billing read-model tenant/invoice, `/clinics/:tenantId/billing` showed `SQL read-model`, Export queued, Send reminder queued, Change plan queued, Suspend review queued, UI operation count reached 4, DB operation row count 4, cleanup deleted operation/invoice/summary rows `4/1/1`. Tenant detail side request returned 404 because the smoke tenant existed only in Billing read-model; page degraded to tenant GUID and Billing operation flow remained API-backed.
 FE-OA-BILLING-READMODEL-SOURCE-01 verify PASS: git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS; GitNexus detect LOW.
@@ -44,14 +52,16 @@ Server-test patient emergency smoke PASS through Gateway.
 ## Blockers / Caveats
 
 - Owner onboarding template/logo/custom-domain/email invite now queues provider-free backend operation-intents; real template/media/domain/invite side effects remain future backend worker/provider work.
+- Public password setup page is source/build and real UI/API smoke verified through Gateway + Identity. Public login page is source/build and real UI/API smoke verified against both provider-free placeholder login and temporary JWT runtime login; shared types accept optional JWT metadata, and source stores only complete non-expired `jwt-internal` sessions in `sessionStorage`. Local `deploy.local.ps1` still lacks stable Identity JWT config and SMTP/setup URL values; real invite-email click-through, route guards, refresh/logout, and production auth provider behavior remain future decisions.
 - Owner billing now supports Billing Service `read-model` responses and provider-free operation intents, but payment provider/webhook/PDF/email workers and real tenant suspension side effects remain backend future work.
 - No push unless owner asks.
 
 ## Next
 
-1. Later backend worker/provider slices for onboarding template mutation, logo storage, custom-domain DNS/ACME, and Clinic Admin invite delivery.
-2. Later backend billing provider/webhook/PDF/email worker slice when approved.
-3. New V3 frame or next approved Clinic Admin API/UI slice.
+1. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, logo storage, and custom-domain DNS/ACME.
+2. Production auth/JWT route guard, refresh/logout, or external provider follow-up after storage/security policy decision.
+3. Later backend billing provider/webhook/PDF/email worker slice when approved.
+4. New V3 frame or next approved Clinic Admin API/UI slice.
 
 ## Archive Index
 

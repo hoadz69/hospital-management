@@ -6,6 +6,346 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-CLINIC-ADMIN-JWT-SESSION-01 — Done/Verified source/local + server-test runtime smoke.**
+
+Summary:
+- Identity login can now optionally issue a first-party signed JWT after the provider-free Clinic Admin credential check passes.
+- Added `IClinicAdminTokenIssuer`, `ClinicAdminJwtOptions`, `ClinicAdminJwtTokenIssuer`, token metadata on `ClinicAdminLoginResponse`, and matching frontend shared response fields.
+- Default remains compatible: JWT disabled returns `authMode=placeholder-rbac` with null token metadata.
+- Enabled config returns `authMode=jwt-internal`, `tokenType=Bearer`, expiry, and JWT claims for `sub`, `email`, `tenant_id`, and `clinic.admin` role.
+
+Verify:
+```txt
+TDD RED confirmed missing JWT options/issuer/token response contract.
+Focused Identity login/JWT tests PASS 20/20.
+Focused Gateway public Identity tests PASS 4/4.
+Frontend typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 446/446, build 0 warnings/errors.
+Frontend build PASS.
+GitNexus detect MEDIUM expected Identity/Gateway/public-web dirty scope plus pre-existing metadata.
+2026-05-22 runtime JWT smoke PASS on VPS temporary Identity/Gateway containers: focused Identity login/JWT tests PASS 20/20, focused Gateway public Identity tests PASS 4/4, publish Release Identity/Gateway PASS, health 200/200, valid login returned authMode=jwt-internal, token signature/issuer/audience/sub/email/tenant_id/clinic.admin claims PASS, wrong password 400, cleanup leftovers 0. Signing key/token were temporary and not printed or committed.
+```
+
+Current stopping point:
+- Source/local implementation and runtime JWT proof are complete.
+- Stable/operator JWT issuer/audience/signing key config still needs a gitignored runtime decision before production-like enablement.
+- Next decision: frontend session/auth guard follow-up, production auth provider/OIDC selection, SMTP/provider runtime smoke, or next provider slice.
+
+## Completed JWT Session Slice
+
+**BE-ID-CLINIC-ADMIN-JWT-SESSION-01 — Done/Verified source/local + server-test runtime smoke.**
+
+Goal:
+- Turn the verified provider-free Clinic Admin login contract into a signed JWT response that downstream services can consume through existing `Authorization: Bearer` tenant/role claim readers.
+
+Rationale:
+- The current login path already verifies tenant/email/password, active user, and `clinic.admin` role from Identity PostgreSQL.
+- External OAuth/OIDC/provider choice is not specified and would require operator/provider credentials, so this slice should only add a first-party JWT issuer with fail-fast runtime config.
+- This moves production auth/JWT readiness forward without pretending to integrate a third-party auth provider.
+
+Scope:
+- Backend only: Identity Service + shared Identity contract + focused API Gateway tests if contract shape changes.
+- Add an Identity Application port for token issuance and Infrastructure implementation using `System.IdentityModel.Tokens.Jwt`.
+- Extend `ClinicAdminLoginResponse` with safe token metadata: `AccessToken`, `TokenType`, `ExpiresAtUtc`, `ClaimsMode`.
+- JWT claims must include `sub`, `email`, `tenant_id`, and role `clinic.admin`; do not include password, setup token, connection string, or provider secrets.
+- Runtime config must fail fast when JWT issuance is enabled but issuer/audience/signing key/expiry are missing, placeholder, weak, or invalid.
+- Keep current `authMode=placeholder-rbac` only if JWT issuance is disabled by config; when enabled, return `authMode=jwt-internal`.
+
+Allowed files:
+- Modify: `backend/shared/contracts/Identity/ClinicAdminLoginContracts.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Application/Auth/ClinicAdminLoginHandler.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Application/Auth/IClinicAdminTokenIssuer.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Infrastructure/Auth/ClinicAdminJwtOptions.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Infrastructure/Auth/ClinicAdminJwtTokenIssuer.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Application/DependencyInjection.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Infrastructure/DependencyInjection.cs`
+- Modify focused Identity login tests under `backend/services/identity-service/tests/IdentityService.Tests/*ClinicAdminLogin*`
+- Add focused JWT options/token issuer tests under `backend/services/identity-service/tests/IdentityService.Tests/`
+- Optional docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`, `docs/current-task.frontend.md`, `temp/plan.frontend.md`
+
+Out of scope:
+- No OAuth/OIDC/Auth0/Keycloak/provider SDK.
+- No refresh token, cookie session, logout, token revocation, or browser storage decision.
+- No frontend session/auth guard yet; FE follow-up waits until backend contract is verified.
+- No change to existing Clinic Admin tenant route guards except tests proving current middleware can read the new JWT claims.
+- No production secret committed or printed.
+
+Acceptance criteria:
+- With JWT disabled/default, existing login behavior remains compatible and tests still pass.
+- With JWT enabled and valid config, login returns `authMode=jwt-internal`, `tokenType=Bearer`, non-empty signed access token, expiry, and claims mode.
+- Token validates with configured issuer/audience/signing key and contains `sub`, `email`, `tenant_id`, and role `clinic.admin`.
+- Invalid credentials never issue a token.
+- Enabled JWT config with missing/placeholder/short signing key fails fast before service starts.
+- Existing `TenantContextMiddleware` and `AuthRbacPlaceholderMiddleware` can resolve tenant/user/role from the JWT claims in focused tests.
+
+GitNexus note:
+- Current dirty login contract files are untracked, so `gitnexus impact ClinicAdminLoginResponse` and `ClinicAdminLoginHandler` return UNKNOWN until the graph can see those symbols.
+- Shared middleware impact checked 2026-05-22: `AuthRbacPlaceholderMiddleware` LOW, `TenantContextMiddleware` LOW.
+- Before editing any existing indexed symbol during implementation, rerun `gitnexus impact <symbol> --direction upstream`; if new login symbols are still unindexed, use focused `rg`/source review and report the fallback.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\identity-service\tests\IdentityService.Tests\IdentityService.Tests.csproj --filter "ClinicAdminLogin|ClinicAdminJwt|TenantContextMiddleware|AuthRbacPlaceholder" --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Runtime smoke gate:
+- Runtime JWT proof was run with temporary server-side issuer/audience/signing key config in isolated VPS containers.
+- Do not print signing keys or full JWTs in docs/logs; report only status, token claim presence, expiry, and cleanup.
+- Stable production/staging enablement still needs gitignored operator config and frontend session/storage policy.
+
+Current stopping point:
+- Source/local implementation and runtime smoke proof complete.
+- Production/staging JWT enablement and frontend session guard remain future decisions.
+
+## Completed Login Contract Slice
+
+**BE-ID-CLINIC-ADMIN-LOGIN-CONTRACT-01 — Done/Verified source/local.**
+
+Goal:
+- Add a provider-free Clinic Admin login contract after password setup so an active invited Clinic Admin can prove email/password against Identity read-model data.
+
+Rationale:
+- Invite persistence, user provisioning, delivery-time password setup token issuance, password setup redemption, Gateway public password setup, and public web activation are now implemented and verified.
+- Real SMTP/provider runtime is blocked by missing gitignored config, and real external auth/JWT provider integration is a larger provider slice.
+- This slice moves the auth path forward without secrets by validating the existing `identity.users.password_hash` and `identity.user_roles` data, while explicitly returning `authMode=placeholder-rbac` instead of minting production JWT/session tokens.
+
+Scope:
+- Backend only: Identity Service + API Gateway + shared Identity contracts.
+- Reuse existing `identity.users.password_hash`, `identity.users.status`, and `identity.user_roles`.
+- Verify `tenantId`, normalized email, active user status, `clinic.admin` role, and PBKDF2-SHA256 password hash.
+- Add Gateway forward-only public route for the same contract.
+
+Allowed files:
+- Create: `backend/shared/contracts/Identity/ClinicAdminLoginContracts.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Application/Auth/ClinicAdminLoginHandler.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Application/Auth/IClinicAdminLoginRepository.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Infrastructure/Auth/PasswordHashing.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Infrastructure/Persistence/DapperClinicAdminLoginRepository.cs`
+- Create: `backend/services/identity-service/src/IdentityService.Api/Endpoints/ClinicAdminLoginEndpoints.cs`
+- Create: `backend/services/identity-service/tests/IdentityService.Tests/ClinicAdminLoginHandlerTests.cs`
+- Create: `backend/services/identity-service/tests/IdentityService.Tests/ClinicAdminLoginEndpointTests.cs`
+- Create: `backend/services/identity-service/tests/IdentityService.Tests/ClinicAdminLoginSqlShapeTests.cs`
+- Create: `backend/services/identity-service/tests/IdentityService.Tests/PasswordHashingTests.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Application/DependencyInjection.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Infrastructure/DependencyInjection.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Infrastructure/Persistence/DapperPasswordSetupRepository.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Api/Program.cs`
+- Modify: `backend/services/api-gateway/src/ApiGateway.Application/Identity/IIdentityServiceClient.cs`
+- Modify: `backend/services/api-gateway/src/ApiGateway.Infrastructure/Identity/IdentityServiceClient.cs`
+- Modify: `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/PublicIdentityGatewayEndpoints.cs`
+- Modify: Gateway focused tests under `backend/services/api-gateway/tests/ApiGateway.Tests/*Identity*`
+- Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No JWT issuance, refresh token, cookie/session persistence, OAuth/OIDC provider, or production auth provider SDK.
+- No frontend login wiring in this slice.
+- No schema migration unless implementation discovers a missing index; if a new index is needed, stop and add database plan first.
+- No real SMTP/provider config and no invite-email runtime smoke.
+- No secret, token, host, or connection string committed or printed.
+
+Acceptance criteria:
+- Identity `POST /api/identity/clinic-admin/login` returns `200` with tenant/user/email/role/status/source/authMode for active `clinic.admin` user with matching password.
+- Invalid password, missing user, inactive user, missing password hash, or missing `clinic.admin` role returns a generic invalid credentials error without revealing which condition failed.
+- Validation errors cover empty tenant id, blank email, and blank password.
+- API Gateway `POST /api/identity/clinic-admin/login` forwards request/body/correlation id and preserves Identity status/body.
+- Existing password setup tests continue to pass after sharing password-hash helper.
+- Focused Identity/Gateway tests PASS, backend restore/build/test PASS, `git diff --check` PASS, GitNexus detect reviewed.
+
+Required GitNexus pre-edit impact targets:
+```powershell
+gitnexus impact "CompleteAsync" --direction upstream
+gitnexus impact "AddIdentityServiceApplication" --direction upstream
+gitnexus impact "AddIdentityServiceInfrastructure" --direction upstream
+gitnexus impact "MapPublicIdentityGatewayEndpoints" --direction upstream
+```
+
+TDD/verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\identity-service\tests\IdentityService.Tests\IdentityService.Tests.csproj --filter "ClinicAdminLogin|PasswordHashing|PasswordSetup" --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj --filter "IdentityServiceClient|PublicIdentityGateway" --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Current stopping point:
+- Done source/local + Gateway runtime API smoke after Identity/Gateway redeploy. This slice does not mint production JWT/session tokens.
+
+## Completed Config Gate Slice
+
+**BE-ID-INVITE-EMAIL-CONFIG-GATE-01 — Done/Verified source/local.**
+
+Goal:
+- Harden Identity invite email worker startup/config validation before any real SMTP/provider runtime enablement.
+
+Rationale:
+- Current source validates SMTP config when `InviteEmailDeliveryWorker.Enabled=true`, but `PasswordSetupBaseUrl` is only validated when a message is processed by `PasswordSetupLinkBuilder`.
+- Server env recheck after VPS migration shows Identity runtime has DB and worker flag only; no `InviteEmailDeliveryWorker__PasswordSetupBaseUrl` or SMTP keys are configured.
+- This slice prevents a future operator from enabling the worker with a bad or placeholder setup URL and discovering the issue only after claiming an outbox row.
+
+Scope:
+- Backend only, Identity Service Infrastructure/options/tests.
+- Add a boolean/options method that treats `PasswordSetupBaseUrl` as required only when worker is enabled.
+- Register options validation in `AddIdentityServiceInfrastructure` so enabled worker with missing/placeholder/non-http setup URL fails fast.
+- Keep worker disabled-by-default behavior unchanged.
+
+Implementation:
+- Added `InviteEmailDeliveryWorkerOptions.HasValidPasswordSetupBaseUrl()`.
+- Added DI options validation for `InviteEmailDeliveryWorker PasswordSetupBaseUrl` when worker is enabled.
+- Added focused tests for disabled worker behavior, unsafe setup URL rejection, and valid setup URL + SMTP config gate.
+
+Allowed files:
+- Modify: `backend/services/identity-service/src/IdentityService.Infrastructure/Invites/InviteEmailDeliveryWorkerOptions.cs`
+- Modify: `backend/services/identity-service/src/IdentityService.Infrastructure/DependencyInjection.cs`
+- Modify: `backend/services/identity-service/tests/IdentityService.Tests/InviteEmailDeliveryOptionsTests.cs`
+- Optional docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No real SMTP credential, password, host, IP, token, or setup URL committed.
+- No worker runtime enablement, no email send smoke, no provider SDK, no frontend change.
+- No migration or Identity invite flow behavior change.
+
+Acceptance criteria:
+- Default disabled worker still accepts default local `PasswordSetupBaseUrl` and does not require SMTP config.
+- Enabled worker with empty, placeholder, non-http, or invalid `PasswordSetupBaseUrl` fails validation with explicit `InviteEmailDeliveryWorker PasswordSetupBaseUrl` message.
+- Enabled worker with valid setup URL and minimal SMTP host/from/port passes options validation.
+- IdentityService.Tests focused tests PASS.
+- Backend restore/build/test PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for InviteEmailDeliveryWorkerOptions and AddIdentityServiceInfrastructure.
+TDD RED confirmed missing HasValidPasswordSetupBaseUrl compile failure.
+Focused InviteEmailDeliveryOptionsTests PASS 12/12.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 419/419, build 0 warnings/errors.
+GitNexus detect LOW.
+```
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\identity-service\tests\IdentityService.Tests\IdentityService.Tests.csproj --filter InviteEmailDeliveryOptionsTests --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+gitnexus detect-changes --scope all
+```
+
+Runtime gate:
+- Skip real server-test until operator supplies gitignored SMTP/provider config and production password setup base URL.
+- Before runtime smoke, recheck remote env by key presence only; do not print secret values.
+
+Current stopping point:
+- Source/local hardening complete.
+- Server env recheck still lacks setup URL/SMTP keys, so invite email worker remains disabled for real delivery.
+- Next decision: SMTP/provider runtime smoke when config exists, auth provider/login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next UI/API slice.
+
+**DEVOPS-REDIS-KAFKA-RUNTIME-01 — Done/Verified server runtime.**
+
+Summary:
+- Started Redis internally on VPS moi with repo `infrastructure/redis/redis.conf`.
+- Started Kafka internally on VPS moi in `clinic-saas-network` without host port exposure.
+- Used `apache/kafka:3.7.0` because registry no longer resolved `bitnami/kafka:3.7`.
+- No application code changed.
+
+Verify:
+```txt
+Redis container running; `redis-cli ping` PASS PONG.
+Kafka container running; `kafka-topics --bootstrap-server localhost:9092 --list` PASS.
+No host ports exposed for Redis/Kafka.
+```
+
+Current stopping point:
+- VPS moi now has PostgreSQL, MongoDB, Redis, Kafka, API Gateway, Tenant, Identity, Website CMS, Template, Billing, Customer, Catalog, Booking, Domain, and ACME nginx runtime containers.
+- Next decision: SMTP/provider runtime smoke, auth provider login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next UI/API slice.
+
+**DEVOPS-ADMIN-INVITE-WORKER-RUNTIME-01 — Done/Verified server runtime.**
+
+Summary:
+- Root cause of first runtime smoke fail: VPS Tenant artifact was stale and did not include `OnboardingAdminInviteWorker`, even though source did.
+- Published current Tenant Service source and deployed artifact to VPS moi.
+- Temporarily enabled `OnboardingAdminInviteWorker` with internal `IDENTITY_SERVICE_URL`.
+- Smoked Gateway admin-invite operation through Tenant worker into Identity invite contract.
+- Restored worker disabled after smoke and cleaned all smoke rows.
+
+Verify:
+```txt
+TenantService.Tests PASS 118/118.
+Tenant publish/deploy PASS.
+Tenant health PASS 200.
+Gateway create tenant PASS 201.
+Gateway admin-invite operation PASS 202.
+Tenant worker processed operation to completed.
+Identity rows invite/user/role/outbox PASS 1/1/1/1.
+Cleanup PASS; smoke tenant/identity leftovers 0/0.
+Worker restored disabled; Tenant/Identity/Gateway health PASS 200/200/200.
+```
+
+Current stopping point:
+- Admin-invite operation side effect is server-runtime verified against Identity persistence/outbox.
+- Email delivery worker still disabled until real SMTP/provider config and password setup frontend/base URL are supplied.
+- Next decision: SMTP/provider runtime smoke, auth provider login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next UI/API slice.
+
+**DEVOPS-IDENTITY-RUNTIME-01 — Done/Verified server runtime.**
+
+Summary:
+- Published current Identity Service source in Release mode and uploaded runtime artifact to VPS moi.
+- Applied `identity` migration idempotently to PostgreSQL runtime database.
+- Started `clinic-saas-identity-service-smoke` on `clinic-saas-network` with server-local env file and worker email delivery disabled.
+- Updated Tenant Service runtime env with `IDENTITY_SERVICE_URL=http://clinic-saas-identity-service-smoke:8080` and restarted Tenant Service.
+- No business code was changed.
+
+Verify:
+```txt
+IdentityService.Tests PASS 33/33.
+dotnet publish Release PASS.
+Identity health PASS 200 on VPS moi.
+Direct Owner invite smoke PASS: HTTP 202, created identity user/role/invite/outbox rows 1/1/1/1, cleanup PASS.
+Invalid password setup smoke PASS: HTTP 400.
+Tenant health after IDENTITY_SERVICE_URL update PASS 200.
+Known caveat: Identity logs one non-fatal `libgssapi_krb5.so.2` load line from runtime image/Npgsql path; DB operations and health pass.
+```
+
+Current stopping point:
+- Identity runtime is now available on VPS moi for direct service calls and future Tenant admin-invite worker smoke.
+- Invite email delivery worker remains disabled until real SMTP/provider config and password setup frontend/base URL exist.
+- Next decision: real SMTP/provider runtime smoke, auth provider login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next UI/API slice.
+
+**DEVOPS-VPS-MIGRATION-01 — Done/Verified server migration.**
+
+Summary:
+- VPS moi da cai Docker Engine + compose plugin.
+- Clone Clinic SaaS runtime smoke artifacts tu VPS cu sang `/opt/clinic-saas/runtime-smoke` tren VPS moi.
+- Copy container env files vao thu muc server-local `.container-env` va chmod 600; khong ghi secret vao repo/docs.
+- Restore PostgreSQL bang `pg_dump`/`pg_restore` qua SSH pipe; restore MongoDB app database bang `mongodump`/`mongorestore` qua SSH pipe.
+- Copy Customer Service Data Protection key-ring tu container cu va mount vao container moi de giu kha nang doc du lieu encrypted.
+- Start lai PostgreSQL, MongoDB, Website CMS, Tenant, Template, Billing, Customer, Catalog, Booking, Domain, API Gateway, ACME nginx containers tren VPS moi.
+
+Verify:
+```txt
+Docker Engine/compose plugin installed on VPS moi PASS.
+Container status PASS: all clinic-saas containers running.
+Health PASS: Tenant 200, Website CMS 200, Template 200, Billing 200, Domain 200, Gateway 200.
+Customer/Catalog/Booking `/health` return 404 because those runtime services do not expose that endpoint; containers stay running.
+PostgreSQL checked counts match VPS cu: tables 25, platform.tenants 27, platform.tenant_onboarding_operation_requests 2, customer.patients 4, billing.tenant_billing_summaries 0, template.active_tenant_templates 0, catalog.staff_members 8, booking.appointments 5.
+MongoDB checked counts match VPS cu: codex_smoke_checks 2, website_settings 3, website_publish_history 3, empty placeholder/page/slider collections 0.
+Recent new-VPS logs after fix: no fail/fatal/exception/error lines.
+```
+
+Current stopping point:
+- Runtime smoke stack is cloned and usable on VPS moi.
+- Not cloned/started: unrelated `kiro-go` container; Identity Service, Redis, Kafka because they were not running in the old Clinic SaaS runtime stack.
+- Next decision: run specific API/UI smoke against VPS moi via `deploy.local.ps1`, or deploy next approved backend/frontend slice.
+
 **BE-ID-INVITE-EMAIL-DELIVERY-WORKER-01 — Done/Verified source/local.**
 
 Summary:
@@ -1260,10 +1600,10 @@ No push unless owner asks.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.
 
-Latest ACME gate evidence 2026-05-21:
+Latest ACME gate evidence 2026-05-22:
 ```txt
 prepare-acme-staging-env.ps1 -Strict: FAIL because account email missing, VITE_CLINIC_TENANT_ID placeholder, ACME_HTTP01_PUBLIC_HOST missing.
-check-acme-staging-readiness.ps1 -Strict: FAIL; runtime mounts/shared challenge probe PASS; preflight/account-key-path/public-reachability fail on missing env. ACME call and certificate generation SKIPPED.
+check-acme-staging-readiness.ps1 -Strict: FAIL; runtime mounts/shared challenge probe PASS; preflight/account-key-path/public-reachability fail on missing env/issuer/store/account-key/public host. ACME call and certificate generation SKIPPED.
 ```
 
 ## Verify Plan Before Final Report

@@ -1,10 +1,118 @@
 # Ke Hoach Frontend - Living Active Plan
 
-Ngay cap nhat: 2026-05-21
+Ngay cap nhat: 2026-05-22
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.frontend.history.md`; dashboard lane: `docs/current-task.frontend.md`.
 
 ## Current Active Slice
+
+**FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Store a minimal Clinic Admin browser session after `/auth/login` receives complete backend `jwt-internal` metadata.
+
+Scope:
+- Public web only.
+- Add a `clinicAdminSession` helper around `sessionStorage`.
+- Store only complete, non-expired `jwt-internal` responses with `Bearer` token and `jwt-claims`; clear stale/placeholder sessions otherwise.
+- Update `/auth/login` success state to distinguish temporary JWT session from placeholder-RBAC.
+- Do not implement refresh token, logout, route guard, external OIDC, cross-app redirect, or token rendering.
+
+Acceptance criteria:
+- Missing/incomplete JWT metadata does not create a stored session.
+- Complete JWT metadata creates a typed `ClinicAdminSession` with tenant/user/email/role/expiry and token in `sessionStorage`.
+- Expired/malformed stored session reads as null and is cleared.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+TDD RED: public-web typecheck failed because ../services/clinicAdminSession did not exist.
+GREEN: public-web typecheck PASS after adding helper and login-page wiring.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due full dirty Identity/Gateway/public-web scope.
+Real UI/API smoke PASS through Vite same-origin proxy + SSH tunnel to temporary VPS JWT Gateway/Identity: login status showed JWT session saved; sessionStorage metadata authMode/tokenType/claimsMode/tenant/email/role/future expiry matched; token value was not printed; smoke DB row cleanup leftovers 0; temp containers/tunnels/processes cleaned.
+```
+
+Current stopping point:
+- Source/typecheck/build and real UI/API JWT session smoke complete.
+- Stable production route guard/logout/refresh and operator JWT config remain future decisions.
+- Next decision: production route guard/logout/refresh policy, SMTP/provider runtime smoke when config exists, or continue provider slices.
+
+## Completed Login API Slice
+
+**FE-ID-CLINIC-ADMIN-LOGIN-API-01 — Done/Verified source/local.**
+
+Goal:
+- Wire public `/auth/login` to the provider-free Identity/Gateway Clinic Admin login contract.
+
+Scope:
+- Frontend public web + shared API/types only.
+- Add shared `ClinicAdminLoginRequest`/`ClinicAdminLoginResponse` types.
+- Extend `createPublicIdentityClient` with `clinicAdminLogin`.
+- Update `/auth/login` to read `tenantId` from query string or `VITE_CLINIC_TENANT_ID`, call `POST /api/identity/clinic-admin/login`, and show placeholder-RBAC success/error state without creating a production session.
+- Update password setup success link to preserve returned `tenantId` when navigating back to login.
+
+Acceptance criteria:
+- Public Identity client exposes `clinicAdminLogin`.
+- `/auth/login?tenantId=...` submits email/password to Gateway login contract.
+- Missing tenant context disables submit and shows an error state.
+- Password setup can link back to `/auth/login?tenantId=<activated tenant>`.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+TDD RED confirmed missing ClinicAdminLogin types/client method.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+git diff --check PASS with LF/CRLF warnings only.
+GitNexus detect MEDIUM due full dirty Identity/Gateway + FE scope; expected FE symbols are public Identity client/login page/type-test.
+Runtime Gateway API smoke for the same login contract PASS after Identity/Gateway redeploy: valid login 200, wrong password 400, authMode placeholder-rbac, cleanup 0.
+Browser UI smoke PASS through Vite same-origin proxy + SSH tunnel: `/auth/login?tenantId=...` rendered login form, submitted seeded Clinic Admin email/password, network POST `/api/identity/clinic-admin/login` returned 200, UI showed placeholder-rbac success, cleanup leftovers 0.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Source/local and browser UI/API smoke complete.
+- `FE-ID-CLINIC-ADMIN-JWT-CONTRACT-01` follow-up is source/typecheck/build verified: shared response type accepts optional JWT metadata from backend `BE-ID-CLINIC-ADMIN-JWT-SESSION-01`; backend JWT runtime smoke also passed with temporary VPS config.
+- Next decision: production auth/JWT route guard/logout/refresh after storage/security policy decision, SMTP/provider runtime smoke when config exists, or continue provider slices.
+
+## Completed Password Setup Public Slice
+
+**BE/FE-ID-PASSWORD-SETUP-PUBLIC-01 — Done/Verified source/local + real UI/API smoke.**
+
+Goal:
+- Let Clinic Admin invite links land on a real public web password setup route and call the verified Gateway/Identity password setup endpoint.
+
+Scope:
+- Frontend public web + shared API/types only.
+- Add shared Identity request/response types.
+- Add `createPublicIdentityClient` and app-level `publicIdentityClient`.
+- Add `/password-setup` route and form that reads `tokenId`/`token` query params, validates password confirmation, and posts to Gateway.
+- Backend paired Gateway forward route is documented in `temp/plan.backend.md`.
+
+Acceptance criteria:
+- `/password-setup?tokenId=...&token=...` renders an activation form.
+- Missing token disables submit and shows a clear error.
+- Submit calls `POST /api/identity/password-setup/complete` through `VITE_API_BASE_URL`/same-origin Gateway.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+TDD RED confirmed missing public web route/client exports.
+public-web typecheck PASS after GREEN.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Backend paired Gateway tests/build/test PASS.
+2026-05-22 fresh reverify dirty worktree PASS: full frontend typecheck/build PASS and paired backend restore/build/test PASS 419/419.
+Vite public route smoke `/password-setup?tokenId=...&token=sample` HTTP 200.
+Real UI/API smoke PASS through Vite proxy + SSH tunnel to Gateway runtime: seeded Identity token/user, submitted form, POST /api/identity/password-setup/complete returned 200, UI showed activation success, DB user active/password_hash present/token used, cleanup leftovers 0/0. First attempt hit stale local Vite on port 5173; rerun used port 5183.
+```
+
+Current stopping point:
+- Source/local implementation and runtime UI/API smoke complete.
+- Real invite-email click-through still needs SMTP/provider config and production password setup base URL; local `deploy.local.ps1` recheck 2026-05-22 shows SMTP/setup URL and local `IDENTITY_SERVICE_URL` missing/placeholder.
 
 **FE-OA-ONBOARDING-OPERATIONS-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
 
