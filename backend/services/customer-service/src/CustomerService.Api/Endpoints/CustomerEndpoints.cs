@@ -36,6 +36,14 @@ public static class CustomerEndpoints
                 request.Phone, request.Email, request.Address);
             return Results.Created($"/api/tenants/{tenantId}/patients/{entity.Id}", entity);
         });
+
+        group.MapPut("/{patientId:guid}", async (Guid tenantId, Guid patientId, UpdatePatientRequest request, CustomerHandler handler) =>
+        {
+            var entity = await handler.UpdatePatientAsync(
+                tenantId, patientId, request.FullName, request.Gender, request.DateOfBirth,
+                request.Phone, request.Email, request.Address, request.Status);
+            return entity is null ? Results.NotFound() : Results.Ok(entity);
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -87,3 +95,7 @@ public static class CustomerEndpoints
 public sealed record CreatePatientRequest(
     string FullName, string Gender, DateOnly DateOfBirth,
     string Phone, string Email, string Address);
+
+public sealed record UpdatePatientRequest(
+    string FullName, string Gender, DateOnly DateOfBirth,
+    string Phone, string Email, string Address, string Status);

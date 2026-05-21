@@ -43,7 +43,8 @@ public sealed class CustomerEndpointTests
         {
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
-            ("POST", "/api/tenants/{tenantId:guid}/patients/")
+            ("POST", "/api/tenants/{tenantId:guid}/patients/"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -129,6 +130,97 @@ public sealed class CustomerEndpointTests
         Assert.NotNull(body);
         Assert.Single(body.Items);
         await fixture.PatientRepository.Received(1).ListByTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task UpdatePatientRoute_ValidTenantHeader_UpdatesPatient()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Cu",
+            Gender = "other",
+            DateOfBirth = new DateOnly(1980, 1, 1),
+            Phone = "0900000000",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientRequest(
+            "Tran B",
+            "female",
+            new DateOnly(1990, 5, 15),
+            "0901234567",
+            "b@email.com",
+            "123 ABC",
+            "inactive"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(patientId, body.Id);
+        Assert.Equal("Tran B", body.FullName);
+        Assert.Equal("inactive", body.Status);
+        await fixture.PatientRepository.Received(1).UpdateAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.FullName == "Tran B"
+            && entity.Status == "inactive"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientRoute_MissingPatient_ReturnsNotFoundWithoutUpdate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientRequest(
+            "Tran B",
+            "female",
+            new DateOnly(1990, 5, 15),
+            "0901234567",
+            "b@email.com",
+            "123 ABC",
+            "active"));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().UpdateAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
+    public async Task UpdatePatientRoute_TenantHeaderMismatch_ReturnsForbiddenWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var routeTenantId = Guid.NewGuid();
+        var headerTenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{routeTenantId}/patients/{patientId}");
+        request.Headers.Add("X-Tenant-Id", headerTenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientRequest(
+            "Tran B",
+            "female",
+            new DateOnly(1990, 5, 15),
+            "0901234567",
+            "b@email.com",
+            "123 ABC",
+            "active"));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await fixture.PatientRepository.DidNotReceive().UpdateAsync(Arg.Any<PatientEntity>());
     }
 
     private static async Task<CustomerFixture> CreateFixtureAsync()

@@ -60,4 +60,36 @@ public sealed class CustomerHandler
         await _repo.InsertAsync(entity);
         return entity;
     }
+
+    public async Task<PatientEntity?> UpdatePatientAsync(
+        Guid tenantId, Guid patientId, string fullName, string gender, DateOnly dateOfBirth,
+        string phone, string email, string address, string status)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new ArgumentException("Ho ten bat buoc.", nameof(fullName));
+        if (string.IsNullOrWhiteSpace(phone))
+            throw new ArgumentException("So dien thoai bat buoc.", nameof(phone));
+        if (string.IsNullOrWhiteSpace(status))
+            throw new ArgumentException("Trang thai bat buoc.", nameof(status));
+
+        var entity = await _repo.GetByIdAsync(tenantId, patientId);
+        if (entity is null)
+            return null;
+
+        entity.FullName = fullName.Trim();
+        entity.Gender = string.IsNullOrWhiteSpace(gender) ? "other" : gender.Trim();
+        entity.DateOfBirth = dateOfBirth;
+        entity.Phone = phone.Trim();
+        entity.Email = email ?? string.Empty;
+        entity.Address = address ?? string.Empty;
+        entity.Status = status.Trim();
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _repo.UpdateAsync(entity);
+        return entity;
+    }
 }

@@ -33,4 +33,15 @@ public interface ICustomerServiceClient
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu CustomerService.</returns>
     Task<HttpResponseMessage> CreatePatientAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cap nhat thong tin cot loi cua mot benh nhan.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID benh nhan can cap nhat.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CustomerService.</returns>
+    Task<HttpResponseMessage> UpdatePatientAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

@@ -54,7 +54,8 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
-            ("POST", "/api/tenants/{tenantId:guid}/patients/")
+            ("POST", "/api/tenants/{tenantId:guid}/patients/"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -166,6 +167,38 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal(tenantId, body.TenantId);
         Assert.Equal(1, fixture.CustomerClient.InvocationCount);
         Assert.Equal("corr-customer", fixture.CustomerClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task CustomerUpdatePatientRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-update");
+        request.Content = JsonContent.Create(new
+        {
+            fullName = "Tran B",
+            gender = "female",
+            dateOfBirth = new DateOnly(1990, 5, 15),
+            phone = "0901234567",
+            email = "b@email.com",
+            address = "123 ABC",
+            status = "inactive"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-update", fixture.CustomerClient.LastCorrelationId);
     }
 
     [Fact]
@@ -422,6 +455,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         public int InvocationCount { get; private set; }
         public string? LastCorrelationId { get; private set; }
+        public Guid? LastPatientId { get; private set; }
 
         public Task<HttpResponseMessage> ListPatientsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         {
@@ -439,6 +473,18 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
         public Task<HttpResponseMessage> CreatePatientAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes patient list.");
+
+        public Task<HttpResponseMessage> UpdatePatientAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
     }
 
     private sealed record ForwardedResponse(Guid TenantId);

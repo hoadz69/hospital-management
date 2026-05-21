@@ -70,4 +70,97 @@ public class CustomerHandlerTests
                 Guid.NewGuid(), "Name", "male", new DateOnly(1990, 1, 1),
                 "", "", ""));
     }
+
+    [Fact]
+    public async Task UpdatePatient_ValidInput_UpdatesExistingPatient()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var existing = new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Cu",
+            Gender = "other",
+            DateOfBirth = new DateOnly(1980, 1, 1),
+            Phone = "0900000000",
+            Email = "",
+            Address = "",
+            Status = "active",
+            TotalVisits = 3,
+            CreatedAt = DateTime.UtcNow.AddDays(-5),
+            UpdatedAt = DateTime.UtcNow.AddDays(-1)
+        };
+        _repo.GetByIdAsync(tenantId, patientId).Returns(existing);
+
+        var result = await _handler.UpdatePatientAsync(
+            tenantId, patientId, "  Tran B  ", "female", new DateOnly(1990, 5, 15),
+            " 0901234567 ", "b@email.com", "123 ABC", "inactive");
+
+        Assert.NotNull(result);
+        Assert.Equal(patientId, result.Id);
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal("Tran B", result.FullName);
+        Assert.Equal("female", result.Gender);
+        Assert.Equal("0901234567", result.Phone);
+        Assert.Equal("inactive", result.Status);
+        Assert.Equal(3, result.TotalVisits);
+        await _repo.Received(1).UpdateAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.FullName == "Tran B"
+            && entity.Phone == "0901234567"
+            && entity.Status == "inactive"));
+    }
+
+    [Fact]
+    public async Task UpdatePatient_MissingPatient_ReturnsNullWithoutUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+
+        var result = await _handler.UpdatePatientAsync(
+            tenantId, patientId, "Tran B", "female", new DateOnly(1990, 5, 15),
+            "0901234567", "b@email.com", "123 ABC", "active");
+
+        Assert.Null(result);
+        await _repo.DidNotReceive().UpdateAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
+    public async Task UpdatePatient_EmptyTenant_Throws()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.UpdatePatientAsync(
+                Guid.Empty, Guid.NewGuid(), "Name", "male", new DateOnly(1990, 1, 1),
+                "0901234567", "", "", "active"));
+    }
+
+    [Fact]
+    public async Task UpdatePatient_EmptyPatient_Throws()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.UpdatePatientAsync(
+                Guid.NewGuid(), Guid.Empty, "Name", "male", new DateOnly(1990, 1, 1),
+                "0901234567", "", "", "active"));
+    }
+
+    [Fact]
+    public async Task UpdatePatient_EmptyName_Throws()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.UpdatePatientAsync(
+                Guid.NewGuid(), Guid.NewGuid(), "", "male", new DateOnly(1990, 1, 1),
+                "0901234567", "", "", "active"));
+    }
+
+    [Fact]
+    public async Task UpdatePatient_EmptyPhone_Throws()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.UpdatePatientAsync(
+                Guid.NewGuid(), Guid.NewGuid(), "Name", "male", new DateOnly(1990, 1, 1),
+                "", "", "", "active"));
+    }
 }

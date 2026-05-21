@@ -9,6 +9,7 @@ import type {
   CreateStaffRequest,
   Patient,
   StaffMember,
+  UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
@@ -22,6 +23,7 @@ import {
   listMockServices,
   listMockStaff,
   updateMockAppointmentStatus,
+  updateMockPatient,
   updateMockStaff,
   updateMockStaffSchedule,
   updateMockService
@@ -53,6 +55,7 @@ export type ClinicOperationsClient = {
   listAppointments(date: string): Promise<ClinicOperationsResult<Appointment[]>>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
+  updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -235,6 +238,22 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async updatePatient(patientId, request) {
+      if (!realClient) {
+        return updateMockPatient(patientId, request);
+      }
+
+      try {
+        return await realClient.updatePatient(patientId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockPatient(patientId, request);
+      }
     }
   };
 }

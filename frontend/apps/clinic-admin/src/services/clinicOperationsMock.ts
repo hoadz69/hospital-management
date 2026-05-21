@@ -6,6 +6,7 @@ import type {
   CreateStaffRequest,
   Patient,
   StaffMember,
+  UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
@@ -314,6 +315,28 @@ export function listMockAppointments(date: string): Appointment[] {
 
 export function listMockPatients(): Patient[] {
   return clone(mockPatients);
+}
+
+export function updateMockPatient(patientId: string, request: UpdatePatientRequest): Patient {
+  const patient = mockPatients.find((item) => item.id === patientId);
+  if (!patient) {
+    throw new Error("Patient not found.");
+  }
+
+  const updated: Patient = {
+    ...patient,
+    fullName: request.fullName,
+    gender: request.gender,
+    dateOfBirth: request.dateOfBirth,
+    phone: request.phone,
+    email: request.email,
+    address: request.address,
+    status: request.status,
+    updatedAt: new Date().toISOString()
+  };
+  const patientIndex = mockPatients.findIndex((item) => item.id === patientId);
+  mockPatients.splice(patientIndex, 1, updated);
+  return clone(updated);
 }
 
 export function updateMockAppointmentStatus(appointmentId: string, status: AppointmentStatus): Appointment {

@@ -39,3 +39,7 @@ export type CreatePatientRequest = {
   email: string;
   address: string;
 };
+
+export type UpdatePatientRequest = CreatePatientRequest & {
+  status: PatientStatus;
+};

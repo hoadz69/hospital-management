@@ -5,6 +5,7 @@ import type {
   Patient,
   StaffMember,
   UpdateStaffScheduleRequest,
+  UpdatePatientRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
@@ -24,6 +25,16 @@ async function assertClinicOperationsClient() {
   const staff = await client.listStaff();
   const appointments = await client.listAppointments("2026-05-18");
   const patients = await client.listPatients();
+  const patientUpdateRequest: UpdatePatientRequest = {
+    fullName: "Nguyen Minh Anh",
+    gender: "female",
+    dateOfBirth: "1990-03-15",
+    phone: "0901234567",
+    email: "minhanh@email.com",
+    address: "123 Nguyen Hue, Q1, TP.HCM",
+    status: "active"
+  };
+  const updatedPatient = await client.updatePatient("pat-001", patientUpdateRequest);
   const serviceRequest: UpsertServiceRequest = {
     name: "Kham ngoai gio",
     category: "general",
@@ -71,6 +82,7 @@ async function assertClinicOperationsClient() {
   updatedStaff satisfies StaffMember;
   scheduledStaff.schedule[0]?.dayOfWeek satisfies number | undefined;
   scheduledStaff.assignedServices[0] satisfies string | undefined;
+  updatedPatient satisfies Patient;
   services.source satisfies "api" | "mock";
 }
 

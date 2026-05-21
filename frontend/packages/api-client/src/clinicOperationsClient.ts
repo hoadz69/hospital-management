@@ -17,6 +17,7 @@ import type {
   StaffMember,
   StaffRole,
   StaffStatus,
+  UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
@@ -57,6 +58,7 @@ export type ClinicOperationsClient = {
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<PatientListResponse>;
+  updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
 };
 
 function resolveTenantId(source: ClinicTenantContext): string {
@@ -402,6 +404,25 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptPatient);
       return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async updatePatient(patientId, request) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}`,
+        {
+          method: "PUT",
+          body: {
+            fullName: request.fullName,
+            gender: request.gender,
+            dateOfBirth: request.dateOfBirth,
+            phone: request.phone,
+            email: request.email,
+            address: request.address,
+            status: request.status
+          }
+        }
+      );
+      return adaptPatient(raw);
     }
   };
 }

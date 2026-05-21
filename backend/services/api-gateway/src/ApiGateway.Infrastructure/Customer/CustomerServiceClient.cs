@@ -39,6 +39,15 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> UpdatePatientAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
     {
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());

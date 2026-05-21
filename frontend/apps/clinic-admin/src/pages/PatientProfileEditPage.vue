@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import type { Patient } from "@clinic-saas/shared-types";
+import type { Patient, UpdatePatientRequest } from "@clinic-saas/shared-types";
 import { StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildPatientProfileEditDraft,
@@ -17,6 +17,8 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const patients = ref<Patient[]>([]);
 const activeTab = ref<PatientProfileEditTab>("Thông tin");
 const editStatus = ref("");
+const saving = ref(false);
+const coreForm = ref<UpdatePatientRequest | null>(null);
 
 const patientId = computed(() => String(route.params.patientId ?? ""));
 const patient = computed(() => patients.value.find((item) => item.id === patientId.value) ?? null);
@@ -27,14 +29,40 @@ function fieldRows(values: object) {
   return Object.entries(values).map(([label, value]) => ({ label, value }));
 }
 
-function recordSaveAction() {
-  editStatus.value =
-    "UI-only: Lưu hồ sơ chờ customer-service update API, field-level encryption và audit log; chưa gọi persistence.";
+function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
+  return {
+    fullName: patientRecord.fullName,
+    gender: patientRecord.gender,
+    dateOfBirth: patientRecord.dateOfBirth.slice(0, 10),
+    phone: patientRecord.phone,
+    email: patientRecord.email,
+    address: patientRecord.address,
+    status: patientRecord.status
+  };
+}
+
+async function saveCoreProfile() {
+  if (!patient.value || !coreForm.value) {
+    return;
+  }
+
+  saving.value = true;
+  editStatus.value = "";
+  try {
+    const saved = await clinicOperationsClient.updatePatient(patient.value.id, coreForm.value);
+    patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
+    editStatus.value =
+      "Đã lưu thông tin cơ bản qua Customer patient update API; bảo hiểm, liên hệ khẩn, tiền sử, dị ứng và audit mã hóa vẫn chưa được persistence.";
+  } catch (error) {
+    editStatus.value = error instanceof Error ? error.message : "Không lưu được hồ sơ bệnh nhân.";
+  } finally {
+    saving.value = false;
+  }
 }
 
 function recordCancelAction() {
   editStatus.value =
-    "UI-only: Hủy chỉnh sửa chỉ quay về danh sách khi người dùng chọn link; chưa discard state từ backend.";
+    "Hủy chỉnh sửa cục bộ và quay về danh sách bệnh nhân.";
 }
 
 async function loadPatients() {
@@ -52,6 +80,14 @@ async function loadPatients() {
 }
 
 onMounted(loadPatients);
+
+watch(
+  patient,
+  (patientRecord) => {
+    coreForm.value = patientRecord ? buildCoreForm(patientRecord) : null;
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -108,10 +144,41 @@ onMounted(loadPatients);
           </button>
         </div>
 
-        <div v-if="activeTab === 'Thông tin'" class="field-grid">
-          <label v-for="row in fieldRows(draft.info)" :key="row.label" class="profile-field">
-            <span>{{ row.label }}</span>
-            <input :value="row.value" readonly />
+        <div v-if="activeTab === 'Thông tin' && coreForm" class="field-grid">
+          <label class="profile-field">
+            <span>Họ tên</span>
+            <input v-model="coreForm.fullName" autocomplete="name" />
+          </label>
+          <label class="profile-field">
+            <span>Số điện thoại</span>
+            <input v-model="coreForm.phone" autocomplete="tel" />
+          </label>
+          <label class="profile-field">
+            <span>Email</span>
+            <input v-model="coreForm.email" autocomplete="email" />
+          </label>
+          <label class="profile-field">
+            <span>Ngày sinh</span>
+            <input v-model="coreForm.dateOfBirth" type="date" />
+          </label>
+          <label class="profile-field">
+            <span>Giới tính</span>
+            <select v-model="coreForm.gender">
+              <option value="female">Nữ</option>
+              <option value="male">Nam</option>
+              <option value="other">Khác</option>
+            </select>
+          </label>
+          <label class="profile-field">
+            <span>Trạng thái</span>
+            <select v-model="coreForm.status">
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Địa chỉ</span>
+            <input v-model="coreForm.address" autocomplete="street-address" />
           </label>
         </div>
 
@@ -147,12 +214,14 @@ onMounted(loadPatients);
 
       <section class="pii-note" aria-label="PII audit note">
         <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
-        <p>UI hiện chỉ đọc dữ liệu danh sách bệnh nhân; chỉnh sửa, mã hóa field-level và audit write chờ customer-service contract.</p>
+        <p>Thông tin cơ bản đã gọi Customer patient update API; mã hóa field-level, audit write và các nhóm hồ sơ mở rộng vẫn chờ contract riêng.</p>
       </section>
 
       <footer class="edit-actions">
         <RouterLink to="/patients" class="secondary-action" @click="recordCancelAction">Hủy</RouterLink>
-        <button type="button" @click="recordSaveAction">Lưu</button>
+        <button type="button" :disabled="saving || !coreForm" @click="saveCoreProfile">
+          {{ saving ? "Đang lưu" : "Lưu" }}
+        </button>
       </footer>
 
       <p v-if="editStatus" class="edit-status" role="status" aria-live="polite">
@@ -283,6 +352,7 @@ onMounted(loadPatients);
 }
 
 .profile-field input,
+.profile-field select,
 .profile-field textarea {
   min-width: 0;
   border: 1px solid var(--color-border-subtle);
@@ -293,6 +363,10 @@ onMounted(loadPatients);
   font: inherit;
   font-size: 13px;
   resize: vertical;
+}
+
+.profile-field select {
+  appearance: auto;
 }
 
 .contact-card {
@@ -339,6 +413,11 @@ onMounted(loadPatients);
 .edit-actions button {
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
+}
+
+.edit-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.64;
 }
 
 .secondary-action {
