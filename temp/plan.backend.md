@@ -6,6 +6,31 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-CLINIC-ADMIN-INVITE-CONTRACT-01 / BE-OA-ONBOARDING-ADMIN-INVITE-WORKER-01 — Done/Verified source/local.**
+
+Summary:
+- Identity Service exposes Owner Super Admin provider-free Clinic Admin invite contract-stub at `POST /api/owner/tenants/{tenantId}/identity/clinic-admin-invites`.
+- Tenant Service disabled-by-default worker claims queued/stale `admin-invite` operation-intents, calls the Identity invite contract, and marks rows `completed` or `failed` with safe metadata.
+- No real email delivery, Identity user provisioning, password setup, notification provider, frontend change, or FE tests/mocks were added.
+
+Verify:
+```txt
+TDD RED confirmed missing Identity invite contract/handler/endpoint and Tenant admin-invite processor/worker/claim shape.
+IdentityService.Tests PASS 9/9.
+TenantService focused admin-invite + SQL-shape tests PASS 10/10.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 385/385, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect MEDIUM expected Identity/Tenant onboarding DI/repository flow.
+Runtime/server-test smoke not run in this slice; worker remains disabled by default.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: real invite email/user provisioning provider, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Logo Metadata Worker Slice
+
 **BE-OA-ONBOARDING-LOGO-METADATA-WORKER-01 — Done/Verified source/local + server-test.**
 
 Summary:

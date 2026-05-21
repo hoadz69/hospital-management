@@ -129,6 +129,13 @@ public sealed class OnboardingLogoMetadataWorkerTests
             throw new NotSupportedException();
         }
 
+        public Task<TenantOnboardingAdminInviteWorkItem?> ClaimNextAdminInviteAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException();
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException();

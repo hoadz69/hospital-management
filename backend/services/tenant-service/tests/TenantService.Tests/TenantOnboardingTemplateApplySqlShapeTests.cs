@@ -40,6 +40,17 @@ public sealed class TenantOnboardingTemplateApplySqlShapeTests
     }
 
     [Fact]
+    public void Repository_ClaimsOnlyQueuedAdminInviteRowsWithSkipLocked()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.Contains("operation_type = 'admin-invite'", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("invite_email is not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("operation.invite_email as InviteEmail", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("for update skip locked", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Repository_MarksCompletedAndFailedWithSafeMetadata()
     {
         var source = File.ReadAllText(FindRepositorySource());

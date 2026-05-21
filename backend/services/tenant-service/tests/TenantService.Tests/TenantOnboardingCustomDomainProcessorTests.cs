@@ -124,6 +124,13 @@ public sealed class TenantOnboardingCustomDomainProcessorTests
             throw new NotSupportedException("Custom domain processor test does not claim logo-upload operations.");
         }
 
+        public Task<TenantOnboardingAdminInviteWorkItem?> ClaimNextAdminInviteAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Custom domain processor test does not claim admin-invite operations.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             CompletedOperationId = operationId;

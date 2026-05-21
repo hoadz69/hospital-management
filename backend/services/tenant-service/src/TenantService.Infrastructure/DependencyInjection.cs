@@ -75,6 +75,11 @@ public static class DependencyInjection
             .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingLogoMetadataWorker ProcessingLease phai lon hon 0.")
             .Validate(options => !string.IsNullOrWhiteSpace(options.LogoUrlPrefix), "OnboardingLogoMetadataWorker LogoUrlPrefix phai duoc cau hinh ro rang.")
             .ValidateOnStart();
+        services.AddOptions<OnboardingAdminInviteWorkerOptions>()
+            .Bind(configuration.GetSection(OnboardingAdminInviteWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingAdminInviteWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingAdminInviteWorker ProcessingLease phai lon hon 0.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
@@ -121,11 +126,17 @@ public static class DependencyInjection
             var options = serviceProvider.GetRequiredService<IOptions<OnboardingLogoMetadataWorkerOptions>>().Value;
             httpClient.BaseAddress = new Uri(options.ResolveWebsiteCmsBaseUrl(), UriKind.Absolute);
         });
+        services.AddHttpClient<IOnboardingAdminInviteClient, IdentityServiceOnboardingAdminInviteClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<OnboardingAdminInviteWorkerOptions>>().Value;
+            httpClient.BaseAddress = new Uri(options.ResolveIdentityServiceBaseUrl(), UriKind.Absolute);
+        });
         services.AddHostedService<SslIssuanceBackgroundWorker>();
         services.AddHostedService<SslRenewalScheduler>();
         services.AddHostedService<OnboardingCustomDomainWorker>();
         services.AddHostedService<OnboardingTemplateApplyWorker>();
         services.AddHostedService<OnboardingLogoMetadataWorker>();
+        services.AddHostedService<OnboardingAdminInviteWorker>();
 
         RegisterDapperTypeHandlersOnce();
 

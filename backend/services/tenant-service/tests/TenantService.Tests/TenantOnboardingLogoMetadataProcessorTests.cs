@@ -123,6 +123,13 @@ public sealed class TenantOnboardingLogoMetadataProcessorTests
             return Task.FromResult(_workItem);
         }
 
+        public Task<TenantOnboardingAdminInviteWorkItem?> ClaimNextAdminInviteAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Logo metadata processor test does not claim admin-invite operations.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             CompletedOperationId = operationId;

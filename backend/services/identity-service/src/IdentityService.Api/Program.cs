@@ -28,6 +28,7 @@ app.MapHealthChecks("/health")
     .WithTags("System");
 app.UseClinicSaaSOpenApi("Identity Service");
 app.MapSystemEndpoints("identity-service");
+app.MapClinicAdminInviteEndpoints();
 
 app.Run();
 

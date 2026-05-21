@@ -203,6 +203,13 @@ public sealed class TenantOnboardingOperationEndpointTests
             throw new NotSupportedException("Endpoint tests do not process logo-upload worker items.");
         }
 
+        public Task<TenantOnboardingAdminInviteWorkItem?> ClaimNextAdminInviteAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Endpoint tests do not process admin-invite worker items.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             throw new NotSupportedException("Endpoint tests do not complete worker items.");

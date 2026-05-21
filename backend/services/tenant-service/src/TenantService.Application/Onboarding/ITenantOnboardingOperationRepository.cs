@@ -58,6 +58,16 @@ public interface ITenantOnboardingOperationRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Claim operation admin-invite tiếp theo để worker gọi Identity Service, bao gồm item processing quá lease.
+    /// </summary>
+    /// <param name="processingLease">Thời gian tối đa một operation được giữ ở trạng thái processing trước khi claim lại.</param>
+    /// <param name="cancellationToken">Token hủy thao tác claim.</param>
+    /// <returns>Operation admin-invite đã claim hoặc null nếu chưa có việc.</returns>
+    Task<TenantOnboardingAdminInviteWorkItem?> ClaimNextAdminInviteAsync(
+        TimeSpan processingLease,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Đánh dấu operation onboarding đã hoàn tất sau khi side-effect thành công.
     /// </summary>
     /// <param name="operationId">Operation-intent cần chuyển sang completed.</param>

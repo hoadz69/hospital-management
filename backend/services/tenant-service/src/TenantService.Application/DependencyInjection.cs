@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<TenantOnboardingCustomDomainProcessor>();
         services.AddScoped<TenantOnboardingTemplateApplyProcessor>();
         services.AddScoped<TenantOnboardingLogoMetadataProcessor>();
+        services.AddScoped<TenantOnboardingAdminInviteProcessor>();
 
         return services;
     }
