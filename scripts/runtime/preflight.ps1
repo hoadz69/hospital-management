@@ -1,7 +1,8 @@
 param(
     [switch]$Strict,
     [switch]$SkipPorts,
-    [switch]$SkipSsh
+    [switch]$SkipSsh,
+    [switch]$RequireAcmeHttp01
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,6 +51,156 @@ function Get-EnvStatus {
     }
 
     return "PRESENT"
+}
+
+function Get-ExpectedEnvStatus {
+    param(
+        [string]$Name,
+        [string]$ExpectedValue
+    )
+
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return "MISSING"
+    }
+
+    if ($value -like "<*>") {
+        return "PLACEHOLDER"
+    }
+
+    if (-not [string]::Equals($value, $ExpectedValue, [StringComparison]::OrdinalIgnoreCase)) {
+        return "UNEXPECTED"
+    }
+
+    return "PRESENT"
+}
+
+function Get-UriEnvStatus {
+    param([string]$Name)
+
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return "MISSING"
+    }
+
+    if ($value -like "<*>") {
+        return "PLACEHOLDER"
+    }
+
+    $uri = $null
+    if (-not [Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$uri)) {
+        return "INVALID"
+    }
+
+    if ($uri.Scheme -ne [Uri]::UriSchemeHttp -and $uri.Scheme -ne [Uri]::UriSchemeHttps) {
+        return "INVALID"
+    }
+
+    return "PRESENT"
+}
+
+function Get-RootedPathEnvStatus {
+    param([string]$Name)
+
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return "MISSING"
+    }
+
+    if ($value -like "<*>") {
+        return "PLACEHOLDER"
+    }
+
+    if (-not [System.IO.Path]::IsPathRooted($value)) {
+        return "PATH_NOT_ROOTED"
+    }
+
+    return "PRESENT"
+}
+
+function Write-Status {
+    param(
+        [string]$Name,
+        [string]$Status
+    )
+
+    Write-Host ("{0}: {1}" -f $Name, $Status)
+    return $Status -eq "PRESENT"
+}
+
+function Get-FilePatternStatus {
+    param(
+        [string]$Path,
+        [string]$Pattern
+    )
+
+    if (-not (Test-Path $Path)) {
+        return "MISSING"
+    }
+
+    $content = Get-Content -Raw $Path
+    if ($content -match $Pattern) {
+        return "PRESENT"
+    }
+
+    return "MISSING"
+}
+
+function Get-RelativePathCompat {
+    param(
+        [string]$BasePath,
+        [string]$TargetPath
+    )
+
+    $baseFullPath = [System.IO.Path]::GetFullPath($BasePath)
+    if (-not $baseFullPath.EndsWith([System.IO.Path]::DirectorySeparatorChar.ToString(), [StringComparison]::Ordinal)) {
+        $baseFullPath += [System.IO.Path]::DirectorySeparatorChar
+    }
+
+    $targetFullPath = [System.IO.Path]::GetFullPath($TargetPath)
+    $baseUri = [Uri]::new($baseFullPath)
+    $targetUri = [Uri]::new($targetFullPath)
+    if ($baseUri.Scheme -ne $targetUri.Scheme) {
+        return $targetFullPath
+    }
+
+    $relativeUri = $baseUri.MakeRelativeUri($targetUri)
+    return [Uri]::UnescapeDataString($relativeUri.ToString()).Replace("/", [System.IO.Path]::DirectorySeparatorChar)
+}
+
+function Get-RepoMaterialPathGuardStatus {
+    param([string]$Name)
+
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        return "MISSING"
+    }
+
+    if ($value -like "<*>") {
+        return "PLACEHOLDER"
+    }
+
+    if (-not [System.IO.Path]::IsPathRooted($value)) {
+        return "PATH_NOT_ROOTED"
+    }
+
+    $repoRootPath = [System.IO.Path]::GetFullPath($repoRoot.ToString())
+    $materialPath = [System.IO.Path]::GetFullPath($value)
+    $relativePath = Get-RelativePathCompat $repoRootPath $materialPath
+
+    if ($relativePath -eq ".." -or
+        $relativePath.StartsWith(".." + [System.IO.Path]::DirectorySeparatorChar, [StringComparison]::Ordinal) -or
+        [System.IO.Path]::IsPathRooted($relativePath)) {
+        return "PRESENT"
+    }
+
+    $gitPath = $relativePath.Replace("\", "/")
+    & git -C $repoRootPath check-ignore -q -- $gitPath 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        return "PRESENT"
+    }
+
+    return "NOT_IGNORED"
 }
 
 foreach ($name in $required) {
@@ -116,6 +267,52 @@ if (-not $SkipSsh) {
         }
         else {
             Write-Host "SSH: FAIL"
+            $hasFailure = $true
+        }
+    }
+}
+
+if ($RequireAcmeHttp01) {
+    Write-Host "ACME HTTP-01: REQUIRED"
+
+    $nginxConfigPath = Join-Path $repoRoot "infrastructure\docker\nginx\default.conf"
+    $prodComposePath = Join-Path $repoRoot "infrastructure\docker\docker-compose.prod.yml"
+
+    $edgeChecks = [ordered]@{
+        "ACME HTTP-01 nginx route" = Get-FilePatternStatus $nginxConfigPath "location\s+\^~\s+/\.well-known/acme-challenge/"
+        "ACME HTTP-01 nginx webroot" = Get-FilePatternStatus $nginxConfigPath "root\s+/var/www/acme-challenges;"
+        "ACME HTTP-01 compose mount" = Get-FilePatternStatus $prodComposePath "acme-challenges:/var/www/acme-challenges:ro"
+        "ACME HTTP-01 tenant writer mount" = Get-FilePatternStatus $prodComposePath "acme-challenges:/var/www/acme-challenges:rw"
+        "ACME HTTP-01 tenant challenge env path" = Get-FilePatternStatus $prodComposePath "SslCertificateIssuer__AcmeHttpChallengeRootPath:\s*/var/www/acme-challenges"
+        "ACME HTTP-01 certificate store mount" = Get-FilePatternStatus $prodComposePath "ssl-store:/var/lib/clinic-saas/ssl-store:rw"
+        "ACME HTTP-01 certificate store env path" = Get-FilePatternStatus $prodComposePath "SslCertificateStore__RootPath:\s*/var/lib/clinic-saas/ssl-store"
+        "ACME HTTP-01 certificate store volume" = Get-FilePatternStatus $prodComposePath "(?m)^\s{2}ssl-store:"
+    }
+
+    foreach ($entry in $edgeChecks.GetEnumerator()) {
+        $isPresent = Write-Status $entry.Key $entry.Value
+        if (-not $isPresent) {
+            $hasFailure = $true
+        }
+    }
+
+    $acmeChecks = [ordered]@{
+        "SslCertificateIssuer__Provider" = Get-ExpectedEnvStatus "SslCertificateIssuer__Provider" "AcmeHttp01"
+        "SslCertificateIssuer__AcmeDirectoryUrl" = Get-UriEnvStatus "SslCertificateIssuer__AcmeDirectoryUrl"
+        "SslCertificateIssuer__AcmeAccountEmail" = Get-EnvStatus "SslCertificateIssuer__AcmeAccountEmail"
+        "SslCertificateIssuer__AcmeAccountKeyPath" = Get-RootedPathEnvStatus "SslCertificateIssuer__AcmeAccountKeyPath"
+        "SslCertificateIssuer__AcmeAccountKeyPath gitignore" = Get-RepoMaterialPathGuardStatus "SslCertificateIssuer__AcmeAccountKeyPath"
+        "SslCertificateIssuer__AcmeHttpChallengeRootPath" = Get-RootedPathEnvStatus "SslCertificateIssuer__AcmeHttpChallengeRootPath"
+        "SslCertificateIssuer__AcmeHttpChallengeRootPath gitignore" = Get-RepoMaterialPathGuardStatus "SslCertificateIssuer__AcmeHttpChallengeRootPath"
+        "SslCertificateStore__Provider" = Get-ExpectedEnvStatus "SslCertificateStore__Provider" "FileSystem"
+        "SslCertificateStore__RootPath" = Get-RootedPathEnvStatus "SslCertificateStore__RootPath"
+        "SslCertificateStore__RootPath gitignore" = Get-RepoMaterialPathGuardStatus "SslCertificateStore__RootPath"
+        "SslCertificateStore__ReferencePrefix" = Get-EnvStatus "SslCertificateStore__ReferencePrefix"
+    }
+
+    foreach ($entry in $acmeChecks.GetEnumerator()) {
+        $isPresent = Write-Status $entry.Key $entry.Value
+        if (-not $isPresent) {
             $hasFailure = $true
         }
     }

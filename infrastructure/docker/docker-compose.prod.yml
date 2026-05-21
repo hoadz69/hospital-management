@@ -1,6 +1,20 @@
 name: clinic-saas-prod-placeholder
 
 services:
+  tenant-service:
+    image: ${TENANT_SERVICE_IMAGE:-clinic-saas-tenant-service:latest}
+    container_name: clinic-saas-prod-tenant-service-placeholder
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      SslCertificateIssuer__AcmeHttpChallengeRootPath: /var/www/acme-challenges
+      SslCertificateStore__RootPath: /var/lib/clinic-saas/ssl-store
+    expose:
+      - "8080"
+    volumes:
+      - acme-challenges:/var/www/acme-challenges:rw
+      - ssl-store:/var/lib/clinic-saas/ssl-store:rw
+
   reverse-proxy:
     image: nginx:1.27-alpine
     container_name: clinic-saas-prod-reverse-proxy-placeholder
@@ -8,4 +22,8 @@ services:
       - "8080:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - acme-challenges:/var/www/acme-challenges:ro
 
+volumes:
+  acme-challenges:
+  ssl-store:
