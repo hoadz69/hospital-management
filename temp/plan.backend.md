@@ -1,18 +1,44 @@
 # Ke Hoach Backend/DevOps - Living Active Plan
 
-Ngay cap nhat: 2026-05-21
+Ngay cap nhat: 2026-05-22
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.backend.history.md`; dashboard lane: `docs/current-task.backend.md`.
 
 ## Current Active Slice
 
+**BE-ID-CLINIC-ADMIN-INVITE-SETUP-OUTBOX-01 — Done/Verified source/local.**
+
+Summary:
+- Identity invite creation now creates an `identity.password_setup_tokens` row with only SHA-256 `token_hash` stored.
+- Invite creation queues an `identity.invite_delivery_outbox` email message referencing invite/user/token ids without storing the raw setup token in outbox payload.
+- Migration `0001_create_clinic_admin_invites.sql` includes token/outbox tables, FK/index coverage for later worker claim paths, and Vietnamese DB comments.
+- No real email provider delivery, password setup endpoint/token redemption, auth provider integration, frontend change, or FE tests/mocks were added.
+
+Verify:
+```txt
+TDD RED confirmed missing invite_delivery_outbox FK/index SQL shape after initial implementation.
+Identity SQL-shape tests PASS 2/2.
+Identity focused ClinicAdminInvite tests PASS 8/8.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 389/389, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect LOW.
+Runtime/server-test smoke not run; real email provider and password setup redemption remain future work.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: Clinic Admin invite email delivery/password setup redemption provider, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed User Provisioning Slice
+
 **BE-ID-CLINIC-ADMIN-USER-PROVISIONING-01 — Done/Verified source/local.**
 
 Summary:
-- Identity invite creation now provisions a tenant-owned pending user and assigns `clinic.admin` role in the same Dapper transaction.
+- Identity invite creation provisions a tenant-owned pending user and assigns `clinic.admin` role in the same Dapper transaction.
 - `OwnerClinicAdminInviteResponse` includes `ProvisionedUserId`.
 - Migration `0001_create_clinic_admin_invites.sql` creates `identity.users`, `identity.user_roles`, and links invites through `provisioned_user_id`.
-- No real email delivery, password setup token, auth provider integration, frontend change, or FE tests/mocks were added.
+- No real email delivery, password setup token, auth provider integration, frontend change, or FE tests/mocks were added in that slice.
 
 Verify:
 ```txt
@@ -22,12 +48,8 @@ git diff --check PASS with LF/CRLF warnings only.
 Backend restore/build/test PASS 389/389, build 0 warnings/errors.
 docker compose config PASS.
 GitNexus detect MEDIUM expected CreateClinicAdminInviteAsync -> OwnerClinicAdminInviteResponse flow.
-Runtime/server-test smoke not run; email delivery/password setup remains future provider work.
+Runtime/server-test smoke not run; email delivery/password setup remained future provider work.
 ```
-
-Current stopping point:
-- Source/local implementation complete.
-- Current next decision: Clinic Admin invite email/password setup provider, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
 
 ## Completed Invite Persistence Slice
 

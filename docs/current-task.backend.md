@@ -1,11 +1,12 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-05-21
+Ngay cap nhat: 2026-05-22
 
 File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
+- **BE-ID-CLINIC-ADMIN-INVITE-SETUP-OUTBOX-01**: Done/Verified source/local. Identity invite persistence now creates a one-time password setup token row with only SHA-256 hash stored, then queues a tenant-owned `identity.invite_delivery_outbox` email message that references invite/user/token ids without storing the raw token. Migration `0001_create_clinic_admin_invites.sql` now includes `identity.password_setup_tokens`, `identity.invite_delivery_outbox`, FK/index coverage for later worker claim paths, and Vietnamese DB comments. No real email provider, password setup endpoint, token redemption, or auth provider integration was added.
 - **BE-ID-CLINIC-ADMIN-USER-PROVISIONING-01**: Done/Verified source/local. Identity invite persistence now provisions a tenant-owned pending user and assigns `clinic.admin` role in the same Dapper transaction before creating the Clinic Admin invite. Invite responses include `ProvisionedUserId`; migration `0001_create_clinic_admin_invites.sql` now creates `identity.users`, `identity.user_roles`, and links invites via `provisioned_user_id`. No real email delivery, password setup token, or auth provider integration was added.
 - **BE-ID-CLINIC-ADMIN-INVITE-PERSISTENCE-01**: Done/Verified source/local. Identity Service Clinic Admin invite contract now persists tenant-owned invite rows in PostgreSQL schema `identity` via migration `0001_create_clinic_admin_invites.sql`, `IClinicAdminInviteRepository`, and Dapper/Npgsql repository. Owner invite endpoint returns `queued` + `read-model`; infrastructure fail-fast requires `ConnectionStrings:IdentityDb` or `CLINICSAAS_IDENTITY_POSTGRESQL`. No real email delivery, password setup, or Identity user provisioning was added.
 - **BE-ID-CLINIC-ADMIN-INVITE-CONTRACT-01 / BE-OA-ONBOARDING-ADMIN-INVITE-WORKER-01**: Done/Verified source/local. Identity Service now exposes an Owner Super Admin provider-free Clinic Admin invite contract-stub at `POST /api/owner/tenants/{tenantId}/identity/clinic-admin-invites`, validates email/requestedBy/reason, and returns `accepted-stub`. Tenant Service now has a disabled-by-default hosted worker that claims queued/stale `admin-invite` onboarding operation-intents, calls the Identity invite contract, and marks operations `completed` or `failed` with safe metadata. This does not send real email, create Identity users, or integrate a notification provider.
@@ -30,6 +31,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 ## Verify Snapshot
 
 ```txt
+BE-ID-CLINIC-ADMIN-INVITE-SETUP-OUTBOX-01 verify PASS source/local: GitNexus pre-edit impact LOW for DapperClinicAdminInviteRepository and ClinicAdminInvitePersistenceSqlShapeTests. TDD RED confirmed missing invite_delivery_outbox FK/index SQL shape after initial implementation; GREEN focused SQL-shape tests PASS 2/2. Identity focused ClinicAdminInvite tests PASS 8/8; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 389/389; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect LOW. Runtime/server-test smoke not run; real email provider, password setup endpoint/token redemption, and auth provider integration remain future work.
 BE-ID-CLINIC-ADMIN-USER-PROVISIONING-01 verify PASS source/local: GitNexus pre-edit impact LOW for OwnerClinicAdminInviteResponse and DapperClinicAdminInviteRepository. TDD RED confirmed response missing ProvisionedUserId and SQL missing identity.users/user_roles/provisioned_user_id. Identity focused ClinicAdminInvite tests PASS 8/8; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 389/389; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect MEDIUM expected CreateClinicAdminInviteAsync -> OwnerClinicAdminInviteResponse flow. Runtime/server-test smoke not run; email delivery/password setup remains future provider work.
 BE-ID-CLINIC-ADMIN-INVITE-PERSISTENCE-01 verify PASS source/local: GitNexus pre-edit impact LOW for ClinicAdminInviteHandler and Identity Infrastructure DI. TDD RED confirmed handler/endpoint expected repository persistence and missing SQL migration/repository shape. Identity focused ClinicAdminInvite tests PASS 8/8; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 389/389; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect LOW. Runtime/server-test smoke not run; Identity runtime now needs `ConnectionStrings:IdentityDb` or `CLINICSAAS_IDENTITY_POSTGRESQL` before starting.
 BE-ID-CLINIC-ADMIN-INVITE-CONTRACT-01 / BE-OA-ONBOARDING-ADMIN-INVITE-WORKER-01 verify PASS source/local: GitNexus pre-edit impact LOW for Identity Application DI and Tenant onboarding repository/DI symbols; TDD RED confirmed missing Identity invite contract/handler/endpoint and Tenant admin-invite processor/worker/claim shape. IdentityService.Tests PASS 9/9; TenantService focused admin-invite + SQL-shape tests PASS 10/10; git diff --check PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 385/385; docker compose config PASS; GitNexus detect MEDIUM expected Identity/Tenant onboarding DI/repository flow. Runtime/server-test smoke not run in this slice; worker remains disabled by default and real email/user provisioning remains future provider work.
@@ -58,7 +60,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
-- Owner onboarding backend contracts now have provider-free template/custom-domain/logo-metadata/admin-invite workers, SQL-persisted Identity invite rows, and pending Clinic Admin user/role provisioning. Real logo binary storage, custom-domain DNS/ACME, email invite delivery, password setup token, and auth provider integration remain future worker/provider slices.
+- Owner onboarding backend contracts now have provider-free template/custom-domain/logo-metadata/admin-invite workers, SQL-persisted Identity invite rows, pending Clinic Admin user/role provisioning, password setup token hash persistence, and safe invite delivery outbox rows. Real logo binary storage, custom-domain DNS/ACME, email provider delivery, password setup endpoint/token redemption, and auth provider integration remain future worker/provider slices.
 - Payment lifecycle, payment provider integration, webhook handling, PDF export, reminders, and production billing credentials remain out of scope.
 - Data Protection key-ring persistence is verified on server-test. Production/staging still need an operator-owned mounted key-ring path decision before production rollout.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
@@ -67,7 +69,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Later worker/provider slices for Clinic Admin invite email delivery/password setup, logo binary storage, custom-domain DNS/ACME, or billing payment provider/webhook/PDF/email worker.
+1. Later worker/provider slices for Clinic Admin invite email delivery/password setup redemption, logo binary storage, custom-domain DNS/ACME, or billing payment provider/webhook/PDF/email worker.
 2. ACME staging env fill/readiness after real operator values exist.
 
 ## Archive Index

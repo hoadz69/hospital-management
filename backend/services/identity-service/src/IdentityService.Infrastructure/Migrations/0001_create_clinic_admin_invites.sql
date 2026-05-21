@@ -45,6 +45,33 @@ create table if not exists identity.user_roles (
 create unique index if not exists ux_identity_user_roles_user_role
     on identity.user_roles (user_id, role_name);
 
+-- Bảng token đặt mật khẩu một lần cho user pending.
+create table if not exists identity.password_setup_tokens (
+    -- Định danh token dùng trong link setup sau này.
+    id uuid not null,
+    -- Tenant scope của token.
+    tenant_id uuid not null,
+    -- User pending được phép dùng token.
+    user_id uuid not null,
+    -- Hash SHA-256 của raw token; raw token không được lưu trong DB.
+    token_hash text not null,
+    -- Trạng thái token: active, used, expired, revoked.
+    status text not null,
+    -- Thời điểm token hết hạn theo UTC.
+    expires_at_utc timestamptz not null,
+    -- Thời điểm tạo token theo UTC.
+    created_at_utc timestamptz not null default now(),
+    -- Thời điểm cập nhật gần nhất theo UTC.
+    updated_at_utc timestamptz not null default now(),
+    constraint pk_password_setup_tokens primary key (id),
+    constraint fk_password_setup_tokens_user_id foreign key (user_id) references identity.users (id),
+    constraint ck_password_setup_tokens_status check (status in ('active', 'used', 'expired', 'revoked'))
+);
+
+-- Query path chính: tìm token active theo user hoặc dọn token hết hạn theo tenant.
+create index if not exists idx_password_setup_tokens_user_status
+    on identity.password_setup_tokens (user_id, status, expires_at_utc);
+
 -- Bảng lưu lời mời Clinic Admin do Owner Super Admin tạo trong luồng onboarding.
 create table if not exists identity.clinic_admin_invites (
     -- Định danh lời mời dùng cho audit và worker gửi email sau này.
@@ -80,15 +107,56 @@ create unique index if not exists ux_clinic_admin_invites_tenant_email
 create index if not exists idx_clinic_admin_invites_tenant_created_at
     on identity.clinic_admin_invites (tenant_id, created_at_utc desc);
 
+-- Bảng outbox delivery để provider email xử lý lời mời sau này.
+create table if not exists identity.invite_delivery_outbox (
+    -- Định danh outbox message.
+    id uuid not null,
+    -- Tenant scope của message.
+    tenant_id uuid not null,
+    -- Lời mời gốc cần gửi.
+    invite_id uuid not null,
+    -- User pending nhận lời mời.
+    user_id uuid not null,
+    -- Email nhận lời mời.
+    recipient_email text not null,
+    -- Kênh delivery, hiện chuẩn bị email.
+    delivery_channel text not null,
+    -- Template email cần dùng.
+    template_key text not null,
+    -- Payload an toàn cho worker; không chứa raw password setup token.
+    payload_json jsonb not null default '{}'::jsonb,
+    -- Trạng thái outbox: queued, sent, failed, cancelled.
+    status text not null,
+    -- Thời điểm tạo message theo UTC.
+    created_at_utc timestamptz not null default now(),
+    -- Thời điểm cập nhật gần nhất theo UTC.
+    updated_at_utc timestamptz not null default now(),
+    constraint pk_invite_delivery_outbox primary key (id),
+    constraint fk_invite_delivery_outbox_invite_id foreign key (invite_id) references identity.clinic_admin_invites (id),
+    constraint fk_invite_delivery_outbox_user_id foreign key (user_id) references identity.users (id),
+    constraint ck_invite_delivery_outbox_status check (status in ('queued', 'sent', 'failed', 'cancelled')),
+    constraint ck_invite_delivery_outbox_channel check (delivery_channel in ('email'))
+);
+
+-- Query path chính: worker lấy outbox queued cũ nhất trước theo tenant.
+create index if not exists idx_invite_delivery_outbox_status_created_at
+    on identity.invite_delivery_outbox (status, created_at_utc, tenant_id);
+
 comment on table identity.clinic_admin_invites is 'Lưu lời mời Clinic Admin thuộc tenant để Identity Service xử lý onboarding.';
 comment on table identity.users is 'Lưu user tenant-scoped tối thiểu của Identity Service.';
 comment on table identity.user_roles is 'Lưu role tenant-scoped của user Identity.';
+comment on table identity.password_setup_tokens is 'Lưu hash token đặt mật khẩu một lần cho user pending.';
+comment on table identity.invite_delivery_outbox is 'Lưu outbox email invite để provider delivery xử lý bất đồng bộ.';
 comment on column identity.clinic_admin_invites.tenant_id is 'Tenant nhận lời mời Clinic Admin.';
 comment on column identity.clinic_admin_invites.normalized_email is 'Email Clinic Admin đã chuẩn hóa lower-case để enforce unique trong tenant.';
 comment on column identity.clinic_admin_invites.status is 'Trạng thái lời mời: queued, sent, accepted, expired hoặc failed.';
 comment on column identity.clinic_admin_invites.provisioned_user_id is 'User pending đã được provision cho lời mời Clinic Admin.';
 comment on column identity.users.normalized_email is 'Email user đã chuẩn hóa lower-case để enforce unique trong tenant.';
 comment on column identity.user_roles.role_name is 'Role chuẩn gán cho user, ví dụ clinic.admin.';
+comment on column identity.password_setup_tokens.token_hash is 'Hash SHA-256 của raw token đặt mật khẩu; không lưu raw token trong DB.';
+comment on column identity.password_setup_tokens.expires_at_utc is 'Thời điểm token đặt mật khẩu hết hạn theo UTC.';
+comment on column identity.invite_delivery_outbox.payload_json is 'Payload an toàn cho worker gửi email, không chứa raw password setup token.';
 comment on index identity.ux_clinic_admin_invites_tenant_email is 'Đảm bảo một email chỉ có một lời mời Clinic Admin trong cùng tenant ở MVP.';
 comment on index identity.ux_identity_users_tenant_email is 'Đảm bảo một email chỉ có một user Identity trong cùng tenant.';
 comment on index identity.ux_identity_user_roles_user_role is 'Đảm bảo mỗi user chỉ nhận một role cùng tên một lần.';
+comment on index identity.idx_invite_delivery_outbox_status_created_at is 'Hỗ trợ worker claim outbox queued cũ nhất theo tenant.';
