@@ -1,5 +1,6 @@
 import {
   authLoginRoutePath,
+  buildClinicAdminLogoutRedirect,
   buildClinicAdminLoginRedirect,
   clinicAdminProtectedRouteMeta,
   patientAppointmentsRoutePath,
@@ -30,6 +31,13 @@ const redirectWithTenant = buildClinicAdminLoginRedirect(
 );
 redirectWithTenant satisfies ClinicAdminLoginRedirect;
 redirectWithTenant.query.tenantId satisfies string | undefined;
+
+const logoutWithoutTenant = buildClinicAdminLogoutRedirect();
+logoutWithoutTenant.path satisfies typeof authLoginRoutePath;
+
+const logoutWithTenant = buildClinicAdminLogoutRedirect("11111111-1111-4111-8111-111111111111");
+logoutWithTenant.path satisfies typeof authLoginRoutePath;
+logoutWithTenant.query.tenantId satisfies string | undefined;
 
 clearClinicAdminSession satisfies () => void;
 logoutClinicAdminSession satisfies () => void;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   patientLabResultRows,
@@ -10,14 +10,17 @@ import {
 } from "../components/patientLabResultsModel";
 import {
   bookingRoutePath,
+  buildClinicAdminLogoutRedirect,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
 } from "../router";
+import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
 const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
 const labStatus = ref("");
+const router = useRouter();
 
 const selectedLab = computed(() => patientLabResultRows.find((result) => result.id === selectedLabId.value) ?? patientLabResultRows[0]);
 
@@ -28,6 +31,12 @@ function selectLab(resultId: string) {
 
 function showPendingStatus(context: string) {
   labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
+}
+
+function logoutFromPatientPortal() {
+  const session = readClinicAdminSession();
+  logoutClinicAdminSession();
+  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -47,7 +56,10 @@ function showPendingStatus(context: string) {
         <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
       </nav>
 
-      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+      <div class="patient-session-actions">
+        <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+      </div>
     </header>
 
     <PatientMobileShell active-tab="labs" @pending="labStatus = $event" />
@@ -182,6 +194,7 @@ function showPendingStatus(context: string) {
 .patient-nav a,
 .patient-nav button,
 .booking-link,
+.session-logout,
 .lab-heading button,
 .lab-list-row,
 .pdf-action {
@@ -221,6 +234,20 @@ function showPendingStatus(context: string) {
   color: var(--color-on-brand);
   box-shadow: var(--shadow-button);
   padding: 0 var(--space-4);
+}
+
+.patient-session-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.session-logout {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
 }
 
 .lab-shell {
@@ -408,6 +435,7 @@ function showPendingStatus(context: string) {
 
 .patient-nav a:hover,
 .patient-nav button:hover,
+.session-logout:hover,
 .lab-heading button:hover,
 .lab-list-row:hover,
 .pdf-action:hover {
@@ -418,6 +446,7 @@ function showPendingStatus(context: string) {
 .patient-nav a:focus-visible,
 .patient-nav button:focus-visible,
 .booking-link:focus-visible,
+.session-logout:focus-visible,
 .lab-heading button:focus-visible,
 .lab-list-row:focus-visible,
 .pdf-action:focus-visible {
@@ -442,6 +471,11 @@ function showPendingStatus(context: string) {
     width: 100%;
     justify-content: flex-start;
   }
+
+  .patient-session-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 620px) {
@@ -454,9 +488,15 @@ function showPendingStatus(context: string) {
   }
 
   .booking-link,
+  .session-logout,
   .lab-heading button,
   .pdf-action {
     width: 100%;
+  }
+
+  .patient-session-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>

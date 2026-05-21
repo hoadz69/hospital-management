@@ -6,6 +6,49 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-ID-CLINIC-ADMIN-LOGOUT-UI-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Them entry point dang xuat toi thieu tren cac route public-web `/patient/*` da duoc guard, xoa `jwt-internal` session trong `sessionStorage`, roi dua nguoi dung ve `/auth/login` va giu `tenantId` neu session hop le con doc duoc.
+
+Scope:
+- Frontend public web only.
+- Add a typed logout redirect builder near the existing public-web router helpers.
+- Add logout control to patient dashboard, appointments, lab results, and messages topbar using the existing `logoutClinicAdminSession()` helper.
+- Do not add refresh token, backend revoke, cookie auth, OIDC, or cross-app redirect.
+
+Allowed files:
+- Modify: `frontend/apps/public-web/src/router/index.ts`
+- Modify: `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- Modify: `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- Modify: `frontend/apps/public-web/src/pages/PatientLabResultsPage.vue`
+- Modify: `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- Modify: `frontend/apps/public-web/src/type-tests/publicAuthGuardRoute.type-test.ts`
+- Optional docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Each guarded patient route has a visible logout control in the topbar.
+- Logout clears the stored Clinic Admin session and routes to `/auth/login`.
+- When a readable session exists before clearing, logout redirect includes that session `tenantId`.
+- No token is rendered in UI or docs.
+- Full frontend `typecheck` and `build` PASS.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+GitNexus note:
+- `Patient*.vue` page symbols and `logoutClinicAdminSession` are not indexed by GitNexus, so pre-edit impact returned UNKNOWN; fallback is source review of public-web patient pages plus focused frontend verify.
+
+Current stopping point:
+- Added typed logout redirect builder, visible logout controls on all guarded public-web patient topbars, and route push back to `/auth/login` after clearing the stored session.
+- Verify PASS: TDD RED public-web typecheck failed on missing `buildClinicAdminLogoutRedirect`; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only.
+- Runtime browser smoke skipped because stable JWT runtime config and non-placeholder tenant env remain unavailable; behavior is source/typecheck/build verified only.
+
 **FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Done/Verified source/typecheck/build.**
 
 Goal:

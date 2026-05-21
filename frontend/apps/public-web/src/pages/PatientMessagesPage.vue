@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   patientMessageConversations,
@@ -9,15 +9,18 @@ import {
 } from "../components/patientMessagesModel";
 import {
   bookingRoutePath,
+  buildClinicAdminLogoutRedirect,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
 } from "../router";
+import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
 const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
 const draftMessage = ref("");
 const messageStatus = ref("");
+const router = useRouter();
 
 const selectedThread = computed(
   () => patientMessageConversations.find((thread) => thread.id === selectedThreadId.value) ?? patientMessageConversations[0]
@@ -30,6 +33,12 @@ function selectThread(threadId: string) {
 
 function showPendingStatus(context: string) {
   messageStatus.value = `${context}: ${patientMessageUnavailableStatus}`;
+}
+
+function logoutFromPatientPortal() {
+  const session = readClinicAdminSession();
+  logoutClinicAdminSession();
+  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -49,7 +58,10 @@ function showPendingStatus(context: string) {
         <RouterLink :to="patientMessagesRoutePath" aria-current="page">Tin nhan</RouterLink>
       </nav>
 
-      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+      <div class="patient-session-actions">
+        <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+      </div>
     </header>
 
     <PatientMobileShell @pending="messageStatus = $event" />
@@ -197,6 +209,7 @@ function showPendingStatus(context: string) {
 .patient-nav a,
 .patient-nav button,
 .booking-link,
+.session-logout,
 .messages-heading button,
 .conversation-row,
 .chat-heading button,
@@ -237,6 +250,20 @@ function showPendingStatus(context: string) {
   color: var(--color-on-brand);
   box-shadow: var(--shadow-button);
   padding: 0 var(--space-4);
+}
+
+.patient-session-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.session-logout {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
 }
 
 .messages-shell {
@@ -457,6 +484,7 @@ function showPendingStatus(context: string) {
 
 .patient-nav a:hover,
 .patient-nav button:hover,
+.session-logout:hover,
 .messages-heading button:hover,
 .conversation-row:hover,
 .chat-heading button:hover,
@@ -469,6 +497,7 @@ function showPendingStatus(context: string) {
 .patient-nav a:focus-visible,
 .patient-nav button:focus-visible,
 .booking-link:focus-visible,
+.session-logout:focus-visible,
 .messages-heading button:focus-visible,
 .conversation-row:focus-visible,
 .chat-heading button:focus-visible,
@@ -496,6 +525,11 @@ function showPendingStatus(context: string) {
     justify-content: flex-start;
   }
 
+  .patient-session-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .message-bubble {
     max-width: 100%;
   }
@@ -511,11 +545,17 @@ function showPendingStatus(context: string) {
   }
 
   .booking-link,
+  .session-logout,
   .messages-heading button,
   .chat-heading button,
   .composer-actions,
   .composer-actions button {
     width: 100%;
+  }
+
+  .patient-session-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .composer-actions {

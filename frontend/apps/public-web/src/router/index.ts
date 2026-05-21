@@ -46,10 +46,24 @@ export type ClinicAdminLoginRedirect = {
   };
 };
 
+export type ClinicAdminLogoutRedirect = {
+  path: typeof authLoginRoutePath;
+  query: {
+    tenantId?: string;
+  };
+};
+
 export function buildClinicAdminLoginRedirect(fullPath: string, tenantId?: string): ClinicAdminLoginRedirect {
   return {
     path: authLoginRoutePath,
     query: tenantId ? { redirect: fullPath, tenantId } : { redirect: fullPath }
+  };
+}
+
+export function buildClinicAdminLogoutRedirect(tenantId?: string): ClinicAdminLogoutRedirect {
+  return {
+    path: authLoginRoutePath,
+    query: tenantId ? { tenantId } : {}
   };
 }
 

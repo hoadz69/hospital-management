@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   patientDashboardHistoryRows,
@@ -12,11 +12,20 @@ import {
   patientDashboardUnavailableStatus,
   patientDashboardUpcomingAppointment
 } from "../components/patientDashboardModel";
+import { buildClinicAdminLogoutRedirect } from "../router";
+import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
 const dashboardStatus = ref("");
+const router = useRouter();
 
 function showPendingStatus(context: string) {
   dashboardStatus.value = `${context}: ${patientDashboardUnavailableStatus}`;
+}
+
+function logoutFromPatientPortal() {
+  const session = readClinicAdminSession();
+  logoutClinicAdminSession();
+  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -41,7 +50,10 @@ function showPendingStatus(context: string) {
         </component>
       </nav>
 
-      <button class="patient-avatar" type="button" @click="showPendingStatus('Ho so ca nhan')">ML</button>
+      <div class="patient-session-actions">
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+        <button class="patient-avatar" type="button" @click="showPendingStatus('Ho so ca nhan')">ML</button>
+      </div>
     </header>
 
     <PatientMobileShell active-tab="home" @pending="dashboardStatus = $event" />
@@ -247,6 +259,7 @@ function showPendingStatus(context: string) {
 }
 
 .patient-nav button,
+.session-logout,
 .patient-avatar,
 .panel-heading button,
 .lab-row button,
@@ -274,6 +287,23 @@ function showPendingStatus(context: string) {
   background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-elevated));
   color: var(--color-brand-primary);
   font-weight: 950;
+}
+
+.patient-session-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.session-logout {
+  min-height: 40px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  padding: 0 var(--space-3);
+  font-weight: 850;
+  white-space: nowrap;
 }
 
 .dashboard-shell {
@@ -494,6 +524,7 @@ function showPendingStatus(context: string) {
 
 .patient-nav button:hover,
 .quick-action:hover,
+.session-logout:hover,
 .patient-avatar:hover,
 .panel-heading button:hover,
 .lab-row button:hover {
@@ -504,6 +535,7 @@ function showPendingStatus(context: string) {
 .dashboard-hero a:focus-visible,
 .quick-action:focus-visible,
 .patient-nav button:focus-visible,
+.session-logout:focus-visible,
 .patient-avatar:focus-visible,
 .panel-heading button:focus-visible,
 .lab-row button:focus-visible {
@@ -526,6 +558,11 @@ function showPendingStatus(context: string) {
   .patient-nav {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .patient-session-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .appointment-time {

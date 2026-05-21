@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-ID-CLINIC-ADMIN-LOGOUT-UI-01**: Done/Verified source/typecheck/build. Guarded public-web `/patient/*` topbars now expose a visible logout control that clears the stored `jwt-internal` session and redirects to `/auth/login`, preserving the session tenant id when readable. Runtime browser smoke skipped until stable JWT runtime config and non-placeholder tenant env exist.
 - **FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01**: Done/Verified source/typecheck/build. Public web `/patient/*` routes now require a valid stored `jwt-internal` Clinic Admin session, invalid/expired sessions are cleared by the existing reader, missing sessions redirect to `/auth/login?redirect=<target>`, and a minimal `logoutClinicAdminSession()` clear-session API exists. Runtime browser smoke skipped until stable JWT runtime config and non-placeholder tenant env exist.
 - **FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01**: Done/Verified source/typecheck/build + real UI/API smoke. Public web `/auth/login` stores a minimal Clinic Admin JWT session in `sessionStorage` only when Gateway/Identity returns complete `jwt-internal` metadata, clears stale/placeholder sessions otherwise, and never renders the token. This is not refresh-token/OIDC/logout/route-guard production auth yet.
 - **FE-ID-CLINIC-ADMIN-LOGIN-API-01**: Done/Verified source/local. Public web `/auth/login` now calls the provider-free Gateway/Identity Clinic Admin login contract with `tenantId` from query/env plus email/password, shows placeholder-RBAC or JWT-session success/error state, and password setup links back to login with the activated tenant id.
@@ -30,6 +31,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-ID-CLINIC-ADMIN-LOGOUT-UI-01 verify PASS source/typecheck/build: TDD RED public-web typecheck failed on missing `buildClinicAdminLogoutRedirect`; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only. Runtime browser smoke skipped until stable JWT runtime config and non-placeholder tenant env exist.
 FE-ID-CLINIC-ADMIN-LOGIN-API-01 verify PASS source/local + real UI/API smoke: TDD RED confirmed missing ClinicAdminLogin shared/API client contract; full frontend typecheck PASS; full frontend build PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect MEDIUM due full dirty Identity/Gateway + FE scope. Runtime Gateway API smoke for same login contract PASS after Identity/Gateway redeploy: valid 200, wrong password 400, authMode placeholder-rbac, cleanup 0. Browser UI smoke PASS through Vite same-origin proxy + SSH tunnel: `/auth/login?tenantId=...` POST `/api/identity/clinic-admin/login` returned 200 and UI showed placeholder-rbac success; cleanup leftovers 0.
 FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01 verify PASS source/typecheck/build + real UI/API smoke: TDD RED public-web typecheck failed on missing `clinicAdminSession`; GREEN added `clinicAdminSession` helper plus login-page sessionStorage wiring. Full frontend typecheck PASS, full frontend build PASS, `git diff --check` PASS with LF/CRLF warnings only, GitNexus detect MEDIUM due full dirty Identity/Gateway/public-web scope. Real UI/API smoke PASS through Vite same-origin proxy + SSH tunnel to temporary VPS JWT Gateway/Identity: login status showed JWT session saved, sessionStorage metadata `authMode=jwt-internal`, `tokenType=Bearer`, `claimsMode=jwt-claims`, tenant/email/role match, token present but not printed, expiry future; DB cleanup leftovers `0`, temp containers/tunnels/processes cleaned. Console only favicon `404` plus first discarded smoke attempt env mismatch noise.
 FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 verify PASS source/typecheck/build: TDD RED public-web typecheck failed on missing route guard exports and logout helper; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect LOW. Runtime browser smoke skipped until stable JWT runtime config and non-placeholder tenant env exist.
@@ -61,7 +63,7 @@ Server-test patient emergency smoke PASS through Gateway.
 ## Next
 
 1. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, logo storage, and custom-domain DNS/ACME.
-2. Production auth refresh/logout UI polish or external provider follow-up after storage/security policy decision.
+2. Production auth refresh token/OIDC/external provider follow-up after storage/security policy decision.
 3. Later backend billing provider/webhook/PDF/email worker slice when approved.
 4. New V3 frame or next approved Clinic Admin API/UI slice.
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   patientAppointmentActionLabels,
@@ -10,10 +10,18 @@ import {
   type PatientAppointmentAction,
   type PatientAppointmentFilterId
 } from "../components/patientAppointmentsModel";
-import { bookingRoutePath, patientDashboardRoutePath, patientLabResultsRoutePath, patientMessagesRoutePath } from "../router";
+import {
+  bookingRoutePath,
+  buildClinicAdminLogoutRedirect,
+  patientDashboardRoutePath,
+  patientLabResultsRoutePath,
+  patientMessagesRoutePath
+} from "../router";
+import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
 const activeFilter = ref<PatientAppointmentFilterId>("all");
 const appointmentStatus = ref("");
+const router = useRouter();
 
 const visibleAppointments = computed(() => {
   if (activeFilter.value === "all") {
@@ -30,6 +38,12 @@ function selectFilter(filterId: PatientAppointmentFilterId) {
 
 function showPendingStatus(action: PatientAppointmentAction, service: string) {
   appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}: ${patientAppointmentUnavailableStatus}`;
+}
+
+function logoutFromPatientPortal() {
+  const session = readClinicAdminSession();
+  logoutClinicAdminSession();
+  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -49,7 +63,10 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
         <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
       </nav>
 
-      <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+      <div class="patient-session-actions">
+        <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+      </div>
     </header>
 
     <PatientMobileShell active-tab="appointments" @pending="appointmentStatus = $event" />
@@ -189,6 +206,7 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
 .patient-nav a,
 .patient-nav button,
 .booking-link,
+.session-logout,
 .filter-bar button,
 .appointment-actions button,
 .empty-state a {
@@ -228,6 +246,20 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
   color: var(--color-on-brand);
   box-shadow: var(--shadow-button);
   padding: 0 var(--space-4);
+}
+
+.patient-session-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.session-logout {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-muted);
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
 }
 
 .appointments-shell {
@@ -419,6 +451,7 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
 
 .patient-nav a:hover,
 .patient-nav button:hover,
+.session-logout:hover,
 .filter-bar button:hover,
 .appointment-actions button:hover {
   background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
@@ -428,6 +461,7 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
 .patient-nav a:focus-visible,
 .patient-nav button:focus-visible,
 .booking-link:focus-visible,
+.session-logout:focus-visible,
 .filter-bar button:focus-visible,
 .appointment-actions button:focus-visible,
 .empty-state a:focus-visible {
@@ -458,6 +492,11 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
   .appointment-actions {
     justify-content: start;
   }
+
+  .patient-session-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 620px) {
@@ -477,8 +516,14 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
   .filter-bar button,
   .appointment-actions button,
   .booking-link,
+  .session-logout,
   .empty-state a {
     width: 100%;
+  }
+
+  .patient-session-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>
