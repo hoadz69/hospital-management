@@ -77,22 +77,17 @@ export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEd
       address: patient.address
     },
     insurance: {
-      provider: "BHYT / Bảo hiểm tư nhân",
-      policyCode: "HĐ chờ customer-service encrypted field",
-      expiresAt: "2026-12-31",
-      plan: patient.totalVisits >= 8 ? "Chăm sóc mạn tính" : "Gói tiêu chuẩn",
-      verifyStatus: "Chưa verify qua insurance provider"
+      provider: patient.insurance.provider,
+      policyCode: patient.insurance.policyCode,
+      expiresAt: patient.insurance.expiresAt ? formatDateInput(patient.insurance.expiresAt) : "",
+      plan: patient.insurance.plan,
+      verifyStatus: patient.insurance.verifyStatus
     },
     emergencyContacts: [
       {
-        name: "Nguyễn Minh Anh",
-        relationship: "Người thân",
-        phone: "0901 *** 222"
-      },
-      {
-        name: "Trần Gia Bảo",
-        relationship: "Liên hệ dự phòng",
-        phone: "0901 *** 333"
+        name: patient.emergencyContact.name || "Chưa có liên hệ khẩn",
+        relationship: patient.emergencyContact.relationship || "Chờ Customer emergency contact API",
+        phone: patient.emergencyContact.phone || "Chưa có số điện thoại"
       }
     ],
     history: {

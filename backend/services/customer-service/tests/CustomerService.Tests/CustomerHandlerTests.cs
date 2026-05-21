@@ -129,6 +129,116 @@ public class CustomerHandlerTests
     }
 
     [Fact]
+    public async Task UpdatePatientInsurance_ValidInput_UpdatesExistingPatientInsurance()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var existing = new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        };
+        _repo.GetByIdAsync(tenantId, patientId).Returns(existing);
+
+        var result = await _handler.UpdatePatientInsuranceAsync(
+            tenantId,
+            patientId,
+            "  BHYT  ",
+            "  HS-123  ",
+            new DateOnly(2027, 12, 31),
+            "  Goi tieu chuan  ",
+            "  verified  ");
+
+        Assert.NotNull(result);
+        Assert.Equal("BHYT", result.InsuranceProvider);
+        Assert.Equal("HS-123", result.InsurancePolicyCode);
+        Assert.Equal(new DateOnly(2027, 12, 31), result.InsuranceExpiresAt);
+        Assert.Equal("Goi tieu chuan", result.InsurancePlan);
+        Assert.Equal("verified", result.InsuranceVerifyStatus);
+        await _repo.Received(1).UpdateInsuranceAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.InsuranceProvider == "BHYT"
+            && entity.InsurancePolicyCode == "HS-123"
+            && entity.InsuranceVerifyStatus == "verified"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientInsurance_MissingPatient_ReturnsNullWithoutUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+
+        var result = await _handler.UpdatePatientInsuranceAsync(
+            tenantId,
+            patientId,
+            "BHYT",
+            "HS-123",
+            new DateOnly(2027, 12, 31),
+            "Goi tieu chuan",
+            "verified");
+
+        Assert.Null(result);
+        await _repo.DidNotReceive().UpdateInsuranceAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
+    public async Task UpdatePatientEmergencyContact_ValidInput_UpdatesExistingPatientEmergencyContact()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var existing = new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        };
+        _repo.GetByIdAsync(tenantId, patientId).Returns(existing);
+
+        var result = await _handler.UpdatePatientEmergencyContactAsync(
+            tenantId,
+            patientId,
+            "  Nguyen Minh Anh  ",
+            "  Nguoi than  ",
+            " 0901000222 ");
+
+        Assert.NotNull(result);
+        Assert.Equal("Nguyen Minh Anh", result.EmergencyContactName);
+        Assert.Equal("Nguoi than", result.EmergencyContactRelationship);
+        Assert.Equal("0901000222", result.EmergencyContactPhone);
+        await _repo.Received(1).UpdateEmergencyContactAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.EmergencyContactName == "Nguyen Minh Anh"
+            && entity.EmergencyContactRelationship == "Nguoi than"
+            && entity.EmergencyContactPhone == "0901000222"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientEmergencyContact_MissingPatient_ReturnsNullWithoutUpdate()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+
+        var result = await _handler.UpdatePatientEmergencyContactAsync(
+            tenantId,
+            patientId,
+            "Nguyen Minh Anh",
+            "Nguoi than",
+            "0901000222");
+
+        Assert.Null(result);
+        await _repo.DidNotReceive().UpdateEmergencyContactAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
     public async Task UpdatePatient_EmptyTenant_Throws()
     {
         await Assert.ThrowsAsync<ArgumentException>(

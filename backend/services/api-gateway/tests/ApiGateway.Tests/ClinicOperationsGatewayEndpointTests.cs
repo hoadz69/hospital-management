@@ -55,7 +55,9 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("POST", "/api/tenants/{tenantId:guid}/patients/"),
-            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}")
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/insurance"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -199,6 +201,64 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
         Assert.Equal(1, fixture.CustomerClient.InvocationCount);
         Assert.Equal("corr-customer-update", fixture.CustomerClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task CustomerUpdatePatientInsuranceRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/insurance");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-insurance");
+        request.Content = JsonContent.Create(new
+        {
+            provider = "BHYT",
+            policyCode = "HS-123",
+            expiresAt = new DateOnly(2027, 12, 31),
+            plan = "Goi tieu chuan",
+            verifyStatus = "verified"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-insurance", fixture.CustomerClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task CustomerUpdatePatientEmergencyContactRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/emergency-contact");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-emergency");
+        request.Content = JsonContent.Create(new
+        {
+            name = "Nguyen Minh Anh",
+            relationship = "Nguoi than",
+            phone = "0901000222"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-emergency", fixture.CustomerClient.LastCorrelationId);
     }
 
     [Fact]
@@ -475,6 +535,30 @@ public sealed class ClinicOperationsGatewayEndpointTests
             => throw new NotSupportedException("Gateway HTTP test only invokes patient list.");
 
         public Task<HttpResponseMessage> UpdatePatientAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> UpdatePatientInsuranceAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> UpdatePatientEmergencyContactAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
         {
             InvocationCount++;
             LastPatientId = patientId;

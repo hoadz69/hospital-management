@@ -14,6 +14,14 @@ public sealed class PatientEntity
     public string Email { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
     public string Status { get; set; } = "active";
+    public string InsuranceProvider { get; set; } = string.Empty;
+    public string InsurancePolicyCode { get; set; } = string.Empty;
+    public DateOnly? InsuranceExpiresAt { get; set; }
+    public string InsurancePlan { get; set; } = string.Empty;
+    public string InsuranceVerifyStatus { get; set; } = string.Empty;
+    public string EmergencyContactName { get; set; } = string.Empty;
+    public string EmergencyContactRelationship { get; set; } = string.Empty;
+    public string EmergencyContactPhone { get; set; } = string.Empty;
     public DateTime? LastVisit { get; set; }
     public int TotalVisits { get; set; }
     public DateTime CreatedAt { get; set; }

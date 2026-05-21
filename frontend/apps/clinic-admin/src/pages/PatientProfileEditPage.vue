@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import type { Patient, UpdatePatientRequest } from "@clinic-saas/shared-types";
+import type {
+  Patient,
+  UpdatePatientEmergencyContactRequest,
+  UpdatePatientInsuranceRequest,
+  UpdatePatientRequest
+} from "@clinic-saas/shared-types";
 import { StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildPatientProfileEditDraft,
@@ -19,6 +24,8 @@ const activeTab = ref<PatientProfileEditTab>("Thông tin");
 const editStatus = ref("");
 const saving = ref(false);
 const coreForm = ref<UpdatePatientRequest | null>(null);
+const insuranceForm = ref<UpdatePatientInsuranceRequest | null>(null);
+const emergencyContactForm = ref<UpdatePatientEmergencyContactRequest | null>(null);
 
 const patientId = computed(() => String(route.params.patientId ?? ""));
 const patient = computed(() => patients.value.find((item) => item.id === patientId.value) ?? null);
@@ -41,6 +48,24 @@ function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
   };
 }
 
+function buildInsuranceForm(patientRecord: Patient): UpdatePatientInsuranceRequest {
+  return {
+    provider: patientRecord.insurance.provider,
+    policyCode: patientRecord.insurance.policyCode,
+    expiresAt: patientRecord.insurance.expiresAt ? patientRecord.insurance.expiresAt.slice(0, 10) : null,
+    plan: patientRecord.insurance.plan,
+    verifyStatus: patientRecord.insurance.verifyStatus
+  };
+}
+
+function buildEmergencyContactForm(patientRecord: Patient): UpdatePatientEmergencyContactRequest {
+  return {
+    name: patientRecord.emergencyContact.name,
+    relationship: patientRecord.emergencyContact.relationship,
+    phone: patientRecord.emergencyContact.phone
+  };
+}
+
 async function saveCoreProfile() {
   if (!patient.value || !coreForm.value) {
     return;
@@ -58,6 +83,58 @@ async function saveCoreProfile() {
   } finally {
     saving.value = false;
   }
+}
+
+async function saveInsuranceProfile() {
+  if (!patient.value || !insuranceForm.value) {
+    return;
+  }
+
+  saving.value = true;
+  editStatus.value = "";
+  try {
+    const saved = await clinicOperationsClient.updatePatientInsurance(patient.value.id, insuranceForm.value);
+    patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
+    editStatus.value =
+      "Đã lưu bảo hiểm qua Customer patient insurance API; provider verification tự động và audit mã hóa vẫn chờ contract riêng.";
+  } catch (error) {
+    editStatus.value = error instanceof Error ? error.message : "Không lưu được thông tin bảo hiểm.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function saveEmergencyContactProfile() {
+  if (!patient.value || !emergencyContactForm.value) {
+    return;
+  }
+
+  saving.value = true;
+  editStatus.value = "";
+  try {
+    const saved = await clinicOperationsClient.updatePatientEmergencyContact(patient.value.id, emergencyContactForm.value);
+    patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
+    editStatus.value =
+      "Đã lưu liên hệ khẩn qua Customer patient emergency contact API; field-level encryption và audit mã hóa vẫn chờ contract riêng.";
+  } catch (error) {
+    editStatus.value = error instanceof Error ? error.message : "Không lưu được liên hệ khẩn.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+function saveActiveSection() {
+  if (activeTab.value === "Bảo hiểm") {
+    void saveInsuranceProfile();
+    return;
+  }
+
+  if (activeTab.value === "Liên hệ khẩn") {
+    void saveEmergencyContactProfile();
+    return;
+  }
+
+  void saveCoreProfile();
 }
 
 function recordCancelAction() {
@@ -85,6 +162,8 @@ watch(
   patient,
   (patientRecord) => {
     coreForm.value = patientRecord ? buildCoreForm(patientRecord) : null;
+    insuranceForm.value = patientRecord ? buildInsuranceForm(patientRecord) : null;
+    emergencyContactForm.value = patientRecord ? buildEmergencyContactForm(patientRecord) : null;
   },
   { immediate: true }
 );
@@ -182,19 +261,46 @@ watch(
           </label>
         </div>
 
-        <div v-else-if="activeTab === 'Bảo hiểm'" class="field-grid">
-          <label v-for="row in fieldRows(draft.insurance)" :key="row.label" class="profile-field">
-            <span>{{ row.label }}</span>
-            <input :value="row.value" readonly />
+        <div v-else-if="activeTab === 'Bảo hiểm' && insuranceForm" class="field-grid">
+          <label class="profile-field">
+            <span>Provider</span>
+            <input v-model="insuranceForm.provider" autocomplete="off" />
+          </label>
+          <label class="profile-field">
+            <span>Policy code</span>
+            <input v-model="insuranceForm.policyCode" autocomplete="off" />
+          </label>
+          <label class="profile-field">
+            <span>Expires at</span>
+            <input
+              :value="insuranceForm.expiresAt ?? ''"
+              type="date"
+              @input="insuranceForm.expiresAt = ($event.target as HTMLInputElement).value || null"
+            />
+          </label>
+          <label class="profile-field">
+            <span>Plan</span>
+            <input v-model="insuranceForm.plan" autocomplete="off" />
+          </label>
+          <label class="profile-field profile-field--wide">
+            <span>Verify status</span>
+            <input v-model="insuranceForm.verifyStatus" autocomplete="off" />
           </label>
         </div>
 
-        <div v-else-if="activeTab === 'Liên hệ khẩn'" class="contacts-grid">
-          <article v-for="contact in draft.emergencyContacts" :key="contact.name" class="contact-card">
-            <strong>{{ contact.name }}</strong>
-            <span>{{ contact.relationship }}</span>
-            <span>{{ contact.phone }}</span>
-          </article>
+        <div v-else-if="activeTab === 'Liên hệ khẩn' && emergencyContactForm" class="field-grid">
+          <label class="profile-field">
+            <span>Tên liên hệ</span>
+            <input v-model="emergencyContactForm.name" autocomplete="off" />
+          </label>
+          <label class="profile-field">
+            <span>Mối quan hệ</span>
+            <input v-model="emergencyContactForm.relationship" autocomplete="off" />
+          </label>
+          <label class="profile-field">
+            <span>Số điện thoại</span>
+            <input v-model="emergencyContactForm.phone" autocomplete="tel" />
+          </label>
         </div>
 
         <div v-else-if="activeTab === 'Tiền sử'" class="field-grid">
@@ -214,12 +320,21 @@ watch(
 
       <section class="pii-note" aria-label="PII audit note">
         <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
-        <p>Thông tin cơ bản đã gọi Customer patient update API; mã hóa field-level, audit write và các nhóm hồ sơ mở rộng vẫn chờ contract riêng.</p>
+        <p>Thông tin cơ bản, bảo hiểm và liên hệ khẩn đã có Customer patient API riêng; mã hóa field-level, audit write, tiền sử và dị ứng vẫn chờ contract riêng.</p>
       </section>
 
       <footer class="edit-actions">
         <RouterLink to="/patients" class="secondary-action" @click="recordCancelAction">Hủy</RouterLink>
-        <button type="button" :disabled="saving || !coreForm" @click="saveCoreProfile">
+        <button
+          type="button"
+          :disabled="
+            saving
+              || (!coreForm && activeTab === 'Thông tin')
+              || (!insuranceForm && activeTab === 'Bảo hiểm')
+              || (!emergencyContactForm && activeTab === 'Liên hệ khẩn')
+          "
+          @click="saveActiveSection"
+        >
           {{ saving ? "Đang lưu" : "Lưu" }}
         </button>
       </footer>

@@ -44,6 +44,21 @@ public static class CustomerEndpoints
                 request.Phone, request.Email, request.Address, request.Status);
             return entity is null ? Results.NotFound() : Results.Ok(entity);
         });
+
+        group.MapPut("/{patientId:guid}/insurance", async (Guid tenantId, Guid patientId, UpdatePatientInsuranceRequest request, CustomerHandler handler) =>
+        {
+            var entity = await handler.UpdatePatientInsuranceAsync(
+                tenantId, patientId, request.Provider, request.PolicyCode, request.ExpiresAt,
+                request.Plan, request.VerifyStatus);
+            return entity is null ? Results.NotFound() : Results.Ok(entity);
+        });
+
+        group.MapPut("/{patientId:guid}/emergency-contact", async (Guid tenantId, Guid patientId, UpdatePatientEmergencyContactRequest request, CustomerHandler handler) =>
+        {
+            var entity = await handler.UpdatePatientEmergencyContactAsync(
+                tenantId, patientId, request.Name, request.Relationship, request.Phone);
+            return entity is null ? Results.NotFound() : Results.Ok(entity);
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -99,3 +114,10 @@ public sealed record CreatePatientRequest(
 public sealed record UpdatePatientRequest(
     string FullName, string Gender, DateOnly DateOfBirth,
     string Phone, string Email, string Address, string Status);
+
+public sealed record UpdatePatientInsuranceRequest(
+    string Provider, string PolicyCode, DateOnly? ExpiresAt,
+    string Plan, string VerifyStatus);
+
+public sealed record UpdatePatientEmergencyContactRequest(
+    string Name, string Relationship, string Phone);

@@ -8,6 +8,8 @@ import type {
   CreateStaffRequest,
   Patient,
   PatientGender,
+  UpdatePatientEmergencyContactRequest,
+  UpdatePatientInsuranceRequest,
   PatientListResponse,
   PatientStatus,
   ServiceCategory,
@@ -44,7 +46,16 @@ type BackendStaffMember = Partial<Record<keyof StaffMember, unknown>>;
 
 type BackendAppointment = Partial<Record<keyof Appointment, unknown>>;
 
-type BackendPatient = Partial<Record<keyof Patient, unknown>>;
+type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
+  insuranceProvider?: unknown;
+  insurancePolicyCode?: unknown;
+  insuranceExpiresAt?: unknown;
+  insurancePlan?: unknown;
+  insuranceVerifyStatus?: unknown;
+  emergencyContactName?: unknown;
+  emergencyContactRelationship?: unknown;
+  emergencyContactPhone?: unknown;
+};
 
 export type ClinicOperationsClient = {
   listServices(): Promise<ServiceListResponse>;
@@ -59,6 +70,8 @@ export type ClinicOperationsClient = {
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<PatientListResponse>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
+  updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
+  updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
 };
 
 function resolveTenantId(source: ClinicTenantContext): string {
@@ -232,6 +245,18 @@ function adaptPatient(raw: BackendPatient): Patient {
     email: toString(raw.email, ""),
     address: toString(raw.address, ""),
     status: toPatientStatus(raw.status),
+    insurance: {
+      provider: toString(raw.insuranceProvider, ""),
+      policyCode: toString(raw.insurancePolicyCode, ""),
+      expiresAt: toNullableString(raw.insuranceExpiresAt),
+      plan: toString(raw.insurancePlan, ""),
+      verifyStatus: toString(raw.insuranceVerifyStatus, "")
+    },
+    emergencyContact: {
+      name: toString(raw.emergencyContactName, ""),
+      relationship: toString(raw.emergencyContactRelationship, ""),
+      phone: toString(raw.emergencyContactPhone, "")
+    },
     medicalNotes: Array.isArray(raw.medicalNotes) ? raw.medicalNotes as Patient["medicalNotes"] : [],
     lastVisit: toNullableString(raw.lastVisit),
     totalVisits: toNumber(raw.totalVisits),
@@ -419,6 +444,38 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
             email: request.email,
             address: request.address,
             status: request.status
+          }
+        }
+      );
+      return adaptPatient(raw);
+    },
+
+    async updatePatientInsurance(patientId, request) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/insurance`,
+        {
+          method: "PUT",
+          body: {
+            provider: request.provider,
+            policyCode: request.policyCode,
+            expiresAt: request.expiresAt,
+            plan: request.plan,
+            verifyStatus: request.verifyStatus
+          }
+        }
+      );
+      return adaptPatient(raw);
+    },
+
+    async updatePatientEmergencyContact(patientId, request) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/emergency-contact`,
+        {
+          method: "PUT",
+          body: {
+            name: request.name,
+            relationship: request.relationship,
+            phone: request.phone
           }
         }
       );

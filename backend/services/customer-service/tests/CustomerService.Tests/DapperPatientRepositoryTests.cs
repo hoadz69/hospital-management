@@ -39,6 +39,38 @@ public class DapperPatientRepositoryTests
         Assert.Equal(new DateTime(1990, 5, 15, 0, 0, 0), dateOfBirth);
     }
 
+    [Fact]
+    public async Task UpdateInsuranceAsync_ConvertsInsuranceExpiryBeforeSendingDapperParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var patient = CreatePatient();
+        patient.InsuranceExpiresAt = new DateOnly(2027, 12, 31);
+
+        await repository.UpdateInsuranceAsync(patient);
+
+        var expiresAt = connection.CapturedParameters["InsuranceExpiresAt"];
+        Assert.IsType<DateTime>(expiresAt);
+        Assert.Equal(new DateTime(2027, 12, 31, 0, 0, 0), expiresAt);
+    }
+
+    [Fact]
+    public async Task UpdateEmergencyContactAsync_SendsEmergencyContactParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var patient = CreatePatient();
+        patient.EmergencyContactName = "Nguyen Minh Anh";
+        patient.EmergencyContactRelationship = "Nguoi than";
+        patient.EmergencyContactPhone = "0901000222";
+
+        await repository.UpdateEmergencyContactAsync(patient);
+
+        Assert.Equal("Nguyen Minh Anh", connection.CapturedParameters["EmergencyContactName"]);
+        Assert.Equal("Nguoi than", connection.CapturedParameters["EmergencyContactRelationship"]);
+        Assert.Equal("0901000222", connection.CapturedParameters["EmergencyContactPhone"]);
+    }
+
     private static DapperPatientRepository CreateRepository(CapturingDbConnection connection)
     {
         var constructor = typeof(DapperPatientRepository).GetConstructor(

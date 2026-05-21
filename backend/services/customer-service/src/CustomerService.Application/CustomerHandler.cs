@@ -92,4 +92,58 @@ public sealed class CustomerHandler
         await _repo.UpdateAsync(entity);
         return entity;
     }
+
+    public async Task<PatientEntity?> UpdatePatientInsuranceAsync(
+        Guid tenantId,
+        Guid patientId,
+        string provider,
+        string policyCode,
+        DateOnly? expiresAt,
+        string plan,
+        string verifyStatus)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var entity = await _repo.GetByIdAsync(tenantId, patientId);
+        if (entity is null)
+            return null;
+
+        entity.InsuranceProvider = provider?.Trim() ?? string.Empty;
+        entity.InsurancePolicyCode = policyCode?.Trim() ?? string.Empty;
+        entity.InsuranceExpiresAt = expiresAt;
+        entity.InsurancePlan = plan?.Trim() ?? string.Empty;
+        entity.InsuranceVerifyStatus = verifyStatus?.Trim() ?? string.Empty;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _repo.UpdateInsuranceAsync(entity);
+        return entity;
+    }
+
+    public async Task<PatientEntity?> UpdatePatientEmergencyContactAsync(
+        Guid tenantId,
+        Guid patientId,
+        string name,
+        string relationship,
+        string phone)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var entity = await _repo.GetByIdAsync(tenantId, patientId);
+        if (entity is null)
+            return null;
+
+        entity.EmergencyContactName = name?.Trim() ?? string.Empty;
+        entity.EmergencyContactRelationship = relationship?.Trim() ?? string.Empty;
+        entity.EmergencyContactPhone = phone?.Trim() ?? string.Empty;
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _repo.UpdateEmergencyContactAsync(entity);
+        return entity;
+    }
 }

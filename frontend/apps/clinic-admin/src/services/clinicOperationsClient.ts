@@ -8,6 +8,8 @@ import type {
   ClinicService,
   CreateStaffRequest,
   Patient,
+  UpdatePatientEmergencyContactRequest,
+  UpdatePatientInsuranceRequest,
   StaffMember,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
@@ -24,6 +26,8 @@ import {
   listMockStaff,
   updateMockAppointmentStatus,
   updateMockPatient,
+  updateMockPatientEmergencyContact,
+  updateMockPatientInsurance,
   updateMockStaff,
   updateMockStaffSchedule,
   updateMockService
@@ -56,6 +60,8 @@ export type ClinicOperationsClient = {
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
   listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
+  updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
+  updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -253,6 +259,38 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         }
 
         return updateMockPatient(patientId, request);
+      }
+    },
+
+    async updatePatientInsurance(patientId, request) {
+      if (!realClient) {
+        return updateMockPatientInsurance(patientId, request);
+      }
+
+      try {
+        return await realClient.updatePatientInsurance(patientId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockPatientInsurance(patientId, request);
+      }
+    },
+
+    async updatePatientEmergencyContact(patientId, request) {
+      if (!realClient) {
+        return updateMockPatientEmergencyContact(patientId, request);
+      }
+
+      try {
+        return await realClient.updatePatientEmergencyContact(patientId, request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return updateMockPatientEmergencyContact(patientId, request);
       }
     }
   };

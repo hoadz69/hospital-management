@@ -5,6 +5,8 @@ import type {
   ClinicService,
   CreateStaffRequest,
   Patient,
+  UpdatePatientEmergencyContactRequest,
+  UpdatePatientInsuranceRequest,
   StaffMember,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
@@ -132,6 +134,18 @@ const mockPatients: Patient[] = [
     email: "minhanh@email.com",
     address: "123 Nguyen Hue, Q1, TP.HCM",
     status: "active",
+    insurance: {
+      provider: "BHYT",
+      policyCode: "HS-123",
+      expiresAt: "2027-12-31",
+      plan: "Goi tieu chuan",
+      verifyStatus: "verified"
+    },
+    emergencyContact: {
+      name: "Nguyen Minh Anh",
+      relationship: "Nguoi than",
+      phone: "0901000222"
+    },
     medicalNotes: [
       { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyen Thanh Lan", content: "Kham tong quat dinh ky, chi so binh thuong." }
     ],
@@ -150,6 +164,18 @@ const mockPatients: Patient[] = [
     email: "quocbao@email.com",
     address: "45 Le Loi, Q3, TP.HCM",
     status: "active",
+    insurance: {
+      provider: "Bao hiem tu nhan",
+      policyCode: "VIP-456",
+      expiresAt: "2026-10-15",
+      plan: "Tim mach mo rong",
+      verifyStatus: "pending"
+    },
+    emergencyContact: {
+      name: "Tran Gia Bao",
+      relationship: "Lien he du phong",
+      phone: "0901000333"
+    },
     medicalNotes: [
       { id: "note-2", date: "2026-05-10", staffName: "BS. Tran Quoc Huy", content: "Tai kham tim mach, huyet ap on dinh." }
     ],
@@ -168,6 +194,18 @@ const mockPatients: Patient[] = [
     email: "hoangyen@email.com",
     address: "78 Tran Hung Dao, Q5, TP.HCM",
     status: "active",
+    insurance: {
+      provider: "",
+      policyCode: "",
+      expiresAt: null,
+      plan: "",
+      verifyStatus: "not_verified"
+    },
+    emergencyContact: {
+      name: "",
+      relationship: "",
+      phone: ""
+    },
     medicalNotes: [],
     lastVisit: "2026-04-20",
     totalVisits: 3,
@@ -184,6 +222,18 @@ const mockPatients: Patient[] = [
     email: "vanduc@email.com",
     address: "12 Hai Ba Trung, Q1, TP.HCM",
     status: "inactive",
+    insurance: {
+      provider: "BHYT",
+      policyCode: "HS-789",
+      expiresAt: "2025-12-31",
+      plan: "Goi tieu chuan",
+      verifyStatus: "expired"
+    },
+    emergencyContact: {
+      name: "Pham Thi Mai",
+      relationship: "Vo",
+      phone: "0901000444"
+    },
     medicalNotes: [
       { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyen Thanh Lan", content: "Benh nhan khong tai kham theo hen." }
     ],
@@ -202,6 +252,18 @@ const mockPatients: Patient[] = [
     email: "thihoa@email.com",
     address: "56 Vo Van Tan, Q3, TP.HCM",
     status: "active",
+    insurance: {
+      provider: "",
+      policyCode: "",
+      expiresAt: null,
+      plan: "",
+      verifyStatus: "not_verified"
+    },
+    emergencyContact: {
+      name: "",
+      relationship: "",
+      phone: ""
+    },
     medicalNotes: [],
     lastVisit: null,
     totalVisits: 0,
@@ -332,6 +394,48 @@ export function updateMockPatient(patientId: string, request: UpdatePatientReque
     email: request.email,
     address: request.address,
     status: request.status,
+    updatedAt: new Date().toISOString()
+  };
+  const patientIndex = mockPatients.findIndex((item) => item.id === patientId);
+  mockPatients.splice(patientIndex, 1, updated);
+  return clone(updated);
+}
+
+export function updateMockPatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Patient {
+  const patient = mockPatients.find((item) => item.id === patientId);
+  if (!patient) {
+    throw new Error("Patient not found.");
+  }
+
+  const updated: Patient = {
+    ...patient,
+    insurance: {
+      provider: request.provider,
+      policyCode: request.policyCode,
+      expiresAt: request.expiresAt,
+      plan: request.plan,
+      verifyStatus: request.verifyStatus
+    },
+    updatedAt: new Date().toISOString()
+  };
+  const patientIndex = mockPatients.findIndex((item) => item.id === patientId);
+  mockPatients.splice(patientIndex, 1, updated);
+  return clone(updated);
+}
+
+export function updateMockPatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Patient {
+  const patient = mockPatients.find((item) => item.id === patientId);
+  if (!patient) {
+    throw new Error("Patient not found.");
+  }
+
+  const updated: Patient = {
+    ...patient,
+    emergencyContact: {
+      name: request.name,
+      relationship: request.relationship,
+      phone: request.phone
+    },
     updatedAt: new Date().toISOString()
   };
   const patientIndex = mockPatients.findIndex((item) => item.id === patientId);

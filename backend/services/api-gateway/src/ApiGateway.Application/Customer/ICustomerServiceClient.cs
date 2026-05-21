@@ -44,4 +44,26 @@ public interface ICustomerServiceClient
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu CustomerService.</returns>
     Task<HttpResponseMessage> UpdatePatientAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cap nhat nhom thong tin bao hiem cua mot benh nhan.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID benh nhan can cap nhat bao hiem.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CustomerService.</returns>
+    Task<HttpResponseMessage> UpdatePatientInsuranceAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cap nhat lien he khan chinh cua mot benh nhan.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID benh nhan can cap nhat lien he khan.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu CustomerService.</returns>
+    Task<HttpResponseMessage> UpdatePatientEmergencyContactAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

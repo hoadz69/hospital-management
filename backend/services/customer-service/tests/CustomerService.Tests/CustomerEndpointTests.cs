@@ -44,7 +44,9 @@ public sealed class CustomerEndpointTests
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("POST", "/api/tenants/{tenantId:guid}/patients/"),
-            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}")
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/insurance"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -221,6 +223,79 @@ public sealed class CustomerEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await fixture.PatientRepository.DidNotReceive().UpdateAsync(Arg.Any<PatientEntity>());
+    }
+
+    [Fact]
+    public async Task UpdatePatientInsuranceRoute_ValidTenantHeader_UpdatesInsurance()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/insurance");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientInsuranceRequest(
+            "BHYT",
+            "HS-123",
+            new DateOnly(2027, 12, 31),
+            "Goi tieu chuan",
+            "verified"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal("BHYT", body.InsuranceProvider);
+        Assert.Equal("HS-123", body.InsurancePolicyCode);
+        await fixture.PatientRepository.Received(1).UpdateInsuranceAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.InsuranceProvider == "BHYT"
+            && entity.InsurancePolicyCode == "HS-123"));
+    }
+
+    [Fact]
+    public async Task UpdatePatientEmergencyContactRoute_ValidTenantHeader_UpdatesEmergencyContact()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Tran B",
+            Phone = "0901234567",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/emergency-contact");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new UpdatePatientEmergencyContactRequest(
+            "Nguyen Minh Anh",
+            "Nguoi than",
+            "0901000222"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientEntity>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal("Nguyen Minh Anh", body.EmergencyContactName);
+        Assert.Equal("Nguoi than", body.EmergencyContactRelationship);
+        Assert.Equal("0901000222", body.EmergencyContactPhone);
+        await fixture.PatientRepository.Received(1).UpdateEmergencyContactAsync(Arg.Is<PatientEntity>(entity =>
+            entity.Id == patientId
+            && entity.TenantId == tenantId
+            && entity.EmergencyContactName == "Nguyen Minh Anh"
+            && entity.EmergencyContactPhone == "0901000222"));
     }
 
     private static async Task<CustomerFixture> CreateFixtureAsync()

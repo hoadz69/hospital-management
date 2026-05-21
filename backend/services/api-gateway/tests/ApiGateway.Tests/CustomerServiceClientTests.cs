@@ -60,6 +60,44 @@ public sealed class CustomerServiceClientTests
         Assert.Equal("corr-patient-update", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
     }
 
+    [Fact]
+    public async Task UpdatePatientInsuranceAsync_ForwardsPutBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"provider":"BHYT"}"""u8.ToArray());
+
+        using var response = await client.UpdatePatientInsuranceAsync(tenantId, patientId, body, "corr-insurance", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients/{patientId}/insurance", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-insurance", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    [Fact]
+    public async Task UpdatePatientEmergencyContactAsync_ForwardsPutBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"name":"Nguyen Minh Anh"}"""u8.ToArray());
+
+        using var response = await client.UpdatePatientEmergencyContactAsync(tenantId, patientId, body, "corr-emergency", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients/{patientId}/emergency-contact", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-emergency", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
     private static CustomerServiceClient CreateClient(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler)

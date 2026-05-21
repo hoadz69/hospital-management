@@ -6,6 +6,8 @@ import type {
   StaffMember,
   UpdateStaffScheduleRequest,
   UpdatePatientRequest,
+  UpdatePatientInsuranceRequest,
+  UpdatePatientEmergencyContactRequest,
   UpdateStaffRequest,
   UpsertServiceRequest
 } from "@clinic-saas/shared-types";
@@ -33,6 +35,18 @@ async function assertClinicOperationsClient() {
     email: "minhanh@email.com",
     address: "123 Nguyen Hue, Q1, TP.HCM",
     status: "active"
+  };
+  const patientInsuranceRequest: UpdatePatientInsuranceRequest = {
+    provider: "BHYT",
+    policyCode: "HS-123",
+    expiresAt: "2027-12-31",
+    plan: "Goi tieu chuan",
+    verifyStatus: "verified"
+  };
+  const patientEmergencyContactRequest: UpdatePatientEmergencyContactRequest = {
+    name: "Nguyen Minh Anh",
+    relationship: "Nguoi than",
+    phone: "0901000222"
   };
   const updatedPatient = await client.updatePatient("pat-001", patientUpdateRequest);
   const serviceRequest: UpsertServiceRequest = {
@@ -76,6 +90,8 @@ async function assertClinicOperationsClient() {
   staff.items[0] satisfies StaffMember | undefined;
   appointments.items[0]?.status satisfies Appointment["status"] | undefined;
   patients.items[0] satisfies Patient | undefined;
+  (await client.updatePatientInsurance("pat-001", patientInsuranceRequest)) satisfies Patient;
+  (await client.updatePatientEmergencyContact("pat-001", patientEmergencyContactRequest)) satisfies Patient;
   createdService satisfies ClinicService;
   updatedService satisfies ClinicService;
   createdStaff satisfies StaffMember;

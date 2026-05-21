@@ -10,6 +10,29 @@ namespace CustomerService.Infrastructure.Persistence;
 public sealed class DapperPatientRepository : IPatientRepository
 {
     private readonly Func<IDbConnection> _connectionFactory;
+    private const string PatientSelectColumns = """
+        id,
+        tenant_id AS TenantId,
+        full_name AS FullName,
+        gender,
+        date_of_birth AS DateOfBirth,
+        phone,
+        email,
+        address,
+        status,
+        insurance_provider AS InsuranceProvider,
+        insurance_policy_code AS InsurancePolicyCode,
+        insurance_expires_at AS InsuranceExpiresAt,
+        insurance_plan AS InsurancePlan,
+        insurance_verify_status AS InsuranceVerifyStatus,
+        emergency_contact_name AS EmergencyContactName,
+        emergency_contact_relationship AS EmergencyContactRelationship,
+        emergency_contact_phone AS EmergencyContactPhone,
+        last_visit AS LastVisit,
+        total_visits AS TotalVisits,
+        created_at AS CreatedAt,
+        updated_at AS UpdatedAt
+        """;
 
     public DapperPatientRepository(IConfiguration configuration)
     {
@@ -29,7 +52,7 @@ public sealed class DapperPatientRepository : IPatientRepository
     {
         using var db = CreateConnection();
         var result = await db.QueryAsync<PatientEntity>(
-            """SELECT id, tenant_id AS TenantId, full_name AS FullName, gender, date_of_birth AS DateOfBirth, phone, email, address, status, last_visit AS LastVisit, total_visits AS TotalVisits, created_at AS CreatedAt, updated_at AS UpdatedAt FROM customer.patients WHERE tenant_id = @TenantId ORDER BY full_name""",
+            $"SELECT {PatientSelectColumns} FROM customer.patients WHERE tenant_id = @TenantId ORDER BY full_name",
             new { TenantId = tenantId });
         return result.AsList();
     }
@@ -38,7 +61,7 @@ public sealed class DapperPatientRepository : IPatientRepository
     {
         using var db = CreateConnection();
         return await db.QuerySingleOrDefaultAsync<PatientEntity>(
-            """SELECT id, tenant_id AS TenantId, full_name AS FullName, gender, date_of_birth AS DateOfBirth, phone, email, address, status, last_visit AS LastVisit, total_visits AS TotalVisits, created_at AS CreatedAt, updated_at AS UpdatedAt FROM customer.patients WHERE tenant_id = @TenantId AND id = @Id""",
+            $"SELECT {PatientSelectColumns} FROM customer.patients WHERE tenant_id = @TenantId AND id = @Id",
             new { TenantId = tenantId, Id = patientId });
     }
 
@@ -47,6 +70,40 @@ public sealed class DapperPatientRepository : IPatientRepository
         using var db = CreateConnection();
         await db.ExecuteAsync(
             """INSERT INTO customer.patients (id, tenant_id, full_name, gender, date_of_birth, phone, email, address, status, last_visit, total_visits, created_at, updated_at) VALUES (@Id, @TenantId, @FullName, @Gender, @DateOfBirth, @Phone, @Email, @Address, @Status, @LastVisit, @TotalVisits, @CreatedAt, @UpdatedAt)""",
+            ToDbWriteParameters(entity));
+    }
+
+    public async Task UpdateInsuranceAsync(PatientEntity entity)
+    {
+        entity.UpdatedAt = DateTime.UtcNow;
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            UPDATE customer.patients
+            SET insurance_provider = @InsuranceProvider,
+                insurance_policy_code = @InsurancePolicyCode,
+                insurance_expires_at = @InsuranceExpiresAt,
+                insurance_plan = @InsurancePlan,
+                insurance_verify_status = @InsuranceVerifyStatus,
+                updated_at = @UpdatedAt
+            WHERE tenant_id = @TenantId AND id = @Id
+            """,
+            ToDbWriteParameters(entity));
+    }
+
+    public async Task UpdateEmergencyContactAsync(PatientEntity entity)
+    {
+        entity.UpdatedAt = DateTime.UtcNow;
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            UPDATE customer.patients
+            SET emergency_contact_name = @EmergencyContactName,
+                emergency_contact_relationship = @EmergencyContactRelationship,
+                emergency_contact_phone = @EmergencyContactPhone,
+                updated_at = @UpdatedAt
+            WHERE tenant_id = @TenantId AND id = @Id
+            """,
             ToDbWriteParameters(entity));
     }
 
@@ -61,6 +118,8 @@ public sealed class DapperPatientRepository : IPatientRepository
 
     private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
+    private static DateTime? ToDbDateParameter(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
+
     private static object ToDbWriteParameters(PatientEntity entity) => new
     {
         entity.Id,
@@ -72,6 +131,14 @@ public sealed class DapperPatientRepository : IPatientRepository
         entity.Email,
         entity.Address,
         entity.Status,
+        entity.InsuranceProvider,
+        entity.InsurancePolicyCode,
+        InsuranceExpiresAt = ToDbDateParameter(entity.InsuranceExpiresAt),
+        entity.InsurancePlan,
+        entity.InsuranceVerifyStatus,
+        entity.EmergencyContactName,
+        entity.EmergencyContactRelationship,
+        entity.EmergencyContactPhone,
         entity.LastVisit,
         entity.TotalVisits,
         entity.CreatedAt,

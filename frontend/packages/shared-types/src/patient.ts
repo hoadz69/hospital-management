@@ -19,6 +19,8 @@ export type Patient = {
   email: string;
   address: string;
   status: PatientStatus;
+  insurance: PatientInsurance;
+  emergencyContact: PatientEmergencyContact;
   medicalNotes: MedicalNote[];
   lastVisit: string | null;
   totalVisits: number;
@@ -43,3 +45,21 @@ export type CreatePatientRequest = {
 export type UpdatePatientRequest = CreatePatientRequest & {
   status: PatientStatus;
 };
+
+export type PatientInsurance = {
+  provider: string;
+  policyCode: string;
+  expiresAt: string | null;
+  plan: string;
+  verifyStatus: string;
+};
+
+export type UpdatePatientInsuranceRequest = PatientInsurance;
+
+export type PatientEmergencyContact = {
+  name: string;
+  relationship: string;
+  phone: string;
+};
+
+export type UpdatePatientEmergencyContactRequest = PatientEmergencyContact;
