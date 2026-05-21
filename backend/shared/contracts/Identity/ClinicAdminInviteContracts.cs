@@ -33,3 +33,27 @@ public sealed record OwnerClinicAdminInviteResponse(
     DateTimeOffset CreatedAtUtc,
     string Source,
     Guid ProvisionedUserId);
+
+/// <summary>
+/// Request Clinic Admin dùng token từ email invite để đặt mật khẩu lần đầu.
+/// </summary>
+/// <param name="TokenId">Định danh token đặt mật khẩu được nhúng trong link invite.</param>
+/// <param name="Token">Raw token chỉ xuất hiện trong link/email và không được lưu plaintext trong database.</param>
+/// <param name="NewPassword">Mật khẩu mới mà Clinic Admin muốn thiết lập.</param>
+public sealed record CompletePasswordSetupRequest(
+    Guid TokenId,
+    string Token,
+    string NewPassword);
+
+/// <summary>
+/// Response sau khi Identity Service hoàn tất đặt mật khẩu và kích hoạt user pending.
+/// </summary>
+/// <param name="TenantId">Tenant mà user Clinic Admin thuộc về.</param>
+/// <param name="UserId">Định danh user Identity đã được kích hoạt.</param>
+/// <param name="Status">Trạng thái user sau khi hoàn tất, kỳ vọng là active.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, hiện là read-model từ PostgreSQL Identity.</param>
+public sealed record CompletePasswordSetupResponse(
+    Guid TenantId,
+    Guid UserId,
+    string Status,
+    string Source);

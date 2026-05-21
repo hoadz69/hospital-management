@@ -13,6 +13,8 @@ create table if not exists identity.users (
     email text not null,
     -- Email chuẩn hóa lower-case để enforce unique trong tenant.
     normalized_email text not null,
+    -- Hash mật khẩu đã thiết lập; null khi user còn pending invite.
+    password_hash text null,
     -- Trạng thái user: pending_invite, active, disabled.
     status text not null,
     -- Thời điểm tạo user theo UTC.
@@ -26,6 +28,10 @@ create table if not exists identity.users (
 -- Một email chỉ có một user Identity trong cùng tenant.
 create unique index if not exists ux_identity_users_tenant_email
     on identity.users (tenant_id, normalized_email);
+
+-- Bổ sung cột password_hash khi migration cũ đã từng tạo bảng users trước đó.
+alter table if exists identity.users
+    add column if not exists password_hash text;
 
 -- Bảng role tenant-scoped của user để gán Clinic Admin ngay khi provision.
 create table if not exists identity.user_roles (
@@ -71,6 +77,10 @@ create table if not exists identity.password_setup_tokens (
 -- Query path chính: tìm token active theo user hoặc dọn token hết hạn theo tenant.
 create index if not exists idx_password_setup_tokens_user_status
     on identity.password_setup_tokens (user_id, status, expires_at_utc);
+
+-- Query path chính: redeem token theo hash và trạng thái active.
+create index if not exists idx_password_setup_tokens_hash_status
+    on identity.password_setup_tokens (token_hash, status, expires_at_utc);
 
 -- Bảng lưu lời mời Clinic Admin do Owner Super Admin tạo trong luồng onboarding.
 create table if not exists identity.clinic_admin_invites (
@@ -152,6 +162,7 @@ comment on column identity.clinic_admin_invites.normalized_email is 'Email Clini
 comment on column identity.clinic_admin_invites.status is 'Trạng thái lời mời: queued, sent, accepted, expired hoặc failed.';
 comment on column identity.clinic_admin_invites.provisioned_user_id is 'User pending đã được provision cho lời mời Clinic Admin.';
 comment on column identity.users.normalized_email is 'Email user đã chuẩn hóa lower-case để enforce unique trong tenant.';
+comment on column identity.users.password_hash is 'Hash mật khẩu của user sau khi hoàn tất setup; không lưu plaintext password.';
 comment on column identity.user_roles.role_name is 'Role chuẩn gán cho user, ví dụ clinic.admin.';
 comment on column identity.password_setup_tokens.token_hash is 'Hash SHA-256 của raw token đặt mật khẩu; không lưu raw token trong DB.';
 comment on column identity.password_setup_tokens.expires_at_utc is 'Thời điểm token đặt mật khẩu hết hạn theo UTC.';
@@ -160,3 +171,4 @@ comment on index identity.ux_clinic_admin_invites_tenant_email is 'Đảm bảo 
 comment on index identity.ux_identity_users_tenant_email is 'Đảm bảo một email chỉ có một user Identity trong cùng tenant.';
 comment on index identity.ux_identity_user_roles_user_role is 'Đảm bảo mỗi user chỉ nhận một role cùng tên một lần.';
 comment on index identity.idx_invite_delivery_outbox_status_created_at is 'Hỗ trợ worker claim outbox queued cũ nhất theo tenant.';
+comment on index identity.idx_password_setup_tokens_hash_status is 'Hỗ trợ redeem token đặt mật khẩu theo hash và trạng thái active.';

@@ -1,5 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Options;
 using IdentityService.Application.Invites;
+using IdentityService.Application.PasswordSetup;
 using IdentityService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         var connectionString = ResolveIdentityDbConnectionString(configuration);
         services.AddScoped<IClinicAdminInviteRepository>(
             _ => new DapperClinicAdminInviteRepository(connectionString));
+        services.AddScoped<IPasswordSetupRepository>(
+            _ => new DapperPasswordSetupRepository(connectionString));
 
         return services;
     }

@@ -6,6 +6,33 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-ID-PASSWORD-SETUP-REDEMPTION-01 — Done/Verified source/local.**
+
+Summary:
+- Added public Identity password setup redemption contract `POST /api/identity/password-setup/complete`.
+- Handler validates `tokenId`, raw token, and minimum password length, then maps invalid/expired/used token to `identity.password_setup.invalid_token`.
+- Dapper repository verifies SHA-256 token hash, marks token `used`, stores PBKDF2-SHA256 password hash on `identity.users.password_hash`, and activates the user in one transaction.
+- Migration now adds/comment `identity.users.password_hash` and token hash/status index for redemption lookup.
+- No real email provider/link generation or auth provider integration was added.
+
+Verify:
+```txt
+TDD RED confirmed missing PasswordSetup contracts/handler/repository/endpoint.
+PasswordSetup focused tests PASS 9/9.
+ClinicAdminInvite focused tests PASS 8/8.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 401/401, build 0 warnings/errors.
+docker compose config PASS.
+GitNexus detect LOW.
+Runtime/server-test smoke skipped; Identity runtime still requires IdentityDb config and real email link/provider remains future work.
+```
+
+Current stopping point:
+- Source/local implementation complete.
+- Current next decision: invite email provider/link delivery, auth provider login integration, logo binary storage/provider, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Invite Setup Outbox Slice
+
 **BE-ID-CLINIC-ADMIN-INVITE-SETUP-OUTBOX-01 — Done/Verified source/local.**
 
 Summary:

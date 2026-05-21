@@ -1,6 +1,7 @@
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.BuildingBlocks.Security;
 using IdentityService.Application.Invites;
+using IdentityService.Application.PasswordSetup;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IdentityService.Application;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         services.AddScoped<ClinicAdminInviteHandler>();
+        services.AddScoped<PasswordSetupHandler>();
 
         return services;
     }

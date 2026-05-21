@@ -5,6 +5,7 @@ using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Identity;
 using IdentityService.Application.Invites;
+using IdentityService.Application.PasswordSetup;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
 namespace IdentityService.Api.Endpoints;
@@ -34,7 +35,23 @@ public static class ClinicAdminInviteEndpoints
             .WithName("CreateOwnerClinicAdminInvite")
             .WithSummary("Accepts a provider-free Clinic Admin invite request for tenant onboarding.");
 
+        endpoints.MapPost("/api/identity/password-setup/complete", async (
+            CompletePasswordSetupRequest request,
+            PasswordSetupHandler handler,
+            CancellationToken ct) => ToOkResult(await handler.CompletePasswordSetupAsync(request, ct)))
+            .WithTags("Identity")
+            .AllowAnonymous()
+            .WithName("CompletePasswordSetup")
+            .WithSummary("Completes first password setup for an invited Clinic Admin.");
+
         return endpoints;
+    }
+
+    private static IResult ToOkResult<T>(Result<T> result)
+    {
+        return result.IsSuccess && result.Value is not null
+            ? HttpResults.Ok(result.Value)
+            : ToErrorResult(result.Error);
     }
 
     private static IResult ToAcceptedResult<T>(Result<T> result)
@@ -49,6 +66,11 @@ public static class ClinicAdminInviteEndpoints
         return error.Code switch
         {
             "identity.invite.validation" => HttpResults.ValidationProblem(ToValidationDetails(error)),
+            "identity.password_setup.validation" => HttpResults.ValidationProblem(ToValidationDetails(error)),
+            "identity.password_setup.invalid_token" => HttpResults.Problem(
+                error.Message,
+                statusCode: StatusCodes.Status400BadRequest,
+                title: error.Code),
             _ => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code)
         };
     }
