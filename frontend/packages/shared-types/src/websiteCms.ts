@@ -35,6 +35,15 @@ export type WebsiteSettingsUpdateRequest = {
   customDomain: string | null;
 };
 
+export type WebsiteLogoAssetResponse = {
+  tenantId: string;
+  storedFileName: string;
+  logoUrl: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+};
+
 export type WebsiteSlider = {
   id: string;
   tenantId: string;

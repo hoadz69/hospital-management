@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mockTenant } from "@clinic-saas/shared-types";
+import { mockTenant, type WebsiteSettings } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
@@ -26,6 +26,11 @@ const publishDialogOpen = ref(false);
 const publishStatusMessage = ref("");
 const conflictAuditMessage = ref("");
 const brandActionStatus = ref("");
+const logoUploadError = ref("");
+const uploadingLogo = ref(false);
+const logoFileInput = ref<HTMLInputElement | null>(null);
+const currentSettings = ref<WebsiteSettings | null>(null);
+const currentLogoUrl = ref<string | null>(null);
 const defaultBrandColors = {
   primary: { value: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
   secondary: { value: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
@@ -62,6 +67,8 @@ async function loadSettings() {
   try {
     const snapshot = await websiteSettingsClient.loadWebsiteSettings();
     const settings = snapshot.settings;
+    currentSettings.value = settings;
+    currentLogoUrl.value = settings.logoUrl;
     brandName.value = settings.seoMeta.title || "ClinicOS";
     clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
     brandColors.value = {
@@ -107,6 +114,59 @@ function recordConflictAudit(action: "refresh" | "override") {
 function recordBrandAction(action: string) {
   brandActionStatus.value =
     `UI-only: ${action} chờ Website CMS brand/media/typography contract; chưa upload file hoặc lưu cấu hình.`;
+}
+
+function openLogoFilePicker() {
+  logoFileInput.value?.click();
+}
+
+function buildLogoSettingsPayload(settings: WebsiteSettings, logoUrl: string) {
+  return {
+    themeKey: settings.themeKey,
+    logoUrl,
+    faviconUrl: settings.faviconUrl,
+    brandColors: settings.brandColors,
+    contactInfo: settings.contactInfo,
+    socialLinks: settings.socialLinks,
+    seoMeta: settings.seoMeta,
+    customDomain: settings.customDomain
+  };
+}
+
+async function handleLogoUploadChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+
+  if (!file) {
+    return;
+  }
+
+  if (!currentSettings.value) {
+    logoUploadError.value = "Chưa tải được cấu hình Website CMS hiện tại.";
+    return;
+  }
+
+  uploadingLogo.value = true;
+  logoUploadError.value = "";
+  brandActionStatus.value = `Đang upload ${file.name} vào Website CMS.`;
+
+  try {
+    const uploaded = await websiteSettingsClient.uploadLogo(file);
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
+      buildLogoSettingsPayload(currentSettings.value, uploaded.logoUrl)
+    );
+
+    currentSettings.value = snapshot.settings;
+    currentLogoUrl.value = snapshot.settings.logoUrl;
+    brandActionStatus.value =
+      `${uploaded.storedFileName} đã upload và lưu logoUrl ${uploaded.logoUrl} vào Website CMS settings.`;
+  } catch (error) {
+    logoUploadError.value = error instanceof Error ? error.message : "Không upload được logo.";
+    brandActionStatus.value = "";
+  } finally {
+    uploadingLogo.value = false;
+  }
 }
 </script>
 
@@ -154,18 +214,33 @@ function recordBrandAction(action: string) {
       <div class="settings-stack">
         <section class="v3-panel logo-panel" aria-labelledby="brand-logo-title">
           <h2 id="brand-logo-title">Logo</h2>
+          <input
+            ref="logoFileInput"
+            class="sr-only"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            @change="handleLogoUploadChange"
+          />
           <div class="asset-grid">
             <article v-for="asset in assets" :key="asset.label" class="asset-card">
               <h3>{{ asset.label }}</h3>
-              <button class="asset-dropzone" :data-tone="asset.tone" type="button" @click="recordBrandAction(asset.label)">
+              <button
+                class="asset-dropzone"
+                :data-tone="asset.tone"
+                type="button"
+                :disabled="uploadingLogo && asset.tone === 'light'"
+                @click="asset.tone === 'light' ? openLogoFilePicker() : recordBrandAction(asset.label)"
+              >
                 <span v-if="asset.tone === 'favicon'" class="favicon-mark" aria-hidden="true"></span>
                 <span v-else-if="asset.tone === 'upload'" class="upload-mark" aria-hidden="true">📤</span>
-                <strong v-else>{{ brandName }}</strong>
-                <small v-if="asset.tone === 'upload'">Drop file or click to upload</small>
+                <strong v-else>{{ asset.tone === 'light' && uploadingLogo ? "Uploading..." : brandName }}</strong>
+                <small v-if="asset.tone === 'light'">{{ currentLogoUrl ?? "Upload PNG/JPG/WebP" }}</small>
+                <small v-else-if="asset.tone === 'upload'">Drop file or click to upload</small>
               </button>
               <p>{{ asset.helper }}</p>
             </article>
           </div>
+          <p v-if="logoUploadError" class="brand-upload-error" role="alert">{{ logoUploadError }}</p>
         </section>
 
         <section class="v3-panel colors-panel" aria-labelledby="brand-colors-title">
@@ -454,7 +529,14 @@ function recordBrandAction(action: string) {
   line-height: 20px;
 }
 
+.asset-dropzone:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .asset-dropzone small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-size: 11px;
   line-height: 13px;
@@ -571,6 +653,27 @@ function recordBrandAction(action: string) {
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.brand-upload-error {
+  margin: 0;
+  border: 1px solid var(--color-status-danger);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-status-danger) 8%, var(--color-surface-elevated));
+  color: var(--color-status-danger);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 18px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .sample-box strong {

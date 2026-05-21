@@ -1,5 +1,6 @@
 import type {
   WebsiteCmsClient,
+  WebsiteLogoAssetResponse,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSlider
@@ -18,9 +19,12 @@ const apiClient: WebsiteCmsClient = createWebsiteCmsClient({
 async function assertWebsiteCmsContract() {
   const settings: WebsiteSettings = await apiClient.getSettings();
   const sliders: WebsiteSlider[] = await apiClient.listSliders();
+  const logo: WebsiteLogoAssetResponse = await apiClient.uploadLogo(
+    new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" })
+  );
   const saved: WebsiteSettings = await apiClient.updateSettings({
     themeKey: settings.themeKey,
-    logoUrl: settings.logoUrl,
+    logoUrl: logo.logoUrl,
     faviconUrl: settings.faviconUrl,
     brandColors: settings.brandColors,
     contactInfo: settings.contactInfo,
@@ -32,6 +36,8 @@ async function assertWebsiteCmsContract() {
 
   settings.tenantId satisfies string;
   sliders[0]?.isEnabled satisfies boolean | undefined;
+  logo.storedFileName satisfies string;
+  logo.sha256 satisfies string;
   saved.updatedAt satisfies string;
   publish.status satisfies string;
 }
@@ -45,8 +51,12 @@ async function assertClinicAppClient() {
   });
 
   const snapshot = await client.loadWebsiteSettings();
+  const uploaded = await client.uploadLogo(
+    new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" })
+  );
   snapshot.settings.themeKey satisfies string;
   snapshot.sliders[0]?.title satisfies string | undefined;
+  uploaded.logoUrl satisfies string;
 }
 
 void assertWebsiteCmsContract;

@@ -18,15 +18,16 @@ export type ClinicWebsiteSettingsClientOptions = {
 export type ClinicWebsiteSettingsClient = {
   loadWebsiteSettings(): Promise<WebsiteSettingsSnapshot>;
   saveWebsiteSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettingsSnapshot>;
+  uploadLogo(file: File): Promise<Awaited<ReturnType<WebsiteCmsClient["uploadLogo"]>>>;
   publishWebsite(): Promise<Awaited<ReturnType<WebsiteCmsClient["publishWebsite"]>>>;
 };
 
-function hasBaseUrl(value: string | undefined) {
-  return typeof value === "string" && value.trim() !== "";
+function hasConfiguredBaseUrl(value: string | undefined) {
+  return typeof value === "string";
 }
 
 function createRealClient(options: ClinicWebsiteSettingsClientOptions): WebsiteCmsClient | null {
-  if (!hasBaseUrl(options.baseUrl) || !options.tenantId.trim()) {
+  if (!hasConfiguredBaseUrl(options.baseUrl) || !options.tenantId.trim()) {
     return null;
   }
 
@@ -68,7 +69,7 @@ export function createClinicWebsiteSettingsClient(
   const fallbackEnabled = options.fallbackToMock !== false;
   const mockSnapshot = () => createMockWebsiteSettingsSnapshot();
 
-  if (mode === "mock" || (!hasBaseUrl(options.baseUrl) && mode === "auto")) {
+  if (mode === "mock" || (!hasConfiguredBaseUrl(options.baseUrl) && mode === "auto")) {
     return {
       loadWebsiteSettings() {
         return Promise.resolve(mockSnapshot());
@@ -78,6 +79,17 @@ export function createClinicWebsiteSettingsClient(
         return Promise.resolve({
           ...mockSnapshot(),
           settings: applyMockWebsiteSettingsUpdate(payload)
+        });
+      },
+
+      uploadLogo(file) {
+        return Promise.resolve({
+          tenantId: options.tenantId,
+          storedFileName: file.name,
+          logoUrl: `/assets/tenants/${options.tenantId}/logos/${file.name}`,
+          contentType: file.type || "application/octet-stream",
+          sizeBytes: file.size,
+          sha256: "mock-logo-sha256"
         });
       },
 
@@ -115,6 +127,14 @@ export function createClinicWebsiteSettingsClient(
         realClient,
         fallbackEnabled
       );
+    },
+
+    uploadLogo(file) {
+      if (!realClient) {
+        throw new Error("Website CMS API baseUrl and tenant context are required before uploading logo assets.");
+      }
+
+      return realClient.uploadLogo(file);
     },
 
     async publishWebsite() {

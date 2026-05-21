@@ -2,12 +2,13 @@ import type {
   WebsitePublishHistory,
   WebsitePublishHistoryItem,
   WebsitePublishResponse,
+  WebsiteLogoAssetResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
   WebsiteSlider,
   WebsiteSliderList
 } from "@clinic-saas/shared-types";
-import type { HttpHeaderSource } from "./httpClient";
+import { HttpError, resolveHttpHeaders, type HttpHeaderSource } from "./httpClient";
 import { createClinicHttpClient, type ClinicTenantContext } from "./clinic";
 
 type WebsiteCmsClientMode = "auto" | "real" | "mock";
@@ -33,6 +34,8 @@ type BackendWebsitePublishHistoryItem = Partial<Record<keyof WebsitePublishHisto
   publishedAtUtc?: unknown;
 };
 
+type BackendWebsiteLogoAssetResponse = Partial<Record<keyof WebsiteLogoAssetResponse, unknown>>;
+
 type ItemsEnvelope<T> = {
   items?: T[];
 };
@@ -40,12 +43,14 @@ type ItemsEnvelope<T> = {
 export type WebsiteCmsClient = {
   getSettings(): Promise<WebsiteSettings>;
   updateSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettings>;
+  uploadLogo(file: File): Promise<WebsiteLogoAssetResponse>;
   listSliders(): Promise<WebsiteSlider[]>;
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
 };
 
 export type {
+  WebsiteLogoAssetResponse,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
@@ -163,6 +168,17 @@ function adaptPublish(raw: BackendWebsitePublishResponse): WebsitePublishRespons
   };
 }
 
+function adaptLogoAsset(raw: BackendWebsiteLogoAssetResponse): WebsiteLogoAssetResponse {
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    storedFileName: toString(raw.storedFileName, ""),
+    logoUrl: toString(raw.logoUrl, ""),
+    contentType: toString(raw.contentType, ""),
+    sizeBytes: toNumber(raw.sizeBytes),
+    sha256: toString(raw.sha256, "")
+  };
+}
+
 function adaptPublishHistoryItem(raw: BackendWebsitePublishHistoryItem): WebsitePublishHistoryItem {
   return {
     version: toString(raw.version, "draft"),
@@ -174,11 +190,55 @@ function adaptPublishHistoryItem(raw: BackendWebsitePublishHistoryItem): Website
 
 export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): WebsiteCmsClient {
   const tenantId = () => resolveTenantId(options.tenantId);
+  const baseUrl = options.baseUrl.replace(/\/$/, "");
   const http = createClinicHttpClient({
     baseUrl: options.baseUrl,
     tenantId,
     headers: options.headers
   });
+
+  async function uploadLogo(file: File): Promise<WebsiteLogoAssetResponse> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+
+    const response = await fetch(`${baseUrl}/api/tenants/${tenantId()}/website/assets/logos`, {
+      method: "POST",
+      headers: {
+        ...resolveHttpHeaders(options.headers),
+        "X-Tenant-Id": tenantId()
+      },
+      body: formData
+    });
+    const text = await response.text();
+    let payload: unknown = undefined;
+    let parseFailed = false;
+
+    if (text) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        parseFailed = true;
+        payload = text;
+      }
+    }
+
+    if (!response.ok) {
+      const message =
+        isRecord(payload) && "message" in payload
+          ? String(payload.message)
+          : `Request failed with status ${response.status}`;
+
+      throw new HttpError(response.status, message, payload);
+    }
+
+    if (parseFailed) {
+      const trimmedText = text.trim();
+      const message = trimmedText.length > 0 ? trimmedText.slice(0, 200) : "Empty response body";
+      throw new HttpError(response.status, message, payload);
+    }
+
+    return adaptLogoAsset(isRecord(payload) ? payload : {});
+  }
 
   return {
     async getSettings() {
@@ -193,6 +253,8 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       });
       return adaptSettings(raw);
     },
+
+    uploadLogo,
 
     async listSliders() {
       const raw = await http.request<WebsiteSliderList | BackendWebsiteSlider[]>(
