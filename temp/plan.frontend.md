@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Planned / approval gate, not implemented.**
+**FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Done/Verified source/typecheck/build.**
 
 Goal:
 - Dung `ClinicAdminSession` da duoc luu sau `/auth/login` de chan cac route `/patient/*` khi khong co phien JWT noi bo hop le, va them logout/clear-session toi thieu cho public web.
@@ -45,7 +45,9 @@ Runtime smoke gate:
 - If real runtime config exists later, smoke: unauthenticated `/patient/dashboard` redirects to login; valid login stores session; then direct `/patient/dashboard` remains on patient route.
 
 Current stopping point:
-- Plan is ready for owner/Lead approval. No implementation started because this changes production route behavior.
+- Implemented public-web route guard metadata for `/patient/*`, login redirect helper, and minimal `logoutClinicAdminSession()` clear-session API.
+- Verify PASS: TDD RED public-web typecheck failed on missing guard exports/logout helper; GREEN focused public-web typecheck PASS; full frontend typecheck/build PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect LOW.
+- Runtime browser smoke skipped because stable JWT runtime config and non-placeholder tenant env are still not available.
 
 ## Completed JWT Session UI Slice
 

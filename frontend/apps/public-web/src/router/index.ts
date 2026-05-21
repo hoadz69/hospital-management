@@ -16,6 +16,7 @@ import PatientDashboardPage from "../pages/PatientDashboardPage.vue";
 import PatientAppointmentsPage from "../pages/PatientAppointmentsPage.vue";
 import PatientLabResultsPage from "../pages/PatientLabResultsPage.vue";
 import PatientMessagesPage from "../pages/PatientMessagesPage.vue";
+import { readClinicAdminSession } from "../services/clinicAdminSession";
 
 export const homeRoutePath = "/";
 export const servicesRoutePath = "/services";
@@ -34,6 +35,23 @@ export const patientDashboardRoutePath = "/patient/dashboard";
 export const patientAppointmentsRoutePath = "/patient/appointments";
 export const patientLabResultsRoutePath = "/patient/lab-results";
 export const patientMessagesRoutePath = "/patient/messages";
+
+export const clinicAdminProtectedRouteMeta = { requiresClinicAdminSession: true } as const;
+
+export type ClinicAdminLoginRedirect = {
+  path: typeof authLoginRoutePath;
+  query: {
+    redirect: string;
+    tenantId?: string;
+  };
+};
+
+export function buildClinicAdminLoginRedirect(fullPath: string, tenantId?: string): ClinicAdminLoginRedirect {
+  return {
+    path: authLoginRoutePath,
+    query: tenantId ? { redirect: fullPath, tenantId } : { redirect: fullPath }
+  };
+}
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -99,19 +117,23 @@ export const router = createRouter({
     },
     {
       path: patientDashboardRoutePath,
-      component: PatientDashboardPage
+      component: PatientDashboardPage,
+      meta: clinicAdminProtectedRouteMeta
     },
     {
       path: patientAppointmentsRoutePath,
-      component: PatientAppointmentsPage
+      component: PatientAppointmentsPage,
+      meta: clinicAdminProtectedRouteMeta
     },
     {
       path: patientLabResultsRoutePath,
-      component: PatientLabResultsPage
+      component: PatientLabResultsPage,
+      meta: clinicAdminProtectedRouteMeta
     },
     {
       path: patientMessagesRoutePath,
-      component: PatientMessagesPage
+      component: PatientMessagesPage,
+      meta: clinicAdminProtectedRouteMeta
     },
     {
       path: "/:pathMatch(.*)*",
@@ -119,3 +141,19 @@ export const router = createRouter({
     }
   ]
 });
+
+router.beforeEach((to) => {
+  if (!to.meta.requiresClinicAdminSession) {
+    return true;
+  }
+
+  if (readClinicAdminSession()) {
+    return true;
+  }
+
+  return buildClinicAdminLoginRedirect(to.fullPath, readQueryValue(to.query.tenantId));
+});
+
+function readQueryValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+}

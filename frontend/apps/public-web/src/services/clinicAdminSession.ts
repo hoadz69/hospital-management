@@ -62,6 +62,10 @@ export function clearClinicAdminSession(): void {
   getSessionStorage()?.removeItem(clinicAdminSessionStorageKey);
 }
 
+export function logoutClinicAdminSession(): void {
+  clearClinicAdminSession();
+}
+
 function hasJwtSession(response: ClinicAdminLoginResponse): response is ClinicAdminLoginResponse & {
   accessToken: string;
   tokenType: "Bearer";
