@@ -6,9 +6,25 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-CAD-PAT-MEDICAL-01**: Done/Verified local + server-test; wire patient history/allergy tabs to backend medical-background API.
+**FE-CAD-PAT-AUDIT-01**: Done/Verified local; wire `auditReason` for patient sensitive writes after backend encryption/audit contract. Backend server-test contract PASS; real UI smoke pending.
 
 ## Completed Runtime Slice
+
+**FE-CAD-PAT-AUDIT-01**: Done/Verified local 2026-05-21.
+
+Implemented:
+- `UpdatePatientInsuranceRequest`, `UpdatePatientEmergencyContactRequest`, and `UpdatePatientMedicalBackgroundRequest` now carry `auditReason`.
+- Package API client forwards `auditReason` to Customer patient sensitive-write endpoints.
+- Clinic Admin `/patients/:patientId/edit` uses a stable audit reason for insurance, emergency contact, and medical-background save actions.
+- Type-test updated for the new request contract.
+
+Verify:
+```txt
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Backend paired restore/build/test PASS 298/298.
+Backend server-test Gateway smoke PASS for sensitive writes with auditReason, guard negatives, audit rows, and raw DB encryption.
+```
 
 **FE-CAD-PAT-MEDICAL-01**: Done/Verified source/typecheck/build + server-test 2026-05-21.
 
@@ -35,14 +51,15 @@ Server-test medical-background smoke PASS through Gateway: create 201, update 20
 ## Commit Plan
 
 1. FE-CAD-PAT-MEDICAL-01 frontend wiring.
-2. Field-level encryption/audit frontend follow-up after backend/product contract.
-3. Owner Admin backend services or new V3 frame when approved.
+2. FE-CAD-PAT-AUDIT-01 frontend auditReason wiring.
+3. Server-test real UI/API smoke for patient edit sensitive writes.
+4. Owner Admin backend services or new V3 frame when approved.
 
 No push unless owner asks.
 
 ## Blockers / Caveats
 
-- Field-level encryption write and audit contracts remain pending.
+- FE real UI smoke for sensitive writes remains pending.
 - Owner onboarding/billing stay UI draft/read-only until backend services exist.
 - Keep active docs concise; do not paste full smoke transcripts or old wave logs here.
 

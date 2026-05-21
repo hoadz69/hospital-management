@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-CUS-PATIENT-SECURITY-01**: Done/Verified local + server-test. Customer patient sensitive writes now require `auditReason`, protect insurance/emergency/medical-background fields with ASP.NET Data Protection before persistence, read legacy plaintext/encrypted values through repository unprotect, and write `customer.patient_sensitive_field_audit_logs` in the same repository transaction via migration `0005`.
 - **BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local + server-test. Added migration `0004_add_patient_medical_background_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/medical-background`, repository/handler fields for medical history + allergies, and API Gateway forward route/client. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
 - **BE-CUS-PATIENT-EMERGENCY-01**: Done/Verified local + server-test. Added migration `0003_add_patient_emergency_contact_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/emergency-contact`, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
 - **BE-CUS-PATIENT-INSURANCE-01**: Done/Verified local + server-test. Added migration `0002_add_patient_insurance_fields.sql`, Customer insurance route, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives PASS, cleanup PASS.
@@ -16,8 +17,10 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 ## Verify Snapshot
 
 ```txt
+BE-CUS-PATIENT-SECURITY-01 local verify PASS: CustomerService.Tests 35/35; backend restore/build/test PASS 298/298; frontend paired typecheck/build PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes HIGH because Customer patient endpoint/repository flows plus GitNexus metadata changed.
+BE-CUS-PATIENT-SECURITY-01 server-test PASS: Customer Service published/restarted; customer migrations 0001..0005 applied; Gateway smoke create 201, insurance update 200, emergency update 200, medical update 200, get 200, read-back YES, missing auditReason 400, missing tenant 400, tenant mismatch 403, wrong role 403, audit rows 3, raw DB encrypted YES, cleanup PASS.
 git diff --check PASS with LF/CRLF warnings only.
-Backend restore/build/test PASS: 296/296, build 0 warnings/errors.
+Backend restore/build/test PASS: 298/298, build 0 warnings/errors.
 Frontend typecheck/build PASS for paired client wiring.
 Server-test patient medical-background smoke PASS: migration apply/schema 6, create 201, update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
 Server-test patient emergency smoke PASS: create 201, update 200, get 200, read-back YES, missing tenant 400, tenant mismatch 403, wrong role 403, cleanup PASS.
@@ -28,15 +31,16 @@ GitNexus detect-changes risk HIGH because full dirty worktree includes AGENTS/CL
 
 ## Blockers / Caveats
 
-- Field-level encryption write and audit log contracts are still pending.
+- Data Protection production/staging key-ring persistence still needs operator/runtime decision before production use.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
 - No real ACME account key/certificate material, ACME CA call, or edge reload has been applied.
 - No push unless owner asks.
 
 ## Next
 
-1. Backend follow-up: field-level encryption/audit contract, or ACME staging env fill/readiness if real operator values exist.
-2. Keep docs/current/plan short; move only cold history to archive.
+1. Backend follow-up: ACME staging env fill/readiness if real operator values exist.
+2. Next approved Customer/Clinic Admin API slice.
+3. Keep docs/current/plan short; move only cold history to archive.
 
 ## Archive Index
 
