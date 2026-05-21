@@ -1,5 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Results;
+using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Templates;
@@ -37,6 +38,20 @@ public static class TemplateEndpoints
             .WithName("TemplateServiceGetTemplate")
             .WithSummary("Gets template detail from Template Service contract stub.");
 
+        var ownerTemplates = endpoints.MapGroup("/api/owner/tenants/{tenantId:guid}/template")
+            .WithTags("Owner Templates")
+            .AllowPlatformScope()
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync);
+
+        ownerTemplates.MapPost("/apply", (
+            Guid tenantId,
+            OwnerApplyTemplateRequest request,
+            TemplateContractStubHandler handler) => ToAcceptedResult(handler.ApplyTemplateAsOwner(tenantId, request)))
+            .RequirePermission(PermissionCodes.TemplatesWrite)
+            .WithName("TemplateServiceOwnerApplyTemplate")
+            .WithSummary("Applies a tenant template from an Owner Super Admin contract route.");
+
         var tenantTemplates = endpoints.MapGroup("/api/tenants/{tenantId:guid}/template")
             .WithTags("Templates")
             .RequireTenantContext()
@@ -68,6 +83,13 @@ public static class TemplateEndpoints
         return endpoints;
     }
 
+    private static IResult ToAcceptedResult<T>(Result<T> result)
+    {
+        return result.IsSuccess && result.Value is not null
+            ? HttpResults.Accepted(null as string, result.Value)
+            : ToErrorResult(result.Error);
+    }
+
     private static IResult ToResult<T>(Result<T> result)
     {
         return result.IsSuccess && result.Value is not null
@@ -91,5 +113,30 @@ public static class TemplateEndpoints
         return error.Details is null
             ? new Dictionary<string, string[]> { ["request"] = [error.Message] }
             : error.Details.ToDictionary(pair => pair.Key, pair => pair.Value);
+    }
+
+    private static ValueTask<object?> RequireOwnerSuperAdminAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var httpContext = context.HttpContext;
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+
+        if (IsOwnerSuperAdmin(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
+        {
+            return next(context);
+        }
+
+        return ValueTask.FromResult<object?>(HttpResults.Problem(
+            detail: "Owner Super Admin role is required for tenant template apply.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Owner role required"));
+    }
+
+    private static bool IsOwnerSuperAdmin(string? role)
+    {
+        return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
+            || string.Equals(role, "OwnerSuperAdmin", StringComparison.Ordinal);
     }
 }

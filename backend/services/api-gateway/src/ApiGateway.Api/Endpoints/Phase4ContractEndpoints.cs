@@ -1,5 +1,6 @@
 using ApiGateway.Application.Domains;
 using ApiGateway.Application.Tenants;
+using ApiGateway.Application.Templates;
 using ApiGateway.Application.WebsiteCms;
 using System.Net.Http.Json;
 using ClinicSaaS.BuildingBlocks.Authorization;
@@ -140,7 +141,7 @@ public static class Phase4ContractEndpoints
         group.MapPost("/domains/{domainId:guid}/dns-retry", async (
             Guid tenantId,
             Guid domainId,
-            ITenantServiceClient tenantServiceClient,
+            [FromServices] ITenantServiceClient tenantServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -178,7 +179,7 @@ public static class Phase4ContractEndpoints
         group.MapPost("/domains/{domainId:guid}/ssl-request", async (
             Guid tenantId,
             Guid domainId,
-            ITenantServiceClient tenantServiceClient,
+            [FromServices] ITenantServiceClient tenantServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -229,6 +230,32 @@ public static class Phase4ContractEndpoints
             .WithName("ApiGatewayPhase4GetTemplate")
             .WithSummary("Returns Template Service detail contract stub through API Gateway.");
 
+        var ownerTemplates = endpoints.MapGroup("/api/owner/tenants/{tenantId:guid}/template")
+            .WithTags("Phase 4 Owner Template Contract")
+            .AllowPlatformScope()
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync);
+
+        ownerTemplates.MapPost("/apply", async (
+            Guid tenantId,
+            OwnerApplyTemplateRequest request,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.ApplyTemplateAsOwnerAsync(
+                    tenantId,
+                    request,
+                    GetOwnerRole(httpContext),
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.TemplatesWrite)
+            .WithName("ApiGatewayPhase4OwnerApplyTemplate")
+            .WithSummary("Forwards Owner Super Admin template apply requests to Template Service.");
+
         var tenantTemplates = endpoints.MapGroup("/api/tenants/{tenantId:guid}/template")
             .WithTags("Phase 4 Template Contract")
             .RequireTenantContext()
@@ -276,7 +303,7 @@ public static class Phase4ContractEndpoints
 
         group.MapGet("/settings", async (
             Guid tenantId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -294,7 +321,7 @@ public static class Phase4ContractEndpoints
         group.MapPut("/settings", async (
             Guid tenantId,
             UpsertWebsiteSettingsRequest request,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -312,7 +339,7 @@ public static class Phase4ContractEndpoints
 
         group.MapGet("/sliders", async (
             Guid tenantId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -330,7 +357,7 @@ public static class Phase4ContractEndpoints
         group.MapPost("/sliders", async (
             Guid tenantId,
             UpsertSliderRequest request,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -350,7 +377,7 @@ public static class Phase4ContractEndpoints
             Guid tenantId,
             Guid slideId,
             UpsertSliderRequest request,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -370,7 +397,7 @@ public static class Phase4ContractEndpoints
         group.MapDelete("/sliders/{slideId:guid}", async (
             Guid tenantId,
             Guid slideId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -388,7 +415,7 @@ public static class Phase4ContractEndpoints
 
         group.MapGet("/pages", async (
             Guid tenantId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -406,7 +433,7 @@ public static class Phase4ContractEndpoints
         group.MapGet("/pages/{pageKey}", async (
             Guid tenantId,
             string pageKey,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -426,7 +453,7 @@ public static class Phase4ContractEndpoints
             Guid tenantId,
             string pageKey,
             UpsertWebsitePageRequest request,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -445,7 +472,7 @@ public static class Phase4ContractEndpoints
 
         group.MapPost("/publish", async (
             Guid tenantId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -462,7 +489,7 @@ public static class Phase4ContractEndpoints
 
         group.MapGet("/publish-history", async (
             Guid tenantId,
-            IWebsiteCmsServiceClient websiteCmsServiceClient,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
@@ -534,6 +561,30 @@ public static class Phase4ContractEndpoints
         }
 
         return next(context);
+    }
+
+    private static ValueTask<object?> RequireOwnerSuperAdminAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var httpContext = context.HttpContext;
+        var ownerRoleHeader = GetOwnerRole(httpContext);
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+
+        if (IsOwnerRole(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
+        {
+            return next(context);
+        }
+
+        return ValueTask.FromResult<object?>(HttpResults.Problem(
+            detail: "Owner Super Admin role is required for tenant template apply.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Owner role required"));
+    }
+
+    private static string? GetOwnerRole(HttpContext httpContext)
+    {
+        return httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
     }
 
     private static bool IsOwnerRole(string? role)

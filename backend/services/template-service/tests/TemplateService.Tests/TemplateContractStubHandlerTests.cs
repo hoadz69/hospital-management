@@ -39,4 +39,42 @@ public sealed class TemplateContractStubHandlerTests
         Assert.False(result.IsSuccess);
         Assert.Equal("templates.validation", result.Error.Code);
     }
+
+    /// <summary>
+    /// Xác nhận Owner Super Admin có contract riêng để apply template cho tenant mà không cần giả lập Clinic Admin.
+    /// </summary>
+    [Fact]
+    public void ApplyTemplateAsOwner_ValidRequest_ReturnsOwnerAcceptedStatus()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor());
+
+        var result = handler.ApplyTemplateAsOwner(
+            tenantId,
+            new OwnerApplyTemplateRequest("dental", "full", "Khoi tao onboarding", "owner@clinic.local"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(tenantId, result.Value!.TenantId);
+        Assert.Equal("dental", result.Value.TemplateKey);
+        Assert.Equal("accepted-owner-stub", result.Value.Status);
+        Assert.Equal("owner@clinic.local", result.Value.AppliedBy);
+    }
+
+    /// <summary>
+    /// Xác nhận Owner apply vẫn bắt buộc lý do audit trước khi worker onboarding gọi contract này.
+    /// </summary>
+    [Fact]
+    public void ApplyTemplateAsOwner_MissingReason_ReturnsValidation()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor());
+
+        var result = handler.ApplyTemplateAsOwner(
+            tenantId,
+            new OwnerApplyTemplateRequest("dental", "full", " ", "owner@clinic.local"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("templates.validation", result.Error.Code);
+        Assert.Contains("reason", result.Error.Details!.Keys);
+    }
 }

@@ -2,6 +2,7 @@
 using ApiGateway.Application.Billing;
 using ApiGateway.Application.Domains;
 using ApiGateway.Application.Tenants;
+using ApiGateway.Application.Templates;
 using ApiGateway.Application.WebsiteCms;
 using ApiGateway.Application.Catalog;
 using ApiGateway.Application.Booking;
@@ -11,6 +12,7 @@ using ApiGateway.Infrastructure.Catalog;
 using ApiGateway.Infrastructure.Domains;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
+using ApiGateway.Infrastructure.Templates;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
 using Microsoft.Extensions.Configuration;
@@ -37,6 +39,7 @@ public static class DependencyInjection
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
         services.Configure<TenantServiceClientOptions>(configuration.GetSection(TenantServiceClientOptions.SectionName));
         services.Configure<DomainServiceClientOptions>(configuration.GetSection(DomainServiceClientOptions.SectionName));
+        services.Configure<TemplateServiceClientOptions>(configuration.GetSection(TemplateServiceClientOptions.SectionName));
         services.Configure<WebsiteCmsServiceClientOptions>(configuration.GetSection(WebsiteCmsServiceClientOptions.SectionName));
         services.AddHttpClient<IDomainServiceClient, DomainServiceClient>((serviceProvider, httpClient) =>
         {
@@ -66,6 +69,16 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Tenant Service",
                 "Services:TenantService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+        services.AddHttpClient<ITemplateServiceClient, TemplateServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<TemplateServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Template Service",
+                "Services:TemplateService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
         services.AddHttpClient<IWebsiteCmsServiceClient, WebsiteCmsServiceClient>((serviceProvider, httpClient) =>

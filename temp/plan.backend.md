@@ -6,128 +6,125 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-OA-ONBOARDING-CONTRACTS-01 — Done/Verified local + server-test.**
+**BE-TPL-OWNER-APPLY-CONTRACT-01 — Done/Verified local/source.**
 
 Decision:
-- Billing operation intents and Owner Admin billing action wiring are Done/Verified local + server-test.
-- The current cross-lane blocker is Owner Admin onboarding: template, logo, custom domain, and Clinic Admin email invite remain UI draft because backend contracts are missing.
-- Next useful backend step should be narrow and provider-free: persist onboarding operation intents after tenant creation so the UI can call real contracts without file storage, template mutation, DNS automation, or email delivery side effects.
-- Active full-team continuation approved implementation from the existing plan. The backend contract slice is Done; frontend can now wire the Owner Admin onboarding draft actions to real Gateway APIs.
+- Owner Admin onboarding now queues provider-free `template-apply` operation intents in Tenant Service, but no backend side-effect contract can be called by a worker without pretending to be Clinic Admin.
+- Template Service currently exposes tenant-scoped `POST /api/tenants/{tenantId}/template/apply` guarded as `ClinicAdmin`; using that route from an Owner-initiated background worker would blur RBAC semantics.
+- Next safe backend step is a narrow Owner Super Admin contract in Template Service and API Gateway for applying a template to a tenant. This creates the provider contract that a later Tenant onboarding worker can call without adding media storage, DNS, email, or CMS mutation.
+- Active full-team continuation implemented this as the next narrow backend slice. Server-test runtime smoke is still optional/pending because this slice has no DB migration and local source verification passed.
 
 Goal:
-- Add auditable onboarding operation-intent contracts for Owner Admin onboarding follow-up actions:
-  - request template apply
-  - request logo upload/intake metadata
-  - request custom domain registration
-  - request Clinic Admin invite
-  - list onboarding operation requests for a tenant
-- Persist operation intents with tenant scope, actor, reason, operation type, status, and metadata JSON.
+- Add an Owner Super Admin template apply contract:
+  - `POST /api/owner/tenants/{tenantId}/template/apply`
+  - validate `templateKey`, `mode`, `requestedBy`, and `reason`
+  - return the existing `TemplateApplyResponse` shape with an explicit accepted status
+- Forward the same route through API Gateway.
+- Keep Template Service implementation contract/stub for now; persistence of active template/CMS content remains the next slice after this route is verified.
 
 Architecture:
-- Tenant Service owns tenant lifecycle and onboarding operation-intent audit rows under tenant-owned schema/table.
-- API Gateway stays forward-only.
-- This slice does not upload media bytes, call Website CMS/Template/Domain/Identity side-effect endpoints, send email, verify DNS, or publish websites.
-- Later worker/provider slices can consume these rows and perform real template/media/domain/invite effects.
+- Template Service owns template apply semantics. Owner Super Admin cross-tenant apply is explicit and separate from Clinic Admin tenant-scoped apply.
+- API Gateway remains forward-only and does not call Template Service business logic or database directly.
+- Later Tenant onboarding worker can call this Owner route when processing `template-apply` rows, then mark operation status in Tenant Service.
 
 Agents:
-- Lead + Architect + Backend + Database + QA + Documentation.
+- Lead + Architect + Backend + QA + Documentation.
+- Database Agent not required in this slice because no schema/persistence change is planned.
 
 Allowed files:
-- Create Tenant shared contracts under `backend/shared/contracts/Tenancy/**`
-- Create/modify Tenant Application files under `backend/services/tenant-service/src/TenantService.Application/**`
-- Create/modify Tenant Infrastructure repository/migration files under `backend/services/tenant-service/src/TenantService.Infrastructure/**`
-- Modify Tenant API endpoint files under `backend/services/tenant-service/src/TenantService.Api/Endpoints/**`
-- Modify API Gateway tenant client/route files under `backend/services/api-gateway/src/**`
-- Add focused tests under `backend/services/tenant-service/tests/TenantService.Tests/**` and `backend/services/api-gateway/tests/ApiGateway.Tests/**`
+- Modify shared template contracts only if a reason-bearing Owner request DTO is needed: `backend/shared/contracts/Templates/**`
+- Modify Template Service application/endpoint files:
+  - `backend/services/template-service/src/TemplateService.Application/Templates/TemplateContractStubHandler.cs`
+  - `backend/services/template-service/src/TemplateService.Api/Endpoints/TemplateEndpoints.cs`
+- Modify API Gateway template client/route files under `backend/services/api-gateway/src/**`
+- Add focused tests under:
+  - `backend/services/template-service/tests/TemplateService.Tests/**`
+  - `backend/services/api-gateway/tests/ApiGateway.Tests/**`
 - Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
 
 Out of scope:
 - No file upload/blob storage/S3.
 - No real email send.
 - No DNS verification or ACME call.
-- No Website CMS/template mutation side effects.
+- No Website CMS mutation, Mongo template persistence, public website publish, or active template read-model persistence.
 - No Identity user creation/password flow.
-- No frontend change until backend contract is verified.
+- No frontend change in this slice.
+- No Tenant Service background worker/status processing in this slice; that follows after the Owner template apply route is verified.
 
 Proposed API contract:
 ```txt
-POST /api/owner/tenants/{tenantId}/onboarding/template-apply-requests
-POST /api/owner/tenants/{tenantId}/onboarding/logo-upload-requests
-POST /api/owner/tenants/{tenantId}/onboarding/custom-domain-requests
-POST /api/owner/tenants/{tenantId}/onboarding/admin-invite-requests
-GET  /api/owner/tenants/{tenantId}/onboarding/operation-requests
+POST /api/owner/tenants/{tenantId}/template/apply
 
 Role: OwnerSuperAdmin
 Request:
 {
-  templateId?: string,
-  logoFileName?: string,
-  customDomainName?: string,
-  inviteEmail?: string,
+  templateKey: string,
+  mode: "full" | "style-only" | "content-only",
   reason: string,
   requestedBy: string
 }
 Response:
 {
-  operationId,
   tenantId,
-  operationType,
-  status: "queued",
-  requestedBy,
-  reason,
-  createdAtUtc
+  templateKey,
+  mode,
+  appliedAtUtc,
+  appliedBy,
+  status: "accepted-owner-stub"
 }
 ```
 
 Implementation rules:
 - Validate `tenantId` is non-empty GUID.
-- Require Owner Super Admin guard equivalent to Owner billing routes.
-- Require non-empty `reason` and `requestedBy`.
-- Require operation-specific field:
-  - template apply requires `templateId`
-  - logo upload request requires `logoFileName`
-  - custom domain request requires `customDomainName`
-  - admin invite request requires `inviteEmail`
-- Repository uses parameterized SQL only.
-- Migration must be idempotent, lowercase `snake_case`, Vietnamese-commented, tenant-owned rows have `tenant_id`, and indexes:
-  - `(tenant_id, created_at_utc desc)`
-  - `(tenant_id, operation_type, status)`
+- Require Owner Super Admin guard equivalent to Owner billing/onboarding routes.
+- Validate non-empty `templateKey`, `mode`, `reason`, and `requestedBy`.
+- Reuse Template Service supported mode validation: `full`, `style-only`, `content-only`.
+- Do not set or require `X-Clinic-Role` for the Owner route.
+- If adding `OwnerApplyTemplateRequest`, include Vietnamese XML docs for every public parameter.
+- API Gateway route must preserve status/body and forward `X-Owner-Role` plus correlation id.
 
 Acceptance criteria:
-- Tenant Service builds as part of backend solution.
-- Each operation endpoint returns `202 Accepted` or `201 Created` for valid Owner Super Admin request.
-- Missing/invalid Owner role returns `403`; malformed tenant id returns `400`; missing required fields return validation `400`.
-- Gateway forwards all operation endpoints and preserves status/body.
-- Operation list endpoint returns only rows for the requested tenant.
-- No external media/template/domain/invite side effect occurs in this slice.
+- Template Service returns `200` or `202` for valid Owner Super Admin apply request and returns an explicit `accepted-owner-stub` status.
+- Missing/wrong Owner role returns `403`.
+- Malformed tenant id returns `400`; missing `templateKey`, `mode`, `reason`, or `requestedBy` returns validation `400`.
+- Unknown template returns `404`.
+- API Gateway forwards the Owner route and preserves Template Service status/body.
+- Existing Clinic Admin tenant-scoped template routes keep current behavior.
 
 Verify plan:
 ```powershell
 git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\template-service\tests\TemplateService.Tests\TemplateService.Tests.csproj
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\services\api-gateway\tests\ApiGateway.Tests\ApiGateway.Tests.csproj
 & 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
 & 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
 & 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
-docker compose -f infrastructure/docker/docker-compose.dev.yml config
 gitnexus detect-changes --scope all
 ```
 
 Runtime/server-test smoke after approval + implementation:
 ```powershell
 . .\deploy.local.ps1
-# Apply tenant onboarding operation migration to configured PostgreSQL.
-# Publish/restart Tenant Service and API Gateway.
-# POST template/logo/domain/invite operation requests through Gateway as OwnerSuperAdmin => 201/202.
-# GET operation-requests for tenant => rows returned.
+# Publish/restart Template Service and API Gateway if server-test smoke is in scope.
+# POST Gateway /api/owner/tenants/{tenantId}/template/apply as OwnerSuperAdmin => 200/202.
 # Missing Owner role => 403.
-# Missing required operation field => 400.
-# Cleanup smoke operation rows by tenant id.
+# Missing reason/templateKey => 400.
+# Unknown templateKey => 404.
 ```
 
 Current stopping point:
+- Source implementation complete: shared `OwnerApplyTemplateRequest`, Template Service owner apply handler/endpoint, API Gateway `ITemplateServiceClient` + typed client/options/DI/config, Gateway owner route, and focused tests.
+- Verify PASS: `npx gitnexus analyze`; GitNexus impact LOW for `TemplateContractStubHandler`, `TemplateEndpoints`, `Phase4ContractEndpoints`, `AddApiGatewayInfrastructure`, and `ApplyTemplate` direct impact LOW to `MapTemplateEndpoints`; TemplateService.Tests PASS 5/5; ApiGateway.Tests PASS 94/94; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 350/350.
+- GitNexus detect-changes HIGH because `Phase4ContractEndpoints` has many existing Phase 4 flows plus pre-existing `AGENTS.md`/`CLAUDE.md` metadata dirty; expected changed flow is Owner Template route + Template Service contract path.
+- Server-test smoke not run in this slice. If needed: load `deploy.local.ps1`, publish/restart Template Service + API Gateway, then POST `/api/owner/tenants/{tenantId}/template/apply` through Gateway as OwnerSuperAdmin and verify valid `202`, missing Owner `403`, missing reason/templateKey `400`, unknown template `404`.
+
+## Completed Onboarding Operation Contracts Slice
+
+**BE-OA-ONBOARDING-CONTRACTS-01 — Done/Verified local + server-test.**
+
 - Source implementation complete: shared Tenancy contracts, Tenant Application handler/port, Dapper repository, migration `0006`, Tenant Service endpoints, Gateway forward route/client, and focused tests.
 - Verify PASS local/source: TDD RED/GREEN TenantService handler + endpoint tests and ApiGateway client + endpoint tests; TenantService.Tests 91/91; ApiGateway.Tests 91/91; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 345/345; docker compose config PASS; GitNexus detect-changes MEDIUM expected Tenant/Gateway flow plus pre-existing AGENTS/CLAUDE metadata.
 - Runtime/server-test PASS after loading `deploy.local.ps1`: migration `0006` applied, Tenant Service + API Gateway published/restarted from current source, health `200/200`, Gateway POST template/logo/domain/invite all `202`, GET operation-requests count `4`, missing Owner role `403`, missing logoFileName `400`, cleanup `DELETE 4`.
-- Next action: later worker/provider slices for template mutation, logo media storage, custom-domain DNS/ACME, and Clinic Admin invite delivery, or another approved backend/API slice.
 
 ## Completed Billing Operations Slice
 

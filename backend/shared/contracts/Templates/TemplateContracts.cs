@@ -9,6 +9,19 @@ namespace ClinicSaaS.Contracts.Templates;
 public sealed record ApplyTemplateRequest(string TemplateKey, string Mode, string? RequestedBy);
 
 /// <summary>
+/// Request Owner Super Admin áp template cho tenant trong luồng onboarding hoặc vận hành platform.
+/// </summary>
+/// <param name="TemplateKey">Khóa template trong registry toàn platform.</param>
+/// <param name="Mode">Mode apply: `full`, `style-only` hoặc `content-only`.</param>
+/// <param name="Reason">Lý do audit bắt buộc khi Owner áp template cho tenant.</param>
+/// <param name="RequestedBy">Actor Owner Super Admin tạo yêu cầu apply template.</param>
+public sealed record OwnerApplyTemplateRequest(
+    string TemplateKey,
+    string Mode,
+    string Reason,
+    string RequestedBy);
+
+/// <summary>
 /// Response tóm tắt template trong thư viện global.
 /// </summary>
 /// <param name="TemplateKey">Khóa template ổn định cho API/FE.</param>

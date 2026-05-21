@@ -90,6 +90,41 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
     }
 
     /// <summary>
+    /// Trả response apply template cho Owner Super Admin mà không yêu cầu tenant context Clinic Admin.
+    /// </summary>
+    /// <param name="tenantId">Tenant được Owner chọn để áp template.</param>
+    /// <param name="request">Payload Owner apply template đã có lý do audit.</param>
+    /// <returns>Kết quả apply contract/stub hoặc lỗi validation/not found.</returns>
+    public Result<TemplateApplyResponse> ApplyTemplateAsOwner(Guid tenantId, OwnerApplyTemplateRequest request)
+    {
+        var validation = ValidateOwnerRequest(request);
+        if (validation is not null)
+        {
+            return Result<TemplateApplyResponse>.Failure(validation);
+        }
+
+        if (!SupportedModes.Contains(request.Mode, StringComparer.OrdinalIgnoreCase))
+        {
+            return Result<TemplateApplyResponse>.Failure(TemplateContractErrors.Validation(
+                "mode",
+                "Apply mode must be full, style-only, or content-only."));
+        }
+
+        if (!Templates.Any(item => string.Equals(item.TemplateKey, request.TemplateKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result<TemplateApplyResponse>.Failure(TemplateContractErrors.NotFound(request.TemplateKey));
+        }
+
+        return Result<TemplateApplyResponse>.Success(new TemplateApplyResponse(
+            tenantId,
+            request.TemplateKey,
+            request.Mode,
+            DateTimeOffset.UtcNow,
+            request.RequestedBy,
+            "accepted-owner-stub"));
+    }
+
+    /// <summary>
     /// Trả template active dummy của tenant.
     /// </summary>
     /// <param name="tenantId">Tenant trên route cần khớp với context.</param>
@@ -150,6 +185,28 @@ public sealed class TemplateContractStubHandler(ITenantContextAccessor tenantCon
         return Templates.Any(item => string.Equals(item.TemplateKey, templateKey, StringComparison.OrdinalIgnoreCase))
             ? null
             : TemplateContractErrors.NotFound(templateKey);
+    }
+
+    private static Error? ValidateOwnerRequest(OwnerApplyTemplateRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.TemplateKey))
+        {
+            return TemplateContractErrors.Validation("templateKey", "Template key is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Mode))
+        {
+            return TemplateContractErrors.Validation("mode", "Apply mode is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return TemplateContractErrors.Validation("reason", "Reason is required.");
+        }
+
+        return string.IsNullOrWhiteSpace(request.RequestedBy)
+            ? TemplateContractErrors.Validation("requestedBy", "Requested by is required.")
+            : null;
     }
 
     private Error? ValidateTenantScope(Guid tenantId)
