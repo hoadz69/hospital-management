@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01**: Planned / approval gate only. Proposed next narrow frontend slice protects public-web `/patient/*` routes with the stored `jwt-internal` Clinic Admin session and adds minimal logout/clear-session behavior. Not implemented yet because it changes production route behavior; see `temp/plan.frontend.md`.
 - **FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01**: Done/Verified source/typecheck/build + real UI/API smoke. Public web `/auth/login` stores a minimal Clinic Admin JWT session in `sessionStorage` only when Gateway/Identity returns complete `jwt-internal` metadata, clears stale/placeholder sessions otherwise, and never renders the token. This is not refresh-token/OIDC/logout/route-guard production auth yet.
 - **FE-ID-CLINIC-ADMIN-LOGIN-API-01**: Done/Verified source/local. Public web `/auth/login` now calls the provider-free Gateway/Identity Clinic Admin login contract with `tenantId` from query/env plus email/password, shows placeholder-RBAC or JWT-session success/error state, and password setup links back to login with the activated tenant id.
 - **FE-ID-CLINIC-ADMIN-JWT-CONTRACT-01**: Done/Verified source/typecheck/build. Shared public Identity response type accepts optional JWT metadata (`accessToken`, `tokenType`, `expiresAtUtc`, `claimsMode`) returned by backend `BE-ID-CLINIC-ADMIN-JWT-SESSION-01`.
@@ -58,8 +59,8 @@ Server-test patient emergency smoke PASS through Gateway.
 
 ## Next
 
-1. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, logo storage, and custom-domain DNS/ACME.
-2. Production auth/JWT route guard, refresh/logout, or external provider follow-up after storage/security policy decision.
+1. Approve or adjust `FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01` before implementing public-web patient route guard/logout behavior.
+2. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, logo storage, and custom-domain DNS/ACME.
 3. Later backend billing provider/webhook/PDF/email worker slice when approved.
 4. New V3 frame or next approved Clinic Admin API/UI slice.
 

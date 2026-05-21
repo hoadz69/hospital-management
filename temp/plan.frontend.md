@@ -6,6 +6,49 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-ID-CLINIC-ADMIN-ROUTE-GUARD-01 — Planned / approval gate, not implemented.**
+
+Goal:
+- Dung `ClinicAdminSession` da duoc luu sau `/auth/login` de chan cac route `/patient/*` khi khong co phien JWT noi bo hop le, va them logout/clear-session toi thieu cho public web.
+
+Scope:
+- Frontend public web only.
+- Add route metadata for patient routes and a `router.beforeEach` guard that calls `readClinicAdminSession()`.
+- Missing/expired/malformed session redirects to `/auth/login` with `redirect` and existing `tenantId` query when present.
+- Logged-in user visiting `/auth/login` with valid session may continue to see login page; no auto-redirect until product decides Clinic Admin landing route.
+- Add a small logout/clear helper export or route-safe method; do not add refresh token, OIDC, cookie auth, cross-app redirect, or backend token validation.
+
+Allowed files:
+- Modify: `frontend/apps/public-web/src/router/index.ts`
+- Modify: `frontend/apps/public-web/src/services/clinicAdminSession.ts`
+- Modify: `frontend/apps/public-web/src/type-tests/publicAuthLoginRoute.type-test.ts`
+- Optional create: `frontend/apps/public-web/src/type-tests/publicAuthGuardRoute.type-test.ts`
+- Optional docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `/patient/dashboard`, `/patient/appointments`, `/patient/lab-results`, and `/patient/messages` require a valid non-expired `jwt-internal` session.
+- Public routes `/`, `/services`, `/booking`, `/auth/login`, and `/password-setup` remain accessible without session.
+- Invalid/expired/malformed session is cleared and redirected to `/auth/login?redirect=<encoded target>`.
+- No token is rendered in UI or docs; session stays in `sessionStorage` only.
+- Full frontend `typecheck` and `build` PASS.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+```
+
+Runtime smoke gate:
+- Browser route smoke can be source-only unless a real non-placeholder `VITE_CLINIC_TENANT_ID` and stable JWT runtime config exist.
+- If real runtime config exists later, smoke: unauthenticated `/patient/dashboard` redirects to login; valid login stores session; then direct `/patient/dashboard` remains on patient route.
+
+Current stopping point:
+- Plan is ready for owner/Lead approval. No implementation started because this changes production route behavior.
+
+## Completed JWT Session UI Slice
+
 **FE-ID-CLINIC-ADMIN-JWT-SESSION-UI-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
 
 Goal:
