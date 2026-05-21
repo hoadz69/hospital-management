@@ -6,7 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-CUS-PATIENT-SECURITY-01**: Done/Verified local + server-test; patient sensitive field encryption + audit write contract.
+**No active implementation slice approved.**
+
+Next backend decision:
+- ACME staging can resume only after real gitignored operator values exist: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store env.
+- Otherwise choose the next approved Customer/Clinic Admin API slice and write scope/files/acceptance/verify here before coding.
 
 ## Completed Runtime Slice
 
@@ -60,6 +64,12 @@ No push unless owner asks.
 - Production/staging Data Protection key-ring persistence decision remains pending before production use.
 - ACME staging still blocked by missing real gitignored operator values and must not generate account/cert material until readiness is green.
 - GitNexus detect-changes can report HIGH/CRITICAL while full worktree is dirty across multiple slices; verify each commit scope before committing.
+
+Latest ACME gate evidence 2026-05-21:
+```txt
+prepare-acme-staging-env.ps1 -Strict: FAIL because account email missing, VITE_CLINIC_TENANT_ID placeholder, ACME_HTTP01_PUBLIC_HOST missing.
+check-acme-staging-readiness.ps1 -Strict: FAIL; runtime mounts/shared challenge probe PASS; preflight/account-key-path/public-reachability fail on missing env. ACME call and certificate generation SKIPPED.
+```
 
 ## Verify Plan Before Final Report
 

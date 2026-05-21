@@ -6,7 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke; wire `auditReason` for patient sensitive writes after backend encryption/audit contract.
+**No active implementation slice approved.**
+
+Next frontend decision:
+- New V3 frame only when owner/Lead approves a concrete frame/slice.
+- Next Clinic Admin API/UI slice must define scope/files/acceptance/verify here before coding.
 
 ## Completed Runtime Slice
 

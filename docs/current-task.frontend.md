@@ -35,9 +35,9 @@ Server-test patient emergency smoke PASS through Gateway.
 
 ## Next
 
-1. New V3 frame when approved.
-2. Next approved Clinic Admin API/UI slice.
-3. Keep active frontend docs concise; archive cold history only.
+1. No active implementation slice approved.
+2. New V3 frame when approved.
+3. Next approved Clinic Admin API/UI slice.
 
 ## Archive Index
 

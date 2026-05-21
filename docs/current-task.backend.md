@@ -11,7 +11,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 - **BE-CUS-PATIENT-EMERGENCY-01**: Done/Verified local + server-test. Added migration `0003_add_patient_emergency_contact_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/emergency-contact`, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
 - **BE-CUS-PATIENT-INSURANCE-01**: Done/Verified local + server-test. Added migration `0002_add_patient_insurance_fields.sql`, Customer insurance route, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives PASS, cleanup PASS.
 - **BE-CUS-PATIENT-UPDATE-01**: Done/Verified local + server-test. Core patient fields update route/client works through Gateway with tenant/role guards.
-- **BE-DOM-SSL-21..38**: Done/Verified ACME HTTP-01 scaffold/readiness tooling. Runtime mounts, public reachability probe, account-key path check, nginx reload dry-run, env helper, and Unix traversal hardening are ready. Real ACME staging remains blocked by missing real gitignored operator values.
+- **BE-DOM-SSL-21..38**: Done/Verified ACME HTTP-01 scaffold/readiness tooling. Runtime mounts, shared challenge probe, account-key path check, nginx reload dry-run, env helper, and Unix traversal hardening are ready. Latest ACME staging readiness recheck still FAILS only because real gitignored operator values are missing.
 - **BE-CAT-STAFF-UPDATE-01 / BE-CAT-STAFF-SCHEDULE-01**: Done/Verified server-test. Staff update plus schedule/assigned-services contracts available through Gateway.
 
 ## Verify Snapshot
@@ -27,6 +27,7 @@ Server-test patient emergency smoke PASS: create 201, update 200, get 200, read-
 Targeted medical-background tests PASS: CustomerService.Tests 33/33, ApiGateway.Tests 79/79.
 Docker compose config PASS.
 GitNexus detect-changes risk HIGH because full dirty worktree includes AGENTS/CLAUDE GitNexus metadata plus customer/gateway endpoint/test symbols; focused slice verified independently.
+ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account email missing, tenant id placeholder, public HTTP-01 host missing. Full readiness FAIL: preflight/account-key-path/public-reachability fail on missing env; runtime mounts and shared challenge probe PASS; ACME call/certificate generation SKIPPED.
 ```
 
 ## Blockers / Caveats
@@ -38,9 +39,9 @@ GitNexus detect-changes risk HIGH because full dirty worktree includes AGENTS/CL
 
 ## Next
 
-1. Backend follow-up: ACME staging env fill/readiness if real operator values exist.
-2. Next approved Customer/Clinic Admin API slice.
-3. Keep docs/current/plan short; move only cold history to archive.
+1. No active implementation slice approved.
+2. Backend follow-up: ACME staging env fill/readiness after real operator values exist.
+3. Next approved Customer/Clinic Admin API slice.
 
 ## Archive Index
 

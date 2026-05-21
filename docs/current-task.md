@@ -14,8 +14,8 @@ Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file 
 
 | Lane | Trang thai ngan | Blocker chinh | Next |
 |---|---|---|---|
-| Backend/DevOps | Patient sensitive-write encryption/audit contract Done/Verified local + server-test; patient core/insurance/emergency/medical contracts Done/Verified local + prior server-test. ACME HTTP-01 readiness tooling through BE-DOM-SSL-38 Done/Verified. Catalog staff update/schedule Done/Verified server-test. | ACME staging still needs real gitignored operator values; Data Protection key-ring persistence decision still pending before production use. | Next backend candidate: ACME staging env fill/readiness if real values exist, or next approved Customer/Clinic Admin API slice. |
-| Frontend | Clinic Admin patient edit sends `auditReason` for insurance/emergency/medical sensitive writes and real UI/API smoke is Done/Verified. Core, insurance, emergency, and medical tabs wired. Owner Admin onboarding/billing and final a11y sweep Done/Verified. Current tracked UI/Figma scope complete. | Owner onboarding/billing remain UI draft until backend services exist. | Next frontend candidate: newly approved V3 frame or next approved Clinic Admin API/UI slice. |
+| Backend/DevOps | Patient sensitive-write encryption/audit contract Done/Verified local + server-test; patient core/insurance/emergency/medical contracts Done/Verified local + prior server-test. ACME HTTP-01 readiness tooling through BE-DOM-SSL-38 Done/Verified; latest readiness gate FAIL only because operator values are missing. Catalog staff update/schedule Done/Verified server-test. | ACME staging needs real gitignored operator values: ACME account email, real tenant GUID, public HTTP-01 host, account-key/store env. Data Protection key-ring persistence decision still pending before production use. | No active implementation slice approved. Next backend candidate: ACME staging env fill/readiness after values exist, or next approved Customer/Clinic Admin API slice. |
+| Frontend | Clinic Admin patient edit sends `auditReason` for insurance/emergency/medical sensitive writes and real UI/API smoke is Done/Verified. Core, insurance, emergency, and medical tabs wired. Owner Admin onboarding/billing and final a11y sweep Done/Verified. Current tracked UI/Figma scope complete. | Owner onboarding/billing remain UI draft until backend services exist. | No active implementation slice approved. Next frontend candidate: newly approved V3 frame or next approved Clinic Admin API/UI slice. |
 | Docs/Workflow | Active docs re-compressed per `temp/codex-token-workflow-audit.md`. | None. | Keep active files concise; archive only distilled history. |
 
 ## Verify Gan Nhat
@@ -28,6 +28,7 @@ Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file 
 - BE-CUS-PATIENT-UPDATE-01 / FE-CAD-PAT-UPDATE-01: core patient fields update route/client. Verify PASS: backend restore/build/test `278/278`, frontend typecheck/build, server-test smoke create/update/get/read-back + guard negatives PASS.
 - Owner Admin onboarding/billing/a11y: source/typecheck/build PASS; UI remains explicit draft/read-only where backend contracts are absent.
 - ACME HTTP-01 readiness BE-DOM-SSL-21..38: scripts/config/runtime probes Done/Verified. No real ACME account/cert material, CA call, or edge reload applied.
+- ACME staging gate rechecked 2026-05-21: env dry-run FAIL (`SslCertificateIssuer__AcmeAccountEmail` missing, `VITE_CLINIC_TENANT_ID` placeholder, `ACME_HTTP01_PUBLIC_HOST` missing); readiness FAIL. Runtime mounts and shared challenge probe PASS; account key path/public reachability FAIL due missing env. ACME call and certificate material generation SKIPPED.
 
 ## Guardrail
 
