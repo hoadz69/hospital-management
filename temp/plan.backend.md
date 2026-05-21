@@ -6,6 +6,129 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-OA-ONBOARDING-CONTRACTS-PLAN-01 — Lead-plan written, approval gate.**
+
+Decision:
+- Billing operation intents and Owner Admin billing action wiring are Done/Verified local + server-test.
+- The current cross-lane blocker is Owner Admin onboarding: template, logo, custom domain, and Clinic Admin email invite remain UI draft because backend contracts are missing.
+- Next useful backend step should be narrow and provider-free: persist onboarding operation intents after tenant creation so the UI can call real contracts without file storage, template mutation, DNS automation, or email delivery side effects.
+- This slice is plan-only until owner approval because it adds backend command APIs and schema.
+
+Goal:
+- Add auditable onboarding operation-intent contracts for Owner Admin onboarding follow-up actions:
+  - request template apply
+  - request logo upload/intake metadata
+  - request custom domain registration
+  - request Clinic Admin invite
+  - list onboarding operation requests for a tenant
+- Persist operation intents with tenant scope, actor, reason, operation type, status, and metadata JSON.
+
+Architecture:
+- Tenant Service owns tenant lifecycle and onboarding operation-intent audit rows under tenant-owned schema/table.
+- API Gateway stays forward-only.
+- This slice does not upload media bytes, call Website CMS/Template/Domain/Identity side-effect endpoints, send email, verify DNS, or publish websites.
+- Later worker/provider slices can consume these rows and perform real template/media/domain/invite effects.
+
+Agents:
+- Lead + Architect + Backend + Database + QA + Documentation.
+
+Allowed files:
+- Create Tenant shared contracts under `backend/shared/contracts/Tenancy/**`
+- Create/modify Tenant Application files under `backend/services/tenant-service/src/TenantService.Application/**`
+- Create/modify Tenant Infrastructure repository/migration files under `backend/services/tenant-service/src/TenantService.Infrastructure/**`
+- Modify Tenant API endpoint files under `backend/services/tenant-service/src/TenantService.Api/Endpoints/**`
+- Modify API Gateway tenant client/route files under `backend/services/api-gateway/src/**`
+- Add focused tests under `backend/services/tenant-service/tests/TenantService.Tests/**` and `backend/services/api-gateway/tests/ApiGateway.Tests/**`
+- Docs after verify: `docs/current-task.backend.md`, `docs/current-task.md`, `temp/plan.backend.md`
+
+Out of scope:
+- No file upload/blob storage/S3.
+- No real email send.
+- No DNS verification or ACME call.
+- No Website CMS/template mutation side effects.
+- No Identity user creation/password flow.
+- No frontend change until backend contract is verified.
+
+Proposed API contract:
+```txt
+POST /api/owner/tenants/{tenantId}/onboarding/template-apply-requests
+POST /api/owner/tenants/{tenantId}/onboarding/logo-upload-requests
+POST /api/owner/tenants/{tenantId}/onboarding/custom-domain-requests
+POST /api/owner/tenants/{tenantId}/onboarding/admin-invite-requests
+GET  /api/owner/tenants/{tenantId}/onboarding/operation-requests
+
+Role: OwnerSuperAdmin
+Request:
+{
+  templateId?: string,
+  logoFileName?: string,
+  customDomainName?: string,
+  inviteEmail?: string,
+  reason: string,
+  requestedBy: string
+}
+Response:
+{
+  operationId,
+  tenantId,
+  operationType,
+  status: "queued",
+  requestedBy,
+  reason,
+  createdAtUtc
+}
+```
+
+Implementation rules:
+- Validate `tenantId` is non-empty GUID.
+- Require Owner Super Admin guard equivalent to Owner billing routes.
+- Require non-empty `reason` and `requestedBy`.
+- Require operation-specific field:
+  - template apply requires `templateId`
+  - logo upload request requires `logoFileName`
+  - custom domain request requires `customDomainName`
+  - admin invite request requires `inviteEmail`
+- Repository uses parameterized SQL only.
+- Migration must be idempotent, lowercase `snake_case`, Vietnamese-commented, tenant-owned rows have `tenant_id`, and indexes:
+  - `(tenant_id, created_at_utc desc)`
+  - `(tenant_id, operation_type, status)`
+
+Acceptance criteria:
+- Tenant Service builds as part of backend solution.
+- Each operation endpoint returns `202 Accepted` or `201 Created` for valid Owner Super Admin request.
+- Missing/invalid Owner role returns `403`; malformed tenant id returns `400`; missing required fields return validation `400`.
+- Gateway forwards all operation endpoints and preserves status/body.
+- Operation list endpoint returns only rows for the requested tenant.
+- No external media/template/domain/invite side effect occurs in this slice.
+
+Verify plan:
+```powershell
+git diff --check
+& 'C:\Program Files\dotnet\dotnet.exe' restore backend\ClinicSaaS.Backend.sln
+& 'C:\Program Files\dotnet\dotnet.exe' build backend\ClinicSaaS.Backend.sln --no-restore
+& 'C:\Program Files\dotnet\dotnet.exe' test backend\ClinicSaaS.Backend.sln --no-build
+docker compose -f infrastructure/docker/docker-compose.dev.yml config
+gitnexus detect-changes --scope all
+```
+
+Runtime/server-test smoke after approval + implementation:
+```powershell
+. .\deploy.local.ps1
+# Apply tenant onboarding operation migration to configured PostgreSQL.
+# Publish/restart Tenant Service and API Gateway.
+# POST template/logo/domain/invite operation requests through Gateway as OwnerSuperAdmin => 201/202.
+# GET operation-requests for tenant => rows returned.
+# Missing Owner role => 403.
+# Missing required operation field => 400.
+# Cleanup smoke operation rows by tenant id.
+```
+
+Current stopping point:
+- Plan written only; implementation not started.
+- Approval gate: owner must approve `BE-OA-ONBOARDING-CONTRACTS-PLAN-01` before code because this adds new backend command APIs and schema.
+
+## Completed Billing Operations Slice
+
 **BE-BIL-OPERATIONS-01 — Done/Verified local + server-test.**
 
 Decision:

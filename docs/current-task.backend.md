@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-OA-ONBOARDING-CONTRACTS-PLAN-01**: Lead-plan written / approval gate. Proposed next backend slice adds provider-free onboarding operation-intent APIs for Owner Admin onboarding follow-up actions: template apply request, logo upload metadata request, custom-domain request, Clinic Admin invite request, and list operation requests. It would persist auditable tenant-scoped rows without file upload, email send, DNS/ACME, Website CMS/template mutation, or Identity side effects. No implementation started.
 - **BE-BIL-OPERATIONS-01**: Done/Verified local + server-test. Adds provider-free operation-intent APIs for Owner Admin billing actions: export request, reminder request, plan-change request, suspension review request, and list operation requests. Billing Service persists auditable tenant-scoped operation rows without Stripe/VNPay, PDF generation, email send, webhook, or tenant suspension side effects. Server-test applied migration `0002`, published/restarted Billing Service + API Gateway, verified all operation routes through Gateway, guard negatives, and cleanup.
 - **BE-BIL-PERSISTENCE-01**: Done/Verified local + server-test. Billing Service now has SQL-backed read-model source: migration `0001_create_billing_read_model.sql`, application port `ITenantBillingReadModelRepository`, Dapper/Npgsql repository for `billing.*`, handler no longer fabricates contract-stub data, endpoint maps missing read model to `404`, and infrastructure fail-fast validates `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`. Server-test applied migration, seeded a dev read-model row, restarted Billing Service and API Gateway with internal `BILLING_SERVICE_URL`, verified Gateway `200 source=read-model`, missing row `404`, missing/wrong Owner role `403`, then cleaned seed rows.
 - **BE-BIL-TENANT-DETAIL-CONTRACT-01**: Done/Verified local + runtime smoke. Added first Billing Service Clean Architecture shell and read-only Owner Admin contract-stub `GET /api/owner/tenants/{tenantId}/billing`, shared `ClinicSaaS.Contracts.Billing` response DTOs, API Gateway forward-only route/client, and focused service/gateway tests. Billing Service startup now registers tenant context accessor required by RBAC placeholder middleware. Scope is explicitly contract-stub/no persistence: no Stripe/VNPay, payment capture, card/PII storage, cross-service DB read, or billing migrations.
@@ -40,6 +41,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
+- `BE-OA-ONBOARDING-CONTRACTS-PLAN-01` needs owner approval before implementation because it creates new command APIs and schema.
 - Payment lifecycle, payment provider integration, webhook handling, PDF export, reminders, and production billing credentials remain out of scope.
 - Data Protection key-ring persistence is verified on server-test. Production/staging still need an operator-owned mounted key-ring path decision before production rollout.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
@@ -48,7 +50,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Later billing payment provider/webhook/PDF/email worker slice when approved, or frontend wire Owner Admin billing action buttons to the verified operation-intent contracts.
+1. Approve/implement `BE-OA-ONBOARDING-CONTRACTS-PLAN-01`, or later billing payment provider/webhook/PDF/email worker slice when approved.
 2. ACME staging env fill/readiness after real operator values exist.
 
 ## Archive Index
