@@ -6,11 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-CAD-PAT-AUDIT-01**: Done/Verified local; wire `auditReason` for patient sensitive writes after backend encryption/audit contract. Backend server-test contract PASS; real UI smoke pending.
+**FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke; wire `auditReason` for patient sensitive writes after backend encryption/audit contract.
 
 ## Completed Runtime Slice
 
-**FE-CAD-PAT-AUDIT-01**: Done/Verified local 2026-05-21.
+**FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke 2026-05-21.
 
 Implemented:
 - `UpdatePatientInsuranceRequest`, `UpdatePatientEmergencyContactRequest`, and `UpdatePatientMedicalBackgroundRequest` now carry `auditReason`.
@@ -24,6 +24,7 @@ Full frontend typecheck PASS.
 Full frontend build PASS.
 Backend paired restore/build/test PASS 298/298.
 Backend server-test Gateway smoke PASS for sensitive writes with auditReason, guard negatives, audit rows, and raw DB encryption.
+Real UI smoke PASS: /patients/:patientId/edit via Vite proxy + Gateway server-test shows API-backed, saves insurance/emergency/history/allergy with audit reason, API read-back YES, audit rows 4, raw DB encrypted YES, cleanup PASS.
 ```
 
 **FE-CAD-PAT-MEDICAL-01**: Done/Verified source/typecheck/build + server-test 2026-05-21.
@@ -52,14 +53,12 @@ Server-test medical-background smoke PASS through Gateway: create 201, update 20
 
 1. FE-CAD-PAT-MEDICAL-01 frontend wiring.
 2. FE-CAD-PAT-AUDIT-01 frontend auditReason wiring.
-3. Server-test real UI/API smoke for patient edit sensitive writes.
-4. Owner Admin backend services or new V3 frame when approved.
+3. Owner Admin backend services or new V3 frame when approved.
 
 No push unless owner asks.
 
 ## Blockers / Caveats
 
-- FE real UI smoke for sensitive writes remains pending.
 - Owner onboarding/billing stay UI draft/read-only until backend services exist.
 - Keep active docs concise; do not paste full smoke transcripts or old wave logs here.
 
