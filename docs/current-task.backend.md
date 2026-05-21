@@ -80,6 +80,7 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
+- Fresh 2026-05-22 provider preflight after commit split loaded `deploy.local.ps1` safely: SSH/API Gateway env exists, but `VITE_CLINIC_TENANT_ID` remains placeholder and `IDENTITY_SERVICE_URL`, SMTP/setup URL, stable `ClinicAdminJwt` config, ACME account email, and `ACME_HTTP01_PUBLIC_HOST` are absent. Do not enable invite-email worker, stable JWT runtime, or ACME staging until those gitignored operator values exist.
 - VPS moi da clone runtime smoke stack hien co va da bo sung Identity/Redis/Kafka runtime noi bo.
 - New public password setup Gateway route is source/local and server-runtime verified through Gateway to Identity; public-web UI/API smoke also passed.
 - Identity runtime worker email invite van disabled; local `deploy.local.ps1` recheck 2026-05-22 shows SMTP/provider config, password setup base URL, va local `IDENTITY_SERVICE_URL` missing/placeholder, nen chua bat worker hoac chay invite-email runtime smoke. Source now fail-fast neu worker duoc bat voi setup URL thieu/placeholder/non-http.
