@@ -41,14 +41,15 @@ Server-test patient emergency smoke PASS through Gateway.
 
 ## Blockers / Caveats
 
-- Owner onboarding template/logo/custom-domain/email invite remains draft until template/media/domain/invite contracts exist.
+- Owner onboarding template/logo/custom-domain/email invite can now wire to verified backend operation-intent contracts; real template/media/domain/invite side effects remain future backend worker/provider work.
 - Owner billing now supports Billing Service `read-model` responses and provider-free operation intents, but payment provider/webhook/PDF/email workers and real tenant suspension side effects remain backend future work.
 - No push unless owner asks.
 
 ## Next
 
-1. Later backend billing provider/webhook/PDF/email worker slice when approved.
-2. New V3 frame or next approved Clinic Admin API/UI slice.
+1. Wire Owner Admin onboarding actions to verified Gateway onboarding operation-intent APIs.
+2. Later backend billing provider/webhook/PDF/email worker slice when approved.
+3. New V3 frame or next approved Clinic Admin API/UI slice.
 
 ## Archive Index
 

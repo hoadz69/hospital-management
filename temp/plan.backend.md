@@ -6,13 +6,13 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-OA-ONBOARDING-CONTRACTS-PLAN-01 — Lead-plan written, approval gate.**
+**BE-OA-ONBOARDING-CONTRACTS-01 — Done/Verified local + server-test.**
 
 Decision:
 - Billing operation intents and Owner Admin billing action wiring are Done/Verified local + server-test.
 - The current cross-lane blocker is Owner Admin onboarding: template, logo, custom domain, and Clinic Admin email invite remain UI draft because backend contracts are missing.
 - Next useful backend step should be narrow and provider-free: persist onboarding operation intents after tenant creation so the UI can call real contracts without file storage, template mutation, DNS automation, or email delivery side effects.
-- This slice is plan-only until owner approval because it adds backend command APIs and schema.
+- Active full-team continuation approved implementation from the existing plan. The backend contract slice is Done; frontend can now wire the Owner Admin onboarding draft actions to real Gateway APIs.
 
 Goal:
 - Add auditable onboarding operation-intent contracts for Owner Admin onboarding follow-up actions:
@@ -124,8 +124,10 @@ Runtime/server-test smoke after approval + implementation:
 ```
 
 Current stopping point:
-- Plan written only; implementation not started.
-- Approval gate: owner must approve `BE-OA-ONBOARDING-CONTRACTS-PLAN-01` before code because this adds new backend command APIs and schema.
+- Source implementation complete: shared Tenancy contracts, Tenant Application handler/port, Dapper repository, migration `0006`, Tenant Service endpoints, Gateway forward route/client, and focused tests.
+- Verify PASS local/source: TDD RED/GREEN TenantService handler + endpoint tests and ApiGateway client + endpoint tests; TenantService.Tests 91/91; ApiGateway.Tests 91/91; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 345/345; docker compose config PASS; GitNexus detect-changes MEDIUM expected Tenant/Gateway flow plus pre-existing AGENTS/CLAUDE metadata.
+- Runtime/server-test PASS after loading `deploy.local.ps1`: migration `0006` applied, Tenant Service + API Gateway published/restarted from current source, health `200/200`, Gateway POST template/logo/domain/invite all `202`, GET operation-requests count `4`, missing Owner role `403`, missing logoFileName `400`, cleanup `DELETE 4`.
+- Next action: frontend wire Owner Admin onboarding actions to verified onboarding operation-intent contracts, or later worker/provider slices for template mutation, logo media storage, custom-domain DNS/ACME, and Clinic Admin invite delivery.
 
 ## Completed Billing Operations Slice
 

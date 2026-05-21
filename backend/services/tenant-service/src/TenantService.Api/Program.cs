@@ -31,6 +31,7 @@ app.MapSystemEndpoints("tenant-service");
 app.MapTenantEndpoints();
 app.MapTenantDomainOperationsEndpoints();
 app.MapOwnerPlanCatalogEndpoints();
+app.MapTenantOnboardingOperationEndpoints();
 
 app.Run();
 

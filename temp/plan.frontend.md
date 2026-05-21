@@ -41,7 +41,7 @@ Real UI/API smoke PASS via Vite proxy + SSH tunnel to server-test Gateway after 
 ```
 
 Next decision:
-- Later backend billing provider/webhook/PDF/email worker slice when approved, or next approved Clinic Admin API/UI slice.
+- Wire Owner Admin onboarding actions to verified Gateway onboarding operation-intent APIs, or later backend billing provider/webhook/PDF/email worker slice when approved.
 
 ## Completed Read Model Source Slice
 

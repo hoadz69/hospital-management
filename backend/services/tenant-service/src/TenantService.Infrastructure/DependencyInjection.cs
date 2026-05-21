@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TenantService.Application.Domains;
+using TenantService.Application.Onboarding;
 using TenantService.Application.Plans;
 using TenantService.Application.Tenants;
 using TenantService.Infrastructure.Dns;
@@ -92,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantRepository, DapperTenantRepository>();
         services.AddScoped<ITenantDomainOperationsRepository, DapperTenantDomainOperationsRepository>();
         services.AddScoped<IOwnerPlanCatalogRepository, DapperOwnerPlanCatalogRepository>();
+        services.AddScoped<ITenantOnboardingOperationRepository, DapperTenantOnboardingOperationRepository>();
         services.AddHostedService<SslIssuanceBackgroundWorker>();
         services.AddHostedService<SslRenewalScheduler>();
 

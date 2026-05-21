@@ -58,6 +58,16 @@ public static class DependencyInjection
                 "Services:TenantService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
+        services.AddHttpClient<IOwnerTenantOnboardingServiceClient, TenantServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<TenantServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Tenant Service",
+                "Services:TenantService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
         services.AddHttpClient<IWebsiteCmsServiceClient, WebsiteCmsServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<WebsiteCmsServiceClientOptions>>().Value;

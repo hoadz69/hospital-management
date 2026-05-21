@@ -1,13 +1,13 @@
-using System.Net.Http.Json;
 using ApiGateway.Application.Tenants;
 using ClinicSaaS.Contracts.Tenancy;
+using System.Net.Http.Json;
 
 namespace ApiGateway.Infrastructure.Tenants;
 
 /// <summary>
 /// HTTP client implementation dùng để API Gateway forward tenant APIs sang Tenant Service.
 /// </summary>
-public sealed class TenantServiceClient : ITenantServiceClient
+public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnboardingServiceClient
 {
     private const string CorrelationIdHeaderName = "X-Correlation-Id";
     private const string TenantHeaderName = "X-Tenant-Id";
@@ -191,6 +191,43 @@ public sealed class TenantServiceClient : ITenantServiceClient
         return _httpClient.SendAsync(message, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> CreateOnboardingOperationAsync(
+        Guid tenantId,
+        string operationType,
+        TenantOnboardingOperationRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/onboarding/{ToOnboardingOperationPath(operationType)}")
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddOwnerRole(message, ownerRole);
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> ListOnboardingOperationsAsync(
+        Guid tenantId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/onboarding/operation-requests");
+        AddOwnerRole(message, ownerRole);
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
     private Task<HttpResponseMessage> SendOwnerGetAsync(
         string path,
         string? correlationId,
@@ -222,6 +259,26 @@ public sealed class TenantServiceClient : ITenantServiceClient
         {
             message.Headers.TryAddWithoutValidation(CorrelationIdHeaderName, correlationId);
         }
+    }
+
+    private static void AddOwnerRole(HttpRequestMessage message, string? ownerRole)
+    {
+        if (!string.IsNullOrWhiteSpace(ownerRole))
+        {
+            message.Headers.TryAddWithoutValidation("X-Owner-Role", ownerRole);
+        }
+    }
+
+    private static string ToOnboardingOperationPath(string operationType)
+    {
+        return operationType switch
+        {
+            "template-apply" => "template-apply-requests",
+            "logo-upload" => "logo-upload-requests",
+            "custom-domain" => "custom-domain-requests",
+            "admin-invite" => "admin-invite-requests",
+            _ => throw new ArgumentOutOfRangeException(nameof(operationType), operationType, "Unsupported onboarding operation type.")
+        };
     }
 
     private static string BuildListTenantsPath(string? status, string? search, int? limit, int? offset)
