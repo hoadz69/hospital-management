@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-CUS-DP-KEYRING-01**: Done/Verified local + server-test. Customer Service now supports opt-in ASP.NET Data Protection key-ring persistence via `CustomerService:DataProtection:KeyRingPath` / `CustomerService__DataProtection__KeyRingPath`, keeps previous behavior when unset, creates configured key-ring directory, and fails fast for unsafe placeholder/relative/whitespace paths. Server-test runtime was published/restarted with a non-repo key-ring path; sensitive patient field read-back remains valid after restart.
 - **BE-CUS-PATIENT-SECURITY-01**: Done/Verified local + server-test. Customer patient sensitive writes now require `auditReason`, protect insurance/emergency/medical-background fields with ASP.NET Data Protection before persistence, read legacy plaintext/encrypted values through repository unprotect, and write `customer.patient_sensitive_field_audit_logs` in the same repository transaction via migration `0005`.
 - **BE-CUS-PATIENT-MEDICAL-01**: Done/Verified local + server-test. Added migration `0004_add_patient_medical_background_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/medical-background`, repository/handler fields for medical history + allergies, and API Gateway forward route/client. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
 - **BE-CUS-PATIENT-EMERGENCY-01**: Done/Verified local + server-test. Added migration `0003_add_patient_emergency_contact_fields.sql`, Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/emergency-contact`, API Gateway forward route/client, and FE client/types. Server-test smoke PASS create `201`, update `200`, get `200`, read-back YES, guard negatives `400/403/403`, cleanup PASS.
@@ -17,6 +18,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 ## Verify Snapshot
 
 ```txt
+BE-CUS-DP-KEYRING-01 local verify PASS: targeted CustomerDataProtectionOptionsTests 10/10; backend restore/build/test PASS 308/308; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW. Server-test restart smoke PASS: publish Customer Service, configure runtime key-ring outside repo, restart Customer Service, Gateway list 200, create patient 201, insurance update 200, raw DB encrypted YES, key files 1, restart Customer Service again, get 200, read-back YES, audit rows 1, cleanup PASS.
 BE-CUS-PATIENT-SECURITY-01 local verify PASS: CustomerService.Tests 35/35; backend restore/build/test PASS 298/298; frontend paired typecheck/build PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes HIGH because Customer patient endpoint/repository flows plus GitNexus metadata changed.
 BE-CUS-PATIENT-SECURITY-01 server-test PASS: Customer Service published/restarted; customer migrations 0001..0005 applied; Gateway smoke create 201, insurance update 200, emergency update 200, medical update 200, get 200, read-back YES, missing auditReason 400, missing tenant 400, tenant mismatch 403, wrong role 403, audit rows 3, raw DB encrypted YES, cleanup PASS.
 git diff --check PASS with LF/CRLF warnings only.
@@ -32,16 +34,14 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
-- Data Protection production/staging key-ring persistence still needs operator/runtime decision before production use.
+- Data Protection key-ring persistence is verified on server-test. Production/staging still need an operator-owned mounted key-ring path decision before production rollout.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
 - No real ACME account key/certificate material, ACME CA call, or edge reload has been applied.
 - No push unless owner asks.
 
 ## Next
 
-1. No active implementation slice approved.
-2. Proposed next backend slice pending approval: `BE-CUS-DP-KEYRING-01` for Customer Service Data Protection key-ring persistence, documented in `temp/plan.backend.md`.
-3. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
+1. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
 
 ## Archive Index
 

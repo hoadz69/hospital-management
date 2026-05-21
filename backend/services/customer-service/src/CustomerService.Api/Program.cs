@@ -7,7 +7,7 @@ using CustomerService.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddCustomerInfrastructure();
+builder.Services.AddCustomerInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
 builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
 builder.Services.AddScoped<CustomerHandler>();
