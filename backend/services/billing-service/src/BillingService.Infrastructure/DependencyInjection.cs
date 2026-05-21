@@ -26,6 +26,8 @@ public static class DependencyInjection
         var connectionString = ResolveBillingDbConnectionString(configuration);
         services.AddScoped<ITenantBillingReadModelRepository>(
             _ => new DapperTenantBillingReadModelRepository(connectionString));
+        services.AddScoped<ITenantBillingOperationRequestRepository>(
+            _ => new DapperTenantBillingOperationRequestRepository(connectionString));
         return services;
     }
 

@@ -1,4 +1,6 @@
 using ApiGateway.Application.Billing;
+using ClinicSaaS.Contracts.Billing;
+using System.Net.Http.Json;
 
 namespace ApiGateway.Infrastructure.Billing;
 
@@ -27,5 +29,55 @@ public sealed class BillingServiceClient : IBillingServiceClient
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
 
         return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    public async Task<HttpResponseMessage> CreateBillingOperationAsync(
+        Guid tenantId,
+        string operationType,
+        TenantBillingOperationRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var path = $"/api/owner/tenants/{tenantId}/billing/{ToOperationPath(operationType)}";
+        var message = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddForwardHeaders(message, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    public async Task<HttpResponseMessage> ListBillingOperationsAsync(
+        Guid tenantId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing/operation-requests");
+        AddForwardHeaders(request, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    private static void AddForwardHeaders(HttpRequestMessage request, string? ownerRole, string? correlationId)
+    {
+        if (!string.IsNullOrWhiteSpace(ownerRole))
+            request.Headers.TryAddWithoutValidation("X-Owner-Role", ownerRole);
+        if (!string.IsNullOrWhiteSpace(correlationId))
+            request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+    }
+
+    private static string ToOperationPath(string operationType)
+    {
+        return operationType switch
+        {
+            "export" => "export-requests",
+            "reminder" => "reminder-requests",
+            "plan-change" => "plan-change-requests",
+            "suspension-review" => "suspension-requests",
+            _ => throw new ArgumentOutOfRangeException(nameof(operationType), operationType, "Unsupported billing operation type.")
+        };
     }
 }

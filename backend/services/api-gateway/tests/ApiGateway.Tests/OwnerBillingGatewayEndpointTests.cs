@@ -4,6 +4,7 @@ using ApiGateway.Api.Endpoints;
 using ApiGateway.Application.Billing;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Billing;
 using ClinicSaaS.Observability.Correlation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -63,6 +64,51 @@ public sealed class OwnerBillingGatewayEndpointTests
         Assert.Equal(0, fixture.BillingClient.InvocationCount);
     }
 
+    [Fact]
+    public async Task BillingReminderRoute_ValidOwnerRole_ForwardsToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/billing/reminder-requests")
+        {
+            Content = JsonContent.Create(new TenantBillingOperationRequest(
+                Guid.NewGuid(),
+                null,
+                "Nhac tenant thanh toan",
+                "owner@clinic.local"))
+        };
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-owner-billing");
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(1, fixture.BillingClient.OperationInvocationCount);
+        Assert.Equal("reminder", fixture.BillingClient.LastOperationType);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, fixture.BillingClient.LastOwnerRole);
+    }
+
+    [Fact]
+    public async Task BillingOperationListRoute_ValidOwnerRole_ForwardsToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/operation-requests");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-owner-billing");
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, fixture.BillingClient.OperationListInvocationCount);
+        Assert.Equal(tenantId, fixture.BillingClient.LastOperationListTenantId);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, fixture.BillingClient.LastOwnerRole);
+    }
+
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();
@@ -86,8 +132,12 @@ public sealed class OwnerBillingGatewayEndpointTests
     private sealed class RecordingBillingServiceClient : IBillingServiceClient
     {
         public int InvocationCount { get; private set; }
+        public int OperationInvocationCount { get; private set; }
+        public int OperationListInvocationCount { get; private set; }
         public string? LastOwnerRole { get; private set; }
         public string? LastCorrelationId { get; private set; }
+        public string? LastOperationType { get; private set; }
+        public Guid? LastOperationListTenantId { get; private set; }
 
         public Task<HttpResponseMessage> GetTenantBillingAsync(
             Guid tenantId,
@@ -102,6 +152,64 @@ public sealed class OwnerBillingGatewayEndpointTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new ForwardedBillingResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> CreateBillingOperationAsync(
+            Guid tenantId,
+            string operationType,
+            TenantBillingOperationRequest request,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            OperationInvocationCount++;
+            LastOperationType = operationType;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
+            {
+                Content = JsonContent.Create(new TenantBillingOperationResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    operationType,
+                    "queued",
+                    request.InvoiceId,
+                    request.TargetPlanCode,
+                    request.RequestedBy,
+                    request.Reason,
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero)))
+            });
+        }
+
+        public Task<HttpResponseMessage> ListBillingOperationsAsync(
+            Guid tenantId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            OperationListInvocationCount++;
+            LastOperationListTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingOperationListResponse(
+                    tenantId,
+                    [
+                        new TenantBillingOperationResponse(
+                            Guid.NewGuid(),
+                            tenantId,
+                            "reminder",
+                            "queued",
+                            Guid.NewGuid(),
+                            null,
+                            "owner@clinic.local",
+                            "Review reminder queue",
+                            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero))
+                    ]))
             });
         }
     }

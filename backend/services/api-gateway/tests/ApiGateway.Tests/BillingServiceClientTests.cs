@@ -1,6 +1,7 @@
 using System.Net;
 using ApiGateway.Infrastructure.Billing;
 using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Billing;
 using Xunit;
 
 namespace ApiGateway.Tests;
@@ -28,6 +29,34 @@ public sealed class BillingServiceClientTests
         Assert.Equal($"/api/owner/tenants/{tenantId}/billing", handler.Request.RequestUri!.PathAndQuery);
         Assert.Equal(RoleNames.OwnerSuperAdmin, handler.Request.Headers.GetValues("X-Owner-Role").Single());
         Assert.Equal("corr-billing", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    [Fact]
+    public async Task CreateBillingOperationAsync_ForwardsBodyOwnerHeaderAndPath()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        var request = new TenantBillingOperationRequest(
+            Guid.Parse("aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb"),
+            null,
+            "Nhac tenant thanh toan",
+            "owner@clinic.local");
+
+        using var response = await client.CreateBillingOperationAsync(
+            tenantId,
+            "reminder",
+            request,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing/reminder-requests", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, handler.Request.Headers.GetValues("X-Owner-Role").Single());
+        Assert.Equal("corr-billing", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+        Assert.NotNull(handler.Request.Content);
     }
 
     private static BillingServiceClient CreateClient(HttpMessageHandler handler)

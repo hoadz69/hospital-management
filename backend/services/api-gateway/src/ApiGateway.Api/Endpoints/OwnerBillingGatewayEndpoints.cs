@@ -2,6 +2,7 @@ using ApiGateway.Application.Billing;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Billing;
 using ClinicSaaS.Observability.Correlation;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
@@ -45,7 +46,103 @@ public static class OwnerBillingGatewayEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GatewayGetTenantBillingDetail");
 
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/export-requests", async (
+            string tenantId,
+            TenantBillingOperationRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) => await ForwardOperationAsync(tenantId, "export", request, client, httpContext, ct))
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCreateTenantBillingExportRequest");
+
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/reminder-requests", async (
+            string tenantId,
+            TenantBillingOperationRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) => await ForwardOperationAsync(tenantId, "reminder", request, client, httpContext, ct))
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCreateTenantBillingReminderRequest");
+
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/plan-change-requests", async (
+            string tenantId,
+            TenantBillingOperationRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) => await ForwardOperationAsync(tenantId, "plan-change", request, client, httpContext, ct))
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCreateTenantBillingPlanChangeRequest");
+
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/suspension-requests", async (
+            string tenantId,
+            TenantBillingOperationRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) => await ForwardOperationAsync(tenantId, "suspension-review", request, client, httpContext, ct))
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCreateTenantBillingSuspensionRequest");
+
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/operation-requests", async (
+            string tenantId,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            using var response = await client.ListBillingOperationsAsync(
+                parsedTenantId,
+                GetOwnerRole(httpContext),
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, ct);
+        })
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayListTenantBillingOperationRequests");
+
         return endpoints;
+    }
+
+    private static async Task<IResult> ForwardOperationAsync(
+        string tenantId,
+        string operationType,
+        TenantBillingOperationRequest request,
+        IBillingServiceClient client,
+        HttpContext httpContext,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(tenantId, out var parsedTenantId))
+        {
+            return HttpResults.Problem(
+                detail: "Tenant id must be a valid GUID.",
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid tenant id");
+        }
+
+        using var response = await client.CreateBillingOperationAsync(
+            parsedTenantId,
+            operationType,
+            request,
+            GetOwnerRole(httpContext),
+            GetCorrelationId(httpContext),
+            ct);
+        return await ToGatewayResultAsync(response, ct);
     }
 
     private static ValueTask<object?> RequireOwnerSuperAdminAsync(

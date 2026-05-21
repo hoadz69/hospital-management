@@ -1,3 +1,5 @@
+using ClinicSaaS.Contracts.Billing;
+
 namespace ApiGateway.Application.Billing;
 
 /// <summary>
@@ -14,6 +16,38 @@ public interface IBillingServiceClient
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu BillingService.</returns>
     Task<HttpResponseMessage> GetTenantBillingAsync(
+        Guid tenantId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST billing operation-intent cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin tao operation.</param>
+    /// <param name="operationType">Loai operation: export, reminder, plan-change, suspension-review.</param>
+    /// <param name="request">Payload operation-intent.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> CreateBillingOperationAsync(
+        Guid tenantId,
+        string operationType,
+        TenantBillingOperationRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET danh sach billing operation-intent cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin dang xem operation.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> ListBillingOperationsAsync(
         Guid tenantId,
         string? ownerRole,
         string? correlationId,

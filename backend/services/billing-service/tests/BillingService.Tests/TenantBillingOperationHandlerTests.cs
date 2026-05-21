@@ -1,0 +1,133 @@
+using BillingService.Application.Billing;
+using ClinicSaaS.Contracts.Billing;
+using Xunit;
+
+namespace BillingService.Tests;
+
+/// <summary>
+/// Unit test cho handler ghi operation-intent billing cua Owner Admin.
+/// </summary>
+public sealed class TenantBillingOperationHandlerTests
+{
+    /// <summary>
+    /// Xac nhan reminder intent hop le duoc persist voi tenant scope va status queued.
+    /// </summary>
+    [Fact]
+    public async Task RequestReminderAsync_ValidRequest_PersistsQueuedOperation()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var invoiceId = Guid.Parse("aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb");
+        var repository = new RecordingBillingOperationRequestRepository();
+        var handler = new TenantBillingOperationHandler(repository);
+        var request = new TenantBillingOperationRequest(
+            invoiceId,
+            null,
+            "Nhac thanh toan hoa don qua email",
+            "owner@clinic.local");
+
+        var result = await handler.RequestReminderAsync(tenantId, request, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotEqual(Guid.Empty, result.Value!.OperationId);
+        Assert.Equal(tenantId, result.Value.TenantId);
+        Assert.Equal("reminder", result.Value.OperationType);
+        Assert.Equal("queued", result.Value.Status);
+        Assert.Equal(invoiceId, repository.LastOperation!.InvoiceId);
+    }
+
+    /// <summary>
+    /// Xac nhan plan-change intent bat buoc co target plan code.
+    /// </summary>
+    [Fact]
+    public async Task RequestPlanChangeAsync_MissingTargetPlan_ReturnsValidation()
+    {
+        var handler = new TenantBillingOperationHandler(new RecordingBillingOperationRequestRepository());
+        var request = new TenantBillingOperationRequest(
+            null,
+            null,
+            "Nang cap goi cho tenant",
+            "owner@clinic.local");
+
+        var result = await handler.RequestPlanChangeAsync(Guid.NewGuid(), request, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("billing.validation", result.Error.Code);
+        Assert.Contains("targetPlanCode", result.Error.Details!.Keys);
+    }
+
+    /// <summary>
+    /// Xac nhan list operation chi doc cac row thuoc tenant duoc yeu cau.
+    /// </summary>
+    [Fact]
+    public async Task ListOperationRequestsAsync_ValidTenant_ReturnsRepositoryRows()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var operation = BillingOperationFactory.Create(tenantId, "export");
+        var handler = new TenantBillingOperationHandler(new RecordingBillingOperationRequestRepository(operation));
+
+        var result = await handler.ListOperationRequestsAsync(tenantId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var item = Assert.Single(result.Value!.Items);
+        Assert.Equal(operation.OperationId, item.OperationId);
+        Assert.Equal(tenantId, item.TenantId);
+        Assert.Equal("export", item.OperationType);
+    }
+
+    private sealed class RecordingBillingOperationRequestRepository : ITenantBillingOperationRequestRepository
+    {
+        private readonly TenantBillingOperationResponse? _existingOperation;
+
+        public RecordingBillingOperationRequestRepository(TenantBillingOperationResponse? existingOperation = null)
+        {
+            _existingOperation = existingOperation;
+        }
+
+        public TenantBillingOperationCreateModel? LastOperation { get; private set; }
+
+        public Task<TenantBillingOperationResponse> CreateAsync(
+            TenantBillingOperationCreateModel operation,
+            CancellationToken cancellationToken)
+        {
+            LastOperation = operation;
+            return Task.FromResult(new TenantBillingOperationResponse(
+                Guid.NewGuid(),
+                operation.TenantId,
+                operation.OperationType,
+                "queued",
+                operation.InvoiceId,
+                operation.TargetPlanCode,
+                operation.RequestedBy,
+                operation.Reason,
+                new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero)));
+        }
+
+        public Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyCollection<TenantBillingOperationResponse> items =
+                _existingOperation?.TenantId == tenantId
+                    ? [_existingOperation]
+                    : [];
+            return Task.FromResult(items);
+        }
+    }
+
+    private static class BillingOperationFactory
+    {
+        public static TenantBillingOperationResponse Create(Guid tenantId, string operationType)
+        {
+            return new TenantBillingOperationResponse(
+                Guid.Parse("dddddddd-1111-4222-8333-eeeeeeeeeeee"),
+                tenantId,
+                operationType,
+                "queued",
+                null,
+                null,
+                "owner@clinic.local",
+                "Review billing operation",
+                new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+        }
+    }
+}

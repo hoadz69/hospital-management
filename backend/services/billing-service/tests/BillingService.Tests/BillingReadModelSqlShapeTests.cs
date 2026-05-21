@@ -59,12 +59,39 @@ public sealed class BillingReadModelSqlShapeTests
         Assert.DoesNotContain("QueryAsync<TenantBillingPlanChangeResponse>", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Xac nhan migration operation intent tao bang tenant-owned va indexes cho action audit.
+    /// </summary>
+    [Fact]
+    public void BillingOperationRequestsMigration_CreatesTenantOwnedAuditTable()
+    {
+        var sql = File.ReadAllText(FindOperationMigration());
+
+        Assert.Contains("create table if not exists billing.operation_requests", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("tenant_id uuid not null", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("operation_type text not null", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("status text not null default 'queued'", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("metadata_json jsonb not null default '{}'::jsonb", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("idx_billing_operation_requests_tenant_created_at", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("idx_billing_operation_requests_tenant_type_status", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("comment on table billing.operation_requests", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string FindMigration()
     {
         var root = FindRepositoryRoot();
         var matches = Directory.GetFiles(
             Path.Combine(root, "backend", "services", "billing-service", "src", "BillingService.Infrastructure", "Migrations"),
             "0001_*billing_read_model*.sql");
+        return Assert.Single(matches);
+    }
+
+    private static string FindOperationMigration()
+    {
+        var root = FindRepositoryRoot();
+        var matches = Directory.GetFiles(
+            Path.Combine(root, "backend", "services", "billing-service", "src", "BillingService.Infrastructure", "Migrations"),
+            "0002_*billing_operation_requests*.sql");
         return Assert.Single(matches);
     }
 

@@ -1,0 +1,170 @@
+using ClinicSaaS.BuildingBlocks.Results;
+using ClinicSaaS.Contracts.Billing;
+
+namespace BillingService.Application.Billing;
+
+/// <summary>
+/// Handler ghi va doc operation-intent billing cua Owner Admin.
+/// </summary>
+public sealed class TenantBillingOperationHandler
+{
+    private const string ExportOperation = "export";
+    private const string ReminderOperation = "reminder";
+    private const string PlanChangeOperation = "plan-change";
+    private const string SuspensionReviewOperation = "suspension-review";
+
+    private readonly ITenantBillingOperationRequestRepository _repository;
+
+    /// <summary>
+    /// Khoi tao handler voi repository operation-intent.
+    /// </summary>
+    /// <param name="repository">Repository ghi/doc operation-intent billing.</param>
+    public TenantBillingOperationHandler(ITenantBillingOperationRequestRepository repository)
+    {
+        _repository = repository;
+    }
+
+    /// <summary>
+    /// Tao export operation intent cho mot invoice.
+    /// </summary>
+    public Task<Result<TenantBillingOperationResponse>> RequestExportAsync(
+        Guid tenantId,
+        TenantBillingOperationRequest request,
+        CancellationToken cancellationToken)
+    {
+        return CreateAsync(tenantId, ExportOperation, request, requireInvoice: true, requireTargetPlan: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tao reminder operation intent cho mot invoice.
+    /// </summary>
+    public Task<Result<TenantBillingOperationResponse>> RequestReminderAsync(
+        Guid tenantId,
+        TenantBillingOperationRequest request,
+        CancellationToken cancellationToken)
+    {
+        return CreateAsync(tenantId, ReminderOperation, request, requireInvoice: true, requireTargetPlan: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tao plan-change operation intent.
+    /// </summary>
+    public Task<Result<TenantBillingOperationResponse>> RequestPlanChangeAsync(
+        Guid tenantId,
+        TenantBillingOperationRequest request,
+        CancellationToken cancellationToken)
+    {
+        return CreateAsync(tenantId, PlanChangeOperation, request, requireInvoice: false, requireTargetPlan: true, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tao suspension review operation intent.
+    /// </summary>
+    public Task<Result<TenantBillingOperationResponse>> RequestSuspensionReviewAsync(
+        Guid tenantId,
+        TenantBillingOperationRequest request,
+        CancellationToken cancellationToken)
+    {
+        return CreateAsync(tenantId, SuspensionReviewOperation, request, requireInvoice: false, requireTargetPlan: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Doc operation-intent billing cua mot tenant.
+    /// </summary>
+    public async Task<Result<TenantBillingOperationListResponse>> ListOperationRequestsAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationListResponse>.Failure(tenantError);
+        }
+
+        var rows = await _repository.ListAsync(tenantId, cancellationToken);
+        return Result<TenantBillingOperationListResponse>.Success(new TenantBillingOperationListResponse(tenantId, rows));
+    }
+
+    private async Task<Result<TenantBillingOperationResponse>> CreateAsync(
+        Guid tenantId,
+        string operationType,
+        TenantBillingOperationRequest request,
+        bool requireInvoice,
+        bool requireTargetPlan,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(tenantError);
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Billing operation request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for billing operation intent."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for billing operation intent."];
+            }
+
+            if (requireInvoice && (request.InvoiceId is null || request.InvoiceId == Guid.Empty))
+            {
+                validationErrors["invoiceId"] = ["Invoice id is required for this billing operation."];
+            }
+
+            if (requireTargetPlan && string.IsNullOrWhiteSpace(request.TargetPlanCode))
+            {
+                validationErrors["targetPlanCode"] = ["Target plan code is required for plan change operation."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(validationErrors));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var operation = new TenantBillingOperationCreateModel(
+            tenantId,
+            operationType,
+            request!.InvoiceId,
+            NormalizeOptional(request.TargetPlanCode),
+            request.RequestedBy.Trim(),
+            request.Reason.Trim());
+
+        var response = await _repository.CreateAsync(operation, cancellationToken);
+        return Result<TenantBillingOperationResponse>.Success(response);
+    }
+
+    private static Error? ValidateTenantId(Guid tenantId)
+    {
+        return tenantId == Guid.Empty
+            ? Validation(new Dictionary<string, string[]>
+            {
+                ["tenantId"] = ["Tenant id must be a non-empty GUID."]
+            })
+            : null;
+    }
+
+    private static Error Validation(Dictionary<string, string[]> details)
+    {
+        return new Error(
+            "billing.validation",
+            "Billing operation request is invalid.",
+            details);
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+}

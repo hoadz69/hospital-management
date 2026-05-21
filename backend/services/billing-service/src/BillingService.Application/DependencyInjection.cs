@@ -16,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddBillingServiceApplication(this IServiceCollection services)
     {
         services.AddScoped<TenantBillingReadModelHandler>();
+        services.AddScoped<TenantBillingOperationHandler>();
         return services;
     }
 }

@@ -86,6 +86,62 @@ public sealed class TenantBillingEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    /// <summary>
+    /// Xac nhan Owner Super Admin tao duoc reminder operation intent qua Billing API.
+    /// </summary>
+    [Fact]
+    public async Task CreateReminderRequest_ValidOwnerRole_ReturnsAcceptedOperation()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/billing/reminder-requests")
+        {
+            Content = JsonContent.Create(new TenantBillingOperationRequest(
+                invoiceId,
+                null,
+                "Nhac tenant thanh toan invoice",
+                "owner@clinic.local"))
+        };
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingOperationResponse>();
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal("reminder", body.OperationType);
+        Assert.Equal("queued", body.Status);
+    }
+
+    /// <summary>
+    /// Xac nhan operation intent thieu reason tra validation 400.
+    /// </summary>
+    [Fact]
+    public async Task CreateExportRequest_MissingReason_ReturnsBadRequest()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/billing/export-requests")
+        {
+            Content = JsonContent.Create(new TenantBillingOperationRequest(
+                Guid.NewGuid(),
+                null,
+                "",
+                "owner@clinic.local"))
+        };
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static async Task<BillingFixture> CreateFixtureAsync(TenantBillingDetailResponse? response = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -93,6 +149,8 @@ public sealed class TenantBillingEndpointTests
         builder.Services.AddBillingServiceApplication();
         builder.Services.AddSingleton<ITenantBillingReadModelRepository>(
             new StubBillingReadModelRepository(response));
+        builder.Services.AddSingleton<ITenantBillingOperationRequestRepository>(
+            new StubBillingOperationRequestRepository());
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         var app = builder.Build();
 
@@ -127,6 +185,37 @@ public sealed class TenantBillingEndpointTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+        }
+    }
+
+    private sealed class StubBillingOperationRequestRepository : ITenantBillingOperationRequestRepository
+    {
+        private readonly List<TenantBillingOperationResponse> _items = [];
+
+        public Task<TenantBillingOperationResponse> CreateAsync(
+            TenantBillingOperationCreateModel operation,
+            CancellationToken cancellationToken)
+        {
+            var response = new TenantBillingOperationResponse(
+                Guid.NewGuid(),
+                operation.TenantId,
+                operation.OperationType,
+                "queued",
+                operation.InvoiceId,
+                operation.TargetPlanCode,
+                operation.RequestedBy,
+                operation.Reason,
+                new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero));
+            _items.Add(response);
+            return Task.FromResult(response);
+        }
+
+        public Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyCollection<TenantBillingOperationResponse>>(
+                _items.Where(item => item.TenantId == tenantId).ToList());
         }
     }
 
