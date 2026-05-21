@@ -1,9 +1,19 @@
 import { createOwnerBillingClient, type OwnerBillingClient as RealOwnerBillingClient } from "@clinic-saas/api-client";
-import type { OwnerTenantBillingDetail } from "@clinic-saas/shared-types";
+import type {
+  OwnerBillingOperation,
+  OwnerBillingOperationList,
+  OwnerBillingOperationRequest,
+  OwnerTenantBillingDetail
+} from "@clinic-saas/shared-types";
 import { ownerApiContext } from "./ownerApiContext";
 
 export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
 };
 
 function createAppOwnerBillingClient(options: {
@@ -14,6 +24,21 @@ function createAppOwnerBillingClient(options: {
     return {
       async getTenantBillingDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening tenant billing detail.");
+      },
+      async requestInvoiceExport() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
+      },
+      async requestPaymentReminder() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
+      },
+      async requestPlanChange() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
+      },
+      async requestSuspensionReview() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
+      },
+      async listBillingOperations() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing operations.");
       }
     };
   }
@@ -26,6 +51,21 @@ function createAppOwnerBillingClient(options: {
   return {
     getTenantBillingDetail(tenantId) {
       return realClient.getTenantBillingDetail(tenantId);
+    },
+    requestInvoiceExport(tenantId, request) {
+      return realClient.requestInvoiceExport(tenantId, request);
+    },
+    requestPaymentReminder(tenantId, request) {
+      return realClient.requestPaymentReminder(tenantId, request);
+    },
+    requestPlanChange(tenantId, request) {
+      return realClient.requestPlanChange(tenantId, request);
+    },
+    requestSuspensionReview(tenantId, request) {
+      return realClient.requestSuspensionReview(tenantId, request);
+    },
+    listBillingOperations(tenantId) {
+      return realClient.listBillingOperations(tenantId);
     }
   };
 }

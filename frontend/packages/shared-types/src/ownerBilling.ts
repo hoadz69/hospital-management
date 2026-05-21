@@ -49,3 +49,29 @@ export type OwnerTenantBillingDetail = {
   usage: OwnerBillingUsageMetric[];
   source: string;
 };
+
+export type OwnerBillingOperationType = "export" | "reminder" | "plan-change" | "suspension-review";
+
+export type OwnerBillingOperationRequest = {
+  invoiceId?: string;
+  targetPlanCode?: string;
+  reason: string;
+  requestedBy: string;
+};
+
+export type OwnerBillingOperation = {
+  operationId: string;
+  tenantId: string;
+  operationType: OwnerBillingOperationType;
+  status: "queued" | "processing" | "completed" | "failed" | "cancelled" | string;
+  invoiceId?: string;
+  targetPlanCode?: string;
+  requestedBy: string;
+  reason: string;
+  createdAtUtc: string;
+};
+
+export type OwnerBillingOperationList = {
+  tenantId: string;
+  items: OwnerBillingOperation[];
+};

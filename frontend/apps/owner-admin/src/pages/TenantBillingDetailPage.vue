@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
+import type { OwnerBillingOperationType, TenantPlanCode } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import {
@@ -19,9 +20,12 @@ const activeTab = ref<TenantBillingTab>("Invoices");
 const loading = ref(false);
 const error = ref<string | null>(null);
 const tenantBilling = ref<TenantBillingDetail>();
-const actionStatus = ref("Đang tải Billing Service read model; thao tác export/reminder/change-plan/suspend vẫn UI-only.");
+const actionStatus = ref("Đang tải Billing Service read model và operation intents.");
+const actionLoading = ref<OwnerBillingOperationType | null>(null);
+const operationCount = ref<number | null>(null);
 
 const billing = computed(() => tenantBilling.value);
+const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
 
 function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US")}`;
@@ -47,8 +51,85 @@ function invoiceTone(status: TenantInvoiceStatus) {
   return "warning";
 }
 
+function isUuid(value: string | undefined) {
+  return Boolean(value?.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i));
+}
+
+function findActionableInvoiceId() {
+  return billing.value?.invoices.find((invoice) => isUuid(invoice.id))?.id;
+}
+
+function nextPlanCode(planCode: TenantPlanCode) {
+  if (planCode === "starter") {
+    return "growth";
+  }
+
+  if (planCode === "growth") {
+    return "premium";
+  }
+
+  return "growth";
+}
+
+function requestedBy() {
+  return "Owner Admin UI";
+}
+
+function operationLabel(type: OwnerBillingOperationType) {
+  return {
+    export: "Export invoice",
+    reminder: "Send reminder",
+    "plan-change": "Change plan",
+    "suspension-review": "Suspend review"
+  }[type];
+}
+
 function actionPending(label: string) {
-  actionStatus.value = `${label}: UI-only cho tới khi Billing Service expose payment lifecycle/export/reminder contract.`;
+  actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/change-plan/suspend.`;
+}
+
+async function refreshOperationCount() {
+  const list = await ownerBillingClient.listBillingOperations(props.tenantId);
+  operationCount.value = list.items.length;
+}
+
+async function requestBillingOperation(type: OwnerBillingOperationType) {
+  if (!billing.value) {
+    return;
+  }
+
+  const invoiceId = findActionableInvoiceId();
+  if ((type === "export" || type === "reminder") && !invoiceId) {
+    actionStatus.value = `${operationLabel(type)}: Billing Service cần invoiceId UUID từ read-model trước khi tạo operation intent.`;
+    return;
+  }
+
+  actionLoading.value = type;
+  error.value = null;
+
+  try {
+    const request = {
+      invoiceId: type === "export" || type === "reminder" ? invoiceId : undefined,
+      targetPlanCode: type === "plan-change" ? nextPlanCode(billing.value.planCode) : undefined,
+      reason: `${operationLabel(type)} requested from Owner Admin billing detail`,
+      requestedBy: requestedBy()
+    };
+    const operation =
+      type === "export"
+        ? await ownerBillingClient.requestInvoiceExport(props.tenantId, request)
+        : type === "reminder"
+          ? await ownerBillingClient.requestPaymentReminder(props.tenantId, request)
+          : type === "plan-change"
+            ? await ownerBillingClient.requestPlanChange(props.tenantId, request)
+            : await ownerBillingClient.requestSuspensionReview(props.tenantId, request);
+
+    await refreshOperationCount();
+    actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
+  } catch (caught) {
+    actionStatus.value = caught instanceof Error ? caught.message : `Không tạo được ${operationLabel(type)} operation intent.`;
+  } finally {
+    actionLoading.value = null;
+  }
 }
 
 function billingSourceLabel(source: string) {
@@ -77,7 +158,7 @@ function billingSourceTone(source: string): "success" | "warning" | "info" {
 
 function billingSourceMessage(source: string) {
   if (source === "read-model") {
-    return "API-backed: Billing Service đang đọc SQL read-model; payment lifecycle/export/reminder vẫn là future contract.";
+    return "API-backed: Billing Service đang đọc SQL read-model; export/reminder/change-plan/suspend ghi operation intent thật.";
   }
 
   if (source === "contract-stub") {
@@ -109,6 +190,7 @@ async function loadTenantBilling() {
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
     actionStatus.value = billingSourceMessage(billingDetail.source);
+    await refreshOperationCount();
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -135,8 +217,19 @@ watch(() => props.tenantId, loadTenantBilling);
         <RouterLink :to="`/clinics/${tenantId}`">
           <AppButton label="Quay lại tenant" variant="secondary" />
         </RouterLink>
-        <AppButton label="Export" variant="secondary" @click="actionPending('Export')" />
-        <AppButton label="Send reminder" @click="actionPending('Send reminder')" />
+        <AppButton
+          label="Export"
+          variant="secondary"
+          :loading="actionLoading === 'export'"
+          :disabled="!canCreateInvoiceOperation || actionLoading !== null"
+          @click="requestBillingOperation('export')"
+        />
+        <AppButton
+          label="Send reminder"
+          :loading="actionLoading === 'reminder'"
+          :disabled="!canCreateInvoiceOperation || actionLoading !== null"
+          @click="requestBillingOperation('reminder')"
+        />
       </div>
     </section>
 
@@ -177,6 +270,9 @@ watch(() => props.tenantId, loadTenantBilling);
           <StatusPill :label="billingSourceLabel(billing.source)" :tone="billingSourceTone(billing.source)" />
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
+        <p v-if="operationCount !== null" class="operation-count">
+          Operation intents queued/listed for this tenant: {{ operationCount }}
+        </p>
       </AppCard>
 
       <AppCard class="billing-card" :padded="false">
@@ -259,7 +355,13 @@ watch(() => props.tenantId, loadTenantBilling);
             <strong>{{ change.fromPlan }} -> {{ change.toPlan }}</strong>
             <p>{{ change.actor }}</p>
           </article>
-          <AppButton label="Change plan" variant="secondary" @click="actionPending('Change plan')" />
+          <AppButton
+            label="Change plan"
+            variant="secondary"
+            :loading="actionLoading === 'plan-change'"
+            :disabled="actionLoading !== null"
+            @click="requestBillingOperation('plan-change')"
+          />
         </div>
 
         <div
@@ -278,7 +380,13 @@ watch(() => props.tenantId, loadTenantBilling);
       </AppCard>
 
       <div class="danger-actions">
-        <AppButton label="Suspend for non-payment" variant="danger" @click="actionPending('Suspend for non-payment')" />
+        <AppButton
+          label="Suspend for non-payment"
+          variant="danger"
+          :loading="actionLoading === 'suspension-review'"
+          :disabled="actionLoading !== null"
+          @click="requestBillingOperation('suspension-review')"
+        />
       </div>
     </template>
   </div>
@@ -373,6 +481,12 @@ a {
   color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 750;
+}
+
+.operation-count {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .tabs {

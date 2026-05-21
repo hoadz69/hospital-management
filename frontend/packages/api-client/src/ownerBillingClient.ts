@@ -1,4 +1,7 @@
 import type {
+  OwnerBillingOperation,
+  OwnerBillingOperationList,
+  OwnerBillingOperationRequest,
   OwnerBillingInvoiceStatus,
   OwnerBillingPaymentStatus,
   OwnerTenantBillingDetail,
@@ -60,6 +63,11 @@ export type OwnerBillingClientOptions = {
 
 export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
 };
 
 function toString(value: unknown, fallback: string) {
@@ -182,6 +190,33 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     async getTenantBillingDetail(tenantId) {
       const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing`);
       return adaptTenantBillingDetail(raw, tenantId);
+    },
+    requestInvoiceExport(tenantId, request) {
+      return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/export-requests`, {
+        method: "POST",
+        body: request
+      });
+    },
+    requestPaymentReminder(tenantId, request) {
+      return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/reminder-requests`, {
+        method: "POST",
+        body: request
+      });
+    },
+    requestPlanChange(tenantId, request) {
+      return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/plan-change-requests`, {
+        method: "POST",
+        body: request
+      });
+    },
+    requestSuspensionReview(tenantId, request) {
+      return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/suspension-requests`, {
+        method: "POST",
+        body: request
+      });
+    },
+    listBillingOperations(tenantId) {
+      return http.request<OwnerBillingOperationList>(`/api/owner/tenants/${tenantId}/billing/operation-requests`);
     }
   };
 }
