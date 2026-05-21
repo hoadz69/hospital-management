@@ -512,12 +512,15 @@ public sealed class TenantDomainOperationsHandler
     {
         return string.Equals(resolution.TenantStatus, "Active", StringComparison.Ordinal)
             && (string.Equals(resolution.DomainStatus, "Active", StringComparison.Ordinal)
-                || string.Equals(resolution.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase));
+                || string.Equals(resolution.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase)
+                || (string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.Ordinal)
+                    && string.Equals(resolution.DomainStatus, "Pending", StringComparison.Ordinal)));
     }
 
     private static string GetPublicResolveStatus(PublicDomainResolution resolution)
     {
         return string.Equals(resolution.DomainStatus, "Active", StringComparison.Ordinal)
+            || string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.Ordinal)
             ? "Active"
             : "Verified";
     }

@@ -148,6 +148,7 @@ public interface ITenantDomainOperationsRepository
 /// </summary>
 /// <param name="TenantId">Tenant dang so huu domain.</param>
 /// <param name="TenantStatus">Trang thai lifecycle cua tenant trong platform.</param>
+/// <param name="DomainType">Loai domain persisted, dung de phan biet default subdomain voi custom domain.</param>
 /// <param name="DomainStatus">Trang thai domain trong `platform.tenant_domains`.</param>
 /// <param name="DnsStatus">Trang thai DNS persisted neu da co cot DNS/SSL operational state.</param>
 /// <param name="DomainName">Domain hien thi da luu trong registry.</param>
@@ -156,6 +157,7 @@ public interface ITenantDomainOperationsRepository
 public sealed record PublicDomainResolution(
     Guid TenantId,
     string TenantStatus,
+    string DomainType,
     string DomainStatus,
     string? DnsStatus,
     string DomainName,

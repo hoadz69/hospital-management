@@ -2,6 +2,7 @@ using ClinicSaaS.BuildingBlocks.Options;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using TenantService.Application.Domains;
 using TenantService.Application.Plans;
 using TenantService.Application.Tenants;
@@ -36,15 +37,63 @@ public static class DependencyInjection
             .Validate(options => options.RetryDelay > TimeSpan.Zero, "SslIssuanceQueue RetryDelay phai lon hon 0.")
             .Validate(options => options.ProcessingLease > TimeSpan.Zero, "SslIssuanceQueue ProcessingLease phai lon hon 0.")
             .ValidateOnStart();
+        services.AddOptions<SslCertificateStoreOptions>()
+            .Bind(configuration.GetSection(SslCertificateStoreOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Provider), "SslCertificateStore Provider phai duoc cau hinh ro rang.")
+            .Validate(options => options.IsSupportedProvider, "SslCertificateStore Provider hien chi ho tro Disabled hoac FileSystem.")
+            .Validate(options => !options.IsFileSystemProvider || options.HasValidFileSystemRoot, "SslCertificateStore RootPath phai la absolute path khi Provider=FileSystem.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.ReferencePrefix), "SslCertificateStore ReferencePrefix phai duoc cau hinh ro rang.")
+            .ValidateOnStart();
+        services.AddOptions<SslCertificateIssuerOptions>()
+            .Bind(configuration.GetSection(SslCertificateIssuerOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Provider), "SslCertificateIssuer Provider phai duoc cau hinh ro rang.")
+            .Validate(options => options.IsSupportedProvider, "SslCertificateIssuer Provider hien chi ho tro Disabled, FileSystemPem hoac AcmeHttp01.")
+            .Validate(options => !options.IsFileSystemPemProvider || options.HasValidFileSystemPemTemplates, "SslCertificateIssuer certificate/key templates phai la absolute path khi Provider=FileSystemPem.")
+            .Validate(options => !options.IsAcmeHttp01Provider || options.HasValidAcmeHttp01Config, "SslCertificateIssuer ACME HTTP-01 config phai co directory URL, account email, account key path va challenge root absolute.")
+            .Validate(options => options.RenewalLeadTime > TimeSpan.Zero, "SslCertificateIssuer RenewalLeadTime phai lon hon 0.")
+            .ValidateOnStart();
+        services.AddOptions<SslRenewalSchedulerOptions>()
+            .Bind(configuration.GetSection(SslRenewalSchedulerOptions.SectionName))
+            .Validate(options => options.BatchSize >= 1, "SslRenewalScheduler BatchSize phai lon hon hoac bang 1.")
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "SslRenewalScheduler PollDelay phai lon hon 0.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
+        services.AddSingleton<IAcmeHttp01Client, CertesAcmeHttp01Client>();
         services.AddSingleton<ISslIssuanceQueue, DapperSslIssuanceQueue>();
+        services.AddSingleton<ISslRenewalRepository, DapperTenantDomainOperationsRepository>();
+        services.AddSingleton<ISslCertificateStore>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SslCertificateStoreOptions>>().Value;
+            return options.IsFileSystemProvider
+                ? new FileSystemSslCertificateStore(options)
+                : DisabledSslCertificateStore.Instance;
+        });
+        services.AddSingleton<ISslCertificateMaterialIssuer>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SslCertificateIssuerOptions>>().Value;
+            if (options.IsFileSystemPemProvider)
+            {
+                return new FileSystemPemSslCertificateMaterialIssuer(options);
+            }
+
+            if (options.IsAcmeHttp01Provider)
+            {
+                return new AcmeHttp01SslCertificateMaterialIssuer(
+                    options,
+                    provider.GetRequiredService<IAcmeHttp01Client>());
+            }
+
+            return DisabledSslCertificateMaterialIssuer.Instance;
+        });
         services.AddScoped<IDnsVerificationProvider, SystemDnsVerificationProvider>();
-        services.AddScoped<ISslCertificateIssuer>(_ => DisabledSslCertificateIssuer.Instance);
+        services.AddScoped<ISslCertificateIssuer, StoredSslCertificateIssuer>();
         services.AddScoped<ITenantRepository, DapperTenantRepository>();
         services.AddScoped<ITenantDomainOperationsRepository, DapperTenantDomainOperationsRepository>();
         services.AddScoped<IOwnerPlanCatalogRepository, DapperOwnerPlanCatalogRepository>();
         services.AddHostedService<SslIssuanceBackgroundWorker>();
+        services.AddHostedService<SslRenewalScheduler>();
 
         RegisterDapperTypeHandlersOnce();
 

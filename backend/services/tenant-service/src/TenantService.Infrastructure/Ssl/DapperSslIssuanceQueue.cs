@@ -40,7 +40,7 @@ public sealed class DapperSslIssuanceQueue : ISslIssuanceQueue
     /// </summary>
     /// <param name="connectionFactory">Factory tao ket noi PostgreSQL da mo.</param>
     /// <param name="timeProvider">Clock UTC dung de ghi moc queue.</param>
-    public DapperSslIssuanceQueue(
+    internal DapperSslIssuanceQueue(
         IPostgreSqlConnectionFactory connectionFactory,
         TimeProvider timeProvider)
         : this(connectionFactory, Options.Create(new SslIssuanceQueueOptions()), timeProvider)

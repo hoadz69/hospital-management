@@ -129,6 +129,30 @@ public sealed class DapperTenantRepositorySqlShapeTests
     }
 
     [Fact]
+    public void ResolvePublicDomainAsync_SelectsDomainTypeForPublicPolicy()
+    {
+        var source = File.ReadAllText(FindDomainOperationsRepositorySource());
+        var methodStart = source.IndexOf(
+            "ResolvePublicDomainAsync(",
+            StringComparison.Ordinal);
+        var selectStart = source.IndexOf(
+            "select",
+            methodStart,
+            StringComparison.Ordinal);
+        var selectEnd = source.IndexOf(
+            "from platform.tenant_domains d",
+            selectStart,
+            StringComparison.Ordinal);
+
+        Assert.True(methodStart >= 0);
+        Assert.True(selectStart > methodStart);
+        Assert.True(selectEnd > selectStart);
+
+        var selectBlock = source[selectStart..selectEnd];
+        Assert.Contains("d.domain_type", selectBlock);
+    }
+
+    [Fact]
     public void SslCertificateReferenceMigration_AddsOnlyOpaqueReferenceMetadata()
     {
         var source = File.ReadAllText(FindMigrationSource("0005_add_ssl_certificate_reference_metadata.sql"));

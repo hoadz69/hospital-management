@@ -1,3 +1,8 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using TenantService.Application.Domains;
+using TenantService.Infrastructure;
+using TenantService.Infrastructure.Ssl;
 using Xunit;
 
 namespace TenantService.Tests;
@@ -87,6 +92,100 @@ public sealed class SslIssuanceDurableQueueSqlShapeTests
         Assert.Contains("ValidateOnStart", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void DependencyInjection_BindsSslCertificateStoreOptions()
+    {
+        var source = File.ReadAllText(FindDependencyInjectionSource());
+
+        Assert.Contains("AddOptions<SslCertificateStoreOptions>()", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateStoreOptions.SectionName", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateStore Provider phai duoc cau hinh ro rang.", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateStore Provider hien chi ho tro Disabled hoac FileSystem.", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateStore RootPath phai la absolute path khi Provider=FileSystem.", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateStore ReferencePrefix phai duoc cau hinh ro rang.", source, StringComparison.Ordinal);
+        Assert.Contains("AddSingleton<ISslCertificateStore>", source, StringComparison.Ordinal);
+        Assert.Contains("FileSystemSslCertificateStore", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("certificate_body", source, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private_key", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DependencyInjection_RegistersStoredSslCertificateIssuerBridge()
+    {
+        var source = File.ReadAllText(FindDependencyInjectionSource());
+
+        Assert.Contains("AddOptions<SslCertificateIssuerOptions>()", source, StringComparison.Ordinal);
+        Assert.Contains("SslCertificateIssuerOptions.SectionName", source, StringComparison.Ordinal);
+        Assert.Contains("AddSingleton<ISslCertificateMaterialIssuer>", source, StringComparison.Ordinal);
+        Assert.Contains("DisabledSslCertificateMaterialIssuer.Instance", source, StringComparison.Ordinal);
+        Assert.Contains("FileSystemPemSslCertificateMaterialIssuer", source, StringComparison.Ordinal);
+        Assert.Contains("AddScoped<ISslCertificateIssuer, StoredSslCertificateIssuer>", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("certificate_body", source, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private_key", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DependencyInjection_BindsSslRenewalScheduler()
+    {
+        var source = File.ReadAllText(FindDependencyInjectionSource());
+
+        Assert.Contains("AddOptions<SslRenewalSchedulerOptions>()", source, StringComparison.Ordinal);
+        Assert.Contains("SslRenewalSchedulerOptions.SectionName", source, StringComparison.Ordinal);
+        Assert.Contains("AddSingleton<ISslRenewalRepository, DapperTenantDomainOperationsRepository>", source, StringComparison.Ordinal);
+        Assert.Contains("AddHostedService<SslRenewalScheduler>", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DependencyInjection_BuildsRuntimeProviderWithoutAmbiguousSslQueueConstructor()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PostgreSql:ConnectionString"] = "Host=localhost;Database=clinic_saas_test;Username=test;Password=test",
+                ["SslIssuanceQueue:MaxAttempts"] = "3",
+                ["SslIssuanceQueue:PollDelay"] = "00:00:01",
+                ["SslIssuanceQueue:RetryDelay"] = "00:00:01",
+                ["SslIssuanceQueue:ProcessingLease"] = "00:05:00",
+                ["SslCertificateStore:Provider"] = "Disabled",
+                ["SslCertificateStore:ReferencePrefix"] = "tenant-domains/ssl",
+                ["SslCertificateIssuer:Provider"] = "Disabled",
+                ["SslCertificateIssuer:RenewalLeadTime"] = "14.00:00:00",
+                ["SslRenewalScheduler:BatchSize"] = "5",
+                ["SslRenewalScheduler:PollDelay"] = "00:10:00"
+            })
+            .Build();
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+        services.AddTenantServiceInfrastructure(configuration);
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
+
+        Assert.IsType<DapperSslIssuanceQueue>(provider.GetRequiredService<ISslIssuanceQueue>());
+    }
+
+    [Fact]
+    public void DapperRepository_ClaimsDueSslRenewalsWithoutClearingCurrentCertificateReference()
+    {
+        var source = File.ReadAllText(FindTenantDomainRepositorySource());
+        var methodSource = ExtractMethod(source, "ClaimDueSslRenewalsAsync(");
+
+        Assert.Contains("ssl_renewal_due_at_utc <= @Now", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ssl_status = 'issued'", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("dns_status = 'verified'", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("for update skip locked", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("limit @BatchSize", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ssl_status = 'pending'", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SSL renewal queued by background scheduler.", methodSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("ssl_certificate_ref = null", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ssl_fingerprint_sha256 = null", methodSource, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private_key", methodSource, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string FindMigrationSource()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -162,5 +261,41 @@ public sealed class SslIssuanceDurableQueueSqlShapeTests
         }
 
         throw new FileNotFoundException("DependencyInjection.cs was not found from the test output path.");
+    }
+
+    private static string FindTenantDomainRepositorySource()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(
+                directory.FullName,
+                "backend",
+                "services",
+                "tenant-service",
+                "src",
+                "TenantService.Infrastructure",
+                "Persistence",
+                "DapperTenantDomainOperationsRepository.cs");
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException("DapperTenantDomainOperationsRepository.cs was not found from the test output path.");
+    }
+
+    private static string ExtractMethod(string source, string marker)
+    {
+        var start = source.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Could not find method marker {marker}.");
+        var nextMethod = source.IndexOf("/// <inheritdoc />", start + marker.Length, StringComparison.Ordinal);
+        return nextMethod > start
+            ? source[start..nextMethod]
+            : source[start..];
     }
 }

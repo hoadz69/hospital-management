@@ -10,7 +10,7 @@ namespace TenantService.Infrastructure.Persistence;
 /// <summary>
 /// Repository Dapper/Npgsql doc va cap nhat DNS/SSL state tren `platform.tenant_domains`.
 /// </summary>
-public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperationsRepository
+public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperationsRepository, ISslRenewalRepository
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -398,6 +398,7 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
             select
                 d.tenant_id,
                 t.status as tenant_status,
+                d.domain_type,
                 d.status as domain_status,
                 d.dns_status,
                 d.domain_name,
@@ -409,6 +410,49 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
             """,
             new { NormalizedDomainName = normalizedDomainName },
             cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SslIssuanceWorkItem>> ClaimDueSslRenewalsAsync(
+        DateTimeOffset now,
+        int batchSize,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<SslRenewalCandidateRow>(new CommandDefinition(
+            """
+            with due_domains as (
+                select d.id, d.tenant_id
+                from platform.tenant_domains d
+                where d.dns_status = 'verified'
+                  and d.ssl_status = 'issued'
+                  and d.ssl_certificate_ref is not null
+                  and d.ssl_renewal_due_at_utc is not null
+                  and d.ssl_renewal_due_at_utc <= @Now
+                order by d.ssl_renewal_due_at_utc, d.created_at_utc
+                for update skip locked
+                limit @BatchSize
+            )
+            update platform.tenant_domains d
+            set
+                ssl_status = 'pending',
+                status_message = 'SSL renewal queued by background scheduler.'
+            from due_domains due
+            where d.id = due.id
+            returning
+                d.tenant_id,
+                d.id as domain_id;
+            """,
+            new
+            {
+                Now = now,
+                BatchSize = Math.Max(batchSize, 1)
+            },
+            cancellationToken: cancellationToken));
+
+        return rows
+            .Select(row => new SslIssuanceWorkItem(row.TenantId, row.DomainId))
+            .ToArray();
     }
 
     private static string SelectDomainOperationColumns()
@@ -541,5 +585,12 @@ public sealed class DapperTenantDomainOperationsRepository : ITenantDomainOperat
         public DateTimeOffset? LastCheckedAtUtc { get; set; }
 
         public string? LastErrorMessage { get; set; }
+    }
+
+    private sealed class SslRenewalCandidateRow
+    {
+        public Guid TenantId { get; set; }
+
+        public Guid DomainId { get; set; }
     }
 }

@@ -443,6 +443,26 @@ public sealed class TenantDomainOperationsHandlerTests
     }
 
     /// <summary>
+    /// Xac nhan default subdomain cua tenant active duoc resolve public du domain registry van pending.
+    /// </summary>
+    [Fact]
+    public async Task ResolvePublicDomainAsync_PendingDefaultSubdomain_ReturnsTenant()
+    {
+        var tenantId = Guid.NewGuid();
+        var repository = new FakeTenantDomainOperationsRepository(tenantId)
+        {
+            ResolveResult = FakeResolveDomainResult.PendingDefaultSubdomain
+        };
+        var handler = new TenantDomainOperationsHandler(repository);
+
+        var result = await handler.ResolvePublicDomainAsync("demo.clinicos.local", CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(tenantId, result.Value!.TenantId);
+        Assert.Equal("Active", result.Value.Status);
+    }
+
+    /// <summary>
     /// Xac nhan domain khong co trong registry tra 404 ro rang.
     /// </summary>
     [Fact]
@@ -482,6 +502,7 @@ public sealed class TenantDomainOperationsHandlerTests
     {
         Active,
         VerifiedDns,
+        PendingDefaultSubdomain,
         SuspendedDomain,
         Unknown
     }
@@ -682,6 +703,7 @@ public sealed class TenantDomainOperationsHandlerTests
                 FakeResolveDomainResult.Active => new PublicDomainResolution(
                     _tenantId,
                     "Active",
+                    "Custom",
                     "Active",
                     "pending",
                     "demo.clinicos.local",
@@ -690,14 +712,25 @@ public sealed class TenantDomainOperationsHandlerTests
                 FakeResolveDomainResult.VerifiedDns => new PublicDomainResolution(
                     _tenantId,
                     "Active",
+                    "Custom",
                     "Pending",
                     "verified",
+                    "demo.clinicos.local",
+                    normalizedDomainName,
+                    true),
+                FakeResolveDomainResult.PendingDefaultSubdomain => new PublicDomainResolution(
+                    _tenantId,
+                    "Active",
+                    "DefaultSubdomain",
+                    "Pending",
+                    "pending",
                     "demo.clinicos.local",
                     normalizedDomainName,
                     true),
                 FakeResolveDomainResult.SuspendedDomain => new PublicDomainResolution(
                     _tenantId,
                     "Active",
+                    "Custom",
                     "Suspended",
                     "pending",
                     "demo.clinicos.local",
