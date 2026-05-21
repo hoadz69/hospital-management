@@ -33,6 +33,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Khi verify/review diff code runtime hoac truoc commit split: chay `gitnexus detect-changes --scope all` neu GitNexus san sang.
 - Duoc bo qua voi docs nho, text/CSS cuc bo, file/dong da ro, hoac chi chay command verify.
 - Neu GitNexus loi/unavailable: fallback `rg` + source lien quan va report ngan; khong dung blocker chung chung de dung viec.
+- Khong refresh/commit metadata GitNexus rieng le neu khong can cho slice/commit. Neu detect HIGH/CRITICAL do full dirty/range rong, report expected scope + dirty noise ngan va tiep tuc commit split khi lane verify pass.
 
 ## Guardrails Bat Buoc
 
@@ -84,9 +85,12 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 ## Token / Budget Rule
 
 - Fast/Budget Mode la mac dinh cho task nho: doc toi thieu theo reading policy, khong goi full subagents/Figma/screenshot neu khong can.
+- Full Team Loop cung mac dinh chay Budget Mode tru khi owner yeu cau visual QA/Figma/full completion gate: Lead tu duy du vai nhung khong mac dinh goi subagent/browser/Figma/screenshot, khong doc archive/architecture full neu slice khong can.
 - PASS chi ghi PASS. FAIL chi paste loi lien quan truc tiep.
 - Khong paste full logs, full diff, full file lon, hoac tom tat lai toan bo `AGENTS.md`.
-- Docs update chi ghi file + section, khong paste toan bo noi dung.
+- Docs update chi ghi delta distilled vao lane current-task/plan khi slice verified, can checkpoint, hoac blocker/acceptance thay doi; khong paste toan bo noi dung.
+- Verify theo bac thang: focused test/build theo lane trong luc code; full backend build+test hoac frontend typecheck/build truoc Done/commit. Khong ket luan PASS bang `dotnet test --no-build` neu chua build sau thay doi gan nhat.
+- Backend real/server smoke chi bat buoc khi co migration/runtime startup/background worker/provider side effect, API wiring can runtime proof, hoac owner yeu cau. Source/contract-only slice co the skip smoke neu focused + full local verify pass va report ro.
 - Fast report mac dinh: `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`. Khong them `Figma/progress` mac dinh de tiet kiem token; chi them khi owner hoi hoac task lien quan tracker.
 
 ## Architecture / Security Invariants
@@ -147,7 +151,7 @@ temp/
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **hospital-management** (8306 symbols, 18354 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **hospital-management** (8307 symbols, 18357 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

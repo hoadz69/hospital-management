@@ -49,9 +49,10 @@ Lead Agent: chia commit <task>
 - `verify`: Lead + QA chạy checklist phù hợp, không code thêm nếu owner chưa cho phép vá.
 - `chia commit`: Lead review dirty/staged files và đề xuất commit split; chỉ stage/commit khi owner yêu cầu rõ.
 - Nếu owner nói "làm luôn", "implement luôn", "tiếp tục từ worktree hiện tại", "đã duyệt implement" hoặc "không hỏi lại approval", Lead bỏ approval gate và làm đúng scope, trừ khi có blocker an toàn/secret/destructive.
-- Fast Mode là mặc định cho `Lead Agent: làm A7`, `tiếp tục A7`, `fix A7`, `verify A7` hoặc `làm tiếp`: đọc tối thiểu, không gọi full subagents/Figma/screenshot nếu không cần, không paste log dài và report tóm tắt.
-- Full Team Mode chỉ chạy khi owner nói rõ `chạy Feature Team`, `full team`, `completion gate`, `visual QA`, `Figma check`, `screenshot verify`, hoặc task chạm nhiều vùng/rủi ro cao.
-- Token budget: PASS chỉ ghi PASS; FAIL chỉ paste lỗi liên quan; không paste full diff/log; subagent report tối đa 3-5 dòng; docs update chỉ ghi file + section.
+- Fast/Budget Mode là mặc định cho `Lead Agent: làm A7`, `tiếp tục A7`, `fix A7`, `verify A7` hoặc `làm tiếp`: đọc tối thiểu, không gọi full subagents/Figma/browser/screenshot nếu không cần, không đọc archive/architecture full nếu slice không cần, không paste log dài và report tóm tắt.
+- Full Team Mode chỉ mở rộng khỏi Budget Mode khi owner nói rõ `chạy Feature Team`, `full team`, `completion gate`, `visual QA`, `Figma check`, `screenshot verify`, hoặc task chạm nhiều vùng/rủi ro cao.
+- Token budget: PASS chỉ ghi PASS; FAIL chỉ paste lỗi liên quan; không paste full diff/log; subagent report tối đa 3-5 dòng; docs update chỉ ghi delta distilled khi slice verified, cần checkpoint hoặc blocker/acceptance thay đổi.
+- Verify budget: chạy focused test/build theo lane trong lúc code; trước Done/commit chạy full gate phù hợp. Không kết luận PASS bằng `dotnet test --no-build` nếu chưa build sau thay đổi gần nhất. Server-test/real smoke chỉ bắt buộc khi có migration/runtime startup/background worker/provider side effect, API wiring cần runtime proof hoặc owner yêu cầu.
 - Fast Mode final report mặc định gồm `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`.
 - Nếu Claude Code có subagent runtime thì dùng agents phù hợp; nếu không có, Lead giả lập tuần tự bằng cách đọc `.claude/agents/*` và `docs/agents/*`.
 - Report phải ghi lane, agents đã chọn, action đã làm, file sửa/tạo hoặc file đã review, verify pass/fail nếu có, docs cập nhật nếu có, dirty/untracked còn lại, artifact/log không commit, và xác nhận không commit/push/stage theo guardrail mặc định.
@@ -208,7 +209,7 @@ Nếu session trước chết giữa lúc implement, session mới phải chạy
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **hospital-management** (8306 symbols, 18354 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **hospital-management** (8307 symbols, 18357 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

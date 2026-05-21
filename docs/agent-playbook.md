@@ -160,11 +160,13 @@ Plan exists means resumable: nếu `<task>` đã xuất hiện trong lane plan/c
 
 Owner explicit override: nếu owner nói "làm luôn", "implement luôn", "tiếp tục từ worktree hiện tại", "đã duyệt implement" hoặc "không hỏi lại approval", Lead phải bỏ approval gate và làm đúng scope, trừ khi có blocker an toàn/secret/destructive.
 
-Fast Mode là mặc định cho short prompt như `Lead Agent: làm A7`, `Lead Agent: tiếp tục A7`, `Lead Agent: fix A7`, `Lead Agent: verify A7` hoặc `Lead Agent: làm tiếp`. Fast Mode đọc tối thiểu source of truth cần thiết, không gọi toàn bộ subagents nếu không cần, không gọi Figma nếu không cần visual/pixel review, không chạy screenshot nếu không phải UI visual QA, không paste log dài và chỉ report tóm tắt.
+Fast/Budget Mode là mặc định cho short prompt như `Lead Agent: làm A7`, `Lead Agent: tiếp tục A7`, `Lead Agent: fix A7`, `Lead Agent: verify A7` hoặc `Lead Agent: làm tiếp`. Lead vẫn tự đóng đủ vai cần thiết, nhưng đọc tối thiểu source of truth, không gọi toàn bộ subagents nếu không cần, không gọi Figma/browser/screenshot nếu không cần visual/pixel review, không đọc archive/architecture full nếu slice không đổi hướng kỹ thuật, không paste log dài và chỉ report tóm tắt.
 
-Full Team Mode chỉ chạy khi owner nói rõ `chạy Feature Team`, `full team`, `làm toàn bộ`, `làm thật nhiều`, `completion gate`, `visual QA`, `Figma check`, `screenshot verify`, hoặc task chạm nhiều vùng lớn/rủi ro cao. Full Team Mode mới dùng Lead + Architect + Figma UI + Frontend + QA + Documentation, subagent runtime, screenshot/Figma/smoke đầy đủ và report chi tiết.
+Full Team Mode chỉ mở rộng khỏi Budget Mode khi owner nói rõ `chạy Feature Team`, `full team`, `làm toàn bộ`, `làm thật nhiều`, `completion gate`, `visual QA`, `Figma check`, `screenshot verify`, hoặc task chạm nhiều vùng lớn/rủi ro cao. Full Team Mode mới dùng Lead + Architect + Figma UI + Frontend + QA + Documentation, subagent runtime, screenshot/Figma/smoke đầy đủ và report chi tiết.
 
-Token budget rule: không paste full logs/diff nếu PASS, PASS chỉ ghi PASS, FAIL chỉ paste lỗi liên quan, không tóm tắt lại toàn bộ `AGENTS.md`, không nhắc lại guardrail dài, subagent report tối đa 3-5 dòng mỗi agent, docs update chỉ ghi file + section.
+Token budget rule: không paste full logs/diff nếu PASS, PASS chỉ ghi PASS, FAIL chỉ paste lỗi liên quan, không tóm tắt lại toàn bộ `AGENTS.md`, không nhắc lại guardrail dài, subagent report tối đa 3-5 dòng mỗi agent, docs update chỉ ghi delta distilled vào lane current-task/plan khi slice verified, cần checkpoint, hoặc blocker/acceptance thay đổi.
+
+Verification budget rule: verify theo bậc thang. Trong lúc code chạy focused test/build theo lane; trước Done/commit chạy full gate phù hợp như backend build + backend test sau build hoặc frontend typecheck + build. Không kết luận PASS bằng `dotnet test --no-build` nếu chưa build sau thay đổi gần nhất. Server-test/real smoke chỉ bắt buộc khi có migration/runtime startup/background worker/provider side effect, API wiring cần runtime proof, hoặc owner yêu cầu; source/contract-only slice có thể skip smoke nếu focused + full local verify pass và report rõ.
 
 Fast Mode final report mặc định chỉ gồm: `Lane`, `Action`, `Files changed`, `Verify`, `Skipped/blocker`, `Dirty`, `Next`.
 
@@ -309,6 +311,13 @@ QA/Test Agent chạy checklist tối thiểu:
 - `gitnexus detect-changes --scope all` nếu diff có code runtime hoặc trước commit split.
 - Regression risk lên các lane khác.
 - Acceptance criteria từng item: pass/fail/blocker.
+
+Budgeted verification:
+
+- Backend: focused service/filter test trước; sau đó build solution; sau build mới chạy full `dotnet test --no-build` khi kết thúc slice hoặc trước commit.
+- Frontend: typecheck/build app/workspace liên quan trong lúc code; full frontend typecheck/build trước Done/commit nếu chạm shared package hoặc route chính.
+- Server-test smoke: chạy khi có DB migration, runtime startup, background worker/provider side effect, hoặc real API/UI proof được yêu cầu; không dùng mock để đánh dấu E2E real Done.
+- Source-shape/mock tests chỉ là guard nhanh; không thay thế runtime smoke khi slice có DB/runtime side effect thật.
 
 ### Step 8 - Status Update
 
