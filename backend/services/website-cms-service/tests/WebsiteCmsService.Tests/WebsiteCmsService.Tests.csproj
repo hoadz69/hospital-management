@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\src\WebsiteCmsService.Api\WebsiteCmsService.Api.csproj" />
     <ProjectReference Include="..\..\src\WebsiteCmsService.Application\WebsiteCmsService.Application.csproj" />
     <ProjectReference Include="..\..\src\WebsiteCmsService.Domain\WebsiteCmsService.Domain.csproj" />
+    <ProjectReference Include="..\..\src\WebsiteCmsService.Infrastructure\WebsiteCmsService.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\shared\building-blocks\ClinicSaaS.BuildingBlocks.csproj" />
   </ItemGroup>
 

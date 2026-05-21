@@ -220,15 +220,37 @@ public static class Phase4ContractEndpoints
             .AllowPlatformScope()
             .RequireRole(RoleNames.OwnerSuperAdmin);
 
-        templates.MapGet("/", () => HttpResults.Ok(new TemplateListResponse([BuildTemplateSummary()])))
+        templates.MapGet("/", async (
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.ListTemplatesAsync(
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.TemplatesRead)
             .WithName("ApiGatewayPhase4ListTemplates")
-            .WithSummary("Returns Template Service registry contract stub through API Gateway.");
+            .WithSummary("Forwards Template Service registry requests through API Gateway.");
 
-        templates.MapGet("/{templateKey}", (string templateKey) => HttpResults.Ok(BuildTemplateDetail(templateKey)))
+        templates.MapGet("/{templateKey}", async (
+            string templateKey,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.GetTemplateAsync(
+                    templateKey,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.TemplatesRead)
             .WithName("ApiGatewayPhase4GetTemplate")
-            .WithSummary("Returns Template Service detail contract stub through API Gateway.");
+            .WithSummary("Forwards Template Service detail requests through API Gateway.");
 
         var ownerTemplates = endpoints.MapGroup("/api/owner/tenants/{tenantId:guid}/template")
             .WithTags("Phase 4 Owner Template Contract")
@@ -262,34 +284,60 @@ public static class Phase4ContractEndpoints
             .RequireRole(RoleNames.ClinicAdmin)
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync);
 
-        tenantTemplates.MapPost("/apply", (Guid tenantId, ApplyTemplateRequest request) => HttpResults.Ok(new TemplateApplyResponse(
-            tenantId,
-            request.TemplateKey,
-            request.Mode,
-            DateTimeOffset.UtcNow,
-            request.RequestedBy,
-            "accepted-stub")))
+        tenantTemplates.MapPost("/apply", async (
+            Guid tenantId,
+            ApplyTemplateRequest request,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.ApplyTemplateAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.TemplatesWrite)
             .WithName("ApiGatewayPhase4ApplyTemplate")
-            .WithSummary("Returns Template Service apply contract stub through API Gateway.");
+            .WithSummary("Forwards Clinic Admin template apply requests to Template Service.");
 
-        tenantTemplates.MapGet("/active", (Guid tenantId) => HttpResults.Ok(new ActiveTemplateResponse(
-            tenantId,
-            "dental",
-            "style-only",
-            DateTimeOffset.UtcNow.AddDays(-1))))
+        tenantTemplates.MapGet("/active", async (
+            Guid tenantId,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.GetActiveTemplateAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.TemplatesRead)
             .WithName("ApiGatewayPhase4GetActiveTemplate")
-            .WithSummary("Returns active template contract stub through API Gateway.");
+            .WithSummary("Forwards active template requests to Template Service.");
 
-        tenantTemplates.MapPost("/preview-diff", (Guid tenantId, ApplyTemplateRequest request) => HttpResults.Ok(new TemplateDiffResponse(
-            tenantId,
-            request.TemplateKey,
-            request.Mode,
-            request.Mode == "content-only" ? ["homepageSections", "sampleCopy"] : ["brandColors", "themeTokens", "homepageSections"])))
+        tenantTemplates.MapPost("/preview-diff", async (
+            Guid tenantId,
+            ApplyTemplateRequest request,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.PreviewDiffAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
             .RequirePermission(PermissionCodes.TemplatesRead)
             .WithName("ApiGatewayPhase4PreviewTemplateDiff")
-            .WithSummary("Returns Template Service diff contract stub through API Gateway.");
+            .WithSummary("Forwards Template Service diff preview requests through API Gateway.");
     }
 
     private static void MapWebsiteCmsContract(IEndpointRouteBuilder endpoints)
@@ -336,6 +384,64 @@ public static class Phase4ContractEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4UpsertWebsiteSettings")
             .WithSummary("Forwards Website CMS settings updates to WebsiteCmsService.");
+
+        group.MapPost("/assets/logos", async (
+            Guid tenantId,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                if (!httpContext.Request.HasFormContentType)
+                {
+                    return HttpResults.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["file"] = ["Logo upload must use multipart/form-data."]
+                    });
+                }
+
+                IFormCollection form;
+                try
+                {
+                    form = await httpContext.Request.ReadFormAsync(cancellationToken);
+                }
+                catch (InvalidDataException)
+                {
+                    return HttpResults.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["file"] = ["Logo multipart form is invalid."]
+                    });
+                }
+
+                var file = form.Files.GetFile("file");
+                if (file is null)
+                {
+                    return HttpResults.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["file"] = ["Logo file is required."]
+                    });
+                }
+
+                using var content = new MultipartFormDataContent();
+                await using var stream = file.OpenReadStream();
+                var fileContent = new StreamContent(stream);
+                if (!string.IsNullOrWhiteSpace(file.ContentType)
+                    && System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(file.ContentType, out var mediaType))
+                {
+                    fileContent.Headers.ContentType = mediaType;
+                }
+
+                content.Add(fileContent, "file", file.FileName);
+                using var response = await websiteCmsServiceClient.UploadLogoAsync(
+                    tenantId,
+                    content,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.WebsiteCmsWrite)
+            .WithName("ApiGatewayPhase4UploadWebsiteLogo")
+            .WithSummary("Forwards Website CMS logo upload requests to WebsiteCmsService.");
 
         group.MapGet("/sliders", async (
             Guid tenantId,

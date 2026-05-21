@@ -4,6 +4,7 @@ using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.WebsiteCms;
+using Microsoft.AspNetCore.Mvc;
 using WebsiteCmsService.Application.Website;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
@@ -41,6 +42,46 @@ public static class WebsiteCmsEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceUpsertSettings")
             .WithSummary("Updates website settings in Website CMS persistence.");
+
+        group.MapPost("/assets/logos", async (
+            Guid tenantId,
+            HttpRequest request,
+            [FromServices] WebsiteLogoAssetHandler handler,
+            CancellationToken cancellationToken) =>
+        {
+            if (!request.HasFormContentType)
+            {
+                return ToErrorResult(WebsiteCmsContractErrors.Validation("file", "Logo upload must use multipart/form-data."));
+            }
+
+            IFormCollection form;
+            try
+            {
+                form = await request.ReadFormAsync(cancellationToken);
+            }
+            catch (InvalidDataException)
+            {
+                return ToErrorResult(WebsiteCmsContractErrors.Validation("file", "Logo multipart form is invalid."));
+            }
+
+            var file = form.Files.GetFile("file");
+            if (file is null)
+            {
+                return ToErrorResult(WebsiteCmsContractErrors.Validation("file", "Logo file is required."));
+            }
+
+            await using var stream = file.OpenReadStream();
+            var upload = new WebsiteLogoAssetUpload(
+                tenantId,
+                file.FileName,
+                file.ContentType,
+                file.Length,
+                stream);
+            return ToResult(await handler.UploadLogoAsync(tenantId, upload, cancellationToken));
+        })
+            .RequirePermission(PermissionCodes.WebsiteCmsWrite)
+            .WithName("WebsiteCmsServiceUploadLogoAsset")
+            .WithSummary("Uploads a tenant logo asset into Website CMS storage.");
 
         group.MapGet("/sliders", async (Guid tenantId, WebsiteCmsHandler handler, CancellationToken cancellationToken) =>
             ToResult(await handler.ListSlidersAsync(tenantId, cancellationToken)))
@@ -112,6 +153,21 @@ public static class WebsiteCmsEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("WebsiteCmsServiceGetPublishHistory")
             .WithSummary("Gets website publish history from Website CMS persistence.");
+
+        endpoints.MapGet("/assets/tenants/{tenantId:guid}/logos/{fileName}", async (
+            Guid tenantId,
+            string fileName,
+            [FromServices] IWebsiteLogoAssetStorage storage,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await storage.OpenLogoAsync(tenantId, fileName, cancellationToken);
+            return result is null
+                ? HttpResults.NotFound()
+                : HttpResults.File(result.Content, result.ContentType);
+        })
+            .WithTags("Website CMS Assets")
+            .WithName("WebsiteCmsServiceReadLogoAsset")
+            .WithSummary("Returns a public tenant logo asset.");
 
         return endpoints;
     }

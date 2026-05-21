@@ -48,6 +48,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
         {
             ("GET", "/api/tenants/{tenantId:guid}/website/settings", PermissionCodes.WebsiteCmsRead),
             ("PUT", "/api/tenants/{tenantId:guid}/website/settings", PermissionCodes.WebsiteCmsWrite),
+            ("POST", "/api/tenants/{tenantId:guid}/website/assets/logos", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/sliders", PermissionCodes.WebsiteCmsRead),
             ("POST", "/api/tenants/{tenantId:guid}/website/sliders", PermissionCodes.WebsiteCmsWrite),
             ("PUT", "/api/tenants/{tenantId:guid}/website/sliders/{slideId:guid}", PermissionCodes.WebsiteCmsWrite),
@@ -145,6 +146,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
         return new TheoryData<string, HttpMethod, string, HttpStatusCode>
         {
             { "ListSliders", HttpMethod.Get, "/sliders", HttpStatusCode.OK },
+            { "UploadLogo", HttpMethod.Post, "/assets/logos", HttpStatusCode.OK },
             { "CreateSlider", HttpMethod.Post, "/sliders", HttpStatusCode.Created },
             { "UpdateSlider", HttpMethod.Put, $"/sliders/{GatewayHttpTestSlideId}", HttpStatusCode.OK },
             { "DeleteSlider", HttpMethod.Delete, $"/sliders/{GatewayHttpTestSlideId}", HttpStatusCode.OK },
@@ -249,7 +251,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
         Assert.Equal("corr-non-settings", fixture.WebsiteCmsClient.LastCorrelationId);
     }
 
-    private static JsonContent? BuildWebsiteCmsRequestContent(string operation)
+    private static HttpContent? BuildWebsiteCmsRequestContent(string operation)
     {
         return operation switch
         {
@@ -261,11 +263,21 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                 "/booking",
                 1,
                 true)),
+            "UploadLogo" => BuildLogoContent(),
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
             _ => null
         };
+    }
+
+    private static MultipartFormDataContent BuildLogoContent()
+    {
+        var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent([1, 2, 3]);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        content.Add(file, "file", "logo.png");
+        return content;
     }
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
@@ -382,6 +394,13 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
 
+        public Task<HttpResponseMessage> UploadLogoAsync(
+            Guid tenantId,
+            HttpContent content,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
         public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
 
@@ -467,6 +486,24 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             string? correlationId,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes settings read.");
+
+        public Task<HttpResponseMessage> UploadLogoAsync(
+            Guid tenantId,
+            HttpContent content,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsiteLogoAssetResponse(
+                    tenantId,
+                    "logo.png",
+                    $"/assets/tenants/{tenantId:D}/logos/logo.png",
+                    "image/png",
+                    3,
+                    "sha256")));
+        }
 
         public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         {

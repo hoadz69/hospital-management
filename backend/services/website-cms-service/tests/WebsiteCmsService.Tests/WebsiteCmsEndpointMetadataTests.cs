@@ -30,6 +30,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddScoped<IWebsiteCmsRepository, InMemoryWebsiteCmsRepository>();
         builder.Services.AddScoped<WebsiteCmsHandler>();
+        builder.Services.AddScoped<WebsiteLogoAssetHandler>();
+        builder.Services.AddSingleton<IWebsiteLogoAssetStorage, InMemoryWebsiteLogoAssetStorage>();
         var app = builder.Build();
 
         app.MapWebsiteCmsEndpoints();
@@ -41,6 +43,7 @@ public sealed class WebsiteCmsEndpointMetadataTests
         {
             ("GET", "/api/tenants/{tenantId:guid}/website/settings", PermissionCodes.WebsiteCmsRead),
             ("PUT", "/api/tenants/{tenantId:guid}/website/settings", PermissionCodes.WebsiteCmsWrite),
+            ("POST", "/api/tenants/{tenantId:guid}/website/assets/logos", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/sliders", PermissionCodes.WebsiteCmsRead),
             ("POST", "/api/tenants/{tenantId:guid}/website/sliders", PermissionCodes.WebsiteCmsWrite),
             ("PUT", "/api/tenants/{tenantId:guid}/website/sliders/{slideId:guid}", PermissionCodes.WebsiteCmsWrite),
@@ -101,6 +104,7 @@ public sealed class WebsiteCmsEndpointMetadataTests
         return new TheoryData<string, HttpMethod, string>
         {
             { "ListSliders", HttpMethod.Get, "/sliders" },
+            { "UploadLogo", HttpMethod.Post, "/assets/logos" },
             { "CreateSlider", HttpMethod.Post, "/sliders" },
             { "UpdateSlider", HttpMethod.Put, $"/sliders/{Guid.Parse("11111111-2222-4333-8444-555555555555")}" },
             { "DeleteSlider", HttpMethod.Delete, $"/sliders/{Guid.Parse("11111111-2222-4333-8444-555555555555")}" },
@@ -183,7 +187,37 @@ public sealed class WebsiteCmsEndpointMetadataTests
         Assert.Equal(tenantId, body.TenantId);
     }
 
-    private static JsonContent? BuildWebsiteCmsRequestContent(string operation)
+    [Fact]
+    public async Task WebsiteLogoAssetRoute_PublicRead_ReturnsBytesWithoutTenantHeader()
+    {
+        await using var fixture = await CreateServiceFixtureAsync();
+        var tenantId = Guid.NewGuid();
+
+        using var response = await fixture.Client.GetAsync($"/assets/tenants/{tenantId}/logos/logo.png");
+        var body = await response.Content.ReadAsByteArrayAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal([1, 2, 3], body);
+    }
+
+    [Fact]
+    public async Task WebsiteLogoUploadRoute_MissingFile_ReturnsValidationProblem()
+    {
+        await using var fixture = await CreateServiceFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/website/assets/logos");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        var content = new MultipartFormDataContent();
+        content.Add(new StringContent("not-a-file"), "metadata");
+        request.Content = content;
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static HttpContent? BuildWebsiteCmsRequestContent(string operation)
     {
         return operation switch
         {
@@ -195,11 +229,21 @@ public sealed class WebsiteCmsEndpointMetadataTests
                 "/booking",
                 1,
                 true)),
+            "UploadLogo" => BuildLogoContent(),
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
             _ => null
         };
+    }
+
+    private static MultipartFormDataContent BuildLogoContent()
+    {
+        var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        content.Add(file, "file", "logo.png");
+        return content;
     }
 
     private static async Task<ServiceFixture> CreateServiceFixtureAsync()
@@ -210,6 +254,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddScoped<IWebsiteCmsRepository, InMemoryWebsiteCmsRepository>();
         builder.Services.AddScoped<WebsiteCmsHandler>();
+        builder.Services.AddScoped<WebsiteLogoAssetHandler>();
+        builder.Services.AddSingleton<IWebsiteLogoAssetStorage, InMemoryWebsiteLogoAssetStorage>();
         var app = builder.Build();
 
         app.UseRouting();
@@ -279,6 +325,33 @@ public sealed class WebsiteCmsEndpointMetadataTests
             Guid tenantId,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+    }
+
+    private sealed class InMemoryWebsiteLogoAssetStorage : IWebsiteLogoAssetStorage
+    {
+        public Task<WebsiteLogoAssetResponse> StoreLogoAsync(
+            WebsiteLogoAssetUpload upload,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new WebsiteLogoAssetResponse(
+                upload.TenantId,
+                "logo.png",
+                $"/assets/tenants/{upload.TenantId:D}/logos/logo.png",
+                upload.ContentType,
+                upload.SizeBytes,
+                "sha256"));
+        }
+
+        public Task<WebsiteLogoAssetReadResult?> OpenLogoAsync(
+            Guid tenantId,
+            string storedFileName,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<WebsiteLogoAssetReadResult?>(
+                new WebsiteLogoAssetReadResult(
+                    "image/png",
+                    new MemoryStream([1, 2, 3])));
+        }
     }
 
     private sealed record ServiceFixture(WebApplication App, HttpClient Client) : IAsyncDisposable

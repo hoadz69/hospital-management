@@ -11,12 +11,32 @@ public sealed class TemplateServiceClient : ITemplateServiceClient
 {
     private const string CorrelationIdHeaderName = "X-Correlation-Id";
     private const string OwnerRoleHeaderName = "X-Owner-Role";
+    private const string TenantHeaderName = "X-Tenant-Id";
 
     private readonly HttpClient _httpClient;
 
     public TemplateServiceClient(HttpClient httpClient)
     {
         _httpClient = httpClient;
+    }
+
+    public Task<HttpResponseMessage> ListTemplatesAsync(string? correlationId, CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "/api/templates/");
+        AddOptionalHeader(message, CorrelationIdHeaderName, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    public Task<HttpResponseMessage> GetTemplateAsync(
+        string templateKey,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"/api/templates/{Uri.EscapeDataString(templateKey)}");
+        AddOptionalHeader(message, CorrelationIdHeaderName, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
     }
 
     public Task<HttpResponseMessage> ApplyTemplateAsOwnerAsync(
@@ -31,6 +51,67 @@ public sealed class TemplateServiceClient : ITemplateServiceClient
             Content = JsonContent.Create(request)
         };
         AddOptionalHeader(message, OwnerRoleHeaderName, ownerRole);
+        AddOptionalHeader(message, CorrelationIdHeaderName, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    public Task<HttpResponseMessage> ApplyTemplateAsync(
+        Guid tenantId,
+        ApplyTemplateRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/template/apply",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            JsonContent.Create(request));
+    }
+
+    public Task<HttpResponseMessage> GetActiveTemplateAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendTenantScopedAsync(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/template/active",
+            tenantId,
+            correlationId,
+            cancellationToken);
+    }
+
+    public Task<HttpResponseMessage> PreviewDiffAsync(
+        Guid tenantId,
+        ApplyTemplateRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/template/preview-diff",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            JsonContent.Create(request));
+    }
+
+    private Task<HttpResponseMessage> SendTenantScopedAsync(
+        HttpMethod method,
+        string path,
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken,
+        HttpContent? content = null)
+    {
+        var message = new HttpRequestMessage(method, path)
+        {
+            Content = content
+        };
+        AddOptionalHeader(message, TenantHeaderName, tenantId.ToString());
         AddOptionalHeader(message, CorrelationIdHeaderName, correlationId);
 
         return _httpClient.SendAsync(message, cancellationToken);

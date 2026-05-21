@@ -8,6 +8,23 @@ namespace ApiGateway.Application.Templates;
 public interface ITemplateServiceClient
 {
     /// <summary>
+    /// Forward yêu cầu đọc registry template toàn platform sang Template Service.
+    /// </summary>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> ListTemplatesAsync(string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward yêu cầu đọc chi tiết một template sang Template Service.
+    /// </summary>
+    /// <param name="templateKey">Khóa template cần đọc.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> GetTemplateAsync(string templateKey, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward yêu cầu Owner Super Admin apply template cho một tenant.
     /// </summary>
     /// <param name="tenantId">Tenant nhận template.</param>
@@ -20,6 +37,46 @@ public interface ITemplateServiceClient
         Guid tenantId,
         OwnerApplyTemplateRequest request,
         string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward yêu cầu Clinic Admin apply template trong tenant của họ sang Template Service.
+    /// </summary>
+    /// <param name="tenantId">Tenant nhận template.</param>
+    /// <param name="request">Payload apply template của Clinic Admin.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> ApplyTemplateAsync(
+        Guid tenantId,
+        ApplyTemplateRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward yêu cầu đọc active template tenant sang Template Service.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc active template.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> GetActiveTemplateAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward yêu cầu preview diff template tenant sang Template Service.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần preview diff.</param>
+    /// <param name="request">Payload template/mode cần preview.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> PreviewDiffAsync(
+        Guid tenantId,
+        ApplyTemplateRequest request,
         string? correlationId,
         CancellationToken cancellationToken);
 }

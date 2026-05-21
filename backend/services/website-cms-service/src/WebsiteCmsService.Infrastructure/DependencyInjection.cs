@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using WebsiteCmsService.Application.Website;
+using WebsiteCmsService.Infrastructure.Assets;
 using WebsiteCmsService.Infrastructure.Persistence;
 
 namespace WebsiteCmsService.Infrastructure;
@@ -24,6 +25,8 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.Configure<MongoDbOptions>(configuration.GetSection(MongoDbOptions.SectionName));
+        services.Configure<WebsiteLogoAssetStorageOptions>(
+            configuration.GetSection(WebsiteLogoAssetStorageOptions.SectionName));
         services.AddSingleton<IMongoDatabase>(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<MongoDbOptions>>().Value;
@@ -31,6 +34,7 @@ public static class DependencyInjection
             return client.GetDatabase(ResolveDatabaseName(options));
         });
         services.AddScoped<IWebsiteCmsRepository, MongoWebsiteCmsRepository>();
+        services.AddScoped<IWebsiteLogoAssetStorage, FileSystemWebsiteLogoAssetStorage>();
 
         return services;
     }

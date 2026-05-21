@@ -11,6 +11,8 @@ public interface IWebsiteCmsServiceClient
 
     Task<HttpResponseMessage> UpsertWebsiteSettingsAsync(Guid tenantId, UpsertWebsiteSettingsRequest request, string? correlationId, CancellationToken cancellationToken);
 
+    Task<HttpResponseMessage> UploadLogoAsync(Guid tenantId, HttpContent content, string? correlationId, CancellationToken cancellationToken);
+
     Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
 
     Task<HttpResponseMessage> CreateSliderAsync(Guid tenantId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken);

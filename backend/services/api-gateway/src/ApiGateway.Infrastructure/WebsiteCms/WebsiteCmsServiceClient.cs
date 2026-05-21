@@ -35,6 +35,19 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
             cancellationToken,
             JsonContent.Create(request));
 
+    public Task<HttpResponseMessage> UploadLogoAsync(
+        Guid tenantId,
+        HttpContent content,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/website/assets/logos",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            content);
+
     public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         => SendTenantScopedAsync(HttpMethod.Get, $"/api/tenants/{tenantId}/website/sliders", tenantId, correlationId, cancellationToken);
 

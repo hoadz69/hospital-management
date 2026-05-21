@@ -47,6 +47,23 @@ public sealed record WebsiteSettingsResponse(
     DateTimeOffset UpdatedAtUtc);
 
 /// <summary>
+/// Response sau khi Website CMS lưu file logo public của tenant.
+/// </summary>
+/// <param name="TenantId">Tenant sở hữu logo đã upload.</param>
+/// <param name="StoredFileName">Tên file an toàn được lưu dưới thư mục logo của tenant.</param>
+/// <param name="LogoUrl">URL public tương đối dùng trong settings và public website.</param>
+/// <param name="ContentType">Content-Type đã validate của logo.</param>
+/// <param name="SizeBytes">Kích thước file logo theo byte.</param>
+/// <param name="Sha256">Checksum SHA-256 dạng hex thường để smoke/read-back không cần log file bytes.</param>
+public sealed record WebsiteLogoAssetResponse(
+    Guid TenantId,
+    string StoredFileName,
+    string LogoUrl,
+    string ContentType,
+    long SizeBytes,
+    string Sha256);
+
+/// <summary>
 /// Thông tin liên hệ public của phòng khám.
 /// </summary>
 /// <param name="Phone">Số điện thoại public placeholder.</param>

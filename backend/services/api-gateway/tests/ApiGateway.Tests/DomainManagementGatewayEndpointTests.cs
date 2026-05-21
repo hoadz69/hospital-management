@@ -161,6 +161,7 @@ public sealed class DomainManagementGatewayEndpointTests
     {
         public Task<HttpResponseMessage> GetWebsiteSettingsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> UpsertWebsiteSettingsAsync(Guid tenantId, UpsertWebsiteSettingsRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UploadLogoAsync(Guid tenantId, HttpContent content, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListSlidersAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> CreateSliderAsync(Guid tenantId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> UpdateSliderAsync(Guid tenantId, Guid slideId, UpsertSliderRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();

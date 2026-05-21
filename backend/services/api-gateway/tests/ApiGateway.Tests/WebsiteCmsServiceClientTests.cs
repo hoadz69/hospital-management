@@ -52,6 +52,24 @@ public sealed class WebsiteCmsServiceClientTests
     }
 
     [Fact]
+    public async Task UploadLogoAsync_ForwardsMultipartBodyToTenantLogoEndpoint()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        using var content = BuildLogoContent();
+
+        using var response = await client.UploadLogoAsync(tenantId, content, "corr-logo", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/website/assets/logos", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-logo", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+        Assert.StartsWith("multipart/form-data", handler.Request.Content!.Headers.ContentType!.MediaType, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PublishWebsiteAsync_ForwardsPostToTenantPublishEndpoint()
     {
         var tenantId = Guid.NewGuid();
@@ -153,6 +171,15 @@ public sealed class WebsiteCmsServiceClientTests
         };
 
         return new WebsiteCmsServiceClient(httpClient);
+    }
+
+    private static MultipartFormDataContent BuildLogoContent()
+    {
+        var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent([1, 2, 3]);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        content.Add(file, "file", "logo.png");
+        return content;
     }
 
     private sealed class CapturingHandler : HttpMessageHandler
