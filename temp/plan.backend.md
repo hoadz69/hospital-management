@@ -6,7 +6,7 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-OA-ONBOARDING-TEMPLATE-WORKER-01 — Done/Verified local/source.**
+**BE-OA-ONBOARDING-TEMPLATE-WORKER-01 — Done/Verified local/source + server-test.**
 
 Decision:
 - `BE-OA-ONBOARDING-CONTRACTS-01` already persists provider-free onboarding operation-intents in Tenant Service.
@@ -126,7 +126,7 @@ Runtime/server-test smoke after implementation:
 Current stopping point:
 - Source implementation complete: Application processor/client port/work item, Dapper claim/complete/fail methods over `platform.tenant_onboarding_operation_requests`, disabled-by-default hosted worker/options, Template Service typed client, Tenant Service config, and focused tests.
 - Verify PASS local/source: GitNexus query found active flow `MapTenantOnboardingOperationEndpoints -> CreateOpenConnectionAsync`; pre-edit impact MEDIUM for `TenantOnboardingOperationHandler`, LOW for repository/DI/interface; RED compile failed on missing worker/processor/client types; focused GREEN tests PASS 6/6; TenantService.Tests PASS 97/97; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 356/356; docker compose config PASS; `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect MEDIUM expected Tenant Service onboarding repository/DI flow.
-- Server-test runtime smoke not run. If needed: load `deploy.local.ps1`, apply existing migration `0006`, publish/restart Tenant Service + Template Service/Gateway, create one `template-apply` operation, enable worker with `TEMPLATE_SERVICE_URL`, verify operation moves to `completed`, then cleanup smoke rows.
+- Server-test PASS after loading `deploy.local.ps1`: published Tenant Service + Template Service to runtime-smoke, started Template Service, enabled Tenant worker temporarily, health Tenant/Template/Gateway `200/200/200`, Gateway POST valid template operation `202` then DB status `completed`, Gateway POST unknown template operation `202` then DB status `failed` with `template.apply.http_404`, cleanup `DELETE 2`, Tenant Service restarted with worker disabled and health `200`.
 
 ## Completed Template Owner Apply Contract Slice
 
