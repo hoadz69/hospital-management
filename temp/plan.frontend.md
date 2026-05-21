@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-OPERATIONS-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Wire Owner Admin tenant billing action buttons to the verified provider-free Billing operation-intent APIs.
+- Keep payment provider/webhook/PDF/email/suspension side effects out of scope; this slice only creates auditable queued operation intents.
+
+Scope:
+- Frontend only.
+- Extend shared billing types and Owner Billing API client methods.
+- Update `/clinics/:tenantId/billing` so Export, Send reminder, Change plan, and Suspend for non-payment call real Gateway operation endpoints and refresh operation count.
+- Do not add frontend test/type-test/mock-test files.
+- Do not add mock fallback.
+
+Allowed files:
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Billing action buttons call the real Gateway Billing operation-intent endpoints.
+- Export/reminder require a UUID invoice id from the read-model and fail clearly instead of fabricating one.
+- UI shows queued operation status and refreshed operation count.
+- No new frontend type-test/contract-test/mock-test files.
+
+Verify:
+```txt
+git diff --check PASS with LF/CRLF warnings only.
+frontend typecheck PASS.
+frontend build PASS.
+Real UI/API smoke PASS via Vite proxy + SSH tunnel to server-test Gateway after BE-BIL-OPERATIONS-01 deploy: seeded one temporary Billing read-model tenant/invoice, page showed SQL read-model, Export/Reminder/Change plan/Suspend all queued, UI count reached 4, DB operation rows 4, cleanup deleted operation/invoice/summary rows 4/1/1. Tenant detail side request returned 404 because the smoke tenant existed only in Billing read-model; page degraded to tenant GUID and operation flow remained API-backed.
+```
+
+Next decision:
+- Later backend billing provider/webhook/PDF/email worker slice when approved, or next approved Clinic Admin API/UI slice.
+
+## Completed Read Model Source Slice
+
 **FE-OA-BILLING-READMODEL-SOURCE-01 — Done/Verified source/typecheck/build.**
 
 Goal:

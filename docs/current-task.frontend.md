@@ -6,7 +6,8 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
-- **FE-OA-BILLING-READMODEL-SOURCE-01**: Done/Verified source/typecheck/build. Owner Admin tenant billing detail now distinguishes Billing Service `source=read-model` from legacy `contract-stub`: `read-model` shows a success `SQL read-model` pill and copy says persisted SQL read model is backing the page while payment lifecycle/export/reminder remain future contracts. No new frontend type-test/contract-test/mock-test files and no new mock fallback were added.
+- **FE-OA-BILLING-OPERATIONS-01**: Done/Verified source/typecheck/build + real UI/API smoke. Owner Admin tenant billing detail now wires Export, Send reminder, Change plan, and Suspend for non-payment buttons to the verified Billing operation-intent Gateway APIs, shows queued operation status, and refreshes/list-counts operation intents for the tenant. No new frontend type-test/contract-test/mock-test files and no new mock fallback were added.
+- **FE-OA-BILLING-READMODEL-SOURCE-01**: Done/Verified source/typecheck/build. Owner Admin tenant billing detail now distinguishes Billing Service `source=read-model` from legacy `contract-stub`: `read-model` shows a success `SQL read-model` pill and copy says persisted SQL read model is backing the page while payment provider/webhook/PDF/email side effects remain future work. No new frontend type-test/contract-test/mock-test files and no new mock fallback were added.
 - **FE-OA-BILLING-API-01**: Done/Verified source/typecheck/build + local real UI/API smoke. Owner Admin tenant billing detail calls the real Gateway Billing contract `GET /api/owner/tenants/{tenantId}/billing` through a new Owner Billing API client and renders API-backed MRR, outstanding, invoice/payment/plan-change/usage data. UI keeps the tenant display name from existing tenant detail when available and still handles legacy `API contract-stub`/read-only responses. Owner Billing and Tenant clients allow empty `VITE_API_BASE_URL` for same-origin Vite proxy smoke.
 - **FE-CAD-PAT-AUDIT-01**: Done/Verified local + real UI smoke. Shared patient update request types now include `auditReason`; Clinic Admin patient edit supplies a stable audit reason for insurance, emergency-contact, and medical-background writes; package API client sends `auditReason` to backend sensitive-write endpoints. UI layout unchanged.
 - **FE-CAD-PAT-CREATE-01**: Done/Verified source + real UI/API smoke. Clinic Admin patient list opens an inline create form from the existing CTA, calls `clinicOperationsClient.createPatient`, and package API client posts to Customer `POST /patients` in real mode. No new frontend type-test/contract-test/mock-test files and no new mock fallback implementation remain in the diff. Real smoke through Vite proxy + server-test Gateway returned GET `200`, POST create `201`, UI selected the created patient, Gateway read-back matched, and DB cleanup removed the smoke row.
@@ -23,6 +24,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-OA-BILLING-OPERATIONS-01 verify PASS: no new frontend test/type-test/mock-test files; git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS. Real UI/API smoke PASS via Vite proxy + SSH tunnel to server-test Gateway after BE-BIL-OPERATIONS-01 deploy: seeded one temporary Billing read-model tenant/invoice, `/clinics/:tenantId/billing` showed `SQL read-model`, Export queued, Send reminder queued, Change plan queued, Suspend review queued, UI operation count reached 4, DB operation row count 4, cleanup deleted operation/invoice/summary rows `4/1/1`. Tenant detail side request returned 404 because the smoke tenant existed only in Billing read-model; page degraded to tenant GUID and Billing operation flow remained API-backed.
 FE-OA-BILLING-READMODEL-SOURCE-01 verify PASS: git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS; GitNexus detect LOW.
 FE-OA-BILLING-API-01 verify PASS: git diff --check PASS with LF/CRLF warnings only; frontend typecheck PASS; frontend build PASS; GitNexus detect-changes LOW. Local real UI/API smoke PASS with deploy.local.ps1 loaded, Billing 5033 + Gateway 5018 + Owner Admin Vite 5185 via Vite proxy: Gateway billing API 200 source contract-stub, Playwright saw `/api/owner/tenants/{tenantId}/billing` 200 and UI text `API-backed: Billing Service đang trả read-only contract-stub`. Tenant detail side request returned 500 because Tenant Service was not started in this narrow smoke; page degraded to tenant GUID and Billing data remained API-backed. Temporary processes were stopped after smoke.
 Full frontend typecheck PASS.
@@ -40,12 +42,12 @@ Server-test patient emergency smoke PASS through Gateway.
 ## Blockers / Caveats
 
 - Owner onboarding template/logo/custom-domain/email invite remains draft until template/media/domain/invite contracts exist.
-- Owner billing now supports Billing Service `read-model` responses, but payment lifecycle, export, reminder, plan-change, and suspension side effects remain backend future work.
+- Owner billing now supports Billing Service `read-model` responses and provider-free operation intents, but payment provider/webhook/PDF/email workers and real tenant suspension side effects remain backend future work.
 - No push unless owner asks.
 
 ## Next
 
-1. Later backend billing payment lifecycle/export/reminder/change-plan/suspend slice when approved.
+1. Later backend billing provider/webhook/PDF/email worker slice when approved.
 2. New V3 frame or next approved Clinic Admin API/UI slice.
 
 ## Archive Index

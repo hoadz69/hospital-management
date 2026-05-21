@@ -6,12 +6,12 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-BIL-OPERATIONS-PLAN-01 — Lead-plan written, approval gate.**
+**BE-BIL-OPERATIONS-01 — Done/Verified local + server-test.**
 
 Decision:
 - Billing persistence/read model is Done/Verified, and Owner Admin UI now labels `source=read-model`.
 - The next useful backend step is not a payment-provider integration yet. Start with a narrow, provider-free operation-intent slice so Owner Admin action buttons can call real backend contracts without Stripe/VNPay credentials, PDF generation, email queue, or suspension side effects.
-- This slice is not implemented yet. It needs owner approval before code because it creates new Billing command APIs and a new Billing schema table.
+- Active full-team continuation moved this slice through source implementation and server-test verification. The slice is Done for provider-free operation intents; payment providers, email/PDF workers, webhooks, and tenant suspension side effects remain later work.
 
 Goal:
 - Add auditable Billing operation-intent contracts for Owner Admin actions: request invoice export, request payment reminder, request plan change, and request non-payment suspension review.
@@ -130,8 +130,10 @@ Runtime/server-test smoke after approval + implementation:
 ```
 
 Current stopping point:
-- Plan written only; implementation not started.
-- Approval gate: owner must approve `BE-BIL-OPERATIONS-PLAN-01` before code because this adds new backend command APIs and schema.
+- Source implementation complete: shared contracts, Billing Application handler/port, Dapper repository, migration `0002`, Billing Service endpoints, Gateway forward routes/client, and focused tests.
+- Verify PASS local/source: RED/GREEN Gateway operation-list test; BillingService focused tests 13/13; ApiGateway focused tests 7/7; `git diff --check` PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 333/333; docker compose config PASS; GitNexus detect-changes MEDIUM expected Billing Gateway/Service flow.
+- Runtime/server-test PASS after loading `deploy.local.ps1`: migration `0002` applied, Billing Service + API Gateway published/restarted from current source, health `200/200`, Gateway POST export/reminder/plan-change/suspension all `202`, GET operation-requests count `4`, missing Owner role `403`, missing reason `400`, cleanup `DELETE 4`.
+- Next action: later billing payment provider/webhook/PDF/email worker slice when approved, or frontend wire Owner Admin billing action buttons to the verified operation-intent contracts.
 
 ## Completed Billing Persistence Slice
 
