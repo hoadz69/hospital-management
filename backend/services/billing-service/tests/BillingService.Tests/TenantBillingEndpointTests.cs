@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using BillingService.Api.Endpoints;
+using BillingService.Application.Billing;
 using BillingService.Application;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.Contracts.Authorization;
@@ -25,8 +26,8 @@ public sealed class TenantBillingEndpointTests
     [Fact]
     public async Task GetTenantBilling_ValidOwnerRole_ReturnsBillingSnapshot()
     {
-        await using var fixture = await CreateFixtureAsync();
         var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing");
         request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
         request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-billing");
@@ -37,7 +38,7 @@ public sealed class TenantBillingEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(body);
         Assert.Equal(tenantId, body.TenantId);
-        Assert.Equal("contract-stub", body.Source);
+        Assert.Equal("read-model", body.Source);
     }
 
     /// <summary>
@@ -69,11 +70,29 @@ public sealed class TenantBillingEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private static async Task<BillingFixture> CreateFixtureAsync()
+    /// <summary>
+    /// Xác nhận tenant hợp lệ nhưng chưa có read model billing trả 404 rõ ràng.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_MissingReadModel_ReturnsNotFound()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static async Task<BillingFixture> CreateFixtureAsync(TenantBillingDetailResponse? response = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddBillingServiceApplication();
+        builder.Services.AddSingleton<ITenantBillingReadModelRepository>(
+            new StubBillingReadModelRepository(response));
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         var app = builder.Build();
 
@@ -92,5 +111,61 @@ public sealed class TenantBillingEndpointTests
             Client.Dispose();
             await App.DisposeAsync();
         }
+    }
+
+    private sealed class StubBillingReadModelRepository : ITenantBillingReadModelRepository
+    {
+        private readonly TenantBillingDetailResponse? _response;
+
+        public StubBillingReadModelRepository(TenantBillingDetailResponse? response)
+        {
+            _response = response;
+        }
+
+        public Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+        }
+    }
+
+    private static TenantBillingDetailResponse CreateBillingDetail(Guid tenantId)
+    {
+        return new TenantBillingDetailResponse(
+            tenantId,
+            "growth",
+            "Growth",
+            2990000m,
+            590000m,
+            new DateOnly(2026, 6, 1),
+            [
+                new TenantBillingInvoiceResponse(
+                    Guid.Parse("aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb"),
+                    "INV-READMODEL-001",
+                    new DateOnly(2026, 5, 1),
+                    new DateOnly(2026, 5, 31),
+                    2990000m,
+                    "open")
+            ],
+            [
+                new TenantBillingPaymentResponse(
+                    Guid.Parse("cccccccc-1111-4222-8333-dddddddddddd"),
+                    new DateTimeOffset(2026, 4, 20, 9, 0, 0, TimeSpan.Zero),
+                    2400000m,
+                    "bank_transfer",
+                    "settled")
+            ],
+            [
+                new TenantBillingPlanChangeResponse(
+                    new DateTimeOffset(2026, 4, 1, 9, 0, 0, TimeSpan.Zero),
+                    "starter",
+                    "growth",
+                    "manual_upgrade")
+            ],
+            [
+                new TenantBillingUsageResponse("active_staff", 12, 30, "users")
+            ],
+            "read-model");
     }
 }

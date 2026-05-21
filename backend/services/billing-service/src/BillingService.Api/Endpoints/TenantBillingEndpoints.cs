@@ -34,9 +34,13 @@ public static class TenantBillingEndpoints
             var result = await handler.GetTenantBillingAsync(parsedTenantId, ct);
             if (result.IsFailure)
             {
+                var statusCode = string.Equals(result.Error.Code, "billing.not_found", StringComparison.Ordinal)
+                    ? StatusCodes.Status404NotFound
+                    : StatusCodes.Status400BadRequest;
+
                 return HttpResults.Problem(
                     detail: result.Error.Message,
-                    statusCode: StatusCodes.Status400BadRequest,
+                    statusCode: statusCode,
                     title: result.Error.Code);
             }
 

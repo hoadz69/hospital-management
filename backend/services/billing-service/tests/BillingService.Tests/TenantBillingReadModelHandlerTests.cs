@@ -1,4 +1,5 @@
 using BillingService.Application.Billing;
+using ClinicSaaS.Contracts.Billing;
 using Xunit;
 
 namespace BillingService.Tests;
@@ -9,21 +10,24 @@ namespace BillingService.Tests;
 public sealed class TenantBillingReadModelHandlerTests
 {
     /// <summary>
-    /// Xác nhận handler trả snapshot read-only ổn định cho tenant hợp lệ.
+    /// Xác nhận handler trả read model lấy từ repository thay vì dữ liệu contract-stub hardcoded.
     /// </summary>
     [Fact]
-    public async Task GetTenantBillingAsync_ValidTenant_ReturnsReadOnlySnapshot()
+    public async Task GetTenantBillingAsync_RepositoryHasReadModel_ReturnsPersistedReadModel()
     {
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
-        var handler = new TenantBillingReadModelHandler();
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
         var result = await handler.GetTenantBillingAsync(tenantId, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(tenantId, result.Value!.TenantId);
-        Assert.Equal("contract-stub", result.Value.Source);
-        Assert.NotEmpty(result.Value.PlanName);
-        Assert.True(result.Value.Mrr > 0);
+        Assert.Equal("read-model", result.Value.Source);
+        Assert.Equal("enterprise", result.Value.PlanCode);
+        Assert.Equal("Enterprise", result.Value.PlanName);
+        Assert.Equal(7900000m, result.Value.Mrr);
+        Assert.Equal(1200000m, result.Value.Outstanding);
         Assert.NotEmpty(result.Value.Invoices);
         Assert.NotEmpty(result.Value.Payments);
         Assert.NotEmpty(result.Value.PlanChanges);
@@ -31,23 +35,18 @@ public sealed class TenantBillingReadModelHandlerTests
     }
 
     /// <summary>
-    /// Xác nhận contract-stub trả dữ liệu ổn định để UI/API smoke không phụ thuộc thời gian chạy test.
+    /// Xác nhận tenant hợp lệ nhưng chưa có read model trả lỗi not found rõ ràng.
     /// </summary>
     [Fact]
-    public async Task GetTenantBillingAsync_SameTenant_ReturnsDeterministicSnapshot()
+    public async Task GetTenantBillingAsync_RepositoryMissingReadModel_ReturnsNotFound()
     {
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
-        var handler = new TenantBillingReadModelHandler();
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var first = await handler.GetTenantBillingAsync(tenantId, CancellationToken.None);
-        var second = await handler.GetTenantBillingAsync(tenantId, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, CancellationToken.None);
 
-        Assert.True(first.IsSuccess);
-        Assert.True(second.IsSuccess);
-        Assert.Equal(first.Value!.NextInvoiceDate, second.Value!.NextInvoiceDate);
-        Assert.Equal(first.Value.Invoices.Single().IssuedDate, second.Value!.Invoices.Single().IssuedDate);
-        Assert.Equal(first.Value.Payments.Single().PaidAt, second.Value.Payments.Single().PaidAt);
-        Assert.Equal(first.Value.PlanChanges.Single().ChangedAt, second.Value.PlanChanges.Single().ChangedAt);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("billing.not_found", result.Error.Code);
     }
 
     /// <summary>
@@ -56,12 +55,71 @@ public sealed class TenantBillingReadModelHandlerTests
     [Fact]
     public async Task GetTenantBillingAsync_EmptyTenant_ReturnsValidation()
     {
-        var handler = new TenantBillingReadModelHandler();
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
         var result = await handler.GetTenantBillingAsync(Guid.Empty, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
         Assert.Contains("tenantId", result.Error.Details!.Keys);
+    }
+
+    private sealed class StubBillingReadModelRepository : ITenantBillingReadModelRepository
+    {
+        private readonly TenantBillingDetailResponse? _response;
+
+        public StubBillingReadModelRepository(TenantBillingDetailResponse? response)
+        {
+            _response = response;
+        }
+
+        public Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+        }
+    }
+
+    private static class TenantBillingReadModelFactory
+    {
+        public static TenantBillingDetailResponse Create(Guid tenantId, string source)
+        {
+            return new TenantBillingDetailResponse(
+                tenantId,
+                "enterprise",
+                "Enterprise",
+                7900000m,
+                1200000m,
+                new DateOnly(2026, 7, 1),
+                [
+                    new TenantBillingInvoiceResponse(
+                        Guid.Parse("aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb"),
+                        "INV-READMODEL-001",
+                        new DateOnly(2026, 6, 1),
+                        new DateOnly(2026, 6, 30),
+                        7900000m,
+                        "open")
+                ],
+                [
+                    new TenantBillingPaymentResponse(
+                        Guid.Parse("cccccccc-1111-4222-8333-dddddddddddd"),
+                        new DateTimeOffset(2026, 5, 20, 9, 0, 0, TimeSpan.Zero),
+                        6700000m,
+                        "bank_transfer",
+                        "settled")
+                ],
+                [
+                    new TenantBillingPlanChangeResponse(
+                        new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero),
+                        "growth",
+                        "enterprise",
+                        "manual_upgrade")
+                ],
+                [
+                    new TenantBillingUsageResponse("active_staff", 26, 100, "users")
+                ],
+                source);
+        }
     }
 }

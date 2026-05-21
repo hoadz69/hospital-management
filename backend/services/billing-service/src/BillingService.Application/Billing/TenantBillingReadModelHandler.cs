@@ -4,15 +4,20 @@ using ClinicSaaS.Contracts.Billing;
 namespace BillingService.Application.Billing;
 
 /// <summary>
-/// Handler tao read model billing read-only cho Owner Admin trong slice contract-stub dau tien.
+/// Handler đọc billing read model read-only cho Owner Admin.
 /// </summary>
 public sealed class TenantBillingReadModelHandler
 {
-    private static readonly DateOnly StubIssuedDate = new(2026, 5, 1);
-    private static readonly DateOnly StubDueDate = new(2026, 5, 31);
-    private static readonly DateOnly StubNextInvoiceDate = new(2026, 6, 1);
-    private static readonly DateTimeOffset StubPaidAt = new(2026, 4, 20, 9, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset StubPlanChangedAt = new(2026, 4, 1, 9, 0, 0, TimeSpan.Zero);
+    private readonly ITenantBillingReadModelRepository _repository;
+
+    /// <summary>
+    /// Khởi tạo handler với repository đọc read model thuộc Billing Service.
+    /// </summary>
+    /// <param name="repository">Repository đọc dữ liệu billing đã persist theo tenant.</param>
+    public TenantBillingReadModelHandler(ITenantBillingReadModelRepository repository)
+    {
+        _repository = repository;
+    }
 
     /// <summary>
     /// Lay snapshot billing cua mot tenant ma khong truy private schema cua service khac.
@@ -20,7 +25,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="tenantId">Tenant can xem billing snapshot.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
     /// <returns>Billing snapshot thanh cong hoac loi validation khi tenant id khong hop le.</returns>
-    public Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
+    public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
@@ -33,55 +38,24 @@ public sealed class TenantBillingReadModelHandler
                 {
                     ["tenantId"] = ["Tenant id must be a non-empty GUID."]
                 });
-            return Task.FromResult(Result<TenantBillingDetailResponse>.Failure(error));
+            return Result<TenantBillingDetailResponse>.Failure(error);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var response = new TenantBillingDetailResponse(
-            tenantId,
-            "growth",
-            "Growth",
-            2990000m,
-            590000m,
-            StubNextInvoiceDate,
-            [
-                new TenantBillingInvoiceResponse(
-                    DeterministicGuid(tenantId, 1),
-                    $"INV-{tenantId.ToString("N")[..8].ToUpperInvariant()}-001",
-                    StubIssuedDate,
-                    StubDueDate,
-                    2990000m,
-                    "open")
-            ],
-            [
-                new TenantBillingPaymentResponse(
-                    DeterministicGuid(tenantId, 2),
-                    StubPaidAt,
-                    2400000m,
-                    "bank_transfer",
-                    "settled")
-            ],
-            [
-                new TenantBillingPlanChangeResponse(
-                    StubPlanChangedAt,
-                    "starter",
-                    "growth",
-                    "owner_admin_contract_stub")
-            ],
-            [
-                new TenantBillingUsageResponse("active_staff", 12, 30, "users"),
-                new TenantBillingUsageResponse("monthly_appointments", 486, 2000, "appointments")
-            ],
-            "contract-stub");
+        var response = await _repository.GetTenantBillingAsync(tenantId, cancellationToken);
+        if (response is null)
+        {
+            var error = new Error(
+                "billing.not_found",
+                "Billing read model was not found for this tenant.",
+                new Dictionary<string, string[]>
+                {
+                    ["tenantId"] = ["No billing read model row exists for this tenant."]
+                });
+            return Result<TenantBillingDetailResponse>.Failure(error);
+        }
 
-        return Task.FromResult(Result<TenantBillingDetailResponse>.Success(response));
-    }
-
-    private static Guid DeterministicGuid(Guid tenantId, byte salt)
-    {
-        var bytes = tenantId.ToByteArray();
-        bytes[^1] ^= salt;
-        return new Guid(bytes);
+        return Result<TenantBillingDetailResponse>.Success(response);
     }
 }
