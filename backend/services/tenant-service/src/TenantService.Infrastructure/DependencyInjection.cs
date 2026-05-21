@@ -69,6 +69,12 @@ public static class DependencyInjection
             .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingCustomDomainWorker PollDelay phai lon hon 0.")
             .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingCustomDomainWorker ProcessingLease phai lon hon 0.")
             .ValidateOnStart();
+        services.AddOptions<OnboardingLogoMetadataWorkerOptions>()
+            .Bind(configuration.GetSection(OnboardingLogoMetadataWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "OnboardingLogoMetadataWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "OnboardingLogoMetadataWorker ProcessingLease phai lon hon 0.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.LogoUrlPrefix), "OnboardingLogoMetadataWorker LogoUrlPrefix phai duoc cau hinh ro rang.")
+            .ValidateOnStart();
         services.AddSingleton<IPostgreSqlConnectionFactory, NpgsqlConnectionFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsLookupClient, SystemDnsLookupClient>();
@@ -110,10 +116,16 @@ public static class DependencyInjection
             var options = serviceProvider.GetRequiredService<IOptions<OnboardingTemplateApplyWorkerOptions>>().Value;
             httpClient.BaseAddress = new Uri(options.ResolveTemplateServiceBaseUrl(), UriKind.Absolute);
         });
+        services.AddHttpClient<IOnboardingLogoMetadataClient, WebsiteCmsOnboardingLogoMetadataClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<OnboardingLogoMetadataWorkerOptions>>().Value;
+            httpClient.BaseAddress = new Uri(options.ResolveWebsiteCmsBaseUrl(), UriKind.Absolute);
+        });
         services.AddHostedService<SslIssuanceBackgroundWorker>();
         services.AddHostedService<SslRenewalScheduler>();
         services.AddHostedService<OnboardingCustomDomainWorker>();
         services.AddHostedService<OnboardingTemplateApplyWorker>();
+        services.AddHostedService<OnboardingLogoMetadataWorker>();
 
         RegisterDapperTypeHandlersOnce();
 

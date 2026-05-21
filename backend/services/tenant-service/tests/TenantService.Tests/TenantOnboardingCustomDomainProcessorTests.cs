@@ -117,6 +117,13 @@ public sealed class TenantOnboardingCustomDomainProcessorTests
             return Task.FromResult(_workItem);
         }
 
+        public Task<TenantOnboardingLogoMetadataWorkItem?> ClaimNextLogoUploadAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Custom domain processor test does not claim logo-upload operations.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             CompletedOperationId = operationId;

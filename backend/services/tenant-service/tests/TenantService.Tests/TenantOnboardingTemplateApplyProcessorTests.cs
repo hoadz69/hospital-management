@@ -117,6 +117,13 @@ public sealed class TenantOnboardingTemplateApplyProcessorTests
             throw new NotSupportedException("Template apply processor test does not claim custom-domain operations.");
         }
 
+        public Task<TenantOnboardingLogoMetadataWorkItem?> ClaimNextLogoUploadAsync(
+            TimeSpan processingLease,
+            CancellationToken cancellationToken)
+        {
+            throw new NotSupportedException("Template apply processor test does not claim logo-upload operations.");
+        }
+
         public Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
         {
             CompletedOperationId = operationId;

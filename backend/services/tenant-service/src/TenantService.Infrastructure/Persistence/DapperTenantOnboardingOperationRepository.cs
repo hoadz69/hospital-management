@@ -195,6 +195,46 @@ public sealed class DapperTenantOnboardingOperationRepository : ITenantOnboardin
     }
 
     /// <inheritdoc />
+    public async Task<TenantOnboardingLogoMetadataWorkItem?> ClaimNextLogoUploadAsync(
+        TimeSpan processingLease,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<TenantOnboardingLogoMetadataWorkItem>(
+            new CommandDefinition(
+                """
+                update platform.tenant_onboarding_operation_requests operation
+                set
+                    status = 'processing',
+                    updated_at_utc = now()
+                where operation.id = (
+                    select next_operation.id
+                    from platform.tenant_onboarding_operation_requests next_operation
+                    where next_operation.operation_type = 'logo-upload'
+                      and (
+                          next_operation.status = 'queued'
+                          or (
+                              next_operation.status = 'processing'
+                              and next_operation.updated_at_utc <= now() - @ProcessingLease
+                          )
+                      )
+                      and next_operation.logo_file_name is not null
+                    order by next_operation.created_at_utc
+                    for update skip locked
+                    limit 1
+                )
+                returning
+                    operation.id as OperationId,
+                    operation.tenant_id as TenantId,
+                    operation.logo_file_name as LogoFileName,
+                    operation.requested_by as RequestedBy,
+                    operation.reason as Reason;
+                """,
+                new { ProcessingLease = processingLease },
+                cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task MarkCompletedAsync(Guid operationId, CancellationToken cancellationToken)
     {
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);

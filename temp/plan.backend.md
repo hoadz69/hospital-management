@@ -6,6 +6,29 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-OA-ONBOARDING-LOGO-METADATA-WORKER-01 — Done/Verified source/local + server-test.**
+
+Summary:
+- Disabled-by-default Tenant Service worker claims queued/stale `logo-upload` operation-intents, reads current Website CMS settings, updates only logo metadata to `/assets/tenants/{tenantId}/logos/{fileName}`, and marks operations `completed` or `failed` with safe metadata.
+- No logo binary upload/blob storage/media provider, Website CMS publish, DNS/ACME, invite email, frontend change, or FE tests/mocks were added.
+- Root cause found during first server-test: `TenantOnboardingLogoMetadataProcessor` was missing Application DI registration for hosted worker scope resolution. Fixed and covered by `AddTenantServiceApplication_RegistersLogoMetadataProcessor`.
+
+Verify:
+```txt
+TenantService.Tests PASS 113/113.
+Backend restore/build/test PASS 376/376.
+docker compose config PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Server-test PASS: isolated temp Tenant Service worker health 200, direct Tenant create 201, logo-upload request 202, operation completed, Website CMS settings read-back contained /assets/tenants/{tenantId}/logos/logo-smoke.png, cleanup temp tenant/operation/CMS row and temp container PASS.
+GitNexus detect pending after docs update/staging.
+```
+
+Current stopping point:
+- Source/local and server-test implementation complete.
+- Current next decision: choose later logo binary storage/provider, Clinic Admin invite delivery, custom-domain DNS/ACME, billing provider/webhook/PDF/email, or next Customer/Clinic Admin API slice.
+
+## Completed Custom Domain Worker Slice
+
 **BE-OA-ONBOARDING-CUSTOM-DOMAIN-WORKER-01 — Done/Verified source/local + server-test.**
 
 Decision:

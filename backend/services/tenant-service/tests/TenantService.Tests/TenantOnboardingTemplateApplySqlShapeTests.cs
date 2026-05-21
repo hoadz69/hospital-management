@@ -29,6 +29,17 @@ public sealed class TenantOnboardingTemplateApplySqlShapeTests
     }
 
     [Fact]
+    public void Repository_ClaimsOnlyQueuedLogoUploadRowsWithSkipLocked()
+    {
+        var source = File.ReadAllText(FindRepositorySource());
+
+        Assert.Contains("operation_type = 'logo-upload'", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("logo_file_name is not null", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("operation.logo_file_name as LogoFileName", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("for update skip locked", source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Repository_MarksCompletedAndFailedWithSafeMetadata()
     {
         var source = File.ReadAllText(FindRepositorySource());
