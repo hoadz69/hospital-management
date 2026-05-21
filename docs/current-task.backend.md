@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-BIL-PERSISTENCE-01**: In Progress / source-local verified. Billing Service now has SQL-backed read-model source: migration `0001_create_billing_read_model.sql`, application port `ITenantBillingReadModelRepository`, Dapper/Npgsql repository for `billing.*`, handler no longer fabricates contract-stub data, endpoint maps missing read model to `404`, and infrastructure fail-fast validates `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`. Runtime DB migration/seed/Gateway smoke is still pending.
 - **BE-BIL-TENANT-DETAIL-CONTRACT-01**: Done/Verified local + runtime smoke. Added first Billing Service Clean Architecture shell and read-only Owner Admin contract-stub `GET /api/owner/tenants/{tenantId}/billing`, shared `ClinicSaaS.Contracts.Billing` response DTOs, API Gateway forward-only route/client, and focused service/gateway tests. Billing Service startup now registers tenant context accessor required by RBAC placeholder middleware. Scope is explicitly contract-stub/no persistence: no Stripe/VNPay, payment capture, card/PII storage, cross-service DB read, or billing migrations.
 - **BE-CUS-DP-KEYRING-01**: Done/Verified local + server-test. Customer Service now supports opt-in ASP.NET Data Protection key-ring persistence via `CustomerService:DataProtection:KeyRingPath` / `CustomerService__DataProtection__KeyRingPath`, keeps previous behavior when unset, creates configured key-ring directory, and fails fast for unsafe placeholder/relative/whitespace paths. Server-test runtime was published/restarted with a non-repo key-ring path; sensitive patient field read-back remains valid after restart.
 - **BE-CUS-PATIENT-SECURITY-01**: Done/Verified local + server-test. Customer patient sensitive writes now require `auditReason`, protect insurance/emergency/medical-background fields with ASP.NET Data Protection before persistence, read legacy plaintext/encrypted values through repository unprotect, and write `customer.patient_sensitive_field_audit_logs` in the same repository transaction via migration `0005`.
@@ -19,6 +20,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 ## Verify Snapshot
 
 ```txt
+BE-BIL-PERSISTENCE-01 source/local verify PASS: TDD RED/GREEN for handler repository-backed data + missing read model, endpoint missing read model 404, DI fail-fast/registration, and SQL shape. BillingService.Tests PASS 11/11; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 323/323; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW. Runtime DB migration/seed/Gateway smoke PENDING.
 BE-BIL-TENANT-DETAIL-CONTRACT-01 verify PASS: BillingService.Tests 6/6; ApiGateway billing focused tests 4/4; git diff --check PASS with LF/CRLF warnings only; backend restore PASS; backend build PASS 0 warnings/errors; backend test PASS 318/318; GitNexus detect-changes LOW. Runtime smoke PASS local after loading deploy.local.ps1 in-session: Billing health 200 on 5033, Gateway health 200 on 5018, Gateway GET /api/owner/tenants/{tenantId}/billing with X-Owner-Role OwnerSuperAdmin returned 200, planCode growth, source contract-stub, invoices 1, payments 1, usage 2. Temporary local processes were stopped after smoke.
 BE-CUS-DP-KEYRING-01 local verify PASS: targeted CustomerDataProtectionOptionsTests 10/10; backend restore/build/test PASS 308/308; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW. Server-test restart smoke PASS: publish Customer Service, configure runtime key-ring outside repo, restart Customer Service, Gateway list 200, create patient 201, insurance update 200, raw DB encrypted YES, key files 1, restart Customer Service again, get 200, read-back YES, audit rows 1, cleanup PASS.
 BE-CUS-PATIENT-SECURITY-01 local verify PASS: CustomerService.Tests 35/35; backend restore/build/test PASS 298/298; frontend paired typecheck/build PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes HIGH because Customer patient endpoint/repository flows plus GitNexus metadata changed.
@@ -36,7 +38,8 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Blockers / Caveats
 
-- Billing contract is a deterministic `contract-stub` read model only. Persistence, invoice/payment lifecycle, payment provider integration, webhook handling, PDF export, reminders, and production billing credentials remain out of scope until a later approved billing slice.
+- Billing persistence source is implemented locally but not runtime-smoked yet. Need apply billing migration to PostgreSQL, seed a non-secret/dev read-model row for a test tenant, run Billing Service with `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`, and verify Gateway returns `source=read-model`.
+- Payment lifecycle, payment provider integration, webhook handling, PDF export, reminders, and production billing credentials remain out of scope.
 - Data Protection key-ring persistence is verified on server-test. Production/staging still need an operator-owned mounted key-ring path decision before production rollout.
 - ACME staging still needs real local gitignored env: ACME account email, non-placeholder tenant GUID, public HTTP-01 host/header, issuer/store paths.
 - No real ACME account key/certificate material, ACME CA call, or edge reload has been applied.
@@ -44,7 +47,7 @@ ACME staging gate recheck 2026-05-21: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Approve/reject proposed `BE-BIL-PERSISTENCE-01` in `temp/plan.backend.md` for SQL-backed Billing read model.
+1. Runtime-smoke `BE-BIL-PERSISTENCE-01`: apply migration, seed dev read model row, start Billing Service + Gateway, verify `200 source=read-model`, `404` for missing row, `403` for wrong/missing Owner role.
 2. ACME staging env fill/readiness after real operator values exist, or next approved Customer/Clinic Admin API slice.
 
 ## Archive Index

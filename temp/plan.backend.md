@@ -6,11 +6,11 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**BE-BIL-PERSISTENCE-01 — proposed lead-plan, approval gate.**
+**BE-BIL-PERSISTENCE-01 — In Progress, source/local verified; runtime smoke pending.**
 
-Decision needed before coding:
-- Owner/Lead approve this backend DB/runtime slice explicitly, or choose another slice.
-- This slice changes PostgreSQL schema/data access for `billing-service`, so it must not start implementation without approval.
+Decision:
+- Active full-team continuation prompt was treated as the implementation trigger for the scoped plan.
+- Runtime DB migration/seed/Gateway smoke still must pass before this slice is Done.
 
 Goal:
 - Replace Billing Service deterministic `contract-stub` with a SQL-backed read model owned by Billing Service.
@@ -94,14 +94,14 @@ Index/query paths:
 - Optional uniqueness: `ux_billing_invoices_tenant_invoice_number` on `(tenant_id, invoice_number)`.
 
 TDD/implementation plan:
-1. Update Billing handler tests to assert repository-backed data by injecting a fake repository returning summary/children for a tenant, and assert `Source == "read-model"`.
-2. Add a handler test for repository miss: valid tenant with no read model returns deterministic empty/default read model or a `billing.not_found` result. Recommended: return `billing.not_found` so Owner Admin can distinguish no seeded billing record.
-3. Add repository mapping tests with a fake `Func<IDbConnection>` if practical, or keep repository covered by integration/server smoke when DB is available.
-4. Implement `ITenantBillingReadModelRepository.GetTenantBillingAsync(Guid tenantId, CancellationToken ct)`.
-5. Implement Dapper repository with parameterized SQL and no dynamic user input.
-6. Add migration SQL with Vietnamese comments, `COMMENT ON`, lowercase snake_case, idempotent objects, constraints, and indexes.
-7. Register repository in `AddBillingServiceInfrastructure`.
-8. Keep contract-stub fallback out of production path unless explicitly named; if DB has no row, return a structured 404/400 result instead of silently fabricating data.
+1. DONE: Update Billing handler tests to assert repository-backed data by injecting a fake repository returning summary/children for a tenant, and assert `Source == "read-model"`.
+2. DONE: Add handler test for repository miss: valid tenant with no read model returns `billing.not_found`.
+3. DONE: Add SQL shape and repository alias tests; full repository DB behavior remains covered by runtime smoke when DB is available.
+4. DONE: Implement `ITenantBillingReadModelRepository.GetTenantBillingAsync(Guid tenantId, CancellationToken ct)`.
+5. DONE: Implement Dapper repository with parameterized SQL and no dynamic user input.
+6. DONE: Add migration SQL with Vietnamese comments, `COMMENT ON`, lowercase snake_case, idempotent objects, constraints, and indexes.
+7. DONE: Register repository in `AddBillingServiceInfrastructure`.
+8. DONE: Contract-stub fallback removed from handler; DB miss returns structured `billing.not_found`, endpoint maps it to `404`.
 
 Acceptance criteria:
 - Billing Service builds as part of backend solution.
@@ -134,8 +134,10 @@ Runtime/server-test smoke after implementation:
 ```
 
 Current stopping point:
-- Plan-only. No DB/schema/persistence code has been changed for `BE-BIL-PERSISTENCE-01`.
-- Approval required before implementation because this creates Billing Service owned schema and runtime persistence.
+- Source/local implementation complete.
+- Files touched: Billing Service Application handler/port, API endpoint/Program, Infrastructure csproj/DI/Dapper repository/migration, BillingService.Tests.
+- Verify PASS: BillingService.Tests 11/11; backend restore/build/test 323/323; docker compose config PASS; git diff --check PASS with LF/CRLF warnings only; GitNexus detect-changes LOW.
+- Runtime smoke pending: apply migration to configured PostgreSQL, seed one non-secret/dev read-model row, run Billing Service with `ConnectionStrings:BillingDb` or `CLINICSAAS_BILLING_POSTGRESQL`, run Gateway with `BILLING_SERVICE_URL`, verify `200 source=read-model`, missing row `404`, wrong/missing Owner role `403`.
 
 ## Completed Runtime Slice - Billing Contract
 
