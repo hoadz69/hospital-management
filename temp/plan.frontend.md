@@ -6,6 +6,213 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-TPL-LIBRARY-API-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Replace direct hardcoded Template Library data in Clinic Admin with tenant-scoped Template registry reads through Gateway.
+
+Scope:
+- Frontend shared types/API client + Clinic Admin app only, paired with `BE-TPL-TENANT-REGISTRY-GATEWAY-01`.
+- Add `TemplateSummary`/`TemplateList` shared types.
+- Add `createClinicTemplateRegistryClient()` using tenant context and `X-Clinic-Role`.
+- Add Clinic Admin `templateLibraryClient` with existing mock data as fallback.
+- Update `TemplateLibraryPage.vue` to load registry via service and display `API-backed` vs `Mock fallback`.
+- Keep Apply dialog handoff-only; no apply mutation, active-template update, runtime smoke, or visual redesign.
+
+Files touched:
+- `frontend/packages/shared-types/src/templates.ts`
+- `frontend/packages/shared-types/src/index.ts`
+- `frontend/packages/api-client/src/templateRegistryClient.ts`
+- `frontend/packages/api-client/src/index.ts`
+- `frontend/apps/clinic-admin/src/services/templateLibraryClient.ts`
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/templateLibraryClient.type-test.ts`
+
+Acceptance criteria:
+- Template Library calls `GET /api/tenants/{tenantId}/template/registry` through tenant-scoped client in real mode.
+- UI no longer owns the registry seed directly; mock data is isolated in service fallback.
+- Source badge distinguishes `API-backed` and `Mock fallback`.
+- Apply remains non-mutating until safe cleanup/revert exists.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+RED clinic-admin typecheck failed on missing Template registry shared/API/app client.
+GREEN focused clinic-admin typecheck PASS.
+Focused ApiGateway template tests PASS 7/7.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Backend restore/build/test PASS 477/477.
+GitNexus detect MEDIUM expected combined Gateway domain/template + FE Website CMS/template dirty scope.
+Runtime UI/API smoke skipped because registry route is source/contract tested and apply mutation remains handoff-only pending safe cleanup/revert.
+```
+
+Current stopping point:
+- Template Library registry read is wired source-side.
+- Template apply mutation can be a later slice after cleanup/revert path is planned.
+
+**FE-WCMS-PUBLISH-ACTION-UI-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Wire the Clinic Admin Brand & Logo publish dialog confirm button to the existing tenant-scoped Website CMS publish client instead of leaving it as a UI-only confirmation.
+
+Scope:
+- Frontend Clinic Admin only.
+- Add a small typed Brand Logo publish helper that calls `ClinicWebsiteSettingsClient.publishWebsite()`.
+- Update `BrandLogoSettingsPage.vue` confirm flow to close the dialog, show a publishing status, and surface API success/error text.
+- No backend, publish-history cleanup, rollback, diff, export, deployment, or visual redesign change.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/brandLogoPublishModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Brand & Logo publish confirm calls `websiteSettingsClient.publishWebsite()`.
+- UI no longer says the confirm action is UI-only.
+- API success includes returned publish version/status; error is visible in the toolbar status.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for Clinic Website Settings client publish path; BrandLogoSettingsPage unindexed so source review used.
+RED focused clinic-admin typecheck failed on missing `brandLogoPublishModel`.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Runtime publish smoke skipped because publish mutates Website CMS publish state/history and no safe cleanup/rollback route exists in this UI slice.
+```
+
+Current stopping point:
+- Brand & Logo publish action is source/build verified against the existing Website CMS client.
+- Publish diff/rollback/export and safe publish-history cleanup remain future backend/API slices.
+
+**FE-WCMS-PUBLISH-HISTORY-API-01 — Done/Verified source/typecheck/build + runtime API smoke.**
+
+Goal:
+- Replace the static Clinic Admin Publish History page with tenant-scoped Website CMS publish-history reads.
+
+Scope:
+- Frontend Clinic Admin + shared Website CMS API client only.
+- Export `WebsitePublishHistory` from `@clinic-saas/api-client`.
+- Add `ClinicWebsiteSettingsClient.getPublishHistory()` with explicit `source: api|mock` so UI does not mislabel fallback.
+- Update `PublishHistoryPage.vue` to load Website CMS publish history, show source/loading/empty/error states, and keep diff/rollback/export as handoff-only.
+- No backend, publish mutation, rollback, diff API, export file, or runtime deployment change.
+
+Files touched:
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Publish History page no longer iterates static `builderPublishHistoryRows` as the primary data source.
+- Page calls Website CMS `GET /api/tenants/{tenantId}/website/publish-history` through the Clinic Admin wrapper.
+- UI displays `API-backed` only for real API response and `Mock fallback` for mock/fallback.
+- Empty publish history is handled without crashing.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for createWebsiteCmsClient/createClinicWebsiteSettingsClient; PublishHistoryPage UNKNOWN/unindexed, fallback source review used.
+RED frontend typecheck failed on missing WebsitePublishHistory export and Clinic Admin wrapper getPublishHistory.
+GREEN full frontend typecheck PASS.
+Full frontend build PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Runtime read-only smoke after deploy.local.ps1: Gateway publish-history GET returned 200 with items=0.
+GitNexus detect MEDIUM expected due existing dirty Gateway domain + FE Website CMS/domain scope.
+```
+
+Current stopping point:
+- Publish History read path is API-backed; diff/rollback/export remain explicit handoff-only until backend contracts exist.
+
+**FE-DOMAIN-REGISTER-UI-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Replace the `+ Thêm domain` placeholder on Clinic Admin Domain Settings with a tenant-scoped Gateway register call.
+
+Scope:
+- Frontend shared types/API client + Clinic Admin app only.
+- Add `RegisterDomainRequest` and `DomainResponse` frontend types matching backend Domain contract shape.
+- Add `ClinicDomainClient.registerDomain()` and `DomainSettingsClient.registerDomain()`.
+- Update `DomainSettingsPage.vue` to show a compact add-domain form, submit `domainType=CustomDomain`, map the response into a pending DNS/SSL row, then reload list state.
+- No backend route, DNS provider, ACME, delete/cleanup, or runtime deployment change.
+
+Files touched:
+- `frontend/packages/shared-types/src/tenant.ts`
+- `frontend/packages/api-client/src/clinicDomainClient.ts`
+- `frontend/apps/clinic-admin/src/services/domainSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/DomainSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/domainSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- `+ Thêm domain` opens a real form instead of a placeholder status.
+- Submit calls `POST /api/tenants/{tenantId}/domains` with Clinic Admin tenant headers in real mode.
+- The returned domain appears as pending DNS/SSL locally and the list reloads afterward.
+- Missing env keeps existing mock fallback.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact UNKNOWN for FE symbols; fallback source review used.
+RED frontend typecheck failed on missing RegisterDomainRequest/DomainResponse/registerDomain.
+GREEN full frontend typecheck PASS.
+Full frontend build PASS.
+git diff --check PASS with LF/CRLF warnings only.
+GitNexus detect MEDIUM expected due existing Gateway domain dirty + new FE domain register scope.
+Runtime register smoke skipped because Gateway register writes persistent domain data through Domain Service and no safe delete cleanup route exists yet.
+```
+
+Current stopping point:
+- Domain Settings read/action/register frontend wiring is source verified.
+- Runtime create smoke and cleanup should wait for a safe delete cleanup route or a disposable domain cleanup path.
+- Provider-level DNS/ACME issuance remains blocked until operator env exists.
+
+**FE-DOMAIN-SETTINGS-DNS-SSL-01 — Done/Verified source/typecheck/build + runtime API smoke.**
+
+Goal:
+- Replace the Clinic Admin Domain Settings table actions that were UI-only with tenant-scoped DNS/SSL state reads and actions through Gateway.
+
+Scope:
+- Frontend shared API client + Clinic Admin app only.
+- Add `createClinicDomainClient()` using `X-Tenant-Id` and `X-Clinic-Role`.
+- Add Clinic Admin `domainSettingsClient` with existing real/mock fallback behavior.
+- Update `DomainSettingsPage.vue` to load backend DNS/SSL states, render API-backed/mock source, map DNS records, and call retry DNS / refresh SSL / request SSL.
+- Add a small type-test for the new wrapper.
+
+Files touched:
+- `frontend/packages/api-client/src/clinicDomainClient.ts`
+- `frontend/packages/api-client/src/index.ts`
+- `frontend/apps/clinic-admin/src/services/domainSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/DomainSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/domainSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Domain Settings no longer uses static custom-domain rows for the main table.
+- `GET /api/tenants/{tenantId}/domains` is called with Clinic Admin tenant headers in real mode.
+- Retry/Recheck/SSL buttons call verified Gateway routes.
+- Missing env keeps mock fallback for local visual dev.
+- Full frontend typecheck/build PASS.
+- Runtime API smoke proves the paired Gateway route returns domain DNS/SSL state.
+
+Verify:
+```txt
+DomainSettingsPage GitNexus target UNKNOWN, fallback source review used.
+Frontend typecheck PASS.
+Frontend build PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Paired backend focused ApiGateway domain tests PASS 4/4.
+Backend restore/build/test PASS 475/475, build 0 warnings/errors.
+Runtime API smoke PASS after deploy.local.ps1 + SSH tunnel: local Gateway current source returned domain DNS/SSL list 200 with items=1 using X-Tenant-Id and X-Clinic-Role clinic.admin.
+```
+
+Current stopping point:
+- Clinic Admin Domain Settings has API-backed DNS/SSL state wiring.
+- Add-domain UX/persistence beyond existing backend register route and real DNS/ACME provider issuance remain future/provider slices.
+
 **FE-WCMS-PUBLIC-DYNAMIC-READ-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
 
 Goal:

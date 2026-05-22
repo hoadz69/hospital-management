@@ -6,6 +6,81 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-TPL-TENANT-REGISTRY-GATEWAY-01 — Done/Verified source/local.**
+
+Goal:
+- Let Clinic Admin Template Library read the global Template registry without faking Owner Super Admin access.
+
+Scope:
+- API Gateway Template contract only plus focused tests.
+- Add tenant-scoped Clinic Admin read routes:
+  - `GET /api/tenants/{tenantId}/template/registry`
+  - `GET /api/tenants/{tenantId}/template/registry/{templateKey}`
+- Reuse existing `ITemplateServiceClient.ListTemplatesAsync/GetTemplateAsync`.
+- Keep Owner routes and apply/active/preview-diff behavior compatible.
+
+Files touched:
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/Phase4ContractEndpoints.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/OwnerTemplateGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Matching tenant context + Clinic Admin role can read Template registry through Gateway.
+- Wrong Clinic role is rejected before forwarding.
+- Existing Owner template list/apply and tenant apply routes remain compatible.
+- Full backend build/test PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for MapTemplateContract, ITemplateServiceClient, and TemplateServiceClient.
+RED focused tenant template registry tests failed with route 404.
+GREEN focused OwnerTemplateGatewayEndpointTests PASS 7/7.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 477/477, build 0 warnings/errors.
+GitNexus detect MEDIUM expected combined Gateway domain/template + FE Website CMS/template dirty scope.
+Runtime smoke skipped because this is source/contract Gateway read route with focused guard/forward tests and no provider/runtime side effect.
+```
+
+Current stopping point:
+- Gateway Template registry read is ready for Clinic Admin Template Library.
+- Template apply runtime smoke remains deferred until there is a safe active-template cleanup/revert path.
+
+**BE-DOMAIN-SETTINGS-DNS-SSL-GATEWAY-01 — Done/Verified source/local + runtime smoke.**
+
+Goal:
+- Let Clinic Admin Domain Settings read and mutate DNS/SSL state through API Gateway using tenant-scoped Clinic Admin headers, matching Domain Service's Clinic Admin contract.
+
+Scope:
+- API Gateway domain contract only plus focused tests.
+- Change `/api/tenants/{tenantId}/domains` and `/ssl-status` to use Tenant Service DNS/SSL persistence response shape.
+- Keep register/detail/verify/publish through Domain Service.
+- Keep DNS retry and SSL request through Tenant Service.
+
+Files touched:
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/Phase4ContractEndpoints.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/DomainManagementGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Clinic Admin with matching `X-Tenant-Id` can read domain DNS/SSL state through Gateway.
+- Wrong Clinic role is rejected before forwarding.
+- Domain list response shape matches `DomainDnsSslListResponse` for frontend Domain Settings.
+- Full backend build/test PASS.
+- Runtime API smoke proves current Gateway source forwards to Tenant Service.
+
+Verify:
+```txt
+GitNexus pre-edit impact LOW for MapDomainContract and DomainServiceClient.
+RED focused ApiGateway domain tests failed on list still using DomainService shape and wrong-role not blocked.
+GREEN focused ApiGateway domain tests PASS 4/4.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore/build/test PASS 475/475, build 0 warnings/errors.
+Runtime smoke PASS after deploy.local.ps1 + SSH tunnel to Tenant Service: local Gateway current source GET /api/tenants/{tenantId}/domains with X-Clinic-Role clinic.admin returned 200 and items=1.
+GitNexus detect MEDIUM expected Gateway domain flow plus FE domain client/page scope; AGENTS/CLAUDE metadata dirty from analyze is unrelated.
+```
+
+Current stopping point:
+- Backend Gateway domain DNS/SSL state route is ready for Clinic Admin Domain Settings.
+- Provider-level custom-domain DNS/ACME remains blocked until operator env exists.
+
 **BE-TPL-GATEWAY-FORWARD-01 — Done/Verified source/local + server runtime smoke.**
 
 Goal:
