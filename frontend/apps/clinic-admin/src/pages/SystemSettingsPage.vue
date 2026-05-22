@@ -4,12 +4,16 @@ import {
   buildSystemSettingsSections,
   clinicInfoFields,
   createClinicInfoDraft,
+  createHolidayCalendarDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
+  holidayCalendarRows,
+  toggleHolidayCalendarRow,
   toggleWorkingHoursRow,
   updateClinicInfoField,
   workingHoursRows,
   type ClinicInfoField,
+  type HolidayCalendarRow,
   type WorkingHoursRow,
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
@@ -18,6 +22,7 @@ const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
 const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
+const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
 
@@ -38,6 +43,13 @@ function updateClinicInfo(field: ClinicInfoField, value: string) {
   clinicInfoDraft.value = updateClinicInfoField(clinicInfoDraft.value, field.id, value);
   settingsActionStatus.value =
     `${field.label} đã cập nhật trong UI hiện tại; tenant info persistence vẫn chờ tenant settings API.`;
+}
+
+function toggleHoliday(row: HolidayCalendarRow) {
+  holidayCalendarDraft.value = toggleHolidayCalendarRow(holidayCalendarDraft.value, row.id);
+  const nextRow = holidayCalendarDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionStatus.value =
+    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; tenant holiday calendar API vẫn là scope sau.`;
 }
 
 function toggleWorkingHours(row: WorkingHoursRow) {
@@ -112,6 +124,29 @@ function toggleWorkingHours(row: WorkingHoursRow) {
         </article>
       </section>
 
+      <section
+        v-else-if="selectedSectionContent.kind === 'holiday-calendar'"
+        class="settings-card settings-card--compact"
+        aria-labelledby="holiday-calendar-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="holiday-calendar-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
+
+        <article v-for="row in holidayCalendarDraft" :key="row.id" class="holiday-calendar-row">
+          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+            <span></span>
+          </span>
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.dateRange }}</span>
+          <small>{{ row.staffing }}</small>
+          <button type="button" @click="toggleHoliday(row)">
+            {{ row.enabled ? "Tắt" : "Bật" }}
+          </button>
+        </article>
+      </section>
+
       <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
         <p>Local handoff</p>
         <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
@@ -178,6 +213,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .settings-section-item:focus-visible,
+.holiday-calendar-row button:focus-visible,
 .working-hours-row button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 3px;
@@ -286,6 +322,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   outline: 0;
 }
 
+.holiday-calendar-row,
 .working-hours-row {
   min-width: 0;
   display: grid;
@@ -295,6 +332,10 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-muted);
+}
+
+.holiday-calendar-row {
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(120px, auto) auto;
 }
 
 .switch {
@@ -319,6 +360,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   background: var(--color-status-success);
 }
 
+.holiday-calendar-row strong,
 .working-hours-row strong {
   overflow: hidden;
   color: var(--color-text-primary);
@@ -328,6 +370,15 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   white-space: nowrap;
 }
 
+.holiday-calendar-row small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.holiday-calendar-row > span:not(.switch),
 .working-hours-row > span:not(.switch) {
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -335,6 +386,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   white-space: nowrap;
 }
 
+.holiday-calendar-row button,
 .working-hours-row button {
   border: 0;
   padding: 0;
@@ -379,10 +431,16 @@ function toggleWorkingHours(row: WorkingHoursRow) {
     padding: 18px 16px;
   }
 
+  .holiday-calendar-row,
   .working-hours-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
+  .holiday-calendar-row small {
+    grid-column: 2 / -1;
+  }
+
+  .holiday-calendar-row button,
   .working-hours-row button {
     grid-column: 2;
     justify-self: start;

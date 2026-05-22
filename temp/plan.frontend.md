@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SYSTEM-HOLIDAY-CALENDAR-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings `Holiday calendar` thao tac duoc bang local draft thay vi chi render handoff panel.
+
+Scope:
+- Frontend clinic-admin only: system settings model/page/type-test.
+- Khong them tenant holiday-calendar API, persistence, backend call, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `holidayCalendarRows` co fixture date/staffing context va enabled state.
+- `createHolidayCalendarDraft` clone array/row.
+- `toggleHolidayCalendarRow` tra draft moi, toggle dung row id, khong mutate draft cu, va giu nguyen value khi row id khong ton tai.
+- System Settings `Holiday calendar` render local rows, date/staffing context, toggle button, va status noi ro tenant holiday-calendar API van la future scope.
+- Clinic info, working-hours, route/handoff sections hien co khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections; affected processes 0.
+RED focused clinic-admin typecheck failed on missing holidayCalendarRows/createHolidayCalendarDraft/toggleHolidayCalendarRow/HolidayCalendarRow and holiday-calendar content kind.
+GREEN runtime assertion PASS: npx tsx src/type-tests/systemSettingsModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Holiday calendar is local UI state only; runtime/API smoke skipped because no tenant settings API, persistence, or backend call is introduced.
+
 **FE-CAD-SYSTEM-CLINIC-INFO-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

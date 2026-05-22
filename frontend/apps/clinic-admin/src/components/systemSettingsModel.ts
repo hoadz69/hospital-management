@@ -30,6 +30,14 @@ export type WorkingHoursRow = {
   enabled: boolean;
 };
 
+export type HolidayCalendarRow = {
+  id: string;
+  label: string;
+  dateRange: string;
+  staffing: string;
+  enabled: boolean;
+};
+
 export type SystemSettingsSectionContent =
   | {
       kind: "clinic-info";
@@ -38,6 +46,11 @@ export type SystemSettingsSectionContent =
     }
   | {
       kind: "working-hours";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "holiday-calendar";
       title: string;
       helper: string;
     }
@@ -64,12 +77,6 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
 
 export function getSystemSettingsSectionContent(value: SystemSettingsSectionValue): SystemSettingsSectionContent {
   const handoffContent: Partial<Record<SystemSettingsSectionValue, SystemSettingsSectionContent>> = {
-    "holiday-calendar": {
-      kind: "handoff",
-      title: "Holiday calendar",
-      helper: "Lịch nghỉ lễ đang ở trạng thái handoff local để tránh giả lịch vận hành tenant.",
-      nextScope: "Tenant holiday calendar API sẽ lưu ngày nghỉ, ca trực bù và audit actor."
-    },
     integrations: {
       kind: "handoff",
       title: "Integrations (Zalo / SMS)",
@@ -115,6 +122,14 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       kind: "working-hours",
       title: "Working hours weekly",
       helper: "Working-hours draft local active; tenant working-hours API vẫn là slice backend sau."
+    };
+  }
+
+  if (value === "holiday-calendar") {
+    return {
+      kind: "holiday-calendar",
+      title: "Holiday calendar",
+      helper: "Holiday-calendar draft local active; tenant holiday calendar API vẫn là slice backend sau."
     };
   }
 
@@ -183,6 +198,30 @@ export const workingHoursRows: WorkingHoursRow[] = [
   }
 ];
 
+export const holidayCalendarRows: HolidayCalendarRow[] = [
+  {
+    id: "tet",
+    label: "Tết Nguyên đán",
+    dateRange: "08/02 - 14/02",
+    staffing: "Luân phiên theo khoa",
+    enabled: true
+  },
+  {
+    id: "liberation-day",
+    label: "30/04 - 01/05",
+    dateRange: "30/04 - 01/05",
+    staffing: "Trực cấp cứu",
+    enabled: true
+  },
+  {
+    id: "national-day",
+    label: "Quốc khánh",
+    dateRange: "02/09",
+    staffing: "Nghỉ khám thường",
+    enabled: false
+  }
+];
+
 export function createWorkingHoursDraft(rows: readonly WorkingHoursRow[]): WorkingHoursRow[] {
   return rows.map((row) => ({ ...row }));
 }
@@ -197,6 +236,14 @@ export function updateClinicInfoField(
   value: string
 ): ClinicInfoField[] {
   return fields.map((field) => (field.id === fieldId ? { ...field, value } : { ...field }));
+}
+
+export function createHolidayCalendarDraft(rows: readonly HolidayCalendarRow[]): HolidayCalendarRow[] {
+  return rows.map((row) => ({ ...row }));
+}
+
+export function toggleHolidayCalendarRow(rows: readonly HolidayCalendarRow[], rowId: string): HolidayCalendarRow[] {
+  return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
 }
 
 export function toggleWorkingHoursRow(rows: readonly WorkingHoursRow[], rowId: string): WorkingHoursRow[] {
