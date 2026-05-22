@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   patientDashboardHistoryRows,
+  patientDashboardHistoryTarget,
   patientDashboardLabResults,
   patientDashboardNavItems,
   patientDashboardProfile,
@@ -38,21 +39,18 @@ function logoutFromPatientPortal() {
       </RouterLink>
 
       <nav class="patient-nav" aria-label="Patient portal">
-        <component
-          :is="item.target ? RouterLink : 'button'"
+        <RouterLink
           v-for="item in patientDashboardNavItems"
           :key="item.id"
           :to="item.target"
-          :type="item.target ? undefined : 'button'"
-          @click="item.target ? undefined : showPendingStatus(item.label)"
         >
           {{ item.label }}
-        </component>
+        </RouterLink>
       </nav>
 
       <div class="patient-session-actions">
         <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
-        <button class="patient-avatar" type="button" @click="showPendingStatus('Ho so ca nhan')">ML</button>
+        <RouterLink class="patient-avatar" :to="patientDashboardProfile.target">ML</RouterLink>
       </div>
     </header>
 
@@ -81,18 +79,15 @@ function logoutFromPatientPortal() {
       </section>
 
       <section class="quick-actions" aria-label="Tac vu nhanh">
-        <component
-          :is="action.target ? RouterLink : 'button'"
+        <RouterLink
           v-for="action in patientDashboardQuickActions"
           :key="action.id"
           class="quick-action"
           :to="action.target"
-          :type="action.target ? undefined : 'button'"
-          @click="action.target ? undefined : showPendingStatus(action.label)"
         >
           <strong>{{ action.label }}</strong>
           <span>{{ action.helper }}</span>
-        </component>
+        </RouterLink>
       </section>
 
       <section class="dashboard-grid">
@@ -102,7 +97,7 @@ function logoutFromPatientPortal() {
               <p>Ho so kham</p>
               <h2 id="history-title">Lich su kham</h2>
             </div>
-            <button type="button" @click="showPendingStatus('Lich su kham')">Xem tat ca</button>
+            <RouterLink :to="patientDashboardHistoryTarget">Xem tat ca</RouterLink>
           </div>
 
           <div class="history-list">
@@ -164,7 +159,7 @@ function logoutFromPatientPortal() {
           </div>
         </article>
 
-        <article class="panel" aria-labelledby="profile-title">
+        <article id="profile-panel" class="panel" aria-labelledby="profile-title">
           <div class="panel-heading">
             <div>
               <p>Ho so ca nhan</p>
@@ -260,6 +255,7 @@ function logoutFromPatientPortal() {
   overflow-x: auto;
 }
 
+.patient-nav a,
 .patient-nav button,
 .session-logout,
 .patient-avatar,
@@ -272,25 +268,34 @@ function logoutFromPatientPortal() {
   cursor: pointer;
 }
 
+.patient-nav a,
 .patient-nav button {
+  display: inline-flex;
   min-height: 40px;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-secondary);
   padding: 0 var(--space-3);
   font-weight: 850;
+  text-decoration: none;
   white-space: nowrap;
 }
 
 .patient-avatar {
+  display: inline-flex;
   width: 44px;
   height: 44px;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-elevated));
   color: var(--color-brand-primary);
   font-weight: 950;
+  text-decoration: none;
 }
 
 .patient-session-actions {
@@ -531,6 +536,7 @@ function logoutFromPatientPortal() {
   padding: var(--space-3) var(--space-4);
 }
 
+.patient-nav a:hover,
 .patient-nav button:hover,
 .quick-action:hover,
 .session-logout:hover,
@@ -545,6 +551,7 @@ function logoutFromPatientPortal() {
 .brand-mark:focus-visible,
 .dashboard-hero a:focus-visible,
 .quick-action:focus-visible,
+.patient-nav a:focus-visible,
 .patient-nav button:focus-visible,
 .session-logout:focus-visible,
 .patient-avatar:focus-visible,

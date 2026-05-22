@@ -17,24 +17,26 @@ import PatientAppointmentsPage from "../pages/PatientAppointmentsPage.vue";
 import PatientLabResultsPage from "../pages/PatientLabResultsPage.vue";
 import PatientMessagesPage from "../pages/PatientMessagesPage.vue";
 import { readClinicAdminSession } from "../services/clinicAdminSession";
-
-export const homeRoutePath = "/";
-export const servicesRoutePath = "/services";
-export const serviceDetailRoutePath = "/services/:slug";
-export const doctorsRoutePath = "/doctors";
-export const doctorProfileRoutePath = "/doctors/:doctorId";
-export const bookingRoutePath = "/booking";
-export const contactRoutePath = "/contact";
-export const searchRoutePath = "/search";
-export const authLoginRoutePath = "/auth/login";
-export const authRegisterRoutePath = "/auth/register";
-export const authForgotPasswordRoutePath = "/auth/forgot-password";
-export const authVerifyOtpRoutePath = "/auth/verify-otp";
-export const passwordSetupRoutePath = "/password-setup";
-export const patientDashboardRoutePath = "/patient/dashboard";
-export const patientAppointmentsRoutePath = "/patient/appointments";
-export const patientLabResultsRoutePath = "/patient/lab-results";
-export const patientMessagesRoutePath = "/patient/messages";
+import {
+  authForgotPasswordRoutePath,
+  authLoginRoutePath,
+  authRegisterRoutePath,
+  authVerifyOtpRoutePath,
+  bookingRoutePath,
+  contactRoutePath,
+  doctorProfileRoutePath,
+  doctorsRoutePath,
+  homeRoutePath,
+  passwordSetupRoutePath,
+  patientAppointmentsRoutePath,
+  patientDashboardRoutePath,
+  patientLabResultsRoutePath,
+  patientMessagesRoutePath,
+  searchRoutePath,
+  serviceDetailRoutePath,
+  servicesRoutePath
+} from "./paths";
+export * from "./paths";
 
 export const clinicAdminProtectedRouteMeta = { requiresClinicAdminSession: true } as const;
 

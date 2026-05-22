@@ -4,7 +4,6 @@ import { bookingRoutePath } from "../router";
 import {
   patientMobileRefreshStatus,
   patientMobileTabs,
-  patientMobileUnavailableStatus,
   type PatientMobileTabId
 } from "./patientMobileNavModel";
 
@@ -15,10 +14,6 @@ defineProps<{
 const emit = defineEmits<{
   pending: [message: string];
 }>();
-
-function showMobilePendingStatus(label: string) {
-  emit("pending", `${label}: ${patientMobileUnavailableStatus}`);
-}
 </script>
 
 <template>
@@ -30,20 +25,17 @@ function showMobilePendingStatus(label: string) {
     <RouterLink :to="bookingRoutePath" class="mobile-booking-fab">Dat lich</RouterLink>
 
     <nav class="mobile-tabbar" aria-label="Patient portal mobile">
-      <component
-        :is="tab.target ? RouterLink : 'button'"
+      <RouterLink
         v-for="tab in patientMobileTabs"
         :key="tab.id"
         class="mobile-tab"
         :class="{ active: activeTab === tab.id }"
         :to="tab.target"
-        :type="tab.target ? undefined : 'button'"
         :aria-current="activeTab === tab.id ? 'page' : undefined"
-        @click="tab.target ? undefined : showMobilePendingStatus(tab.label)"
       >
         <span aria-hidden="true">{{ tab.label.slice(0, 1) }}</span>
         <strong>{{ tab.label }}</strong>
-      </component>
+      </RouterLink>
     </nav>
 
     <div class="mobile-safe-area" aria-hidden="true"></div>

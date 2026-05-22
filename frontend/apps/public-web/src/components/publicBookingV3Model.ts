@@ -32,6 +32,18 @@ export type BookingSummaryRow = {
   strong?: boolean;
 };
 
+export type BookingManagementAction = "reschedule" | "cancel";
+
+export type BookingManagementRequestDraft = {
+  action: BookingManagementAction;
+  actionLabel: string;
+  appointmentId: string;
+  requestedSlot?: string;
+  cancelReason?: string;
+  patientPhoneMasked: string;
+  status: "local-draft";
+};
+
 export const bookingStepDefinitions = [
   { id: "service", label: "Dịch vụ" },
   { id: "doctor", label: "Bác sĩ" },
@@ -138,4 +150,27 @@ export function buildBookingSummaryRows(input: {
     { label: "BHYT", value: input.usesInsurance ? "Có sử dụng" : "Không sử dụng" },
     { label: "Tổng phí", value: price, strong: true }
   ];
+}
+
+export function createBookingManagementRequestDraft(input: {
+  action: BookingManagementAction;
+  appointmentId: string | null | undefined;
+  patientPhone: string;
+  requestedSlot?: string;
+  cancelReason?: string;
+}): BookingManagementRequestDraft | null {
+  const appointmentId = input.appointmentId?.trim();
+  if (!appointmentId) {
+    return null;
+  }
+
+  return {
+    action: input.action,
+    actionLabel: input.action === "reschedule" ? "Chuyen lich" : "Huy lich",
+    appointmentId,
+    requestedSlot: input.action === "reschedule" ? input.requestedSlot : undefined,
+    cancelReason: input.action === "cancel" ? input.cancelReason : undefined,
+    patientPhoneMasked: maskBookingPhone(input.patientPhone),
+    status: "local-draft"
+  };
 }

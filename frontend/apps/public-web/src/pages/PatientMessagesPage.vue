@@ -4,12 +4,18 @@ import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
   appendPatientMessageToThread,
+  createPatientMessageAttachmentDraft,
+  createPatientMessageComposeAttachmentDraft,
   createPatientMessageConversationDraft,
+  createPatientMessageNotificationOptionsDraft,
   markPatientMessageThreadRead,
+  type PatientMessageAttachmentDraft,
+  type PatientMessageComposeAttachmentDraft,
+  type PatientMessageNotificationOptionsDraft,
   patientMessageConversations,
-  patientMessageSafetyNote,
-  patientMessageUnavailableStatus
+  patientMessageSafetyNote
 } from "../components/patientMessagesModel";
+import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
   buildClinicAdminLogoutRedirect,
@@ -24,6 +30,9 @@ const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
 const draftMessage = ref("");
 const messageStatus = ref("");
 const conversations = ref(createPatientMessageConversationDraft(patientMessageConversations));
+const attachmentDraft = ref<PatientMessageAttachmentDraft | null>(null);
+const composeAttachmentDraft = ref<PatientMessageComposeAttachmentDraft | null>(null);
+const notificationOptionsDraft = ref<PatientMessageNotificationOptionsDraft | null>(null);
 const router = useRouter();
 
 const selectedThread = computed(
@@ -33,10 +42,9 @@ const selectedThread = computed(
 function selectThread(threadId: string) {
   selectedThreadId.value = threadId;
   messageStatus.value = "";
-}
-
-function showPendingStatus(context: string) {
-  messageStatus.value = `${context}: ${patientMessageUnavailableStatus}`;
+  attachmentDraft.value = null;
+  composeAttachmentDraft.value = null;
+  notificationOptionsDraft.value = null;
 }
 
 function sendLocalMessage() {
@@ -68,6 +76,39 @@ function markSelectedThreadRead() {
     `Da danh dau hoi thoai hien tai la da doc trong UI; read receipt persistence van la backend slice sau.`;
 }
 
+function openLocalAttachment(messageId: string) {
+  const draft = createPatientMessageAttachmentDraft(selectedThread.value, messageId);
+  if (!draft) {
+    return;
+  }
+
+  attachmentDraft.value = draft;
+  messageStatus.value =
+    `Da mo preview dinh kem local ${draft.fileName}; attachment download/audit van la backend slice sau.`;
+}
+
+function openComposeAttachmentDraft() {
+  const draft = createPatientMessageComposeAttachmentDraft(selectedThread.value, patientMessageSafetyNote);
+  if (!draft) {
+    return;
+  }
+
+  composeAttachmentDraft.value = draft;
+  messageStatus.value =
+    `Da mo draft dinh kem local cho ${draft.doctorName}; upload/download provider van la backend slice sau.`;
+}
+
+function openNotificationOptions() {
+  const draft = createPatientMessageNotificationOptionsDraft(selectedThread.value, patientMessageSafetyNote);
+  if (!draft) {
+    return;
+  }
+
+  notificationOptionsDraft.value = draft;
+  messageStatus.value =
+    `Da mo tuy chon thong bao local cho ${draft.doctorName}; notification-service delivery van la backend slice sau.`;
+}
+
 function logoutFromPatientPortal() {
   const session = readClinicAdminSession();
   logoutClinicAdminSession();
@@ -87,7 +128,7 @@ function logoutFromPatientPortal() {
         <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
         <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
         <RouterLink :to="patientLabResultsRoutePath">Ket qua XN</RouterLink>
-        <button type="button" @click="showPendingStatus('Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientDashboardPrescriptionTarget">Don thuoc</RouterLink>
         <RouterLink :to="patientMessagesRoutePath" aria-current="page">Tin nhan</RouterLink>
       </nav>
 
@@ -97,7 +138,7 @@ function logoutFromPatientPortal() {
       </div>
     </header>
 
-    <PatientMobileShell @pending="messageStatus = $event" />
+    <PatientMobileShell active-tab="messages" @pending="messageStatus = $event" />
 
     <section class="messages-shell" aria-labelledby="patient-messages-title">
       <div class="messages-heading">
@@ -106,7 +147,7 @@ function logoutFromPatientPortal() {
           <h1 id="patient-messages-title">Tin nhan voi bac si</h1>
           <span>{{ patientMessageSafetyNote }}</span>
         </div>
-        <button type="button" @click="showPendingStatus('Tuy chon thong bao')">Tuy chon thong bao</button>
+        <button type="button" @click="openNotificationOptions">Tuy chon thong bao</button>
       </div>
 
       <section class="messages-layout">
@@ -149,12 +190,44 @@ function logoutFromPatientPortal() {
               :class="`from-${message.sender}`"
             >
               <p>{{ message.body }}</p>
-              <a v-if="message.attachment" href="#" @click.prevent="showPendingStatus(`Mo dinh kem ${message.attachment}`)">
+              <a v-if="message.attachment" href="#" @click.prevent="openLocalAttachment(message.id)">
                 {{ message.attachment }}
               </a>
               <span>{{ message.timestamp }}</span>
             </section>
           </div>
+
+          <section
+            v-if="attachmentDraft && attachmentDraft.threadId === selectedThread.id"
+            class="message-draft-panel"
+            aria-label="Attachment preview local"
+          >
+            <p>Attachment preview local</p>
+            <strong>{{ attachmentDraft.fileName }}</strong>
+            <span>{{ attachmentDraft.doctorName }} · {{ attachmentDraft.openedAt }}</span>
+          </section>
+
+          <section
+            v-if="composeAttachmentDraft && composeAttachmentDraft.threadId === selectedThread.id"
+            class="message-draft-panel"
+            aria-label="Draft dinh kem local"
+          >
+            <p>Draft dinh kem local</p>
+            <strong>{{ composeAttachmentDraft.doctorName }}</strong>
+            <span>
+              {{ composeAttachmentDraft.acceptedTypes.join(" / ") }} · toi da {{ composeAttachmentDraft.maxSizeLabel }}
+            </span>
+          </section>
+
+          <section
+            v-if="notificationOptionsDraft && notificationOptionsDraft.threadId === selectedThread.id"
+            class="message-draft-panel"
+            aria-label="Tuy chon thong bao local"
+          >
+            <p>Tuy chon thong bao local</p>
+            <strong>{{ notificationOptionsDraft.doctorName }}</strong>
+            <span>{{ notificationOptionsDraft.channels.join(" + ") }} · {{ notificationOptionsDraft.digestMode }}</span>
+          </section>
 
           <form class="composer" @submit.prevent="sendLocalMessage">
             <label for="patient-message-draft">Noi dung tin nhan</label>
@@ -165,7 +238,7 @@ function logoutFromPatientPortal() {
               placeholder="Nhap tin nhan cho phong kham"
             ></textarea>
             <div class="composer-actions">
-              <button type="button" @click="showPendingStatus('Dinh kem tep')">Dinh kem</button>
+              <button type="button" @click="openComposeAttachmentDraft">Dinh kem</button>
               <button type="submit">Gui</button>
             </div>
           </form>
@@ -472,6 +545,33 @@ function logoutFromPatientPortal() {
   display: block;
   margin-top: var(--space-2);
   font-size: 13px;
+}
+
+.message-draft-panel {
+  display: grid;
+  gap: var(--space-1);
+  width: min(100%, 420px);
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-border-subtle));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
+  padding: var(--space-4);
+}
+
+.message-draft-panel p,
+.message-draft-panel strong,
+.message-draft-panel span {
+  margin: 0;
+}
+
+.message-draft-panel p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.message-draft-panel span {
+  color: var(--color-text-secondary);
 }
 
 .from-doctor {

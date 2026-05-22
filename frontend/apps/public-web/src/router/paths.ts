@@ -1,0 +1,17 @@
+export const homeRoutePath = "/";
+export const servicesRoutePath = "/services";
+export const serviceDetailRoutePath = "/services/:slug";
+export const doctorsRoutePath = "/doctors";
+export const doctorProfileRoutePath = "/doctors/:doctorId";
+export const bookingRoutePath = "/booking";
+export const contactRoutePath = "/contact";
+export const searchRoutePath = "/search";
+export const authLoginRoutePath = "/auth/login";
+export const authRegisterRoutePath = "/auth/register";
+export const authForgotPasswordRoutePath = "/auth/forgot-password";
+export const authVerifyOtpRoutePath = "/auth/verify-otp";
+export const passwordSetupRoutePath = "/password-setup";
+export const patientDashboardRoutePath = "/patient/dashboard";
+export const patientAppointmentsRoutePath = "/patient/appointments";
+export const patientLabResultsRoutePath = "/patient/lab-results";
+export const patientMessagesRoutePath = "/patient/messages";

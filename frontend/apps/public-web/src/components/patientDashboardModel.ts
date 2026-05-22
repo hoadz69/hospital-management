@@ -1,9 +1,16 @@
+import { patientDashboardRoutePath, patientLabResultsRoutePath, patientMessagesRoutePath } from "../router/paths";
+
+export const patientDashboardPrescriptionTarget = `${patientDashboardRoutePath}#prescription-title` as const;
+export const patientDashboardProfileTarget = `${patientDashboardRoutePath}#profile-title` as const;
+
+export const patientDashboardHistoryTarget = `${patientDashboardRoutePath}#history-title` as const;
+
 export const patientDashboardNavItems = [
   { id: "appointments", label: "Lich hen", target: "/patient/appointments" },
-  { id: "labs", label: "Ket qua XN", target: "/patient/lab-results" },
-  { id: "prescriptions", label: "Don thuoc", target: undefined },
-  { id: "profile", label: "Ho so", target: undefined },
-  { id: "messages", label: "Tin nhan", target: "/patient/messages" }
+  { id: "labs", label: "Ket qua XN", target: patientLabResultsRoutePath },
+  { id: "prescriptions", label: "Don thuoc", target: patientDashboardPrescriptionTarget },
+  { id: "profile", label: "Ho so", target: patientDashboardProfileTarget },
+  { id: "messages", label: "Tin nhan", target: patientMessagesRoutePath }
 ] as const;
 
 export const patientDashboardQuickActions = [
@@ -22,8 +29,8 @@ export const patientDashboardQuickActions = [
   {
     id: "prescriptions",
     label: "Don thuoc",
-    helper: "Cho prescription/refill contract",
-    target: undefined
+    helper: "Xem don hien tai",
+    target: patientDashboardPrescriptionTarget
   },
   {
     id: "messages",
@@ -100,7 +107,8 @@ export const patientDashboardProfile = {
   name: "Mai Lan",
   maskedPhone: "0901 *** 567",
   insurance: "BHYT GD-2026",
-  allergyWarning: "Di ung Penicillin"
+  allergyWarning: "Di ung Penicillin",
+  target: patientDashboardProfileTarget
 } as const;
 
 export const patientDashboardUnavailableStatus =

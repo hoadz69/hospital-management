@@ -18,6 +18,32 @@ export type PatientMessageConversation = {
   messages: readonly PatientMessage[];
 };
 
+export type PatientMessageAttachmentDraft = {
+  threadId: string;
+  messageId: string;
+  doctorName: string;
+  fileName: string;
+  openedAt: string;
+};
+
+export type PatientMessageComposeAttachmentDraft = {
+  threadId: string;
+  doctorName: string;
+  specialty: string;
+  acceptedTypes: readonly ["PDF", "JPG", "PNG"];
+  maxSizeLabel: "10 MB";
+  safetyNote: string;
+};
+
+export type PatientMessageNotificationOptionsDraft = {
+  threadId: string;
+  doctorName: string;
+  specialty: string;
+  channels: readonly ["App", "Email"];
+  digestMode: "per-message";
+  safetyNote: string;
+};
+
 export const patientMessageConversations = [
   {
     id: "thread-lan",
@@ -142,6 +168,60 @@ export function appendPatientMessageToThread(
       messages: [...thread.messages.map((message) => ({ ...message })), nextMessage]
     };
   });
+}
+
+export function createPatientMessageAttachmentDraft(
+  thread: PatientMessageConversation | null | undefined,
+  messageId: string
+): PatientMessageAttachmentDraft | null {
+  const message = thread?.messages.find((item) => item.id === messageId);
+  if (!thread || !message?.attachment) {
+    return null;
+  }
+
+  return {
+    threadId: thread.id,
+    messageId: message.id,
+    doctorName: thread.doctorName,
+    fileName: message.attachment,
+    openedAt: "Vua xong"
+  };
+}
+
+export function createPatientMessageComposeAttachmentDraft(
+  thread: PatientMessageConversation | null | undefined,
+  safetyNote: string
+): PatientMessageComposeAttachmentDraft | null {
+  if (!thread) {
+    return null;
+  }
+
+  return {
+    threadId: thread.id,
+    doctorName: thread.doctorName,
+    specialty: thread.specialty,
+    acceptedTypes: ["PDF", "JPG", "PNG"],
+    maxSizeLabel: "10 MB",
+    safetyNote
+  };
+}
+
+export function createPatientMessageNotificationOptionsDraft(
+  thread: PatientMessageConversation | null | undefined,
+  safetyNote: string
+): PatientMessageNotificationOptionsDraft | null {
+  if (!thread) {
+    return null;
+  }
+
+  return {
+    threadId: thread.id,
+    doctorName: thread.doctorName,
+    specialty: thread.specialty,
+    channels: ["App", "Email"],
+    digestMode: "per-message",
+    safetyNote
+  };
 }
 
 export function markPatientMessageThreadRead(

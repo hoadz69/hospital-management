@@ -7,8 +7,11 @@ import { AppButton, StatusPill, StatePanel } from "@clinic-saas/ui";
 import {
   bookingStepDefinitions,
   buildBookingSummaryRows,
+  createBookingManagementRequestDraft,
   toBookingDoctorCards,
-  toBookingSpecialtyCards
+  toBookingSpecialtyCards,
+  type BookingManagementAction,
+  type BookingManagementRequestDraft
 } from "../components/publicBookingV3Model";
 import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 
@@ -47,6 +50,9 @@ const insuranceCode = ref("");
 const insurancePlan = ref("Gói An Tâm 365");
 const insuranceNote = ref("");
 const managementStatus = ref("");
+const selectedManagementSlot = ref("09:00");
+const cancelReason = ref("Có việc đột xuất");
+const managementDraft = ref<BookingManagementRequestDraft | null>(null);
 const submitted = ref(false);
 const submittedAppointment = ref<Appointment | null>(null);
 
@@ -223,6 +229,7 @@ async function submitBooking() {
     source.value = result.source;
     submitted.value = true;
     managementStatus.value = "";
+    managementDraft.value = null;
   } catch (error) {
     submitError.value = error instanceof Error ? error.message : "Không thể tạo lịch hẹn.";
   } finally {
@@ -248,12 +255,34 @@ function resetBooking() {
   submittedAppointment.value = null;
   submitted.value = false;
   managementStatus.value = "";
+  selectedManagementSlot.value = "09:00";
+  cancelReason.value = "Có việc đột xuất";
+  managementDraft.value = null;
 }
 
-function markManagementHandoff(action: "reschedule" | "cancel") {
+function selectManagementSlot(slot: string) {
+  selectedManagementSlot.value = slot;
+  managementStatus.value = "";
+}
+
+function markManagementDraft(action: BookingManagementAction) {
+  const draft = createBookingManagementRequestDraft({
+    action,
+    appointmentId: submittedAppointment.value?.id,
+    patientPhone: patientPhone.value,
+    requestedSlot: selectedManagementSlot.value,
+    cancelReason: cancelReason.value
+  });
+
+  if (!draft) {
+    managementStatus.value = "Chua co ma lich hen de tao yeu cau quan ly local.";
+    return;
+  }
+
+  managementDraft.value = draft;
   managementStatus.value = action === "reschedule"
-    ? "Vui lòng gọi hotline phòng khám để đổi lịch nếu lịch hẹn đã được xác nhận."
-    : "Vui lòng gọi hotline phòng khám để hủy lịch và kiểm tra chính sách phí.";
+    ? `Da tao draft chuyen lich local sang ${draft.requestedSlot}; Booking API doi lich la backend slice sau.`
+    : `Da tao draft huy lich local voi ly do ${draft.cancelReason}; Booking API huy lich la backend slice sau.`;
 }
 </script>
 
@@ -361,18 +390,43 @@ function markManagementHandoff(action: "reschedule" | "cancel") {
           <h2>Chuyển lịch hẹn</h2>
           <p>Lịch gốc sẽ được giữ cho đến khi phòng khám xác nhận khung giờ mới.</p>
           <div class="mini-slot-row">
-            <button v-for="slot in ['08:00', '09:00', '14:30']" :key="slot" type="button">{{ slot }}</button>
+            <button
+              v-for="slot in ['08:00', '09:00', '14:30']"
+              :key="slot"
+              type="button"
+              :class="{ selected: selectedManagementSlot === slot }"
+              :aria-pressed="selectedManagementSlot === slot"
+              @click="selectManagementSlot(slot)"
+            >
+              {{ slot }}
+            </button>
           </div>
-          <button type="button" class="text-action" @click="markManagementHandoff('reschedule')">Xác nhận chuyển</button>
+          <button type="button" class="text-action" @click="markManagementDraft('reschedule')">Xác nhận chuyển</button>
         </article>
         <article class="management-card cancel">
           <h2>Hủy lịch hẹn?</h2>
           <p>Chọn lý do hủy và liên hệ phòng khám nếu lịch đã sát giờ hẹn.</p>
-          <label><input type="radio" checked /> Có việc đột xuất</label>
-          <label><input type="radio" /> Đặt nhầm dịch vụ</label>
-          <button type="button" class="danger-action" @click="markManagementHandoff('cancel')">Xác nhận hủy</button>
+          <label>
+            <input v-model="cancelReason" type="radio" value="Có việc đột xuất" />
+            Có việc đột xuất
+          </label>
+          <label>
+            <input v-model="cancelReason" type="radio" value="Đặt nhầm dịch vụ" />
+            Đặt nhầm dịch vụ
+          </label>
+          <button type="button" class="danger-action" @click="markManagementDraft('cancel')">Xác nhận hủy</button>
         </article>
       </div>
+      <section v-if="managementDraft" class="management-draft-panel" aria-label="Yeu cau quan ly lich hen local">
+        <p>Management draft local</p>
+        <strong>{{ managementDraft.actionLabel }} · {{ managementDraft.appointmentId }}</strong>
+        <span v-if="managementDraft.action === 'reschedule'">
+          Khung moi {{ managementDraft.requestedSlot }} · SDT {{ managementDraft.patientPhoneMasked }}
+        </span>
+        <span v-else>
+          Ly do {{ managementDraft.cancelReason }} · SDT {{ managementDraft.patientPhoneMasked }}
+        </span>
+      </section>
       <p v-if="managementStatus" class="management-status" role="status">{{ managementStatus }}</p>
     </section>
 
@@ -1297,6 +1351,12 @@ button:focus-visible {
   font-weight: 850;
 }
 
+.mini-slot-row button.selected {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
 .text-action {
   border-color: var(--color-brand-primary);
   background: var(--color-brand-primary);
@@ -1316,6 +1376,33 @@ button:focus-visible {
   background: var(--color-surface-elevated);
   padding: 12px 14px;
   font-weight: 800;
+}
+
+.management-draft-panel {
+  display: grid;
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 26%, var(--color-border-subtle));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  padding: 14px 16px;
+}
+
+.management-draft-panel p,
+.management-draft-panel strong,
+.management-draft-panel span {
+  margin: 0;
+}
+
+.management-draft-panel p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.management-draft-panel span {
+  color: var(--color-text-secondary);
+  font-weight: 750;
 }
 
 .error-state {

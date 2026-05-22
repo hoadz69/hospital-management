@@ -3,14 +3,19 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
+  createPatientLabNotificationDraft,
+  createPatientLabResultPdfDraft,
   createPatientLabResultDraft,
   markPatientLabResultRead,
+  type PatientLabNotificationDraft,
+  type PatientLabResultPdfDraft,
   patientLabResultRows,
   patientLabResultStatusLabels,
   patientLabResultUnavailableStatus,
   patientLabResultsNotificationNote,
   type PatientLabResultRow
 } from "../components/patientLabResultsModel";
+import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
   buildClinicAdminLogoutRedirect,
@@ -24,6 +29,8 @@ import { logoutClinicAdminSession, readClinicAdminSession } from "../services/cl
 const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
 const labStatus = ref("");
 const labResults = ref<PatientLabResultRow[]>(createPatientLabResultDraft(patientLabResultRows));
+const labPdfDraft = ref<PatientLabResultPdfDraft | null>(null);
+const labNotificationDraft = ref<PatientLabNotificationDraft | null>(null);
 const router = useRouter();
 
 const selectedLab = computed(
@@ -33,6 +40,8 @@ const selectedLab = computed(
 function selectLab(resultId: string) {
   selectedLabId.value = resultId;
   labStatus.value = "";
+  labPdfDraft.value = null;
+  labNotificationDraft.value = null;
 }
 
 function showPendingStatus(context: string) {
@@ -48,6 +57,26 @@ function markSelectedLabRead() {
   labResults.value = markPatientLabResultRead(labResults.value, currentLab.id);
   labStatus.value =
     "Da danh dau ket qua hien tai la da doc trong UI; patient-service lab result persistence van la backend slice sau.";
+}
+
+function prepareSelectedLabPdf() {
+  const draft = createPatientLabResultPdfDraft(selectedLab.value);
+  if (!draft) {
+    return;
+  }
+
+  labPdfDraft.value = draft;
+  labStatus.value = `Da tao PDF draft local ${draft.fileName}; patient-service PDF persistence van la backend slice sau.`;
+}
+
+function prepareSelectedLabNotification() {
+  const draft = createPatientLabNotificationDraft(selectedLab.value, patientLabResultsNotificationNote);
+  if (!draft) {
+    return;
+  }
+
+  labNotificationDraft.value = draft;
+  labStatus.value = `Da bat thong bao local cho ${draft.resultName}; notification delivery van la backend slice sau.`;
 }
 
 function logoutFromPatientPortal() {
@@ -69,7 +98,7 @@ function logoutFromPatientPortal() {
         <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
         <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
         <RouterLink :to="patientLabResultsRoutePath" aria-current="page">Ket qua XN</RouterLink>
-        <button type="button" @click="showPendingStatus('Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientDashboardPrescriptionTarget">Don thuoc</RouterLink>
         <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
       </nav>
 
@@ -88,7 +117,7 @@ function logoutFromPatientPortal() {
           <h1 id="patient-lab-title">Ket qua xet nghiem</h1>
           <span>{{ patientLabResultsNotificationNote }}</span>
         </div>
-        <button type="button" @click="showPendingStatus('Thong bao ket qua moi')">Bat thong bao</button>
+        <button type="button" @click="prepareSelectedLabNotification">Bat thong bao</button>
       </div>
 
       <section class="lab-layout">
@@ -138,9 +167,29 @@ function logoutFromPatientPortal() {
             <p>{{ selectedLab.notes }}</p>
           </section>
 
-          <button class="pdf-action" type="button" @click="showPendingStatus(`Tai PDF ${selectedLab.name}`)">
+          <section
+            v-if="labNotificationDraft && labNotificationDraft.resultId === selectedLab.id"
+            class="lab-draft-panel"
+            aria-label="Thong bao ket qua local"
+          >
+            <p>Thong bao local</p>
+            <strong>{{ labNotificationDraft.resultName }}</strong>
+            <span>{{ labNotificationDraft.channels.join(" + ") }} · {{ labNotificationDraft.date }}</span>
+          </section>
+
+          <button class="pdf-action" type="button" @click="prepareSelectedLabPdf">
             Tai PDF
           </button>
+
+          <section
+            v-if="labPdfDraft && labPdfDraft.resultId === selectedLab.id"
+            class="lab-draft-panel"
+            aria-label="PDF draft local"
+          >
+            <p>PDF draft local</p>
+            <strong>{{ labPdfDraft.fileName }}</strong>
+            <span>{{ labPdfDraft.values.length }} chi so · {{ labPdfDraft.date }} · {{ labPdfDraft.orderingDoctor }}</span>
+          </section>
         </article>
       </section>
 
@@ -469,6 +518,33 @@ function logoutFromPatientPortal() {
 
 .pdf-action {
   justify-self: start;
+}
+
+.lab-draft-panel {
+  display: grid;
+  gap: var(--space-1);
+  width: min(100%, 420px);
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-border-subtle));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
+  padding: var(--space-4);
+}
+
+.lab-draft-panel p,
+.lab-draft-panel strong,
+.lab-draft-panel span {
+  margin: 0;
+}
+
+.lab-draft-panel p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.lab-draft-panel span {
+  color: var(--color-text-secondary);
 }
 
 .lab-status {

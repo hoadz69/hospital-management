@@ -1,3 +1,5 @@
+import { bookingRoutePath } from "../router/paths";
+
 export const patientAppointmentFilters = [
   { id: "all", label: "Tat ca" },
   { id: "upcoming", label: "Sap toi" },
@@ -18,6 +20,14 @@ export type PatientAppointmentRow = {
   status: string;
   statusGroup: PatientAppointmentStatusGroup;
   actions: readonly PatientAppointmentAction[];
+};
+
+export type PatientAppointmentRatingDraft = {
+  appointmentId: string;
+  service: string;
+  doctorName: string;
+  score: number;
+  submitted: boolean;
 };
 
 export const patientAppointmentRows = [
@@ -73,6 +83,8 @@ export const patientAppointmentActionLabels: Record<PatientAppointmentAction, st
   rate: "Danh gia"
 };
 
+export const patientAppointmentRebookTarget = bookingRoutePath;
+
 export const patientAppointmentUnavailableStatus =
   "Dang cho booking-service patient history contract. Chua doc chi tiet, dat lai, danh gia hay ghi phan trang.";
 
@@ -89,4 +101,34 @@ export function findPatientAppointmentById(
 ): PatientAppointmentRow | null {
   const appointment = appointments.find((row) => row.id === appointmentId);
   return appointment ? cloneAppointment(appointment) : null;
+}
+
+export function createPatientAppointmentRatingDraft(
+  appointments: readonly PatientAppointmentRow[],
+  appointmentId: string
+): PatientAppointmentRatingDraft | null {
+  const appointment = appointments.find((row) => row.id === appointmentId);
+  if (!appointment) {
+    return null;
+  }
+
+  return {
+    appointmentId: appointment.id,
+    service: appointment.service,
+    doctorName: appointment.doctorName,
+    score: 5,
+    submitted: false
+  };
+}
+
+export function recordPatientAppointmentRating(
+  draft: PatientAppointmentRatingDraft,
+  score: number
+): PatientAppointmentRatingDraft {
+  const nextScore = Math.min(5, Math.max(1, Math.round(score)));
+  return {
+    ...draft,
+    score: nextScore,
+    submitted: true
+  };
 }

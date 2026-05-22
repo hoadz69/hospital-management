@@ -17,6 +17,24 @@ export type PatientLabResultRow = {
   notes: string;
 };
 
+export type PatientLabResultPdfDraft = {
+  resultId: string;
+  title: string;
+  fileName: string;
+  date: string;
+  orderingDoctor: string;
+  values: PatientLabResultValue[];
+  notes: string;
+};
+
+export type PatientLabNotificationDraft = {
+  resultId: string;
+  resultName: string;
+  date: string;
+  channels: readonly ["SMS", "App"];
+  note: string;
+};
+
 export const patientLabResultStatusLabels: Record<PatientLabResultStatus, string> = {
   normal: "Binh thuong",
   abnormal: "Bat thuong",
@@ -78,8 +96,53 @@ function cloneLabResult(row: PatientLabResultRow): PatientLabResultRow {
   };
 }
 
+function buildLabResultPdfFileName(row: PatientLabResultRow): string {
+  const dateSegment = row.date.split("/").reverse().join("");
+  const nameSegment = row.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return `${nameSegment || "lab-result"}-${dateSegment}.pdf`;
+}
+
 export function createPatientLabResultDraft(results: readonly PatientLabResultRow[]): PatientLabResultRow[] {
   return results.map(cloneLabResult);
+}
+
+export function createPatientLabResultPdfDraft(
+  result: PatientLabResultRow | null | undefined
+): PatientLabResultPdfDraft | null {
+  if (!result) {
+    return null;
+  }
+
+  return {
+    resultId: result.id,
+    title: result.name,
+    fileName: buildLabResultPdfFileName(result),
+    date: result.date,
+    orderingDoctor: result.orderingDoctor,
+    values: result.values.map((value) => ({ ...value })),
+    notes: result.notes
+  };
+}
+
+export function createPatientLabNotificationDraft(
+  result: PatientLabResultRow | null | undefined,
+  note: string
+): PatientLabNotificationDraft | null {
+  if (!result) {
+    return null;
+  }
+
+  return {
+    resultId: result.id,
+    resultName: result.name,
+    date: result.date,
+    channels: ["SMS", "App"],
+    note
+  };
 }
 
 export function markPatientLabResultRead(

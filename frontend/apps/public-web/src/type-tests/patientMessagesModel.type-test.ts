@@ -1,8 +1,15 @@
 import {
   appendPatientMessageToThread,
+  createPatientMessageComposeAttachmentDraft,
+  createPatientMessageAttachmentDraft,
   createPatientMessageConversationDraft,
+  createPatientMessageNotificationOptionsDraft,
   markPatientMessageThreadRead,
+  type PatientMessageAttachmentDraft,
+  type PatientMessageComposeAttachmentDraft,
   type PatientMessageConversation,
+  type PatientMessageNotificationOptionsDraft,
+  patientMessageSafetyNote,
   patientMessageConversations
 } from "../components/patientMessagesModel";
 
@@ -11,8 +18,17 @@ const updatedDraft = appendPatientMessageToThread(draft, "thread-ha", "  Em cam 
 const unchangedDraft = appendPatientMessageToThread(draft, "thread-ha", "   ");
 const readDraft = markPatientMessageThreadRead(draft, "thread-lan");
 const missingReadDraft = markPatientMessageThreadRead(draft, "thread-missing");
+const attachmentDraft = createPatientMessageAttachmentDraft(draft[0], "lan-3");
+const missingAttachmentDraft = createPatientMessageAttachmentDraft(draft[0], "lan-1");
+const composeAttachmentDraft = createPatientMessageComposeAttachmentDraft(draft[0], patientMessageSafetyNote);
+const missingComposeAttachmentDraft = createPatientMessageComposeAttachmentDraft(undefined, patientMessageSafetyNote);
+const notificationOptionsDraft = createPatientMessageNotificationOptionsDraft(draft[0], patientMessageSafetyNote);
+const missingNotificationOptionsDraft = createPatientMessageNotificationOptionsDraft(undefined, patientMessageSafetyNote);
 
 updatedDraft[0].messages[0].sender satisfies "patient" | "doctor";
+attachmentDraft satisfies PatientMessageAttachmentDraft | null;
+composeAttachmentDraft satisfies PatientMessageComposeAttachmentDraft | null;
+notificationOptionsDraft satisfies PatientMessageNotificationOptionsDraft | null;
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -35,3 +51,21 @@ assert(unchangedDraft === draft, "Blank local message should keep the current dr
 assert(readThread?.unreadCount === 0, "Mark-read should clear unread count for the selected thread.");
 assert(originalUnreadThread?.unreadCount === 2, "Mark-read must not mutate the original draft thread.");
 assert(missingReadDraft !== draft, "Mark-read should still return cloned rows for unknown thread ids.");
+assert(attachmentDraft?.threadId === "thread-lan", "Attachment draft should keep the thread id.");
+assert(attachmentDraft?.messageId === "lan-3", "Attachment draft should keep the message id.");
+assert(attachmentDraft?.fileName === "Huong dan an uong.pdf", "Attachment draft should keep the file name.");
+assert(attachmentDraft?.doctorName === "BS. Nguyen Thanh Lan", "Attachment draft should include conversation doctor.");
+assert(missingAttachmentDraft === null, "Message without attachment should not create an attachment draft.");
+assert(composeAttachmentDraft?.threadId === "thread-lan", "Compose attachment draft should keep the thread id.");
+assert(composeAttachmentDraft?.doctorName === "BS. Nguyen Thanh Lan", "Compose attachment draft should include doctor name.");
+assert(
+  composeAttachmentDraft?.acceptedTypes.join("/") === "PDF/JPG/PNG",
+  "Compose attachment draft should expose accepted local file types."
+);
+assert(composeAttachmentDraft?.safetyNote === patientMessageSafetyNote, "Compose attachment draft should keep safety note.");
+assert(missingComposeAttachmentDraft === null, "Missing thread should not create a compose attachment draft.");
+assert(notificationOptionsDraft?.threadId === "thread-lan", "Notification options should keep the thread id.");
+assert(notificationOptionsDraft?.doctorName === "BS. Nguyen Thanh Lan", "Notification options should include doctor name.");
+assert(notificationOptionsDraft?.channels.join("/") === "App/Email", "Notification options should expose patient channels.");
+assert(notificationOptionsDraft?.safetyNote === patientMessageSafetyNote, "Notification options should keep safety note.");
+assert(missingNotificationOptionsDraft === null, "Missing thread should not create notification options.");

@@ -3,15 +3,20 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
+  createPatientAppointmentRatingDraft,
   findPatientAppointmentById,
   patientAppointmentActionLabels,
   patientAppointmentFilters,
+  patientAppointmentRebookTarget,
   patientAppointmentRows,
   patientAppointmentUnavailableStatus,
+  recordPatientAppointmentRating,
   type PatientAppointmentAction,
   type PatientAppointmentFilterId,
+  type PatientAppointmentRatingDraft,
   type PatientAppointmentRow
 } from "../components/patientAppointmentsModel";
+import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
   buildClinicAdminLogoutRedirect,
@@ -24,6 +29,7 @@ import { logoutClinicAdminSession, readClinicAdminSession } from "../services/cl
 const activeFilter = ref<PatientAppointmentFilterId>("all");
 const appointmentStatus = ref("");
 const selectedAppointment = ref<PatientAppointmentRow | null>(null);
+const ratingDraft = ref<PatientAppointmentRatingDraft | null>(null);
 const router = useRouter();
 
 const visibleAppointments = computed(() => {
@@ -46,14 +52,39 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
 function selectAppointmentDetail(appointmentId: string) {
   const appointment = findPatientAppointmentById(patientAppointmentRows, appointmentId);
   selectedAppointment.value = appointment;
+  ratingDraft.value = null;
   appointmentStatus.value = appointment
     ? `Dang xem chi tiet local cho ${appointment.service}; booking-service patient detail API van la slice sau.`
     : "Khong tim thay lich hen trong snapshot local.";
 }
 
+function selectAppointmentRating(appointmentId: string) {
+  const draft = createPatientAppointmentRatingDraft(patientAppointmentRows, appointmentId);
+  ratingDraft.value = draft;
+  selectedAppointment.value = null;
+  appointmentStatus.value = draft
+    ? `Dang ghi danh gia local cho ${draft.service}; rating persistence van la backend slice sau.`
+    : "Khong tim thay lich hen trong snapshot local.";
+}
+
+function submitAppointmentRating(score: number) {
+  if (!ratingDraft.value) {
+    return;
+  }
+
+  ratingDraft.value = recordPatientAppointmentRating(ratingDraft.value, score);
+  appointmentStatus.value =
+    `Da ghi danh gia ${ratingDraft.value.score}/5 trong UI; booking-service rating persistence van la backend slice sau.`;
+}
+
 function handleAppointmentAction(action: PatientAppointmentAction, appointment: PatientAppointmentRow) {
   if (action === "detail") {
     selectAppointmentDetail(appointment.id);
+    return;
+  }
+
+  if (action === "rate") {
+    selectAppointmentRating(appointment.id);
     return;
   }
 
@@ -79,7 +110,7 @@ function logoutFromPatientPortal() {
         <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
         <RouterLink to="/patient/appointments" aria-current="page">Lich hen</RouterLink>
         <RouterLink :to="patientLabResultsRoutePath">Ket qua XN</RouterLink>
-        <button type="button" @click="showPendingStatus('detail', 'Don thuoc')">Don thuoc</button>
+        <RouterLink :to="patientDashboardPrescriptionTarget">Don thuoc</RouterLink>
         <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
       </nav>
 
@@ -134,8 +165,15 @@ function logoutFromPatientPortal() {
           <mark :class="`status-${appointment.statusGroup}`">{{ appointment.status }}</mark>
 
           <div class="appointment-actions">
+            <RouterLink
+              v-for="action in appointment.actions.filter((item) => item === 'rebook')"
+              :key="`${appointment.id}-${action}`"
+              :to="patientAppointmentRebookTarget"
+            >
+              {{ patientAppointmentActionLabels[action] }}
+            </RouterLink>
             <button
-              v-for="action in appointment.actions"
+              v-for="action in appointment.actions.filter((item) => item !== 'rebook')"
               :key="`${appointment.id}-${action}`"
               type="button"
               @click="handleAppointmentAction(action, appointment)"
@@ -168,6 +206,33 @@ function logoutFromPatientPortal() {
         </dl>
       </aside>
 
+      <aside v-else-if="ratingDraft" class="appointment-detail-panel rating-panel" aria-label="Danh gia lich hen local">
+        <div>
+          <p>Danh gia local</p>
+          <h2>{{ ratingDraft.service }}</h2>
+          <span>{{ ratingDraft.doctorName }}</span>
+        </div>
+        <div class="rating-controls" role="group" aria-label="Chon diem danh gia">
+          <button
+            v-for="score in [1, 2, 3, 4, 5]"
+            :key="score"
+            type="button"
+            :class="{ active: ratingDraft.score === score }"
+            :aria-pressed="ratingDraft.score === score"
+            @click="submitAppointmentRating(score)"
+          >
+            {{ score }}
+          </button>
+          <p>
+            {{
+              ratingDraft.submitted
+                ? `Da ghi local ${ratingDraft.score}/5; backend persistence la slice sau.`
+                : "Chon diem de ghi danh gia trong UI hien tai."
+            }}
+          </p>
+        </div>
+      </aside>
+
       <section v-else class="empty-state" aria-live="polite">
         <strong>Chua co lich hen nao</strong>
         <span>Bo loc nay hien chua co lich hen phu hop.</span>
@@ -198,6 +263,7 @@ function logoutFromPatientPortal() {
 .appointment-date,
 .appointment-main,
 .appointment-actions,
+.rating-controls,
 .empty-state {
   display: grid;
 }
@@ -217,6 +283,7 @@ function logoutFromPatientPortal() {
 .brand-mark,
 .patient-nav a,
 .booking-link,
+.appointment-actions a,
 .empty-state a {
   text-decoration: none;
 }
@@ -250,6 +317,7 @@ function logoutFromPatientPortal() {
 .booking-link,
 .session-logout,
 .filter-bar button,
+.appointment-actions a,
 .appointment-actions button,
 .empty-state a {
   box-sizing: border-box;
@@ -385,18 +453,22 @@ function logoutFromPatientPortal() {
 }
 
 .filter-bar button,
-.appointment-actions button {
+.appointment-actions a,
+.appointment-actions button,
+.rating-controls button {
   border: 1px solid transparent;
   cursor: pointer;
   padding: 0 var(--space-3);
 }
 
-.filter-bar button {
+.filter-bar button,
+.rating-controls button {
   background: transparent;
   color: var(--color-text-secondary);
 }
 
-.filter-bar button.active {
+.filter-bar button.active,
+.rating-controls button.active {
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
 }
@@ -471,6 +543,29 @@ function logoutFromPatientPortal() {
   font-weight: 800;
 }
 
+.rating-panel {
+  align-items: start;
+}
+
+.rating-controls {
+  grid-template-columns: repeat(5, 44px);
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.rating-controls button {
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 950;
+}
+
+.rating-controls p {
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+}
+
 .appointment-date {
   gap: var(--space-1);
 }
@@ -526,7 +621,11 @@ function logoutFromPatientPortal() {
   gap: var(--space-2);
 }
 
+.appointment-actions a,
 .appointment-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--color-surface-muted);
   color: var(--color-brand-primary);
 }
@@ -552,7 +651,9 @@ function logoutFromPatientPortal() {
 .patient-nav button:hover,
 .session-logout:hover,
 .filter-bar button:hover,
-.appointment-actions button:hover {
+.appointment-actions a:hover,
+.appointment-actions button:hover,
+.rating-controls button:hover {
   background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
 }
 
@@ -562,7 +663,9 @@ function logoutFromPatientPortal() {
 .booking-link:focus-visible,
 .session-logout:focus-visible,
 .filter-bar button:focus-visible,
+.appointment-actions a:focus-visible,
 .appointment-actions button:focus-visible,
+.rating-controls button:focus-visible,
 .empty-state a:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
   outline-offset: 3px;
@@ -572,7 +675,8 @@ function logoutFromPatientPortal() {
   .patient-topbar,
   .appointments-heading,
   .appointment-card,
-  .appointment-detail-panel {
+  .appointment-detail-panel,
+  .rating-controls {
     grid-template-columns: 1fr;
   }
 
@@ -614,7 +718,9 @@ function logoutFromPatientPortal() {
   }
 
   .filter-bar button,
+  .appointment-actions a,
   .appointment-actions button,
+  .rating-controls button,
   .booking-link,
   .session-logout,
   .empty-state a {

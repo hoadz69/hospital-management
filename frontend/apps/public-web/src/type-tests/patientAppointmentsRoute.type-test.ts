@@ -1,11 +1,13 @@
 import { patientAppointmentsRoutePath } from "../router";
 import {
   patientAppointmentFilters,
+  patientAppointmentRebookTarget,
   patientAppointmentRows,
   patientAppointmentUnavailableStatus
 } from "../components/patientAppointmentsModel";
 
 patientAppointmentsRoutePath satisfies "/patient/appointments";
+patientAppointmentRebookTarget satisfies "/booking";
 
 patientAppointmentFilters satisfies ReadonlyArray<{ id: string; label: string }>;
 patientAppointmentRows satisfies ReadonlyArray<{
