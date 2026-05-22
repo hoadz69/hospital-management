@@ -6,6 +6,179 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-BRAND-COLORS-SAVE-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Brand & Logo `Brand colors` lưu màu đã chọn vào Website CMS settings thay vì chỉ báo UI-only.
+
+Scope:
+- Frontend Clinic Admin only: Brand Logo settings model, Brand & Logo page, type-test.
+- Dùng `websiteSettingsClient.saveWebsiteSettings()` hiện có; không thêm backend/API mới, không đổi logo upload/publish, không đổi layout lớn.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/brandLogoSettingsModel.type-test.ts`
+
+Acceptance criteria:
+- Model expose helper build payload giữ nguyên `themeKey/logo/favicon/contact/social/seo/domain` và chỉ cập nhật `brandColors`.
+- UI có color inputs cho Primary/Secondary/Accent và `Save colors` disabled khi chưa đổi.
+- Save gọi Website CMS settings client, cập nhật local snapshot/saved colors, và báo success/error rõ.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact UNKNOWN for BrandLogoSettingsPage (unindexed, source review fallback) and LOW for createClinicWebsiteSettingsClient.
+RED focused clinic-admin typecheck failed on missing brandLogoSettingsModel.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW expected Brand & Logo/settings scope plus existing dirty docs/reports/dashboard/router scope.
+Runtime/API smoke skipped because this reuses the existing Website CMS settings update path already verified by prior Brand & Logo settings/logo slices.
+```
+
+Current stopping point:
+- Brand colors are now persisted through the Website CMS settings client.
+- Dark logo/favicon/OG image, typography, preview refresh, and conflict refresh/override remain future UI/API slices.
+
+**FE-WCMS-PUBLISH-HISTORY-CSV-EXPORT-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Publish History `Export log` tạo file CSV client-side từ publish history rows hiện đang load.
+
+Scope:
+- Frontend Clinic Admin only: Website builder content model, Publish History page, type-test.
+- Không thêm export API client, không gọi backend mới, không đổi diff/rollback, không đổi layout.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/websiteBuilderContentModel.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteBuilderContentModel.type-test.ts`
+
+Acceptance criteria:
+- Model expose helper tạo CSV content và filename ổn định theo `api/mock` source.
+- `Export log` tạo download từ `historyRows` hiện tại, gồm API-backed hoặc mock fallback rows đang hiển thị.
+- UI status nói rõ export là CSV local từ history đã load; diff/rollback API vẫn là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for getBuilderPublishHistoryActionMessage/builderPublishHistoryRows/selectHistoryAction.
+RED focused clinic-admin typecheck failed on missing buildBuilderPublishHistoryCsv and buildBuilderPublishHistoryExportFileName.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW expected publish history export scope plus existing dirty docs/reports/dashboard/router scope.
+Runtime/API smoke skipped because this is client-side CSV generation from already loaded Website CMS history rows and does not call backend.
+```
+
+Current stopping point:
+- Publish History export no longer leaves the user at a handoff-only status for the currently loaded history rows.
+- Diff/rollback and audit/export API remain future backend/API slices.
+
+**FE-CAD-REPORTS-CSV-EXPORT-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Reports `Export CSV` tạo file CSV client-side từ KPI snapshot hiện tại thay vì chỉ báo UI-only.
+
+Scope:
+- Frontend Clinic Admin only: Reports analytics model, Reports page, type-test.
+- Không thêm reporting API client, không gọi backend, không đổi chart/data source, không đổi layout.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/reportsAnalyticsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/reportsAnalyticsModel.type-test.ts`
+
+Acceptance criteria:
+- Model expose helper tạo CSV content và filename ổn định theo tab/range.
+- `Export CSV` tạo download từ metrics hiện tại.
+- UI status nói rõ đây là snapshot local; reporting export API vẫn là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for buildReportsAnalyticsMetrics/reportsAnalyticsTabs; ReportsPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing buildReportsAnalyticsCsv and buildReportsAnalyticsExportFileName.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW expected reports/dashboard/router/docs scope.
+Runtime/API smoke skipped because this is client-side CSV generation from current KPI snapshot and does not call backend.
+```
+
+Current stopping point:
+- Reports export no longer leaves the user at a UI-only status for the current snapshot.
+- Real reporting API/export remains a future backend/API slice.
+
+**FE-CAD-DASHBOARD-QUICK-ACTIONS-01 — Done/Verified source/typecheck/build + browser route smoke.**
+
+Goal:
+- Dashboard quick actions điều hướng tới các route production đã tồn tại thay vì chỉ ghi status `UI-only`.
+
+Scope:
+- Frontend Clinic Admin only: Dashboard model, Dashboard page, type-test.
+- Không đổi KPI/timeline/mock data, không gọi API mới, không đổi layout, không đổi backend.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/dashboardOverviewModel.ts`
+- `frontend/apps/clinic-admin/src/pages/DashboardPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/dashboardOverviewModel.type-test.ts`
+
+Acceptance criteria:
+- Dashboard quick actions có route target rõ ràng.
+- Click `+ Lich hen moi` mở `/appointments`.
+- Click `Templates` mở `/website/templates`.
+- Không còn status nói Dashboard chưa điều hướng.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for dashboardQuickActions; DashboardPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing getDashboardQuickActionRoute and DashboardQuickAction.to.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW expected dashboard model/router/docs scope.
+Browser route smoke PASS on temporary Clinic Admin Vite 5191: + Lich hen moi -> /appointments, Templates -> /website/templates; console only favicon 404; Vite stopped.
+```
+
+Current stopping point:
+- Dashboard quick actions now use existing SPA routes. No API/backend side effect was introduced.
+- Next actionable work remains a later provider/worker slice, auth/OIDC decision, billing provider slice, or another narrow Clinic Admin/public-web API/UI slice with a clear plan.
+
+**FE-CAD-DOC-ROUTE-METADATA-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Đồng bộ route metadata của Doctor create/edit với implementation hiện tại: form đã gọi Catalog staff create/update và staff schedule/service assignment APIs.
+
+Scope:
+- Frontend Clinic Admin route metadata only.
+- Không đổi API client, model, form submit logic, backend, mock data hoặc UI layout.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/router/index.ts`
+
+Acceptance criteria:
+- `/staff/new` subtitle không còn báo UI-local/đợi staff create API.
+- `/staff/:staffId/edit` subtitle không còn báo chưa gọi mutation.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+```
+
+Current stopping point:
+- Doctor create/edit route copy now matches the already verified Catalog staff create/update + schedule/service-save behavior.
+- Next actionable work remains a later provider/worker slice, auth/OIDC decision, billing provider slice, or another narrow Clinic Admin/public-web API/UI slice with a clear plan.
+
 **FE-CAD-DOC-SERVICE-SELECT-01 — Done/Verified source/typecheck/build + browser mock UI smoke.**
 
 Goal:

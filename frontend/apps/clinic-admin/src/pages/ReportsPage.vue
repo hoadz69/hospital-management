@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { AppButton, StatePanel } from "@clinic-saas/ui";
 import {
+  buildReportsAnalyticsCsv,
+  buildReportsAnalyticsExportFileName,
   buildReportsAnalyticsMetrics,
   reportsAnalyticsRanges,
   reportsAnalyticsTabs,
@@ -25,8 +27,21 @@ function metricClass(tone: ReportsMetricTone) {
 function recordExportAction() {
   const range = reportsAnalyticsRanges.find((item) => item.value === selectedRange.value);
   const tab = reportsAnalyticsTabs.find((item) => item.value === activeTab.value);
+  const fileName = buildReportsAnalyticsExportFileName(activeTab.value, selectedRange.value);
+  const csv = buildReportsAnalyticsCsv({
+    tabLabel: tab?.label ?? "Reports",
+    rangeLabel: range?.label ?? "current range",
+    metrics
+  });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  URL.revokeObjectURL(url);
   exportActionStatus.value =
-    `UI-only: Export CSV cho ${tab?.label ?? "Reports"} (${range?.label ?? "current range"}) chờ reporting export API; chưa tạo file hoặc gọi persistence.`;
+    `Đã tạo ${fileName} từ snapshot KPI hiện tại; reporting export API vẫn là slice backend sau.`;
 }
 </script>
 

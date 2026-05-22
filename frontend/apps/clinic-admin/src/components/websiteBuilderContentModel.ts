@@ -37,6 +37,8 @@ export type BuilderPublishHistoryDiffRow = {
 
 export type BuilderPublishHistoryAction = "diff" | "rollback" | "export";
 
+export type BuilderPublishHistoryDataSource = "api" | "mock";
+
 export const builderContentPages: readonly BuilderContentPage[] = [
   { id: "home", label: "Home", isSelected: true },
   { id: "services", label: "Services", isSelected: false },
@@ -242,7 +244,35 @@ export function getBuilderPublishHistoryActionMessage(
     return `Rollback ${row.versionLabel}: handoff only; real restore must be content + style trong một atomic transaction.`;
   }
 
-  return "Export log: handoff only; real export waits for Website CMS audit/history endpoint.";
+  return `Export log ${row.versionLabel}: CSV đã được tạo từ publish history hiện đang load; audit export API vẫn là backend slice sau.`;
+}
+
+function escapeCsvCell(value: string): string {
+  const normalized = value.replace(/\r?\n/g, " ").trim();
+  if (!/[",]/.test(normalized)) {
+    return normalized;
+  }
+
+  return `"${normalized.replace(/"/g, '""')}"`;
+}
+
+export function buildBuilderPublishHistoryCsv(rows: readonly BuilderPublishHistoryRow[]): string {
+  const csvRows = [
+    ["Version", "Published at", "Actor", "Summary", "Live"],
+    ...rows.map((row) => [
+      row.versionLabel,
+      row.publishedAt,
+      row.actor,
+      row.summary,
+      row.isLive ? "yes" : "no"
+    ])
+  ];
+
+  return csvRows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
+}
+
+export function buildBuilderPublishHistoryExportFileName(source: BuilderPublishHistoryDataSource): string {
+  return `website-publish-history-${source}.csv`;
 }
 
 export function getBuilderNavigationVisibilityCounts(rows: readonly BuilderNavigationRow[] = builderNavigationRows) {

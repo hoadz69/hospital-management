@@ -19,6 +19,12 @@ export type ReportsAnalyticsMetric = {
   tone: ReportsMetricTone;
 };
 
+export type ReportsAnalyticsCsvInput = {
+  tabLabel: string;
+  rangeLabel: string;
+  metrics: readonly ReportsAnalyticsMetric[];
+};
+
 export type ReportsChartPlaceholder = {
   id: string;
   title: string;
@@ -81,4 +87,32 @@ export function buildReportsAnalyticsMetrics(): ReportsAnalyticsMetric[] {
       tone: "secondary"
     }
   ];
+}
+
+function escapeCsvCell(value: string): string {
+  const normalized = value.replace(/\r?\n/g, " ").trim();
+  if (!/[",]/.test(normalized)) {
+    return normalized;
+  }
+
+  return `"${normalized.replace(/"/g, '""')}"`;
+}
+
+export function buildReportsAnalyticsCsv(input: ReportsAnalyticsCsvInput): string {
+  const rows = [
+    ["Scope", input.tabLabel],
+    ["Range", input.rangeLabel],
+    [],
+    ["Metric", "Value", "Meta", "Tone"],
+    ...input.metrics.map((metric) => [metric.label, metric.value, metric.meta, metric.tone])
+  ];
+
+  return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
+}
+
+export function buildReportsAnalyticsExportFileName(
+  tab: ReportsAnalyticsTabValue,
+  range: ReportsAnalyticsRange["value"]
+): string {
+  return `clinic-reports-${tab}-${range}.csv`;
 }

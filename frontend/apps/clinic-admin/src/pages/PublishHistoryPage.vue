@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import type { WebsitePublishHistoryItem } from "@clinic-saas/shared-types";
 import {
+  buildBuilderPublishHistoryCsv,
+  buildBuilderPublishHistoryExportFileName,
   builderPublishHistoryRows,
   builderPublishRetentionNote,
   getBuilderPublishHistoryActionMessage,
@@ -110,6 +112,21 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
 
   selectedHistoryId.value = row.id;
   activeHistoryAction.value = action;
+  if (action === "export") {
+    const fileName = buildBuilderPublishHistoryExportFileName(dataSource.value);
+    const csv = buildBuilderPublishHistoryCsv(historyRows.value);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    actionStatus.value =
+      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot đang load; diff/rollback API vẫn là backend slice sau.`;
+    return;
+  }
+
   if (action === "diff") {
     actionStatus.value = `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)}`;
     return;

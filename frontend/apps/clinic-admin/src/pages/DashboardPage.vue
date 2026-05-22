@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import { StatePanel } from "@clinic-saas/ui";
 import {
   dashboardKpis,
   dashboardQuickActions,
   dashboardTimelineSlots,
+  getDashboardQuickActionRoute,
+  type DashboardQuickAction,
   recentPatientRows
 } from "../components/dashboardOverviewModel";
 
+const router = useRouter();
 const loading = ref(false);
 const errorMessage = ref("");
 const quickActionStatus = ref("");
 
-function recordQuickAction(actionLabel: string) {
-  quickActionStatus.value =
-    `UI-only: ${actionLabel} chờ route/API workflow đầy đủ; chưa điều hướng hoặc gọi mutation từ Dashboard.`;
+async function openQuickAction(action: DashboardQuickAction) {
+  const targetRoute = getDashboardQuickActionRoute(action);
+  await router.push(targetRoute);
+  quickActionStatus.value = `Da mo ${action.label}.`;
 }
 </script>
 
@@ -78,7 +83,7 @@ function recordQuickAction(actionLabel: string) {
             v-for="action in dashboardQuickActions"
             :key="action.label"
             type="button"
-            @click="recordQuickAction(action.label)"
+            @click="openQuickAction(action)"
           >
             {{ action.label }}
           </button>

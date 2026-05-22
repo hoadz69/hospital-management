@@ -78,7 +78,7 @@ export const clinicAdminChildRoutes = [
     component: DoctorFormPage,
     meta: {
       title: "Create Doctor",
-      subtitle: "Tao ho so bac si UI-local trong khi cho staff create API."
+      subtitle: "Tao ho so bac si qua Catalog staff API va luu schedule/dich vu sau khi tao."
     }
   },
   {
@@ -86,7 +86,7 @@ export const clinicAdminChildRoutes = [
     component: DoctorFormPage,
     meta: {
       title: "Edit Doctor",
-      subtitle: "Chinh sua form bac si tu staff list hien co, chua goi mutation."
+      subtitle: "Cap nhat ho so, status, weekly schedule va assigned services qua Catalog staff APIs."
     }
   },
   {

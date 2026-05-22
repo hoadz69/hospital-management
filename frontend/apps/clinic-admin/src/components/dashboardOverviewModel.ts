@@ -22,6 +22,7 @@ export type RecentPatientRow = {
 
 export type DashboardQuickAction = {
   label: string;
+  to: string;
 };
 
 export const dashboardKpis: DashboardKpi[] = [
@@ -58,10 +59,14 @@ export const recentPatientRows: RecentPatientRow[] = [
 ];
 
 export const dashboardQuickActions: DashboardQuickAction[] = [
-  { label: "+ Lich hen moi" },
-  { label: "Dang ky BN" },
-  { label: "+ Bac si" },
-  { label: "Bao cao doanh thu" },
-  { label: "Cap nhat slider" },
-  { label: "Templates" }
+  { label: "+ Lich hen moi", to: "/appointments" },
+  { label: "Dang ky BN", to: "/patients" },
+  { label: "+ Bac si", to: "/staff/new" },
+  { label: "Bao cao doanh thu", to: "/reports" },
+  { label: "Cap nhat slider", to: "/website/sliders" },
+  { label: "Templates", to: "/website/templates" }
 ];
+
+export function getDashboardQuickActionRoute(action: DashboardQuickAction): string {
+  return action.to;
+}

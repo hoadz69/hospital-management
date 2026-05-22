@@ -4,6 +4,7 @@ import { StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
 import { confirmBrandPublish } from "../components/brandLogoPublishModel";
+import { createBrandColorsSettingsPayload, type BrandColorDraft } from "../components/brandLogoSettingsModel";
 import { builderConflictState, builderPublishDialog } from "../components/websiteBuilderPublishModel";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
@@ -14,6 +15,7 @@ type BrandAsset = {
   tone: "light" | "dark" | "favicon" | "upload";
 };
 type BrandColor = {
+  key: keyof typeof defaultBrandColors;
   label: string;
   value: string;
   displayValue: string;
@@ -29,19 +31,21 @@ const conflictAuditMessage = ref("");
 const brandActionStatus = ref("");
 const logoUploadError = ref("");
 const uploadingLogo = ref(false);
+const savingBrandColors = ref(false);
 const logoFileInput = ref<HTMLInputElement | null>(null);
 const currentSettings = ref<WebsiteSettings | null>(null);
 const currentLogoUrl = ref<string | null>(null);
 const defaultBrandColors = {
-  primary: { value: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
-  secondary: { value: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
-  accent: { value: "var(--color-brand-secondary)", displayValue: "--color-brand-secondary" }
+  primary: { value: "#1E5BD6", tokenValue: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
+  secondary: { value: "#14B8A6", tokenValue: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
+  accent: { value: "#FFB7A0", tokenValue: "var(--color-brand-secondary)", displayValue: "--color-brand-secondary" }
 } as const;
 const brandColors = ref<Record<keyof typeof defaultBrandColors, string>>({
   primary: defaultBrandColors.primary.value,
   secondary: defaultBrandColors.secondary.value,
   accent: defaultBrandColors.accent.value
 });
+const savedBrandColors = ref<BrandColorDraft>({ ...brandColors.value });
 
 const assets: BrandAsset[] = [
   { label: "Logo (Light theme)", helper: "5:2 · 240×96 PNG/SVG", tone: "light" },
@@ -54,12 +58,24 @@ const colorCards = computed<BrandColor[]>(() =>
   (["primary", "secondary", "accent"] as const).map((key) => {
     const value = brandColors.value[key] || defaultBrandColors[key].value;
     return {
+      key,
       label: key === "primary" ? "Primary" : key === "secondary" ? "Secondary" : "Accent",
       value,
       displayValue: value.startsWith("var(") ? defaultBrandColors[key].displayValue : value.toUpperCase()
     };
   })
 );
+const hasBrandColorChanges = computed(() =>
+  (["primary", "secondary", "accent"] as const).some((key) => brandColors.value[key] !== savedBrandColors.value[key])
+);
+
+function toEditableBrandColor(key: keyof typeof defaultBrandColors, value: string | undefined): string {
+  if (!value || value === defaultBrandColors[key].tokenValue) {
+    return defaultBrandColors[key].value;
+  }
+
+  return value;
+}
 
 async function loadSettings() {
   pageState.value = "loading";
@@ -73,10 +89,11 @@ async function loadSettings() {
     brandName.value = settings.seoMeta.title || "ClinicOS";
     clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
     brandColors.value = {
-      primary: settings.brandColors.primary ?? defaultBrandColors.primary.value,
-      secondary: settings.brandColors.secondary ?? defaultBrandColors.secondary.value,
-      accent: settings.brandColors.accent ?? defaultBrandColors.accent.value
+      primary: toEditableBrandColor("primary", settings.brandColors.primary),
+      secondary: toEditableBrandColor("secondary", settings.brandColors.secondary),
+      accent: toEditableBrandColor("accent", settings.brandColors.accent)
     };
+    savedBrandColors.value = { ...brandColors.value };
     pageState.value = "ready";
   } catch (error) {
     pageState.value = "error";
@@ -175,6 +192,35 @@ async function handleLogoUploadChange(event: Event) {
     uploadingLogo.value = false;
   }
 }
+
+async function saveBrandColors() {
+  if (!currentSettings.value) {
+    brandActionStatus.value = "Chưa tải được cấu hình Website CMS hiện tại.";
+    return;
+  }
+
+  savingBrandColors.value = true;
+  brandActionStatus.value = "Đang lưu Brand colors vào Website CMS settings.";
+
+  try {
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
+      createBrandColorsSettingsPayload(currentSettings.value, brandColors.value)
+    );
+
+    currentSettings.value = snapshot.settings;
+    brandColors.value = {
+      primary: toEditableBrandColor("primary", snapshot.settings.brandColors.primary),
+      secondary: toEditableBrandColor("secondary", snapshot.settings.brandColors.secondary),
+      accent: toEditableBrandColor("accent", snapshot.settings.brandColors.accent)
+    };
+    savedBrandColors.value = { ...brandColors.value };
+    brandActionStatus.value = "Đã lưu Brand colors vào Website CMS settings.";
+  } catch (error) {
+    brandActionStatus.value = error instanceof Error ? error.message : "Không lưu được Brand colors.";
+  } finally {
+    savingBrandColors.value = false;
+  }
+}
 </script>
 
 <template>
@@ -251,17 +297,31 @@ async function handleLogoUploadChange(event: Event) {
         </section>
 
         <section class="v3-panel colors-panel" aria-labelledby="brand-colors-title">
-          <h2 id="brand-colors-title">Brand colors</h2>
+          <div class="panel-heading">
+            <h2 id="brand-colors-title">Brand colors</h2>
+            <button
+              type="button"
+              :disabled="!hasBrandColorChanges || savingBrandColors"
+              @click="saveBrandColors"
+            >
+              {{ savingBrandColors ? "Saving..." : "Save colors" }}
+            </button>
+          </div>
           <div class="color-grid">
             <article v-for="color in colorCards" :key="color.label" class="color-card">
               <h3>{{ color.label }}</h3>
-              <button class="color-button" type="button" @click="recordBrandAction(`${color.label} color`)">
+              <label class="color-button">
                 <span class="color-swatch" :style="{ backgroundColor: color.value }" aria-hidden="true"></span>
                 <span>
                   <strong>{{ color.displayValue }}</strong>
                   <small>Click để chọn màu</small>
                 </span>
-              </button>
+                <input
+                  v-model="brandColors[color.key]"
+                  type="color"
+                  :aria-label="`${color.label} color`"
+                />
+              </label>
             </article>
           </div>
         </section>
@@ -487,6 +547,30 @@ async function handleLogoUploadChange(event: Event) {
   line-height: 20px;
 }
 
+.panel-heading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-heading button {
+  min-height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.panel-heading button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
 .asset-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -593,6 +677,7 @@ async function handleLogoUploadChange(event: Event) {
   padding: 8px 12px 8px 8px;
   background: var(--color-surface-muted);
   text-align: left;
+  cursor: pointer;
 }
 
 .color-swatch {
@@ -618,6 +703,17 @@ async function handleLogoUploadChange(event: Event) {
   color: var(--color-text-muted);
   font-size: 10px;
   line-height: 12px;
+}
+
+.color-button input {
+  width: 34px;
+  min-height: 34px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .font-grid {
