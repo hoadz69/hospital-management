@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import type {
+  DomainDnsRecord,
+  DomainDnsSslState,
+  DomainResponse,
+  RegisterDomainRequest
+} from "@clinic-saas/shared-types";
+import { domainSettingsClient, type DomainSettingsSource } from "../services/domainSettingsClient";
 
 type DomainState = "active" | "propagating" | "pending" | "error";
 
 type CustomDomain = {
+  id: string;
   domain: string;
   dnsSummary: string;
   state: DomainState;
@@ -12,7 +20,7 @@ type CustomDomain = {
 };
 
 type DnsRecord = {
-  type: "A" | "CNAME" | "TXT";
+  type: DomainDnsRecord["recordType"];
   host: string;
   value: string;
   ttl: string;
@@ -28,43 +36,6 @@ type VerifyStep = {
   action: string;
   tone: DomainState | "ssl";
 };
-
-const customDomains: CustomDomain[] = [
-  {
-    domain: "clinic-saigon.vn",
-    dnsSummary: "Type: A + CNAME · TTL 3600",
-    state: "active",
-    stateLabel: "✓ Active",
-    lastCheck: "2 phút trước"
-  },
-  {
-    domain: "saigon-clinic.com",
-    dnsSummary: "Type: A + CNAME · TTL 3600",
-    state: "propagating",
-    stateLabel: "⏳ DNS propagating",
-    lastCheck: "30 giây trước"
-  },
-  {
-    domain: "tamducclinic.com.vn",
-    dnsSummary: "Type: A + CNAME · TTL 3600",
-    state: "pending",
-    stateLabel: "⏰ Pending TXT verify",
-    lastCheck: "5 phút trước"
-  },
-  {
-    domain: "phongkham-q1.net",
-    dnsSummary: "Type: A + CNAME · TTL 3600",
-    state: "error",
-    stateLabel: "✕ Error: TXT mismatch",
-    lastCheck: "1 giờ trước"
-  }
-];
-
-const dnsRecords: DnsRecord[] = [
-  { type: "A", host: "@", value: "76.76.21.21", ttl: "TTL 3600" },
-  { type: "CNAME", host: "www", value: "cname.clinicos.vn", ttl: "TTL 3600" },
-  { type: "TXT", host: "_clinicos-verify", value: "clinicos-tenant-verify=8a7f3e2c", ttl: "TTL 300" }
-];
 
 const verifySteps: VerifyStep[] = [
   {
@@ -119,11 +90,235 @@ const verifySteps: VerifyStep[] = [
   }
 ];
 
+const loading = ref(false);
+const loadingError = ref("");
+const dataSource = ref<DomainSettingsSource>("mock");
 const domainActionStatus = ref("");
+const busyDomainId = ref("");
+const addDomainOpen = ref(false);
+const addDomainBusy = ref(false);
+const newDomainName = ref("");
+const domainStates = ref<DomainDnsSslState[]>([]);
+
+const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const primaryDomain = computed(() => domainStates.value.find((item) => item.sslStatus === "issued") ?? domainStates.value[0] ?? null);
+const customDomains = computed<CustomDomain[]>(() =>
+  domainStates.value.map((domain) => ({
+    id: domain.domainId,
+    domain: domain.domainName,
+    dnsSummary: formatDnsSummary(domain),
+    state: toDomainState(domain),
+    stateLabel: toStateLabel(domain),
+    lastCheck: formatLastCheck(domain.lastCheckedAt)
+  }))
+);
+const dnsRecords = computed<DnsRecord[]>(() =>
+  (primaryDomain.value?.dnsRecords ?? []).map((record) => ({
+    type: record.recordType,
+    host: record.host,
+    value: record.expectedValue,
+    ttl: record.status === "pending" ? "TTL 300" : "TTL 3600"
+  }))
+);
+
+function toDomainState(domain: DomainDnsSslState): DomainState {
+  if (domain.dnsStatus === "failed" || domain.sslStatus === "failed") return "error";
+  if (domain.dnsStatus === "verified" && domain.sslStatus === "issued") return "active";
+  if (domain.dnsStatus === "propagating") return "propagating";
+  return "pending";
+}
+
+function toStateLabel(domain: DomainDnsSslState): string {
+  if (domain.dnsStatus === "failed" || domain.sslStatus === "failed") return "Error";
+  if (domain.dnsStatus === "verified" && domain.sslStatus === "issued") return "Active";
+  if (domain.sslStatus === "pending") return "SSL pending";
+  if (domain.dnsStatus === "propagating") return "DNS propagating";
+  return "Pending TXT verify";
+}
+
+function formatDnsSummary(domain: DomainDnsSslState): string {
+  const records = domain.dnsRecords.map((record) => record.recordType).join(" + ");
+  const retry = domain.retryCount > 0 ? ` · Retry ${domain.retryCount}` : "";
+  return `${records || "DNS records"}${retry}`;
+}
+
+function formatLastCheck(value: string | null): string {
+  if (!value) {
+    return "Chưa kiểm tra";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit"
+  }).format(new Date(value));
+}
+
+function replaceDomainState(updated: DomainDnsSslState) {
+  domainStates.value = domainStates.value.map((item) => (item.domainId === updated.domainId ? updated : item));
+}
+
+function toDnsStatus(status: string): DomainDnsSslState["dnsStatus"] {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "verified") return "verified";
+  if (normalized === "failed" || normalized === "suspended") return "failed";
+  return "pending";
+}
+
+function toSslStatus(status: string): DomainDnsSslState["sslStatus"] {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "issued") return "issued";
+  if (normalized === "pending") return "pending";
+  if (normalized === "failed") return "failed";
+  return "none";
+}
+
+function registeredDomainToState(domain: DomainResponse): DomainDnsSslState {
+  const dnsRecords: DomainDnsRecord[] = domain.dnsTarget
+    ? [
+        {
+          recordType: "CNAME",
+          host: "@",
+          expectedValue: domain.dnsTarget,
+          actualValue: null,
+          status: toDnsStatus(domain.status),
+          message: "Trỏ domain về DNS target rồi bấm Verify sau khi DNS propagates."
+        }
+      ]
+    : [];
+
+  return {
+    domainId: domain.id,
+    domainName: domain.domainName,
+    dnsStatus: toDnsStatus(domain.status),
+    dnsRecords,
+    lastCheckedAt: domain.lastCheckedAtUtc,
+    retryCount: 0,
+    nextRetryAt: null,
+    sslStatus: toSslStatus(domain.sslState),
+    sslIssuer: null,
+    expiresAt: null,
+    message: domain.lastErrorMessage ?? "Domain đã được đăng ký, đang chờ xác minh DNS."
+  };
+}
+
+function upsertRegisteredDomain(domain: DomainResponse) {
+  const nextState = registeredDomainToState(domain);
+  const existingIndex = domainStates.value.findIndex((item) => item.domainId === nextState.domainId);
+  if (existingIndex >= 0) {
+    domainStates.value = domainStates.value.map((item, index) => (index === existingIndex ? nextState : item));
+    return;
+  }
+
+  domainStates.value = [nextState, ...domainStates.value];
+}
+
+function createRegisterDomainRequest(): RegisterDomainRequest {
+  return {
+    domainName: newDomainName.value.trim(),
+    domainType: "CustomDomain",
+    isPrimary: false
+  };
+}
+
+async function loadDomainStates() {
+  loading.value = true;
+  loadingError.value = "";
+  try {
+    const result = await domainSettingsClient.listDomainStates();
+    domainStates.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    loadingError.value = error instanceof Error ? error.message : "Không tải được trạng thái domain.";
+  } finally {
+    loading.value = false;
+  }
+}
 
 function recordDomainAction(action: string, target?: string) {
   domainActionStatus.value =
-    `UI-only: ${action}${target ? ` cho ${target}` : ""} chờ domain management/DNS/SSL API; chưa gọi persistence.`;
+    `${action}${target ? ` cho ${target}` : ""} chưa nằm trong slice DNS/SSL state hiện tại.`;
+}
+
+function openAddDomainForm() {
+  addDomainOpen.value = true;
+  domainActionStatus.value = "";
+}
+
+function cancelAddDomain() {
+  addDomainOpen.value = false;
+  newDomainName.value = "";
+}
+
+async function registerDomain() {
+  const request = createRegisterDomainRequest();
+  if (!request.domainName || !request.domainName.includes(".")) {
+    domainActionStatus.value = "Vui lòng nhập domain hợp lệ, ví dụ clinic.example.vn.";
+    return;
+  }
+
+  addDomainBusy.value = true;
+  domainActionStatus.value = "";
+  try {
+    const registered = await domainSettingsClient.registerDomain(request);
+    upsertRegisteredDomain(registered);
+    addDomainOpen.value = false;
+    newDomainName.value = "";
+    domainActionStatus.value = `${dataSourceLabel.value}: đã đăng ký ${registered.domainName}, chờ xác minh DNS.`;
+
+    const registeredId = registered.id;
+    await loadDomainStates();
+    if (!domainStates.value.some((item) => item.domainId === registeredId)) {
+      upsertRegisteredDomain(registered);
+    }
+  } catch (error) {
+    domainActionStatus.value = error instanceof Error ? error.message : "Không đăng ký được domain.";
+  } finally {
+    addDomainBusy.value = false;
+  }
+}
+
+async function retryDomain(domain: CustomDomain) {
+  busyDomainId.value = domain.id;
+  domainActionStatus.value = "";
+  try {
+    const updated = await domainSettingsClient.retryDns(domain.id);
+    replaceDomainState(updated);
+    domainActionStatus.value = `${dataSourceLabel.value}: đã gửi retry DNS cho ${updated.domainName}.`;
+  } catch (error) {
+    domainActionStatus.value = error instanceof Error ? error.message : "Không retry DNS được.";
+  } finally {
+    busyDomainId.value = "";
+  }
+}
+
+async function refreshSsl(domain: CustomDomain) {
+  busyDomainId.value = domain.id;
+  domainActionStatus.value = "";
+  try {
+    const updated = await domainSettingsClient.refreshSslStatus(domain.id);
+    replaceDomainState(updated);
+    domainActionStatus.value = `${dataSourceLabel.value}: đã tải lại SSL state cho ${updated.domainName}.`;
+  } catch (error) {
+    domainActionStatus.value = error instanceof Error ? error.message : "Không tải được SSL state.";
+  } finally {
+    busyDomainId.value = "";
+  }
+}
+
+async function requestSsl(domain: CustomDomain) {
+  busyDomainId.value = domain.id;
+  domainActionStatus.value = "";
+  try {
+    const updated = await domainSettingsClient.requestSsl(domain.id);
+    replaceDomainState(updated);
+    domainActionStatus.value = `${dataSourceLabel.value}: đã queue SSL pending state cho ${updated.domainName}.`;
+  } catch (error) {
+    domainActionStatus.value = error instanceof Error ? error.message : "Không queue SSL được.";
+  } finally {
+    busyDomainId.value = "";
+  }
 }
 
 async function copyDnsRecord(record: DnsRecord) {
@@ -134,6 +329,8 @@ async function copyDnsRecord(record: DnsRecord) {
     domainActionStatus.value = `Không copy được ${record.type} ${record.host}; vui lòng copy thủ công từ DNS record.`;
   }
 }
+
+onMounted(loadDomainStates);
 </script>
 
 <template>
@@ -144,11 +341,11 @@ async function copyDnsRecord(record: DnsRecord) {
 
       <div class="subdomain-row">
         <div class="subdomain-value">
-          <strong>clinic-saigon-q1</strong>
-          <span>.clinicos.vn</span>
-          <small>🔒 SSL Active</small>
+          <strong>{{ primaryDomain?.domainName ?? "Chưa có domain" }}</strong>
+          <span>{{ dataSourceLabel }}</span>
+          <small>{{ primaryDomain?.sslStatus === "issued" ? "SSL Active" : "SSL pending" }}</small>
         </div>
-        <button type="button" @click="recordDomainAction('Rename slug', 'clinic-saigon-q1.clinicos.vn')">
+        <button type="button" @click="recordDomainAction('Rename slug', primaryDomain?.domainName)">
           Rename slug
         </button>
       </div>
@@ -160,10 +357,34 @@ async function copyDnsRecord(record: DnsRecord) {
           <h2 id="custom-domain-title">Custom domain</h2>
           <p>Liên kết tên miền riêng. Pattern: Vercel 4-state DNS verify.</p>
         </div>
-        <button type="button" @click="recordDomainAction('Thêm domain')">+ Thêm domain</button>
+        <button type="button" :disabled="addDomainBusy" @click="openAddDomainForm">+ Thêm domain</button>
       </header>
 
-      <div class="domain-table" role="table" aria-label="Custom domains">
+      <form v-if="addDomainOpen" class="add-domain-form" @submit.prevent="registerDomain">
+        <label for="custom-domain-input">
+          <span>Domain mới</span>
+          <input
+            id="custom-domain-input"
+            v-model.trim="newDomainName"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            placeholder="clinic.example.vn"
+            :disabled="addDomainBusy"
+          />
+        </label>
+        <div class="add-domain-actions">
+          <button type="button" :disabled="addDomainBusy" @click="cancelAddDomain">Hủy</button>
+          <button type="submit" :disabled="addDomainBusy || !newDomainName.trim()">
+            {{ addDomainBusy ? "Đang đăng ký..." : "Đăng ký domain" }}
+          </button>
+        </div>
+      </form>
+
+      <p v-if="loading" class="domain-action-status" role="status">Đang tải domain từ Gateway...</p>
+      <p v-else-if="loadingError" class="domain-action-status" role="alert">{{ loadingError }}</p>
+
+      <div v-else class="domain-table" role="table" aria-label="Custom domains">
         <div class="domain-table__header" role="row">
           <span role="columnheader">Domain</span>
           <span role="columnheader">State</span>
@@ -171,7 +392,7 @@ async function copyDnsRecord(record: DnsRecord) {
           <span role="columnheader">Action</span>
         </div>
 
-        <div v-for="domain in customDomains" :key="domain.domain" class="domain-table__row" role="row">
+        <div v-for="domain in customDomains" :key="domain.id" class="domain-table__row" role="row">
           <div class="domain-cell" role="cell">
             <strong>{{ domain.domain }}</strong>
             <small>{{ domain.dnsSummary }}</small>
@@ -181,10 +402,10 @@ async function copyDnsRecord(record: DnsRecord) {
           </div>
           <span role="cell">{{ domain.lastCheck }}</span>
           <div class="domain-actions" role="cell">
-            <button type="button" @click="recordDomainAction('Verify DNS', domain.domain)">Verify</button>
-            <button type="button" @click="recordDomainAction('Recheck DNS', domain.domain)">Recheck</button>
-            <button type="button" aria-label="More domain actions" @click="recordDomainAction('More actions', domain.domain)">
-              ...
+            <button type="button" :disabled="busyDomainId === domain.id" @click="retryDomain(domain)">Verify</button>
+            <button type="button" :disabled="busyDomainId === domain.id" @click="refreshSsl(domain)">Recheck</button>
+            <button type="button" :disabled="busyDomainId === domain.id" @click="requestSsl(domain)">
+              SSL
             </button>
           </div>
         </div>
@@ -192,16 +413,17 @@ async function copyDnsRecord(record: DnsRecord) {
 
       <section class="dns-records-panel" aria-labelledby="dns-records-title">
         <header>
-          <h3 id="dns-records-title">DNS records cần cấu hình cho clinic-saigon.vn</h3>
-          <span>🔄 Auto-recheck mỗi 5 phút</span>
+          <h3 id="dns-records-title">DNS records cần cấu hình cho {{ primaryDomain?.domainName ?? "domain" }}</h3>
+          <span>Auto-recheck mỗi 5 phút</span>
         </header>
 
+        <p v-if="dnsRecords.length === 0" class="domain-action-status">Chưa có DNS record từ API.</p>
         <div v-for="record in dnsRecords" :key="`${record.type}-${record.host}`" class="dns-record-row">
           <strong>{{ record.type }}</strong>
           <span>{{ record.host }}</span>
           <code>{{ record.value }}</code>
           <small>{{ record.ttl }}</small>
-          <button type="button" @click="copyDnsRecord(record)">📋 Copy</button>
+          <button type="button" @click="copyDnsRecord(record)">Copy</button>
         </div>
       </section>
 
@@ -370,6 +592,71 @@ async function copyDnsRecord(record: DnsRecord) {
   border: 0;
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
+}
+
+.add-domain-form {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 14px;
+  background: var(--color-surface-muted);
+}
+
+.add-domain-form label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.add-domain-form span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.add-domain-form input {
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 0 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.add-domain-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.add-domain-actions button {
+  min-height: 42px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 0 14px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.add-domain-actions button[type="submit"] {
+  border-color: transparent;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+}
+
+.custom-domain-header > button:disabled,
+.add-domain-actions button:disabled,
+.add-domain-form input:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
 }
 
 .domain-table {
@@ -761,8 +1048,14 @@ async function copyDnsRecord(record: DnsRecord) {
 
   .subdomain-row,
   .custom-domain-header,
+  .add-domain-form,
   .dns-records-panel header,
   .dns-record-row {
+    grid-template-columns: 1fr;
+  }
+
+  .add-domain-actions {
+    display: grid;
     grid-template-columns: 1fr;
   }
 

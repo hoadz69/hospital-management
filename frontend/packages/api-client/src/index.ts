@@ -1,4 +1,5 @@
 export * from "./clinic";
+export * from "./clinicDomainClient";
 export * from "./clinicOperationsClient";
 export * from "./httpClient";
 export * from "./mockTenantClient";
@@ -10,4 +11,5 @@ export * from "./public";
 export * from "./publicIdentityClient";
 export * from "./tenantAdapter";
 export * from "./tenantClient";
+export * from "./templateRegistryClient";
 export * from "./websiteCmsClient";

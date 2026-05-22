@@ -1,76 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import TemplateApplyModesDialog from "../components/TemplateApplyModesDialog.vue";
 import { templateApplyModes, type TemplateApplyMode } from "../components/templateApplyModesDialogModel";
+import {
+  templateLibraryClient,
+  type TemplateLibrarySource,
+  type TemplateLibraryTemplate
+} from "../services/templateLibraryClient";
 
 type TemplateTab = "templates" | "custom" | "mine";
-
-type TemplateDefinition = {
-  id: string;
-  name: string;
-  specialty: string;
-  layoutStyle: "Modern" | "Classic" | "Minimal";
-  colorTheme: "Blue" | "Green" | "Pink" | "Purple" | "Dark";
-  previewTone: string;
-  applied: boolean;
-};
-
-const templates: TemplateDefinition[] = [
-  {
-    id: "dental-care",
-    name: "Dental Care",
-    specialty: "Nha khoa",
-    layoutStyle: "Modern",
-    colorTheme: "Blue",
-    previewTone: "blue",
-    applied: false
-  },
-  {
-    id: "vision-plus",
-    name: "Vision Plus",
-    specialty: "Mắt",
-    layoutStyle: "Modern",
-    colorTheme: "Purple",
-    previewTone: "purple",
-    applied: false
-  },
-  {
-    id: "dermatology-studio",
-    name: "Dermatology Studio",
-    specialty: "Da liễu",
-    layoutStyle: "Minimal",
-    colorTheme: "Pink",
-    previewTone: "peach",
-    applied: true
-  },
-  {
-    id: "pediatric-sunshine",
-    name: "Pediatric Sunshine",
-    specialty: "Nhi",
-    layoutStyle: "Classic",
-    colorTheme: "Green",
-    previewTone: "teal",
-    applied: false
-  },
-  {
-    id: "general-health-hub",
-    name: "General Health Hub",
-    specialty: "Đa khoa",
-    layoutStyle: "Modern",
-    colorTheme: "Blue",
-    previewTone: "brand",
-    applied: false
-  },
-  {
-    id: "custom-premium",
-    name: "Custom Premium",
-    specialty: "Đa khoa",
-    layoutStyle: "Minimal",
-    colorTheme: "Dark",
-    previewTone: "dark",
-    applied: false
-  }
-];
 
 const specialties = ["Tất cả", "Nha khoa", "Mắt", "Da liễu", "Nhi", "Đa khoa"] as const;
 const layoutStyles = ["Modern", "Classic", "Minimal"] as const;
@@ -82,12 +20,18 @@ const tabs: Array<{ id: TemplateTab; label: string }> = [
 ];
 
 const activeSpecialty = ref<(typeof specialties)[number]>("Tất cả");
-const activeLayoutStyles = ref<Set<TemplateDefinition["layoutStyle"]>>(new Set());
-const activeColorThemes = ref<Set<TemplateDefinition["colorTheme"]>>(new Set());
+const activeLayoutStyles = ref<Set<TemplateLibraryTemplate["layoutStyle"]>>(new Set());
+const activeColorThemes = ref<Set<TemplateLibraryTemplate["colorTheme"]>>(new Set());
 const activeTab = ref<TemplateTab>("templates");
 const searchTerm = ref("");
-const pendingApplyTemplate = ref<TemplateDefinition | null>(null);
+const templates = ref<TemplateLibraryTemplate[]>([]);
+const templateSource = ref<TemplateLibrarySource>("mock");
+const templateLoading = ref(true);
+const templateError = ref("");
+const pendingApplyTemplate = ref<TemplateLibraryTemplate | null>(null);
 const lastApplySelection = ref<{ templateName: string; mode: TemplateApplyMode } | null>(null);
+
+const templateSourceLabel = computed(() => (templateSource.value === "api" ? "API-backed" : "Mock fallback"));
 
 const visibleTemplates = computed(() => {
   if (activeTab.value !== "templates") {
@@ -96,7 +40,7 @@ const visibleTemplates = computed(() => {
 
   const query = searchTerm.value.trim().toLocaleLowerCase("vi-VN");
 
-  return templates.filter((template) => {
+  return templates.value.filter((template) => {
     const matchesSpecialty = activeSpecialty.value === "Tất cả" || template.specialty === activeSpecialty.value;
     const matchesLayout =
       activeLayoutStyles.value.size === 0 || activeLayoutStyles.value.has(template.layoutStyle);
@@ -134,7 +78,7 @@ function setSpecialty(specialty: (typeof specialties)[number]) {
   activeSpecialty.value = specialty;
 }
 
-function toggleLayoutStyle(style: TemplateDefinition["layoutStyle"]) {
+function toggleLayoutStyle(style: TemplateLibraryTemplate["layoutStyle"]) {
   const next = new Set(activeLayoutStyles.value);
   if (next.has(style)) {
     next.delete(style);
@@ -144,7 +88,7 @@ function toggleLayoutStyle(style: TemplateDefinition["layoutStyle"]) {
   activeLayoutStyles.value = next;
 }
 
-function toggleColorTheme(theme: TemplateDefinition["colorTheme"]) {
+function toggleColorTheme(theme: TemplateLibraryTemplate["colorTheme"]) {
   const next = new Set(activeColorThemes.value);
   if (next.has(theme)) {
     next.delete(theme);
@@ -154,7 +98,7 @@ function toggleColorTheme(theme: TemplateDefinition["colorTheme"]) {
   activeColorThemes.value = next;
 }
 
-function previewApply(template: TemplateDefinition) {
+function previewApply(template: TemplateLibraryTemplate) {
   pendingApplyTemplate.value = template;
   lastApplySelection.value = null;
 }
@@ -174,6 +118,25 @@ function confirmApplyMode(mode: TemplateApplyMode) {
   };
   pendingApplyTemplate.value = null;
 }
+
+async function loadTemplateRegistry() {
+  templateLoading.value = true;
+  templateError.value = "";
+
+  try {
+    const result = await templateLibraryClient.listTemplates();
+    templates.value = result.items;
+    templateSource.value = result.source;
+  } catch (error) {
+    templates.value = [];
+    templateSource.value = "mock";
+    templateError.value = error instanceof Error ? error.message : "Không tải được template registry.";
+  } finally {
+    templateLoading.value = false;
+  }
+}
+
+onMounted(loadTemplateRegistry);
 </script>
 
 <template>
@@ -252,9 +215,18 @@ function confirmApplyMode(mode: TemplateApplyMode) {
       <p v-if="activeTab !== 'templates'" class="template-note" role="status" aria-live="polite">
         {{ activeTab === "custom" ? "Custom templates sẽ được nối với builder sau." : "My templates chưa có dữ liệu lưu." }}
       </p>
+      <p v-else-if="templateLoading" class="template-note" role="status" aria-live="polite">
+        Đang tải template registry từ Gateway...
+      </p>
+      <p v-else-if="templateError" class="template-note template-note--danger" role="alert">
+        {{ templateError }}
+      </p>
       <p v-else-if="lastApplySelection" class="template-note" role="status" aria-live="polite">
         Đã chọn {{ lastApplyModeLabel }} cho {{ lastApplySelection.templateName }}. Chưa ghi Website CMS cho đến khi có
         template apply contract.
+      </p>
+      <p v-else class="template-note" role="status" aria-live="polite">
+        {{ templateSourceLabel }} template registry. Apply vẫn là handoff cho tới slice apply an toàn.
       </p>
 
       <div class="template-grid" aria-live="polite">
@@ -328,6 +300,11 @@ function confirmApplyMode(mode: TemplateApplyMode) {
 .template-note,
 .empty-result {
   margin: 0;
+}
+
+.template-note--danger {
+  border-color: var(--color-status-danger);
+  color: var(--color-status-danger);
 }
 
 .filter-rail h2 {

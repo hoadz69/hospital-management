@@ -71,6 +71,8 @@ export type {
   WebsitePage,
   WebsitePageMutationRequest,
   WebsitePageSection,
+  WebsitePublishHistory,
+  WebsitePublishHistoryItem,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,

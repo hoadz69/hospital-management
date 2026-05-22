@@ -1,25 +1,108 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import type { WebsitePublishHistoryItem } from "@clinic-saas/shared-types";
 import {
   builderPublishHistoryRows,
   builderPublishRetentionNote,
   getBuilderPublishHistoryActionMessage,
   getBuilderPublishHistoryDiffRows,
+  type BuilderPublishHistoryRow,
   type BuilderPublishHistoryAction
 } from "../components/websiteBuilderContentModel";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
+const historyRows = ref<BuilderPublishHistoryRow[]>([...builderPublishHistoryRows]);
 const selectedHistoryId = ref(builderPublishHistoryRows[1]?.id ?? builderPublishHistoryRows[0].id);
 const activeHistoryAction = ref<BuilderPublishHistoryAction>("diff");
-const actionStatus = ref("Diff preview v23 đang mở ở chế độ UI-only.");
+const actionStatus = ref("Diff preview v23 đang mở từ dữ liệu mock.");
+const loadingHistory = ref(false);
+const loadingError = ref("");
+const dataSource = ref<"api" | "mock">("mock");
+
+const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 
 const selectedHistoryRow = computed(
-  () => builderPublishHistoryRows.find((row) => row.id === selectedHistoryId.value) ?? builderPublishHistoryRows[0]
+  () => historyRows.value.find((row) => row.id === selectedHistoryId.value) ?? historyRows.value[0]
 );
 
-const selectedDiffRows = computed(() => getBuilderPublishHistoryDiffRows(selectedHistoryRow.value.id));
+const selectedDiffRows = computed(() => {
+  const row = selectedHistoryRow.value;
+  if (!row) {
+    return [];
+  }
+
+  const staticRows = getBuilderPublishHistoryDiffRows(row.id);
+  if (staticRows.length > 0) {
+    return staticRows;
+  }
+
+  return [
+    {
+      id: `${row.id}-metadata`,
+      label: "Publish metadata",
+      before: "Version trước đó trong Website CMS",
+      after: row.summary
+    }
+  ];
+});
+
+function formatPublishedAt(value: string): string {
+  const publishedAt = new Date(value);
+  if (Number.isNaN(publishedAt.getTime())) {
+    return value || "Chưa có thời điểm";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(publishedAt);
+}
+
+function toHistoryRow(item: WebsitePublishHistoryItem, index: number): BuilderPublishHistoryRow {
+  const version = item.version.trim() || `version-${index + 1}`;
+  const status = item.status.trim() || "published";
+
+  return {
+    id: version,
+    versionLabel: index === 0 && status === "published" ? "LIVE" : version,
+    publishedAt: formatPublishedAt(item.publishedAt),
+    actor: item.publishedBy ?? "Website CMS",
+    summary: `Website CMS ${status} snapshot ${version}`,
+    isLive: index === 0 && status === "published"
+  };
+}
+
+async function loadPublishHistory() {
+  loadingHistory.value = true;
+  loadingError.value = "";
+  try {
+    const history = await websiteSettingsClient.getPublishHistory();
+    dataSource.value = history.source;
+    if (history.items.length > 0) {
+      historyRows.value = history.items.map(toHistoryRow);
+      selectedHistoryId.value = historyRows.value[0]!.id;
+      actionStatus.value = `${dataSourceLabel.value}: đã tải ${history.items.length} publish snapshot từ Website CMS.`;
+      return;
+    }
+
+    historyRows.value = [];
+    selectedHistoryId.value = "";
+    actionStatus.value = `${dataSourceLabel.value}: Website CMS chưa có publish snapshot.`;
+  } catch (error) {
+    loadingError.value = error instanceof Error ? error.message : "Không tải được lịch sử publish.";
+    dataSource.value = "mock";
+    historyRows.value = [...builderPublishHistoryRows];
+    selectedHistoryId.value = historyRows.value[0]?.id ?? "";
+  } finally {
+    loadingHistory.value = false;
+  }
+}
 
 function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction) {
-  const row = builderPublishHistoryRows.find((item) => item.id === rowId);
+  const row = historyRows.value.find((item) => item.id === rowId);
 
   if (!row) {
     return;
@@ -27,23 +110,38 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
 
   selectedHistoryId.value = row.id;
   activeHistoryAction.value = action;
+  if (action === "diff") {
+    actionStatus.value = `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)}`;
+    return;
+  }
+
   actionStatus.value = getBuilderPublishHistoryActionMessage(row, action);
 }
+
+onMounted(loadPublishHistory);
 </script>
 
 <template>
   <section class="publish-history-page" aria-labelledby="publish-history-title">
     <header class="publish-history-header">
       <div>
-        <h2 id="publish-history-title">Lịch sử publish (24)</h2>
-        <p>Version snapshots từ Website CMS service. Diff và rollback đang là handoff UI cho Phase 4.4.</p>
+        <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
+        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback vẫn là handoff UI.</p>
       </div>
-      <button type="button" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">Export log</button>
+      <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
+        Export log
+      </button>
     </header>
 
+    <p v-if="loadingHistory" class="history-action-status" role="status">Đang tải publish history từ Website CMS...</p>
+    <p v-else-if="loadingError" class="history-action-status" role="alert">{{ loadingError }}</p>
+
     <div class="history-list" role="table" aria-label="Publish history">
+      <p v-if="!loadingHistory && historyRows.length === 0" class="history-empty">
+        Chưa có publish snapshot từ Website CMS.
+      </p>
       <article
-        v-for="row in builderPublishHistoryRows"
+        v-for="row in historyRows"
         :key="row.id"
         class="history-row"
         role="row"
@@ -72,7 +170,7 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
       </article>
     </div>
 
-    <aside class="history-detail-panel" aria-labelledby="history-detail-title">
+    <aside v-if="selectedHistoryRow" class="history-detail-panel" aria-labelledby="history-detail-title">
       <div class="history-detail-heading">
         <div>
           <span>{{ activeHistoryAction === "rollback" ? "Rollback handoff" : "Side-by-side diff" }}</span>
@@ -156,6 +254,11 @@ h2 {
   white-space: nowrap;
 }
 
+.publish-history-header button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
 .row-actions button[aria-pressed="true"] {
   border-color: var(--color-brand-primary);
   background: var(--color-brand-primary);
@@ -168,6 +271,13 @@ h2 {
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
   background: var(--color-surface-elevated);
+}
+
+.history-empty {
+  padding: 18px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .history-row {

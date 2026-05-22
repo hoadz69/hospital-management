@@ -7,3 +7,4 @@ export * from "./catalog";
 export * from "./booking";
 export * from "./patient";
 export * from "./identity";
+export * from "./templates";

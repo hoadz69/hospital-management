@@ -1,4 +1,5 @@
 import type {
+  WebsitePublishHistory,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
@@ -90,5 +91,30 @@ export function createMockWebsitePublishResponse(): WebsitePublishResponse {
     status: "queued-mock",
     version: `mock-${Date.now()}`,
     publishedAt: new Date().toISOString()
+  };
+}
+
+export function createMockWebsitePublishHistory(): WebsitePublishHistory {
+  return {
+    items: [
+      {
+        version: "LIVE",
+        status: "published",
+        publishedAt: "2026-05-10T14:32:00.000Z",
+        publishedBy: "Mai (Admin)"
+      },
+      {
+        version: "v23",
+        status: "published",
+        publishedAt: "2026-05-09T10:18:00.000Z",
+        publishedBy: "Mai (Admin)"
+      },
+      {
+        version: "v22",
+        status: "published",
+        publishedAt: "2026-05-07T16:45:00.000Z",
+        publishedBy: "Hoa (Editor)"
+      }
+    ]
   };
 }

@@ -3,12 +3,17 @@ import type {
   WebsiteLogoAssetResponse,
   WebsitePage,
   WebsitePageMutationRequest,
+  WebsitePublishHistory,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSlider,
   WebsiteSliderMutationRequest
 } from "@clinic-saas/api-client";
 import { createWebsiteCmsClient } from "@clinic-saas/api-client";
+import {
+  confirmBrandPublish,
+  type BrandPublishConfirmation
+} from "../components/brandLogoPublishModel";
 import { createClinicWebsiteSettingsClient } from "../services/websiteSettingsClient";
 
 const tenantId = "11111111-1111-1111-1111-111111111111";
@@ -67,6 +72,7 @@ async function assertWebsiteCmsContract() {
     customDomain: settings.customDomain
   });
   const publish: WebsitePublishResponse = await apiClient.publishWebsite();
+  const publishHistory: WebsitePublishHistory = await apiClient.getPublishHistory();
 
   settings.tenantId satisfies string;
   sliders[0]?.isEnabled satisfies boolean | undefined;
@@ -78,6 +84,7 @@ async function assertWebsiteCmsContract() {
   logo.sha256 satisfies string;
   saved.updatedAt satisfies string;
   publish.status satisfies string;
+  publishHistory.items[0]?.version satisfies string | undefined;
 }
 
 async function assertClinicAppClient() {
@@ -125,6 +132,8 @@ async function assertClinicAppClient() {
   const uploaded = await client.uploadLogo(
     new File([new Uint8Array([137, 80, 78, 71])], "logo.png", { type: "image/png" })
   );
+  const publishHistory = await client.getPublishHistory();
+  const publishConfirmation: BrandPublishConfirmation = await confirmBrandPublish(client);
   snapshot.settings.themeKey satisfies string;
   snapshot.sliders[0]?.title satisfies string | undefined;
   pages[0]?.pageKey satisfies string | undefined;
@@ -132,6 +141,10 @@ async function assertClinicAppClient() {
   savedPage.sections[0]?.sectionKey satisfies string | undefined;
   disabledSlider.id satisfies string;
   uploaded.logoUrl satisfies string;
+  publishConfirmation.response.version satisfies string;
+  publishConfirmation.statusMessage satisfies string;
+  publishHistory.items[0]?.publishedAt satisfies string | undefined;
+  publishHistory.source satisfies "api" | "mock";
 }
 
 void assertWebsiteCmsContract;

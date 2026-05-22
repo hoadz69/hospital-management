@@ -29,6 +29,27 @@ export type DomainDnsSslState = {
   message: string | null;
 };
 
+export type RegisterDomainRequest = {
+  domainName: string;
+  domainType?: string | null;
+  isPrimary: boolean;
+};
+
+export type DomainResponse = {
+  id: string;
+  tenantId: string;
+  domainName: string;
+  normalizedDomainName: string;
+  domainType: string;
+  status: string;
+  isPrimary: boolean;
+  sslState: string;
+  dnsTarget: string;
+  verifiedAtUtc: string | null;
+  lastCheckedAtUtc: string | null;
+  lastErrorMessage: string | null;
+};
+
 export type TenantModuleCode =
   | "website"
   | "booking"

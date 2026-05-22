@@ -3,6 +3,7 @@ import { mockTenant, type WebsiteSettings } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
+import { confirmBrandPublish } from "../components/brandLogoPublishModel";
 import { builderConflictState, builderPublishDialog } from "../components/websiteBuilderPublishModel";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
@@ -94,10 +95,16 @@ function closePublishDialog() {
   publishDialogOpen.value = false;
 }
 
-function confirmPublish() {
+async function confirmPublish() {
   publishDialogOpen.value = false;
-  publishStatusMessage.value =
-    `Đã xác nhận publish v${builderPublishDialog.version} trên UI. Chưa gọi Website CMS publish API trong slice này.`;
+  publishStatusMessage.value = `Đang publish v${builderPublishDialog.version} qua Website CMS...`;
+
+  try {
+    const confirmation = await confirmBrandPublish(websiteSettingsClient);
+    publishStatusMessage.value = confirmation.statusMessage;
+  } catch (error) {
+    publishStatusMessage.value = error instanceof Error ? error.message : "Không publish được Website CMS.";
+  }
 }
 
 function recordConflictAudit(action: "refresh" | "override") {

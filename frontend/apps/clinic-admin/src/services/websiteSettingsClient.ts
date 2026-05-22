@@ -3,6 +3,7 @@ import {
   type WebsiteCmsClient,
   type WebsitePage,
   type WebsitePageMutationRequest,
+  type WebsitePublishHistory,
   type WebsiteSettingsUpdateRequest,
   type WebsiteSlider,
   type WebsiteSliderMutationRequest
@@ -10,6 +11,7 @@ import {
 import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
 import {
   applyMockWebsiteSettingsUpdate,
+  createMockWebsitePublishHistory,
   createMockWebsitePublishResponse,
   createMockWebsiteSettingsSnapshot,
   type WebsiteSettingsSnapshot
@@ -23,6 +25,10 @@ export type ClinicWebsiteSettingsClientOptions = {
   fallbackToMock?: boolean;
 };
 
+export type WebsitePublishHistoryResult = WebsitePublishHistory & {
+  source: "api" | "mock";
+};
+
 export type ClinicWebsiteSettingsClient = {
   loadWebsiteSettings(): Promise<WebsiteSettingsSnapshot>;
   saveWebsiteSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettingsSnapshot>;
@@ -34,6 +40,7 @@ export type ClinicWebsiteSettingsClient = {
   getPage(pageKey: string): Promise<WebsitePage>;
   upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<Awaited<ReturnType<WebsiteCmsClient["publishWebsite"]>>>;
+  getPublishHistory(): Promise<WebsitePublishHistoryResult>;
 };
 
 function hasConfiguredBaseUrl(value: string | undefined) {
@@ -182,6 +189,13 @@ export function createClinicWebsiteSettingsClient(
 
       publishWebsite() {
         return Promise.resolve(createMockWebsitePublishResponse());
+      },
+
+      getPublishHistory() {
+        return Promise.resolve({
+          ...createMockWebsitePublishHistory(),
+          source: "mock" as const
+        });
       }
     };
   }
@@ -301,6 +315,31 @@ export function createClinicWebsiteSettingsClient(
         realClient,
         fallbackEnabled
       );
+    },
+
+    async getPublishHistory() {
+      if (!realClient) {
+        return {
+          ...createMockWebsitePublishHistory(),
+          source: "mock" as const
+        };
+      }
+
+      try {
+        return {
+          ...(await realClient.getPublishHistory()),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          ...createMockWebsitePublishHistory(),
+          source: "mock" as const
+        };
+      }
     }
   };
 }
