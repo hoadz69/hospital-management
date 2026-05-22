@@ -8,6 +8,11 @@ import type {
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
+import {
+  buildOwnerPlanBulkChangeRequest,
+  getBulkChangeTargetPlanState,
+  shouldReloadPlanAssignmentsAfterBulkChange
+} from "../components/planModuleCatalogModel";
 import { planCatalogClient } from "../services/planCatalogClient";
 
 const planCatalog = ref<OwnerPlanCatalogItem[]>([]);
@@ -24,6 +29,7 @@ const totalMrr = computed(() => assignments.value.reduce((total, assignment) => 
 const selectedMrrDiff = computed(() =>
   selectedAssignments.value.reduce((total, assignment) => total + planDiff(assignment), 0)
 );
+const bulkChangeTargetState = computed(() => getBulkChangeTargetPlanState(assignments.value));
 
 function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US")}`;
@@ -131,22 +137,29 @@ async function bulkChangePlan() {
     return;
   }
 
-  const firstTargetPlan = selectedAssignments.value[0]?.targetPlan ?? "growth";
+  const request = buildOwnerPlanBulkChangeRequest(
+    assignments.value,
+    "Owner Admin A9 plan catalog wiring smoke."
+  );
+  if (request === null) {
+    lastBulkAction.value = bulkChangeTargetState.value.message;
+    return;
+  }
+
   isBulkChanging.value = true;
   lastBulkAction.value = null;
 
   try {
-    const response = await planCatalogClient.bulkChangeTenantPlans({
-      selectedTenantIds: selectedAssignments.value.map((assignment) => assignment.id),
-      targetPlan: firstTargetPlan,
-      effectiveAt: "next_renewal",
-      auditReason: "Owner Admin A9 plan catalog wiring smoke."
-    });
+    const response = await planCatalogClient.bulkChangeTenantPlans(request);
     const diffVerb = response.mrrDiff >= 0 ? "tăng" : "giảm";
 
     lastBulkAction.value = `${response.message} MRR dự kiến ${diffVerb} ${formatCurrency(
       Math.abs(response.mrrDiff)
     )}.`;
+
+    if (shouldReloadPlanAssignmentsAfterBulkChange(response)) {
+      await loadPlanCatalog();
+    }
   } catch (error) {
     lastBulkAction.value = error instanceof Error ? error.message : "Không đổi được gói tenant.";
   } finally {
@@ -259,11 +272,11 @@ onMounted(() => {
         <header class="section-heading assignment-heading">
           <div>
             <h3>Tenant plan assignment</h3>
-            <p>{{ selectedAssignments.length }} tenant selected · effective next renewal · audit reason gửi BE A.2.</p>
+            <p>{{ bulkChangeTargetState.message }}</p>
           </div>
           <AppButton
-            :label="`Apply change (${selectedAssignments.length})`"
-            :disabled="selectedAssignments.length === 0"
+            :label="`Apply change (${bulkChangeTargetState.changedCount})`"
+            :disabled="!bulkChangeTargetState.canSubmit"
             :loading="isBulkChanging"
             @click="bulkChangePlan"
           />

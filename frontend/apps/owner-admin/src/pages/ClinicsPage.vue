@@ -11,6 +11,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import TenantDetailDrawer from "../components/TenantDetailDrawer.vue";
 import TenantFilterBar, { type TenantFilters } from "../components/TenantFilterBar.vue";
 import TenantTable from "../components/TenantTable.vue";
+import { buildOwnerTenantListCsv, buildOwnerTenantListExportFileName } from "../components/tenantListExportModel";
 import { tenantClient } from "../services/tenantClient";
 
 const tenants = ref<TenantSummary[]>([]);
@@ -23,6 +24,7 @@ const domainOperationsLoading = ref(false);
 const drawerOpen = ref(false);
 const error = ref<string | null>(null);
 const domainOperationsError = ref<string | null>(null);
+const exportStatus = ref<string | null>(null);
 const retryingDomainId = ref<string | null>(null);
 
 const filters = reactive<TenantFilters>({
@@ -67,6 +69,31 @@ function resetFilters() {
   filters.plan = "all";
   filters.domainStatus = "all";
   filters.moduleCode = "all";
+  exportStatus.value = null;
+}
+
+function downloadTextFile(fileName: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportFilteredTenants() {
+  const rows = filteredTenants.value;
+
+  if (rows.length === 0) {
+    exportStatus.value = "Không có tenant phù hợp để xuất file.";
+    return;
+  }
+
+  const fileName = buildOwnerTenantListExportFileName();
+  const csv = buildOwnerTenantListCsv(rows);
+  downloadTextFile(fileName, csv, "text/csv;charset=utf-8");
+  exportStatus.value = `Đã xuất ${rows.length} tenant đang hiển thị vào ${fileName}.`;
 }
 
 async function loadTenants() {
@@ -188,7 +215,13 @@ onMounted(loadTenants);
     </div>
 
     <AppCard>
-      <TenantFilterBar v-model="filters" @reset="resetFilters" />
+      <TenantFilterBar
+        v-model="filters"
+        :export-disabled="loading || filteredTenants.length === 0"
+        @export="exportFilteredTenants"
+        @reset="resetFilters"
+      />
+      <p v-if="exportStatus" class="export-status">{{ exportStatus }}</p>
     </AppCard>
 
     <AppCard :padded="false">
@@ -361,6 +394,13 @@ onMounted(loadTenants);
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--color-status-danger) 24%, var(--color-border-subtle));
   border-radius: 0;
+}
+
+.export-status {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .clinics-empty-state {

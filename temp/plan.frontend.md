@@ -6,6 +6,98 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-TENANT-LIST-CSV-EXPORT-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Owner Admin tenant list `Xuất file` tải CSV client-side từ các tenant đang hiển thị sau filter, thay vì disabled placeholder.
+
+Scope:
+- Frontend Owner Admin only: tenant export model/type-test, tenant filter bar action, clinics page download/status.
+- Không thêm backend export API, không đổi tenant API client, không gọi provider, không đổi layout lớn.
+
+Files touched:
+- `frontend/apps/owner-admin/src/components/tenantListExportModel.ts`
+- `frontend/apps/owner-admin/src/components/TenantFilterBar.vue`
+- `frontend/apps/owner-admin/src/pages/ClinicsPage.vue`
+- `frontend/apps/owner-admin/src/type-tests/tenantListExportModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `Xuất file` enabled khi tenant list filtered có row và không loading.
+- CSV dùng rows đang hiển thị, có header ổn định và escape đúng comma/quote/newline.
+- Filename ổn định dạng `owner-tenants-YYYY-MM-DD.csv`.
+- UI báo số tenant đã export; empty filtered state không tạo file.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact UNKNOWN for TenantFilterBar/ClinicsPage/TenantSummary because FE Vue/type symbols are unindexed; source review fallback found blast radius limited to Owner Admin tenant list/filter.
+RED focused owner-admin typecheck failed on missing tenantListExportModel.
+GREEN focused owner-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/owner-admin/src/type-tests/tenantListExportModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Export is local CSV from already loaded tenant state; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-OA-PLAN-BULK-TARGET-GUARD-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Ngăn Owner Admin Plan & Module Catalog gửi bulk-change sai khi nhiều tenant được chọn nhưng mỗi dòng đang có `targetPlan` khác nhau.
+- Sau accepted bulk-change, reload plan/assignment data để bảng phản ánh Tenant Service persistence/read-model mới nhất.
+- Tránh gửi no-op tenant rows đã ở đúng target plan để không tạo audit/version update thừa, và không để no-op rows làm mixed-target guard fail.
+
+Root cause:
+- UI cho phép chỉnh `targetPlan` theo từng dòng assignment, nhưng backend contract `POST /api/owner/tenant-plan-assignments/bulk-change` chỉ nhận một `targetPlan` cho toàn bộ request. Code cũ lấy `targetPlan` của dòng được chọn đầu tiên và áp cho mọi tenant đã tick.
+- Sau response accepted, UI chỉ hiện message mà chưa reload assignment từ API, nên bảng có thể giữ snapshot cũ sau khi persistence đã đổi.
+- Request cũ gửi toàn bộ selected tenant ids, kể cả tenant có `currentPlan === targetPlan`, trong khi backend persistence vẫn có thể ghi audit/version update cho no-op row. Sau khi thêm no-op filtering, target-plan guard vẫn xét cả no-op row nên có thể block sai trường hợp một changed row hợp lệ đi kèm một no-op row khác plan.
+
+Scope:
+- Frontend Owner Admin only: Plan Module Catalog page/model/type-test.
+- Không đổi backend contract, không thêm persistence/API mới, không chạy runtime mutation smoke.
+
+Files touched:
+- `frontend/apps/owner-admin/src/components/planModuleCatalogModel.ts`
+- `frontend/apps/owner-admin/src/pages/PlanModuleCatalogPage.vue`
+- `frontend/apps/owner-admin/src/type-tests/planModuleCatalogModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Khi chưa chọn tenant, Apply disabled và status báo chưa chọn tenant.
+- Khi các tenant được chọn có nhiều target plan khác nhau, Apply disabled và status báo cần chọn cùng một gói đích.
+- Khi các tenant được chọn có cùng target plan, request bulk-change chỉ được build với đúng `selectedTenantIds`, một `targetPlan`, `effectiveAt=next_renewal`, và audit reason.
+- Request chỉ gồm selected tenant ids có `currentPlan !== targetPlan`; nếu không có changed row thì Apply disabled.
+- Mixed target-plan guard chỉ xét changed rows; selected no-op rows không block một changed target plan hợp lệ.
+- Nút Apply hiển thị số changed rows thay vì số selected rows.
+- Sau response `changedCount > 0` và status khác `noop`, page reload lại plan/assignment data.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus index refreshed; impact LOW for bulkChangePlan, loadPlanCatalog, and createPlanCatalogClient.
+RED focused owner-admin typecheck failed on missing planModuleCatalogModel.
+Follow-up RED focused owner-admin typecheck failed on missing shouldReloadPlanAssignmentsAfterBulkChange.
+Follow-up RED focused owner-admin typecheck failed on missing getChangedSelectedTenantIds.
+Runtime RED `npx tsx apps/owner-admin/src/type-tests/planModuleCatalogModel.type-test.ts` failed on no-op selected row blocking a valid changed target plan.
+GREEN focused owner-admin typecheck PASS.
+Runtime model assertion PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Source/typecheck/build complete. Runtime smoke skipped because this is a client-side guard/reload over an already verified Owner Plan API contract and avoids a persistent bulk-change mutation.
+
 **FE-WCMS-BRAND-CONFLICT-REFRESH-01 — Done/Verified source/typecheck/build.**
 
 Goal:

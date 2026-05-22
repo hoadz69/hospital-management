@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Filter bar tenant theo Figma `V2 - Owner Admin Tenant Operations`.
 // Component dùng v-model nhận object filters từ parent để giữ stateless và dễ test.
-// Nút Export là placeholder: backend domain-service chưa cung cấp endpoint export trong Phase 3.
 import type { TenantDomainStatus, TenantPlanCode, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton } from "@clinic-saas/ui";
 import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
@@ -15,8 +14,14 @@ export type TenantFilters = {
 
 const filters = defineModel<TenantFilters>({ required: true });
 
+defineProps<{
+  exportDisabled?: boolean;
+  exporting?: boolean;
+}>();
+
 defineEmits<{
   reset: [];
+  export: [];
 }>();
 
 // Option list cho từng select. Giá trị giữ nguyên enum backend, label dùng formatter tiếng Việt.
@@ -124,7 +129,13 @@ function setModuleCodeFromEvent(event: Event) {
 
     <div class="filter-actions">
       <AppButton label="Đặt lại" variant="secondary" @click="$emit('reset')" />
-      <AppButton label="Xuất file" variant="ghost" disabled />
+      <AppButton
+        label="Xuất file"
+        variant="ghost"
+        :disabled="exportDisabled"
+        :loading="exporting"
+        @click="$emit('export')"
+      />
     </div>
   </div>
 </template>
