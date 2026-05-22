@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-STAFF-ONE-OFF-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Staff `One-off` tab thao tác được trên local availability-exception draft thay vì chỉ báo status-only và giữ weekly grid.
+
+Scope:
+- Frontend Clinic Admin only: doctor directory model/page/type-test.
+- Không thêm staff availability exception API, persistence, backend call, Figma change, hoặc runtime smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/doctorDirectoryModel.ts`
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/doctorDirectoryModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createOneOffScheduleDraft` clone one-off fixture rows, không mutate source fixture.
+- `selectOneOffScheduleRow` chọn đúng một row và unknown id không đổi selection.
+- Staff page chuyển được sang `One-off`, render local one-off rows, dùng `aria-pressed` cho selected row, và disable weekly `Save` trong one-off mode.
+- Copy/status nói rõ availability exception persistence vẫn là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for buildDoctorScheduleGrid/selectInitialDoctorId; StaffPage source review scoped blast radius to Staff page/model/type-test.
+RED focused clinic-admin typecheck failed on missing createOneOffScheduleDraft/oneOffScheduleRows/selectOneOffScheduleRow/OneOffScheduleRow.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/doctorDirectoryModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Staff one-off schedule mode is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-CAD-RECORDS-EXPAND-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

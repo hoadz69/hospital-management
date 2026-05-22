@@ -48,6 +48,19 @@ export type DoctorScheduleGrid = {
   conflictMessage: string;
 };
 
+export type OneOffScheduleStatus = "open" | "pending" | "blocked";
+
+export type OneOffScheduleRow = {
+  id: string;
+  label: string;
+  dateLabel: string;
+  timeWindow: string;
+  status: OneOffScheduleStatus;
+  statusLabel: string;
+  helper: string;
+  selected: boolean;
+};
+
 const doctorTones: DoctorCardTone[] = ["danger", "warning", "secondary", "specialty", "info", "accent"];
 
 const scheduleDays: DoctorScheduleDay[] = [
@@ -61,6 +74,39 @@ const scheduleDays: DoctorScheduleDay[] = [
 ];
 
 const scheduleHours = ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00"];
+
+export const oneOffScheduleRows: OneOffScheduleRow[] = [
+  {
+    id: "override-2026-05-16",
+    label: "Nghi buổi chiều",
+    dateLabel: "T6 16/05/2026",
+    timeWindow: "13:00-17:00",
+    status: "blocked",
+    statusLabel: "Holiday conflict",
+    helper: "Chặn ca trùng ngày lễ trước khi mở staff availability exception API.",
+    selected: false
+  },
+  {
+    id: "override-2026-05-18",
+    label: "Mở ca khám bù",
+    dateLabel: "CN 18/05/2026",
+    timeWindow: "09:00-11:00",
+    status: "open",
+    statusLabel: "Draft open",
+    helper: "Ca khám bù chỉ nằm trong draft local, chưa lưu availability exception.",
+    selected: false
+  },
+  {
+    id: "override-2026-05-20",
+    label: "Chờ xác nhận phòng",
+    dateLabel: "T3 20/05/2026",
+    timeWindow: "15:00-17:00",
+    status: "pending",
+    statusLabel: "Pending room",
+    helper: "Cần contract điều phối phòng trước khi gửi lịch một lần.",
+    selected: false
+  }
+];
 
 export function createDoctorCards(staff: StaffMember[]): DoctorCard[] {
   return staff
@@ -105,6 +151,19 @@ export function buildDoctorScheduleGrid(member: StaffMember): DoctorScheduleGrid
     conflictMessage:
       "Conflict: T6 16/05 14:00-16:00 trùng với holiday 'Quốc tế lao động + Phật đản'. Vui lòng adjust hoặc bỏ qua."
   };
+}
+
+export function createOneOffScheduleDraft(rows: readonly OneOffScheduleRow[]): OneOffScheduleRow[] {
+  return rows.map((row) => ({ ...row, selected: false }));
+}
+
+export function selectOneOffScheduleRow(rows: readonly OneOffScheduleRow[], rowId: string): OneOffScheduleRow[] {
+  const hasRow = rows.some((row) => row.id === rowId);
+  if (!hasRow) {
+    return rows.map((row) => ({ ...row }));
+  }
+
+  return rows.map((row) => ({ ...row, selected: row.id === rowId }));
 }
 
 function formatDoctorName(fullName: string): string {

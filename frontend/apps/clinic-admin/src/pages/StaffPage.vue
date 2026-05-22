@@ -6,9 +6,14 @@ import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildDoctorScheduleGrid,
   createDoctorCards,
+  createOneOffScheduleDraft,
+  oneOffScheduleRows,
+  selectOneOffScheduleRow,
   selectInitialDoctorId,
   type DoctorCard,
-  type DoctorScheduleBlockTone
+  type DoctorScheduleBlockTone,
+  type OneOffScheduleRow,
+  type OneOffScheduleStatus
 } from "../components/doctorDirectoryModel";
 import { doctorCreateRoutePath } from "../router";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
@@ -21,6 +26,7 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const staff = ref<StaffMember[]>([]);
 const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
+const oneOffDraft = ref(createOneOffScheduleDraft(oneOffScheduleRows));
 const staffActionStatus = ref("");
 const savingSchedule = ref(false);
 const router = useRouter();
@@ -39,6 +45,12 @@ function statusTone(card: DoctorCard): PillTone {
   if (card.status === "active") return "success";
   if (card.status === "on_leave") return "warning";
   return "neutral";
+}
+
+function oneOffTone(status: OneOffScheduleStatus): PillTone {
+  if (status === "blocked") return "danger";
+  if (status === "pending") return "warning";
+  return "success";
 }
 
 function selectDoctor(id: string) {
@@ -79,18 +91,25 @@ async function saveSchedule() {
 }
 
 function selectScheduleMode(mode: "weekly" | "one-off") {
-  if (mode === "weekly") {
-    scheduleMode.value = mode;
-    staffActionStatus.value = "Weekly schedule grid active: dùng staff read/list contract hiện có.";
-    return;
-  }
-
+  scheduleMode.value = mode;
   staffActionStatus.value =
-    "UI-only: One-off schedule chờ staff availability exception contract; vẫn giữ Weekly grid hiện tại.";
+    mode === "weekly"
+      ? "Weekly schedule grid active: dùng staff read/list contract hiện có."
+      : "One-off schedule draft local active; availability exception API vẫn là slice backend sau.";
+}
+
+function selectOneOffSchedule(row: OneOffScheduleRow) {
+  oneOffDraft.value = selectOneOffScheduleRow(oneOffDraft.value, row.id);
+  staffActionStatus.value =
+    `${row.dateLabel} ${row.timeWindow}: chọn ${row.label} trong draft local; chưa lưu availability exception.`;
 }
 
 function blockClass(tone: DoctorScheduleBlockTone) {
   return `schedule-block schedule-block--${tone}`;
+}
+
+function oneOffStatusClass(status: OneOffScheduleStatus) {
+  return `one-off-row one-off-row--${status}`;
 }
 
 async function loadStaff() {
@@ -191,16 +210,21 @@ onMounted(loadStaff);
                 One-off
               </button>
             </div>
-            <AppButton label="Save" :loading="savingSchedule" @click="saveSchedule" />
+            <AppButton
+              label="Save"
+              :loading="savingSchedule"
+              :disabled="scheduleMode === 'one-off'"
+              @click="saveSchedule"
+            />
           </div>
         </div>
 
-        <div class="conflict-alert" role="status">
+        <div v-if="scheduleMode === 'weekly'" class="conflict-alert" role="status">
           <strong>!</strong>
           <span>{{ selectedScheduleGrid.conflictMessage }}</span>
         </div>
 
-        <div class="schedule-scroll">
+        <div v-if="scheduleMode === 'weekly'" class="schedule-scroll">
           <div class="schedule-grid">
             <div class="schedule-corner" />
             <div
@@ -221,6 +245,23 @@ onMounted(loadStaff);
               </div>
             </template>
           </div>
+        </div>
+
+        <div v-else class="one-off-panel" aria-label="One-off schedule draft">
+          <article
+            v-for="row in oneOffDraft"
+            :key="row.id"
+            :class="[oneOffStatusClass(row.status), { 'one-off-row--selected': row.selected }]"
+          >
+            <button type="button" :aria-pressed="row.selected" @click="selectOneOffSchedule(row)">
+              <span>
+                <strong>{{ row.label }}</strong>
+                <small>{{ row.dateLabel }} · {{ row.timeWindow }}</small>
+              </span>
+              <StatusPill :label="row.statusLabel" :tone="oneOffTone(row.status)" />
+            </button>
+            <p>{{ row.helper }}</p>
+          </article>
         </div>
       </section>
     </template>
@@ -565,6 +606,64 @@ onMounted(loadStaff);
 
 .schedule-block--vip {
   background: var(--color-brand-secondary);
+}
+
+.one-off-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.one-off-row {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-surface-muted);
+}
+
+.one-off-row--selected {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 52%, var(--color-border-strong));
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.one-off-row button {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.one-off-row strong,
+.one-off-row small,
+.one-off-row p {
+  display: block;
+}
+
+.one-off-row strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.one-off-row small,
+.one-off-row p {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.one-off-row p {
+  margin: 0;
 }
 
 @media (max-width: 980px) {
