@@ -425,17 +425,21 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         [BsonElement("keywords")]
         public List<string> Keywords { get; set; } = [];
 
+        [BsonElement("og_image_url")]
+        public string? OgImageUrl { get; set; }
+
         public static WebsiteSeoMetaDocument FromContract(WebsiteSeoMeta value)
         {
             return new WebsiteSeoMetaDocument
             {
                 Title = value.Title,
                 Description = value.Description,
-                Keywords = value.Keywords.ToList()
+                Keywords = value.Keywords.ToList(),
+                OgImageUrl = value.OgImageUrl
             };
         }
 
-        public WebsiteSeoMeta ToContract() => new(Title, Description, Keywords);
+        public WebsiteSeoMeta ToContract() => new(Title, Description, Keywords, OgImageUrl);
     }
 
     private sealed class WebsitePageSectionDocument

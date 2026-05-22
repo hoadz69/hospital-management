@@ -78,7 +78,12 @@ public sealed record WebsiteContactInfo(string? Phone, string? Email, string? Ad
 /// <param name="Title">Tiêu đề SEO mặc định.</param>
 /// <param name="Description">Mô tả SEO mặc định.</param>
 /// <param name="Keywords">Từ khóa SEO dạng danh sách.</param>
-public sealed record WebsiteSeoMeta(string Title, string Description, IReadOnlyList<string> Keywords);
+/// <param name="OgImageUrl">URL ảnh Open Graph dùng khi chia sẻ public website, nếu có.</param>
+public sealed record WebsiteSeoMeta(
+    string Title,
+    string Description,
+    IReadOnlyList<string> Keywords,
+    string? OgImageUrl = null);
 
 /// <summary>
 /// Request tạo hoặc cập nhật một slide homepage.

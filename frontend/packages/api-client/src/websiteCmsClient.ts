@@ -161,7 +161,8 @@ function adaptSettings(raw: BackendWebsiteSettings): WebsiteSettings {
     seoMeta: {
       title: toString(seoMeta.title, ""),
       description: toString(seoMeta.description, ""),
-      keywords: toStringList(seoMeta.keywords)
+      keywords: toStringList(seoMeta.keywords),
+      ogImageUrl: toNullableString(seoMeta.ogImageUrl)
     },
     customDomain: toNullableString(raw.customDomain),
     updatedAt: toString(raw.updatedAt, toString(raw.updatedAtUtc, ""))

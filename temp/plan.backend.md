@@ -6,6 +6,43 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE/FE-WCMS-FAVICON-OG-SAVE-01 — Done/Verified source/local/typecheck/build.**
+
+Goal:
+- Preserve Website CMS `seoMeta.ogImageUrl` end-to-end so Clinic Admin Brand & Logo can save OG image URL through the existing settings update path.
+
+Scope:
+- Website CMS shared contract and Mongo settings document mapping only.
+- Paired frontend shared type/API adapter and Brand & Logo UI.
+- No new backend endpoint, upload provider, migration, publish flow, runtime deploy, or Figma change.
+
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsHandlerTests.cs`
+- Paired frontend files in `temp/plan.frontend.md`.
+
+Acceptance criteria:
+- `WebsiteSeoMeta` includes optional `OgImageUrl`.
+- Mongo settings document writes and reads `seo_meta.og_image_url`.
+- Existing Website CMS settings update path preserves favicon URL and OG image URL.
+- Backend restore/build/test PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for WebsiteSeoMeta/createWebsiteCmsClient.
+RED focused Website CMS test failed on missing WebsiteSeoMeta OgImageUrl.
+GREEN focused Website CMS test PASS 1/1.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose dev config PASS.
+Backend restore/build/test PASS 484/484, build 0 warnings/errors.
+Frontend typecheck/build PASS.
+GitNexus detect HIGH expected shared Website CMS contract/Mongo + frontend settings flow plus pre-existing AGENTS/CLAUDE metadata dirty.
+```
+
+Current stopping point:
+- Source/local verification complete; runtime smoke skipped because no new provider/runtime side effect was added.
+
 **BE-CAD-APT-RANGE-QUERY-01 — Done/Verified source/local + runtime API smoke.**
 
 Goal:

@@ -9,6 +9,7 @@ export type WebsiteSeoMeta = {
   title: string;
   description: string;
   keywords: string[];
+  ogImageUrl: string | null;
 };
 
 export type WebsiteSettings = {

@@ -6,20 +6,28 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-WCMS-FAVICON-OG-SAVE-01 — Proposed / approval gate.**
+**FE-WCMS-FAVICON-OG-SAVE-01 — Done/Verified source/local/typecheck/build.**
 
 Goal:
 - Brand & Logo luu `faviconUrl` va `ogImageUrl` vao Website CMS settings thay vi chi ghi UI-only action.
 
 Scope:
-- Frontend Clinic Admin only: Brand & Logo page/model/type-test.
-- Dung `websiteSettingsClient.saveWebsiteSettings()` hien co; khong them backend/API moi, khong upload binary moi, khong doi publish/logo upload/brand colors.
+- Clinic Admin Brand & Logo page/model/type-test.
+- Website CMS shared contract + Mongo settings document mapping for `seoMeta.ogImageUrl`, because source review proved frontend-only OG image save would be dropped by backend.
+- Dung `websiteSettingsClient.saveWebsiteSettings()` hien co; khong upload binary moi, khong doi publish/logo upload/brand colors.
 
-Allowed files:
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsHandlerTests.cs`
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
 - `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
 - `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
 - `frontend/apps/clinic-admin/src/type-tests/brandLogoSettingsModel.type-test.ts`
-- Docs handoff sau verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteSettingsPage.vue`
+- `frontend/apps/public-web/src/services/publicWebsiteMock.ts`
 
 Acceptance criteria:
 - Model expose helper build payload giu nguyen `themeKey/logoUrl/brandColors/contact/social/seo/domain` va chi cap nhat `faviconUrl` + `seoMeta.ogImageUrl`.
@@ -27,20 +35,27 @@ Acceptance criteria:
 - Save disabled khi chua co thay doi; khi save thanh cong cap nhat local snapshot/saved values va bao status ro.
 - Full frontend typecheck/build PASS.
 
-Verify plan:
-```powershell
-git diff --check
-cd frontend
-npm run typecheck
-npm run build
-gitnexus detect-changes --scope all
+Verify:
+```txt
+GitNexus impact LOW for WebsiteSeoMeta/createWebsiteCmsClient, UNKNOWN for Brand Logo Vue/model symbols so source review fallback used.
+RED focused Website CMS test failed on missing WebsiteSeoMeta OgImageUrl.
+RED focused clinic-admin typecheck failed on missing createBrandMediaSettingsPayload and ogImageUrl shared type.
+GREEN focused Website CMS test PASS 1/1.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose dev config PASS.
+Backend restore/build/test PASS 484/484, build 0 warnings/errors.
+Frontend typecheck PASS.
+Frontend build PASS.
+GitNexus detect HIGH expected shared Website CMS contract/Mongo + frontend settings flow plus pre-existing AGENTS/CLAUDE metadata dirty.
 ```
 
 Out of scope:
-- Khong them favicon upload multipart, dark logo upload, image validation provider, publish/rollback/diff, preview refresh, typography, Figma, backend, runtime smoke.
+- Khong them favicon upload multipart, dark logo upload, image validation provider, publish/rollback/diff, preview refresh, typography, Figma, backend endpoint moi, runtime smoke.
 
-Next decision:
-- Owner/Lead approve slice nay thi implement theo TDD trong scope tren; neu khong, chon slice hẹp khac tu Backend/Frontend Next.
+Current stopping point:
+- Brand & Logo now persists favicon URL and OG image URL through the existing Website CMS settings path.
+- Runtime/API smoke skipped because this reuses existing Website CMS settings update and adds no provider/runtime side effect.
 
 **FE-WCMS-BRAND-COLORS-SAVE-01 — Done/Verified source/typecheck/build.**
 

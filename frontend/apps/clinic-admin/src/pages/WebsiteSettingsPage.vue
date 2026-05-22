@@ -154,7 +154,8 @@ function buildSettingsPayload() {
     seoMeta: settings.value?.seoMeta ?? {
       title: mockTenant.clinicName,
       description: `Website chính thức của ${mockTenant.clinicName}.`,
-      keywords: [mockTenant.specialty]
+      keywords: [mockTenant.specialty],
+      ogImageUrl: null
     },
     customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName
   };

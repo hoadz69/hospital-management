@@ -34,7 +34,8 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
       seoMeta: {
         title: mockTenant.clinicName,
         description: `Website chính thức của ${mockTenant.clinicName}.`,
-        keywords: [mockTenant.specialty, "clinic", "booking"]
+        keywords: [mockTenant.specialty, "clinic", "booking"],
+        ogImageUrl: null
       },
       customDomain: mockTenant.defaultDomainName,
       updatedAt: new Date().toISOString()

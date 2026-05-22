@@ -4,7 +4,12 @@ import { StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
 import { confirmBrandPublish } from "../components/brandLogoPublishModel";
-import { createBrandColorsSettingsPayload, type BrandColorDraft } from "../components/brandLogoSettingsModel";
+import {
+  createBrandColorsSettingsPayload,
+  createBrandMediaSettingsPayload,
+  type BrandColorDraft,
+  type BrandMediaDraft
+} from "../components/brandLogoSettingsModel";
 import { builderConflictState, builderPublishDialog } from "../components/websiteBuilderPublishModel";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
@@ -32,6 +37,7 @@ const brandActionStatus = ref("");
 const logoUploadError = ref("");
 const uploadingLogo = ref(false);
 const savingBrandColors = ref(false);
+const savingBrandMedia = ref(false);
 const logoFileInput = ref<HTMLInputElement | null>(null);
 const currentSettings = ref<WebsiteSettings | null>(null);
 const currentLogoUrl = ref<string | null>(null);
@@ -46,6 +52,11 @@ const brandColors = ref<Record<keyof typeof defaultBrandColors, string>>({
   accent: defaultBrandColors.accent.value
 });
 const savedBrandColors = ref<BrandColorDraft>({ ...brandColors.value });
+const brandMedia = ref<BrandMediaDraft>({
+  faviconUrl: null,
+  ogImageUrl: null
+});
+const savedBrandMedia = ref<BrandMediaDraft>({ ...brandMedia.value });
 
 const assets: BrandAsset[] = [
   { label: "Logo (Light theme)", helper: "5:2 · 240×96 PNG/SVG", tone: "light" },
@@ -68,6 +79,10 @@ const colorCards = computed<BrandColor[]>(() =>
 const hasBrandColorChanges = computed(() =>
   (["primary", "secondary", "accent"] as const).some((key) => brandColors.value[key] !== savedBrandColors.value[key])
 );
+const hasBrandMediaChanges = computed(() =>
+  brandMedia.value.faviconUrl !== savedBrandMedia.value.faviconUrl
+  || brandMedia.value.ogImageUrl !== savedBrandMedia.value.ogImageUrl
+);
 
 function toEditableBrandColor(key: keyof typeof defaultBrandColors, value: string | undefined): string {
   if (!value || value === defaultBrandColors[key].tokenValue) {
@@ -75,6 +90,11 @@ function toEditableBrandColor(key: keyof typeof defaultBrandColors, value: strin
   }
 
   return value;
+}
+
+function normalizeOptionalUrl(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 async function loadSettings() {
@@ -86,6 +106,11 @@ async function loadSettings() {
     const settings = snapshot.settings;
     currentSettings.value = settings;
     currentLogoUrl.value = settings.logoUrl;
+    brandMedia.value = {
+      faviconUrl: settings.faviconUrl,
+      ogImageUrl: settings.seoMeta.ogImageUrl
+    };
+    savedBrandMedia.value = { ...brandMedia.value };
     brandName.value = settings.seoMeta.title || "ClinicOS";
     clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
     brandColors.value = {
@@ -221,6 +246,38 @@ async function saveBrandColors() {
     savingBrandColors.value = false;
   }
 }
+
+async function saveBrandMedia() {
+  if (!currentSettings.value) {
+    brandActionStatus.value = "Chưa tải được cấu hình Website CMS hiện tại.";
+    return;
+  }
+
+  savingBrandMedia.value = true;
+  brandActionStatus.value = "Đang lưu favicon và OG image vào Website CMS settings.";
+
+  try {
+    const media = {
+      faviconUrl: normalizeOptionalUrl(brandMedia.value.faviconUrl ?? ""),
+      ogImageUrl: normalizeOptionalUrl(brandMedia.value.ogImageUrl ?? "")
+    };
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
+      createBrandMediaSettingsPayload(currentSettings.value, media)
+    );
+
+    currentSettings.value = snapshot.settings;
+    brandMedia.value = {
+      faviconUrl: snapshot.settings.faviconUrl,
+      ogImageUrl: snapshot.settings.seoMeta.ogImageUrl
+    };
+    savedBrandMedia.value = { ...brandMedia.value };
+    brandActionStatus.value = "Đã lưu favicon và OG image vào Website CMS settings.";
+  } catch (error) {
+    brandActionStatus.value = error instanceof Error ? error.message : "Không lưu được favicon hoặc OG image.";
+  } finally {
+    savingBrandMedia.value = false;
+  }
+}
 </script>
 
 <template>
@@ -292,6 +349,31 @@ async function saveBrandColors() {
               </button>
               <p>{{ asset.helper }}</p>
             </article>
+          </div>
+          <div class="brand-media-form" aria-label="Brand media URLs">
+            <label>
+              <span>Favicon URL</span>
+              <input
+                v-model="brandMedia.faviconUrl"
+                type="url"
+                placeholder="/assets/tenants/.../favicon.png"
+              />
+            </label>
+            <label>
+              <span>OG image URL</span>
+              <input
+                v-model="brandMedia.ogImageUrl"
+                type="url"
+                placeholder="/assets/tenants/.../og-image.jpg"
+              />
+            </label>
+            <button
+              type="button"
+              :disabled="!hasBrandMediaChanges || savingBrandMedia"
+              @click="saveBrandMedia"
+            >
+              {{ savingBrandMedia ? "Saving..." : "Save media URLs" }}
+            </button>
           </div>
           <p v-if="logoUploadError" class="brand-upload-error" role="alert">{{ logoUploadError }}</p>
         </section>
@@ -575,6 +657,54 @@ async function saveBrandColors() {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+.brand-media-form {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.brand-media-form label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.brand-media-form span {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.brand-media-form input {
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.brand-media-form button {
+  min-height: 40px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.brand-media-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
 }
 
 .asset-card {
@@ -955,6 +1085,7 @@ async function saveBrandColors() {
   }
 
   .asset-grid,
+  .brand-media-form,
   .color-grid,
   .font-grid {
     grid-template-columns: 1fr;

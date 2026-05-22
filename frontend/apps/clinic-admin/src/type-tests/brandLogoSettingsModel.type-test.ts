@@ -2,6 +2,7 @@ import type { WebsiteSettings, WebsiteSettingsUpdateRequest } from "@clinic-saas
 import {
   brandColorKeys,
   createBrandColorsSettingsPayload,
+  createBrandMediaSettingsPayload,
   type BrandColorKey
 } from "../components/brandLogoSettingsModel";
 
@@ -25,7 +26,8 @@ const settings: WebsiteSettings = {
   seoMeta: {
     title: "Clinic",
     description: "Clinic demo",
-    keywords: ["clinic"]
+    keywords: ["clinic"],
+    ogImageUrl: "/assets/old-og.jpg"
   },
   customDomain: "clinic.example.test",
   updatedAt: "2026-05-22T00:00:00.000Z"
@@ -42,3 +44,12 @@ payload.logoUrl satisfies string | null;
 payload.brandColors.primary satisfies string;
 payload.brandColors.secondary satisfies string;
 payload.brandColors.accent satisfies string;
+
+const mediaPayload: WebsiteSettingsUpdateRequest = createBrandMediaSettingsPayload(settings, {
+  faviconUrl: "/assets/new-favicon.png",
+  ogImageUrl: "/assets/new-og.jpg"
+});
+
+mediaPayload.logoUrl satisfies string | null;
+mediaPayload.faviconUrl satisfies string | null;
+mediaPayload.seoMeta.ogImageUrl satisfies string | null;

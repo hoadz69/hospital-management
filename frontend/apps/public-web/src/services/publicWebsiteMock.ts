@@ -28,7 +28,8 @@ const mockWebsiteSettings: WebsiteSettings = {
   seoMeta: {
     title: mockTenant.displayName,
     description: `Website dat lich va gioi thieu dich vu cua ${mockTenant.clinicName}.`,
-    keywords: ["clinic", "booking", "healthcare"]
+    keywords: ["clinic", "booking", "healthcare"],
+    ogImageUrl: null
   },
   customDomain: mockTenant.defaultDomainName,
   updatedAt: now

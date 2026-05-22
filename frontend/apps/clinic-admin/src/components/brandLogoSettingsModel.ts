@@ -6,6 +6,11 @@ export type BrandColorKey = (typeof brandColorKeys)[number];
 
 export type BrandColorDraft = Record<BrandColorKey, string>;
 
+export type BrandMediaDraft = {
+  faviconUrl: string | null;
+  ogImageUrl: string | null;
+};
+
 export function createBrandColorsSettingsPayload(
   settings: WebsiteSettings,
   brandColors: BrandColorDraft
@@ -21,6 +26,25 @@ export function createBrandColorsSettingsPayload(
     contactInfo: settings.contactInfo,
     socialLinks: settings.socialLinks,
     seoMeta: settings.seoMeta,
+    customDomain: settings.customDomain
+  };
+}
+
+export function createBrandMediaSettingsPayload(
+  settings: WebsiteSettings,
+  media: BrandMediaDraft
+): WebsiteSettingsUpdateRequest {
+  return {
+    themeKey: settings.themeKey,
+    logoUrl: settings.logoUrl,
+    faviconUrl: media.faviconUrl,
+    brandColors: settings.brandColors,
+    contactInfo: settings.contactInfo,
+    socialLinks: settings.socialLinks,
+    seoMeta: {
+      ...settings.seoMeta,
+      ogImageUrl: media.ogImageUrl
+    },
     customDomain: settings.customDomain
   };
 }

@@ -22,7 +22,11 @@ public sealed class WebsiteCmsHandlerTests
             new Dictionary<string, string> { ["primary"] = "#125E6A" },
             new WebsiteContactInfo("1900-1234", "care@clinic.local", "12 Clinic Street", null),
             new Dictionary<string, string> { ["facebook"] = "https://social.example/clinic" },
-            new WebsiteSeoMeta("Aurora Dental", "Cham soc nha khoa theo tenant.", ["dental", "clinic"]),
+            new WebsiteSeoMeta(
+                "Aurora Dental",
+                "Cham soc nha khoa theo tenant.",
+                ["dental", "clinic"],
+                "/assets/tenant/og-image.jpg"),
             "aurora.clinicos.local");
 
         var upsert = await handler.UpsertSettingsAsync(tenantId, request, CancellationToken.None);
@@ -33,6 +37,7 @@ public sealed class WebsiteCmsHandlerTests
         Assert.Equal("dental-premium", get.Value!.ThemeKey);
         Assert.Equal("aurora.clinicos.local", get.Value.CustomDomain);
         Assert.Equal("#125E6A", get.Value.BrandColors["primary"]);
+        Assert.Equal("/assets/tenant/og-image.jpg", get.Value.SeoMeta.OgImageUrl);
     }
 
     [Fact]
