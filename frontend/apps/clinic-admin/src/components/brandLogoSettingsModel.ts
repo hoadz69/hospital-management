@@ -48,3 +48,7 @@ export function createBrandMediaSettingsPayload(
     customDomain: settings.customDomain
   };
 }
+
+export function createBrandRefreshStatusMessage(sectionName: string, updatedAt: string): string {
+  return `Đã refresh ${sectionName} từ Website CMS settings cập nhật ${updatedAt || "vừa xong"}.`;
+}

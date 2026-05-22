@@ -7,6 +7,7 @@ import { confirmBrandPublish } from "../components/brandLogoPublishModel";
 import {
   createBrandColorsSettingsPayload,
   createBrandMediaSettingsPayload,
+  createBrandRefreshStatusMessage,
   type BrandColorDraft,
   type BrandMediaDraft
 } from "../components/brandLogoSettingsModel";
@@ -149,15 +150,20 @@ async function confirmPublish() {
   }
 }
 
-function recordConflictAudit(action: "refresh" | "override") {
-  const actionLabel = action === "refresh" ? "Refresh" : "Override";
-  const intent =
-    action === "refresh"
-      ? "tải lại bản nháp mới nhất"
-      : "giữ thay đổi local của người dùng hiện tại";
+async function refreshConflictSettings() {
+  await loadSettings();
+  conflictAuditMessage.value = createBrandRefreshStatusMessage(
+    builderConflictState.sectionName,
+    currentSettings.value?.updatedAt ?? ""
+  );
+}
+
+function recordConflictAudit(action: "override") {
+  const actionLabel = "Override";
+  const intent = "giữ thay đổi local của người dùng hiện tại";
 
   conflictAuditMessage.value =
-    `Audit local: ${actionLabel} conflict section ${builderConflictState.sectionName} để ${intent}. Chưa gọi Website CMS API.`;
+    `Audit local: ${actionLabel} conflict section ${builderConflictState.sectionName} để ${intent}. Chưa có override/version API an toàn.`;
 }
 
 function recordBrandAction(action: string) {
@@ -306,7 +312,7 @@ async function saveBrandMedia() {
           </strong>
           <p>{{ builderConflictState.message }}</p>
         </div>
-        <button type="button" @click="recordConflictAudit('refresh')">Refresh</button>
+        <button type="button" @click="refreshConflictSettings">Refresh</button>
         <button type="button" class="builder-conflict-banner__override" @click="recordConflictAudit('override')">
           Override
         </button>

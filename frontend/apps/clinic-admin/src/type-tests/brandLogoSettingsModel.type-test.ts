@@ -3,6 +3,7 @@ import {
   brandColorKeys,
   createBrandColorsSettingsPayload,
   createBrandMediaSettingsPayload,
+  createBrandRefreshStatusMessage,
   type BrandColorKey
 } from "../components/brandLogoSettingsModel";
 
@@ -53,3 +54,6 @@ const mediaPayload: WebsiteSettingsUpdateRequest = createBrandMediaSettingsPaylo
 mediaPayload.logoUrl satisfies string | null;
 mediaPayload.faviconUrl satisfies string | null;
 mediaPayload.seoMeta.ogImageUrl satisfies string | null;
+
+const refreshStatus: string = createBrandRefreshStatusMessage("Brand & Logo", settings.updatedAt);
+refreshStatus satisfies string;

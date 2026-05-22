@@ -6,6 +6,44 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-BRAND-CONFLICT-REFRESH-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Brand & Logo conflict banner `Refresh` tải lại Website CMS settings thật thay vì chỉ ghi audit local.
+
+Scope:
+- Frontend Clinic Admin only: Brand Logo settings model, Brand & Logo page, type-test.
+- Dùng `websiteSettingsClient.loadWebsiteSettings()`/`loadSettings()` hiện có.
+- Không đổi `Override`, không thêm backend/API mới, không đổi publish/logo upload/colors/media URL.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/brandLogoSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Model expose helper tạo status message khi refresh conflict thành công từ Website CMS settings.
+- Click `Refresh` gọi reload settings thật, cập nhật các draft hiện có qua `loadSettings`, và báo status rõ.
+- Click `Override` vẫn audit local vì chưa có override/version API an toàn.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+RED focused clinic-admin typecheck failed on missing createBrandRefreshStatusMessage.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Conflict Refresh reloads Website CMS settings through the existing settings client.
+- Override remains local audit until safe override/version API exists.
+
 **FE-WCMS-FAVICON-OG-SAVE-01 — Done/Verified source/local/typecheck/build.**
 
 Goal:
