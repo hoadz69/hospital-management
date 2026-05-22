@@ -6,6 +6,44 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-DOC-SERVICE-SELECT-01 — Done/Verified source/typecheck/build + browser mock UI smoke.**
+
+Goal:
+- Doctor create/edit form dùng danh sách services từ Catalog để chọn dịch vụ cho bác sĩ, thay cho nhập thủ công `Assigned service ids`.
+
+Scope:
+- Frontend Clinic Admin only: `doctorFormModel`, `DoctorFormPage`, existing doctor form type-test.
+- Dùng `clinicOperationsClient.listServices()` cùng `listStaff()` trong load context.
+- Không đổi backend, không đổi create/update staff contract, không thêm mock fallback mới.
+
+Likely files:
+- `frontend/apps/clinic-admin/src/components/doctorFormModel.ts`
+- `frontend/apps/clinic-admin/src/pages/DoctorFormPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/doctorFormRoute.type-test.ts`
+- Docs after verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Doctor form có checkbox/list services từ Catalog cho create/edit.
+- Existing assigned services của doctor được preselect khi edit.
+- Save vẫn gửi `UpdateStaffScheduleRequest.assignedServices` đúng service ids đã chọn.
+- Nếu service list rỗng thì UI báo rõ và vẫn không hardcode service id.
+- Focused clinic-admin typecheck, full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus index refreshed. Impact LOW for createDoctorFormDraft, createDoctorStaffScheduleRequest, and createClinicOperationsClient; DoctorFormPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing buildDoctorServiceOptions and assignedServiceIds.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Browser mock UI smoke PASS on temporary Clinic Admin Vite http://127.0.0.1:5189/staff/staff-001/edit: service checkbox list rendered 2 options, 1 assigned service preselected, old Assigned service ids input absent, toggled second service and Save showed assigned-services schedule success; console only favicon 404; Vite stopped.
+```
+
+Current stopping point:
+- Doctor create/edit service assignment is source/build/browser-smoke verified.
+- Real runtime API smoke skipped because this reuses the same Catalog staff schedule mutation path already verified by `FE-CAD-STAFF-SCHEDULE-UI-01`; runtime tenant currently had `staffCount=0` on probe, so a new real UI smoke would require seed+DB cleanup.
+
 **FE-CAD-SVC-DOCTOR-ASSIGN-01 — Done/Verified source/typecheck/build + browser mock UI smoke.**
 
 Goal:

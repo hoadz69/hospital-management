@@ -1,4 +1,5 @@
 import type {
+  ClinicService,
   CreateStaffRequest,
   StaffMember,
   StaffStatus,
@@ -22,6 +23,13 @@ export type DoctorFormScheduleDraft = {
   endTime: string;
 };
 
+export type DoctorServiceOption = {
+  id: string;
+  name: string;
+  category: string;
+  isAssigned: boolean;
+};
+
 export type DoctorFormDraft = {
   fullName: string;
   role: "doctor";
@@ -29,7 +37,7 @@ export type DoctorFormDraft = {
   phone: string;
   email: string;
   status: StaffStatus;
-  assignedServiceText: string;
+  assignedServiceIds: string[];
   schedule: DoctorFormScheduleDraft[];
 };
 
@@ -51,9 +59,19 @@ export function createDoctorFormDraft(member?: StaffMember): DoctorFormDraft {
     phone: member?.phone ?? "",
     email: member?.email ?? "",
     status: member?.status ?? "active",
-    assignedServiceText: member?.assignedServices.join(", ") ?? "",
+    assignedServiceIds: [...new Set(member?.assignedServices ?? [])],
     schedule: createScheduleDraft(member?.schedule ?? [])
   };
+}
+
+export function buildDoctorServiceOptions(services: ClinicService[], selectedServiceIds: string[]): DoctorServiceOption[] {
+  const selected = new Set(selectedServiceIds);
+  return services.map((service) => ({
+    id: service.id,
+    name: service.name,
+    category: service.category,
+    isAssigned: selected.has(service.id)
+  }));
 }
 
 export function countEnabledScheduleDays(draft: DoctorFormDraft): number {
@@ -85,21 +103,12 @@ export function createDoctorStaffScheduleRequest(draft: DoctorFormDraft): Update
       endTime: item.enabled ? item.endTime : "",
       isAvailable: item.enabled
     })),
-    assignedServices: parseAssignedServices(draft.assignedServiceText)
+    assignedServices: Array.from(new Set(draft.assignedServiceIds.filter(Boolean)))
   };
 }
 
 export function formatDoctorFormMode(mode: DoctorFormMode): string {
   return mode === "create" ? "Create doctor" : "Edit doctor";
-}
-
-function parseAssignedServices(value: string): string[] {
-  return Array.from(new Set(
-    value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean)
-  ));
 }
 
 function createScheduleDraft(schedule: WorkSchedule[]): DoctorFormScheduleDraft[] {

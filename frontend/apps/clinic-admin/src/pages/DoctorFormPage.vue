@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import type { StaffMember } from "@clinic-saas/shared-types";
+import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import { StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
+  buildDoctorServiceOptions,
   countEnabledScheduleDays,
   createDoctorFormDraft,
   createDoctorStaffScheduleRequest,
@@ -25,6 +26,7 @@ const errorMessage = ref("");
 const saveStatus = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
 const staff = ref<StaffMember[]>([]);
+const services = ref<ClinicService[]>([]);
 const draft = ref<DoctorFormDraft>(createDoctorFormDraft());
 
 const staffId = computed(() => {
@@ -36,6 +38,8 @@ const pageTitle = computed(() => formatDoctorFormMode(mode.value));
 const selectedDoctor = computed(() => staff.value.find((member) => member.id === staffId.value && member.role === "doctor") ?? null);
 const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
 const enabledScheduleDays = computed(() => countEnabledScheduleDays(draft.value));
+const serviceOptions = computed(() => buildDoctorServiceOptions(services.value, draft.value.assignedServiceIds));
+const assignedServiceCount = computed(() => draft.value.assignedServiceIds.length);
 const isMissingEditTarget = computed(() => mode.value === "edit" && !loading.value && !selectedDoctor.value);
 
 watch(
@@ -52,12 +56,16 @@ async function loadDoctorContext() {
   saveStatus.value = "";
 
   try {
-    const result = await clinicOperationsClient.listStaff();
-    staff.value = result.items;
-    dataSource.value = result.source;
+    const [staffResult, servicesResult] = await Promise.all([
+      clinicOperationsClient.listStaff(),
+      clinicOperationsClient.listServices()
+    ]);
+    staff.value = staffResult.items;
+    services.value = servicesResult.items;
+    dataSource.value = staffResult.source === "api" && servicesResult.source === "api" ? "api" : "mock";
 
     if (staffId.value) {
-      const doctor = result.items.find((member) => member.id === staffId.value && member.role === "doctor");
+      const doctor = staffResult.items.find((member) => member.id === staffId.value && member.role === "doctor");
       draft.value = createDoctorFormDraft(doctor);
       return;
     }
@@ -187,10 +195,29 @@ function goBackToStaff() {
                 <option value="inactive">Inactive</option>
               </select>
             </label>
-            <label>
-              <span>Assigned service ids</span>
-              <input v-model.trim="draft.assignedServiceText" placeholder="svc-001, svc-002" />
-            </label>
+            <div class="service-assignment-field">
+              <div>
+                <span>Assigned services</span>
+                <small>{{ assignedServiceCount }} selected</small>
+              </div>
+              <p v-if="serviceOptions.length === 0" class="service-empty">
+                Chua co service tu Catalog de gan cho bac si.
+              </p>
+              <div v-else class="service-option-list">
+                <label
+                  v-for="service in serviceOptions"
+                  :key="service.id"
+                  class="service-option-row"
+                  :class="{ 'service-option-row--selected': service.isAssigned }"
+                >
+                  <input v-model="draft.assignedServiceIds" type="checkbox" :value="service.id" />
+                  <span>
+                    <strong>{{ service.name }}</strong>
+                    <small>{{ service.category }}</small>
+                  </span>
+                </label>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -304,6 +331,86 @@ function goBackToStaff() {
   font-weight: 800;
 }
 
+.service-assignment-field {
+  display: grid;
+  gap: 8px;
+  grid-column: 1 / -1;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.service-assignment-field > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.service-assignment-field small,
+.service-option-row small {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.service-empty {
+  margin: 0;
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.service-option-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.service-option-row {
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--color-surface-muted);
+}
+
+.service-option-row--selected {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.service-option-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand-primary);
+}
+
+.service-option-row span {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.service-option-row strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .form-grid input,
 .form-grid select,
 .schedule-row input[type="time"] {
@@ -393,6 +500,10 @@ function goBackToStaff() {
   }
 
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .service-option-list {
     grid-template-columns: 1fr;
   }
 

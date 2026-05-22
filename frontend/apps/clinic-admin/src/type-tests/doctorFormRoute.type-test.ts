@@ -1,5 +1,6 @@
-import type { StaffMember } from "@clinic-saas/shared-types";
+import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import {
+  buildDoctorServiceOptions,
   createDoctorFormDraft,
   createDoctorStaffRequest,
   createDoctorStaffScheduleRequest,
@@ -27,11 +28,16 @@ createRoute.meta.title satisfies string;
 editRoute.meta.subtitle satisfies string;
 
 declare const doctor: StaffMember;
+declare const services: ClinicService[];
 const draft = createDoctorFormDraft(doctor);
+const serviceOptions = buildDoctorServiceOptions(services, draft.assignedServiceIds);
 
 draft satisfies DoctorFormDraft;
 draft.role satisfies "doctor";
 draft.fullName satisfies string;
+draft.assignedServiceIds[0] satisfies string | undefined;
 createDoctorStaffRequest(draft).role satisfies "doctor";
 createDoctorStaffScheduleRequest(draft).schedule[0]?.isAvailable satisfies boolean | undefined;
 createDoctorStaffScheduleRequest(draft).assignedServices[0] satisfies string | undefined;
+serviceOptions[0]?.isAssigned satisfies boolean | undefined;
+serviceOptions[0]?.name satisfies string | undefined;
