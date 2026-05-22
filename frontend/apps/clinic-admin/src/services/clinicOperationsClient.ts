@@ -4,6 +4,7 @@ import {
 } from "@clinic-saas/api-client";
 import type {
   Appointment,
+  AppointmentListQuery,
   AppointmentStatus,
   ClinicService,
   CreateAppointmentRequest,
@@ -60,7 +61,7 @@ export type ClinicOperationsClient = {
   createStaff(request: CreateStaffRequest): Promise<StaffMember>;
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
-  listAppointments(date: string): Promise<ClinicOperationsResult<Appointment[]>>;
+  listAppointments(query: AppointmentListQuery): Promise<ClinicOperationsResult<Appointment[]>>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -219,10 +220,10 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       }
     },
 
-    listAppointments(date) {
+    listAppointments(query) {
       return withListFallback(
-        async (client) => (await client.listAppointments(date)).items,
-        () => listMockAppointments(date),
+        async (client) => (await client.listAppointments(query)).items,
+        () => listMockAppointments(query),
         realClient,
         fallbackEnabled
       );

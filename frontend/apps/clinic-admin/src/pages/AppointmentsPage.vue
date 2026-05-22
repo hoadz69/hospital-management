@@ -3,9 +3,9 @@ import { computed, onMounted, ref } from "vue";
 import type { Appointment, AppointmentStatus, BookingSource, CreateAppointmentRequest } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
-  appointmentCalendarDays,
   appointmentLegendItems,
   appointmentStatusLabel,
+  buildAppointmentDateRange,
   buildAppointmentCalendarRows,
   buildAppointmentDetail,
   filterAppointmentsForCalendar,
@@ -50,13 +50,13 @@ const statusOptions: { value: AppointmentStatus | "all"; label: string }[] = [
 ];
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
-const weekLabel = computed(() => "Tuan 12-18/05/2026");
+const appointmentRange = computed(() => buildAppointmentDateRange(calendarMode.value, filterDate.value));
 const selectedAppointment = computed(() =>
   appointments.value.find((appointment) => appointment.id === selectedAppointmentId.value) ?? null
 );
 const detail = computed(() => (selectedAppointment.value ? buildAppointmentDetail(selectedAppointment.value) : null));
 const filteredAppointments = computed(() => filterAppointmentsForCalendar(appointments.value, filters.value));
-const calendarRows = computed(() => buildAppointmentCalendarRows(filteredAppointments.value));
+const calendarRows = computed(() => buildAppointmentCalendarRows(filteredAppointments.value, appointmentRange.value.days));
 const staffOptions = computed<SelectOption[]>(() => buildUniqueOptions("BS: Tat ca", appointments.value, "staffId", "staffName"));
 const serviceOptions = computed<SelectOption[]>(() => buildUniqueOptions("DV: Tat ca", appointments.value, "serviceId", "serviceName"));
 
@@ -115,15 +115,16 @@ function cancelCreateAppointment() {
   createAppointmentStatus.value = "";
 }
 
-function selectCalendarMode(mode: AppointmentCalendarMode) {
-  if (mode === "week") {
-    calendarMode.value = mode;
-    calendarModeStatus.value = "Week grid active: dùng appointment list contract hiện có theo ngày.";
-    return;
-  }
+async function selectCalendarMode(mode: AppointmentCalendarMode) {
+  calendarMode.value = mode;
+  calendarModeStatus.value = `${mode[0].toUpperCase() + mode.slice(1)} range active: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
+  await loadAppointments();
+}
 
-  calendarModeStatus.value =
-    `UI-only: ${mode[0].toUpperCase() + mode.slice(1)} view chờ day/month range query và layout contract; vẫn giữ Week grid hiện tại.`;
+async function selectFilterDate() {
+  createAppointmentForm.value.date = filterDate.value;
+  calendarModeStatus.value = `Reload range: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
+  await loadAppointments();
 }
 
 async function createAppointment() {
@@ -158,7 +159,10 @@ async function loadAppointments() {
   loading.value = true;
   errorMessage.value = "";
   try {
-    const result = await clinicOperationsClient.listAppointments(filterDate.value);
+    const result = await clinicOperationsClient.listAppointments({
+      from: appointmentRange.value.from,
+      to: appointmentRange.value.to
+    });
     appointments.value = result.items;
     dataSource.value = result.source;
     if (selectedAppointmentId.value && !result.items.some((appointment) => appointment.id === selectedAppointmentId.value)) {
@@ -231,7 +235,14 @@ onMounted(loadAppointments);
           </button>
         </div>
 
-        <strong class="week-label">{{ weekLabel }}</strong>
+        <strong class="week-label">{{ appointmentRange.label }}</strong>
+        <input
+          v-model="filterDate"
+          class="filter-date"
+          type="date"
+          aria-label="Ngay trung tam cua calendar"
+          @change="selectFilterDate"
+        />
         <span class="toolbar-spacer"></span>
 
         <StatusPill :label="dataSourceLabel" tone="info" />
@@ -332,9 +343,9 @@ onMounted(loadAppointments);
 
       <section v-else class="calendar-shell" aria-label="Appointments calendar">
         <div class="calendar-scroll">
-          <div class="calendar-grid">
+          <div class="calendar-grid" :style="{ '--calendar-day-count': appointmentRange.days.length }">
             <div class="calendar-head calendar-head--blank"></div>
-            <div v-for="day in appointmentCalendarDays" :key="day.date" class="calendar-head">
+            <div v-for="day in appointmentRange.days" :key="day.date" class="calendar-head">
               {{ day.label }}
             </div>
 
@@ -465,7 +476,8 @@ onMounted(loadAppointments);
   flex: 1 1 auto;
 }
 
-.filter-select {
+.filter-select,
+.filter-date {
   min-height: 34px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -477,6 +489,7 @@ onMounted(loadAppointments);
 }
 
 .filter-select:focus,
+.filter-date:focus,
 .mode-tab:focus-visible,
 .calendar-event:focus-visible,
 .drawer-close:focus-visible {
@@ -566,7 +579,7 @@ onMounted(loadAppointments);
 .calendar-grid {
   min-width: 920px;
   display: grid;
-  grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+  grid-template-columns: 50px repeat(var(--calendar-day-count), minmax(124px, 1fr));
 }
 
 .calendar-head,

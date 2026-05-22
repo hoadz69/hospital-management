@@ -13,6 +13,13 @@ export type AppointmentCalendarDay = {
   label: string;
 };
 
+export type AppointmentDateRange = {
+  from: string;
+  to: string;
+  days: AppointmentCalendarDay[];
+  label: string;
+};
+
 export type AppointmentCalendarEvent = {
   appointment: Appointment;
   title: string;
@@ -82,6 +89,41 @@ export const appointmentLegendItems: { label: string; tone: AppointmentCalendarT
   { label: "Cancelled", tone: "cancelled" }
 ];
 
+export function buildAppointmentDateRange(mode: AppointmentCalendarMode, selectedDate: string): AppointmentDateRange {
+  const date = parseIsoDate(selectedDate);
+  if (mode === "day") {
+    const iso = toIsoDate(date);
+    return {
+      from: iso,
+      to: iso,
+      days: [{ date: iso, label: formatDayLabel(date) }],
+      label: formatRangeLabel(date, date)
+    };
+  }
+
+  if (mode === "month") {
+    const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+    return {
+      from: toIsoDate(start),
+      to: toIsoDate(end),
+      days: buildDays(start, end),
+      label: formatMonthLabel(date)
+    };
+  }
+
+  const dayOfWeek = date.getUTCDay();
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const start = addDays(date, mondayOffset);
+  const end = addDays(start, 6);
+  return {
+    from: toIsoDate(start),
+    to: toIsoDate(end),
+    days: buildDays(start, end),
+    label: formatRangeLabel(start, end)
+  };
+}
+
 export function filterAppointmentsForCalendar(
   appointments: Appointment[],
   filters: AppointmentCalendarFilter
@@ -132,10 +174,13 @@ export function appointmentStatusLabel(status: AppointmentStatus): string {
   }
 }
 
-export function buildAppointmentCalendarRows(appointments: Appointment[]): AppointmentCalendarRow[] {
+export function buildAppointmentCalendarRows(
+  appointments: Appointment[],
+  days: AppointmentCalendarDay[] = appointmentCalendarDays
+): AppointmentCalendarRow[] {
   return appointmentCalendarHours.map((hour) => ({
     hour,
-    cells: appointmentCalendarDays.map((day) => ({
+    cells: days.map((day) => ({
       date: day.date,
       hour,
       events: appointments
@@ -229,4 +274,54 @@ function formatShortDateTime(value: string): string {
     hour: "2-digit",
     minute: "2-digit"
   }).format(date);
+}
+
+function parseIsoDate(value: string): Date {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? new Date("2026-05-18T00:00:00.000Z") : date;
+}
+
+function addDays(value: Date, days: number): Date {
+  const next = new Date(value);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+}
+
+function buildDays(from: Date, to: Date): AppointmentCalendarDay[] {
+  const days: AppointmentCalendarDay[] = [];
+  for (let cursor = new Date(from); cursor <= to; cursor = addDays(cursor, 1)) {
+    days.push({ date: toIsoDate(cursor), label: formatDayLabel(cursor) });
+  }
+
+  return days;
+}
+
+function toIsoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function formatDayLabel(value: Date): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    weekday: "short",
+    day: "2-digit"
+  }).format(value);
+}
+
+function formatRangeLabel(from: Date, to: Date): string {
+  return `${formatShortDate(from)} - ${formatShortDate(to)}`;
+}
+
+function formatMonthLabel(value: Date): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    month: "2-digit",
+    year: "numeric"
+  }).format(value);
+}
+
+function formatShortDate(value: Date): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(value);
 }

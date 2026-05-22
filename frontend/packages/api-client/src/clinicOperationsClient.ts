@@ -1,5 +1,6 @@
 import type {
   Appointment,
+  AppointmentListQuery,
   AppointmentListResponse,
   AppointmentStatus,
   BookingSource,
@@ -73,7 +74,7 @@ export type ClinicOperationsClient = {
   createStaff(request: CreateStaffRequest): Promise<StaffMember>;
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
-  listAppointments(date: string): Promise<AppointmentListResponse>;
+  listAppointments(query: AppointmentListQuery): Promise<AppointmentListResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -187,6 +188,28 @@ function unwrapTotal<T>(payload: ItemsEnvelope<T> | T[], fallback: number): numb
   }
 
   return toNumber(payload.total, fallback);
+}
+
+function buildAppointmentQuery(query: AppointmentListQuery): string {
+  const params = new URLSearchParams();
+  if (typeof query === "string") {
+    params.set("date", query);
+  } else {
+    if (query.date) {
+      params.set("date", query.date);
+    }
+
+    if (query.from) {
+      params.set("from", query.from);
+    }
+
+    if (query.to) {
+      params.set("to", query.to);
+    }
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
 }
 
 function adaptService(raw: BackendClinicService): ClinicService {
@@ -403,9 +426,9 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return adaptStaff(raw);
     },
 
-    async listAppointments(date) {
+    async listAppointments(query) {
       const raw = await http.request<ItemsEnvelope<BackendAppointment>>(
-        `/api/tenants/${tenantId()}/appointments/?date=${encodeURIComponent(date)}`
+        `/api/tenants/${tenantId()}/appointments/${buildAppointmentQuery(query)}`
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptAppointment);
       return { items, total: unwrapTotal(raw, items.length) };

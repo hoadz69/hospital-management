@@ -1,5 +1,6 @@
 import { mockTenant } from "@clinic-saas/shared-types";
 import type {
+  AppointmentListQuery,
   Appointment,
   AppointmentStatus,
   ClinicService,
@@ -432,8 +433,17 @@ export function updateMockStaffSchedule(staffId: string, request: UpdateStaffSch
   return clone(updated);
 }
 
-export function listMockAppointments(date: string): Appointment[] {
-  return clone(mockAppointments.filter((appointment) => appointment.date === date));
+export function listMockAppointments(query: AppointmentListQuery): Appointment[] {
+  if (typeof query === "string" || query.date) {
+    const date = typeof query === "string" ? query : query.date;
+    return clone(mockAppointments.filter((appointment) => appointment.date === date));
+  }
+
+  if (query.from && query.to) {
+    return clone(mockAppointments.filter((appointment) => appointment.date >= query.from! && appointment.date <= query.to!));
+  }
+
+  return clone(mockAppointments);
 }
 
 export function listMockPatients(): Patient[] {
