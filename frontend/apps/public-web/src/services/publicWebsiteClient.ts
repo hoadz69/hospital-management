@@ -5,7 +5,14 @@ import {
   type WebsiteCmsClient
 } from "@clinic-saas/api-client";
 import { mockTenant } from "@clinic-saas/shared-types";
-import type { Appointment, ClinicService, CreateAppointmentRequest, StaffMember } from "@clinic-saas/shared-types";
+import type {
+  Appointment,
+  ClinicService,
+  CreateAppointmentRequest,
+  StaffMember,
+  WebsitePage,
+  WebsitePageSection
+} from "@clinic-saas/shared-types";
 import {
   createMockPublicWebsiteSnapshot,
   listMockPublicServices,
@@ -55,8 +62,8 @@ type PublicWebsiteRealClients = {
   operations: ReturnType<typeof createClinicOperationsApiClient>;
 };
 
-function hasValue(value: string | undefined) {
-  return typeof value === "string" && value.trim() !== "";
+function hasConfiguredBaseUrl(value: string | undefined) {
+  return typeof value === "string";
 }
 
 function resolveMode(value: string | undefined): PublicWebsiteApiMode {
@@ -79,7 +86,7 @@ export async function resolvePublicTenantId(options: PublicWebsiteClientOptions)
   }
 
   const tenantDomain = resolveTenantDomain(options.tenantDomain);
-  if (!hasValue(options.baseUrl) || !tenantDomain) {
+  if (!hasConfiguredBaseUrl(options.baseUrl) || !tenantDomain) {
     if (options.mode === "real") {
       throw new Error("Public website real mode requires VITE_API_BASE_URL and either VITE_PUBLIC_TENANT_ID or a public domain.");
     }
@@ -96,7 +103,7 @@ export async function resolvePublicTenantId(options: PublicWebsiteClientOptions)
 }
 
 function createTenantClients(options: PublicWebsiteClientOptions, tenantId: string): PublicWebsiteRealClients {
-  if (!hasValue(options.baseUrl)) {
+  if (!hasConfiguredBaseUrl(options.baseUrl)) {
     throw new Error("Public website real mode requires VITE_API_BASE_URL.");
   }
 
@@ -149,8 +156,16 @@ async function withFallback<T>(
 }
 
 async function loadWebsiteSnapshot(client: WebsiteCmsClient): Promise<PublicWebsiteSnapshot> {
-  const [settings, sliders] = await Promise.all([client.getSettings(), client.listSliders()]);
-  return { settings, sliders };
+  const [settings, sliders, pages] = await Promise.all([
+    client.getSettings(),
+    client.listSliders(),
+    client.listPages()
+  ]);
+  return { settings, sliders, pages };
+}
+
+export function selectPublicHomePageSection(pages: readonly WebsitePage[]): WebsitePageSection | null {
+  return pages.find((page) => page.pageKey === "home" && page.publishStatus === "published")?.sections[0] ?? null;
 }
 
 function createMockAppointment(request: CreateAppointmentRequest): Appointment {

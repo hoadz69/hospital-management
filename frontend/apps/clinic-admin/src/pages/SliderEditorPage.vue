@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import type { WebsiteSlider } from "@clinic-saas/shared-types";
+import type { WebsiteSlider, WebsiteSliderMutationRequest } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PageState = "loading" | "ready" | "error";
+type SliderDraft = WebsiteSliderMutationRequest;
 
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
 const slides = ref<WebsiteSlider[]>([]);
 const selectedSlideId = ref<string | null>(null);
 const sliderActionStatus = ref("");
+const isSavingSlider = ref(false);
+const sliderDraft = ref<SliderDraft>({
+  title: "",
+  subtitle: null,
+  imageUrl: "",
+  ctaText: null,
+  ctaUrl: null,
+  order: 1,
+  isEnabled: true
+});
 
 const fallbackSlides: WebsiteSlider[] = [
   {
@@ -81,13 +92,129 @@ const selectedSlide = computed(() => {
 
 function selectSlide(slide: WebsiteSlider) {
   selectedSlideId.value = slide.id;
+  syncDraftFromSlide(slide);
 }
 
-function recordSliderAction(action: "add" | "image") {
-  sliderActionStatus.value =
-    action === "add"
-      ? "UI-only: Thêm slide chờ Website CMS slider mutation API; chưa tạo slider mới."
-      : "UI-only: Đổi hình nền chờ media upload/slider update API; chưa upload file hoặc lưu cấu hình.";
+function toNullableTrimmed(value: string | null) {
+  const normalized = value?.trim() ?? "";
+  return normalized.length > 0 ? normalized : null;
+}
+
+function toSliderDraft(slide: WebsiteSlider): SliderDraft {
+  return {
+    title: slide.title,
+    subtitle: slide.subtitle,
+    imageUrl: slide.imageUrl,
+    ctaText: slide.ctaText,
+    ctaUrl: slide.ctaUrl,
+    order: slide.order,
+    isEnabled: slide.isEnabled
+  };
+}
+
+function syncDraftFromSlide(slide: WebsiteSlider) {
+  sliderDraft.value = toSliderDraft(slide);
+}
+
+function toSliderPayload(): SliderDraft {
+  const title = sliderDraft.value.title.trim();
+  return {
+    title: title.length > 0 ? title : "Slide homepage",
+    subtitle: toNullableTrimmed(sliderDraft.value.subtitle),
+    imageUrl: sliderDraft.value.imageUrl.trim() || "/assets/clinic-slide-primary.webp",
+    ctaText: toNullableTrimmed(sliderDraft.value.ctaText),
+    ctaUrl: toNullableTrimmed(sliderDraft.value.ctaUrl),
+    order: Number.isFinite(Number(sliderDraft.value.order)) ? Number(sliderDraft.value.order) : selectedSlide.value.order,
+    isEnabled: sliderDraft.value.isEnabled
+  };
+}
+
+function replaceSlide(slider: WebsiteSlider) {
+  const existingIndex = slides.value.findIndex((item) => item.id === slider.id);
+  if (existingIndex >= 0) {
+    slides.value = slides.value.map((item) => (item.id === slider.id ? slider : item));
+  } else {
+    slides.value = [...slides.value, slider];
+  }
+
+  selectedSlideId.value = slider.id;
+  syncDraftFromSlide(slider);
+}
+
+function isFallbackSlide(slider: WebsiteSlider) {
+  return slider.id.startsWith("fallback-");
+}
+
+function buildNewSlidePayload(): SliderDraft {
+  return {
+    title: `Slide homepage ${orderedSlides.value.length + 1}`,
+    subtitle: "Thong diep noi bat cho public website.",
+    imageUrl: "/assets/clinic-slide-primary.webp",
+    ctaText: "Dat lich",
+    ctaUrl: "/booking",
+    order: orderedSlides.value.length + 1,
+    isEnabled: true
+  };
+}
+
+async function createSlide() {
+  isSavingSlider.value = true;
+  sliderActionStatus.value = "Đang tạo slide mới qua Website CMS...";
+
+  try {
+    const slider = await websiteSettingsClient.createSlider(buildNewSlidePayload());
+    replaceSlide(slider);
+    sliderActionStatus.value = `Đã tạo slide "${slider.title}" qua Website CMS.`;
+  } catch (error) {
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không tạo được slide mới.";
+  } finally {
+    isSavingSlider.value = false;
+  }
+}
+
+async function saveSelectedSlide() {
+  if (!selectedSlide.value) {
+    return;
+  }
+
+  isSavingSlider.value = true;
+  sliderActionStatus.value = "Đang lưu slide qua Website CMS...";
+
+  try {
+    const slider = isFallbackSlide(selectedSlide.value)
+      ? await websiteSettingsClient.createSlider(toSliderPayload())
+      : await websiteSettingsClient.updateSlider(selectedSlide.value.id, toSliderPayload());
+    replaceSlide(slider);
+    sliderActionStatus.value = `Đã lưu slide "${slider.title}" qua Website CMS.`;
+  } catch (error) {
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không lưu được slide.";
+  } finally {
+    isSavingSlider.value = false;
+  }
+}
+
+async function disableSelectedSlide() {
+  if (!selectedSlide.value) {
+    return;
+  }
+
+  if (isFallbackSlide(selectedSlide.value)) {
+    sliderActionStatus.value = "Slide mẫu chưa tồn tại trong Website CMS; hãy lưu slide trước khi tắt.";
+    return;
+  }
+
+  isSavingSlider.value = true;
+  sliderActionStatus.value = "Đang tắt slide qua Website CMS...";
+
+  try {
+    const slider = await websiteSettingsClient.deleteSlider(selectedSlide.value.id);
+    replaceSlide(slider);
+    sliderActionStatus.value = `Đã tắt slide "${slider.title}".`;
+  } catch (error) {
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không tắt được slide.";
+  } finally {
+    isSavingSlider.value = false;
+  }
 }
 
 function selectPreviewSlide(direction: "previous" | "next") {
@@ -114,6 +241,7 @@ async function loadSliderSettings() {
     const snapshot = await websiteSettingsClient.loadWebsiteSettings();
     slides.value = snapshot.sliders.length > 0 ? snapshot.sliders : fallbackSlides;
     selectedSlideId.value = slides.value[0]?.id ?? fallbackSlides[0].id;
+    syncDraftFromSlide(slides.value[0] ?? fallbackSlides[0]);
     pageState.value = "ready";
   } catch (error) {
     pageState.value = "error";
@@ -144,7 +272,9 @@ onMounted(loadSliderSettings);
       <aside class="slide-list-panel" aria-label="Slides">
         <header>
           <h2 id="slider-editor-title">Slides ({{ orderedSlides.length }})</h2>
-          <button type="button" @click="recordSliderAction('add')"><span aria-hidden="true">+</span> Thêm slide</button>
+          <button type="button" :disabled="isSavingSlider" @click="createSlide">
+            <span aria-hidden="true">+</span> Thêm slide
+          </button>
         </header>
 
         <button
@@ -170,48 +300,58 @@ onMounted(loadSliderSettings);
 
       <div class="editor-stack">
         <section class="editor-panel" aria-label="Chỉnh sửa slide">
-          <h2>Chỉnh sửa slide {{ selectedSlide.order }} — {{ selectedSlide.title }}</h2>
+          <header class="editor-panel-header">
+            <h2>Chỉnh sửa slide {{ selectedSlide.order }} — {{ selectedSlide.title }}</h2>
+            <div class="editor-actions" aria-label="Slider actions">
+              <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="disableSelectedSlide">
+                Tắt slide
+              </button>
+              <button type="button" :disabled="isSavingSlider" @click="saveSelectedSlide">Lưu slide</button>
+            </div>
+          </header>
 
           <label class="field-row">
             <span>Tiêu đề *</span>
-            <input :value="selectedSlide.title" readonly />
+            <input v-model.trim="sliderDraft.title" />
           </label>
 
           <label class="field-row">
             <span>Phụ đề</span>
-            <input :value="selectedSlide.subtitle ?? 'Đội ngũ bác sĩ chuyên khoa với hơn 12 năm kinh nghiệm'" readonly />
+            <input v-model="sliderDraft.subtitle" />
           </label>
 
           <div class="field-row">
-            <span>Hình nền (16:9 · ≥1920×1080) *</span>
+            <span>URL hình nền *</span>
             <div class="image-picker">
               <span class="image-thumb" aria-hidden="true"></span>
               <span>
-                <strong>hero-doctor-team.jpg</strong>
-                <small>1920×1080 · 248 KB · AVIF tự generate</small>
+                <strong>{{ sliderDraft.imageUrl || "/assets/clinic-slide-primary.webp" }}</strong>
+                <small>Website CMS slider API lưu URL ảnh; upload media riêng là slice sau.</small>
               </span>
-              <button type="button" @click="recordSliderAction('image')">Đổi</button>
             </div>
+            <input v-model.trim="sliderDraft.imageUrl" />
           </div>
 
           <div class="field-grid">
             <label class="field-row">
               <span>CTA label</span>
-              <input :value="selectedSlide.ctaText ?? 'Đặt lịch ngay'" readonly />
+              <input v-model="sliderDraft.ctaText" />
             </label>
             <label class="field-row">
               <span>CTA URL</span>
-              <input :value="selectedSlide.ctaUrl ?? '/booking'" readonly />
+              <input v-model="sliderDraft.ctaUrl" />
             </label>
           </div>
 
-          <div class="field-row">
-            <span>Lịch hiển thị</span>
-            <div class="schedule-row">
-              <span>📅 Từ: 01/05/2026 00:00</span>
-              <strong aria-hidden="true">→</strong>
-              <span>📅 Đến: 30/06/2026 23:59</span>
-            </div>
+          <div class="field-grid">
+            <label class="field-row">
+              <span>Thứ tự</span>
+              <input v-model.number="sliderDraft.order" min="1" type="number" />
+            </label>
+            <label class="toggle-row">
+              <input v-model="sliderDraft.isEnabled" type="checkbox" />
+              <span>Hiển thị trên public website</span>
+            </label>
           </div>
         </section>
 
@@ -391,10 +531,42 @@ onMounted(loadSliderSettings);
   padding: 24px 28px;
 }
 
+.editor-panel-header,
+.editor-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .editor-panel h2 {
   color: var(--color-text-primary);
   font-size: 16px;
   line-height: 20px;
+}
+
+.editor-actions button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.editor-actions .secondary-action {
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+}
+
+.slide-list-panel header button:disabled,
+.editor-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
 }
 
 .field-row {
@@ -425,7 +597,7 @@ onMounted(loadSliderSettings);
   min-width: 0;
   min-height: 60px;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   border: 1px solid var(--color-border-subtle);
@@ -485,6 +657,27 @@ onMounted(loadSliderSettings);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.toggle-row {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: end;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.toggle-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand-primary);
 }
 
 .schedule-row {

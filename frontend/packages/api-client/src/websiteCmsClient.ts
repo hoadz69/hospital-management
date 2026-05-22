@@ -3,10 +3,15 @@ import type {
   WebsitePublishHistoryItem,
   WebsitePublishResponse,
   WebsiteLogoAssetResponse,
+  WebsitePage,
+  WebsitePageList,
+  WebsitePageMutationRequest,
+  WebsitePageSection,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
   WebsiteSlider,
-  WebsiteSliderList
+  WebsiteSliderList,
+  WebsiteSliderMutationRequest
 } from "@clinic-saas/shared-types";
 import { HttpError, resolveHttpHeaders, type HttpHeaderSource } from "./httpClient";
 import { createClinicHttpClient, type ClinicTenantContext } from "./clinic";
@@ -25,6 +30,12 @@ type BackendWebsiteSettings = Partial<Record<keyof WebsiteSettings, unknown>> & 
 };
 
 type BackendWebsiteSlider = Partial<Record<keyof WebsiteSlider, unknown>>;
+
+type BackendWebsitePage = Partial<Record<keyof WebsitePage, unknown>> & {
+  lastModifiedAtUtc?: unknown;
+};
+
+type BackendWebsitePageSection = Partial<Record<keyof WebsitePageSection, unknown>>;
 
 type BackendWebsitePublishResponse = Partial<Record<keyof WebsitePublishResponse, unknown>> & {
   publishedAtUtc?: unknown;
@@ -45,16 +56,26 @@ export type WebsiteCmsClient = {
   updateSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettings>;
   uploadLogo(file: File): Promise<WebsiteLogoAssetResponse>;
   listSliders(): Promise<WebsiteSlider[]>;
+  createSlider(payload: WebsiteSliderMutationRequest): Promise<WebsiteSlider>;
+  updateSlider(sliderId: string, payload: WebsiteSliderMutationRequest): Promise<WebsiteSlider>;
+  deleteSlider(sliderId: string): Promise<WebsiteSlider>;
+  listPages(): Promise<WebsitePage[]>;
+  getPage(pageKey: string): Promise<WebsitePage>;
+  upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
 };
 
 export type {
   WebsiteLogoAssetResponse,
+  WebsitePage,
+  WebsitePageMutationRequest,
+  WebsitePageSection,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
-  WebsiteSlider
+  WebsiteSlider,
+  WebsiteSliderMutationRequest
 } from "@clinic-saas/shared-types";
 
 function resolveTenantId(source: ClinicTenantContext): string {
@@ -168,6 +189,25 @@ function adaptPublish(raw: BackendWebsitePublishResponse): WebsitePublishRespons
   };
 }
 
+function adaptPageSection(raw: BackendWebsitePageSection): WebsitePageSection {
+  return {
+    sectionKey: toString(raw.sectionKey, ""),
+    componentType: toString(raw.componentType, "TextBlock"),
+    content: toStringRecord(raw.content)
+  };
+}
+
+function adaptPage(raw: BackendWebsitePage): WebsitePage {
+  const sections = Array.isArray(raw.sections) ? raw.sections.filter(isRecord).map(adaptPageSection) : [];
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    pageKey: toString(raw.pageKey, ""),
+    sections,
+    publishStatus: toString(raw.publishStatus, "draft"),
+    lastModifiedAt: toString(raw.lastModifiedAt, toString(raw.lastModifiedAtUtc, ""))
+  };
+}
+
 function adaptLogoAsset(raw: BackendWebsiteLogoAssetResponse): WebsiteLogoAssetResponse {
   return {
     tenantId: toString(raw.tenantId, ""),
@@ -261,6 +301,60 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
         `/api/tenants/${tenantId()}/website/sliders`
       );
       return unwrapItems(raw).filter(isRecord).map(adaptSlider);
+    },
+
+    async createSlider(payload) {
+      const raw = await http.request<BackendWebsiteSlider>(`/api/tenants/${tenantId()}/website/sliders`, {
+        method: "POST",
+        body: payload
+      });
+      return adaptSlider(raw);
+    },
+
+    async updateSlider(sliderId, payload) {
+      const raw = await http.request<BackendWebsiteSlider>(
+        `/api/tenants/${tenantId()}/website/sliders/${encodeURIComponent(sliderId)}`,
+        {
+          method: "PUT",
+          body: payload
+        }
+      );
+      return adaptSlider(raw);
+    },
+
+    async deleteSlider(sliderId) {
+      const raw = await http.request<BackendWebsiteSlider>(
+        `/api/tenants/${tenantId()}/website/sliders/${encodeURIComponent(sliderId)}`,
+        {
+          method: "DELETE"
+        }
+      );
+      return adaptSlider(raw);
+    },
+
+    async listPages() {
+      const raw = await http.request<WebsitePageList | BackendWebsitePage[]>(
+        `/api/tenants/${tenantId()}/website/pages`
+      );
+      return unwrapItems(raw).filter(isRecord).map(adaptPage);
+    },
+
+    async getPage(pageKey) {
+      const raw = await http.request<BackendWebsitePage>(
+        `/api/tenants/${tenantId()}/website/pages/${encodeURIComponent(pageKey)}`
+      );
+      return adaptPage(raw);
+    },
+
+    async upsertPage(pageKey, payload) {
+      const raw = await http.request<BackendWebsitePage>(
+        `/api/tenants/${tenantId()}/website/pages/${encodeURIComponent(pageKey)}`,
+        {
+          method: "PUT",
+          body: payload
+        }
+      );
+      return adaptPage(raw);
     },
 
     async publishWebsite() {

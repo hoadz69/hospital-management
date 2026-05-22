@@ -1,9 +1,10 @@
 import { mockTenant } from "@clinic-saas/shared-types";
-import type { ClinicService, StaffMember, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
+import type { ClinicService, StaffMember, WebsitePage, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
 
 export type PublicWebsiteSnapshot = {
   settings: WebsiteSettings;
   sliders: WebsiteSlider[];
+  pages: WebsitePage[];
 };
 
 const now = "2026-05-19T00:00:00.000Z";
@@ -44,6 +45,25 @@ const mockWebsiteSliders: WebsiteSlider[] = [
     ctaUrl: "/booking",
     order: 1,
     isEnabled: true
+  }
+];
+
+const mockWebsitePages: WebsitePage[] = [
+  {
+    tenantId: mockTenant.id,
+    pageKey: "home",
+    sections: [
+      {
+        sectionKey: "hero",
+        componentType: "HeroPrimary",
+        content: {
+          title: mockTenant.displayName,
+          subtitle: `Dat lich kham nhanh va theo doi dich vu tai ${mockTenant.clinicName}.`
+        }
+      }
+    ],
+    publishStatus: "published",
+    lastModifiedAt: now
   }
 ];
 
@@ -129,7 +149,8 @@ function clone<T>(value: T): T {
 export function createMockPublicWebsiteSnapshot(): PublicWebsiteSnapshot {
   return {
     settings: clone(mockWebsiteSettings),
-    sliders: clone(mockWebsiteSliders)
+    sliders: clone(mockWebsiteSliders),
+    pages: clone(mockWebsitePages)
   };
 }
 

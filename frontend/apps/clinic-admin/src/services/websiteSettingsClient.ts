@@ -1,4 +1,12 @@
-import { createWebsiteCmsClient, type WebsiteCmsClient, type WebsiteSettingsUpdateRequest } from "@clinic-saas/api-client";
+import {
+  createWebsiteCmsClient,
+  type WebsiteCmsClient,
+  type WebsitePage,
+  type WebsitePageMutationRequest,
+  type WebsiteSettingsUpdateRequest,
+  type WebsiteSlider,
+  type WebsiteSliderMutationRequest
+} from "@clinic-saas/api-client";
 import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
 import {
   applyMockWebsiteSettingsUpdate,
@@ -19,6 +27,12 @@ export type ClinicWebsiteSettingsClient = {
   loadWebsiteSettings(): Promise<WebsiteSettingsSnapshot>;
   saveWebsiteSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettingsSnapshot>;
   uploadLogo(file: File): Promise<Awaited<ReturnType<WebsiteCmsClient["uploadLogo"]>>>;
+  createSlider(payload: WebsiteSliderMutationRequest): Promise<WebsiteSlider>;
+  updateSlider(sliderId: string, payload: WebsiteSliderMutationRequest): Promise<WebsiteSlider>;
+  deleteSlider(sliderId: string): Promise<WebsiteSlider>;
+  listPages(): Promise<WebsitePage[]>;
+  getPage(pageKey: string): Promise<WebsitePage>;
+  upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<Awaited<ReturnType<WebsiteCmsClient["publishWebsite"]>>>;
 };
 
@@ -39,6 +53,41 @@ function createRealClient(options: ClinicWebsiteSettingsClientOptions): WebsiteC
       "X-Clinic-Role": options.clinicRole
     }
   });
+}
+
+function createMockSlider(
+  tenantId: string,
+  payload: WebsiteSliderMutationRequest,
+  sliderId = `mock-slide-${Date.now()}`
+): WebsiteSlider {
+  return {
+    id: sliderId,
+    tenantId,
+    ...payload
+  };
+}
+
+function createMockPage(
+  tenantId: string,
+  pageKey: string,
+  payload?: WebsitePageMutationRequest
+): WebsitePage {
+  return {
+    tenantId,
+    pageKey,
+    sections: payload?.sections ?? [
+      {
+        sectionKey: "hero",
+        componentType: "HeroPrimary",
+        content: {
+          title: pageKey === "home" ? "Chăm sóc sức khỏe chủ động" : `Trang ${pageKey}`,
+          subtitle: "Nội dung mẫu từ Website CMS mock."
+        }
+      }
+    ],
+    publishStatus: payload?.publishStatus ?? "draft",
+    lastModifiedAt: new Date().toISOString()
+  };
 }
 
 async function withFallback<T>(
@@ -93,6 +142,44 @@ export function createClinicWebsiteSettingsClient(
         });
       },
 
+      createSlider(payload) {
+        return Promise.resolve(createMockSlider(options.tenantId, payload));
+      },
+
+      updateSlider(sliderId, payload) {
+        return Promise.resolve(createMockSlider(options.tenantId, payload, sliderId));
+      },
+
+      deleteSlider(sliderId) {
+        const fallbackSlider = mockSnapshot().sliders.find((slide) => slide.id === sliderId);
+        return Promise.resolve({
+          ...(fallbackSlider ?? createMockSlider(options.tenantId, {
+            title: "Mock slide",
+            subtitle: null,
+            imageUrl: "",
+            ctaText: null,
+            ctaUrl: null,
+            order: 1,
+            isEnabled: true
+          }, sliderId)),
+          isEnabled: false
+        });
+      },
+
+      listPages() {
+        return Promise.resolve(["home", "services", "doctors", "about", "contact"].map((pageKey) =>
+          createMockPage(options.tenantId, pageKey)
+        ));
+      },
+
+      getPage(pageKey) {
+        return Promise.resolve(createMockPage(options.tenantId, pageKey));
+      },
+
+      upsertPage(pageKey, payload) {
+        return Promise.resolve(createMockPage(options.tenantId, pageKey, payload));
+      },
+
       publishWebsite() {
         return Promise.resolve(createMockWebsitePublishResponse());
       }
@@ -135,6 +222,76 @@ export function createClinicWebsiteSettingsClient(
       }
 
       return realClient.uploadLogo(file);
+    },
+
+    createSlider(payload) {
+      return withFallback(
+        (client) => client.createSlider(payload),
+        () => createMockSlider(options.tenantId, payload),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    updateSlider(sliderId, payload) {
+      return withFallback(
+        (client) => client.updateSlider(sliderId, payload),
+        () => createMockSlider(options.tenantId, payload, sliderId),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    deleteSlider(sliderId) {
+      return withFallback(
+        (client) => client.deleteSlider(sliderId),
+        () => {
+          const fallbackSlider = mockSnapshot().sliders.find((slide) => slide.id === sliderId);
+          return {
+            ...(fallbackSlider ?? createMockSlider(options.tenantId, {
+              title: "Mock slide",
+              subtitle: null,
+              imageUrl: "",
+              ctaText: null,
+              ctaUrl: null,
+              order: 1,
+              isEnabled: true
+            }, sliderId)),
+            isEnabled: false
+          };
+        },
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    listPages() {
+      return withFallback(
+        (client) => client.listPages(),
+        () => ["home", "services", "doctors", "about", "contact"].map((pageKey) =>
+          createMockPage(options.tenantId, pageKey)
+        ),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    getPage(pageKey) {
+      return withFallback(
+        (client) => client.getPage(pageKey),
+        () => createMockPage(options.tenantId, pageKey),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    upsertPage(pageKey, payload) {
+      return withFallback(
+        (client) => client.upsertPage(pageKey, payload),
+        () => createMockPage(options.tenantId, pageKey, payload),
+        realClient,
+        fallbackEnabled
+      );
     },
 
     async publishWebsite() {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import type { WebsitePage, WebsitePageMutationRequest, WebsitePageSection } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
 import {
   builderContentPages,
   builderNavigationRows,
@@ -9,10 +10,44 @@ import {
   type BuilderNavigationVisibility,
   type BuilderNavigationVisibilityTarget
 } from "../components/websiteBuilderContentModel";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 const navigationRows = ref<BuilderNavigationRow[]>(builderNavigationRows.map((row) => ({ ...row })));
-const selectedPageId = ref(builderContentPages.find((page) => page.isSelected)?.id ?? builderContentPages[0]?.id ?? "");
-const autosaveStatus = ref("Đã lưu lúc 14:32 (autosave 800ms debounce)");
+const selectedPageId = ref(builderContentPages.find((page) => page.isSelected)?.id ?? builderContentPages[0]?.id ?? "home");
+const autosaveStatus = ref("Đang tải page content từ Website CMS...");
+const pages = ref<WebsitePage[]>([]);
+const selectedPage = ref<WebsitePage | null>(null);
+const isLoadingPages = ref(false);
+const isSavingPage = ref(false);
+const pageTitleDraft = ref("");
+const pageSubtitleDraft = ref("");
+const publishStatusDraft = ref("draft");
+const cmsPageOptions = [
+  ...builderContentPages.filter((page) => page.id !== "privacy"),
+  { id: "pricing", label: "Pricing", isSelected: false }
+];
+const cmsPageKeySet = new Set(cmsPageOptions.map((page) => page.id));
+
+const visiblePages = computed(() => {
+  const persistedPages = pages.value.filter((page) => cmsPageKeySet.has(page.pageKey));
+  const persistedRows = persistedPages.map((page) => ({
+    id: page.pageKey,
+    label: cmsPageOptions.find((option) => option.id === page.pageKey)?.label ?? page.pageKey,
+    isSelected: page.pageKey === selectedPageId.value
+  }));
+  const missingRows = cmsPageOptions
+    .filter((option) => !persistedPages.some((page) => page.pageKey === option.id))
+    .map((option) => ({
+      ...option,
+      isSelected: option.id === selectedPageId.value
+    }));
+
+  return [...persistedRows, ...missingRows];
+});
+
+const nextDraftPage = computed(() => {
+  return cmsPageOptions.find((option) => !pages.value.some((page) => page.pageKey === option.id)) ?? null;
+});
 
 const visibilityCounts = computed(() => getBuilderNavigationVisibilityCounts(navigationRows.value));
 
@@ -30,18 +65,127 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
       : row
   );
 
-  autosaveStatus.value = `Autosave local: ${rowId} chuyển sang ${target}. Chưa gọi Website CMS nav API.`;
+  autosaveStatus.value = `Đã cập nhật visibility local cho ${rowId}: ${target}. Navigation API riêng vẫn là slice sau.`;
 }
 
-function selectPage(pageId: string) {
+function resolvePrimarySection(page: WebsitePage): WebsitePageSection {
+  return page.sections[0] ?? {
+    sectionKey: "hero",
+    componentType: "HeroPrimary",
+    content: {}
+  };
+}
+
+function syncDraftFromPage(page: WebsitePage) {
+  const section = resolvePrimarySection(page);
+  pageTitleDraft.value = section.content.title ?? "";
+  pageSubtitleDraft.value = section.content.subtitle ?? "";
+  publishStatusDraft.value = page.publishStatus || "draft";
+}
+
+function buildPagePayload(): WebsitePageMutationRequest {
+  const existingSections = selectedPage.value?.sections ?? [];
+  const primarySection = resolvePrimarySection(selectedPage.value ?? {
+    tenantId: "",
+    pageKey: selectedPageId.value,
+    sections: [],
+    publishStatus: "draft",
+    lastModifiedAt: ""
+  });
+  const updatedPrimarySection: WebsitePageSection = {
+    ...primarySection,
+    content: {
+      ...primarySection.content,
+      title: pageTitleDraft.value.trim() || selectedPageId.value,
+      subtitle: pageSubtitleDraft.value.trim()
+    }
+  };
+
+  return {
+    sections: existingSections.length > 0
+      ? [updatedPrimarySection, ...existingSections.slice(1)]
+      : [updatedPrimarySection],
+    publishStatus: publishStatusDraft.value.trim() || "draft"
+  };
+}
+
+async function loadPage(pageId: string) {
   selectedPageId.value = pageId;
-  autosaveStatus.value = `UI-only: đang xem page ${pageId}; chưa tải/sửa content từ Website CMS page API.`;
+  isLoadingPages.value = true;
+  autosaveStatus.value = `Đang tải page ${pageId} từ Website CMS...`;
+
+  try {
+    const page = await websiteSettingsClient.getPage(pageId);
+    selectedPage.value = page;
+    syncDraftFromPage(page);
+    autosaveStatus.value = `Đã tải page ${page.pageKey} từ Website CMS.`;
+  } catch (error) {
+    selectedPage.value = null;
+    pageTitleDraft.value = "";
+    pageSubtitleDraft.value = "";
+    autosaveStatus.value = error instanceof Error ? error.message : `Không tải được page ${pageId}.`;
+  } finally {
+    isLoadingPages.value = false;
+  }
 }
 
-function recordAddCustomPage() {
-  autosaveStatus.value =
-    "UI-only: Thêm trang custom chờ Website CMS page/nav create API; chưa tạo page hoặc lưu navigation.";
+async function selectPage(pageId: string) {
+  await loadPage(pageId);
 }
+
+async function loadPages() {
+  isLoadingPages.value = true;
+  autosaveStatus.value = "Đang tải danh sách page từ Website CMS...";
+
+  try {
+    pages.value = await websiteSettingsClient.listPages();
+    const firstPage = pages.value[0]?.pageKey ?? selectedPageId.value;
+    await loadPage(firstPage);
+  } catch (error) {
+    pages.value = [];
+    await loadPage(selectedPageId.value);
+    if (!selectedPage.value) {
+      autosaveStatus.value = error instanceof Error ? error.message : "Không tải được Website CMS pages.";
+    }
+  } finally {
+    isLoadingPages.value = false;
+  }
+}
+
+async function saveCurrentPage() {
+  isSavingPage.value = true;
+  autosaveStatus.value = `Đang lưu page ${selectedPageId.value} qua Website CMS...`;
+
+  try {
+    const page = await websiteSettingsClient.upsertPage(selectedPageId.value, buildPagePayload());
+    selectedPage.value = page;
+    syncDraftFromPage(page);
+    pages.value = pages.value.some((item) => item.pageKey === page.pageKey)
+      ? pages.value.map((item) => (item.pageKey === page.pageKey ? page : item))
+      : [...pages.value, page];
+    autosaveStatus.value = `Đã lưu page ${page.pageKey} qua Website CMS.`;
+  } catch (error) {
+    autosaveStatus.value = error instanceof Error ? error.message : `Không lưu được page ${selectedPageId.value}.`;
+  } finally {
+    isSavingPage.value = false;
+  }
+}
+
+async function addDraftPage() {
+  if (!nextDraftPage.value) {
+    autosaveStatus.value = "Tất cả page Website CMS được hỗ trợ đã có draft.";
+    return;
+  }
+
+  selectedPageId.value = nextDraftPage.value.id;
+  selectedPage.value = null;
+  pageTitleDraft.value = nextDraftPage.value.label;
+  pageSubtitleDraft.value = `Nội dung draft cho page ${nextDraftPage.value.label}.`;
+  publishStatusDraft.value = "draft";
+  await saveCurrentPage();
+}
+
+onMounted(loadPages);
 </script>
 
 <template>
@@ -49,12 +193,12 @@ function recordAddCustomPage() {
     <aside class="pages-panel" aria-labelledby="menu-content-title">
       <header>
         <h2 id="menu-content-title">Pages</h2>
-        <span>{{ builderContentPages.length }} trang</span>
+        <span>{{ visiblePages.length }} trang</span>
       </header>
 
       <div class="page-list">
         <button
-          v-for="page in builderContentPages"
+          v-for="page in visiblePages"
           :key="page.id"
           type="button"
           class="page-row"
@@ -66,7 +210,14 @@ function recordAddCustomPage() {
         </button>
       </div>
 
-      <button class="add-page-button" type="button" @click="recordAddCustomPage">+ Thêm trang custom</button>
+      <button
+        class="add-page-button"
+        type="button"
+        :disabled="isLoadingPages || isSavingPage || !nextDraftPage"
+        @click="addDraftPage"
+      >
+        + Tạo draft page còn thiếu
+      </button>
     </aside>
 
     <section class="navigation-panel" aria-labelledby="navigation-tree-title">
@@ -82,6 +233,25 @@ function recordAddCustomPage() {
         </div>
       </header>
       <p class="autosave-status" role="status" aria-live="polite">{{ autosaveStatus }}</p>
+
+      <section class="page-editor" aria-label="Website CMS page content">
+        <label>
+          <span>Tiêu đề section chính</span>
+          <input v-model="pageTitleDraft" :disabled="isLoadingPages || isSavingPage" />
+        </label>
+        <label>
+          <span>Phụ đề section chính</span>
+          <textarea v-model="pageSubtitleDraft" :disabled="isLoadingPages || isSavingPage"></textarea>
+        </label>
+        <label>
+          <span>Trạng thái publish</span>
+          <select v-model="publishStatusDraft" :disabled="isLoadingPages || isSavingPage">
+            <option value="draft">draft</option>
+            <option value="published">published</option>
+          </select>
+        </label>
+        <button type="button" :disabled="isLoadingPages || isSavingPage" @click="saveCurrentPage">Lưu page</button>
+      </section>
 
       <div class="navigation-list">
         <article
@@ -243,6 +413,61 @@ p,
   align-content: start;
   gap: 10px;
   padding: 16px;
+}
+
+.page-editor {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-surface-muted);
+}
+
+.page-editor label {
+  display: grid;
+  gap: 4px;
+}
+
+.page-editor label span {
+  color: var(--color-text-primary);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+}
+
+.page-editor input,
+.page-editor select,
+.page-editor textarea {
+  width: 100%;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 7px;
+  padding: 9px 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.page-editor textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+
+.page-editor button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-brand);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.add-page-button:disabled,
+.page-editor button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
 }
 
 .count-pills,

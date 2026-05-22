@@ -13,7 +13,11 @@ import {
   homepageTestimonials,
   homepageTrustPartners
 } from "../components/publicHomepageV3Model";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import {
+  publicWebsiteClient,
+  selectPublicHomePageSection,
+  type PublicWebsiteSource
+} from "../services/publicWebsiteClient";
 import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
 
 const snapshot = ref<PublicWebsiteSnapshot | null>(null);
@@ -28,12 +32,16 @@ const expandedFaq = ref(homepageFaqItems[0]?.question ?? "");
 
 const heroSlide = computed(() => snapshot.value?.sliders.find((slider) => slider.isEnabled) ?? snapshot.value?.sliders[0]);
 const settings = computed(() => snapshot.value?.settings);
+const homeHeroSection = computed(() => selectPublicHomePageSection(snapshot.value?.pages ?? []));
 const brandName = computed(() => settings.value?.seoMeta.title || mockTenant.clinicName);
 const heroTitle = computed(
-  () => heroSlide.value?.title || `Cham soc suc khoe phong kham cua ban, chuyen nghiep & hien dai`
+  () => homeHeroSection.value?.content.title
+    || heroSlide.value?.title
+    || `Cham soc suc khoe phong kham cua ban, chuyen nghiep & hien dai`
 );
 const heroDescription = computed(
-  () => heroSlide.value?.subtitle
+  () => homeHeroSection.value?.content.subtitle
+    || heroSlide.value?.subtitle
     || settings.value?.seoMeta.description
     || "Dat lich online, chon bac si va nhan xac nhan ro rang cho tung lan kham."
 );

@@ -56,8 +56,41 @@ export type WebsiteSlider = {
   isEnabled: boolean;
 };
 
+export type WebsiteSliderMutationRequest = {
+  title: string;
+  subtitle: string | null;
+  imageUrl: string;
+  ctaText: string | null;
+  ctaUrl: string | null;
+  order: number;
+  isEnabled: boolean;
+};
+
 export type WebsiteSliderList = {
   items: WebsiteSlider[];
+};
+
+export type WebsitePageSection = {
+  sectionKey: string;
+  componentType: string;
+  content: Record<string, string>;
+};
+
+export type WebsitePage = {
+  tenantId: string;
+  pageKey: string;
+  sections: WebsitePageSection[];
+  publishStatus: string;
+  lastModifiedAt: string;
+};
+
+export type WebsitePageMutationRequest = {
+  sections: WebsitePageSection[];
+  publishStatus: string;
+};
+
+export type WebsitePageList = {
+  items: WebsitePage[];
 };
 
 export type WebsitePublishResponse = {

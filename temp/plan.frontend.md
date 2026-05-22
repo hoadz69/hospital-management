@@ -6,6 +6,134 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-PUBLIC-DYNAMIC-READ-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Let the public website homepage consume persisted Website CMS page content in addition to existing settings/sliders/services/staff reads.
+
+Scope:
+- Frontend public-web only plus already-added shared Website CMS page types.
+- Extend `PublicWebsiteSnapshot` to include `pages`.
+- Load `WebsiteCmsClient.listPages()` with settings/sliders.
+- Add a small helper that selects the persisted published `home` page primary section.
+- Update `HomePage.vue` so hero title/subtitle use the published `home` page section before falling back to slider/settings/static copy.
+- Allow empty `VITE_API_BASE_URL` in public-web real mode for same-origin Vite proxy smoke, matching Clinic Admin Website CMS behavior.
+
+Files touched:
+- `frontend/apps/public-web/src/services/publicWebsiteClient.ts`
+- `frontend/apps/public-web/src/services/publicWebsiteMock.ts`
+- `frontend/apps/public-web/src/pages/HomePage.vue`
+- `frontend/apps/public-web/src/type-tests/publicWebsiteTenantResolver.type-test.ts`
+
+Acceptance criteria:
+- Public Website snapshot includes Website CMS pages.
+- Public Home uses persisted published `home` page hero title/subtitle when available.
+- Missing/non-published home page content keeps the existing slider/settings fallback.
+- Same-origin proxy real mode works with `VITE_API_BASE_URL=""`.
+- Full frontend typecheck/build PASS.
+- Real UI/API smoke proves homepage calls settings/sliders/pages through Gateway and renders API-backed CMS page content.
+
+Verify:
+```txt
+GitNexus pre-edit impact LOW for createPublicWebsiteClient/loadWebsiteSnapshot; HomePage UNKNOWN/unindexed, fallback source review used.
+TDD RED public-web typecheck failed on missing selectPublicHomePageSection and PublicWebsiteSnapshot.pages.
+Focused public-web typecheck PASS after GREEN.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM expected frontend Website CMS/public-web scope.
+Real UI/API smoke PASS after loading deploy.local.ps1: seeded published home page through Gateway/Website CMS; public-web Vite same-origin proxy loaded `/`, called settings/sliders/pages GET 200, rendered API-backed, displayed CMS page hero title/subtitle; cleanup deleted 1 and leftovers 0.
+```
+
+Current stopping point:
+- Source/build and real UI/API smoke are complete.
+- Frontend Website CMS read/mutation loop is covered for Clinic Admin settings/logo/sliders/pages and public homepage read path.
+
+**FE-WCMS-PAGE-CONTENT-MUTATION-UI-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
+
+Goal:
+- Wire Clinic Admin Menu/Content Builder to existing Website CMS/Gateway page read/upsert endpoints so the page title/subtitle/publish status editor is no longer UI-only.
+
+Scope:
+- Frontend Clinic Admin + shared Website CMS API/types only.
+- Add typed `WebsitePage`, `WebsitePageSection`, `WebsitePageMutationRequest`, and `WebsiteCmsClient.listPages/getPage/upsertPage`.
+- Add Clinic Admin wrapper methods with existing real/mock fallback behavior.
+- Update `WebsiteBuilderMenuContentPage.vue` to load supported Website CMS page keys, edit the primary section title/subtitle and publish status, and save through Website CMS.
+- Navigation tree visibility remains local; navigation persistence is a later API slice.
+- Custom arbitrary page creation remains out of scope because backend currently allows only `home/about/services/doctors/pricing/contact/faq/blog`.
+
+Files touched:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderMenuContentPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Shared/api-client contract exposes page list/get/upsert methods with tenant-scoped Website CMS routes.
+- Menu/Content Builder loads page content through the Clinic Admin Website CMS client.
+- `Lưu page` calls Website CMS/Gateway `PUT /website/pages/{pageKey}`.
+- UI does not generate unsupported `custom-*` or `privacy` page keys.
+- Full frontend typecheck/build PASS.
+- Real UI/API smoke through Gateway saves a supported page, verifies read-back/list, and cleans smoke data.
+
+Verify:
+```txt
+GitNexus status up-to-date; pre-edit impact LOW for createWebsiteCmsClient/createClinicWebsiteSettingsClient; WebsiteBuilderMenuContentPage and WebsiteCmsClient UNKNOWN/unindexed, fallback source review used.
+RED runtime API repro confirmed unsupported custom page upsert returns 404.
+GREEN git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM expected frontend Website CMS client/Menu Content scope.
+Real API smoke PASS after loading deploy.local.ps1: valid page upsert/get/list through Gateway/Website CMS; cleanup deleted 1 and leftovers 0.
+Real UI smoke PASS via Clinic Admin Vite same-origin proxy: `/website/menu-content` loaded pages and `home`, selected/saved `pricing` through GET/PUT 200, cleanup deleted 1 and leftovers 0.
+```
+
+Current stopping point:
+- Source/build and real UI/API smoke are complete.
+- Next frontend Website CMS candidate is public website dynamic read path for settings/sliders/pages.
+
+**FE-WCMS-SLIDER-MUTATION-UI-01 — Done/Verified source/typecheck/build + real API smoke.**
+
+Goal:
+- Wire Clinic Admin Slider Editor to existing Website CMS/Gateway slider mutation endpoints so add/save/disable is no longer UI-only.
+
+Scope:
+- Frontend Clinic Admin + shared Website CMS API/types only.
+- Add typed `WebsiteSliderMutationRequest` and `WebsiteCmsClient.createSlider/updateSlider/deleteSlider`.
+- Add Clinic Admin wrapper methods with existing real/mock fallback behavior.
+- Update `SliderEditorPage.vue` to edit title, subtitle, image URL, CTA, display order, and enabled status, then persist through Website CMS.
+- Media upload for slider images remains out of scope; this slice stores image URL only.
+
+Files touched:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/SliderEditorPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteSettingsClient.type-test.ts`
+
+Acceptance criteria:
+- Shared/api-client contract exposes slider create/update/delete methods with tenant-scoped Website CMS routes.
+- Slider Editor `Thêm slide`, `Lưu slide`, and `Tắt slide` call the Clinic Admin Website CMS client instead of setting UI-only status.
+- Existing list/read slider behavior still works.
+- Full frontend typecheck/build PASS.
+- Real API smoke through Gateway creates, updates, disables, lists, and cleans smoke slider rows.
+
+Verify:
+```txt
+GitNexus pre-edit impact LOW for createWebsiteCmsClient; WebsiteCmsClient and SliderEditorPage UNKNOWN/unindexed, fallback source review used.
+TDD RED full frontend typecheck failed on missing WebsiteSliderMutationRequest/createSlider/updateSlider/deleteSlider contracts.
+GREEN git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM expected frontend Website CMS client/SliderEditor scope.
+Real API smoke PASS after loading deploy.local.ps1: Gateway health 200, create slider 201, update 200, disable 200, list 200; Mongo smoke cleanup deleted 1 and leftovers 0.
+```
+
+Current stopping point:
+- Source/build and real API smoke are complete.
+- Next frontend Website CMS candidate is page/menu content mutation UI or public website dynamic read path.
+
 **FE-WCMS-LOGO-UPLOAD-UI-01 — Done/Verified source/typecheck/build + real UI/API smoke.**
 
 Goal:
