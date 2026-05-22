@@ -2,9 +2,11 @@ import {
   builderSections,
   createBuilderSectionVisibilityDraft,
   createBuilderShellLayoutState,
+  getVisibleBuilderSectionIds,
   toggleBuilderSectionVisibility,
   toggleBuilderShellPanel,
   type BuilderSection,
+  type BuilderSectionId,
   type BuilderShellLayoutState
 } from "../components/websiteBuilderShellModel";
 
@@ -20,9 +22,11 @@ collapsedProperties.isPropertyPanelCollapsed satisfies boolean;
 const visibilityDraft = createBuilderSectionVisibilityDraft(builderSections);
 const hiddenHeroSections = toggleBuilderSectionVisibility(visibilityDraft, "hero");
 const unknownToggleSections = toggleBuilderSectionVisibility(visibilityDraft, "footer-missing" as never);
+const visibleSectionIds = getVisibleBuilderSectionIds(hiddenHeroSections);
 
 visibilityDraft satisfies BuilderSection[];
 hiddenHeroSections satisfies BuilderSection[];
+visibleSectionIds satisfies BuilderSectionId[];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -45,3 +49,5 @@ assert(hiddenHeroSections[0].isVisible === false, "Visibility toggle should hide
 assert(visibilityDraft[0].isVisible === true, "Visibility toggle should not mutate the previous draft.");
 assert(hiddenHeroSections[1].isVisible === visibilityDraft[1].isVisible, "Visibility toggle should not affect other sections.");
 assert(unknownToggleSections.every((section, index) => section.isVisible === visibilityDraft[index].isVisible), "Unknown section id should leave visibility unchanged.");
+assert(!visibleSectionIds.includes("hero"), "Hidden section should not be included in visible preview ids.");
+assert(visibleSectionIds[0] === "slider", "Visible section ids should preserve source order after hiding the first section.");

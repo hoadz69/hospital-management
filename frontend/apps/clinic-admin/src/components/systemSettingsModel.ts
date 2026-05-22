@@ -30,6 +30,24 @@ export type WorkingHoursRow = {
   enabled: boolean;
 };
 
+export type SystemSettingsSectionContent =
+  | {
+      kind: "clinic-info";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "working-hours";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "handoff";
+      title: string;
+      helper: string;
+      nextScope: string;
+    };
+
 export function buildSystemSettingsSections(): SystemSettingsSection[] {
   return [
     { value: "clinic-info", label: "Clinic info", active: true },
@@ -42,6 +60,70 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
     { value: "analytics-tracker", label: "Analytics tracker", active: false },
     { value: "security-2fa", label: "Security & 2FA", active: false }
   ];
+}
+
+export function getSystemSettingsSectionContent(value: SystemSettingsSectionValue): SystemSettingsSectionContent {
+  const handoffContent: Partial<Record<SystemSettingsSectionValue, SystemSettingsSectionContent>> = {
+    "holiday-calendar": {
+      kind: "handoff",
+      title: "Holiday calendar",
+      helper: "Lịch nghỉ lễ đang ở trạng thái handoff local để tránh giả lịch vận hành tenant.",
+      nextScope: "Tenant holiday calendar API sẽ lưu ngày nghỉ, ca trực bù và audit actor."
+    },
+    integrations: {
+      kind: "handoff",
+      title: "Integrations (Zalo / SMS)",
+      helper: "Thông tin provider chỉ hiển thị hướng tích hợp; chưa lưu credential hay gửi test message.",
+      nextScope: "Notification provider API sẽ quản lý Zalo OA, SMS gateway và secret ngoài repo."
+    },
+    "payment-provider": {
+      kind: "handoff",
+      title: "Payment provider",
+      helper: "Thanh toán đang chờ billing provider contract; UI không lưu credential hoặc webhook secret.",
+      nextScope: "Billing provider API sẽ cấu hình PSP, webhook, refund và reconciliation thật."
+    },
+    "domain-dns": {
+      kind: "handoff",
+      title: "Domain & DNS",
+      helper: "Domain Settings có route riêng cho DNS/SSL API-backed; section này chỉ giữ chỉ dẫn local.",
+      nextScope: "Dùng Domain Settings để đăng ký domain, verify DNS và request SSL qua Gateway."
+    },
+    "analytics-tracker": {
+      kind: "handoff",
+      title: "Analytics tracker",
+      helper: "Tracking pixel chưa được lưu vào Website CMS để tránh inject script chưa kiểm duyệt.",
+      nextScope: "Analytics settings API sẽ lưu measurement id, consent mode và publish validation."
+    },
+    "security-2fa": {
+      kind: "handoff",
+      title: "Security & 2FA",
+      helper: "2FA policy đang là local handoff; chưa bật bắt buộc cho người dùng clinic.",
+      nextScope: "Identity/OIDC security API sẽ quản lý 2FA enrollment, recovery code và backend token revoke."
+    }
+  };
+
+  if (value === "clinic-info") {
+    return {
+      kind: "clinic-info",
+      title: "Clinic info",
+      helper: "Thông tin phòng khám đang đọc từ snapshot hiện tại; tenant info persistence là API scope sau."
+    };
+  }
+
+  if (value === "working-hours") {
+    return {
+      kind: "working-hours",
+      title: "Working hours weekly",
+      helper: "Working-hours draft local active; tenant working-hours API vẫn là slice backend sau."
+    };
+  }
+
+  return handoffContent[value] ?? {
+    kind: "handoff",
+    title: "Settings handoff",
+    helper: "Section này chưa có API ổn định trong scope hiện tại.",
+    nextScope: "Lead sẽ tách backend contract riêng trước khi nối persistence thật."
+  };
 }
 
 export const clinicInfoFields: ClinicInfoField[] = [

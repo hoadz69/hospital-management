@@ -216,6 +216,10 @@ export function createBuilderSectionVisibilityDraft(sections: readonly BuilderSe
   return sections.map((section) => ({ ...section }));
 }
 
+export function getVisibleBuilderSectionIds(sections: readonly BuilderSection[]): BuilderSectionId[] {
+  return sections.filter((section) => section.isVisible).map((section) => section.id);
+}
+
 export function toggleBuilderSectionVisibility(
   sections: readonly BuilderSection[],
   sectionId: BuilderSectionId

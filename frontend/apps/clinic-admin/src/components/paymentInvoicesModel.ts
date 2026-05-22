@@ -1,4 +1,5 @@
 export type PaymentInvoiceStatus = "paid" | "pending" | "refunded" | "overdue";
+export type PaymentReconciliationStatus = "matched" | "pending" | "refund_requested";
 
 export type PaymentInvoiceRow = {
   id: string;
@@ -7,6 +8,23 @@ export type PaymentInvoiceRow = {
   amount: string;
   status: PaymentInvoiceStatus;
   statusLabel: string;
+};
+
+export type PaymentReconciliationRow = {
+  id: string;
+  invoiceId: string;
+  patient: string;
+  method: string;
+  collectedAt: string;
+  amount: string;
+  status: PaymentReconciliationStatus;
+  statusLabel: string;
+  note: string;
+};
+
+export type PaymentReconciliationDraft = {
+  rows: PaymentReconciliationRow[];
+  selectedPaymentId: string;
 };
 
 export type PaymentChartRange = {
@@ -49,6 +67,42 @@ const revenueChartBarsByRange: Record<PaymentChartRange["value"], readonly numbe
   "90d": [48, 64, 70, 88, 76, 96, 108, 102, 124, 116, 136, 128],
   "12m": [58, 66, 72, 84, 92, 104, 126, 118, 110, 132, 142, 150]
 };
+
+const paymentReconciliationRows: PaymentReconciliationRow[] = [
+  {
+    id: "PAY-2026-019",
+    invoiceId: "INV-2026-0584",
+    patient: "Trần Thị B",
+    method: "VNPay",
+    collectedAt: "10/05 09:12",
+    amount: "150.000đ",
+    status: "matched",
+    statusLabel: "Matched",
+    note: "Khớp invoice và đã đối soát trong snapshot local."
+  },
+  {
+    id: "PAY-2026-018",
+    invoiceId: "INV-2026-0581",
+    patient: "Phạm Thị E",
+    method: "Cash",
+    collectedAt: "09/05 16:35",
+    amount: "1.200.000đ",
+    status: "pending",
+    statusLabel: "Needs review",
+    note: "Cần xác nhận hoàn tiền khi billing refund API sẵn sàng."
+  },
+  {
+    id: "PAY-2026-017",
+    invoiceId: "INV-2026-0582",
+    patient: "Lê Hoàng D",
+    method: "Insurance",
+    collectedAt: "09/05 11:20",
+    amount: "450.000đ",
+    status: "matched",
+    statusLabel: "Matched",
+    note: "Đối soát bảo hiểm đã được ghi nhận trong local ledger."
+  }
+];
 
 export function buildRevenueChartBarsForRange(range: PaymentChartRange["value"]): RevenueChartBar[] {
   return revenueChartBarsByRange[range].map((height, index) => ({
@@ -105,4 +159,56 @@ export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
 export function findPaymentInvoiceById(invoiceId: string): PaymentInvoiceRow | null {
   const invoice = buildPaymentInvoiceRows().find((row) => row.id === invoiceId);
   return invoice ? { ...invoice } : null;
+}
+
+export function buildPaymentReconciliationDraft(): PaymentReconciliationDraft {
+  const rows = paymentReconciliationRows.map((row) => ({ ...row }));
+
+  return {
+    rows,
+    selectedPaymentId: rows[0]?.id ?? ""
+  };
+}
+
+export function selectPaymentReconciliationRow(
+  draft: PaymentReconciliationDraft,
+  paymentId: string
+): PaymentReconciliationDraft {
+  if (!draft.rows.some((row) => row.id === paymentId)) {
+    return {
+      rows: draft.rows.map((row) => ({ ...row })),
+      selectedPaymentId: draft.selectedPaymentId
+    };
+  }
+
+  return {
+    rows: draft.rows.map((row) => ({ ...row })),
+    selectedPaymentId: paymentId
+  };
+}
+
+export function recordPaymentRefundRequest(
+  draft: PaymentReconciliationDraft,
+  paymentId: string
+): PaymentReconciliationDraft {
+  if (!draft.rows.some((row) => row.id === paymentId)) {
+    return {
+      rows: draft.rows.map((row) => ({ ...row })),
+      selectedPaymentId: draft.selectedPaymentId
+    };
+  }
+
+  return {
+    rows: draft.rows.map((row) =>
+      row.id === paymentId
+        ? {
+            ...row,
+            status: "refund_requested",
+            statusLabel: "Refund requested",
+            note: "Đã ghi nhận refund request trong local draft; billing refund API vẫn là backend slice sau."
+          }
+        : { ...row }
+    ),
+    selectedPaymentId: paymentId
+  };
 }

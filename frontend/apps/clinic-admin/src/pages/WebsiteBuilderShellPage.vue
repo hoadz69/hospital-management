@@ -12,6 +12,7 @@ import {
   getBuilderInspectorFields,
   getMovedBuilderSectionIds,
   getBuilderPreviewServices,
+  getVisibleBuilderSectionIds,
   toggleBuilderSectionVisibility,
   toggleBuilderShellPanel,
   type BuilderBreakpointId,
@@ -55,6 +56,7 @@ const selectedSection = computed<BuilderSection>(
 );
 const inspectorFields = computed(() => getBuilderInspectorFields(selectedSection.value.id, activeTab.value));
 const previewServices = computed(() => getBuilderPreviewServices());
+const visiblePreviewSectionIds = computed(() => getVisibleBuilderSectionIds(orderedBuilderSections.value));
 const activePreviewCanvas = computed(() => previewCanvasConfig[activeBreakpoint.value]);
 const previewViewportStyle = computed(() => ({
   width: activeZoom.value === "Fit" ? "min(100%, 840px)" : `${activePreviewCanvas.value.width * zoomScale.value}px`,
@@ -296,15 +298,28 @@ function recordBuilderAction(actionLabel: string) {
               <button type="button" @click="recordBuilderAction('Preview nav CTA')">Đặt lịch</button>
             </header>
 
-            <section class="preview-hero" :class="{ 'is-selected': selectedSectionId === 'hero' }">
+            <section
+              v-if="visiblePreviewSectionIds.includes('hero')"
+              class="preview-hero"
+              :class="{ 'is-selected': selectedSectionId === 'hero' }"
+            >
               <span class="time-pill">🕐 Hôm nay 14:30</span>
               <h2>Phòng khám răng hàm mặt hiện đại tại Hà Đông</h2>
               <p>8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng</p>
               <button type="button" @click="recordBuilderAction('Preview hero CTA')">Đặt lịch ngay →</button>
             </section>
-            <span v-if="selectedSectionId === 'hero'" class="selected-chip">Hero section · selected</span>
+            <span
+              v-if="selectedSectionId === 'hero' && visiblePreviewSectionIds.includes('hero')"
+              class="selected-chip"
+            >
+              Hero section · selected
+            </span>
 
-            <section class="preview-services" :class="{ 'is-selected': selectedSectionId === 'services' }">
+            <section
+              v-if="visiblePreviewSectionIds.includes('services')"
+              class="preview-services"
+              :class="{ 'is-selected': selectedSectionId === 'services' }"
+            >
               <h2>Dịch vụ nha khoa</h2>
               <div>
                 <article v-for="service in previewServices" :key="service.label">

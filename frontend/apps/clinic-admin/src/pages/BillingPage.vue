@@ -3,12 +3,17 @@ import { computed, ref } from "vue";
 import { AppButton, StatusPill } from "@clinic-saas/ui";
 import {
   buildPaymentInvoiceRows,
+  buildPaymentReconciliationDraft,
   buildRevenueChartBarsForRange,
   findPaymentInvoiceById,
   paymentChartRanges,
+  recordPaymentRefundRequest,
+  selectPaymentReconciliationRow,
   type PaymentChartRange,
   type PaymentInvoiceRow,
-  type PaymentInvoiceStatus
+  type PaymentInvoiceStatus,
+  type PaymentReconciliationRow,
+  type PaymentReconciliationStatus
 } from "../components/paymentInvoicesModel";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
@@ -18,7 +23,11 @@ const selectedRange = ref<PaymentChartRange["value"]>("30d");
 const billingActionStatus = ref("");
 const invoices = buildPaymentInvoiceRows();
 const selectedInvoice = ref<PaymentInvoiceRow | null>(null);
+const paymentDraft = ref(buildPaymentReconciliationDraft());
 const selectedRevenueChartBars = computed(() => buildRevenueChartBarsForRange(selectedRange.value));
+const selectedPayment = computed(
+  () => paymentDraft.value.rows.find((row) => row.id === paymentDraft.value.selectedPaymentId) ?? null
+);
 
 function statusTone(status: PaymentInvoiceStatus): PillTone {
   const tones: Record<PaymentInvoiceStatus, PillTone> = {
@@ -26,6 +35,16 @@ function statusTone(status: PaymentInvoiceStatus): PillTone {
     pending: "warning",
     refunded: "info",
     overdue: "danger"
+  };
+
+  return tones[status];
+}
+
+function reconciliationTone(status: PaymentReconciliationStatus): PillTone {
+  const tones: Record<PaymentReconciliationStatus, PillTone> = {
+    matched: "success",
+    pending: "warning",
+    refund_requested: "info"
   };
 
   return tones[status];
@@ -50,13 +69,25 @@ function selectBillingTab(tab: "invoices" | "payments") {
   billingActionStatus.value =
     tab === "invoices"
       ? "UI-only: xem Invoices theo Figma frame 123:251; dữ liệu vẫn là Figma local tới khi billing API sẵn sàng."
-      : "UI-only: Payments reconciliation/refund panel chờ billing payment API; không reuse invoice rows để giả dữ liệu thanh toán.";
+      : "Payments reconciliation draft local active; billing payment/refund API vẫn là slice backend sau.";
 }
 
 function selectRevenueRange(range: PaymentChartRange["value"]) {
   selectedRange.value = range;
   billingActionStatus.value =
     `Đã đổi revenue range ${range} trong chart local; billing analytics API có filter thật vẫn là slice backend sau.`;
+}
+
+function selectPaymentRow(payment: PaymentReconciliationRow) {
+  paymentDraft.value = selectPaymentReconciliationRow(paymentDraft.value, payment.id);
+  billingActionStatus.value =
+    `${payment.id}: đang xem payment reconciliation local; chưa gọi payment ledger hoặc refund API.`;
+}
+
+function requestRefund(payment: PaymentReconciliationRow) {
+  paymentDraft.value = recordPaymentRefundRequest(paymentDraft.value, payment.id);
+  billingActionStatus.value =
+    `${payment.id}: đã ghi nhận refund request trong draft local; billing refund API vẫn là backend slice sau.`;
 }
 </script>
 
@@ -159,12 +190,55 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
       </dl>
     </section>
 
-    <section v-if="activeTab === 'payments'" class="payments-handoff-panel" aria-labelledby="payments-handoff-title">
-      <p>Phase 7 handoff</p>
-      <h2 id="payments-handoff-title">Payments reconciliation chưa có billing payment contract</h2>
-      <span>
-        Refund reason, audit trail, insurance reconciliation và payment ledger sẽ được nối khi billing service mở API tương ứng.
-      </span>
+    <section v-if="activeTab === 'payments'" class="payment-reconciliation-panel" aria-labelledby="payments-recon-title">
+      <div class="payment-reconciliation-heading">
+        <div>
+          <p>Payment reconciliation local</p>
+          <h2 id="payments-recon-title">Payment ledger draft</h2>
+        </div>
+        <span>Billing payment/refund API chưa wired; thao tác chỉ cập nhật draft local.</span>
+      </div>
+
+      <div class="payment-row payment-row--head" role="row">
+        <span role="columnheader">Payment #</span>
+        <span role="columnheader">Invoice</span>
+        <span role="columnheader">Method</span>
+        <span role="columnheader">Collected</span>
+        <span role="columnheader">Amount</span>
+        <span role="columnheader">Status</span>
+        <span role="columnheader" aria-label="Actions" />
+      </div>
+
+      <article
+        v-for="payment in paymentDraft.rows"
+        :key="payment.id"
+        class="payment-row"
+        :class="{ 'payment-row--selected': selectedPayment?.id === payment.id }"
+        role="row"
+      >
+        <strong role="cell">{{ payment.id }}</strong>
+        <span role="cell">{{ payment.invoiceId }}</span>
+        <span role="cell">{{ payment.method }}</span>
+        <span role="cell">{{ payment.collectedAt }}</span>
+        <strong role="cell">{{ payment.amount }}</strong>
+        <div role="cell">
+          <StatusPill :label="payment.statusLabel" :tone="reconciliationTone(payment.status)" />
+        </div>
+        <div class="row-actions" role="cell">
+          <AppButton label="View" variant="secondary" @click="selectPaymentRow(payment)" />
+          <AppButton
+            label="Request refund"
+            variant="secondary"
+            :disabled="payment.status === 'refund_requested'"
+            @click="requestRefund(payment)"
+          />
+        </div>
+      </article>
+
+      <aside v-if="selectedPayment" class="payment-detail-panel" aria-label="Payment reconciliation detail local">
+        <p>{{ selectedPayment.id }} · {{ selectedPayment.patient }}</p>
+        <span>{{ selectedPayment.note }}</span>
+      </aside>
     </section>
 
     <p v-if="billingActionStatus" class="billing-action-status" role="status" aria-live="polite">
@@ -217,7 +291,7 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
 .revenue-card,
 .invoice-panel,
 .invoice-detail-panel,
-.payments-handoff-panel {
+.payment-reconciliation-panel {
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
@@ -270,16 +344,12 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
   display: grid;
 }
 
-.payments-handoff-panel,
 .invoice-detail-panel {
   display: grid;
   gap: 8px;
   padding: 20px;
 }
 
-.payments-handoff-panel p,
-.payments-handoff-panel h2,
-.payments-handoff-panel span,
 .invoice-detail-panel p,
 .invoice-detail-panel h2,
 .invoice-detail-panel dl,
@@ -287,24 +357,16 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
   margin: 0;
 }
 
-.payments-handoff-panel p,
 .invoice-detail-panel p {
   color: var(--color-brand-primary);
   font-size: 12px;
   font-weight: 800;
 }
 
-.payments-handoff-panel h2,
 .invoice-detail-panel h2 {
   color: var(--color-text-primary);
   font-size: 16px;
   line-height: 22px;
-}
-
-.payments-handoff-panel span {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
 }
 
 .invoice-detail-panel dl {
@@ -362,6 +424,89 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
   font-weight: 800;
 }
 
+.payment-reconciliation-panel {
+  display: grid;
+}
+
+.payment-reconciliation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 18px 20px;
+}
+
+.payment-reconciliation-heading div {
+  display: grid;
+  gap: 4px;
+}
+
+.payment-reconciliation-heading p,
+.payment-reconciliation-heading h2,
+.payment-reconciliation-heading span,
+.payment-detail-panel p,
+.payment-detail-panel span {
+  margin: 0;
+}
+
+.payment-reconciliation-heading p,
+.payment-detail-panel p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.payment-reconciliation-heading h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.payment-reconciliation-heading span,
+.payment-detail-panel span {
+  max-width: 420px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.payment-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(120px, 1fr) minmax(92px, 0.8fr) minmax(112px, 1fr) minmax(110px, 1fr) minmax(130px, 1fr) minmax(190px, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 14px var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.payment-row--head {
+  min-height: 42px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.payment-row--selected {
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
+}
+
+.payment-row strong {
+  color: var(--color-text-primary);
+  font-weight: 800;
+}
+
+.payment-detail-panel {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 16px 20px;
+  background: var(--color-surface-muted);
+}
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -389,11 +534,13 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
 }
 
 @media (max-width: 920px) {
-  .invoice-panel {
+  .invoice-panel,
+  .payment-reconciliation-panel {
     overflow-x: auto;
   }
 
-  .invoice-row {
+  .invoice-row,
+  .payment-row {
     min-width: 860px;
   }
 }
@@ -421,6 +568,11 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
 
   .chart-bar {
     width: 14px;
+  }
+
+  .payment-reconciliation-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

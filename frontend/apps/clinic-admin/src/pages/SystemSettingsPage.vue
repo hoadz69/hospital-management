@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import {
   buildSystemSettingsSections,
   clinicInfoFields,
   createWorkingHoursDraft,
+  getSystemSettingsSectionContent,
   toggleWorkingHoursRow,
   workingHoursRows,
   type WorkingHoursRow,
@@ -14,6 +15,7 @@ const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
+const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
 
 function sectionClass(section: SystemSettingsSection) {
   return {
@@ -59,8 +61,15 @@ function toggleWorkingHours(row: WorkingHoursRow) {
     </aside>
 
     <div class="settings-content">
-      <section class="settings-card" aria-labelledby="clinic-info-title">
-        <h2 id="clinic-info-title">Clinic info</h2>
+      <section
+        v-if="selectedSectionContent.kind === 'clinic-info'"
+        class="settings-card"
+        aria-labelledby="clinic-info-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="clinic-info-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
 
         <label v-for="field in clinicInfoFields" :key="field.id" class="field-row">
           <span>{{ field.label }}<strong v-if="field.required"> *</strong></span>
@@ -68,8 +77,15 @@ function toggleWorkingHours(row: WorkingHoursRow) {
         </label>
       </section>
 
-      <section class="settings-card settings-card--compact" aria-labelledby="working-hours-title">
-        <h2 id="working-hours-title">Working hours weekly</h2>
+      <section
+        v-else-if="selectedSectionContent.kind === 'working-hours'"
+        class="settings-card settings-card--compact"
+        aria-labelledby="working-hours-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="working-hours-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
 
         <article v-for="row in workingHoursDraft" :key="row.id" class="working-hours-row">
           <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
@@ -81,6 +97,13 @@ function toggleWorkingHours(row: WorkingHoursRow) {
             {{ row.enabled ? "Tắt" : "Bật" }}
           </button>
         </article>
+      </section>
+
+      <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
+        <p>Local handoff</p>
+        <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
+        <span>{{ selectedSectionContent.helper }}</span>
+        <strong>{{ selectedSectionContent.nextScope }}</strong>
       </section>
 
       <p v-if="settingsActionStatus" class="settings-action-status" role="status" aria-live="polite">
@@ -163,6 +186,19 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   gap: var(--space-2);
 }
 
+.settings-card-heading {
+  display: grid;
+  gap: 4px;
+}
+
+.settings-card-heading p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
 .settings-card h2 {
   margin: 0;
   color: var(--color-text-primary);
@@ -174,6 +210,38 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 .settings-card--compact h2 {
   font-size: 14px;
   line-height: 20px;
+}
+
+.settings-handoff-card {
+  gap: 8px;
+}
+
+.settings-handoff-card p,
+.settings-handoff-card h2,
+.settings-handoff-card span,
+.settings-handoff-card strong {
+  margin: 0;
+}
+
+.settings-handoff-card p {
+  color: var(--color-brand-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.settings-handoff-card span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.settings-handoff-card strong {
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .field-row {
