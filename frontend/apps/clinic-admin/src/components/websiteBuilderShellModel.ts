@@ -18,6 +18,13 @@ export type BuilderSection = {
   isVisible: boolean;
 };
 
+export type BuilderShellPanelId = "sections" | "properties";
+
+export type BuilderShellLayoutState = {
+  isSectionRailCollapsed: boolean;
+  isPropertyPanelCollapsed: boolean;
+};
+
 export type BuilderBreakpoint = {
   id: BuilderBreakpointId;
   icon: string;
@@ -203,4 +210,20 @@ export function getMovedBuilderSectionIds(
   ];
 
   return nextSectionIds;
+}
+
+export function createBuilderShellLayoutState(): BuilderShellLayoutState {
+  return {
+    isSectionRailCollapsed: false,
+    isPropertyPanelCollapsed: false
+  };
+}
+
+export function toggleBuilderShellPanel(
+  state: BuilderShellLayoutState,
+  panelId: BuilderShellPanelId
+): BuilderShellLayoutState {
+  return panelId === "sections"
+    ? { ...state, isSectionRailCollapsed: !state.isSectionRailCollapsed }
+    : { ...state, isPropertyPanelCollapsed: !state.isPropertyPanelCollapsed };
 }

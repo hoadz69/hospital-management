@@ -6,6 +6,44 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-WEBSITE-BUILDER-COLLAPSE-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Website Builder shell collapse controls dùng layout-state model testable thay vì page-local boolean flips rải trong handler.
+
+Scope:
+- Frontend Clinic Admin only: Website Builder shell model/page/type-test.
+- Không thêm builder draft API, workspace preference persistence, backend call, Figma change, hoặc runtime publish/apply smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/websiteBuilderShellModel.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderShellPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteBuilderShellModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createBuilderShellLayoutState` tạo state mở mặc định cho section rail và property panel.
+- `toggleBuilderShellPanel` trả state mới, chỉ toggle đúng panel được chọn.
+- Website Builder page dùng helper model cho `toggleSectionRail` và `togglePropertyPanel`, UI/copy hiện có được giữ.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for WebsiteBuilderShellPage.vue, toggleSectionRail, and builderSections.
+RED focused clinic-admin typecheck failed on missing createBuilderShellLayoutState/toggleBuilderShellPanel/BuilderShellLayoutState.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/websiteBuilderShellModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Website Builder collapse state is local shell layout state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-PUB-PATIENT-LABS-MARK-READ-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

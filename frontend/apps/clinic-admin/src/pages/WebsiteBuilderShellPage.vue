@@ -7,9 +7,11 @@ import {
   builderSections,
   builderTopbarState,
   builderZoomLevels,
+  createBuilderShellLayoutState,
   getBuilderInspectorFields,
   getMovedBuilderSectionIds,
   getBuilderPreviewServices,
+  toggleBuilderShellPanel,
   type BuilderBreakpointId,
   type BuilderInspectorTabId,
   type BuilderSection,
@@ -22,8 +24,7 @@ const selectedSectionId = ref<BuilderSectionId>("hero");
 const activeZoom = ref<(typeof builderZoomLevels)[number]>("75%");
 const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => section.id));
 const openSectionMenuId = ref<BuilderSectionId | null>(null);
-const isSectionRailCollapsed = ref(false);
-const isPropertyPanelCollapsed = ref(false);
+const layoutState = ref(createBuilderShellLayoutState());
 const conflictAuditMessage = ref("");
 const builderActionStatus = ref("");
 
@@ -61,6 +62,8 @@ const previewPageStyle = computed(() => ({
   minHeight: `${activePreviewCanvas.value.minHeight}px`,
   transform: `scale(${zoomScale.value})`
 }));
+const isSectionRailCollapsed = computed(() => layoutState.value.isSectionRailCollapsed);
+const isPropertyPanelCollapsed = computed(() => layoutState.value.isPropertyPanelCollapsed);
 
 function selectSection(sectionId: BuilderSectionId) {
   selectedSectionId.value = sectionId;
@@ -100,13 +103,13 @@ function setActiveTab(tabId: BuilderInspectorTabId) {
 }
 
 function toggleSectionRail() {
-  isSectionRailCollapsed.value = !isSectionRailCollapsed.value;
+  layoutState.value = toggleBuilderShellPanel(layoutState.value, "sections");
   builderActionStatus.value =
     `UI-only: ${isSectionRailCollapsed.value ? "thu gọn" : "mở"} section rail bằng transition 180ms; chưa lưu workspace preference.`;
 }
 
 function togglePropertyPanel() {
-  isPropertyPanelCollapsed.value = !isPropertyPanelCollapsed.value;
+  layoutState.value = toggleBuilderShellPanel(layoutState.value, "properties");
   builderActionStatus.value =
     `UI-only: ${isPropertyPanelCollapsed.value ? "thu gọn" : "mở"} property panel bằng transition 180ms; chưa lưu workspace preference.`;
 }
