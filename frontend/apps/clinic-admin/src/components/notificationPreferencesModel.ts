@@ -31,6 +31,14 @@ export type NotificationPreferenceDraft = {
   digestMode: DigestModeValue;
 };
 
+export type NotificationTestProbe = {
+  eventId: string;
+  eventLabel: string;
+  channels: PreferenceChannelValue[];
+  digestMode: DigestModeValue;
+  quietHoursEnabled: boolean;
+};
+
 export const notificationPreferenceChannels: PreferenceChannel[] = [
   { value: "in-app", label: "In-app" },
   { value: "email", label: "Email" },
@@ -163,5 +171,20 @@ export function selectDigestMode(
     digestMode,
     rows: draft.rows.map((row) => ({ ...row, enabledChannels: [...row.enabledChannels] })),
     quietHours: { ...draft.quietHours }
+  };
+}
+
+export function createNotificationTestProbe(
+  draft: NotificationPreferenceDraft,
+  rowId: string
+): NotificationTestProbe {
+  const row = draft.rows.find((item) => item.id === rowId);
+
+  return {
+    eventId: rowId,
+    eventLabel: row?.label ?? "Unknown event",
+    channels: row ? [...row.enabledChannels] : [],
+    digestMode: draft.digestMode,
+    quietHoursEnabled: draft.quietHours.enabled
   };
 }

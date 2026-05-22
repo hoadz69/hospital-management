@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATION-TEST-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Notification Preferences `Test notification` tạo được local probe từ preference draft hiện tại thay vì chỉ báo status-only.
+
+Scope:
+- Frontend Clinic Admin only: Notification Preferences model/page/type-test.
+- Không thêm notification-service delivery API, provider, realtime, backend call, Figma change, hoặc runtime smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/notificationPreferencesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createNotificationTestProbe` trả event label, channels, digest mode, quiet-hours state từ draft hiện tại.
+- Missing event không invent channel và dùng fallback label ổn định.
+- Notification Preferences page render local test probe sau khi bấm `Test notification`.
+- Matrix/quiet-hours/digest changes clear probe cũ để tránh stale preview.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for createNotificationPreferenceDraft/toggleNotificationChannel; direct callers are NotificationPreferencesPage and notificationPreferencesModel type-test, affected processes 0.
+RED focused clinic-admin typecheck failed on missing createNotificationTestProbe.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/notificationPreferencesModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Notification Test probe is local UI state only; runtime/API smoke skipped because no backend call or persistent delivery is introduced.
+
 **FE-CAD-STAFF-ONE-OFF-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import {
   createNotificationPreferenceDraft,
+  createNotificationTestProbe,
   defaultDigestMode,
   isChannelEnabled,
   notificationDigestOptions,
@@ -12,6 +13,7 @@ import {
   toggleNotificationChannel,
   toggleQuietHours,
   type DigestOption,
+  type NotificationTestProbe,
   type PreferenceChannel,
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
@@ -20,9 +22,11 @@ const preferenceDraft = ref(
   createNotificationPreferenceDraft(notificationPreferenceRows, quietHoursPreference, defaultDigestMode)
 );
 const preferenceStatus = ref("");
+const testProbe = ref<NotificationTestProbe | null>(null);
 
 function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
   preferenceDraft.value = toggleNotificationChannel(preferenceDraft.value, row.id, channel.value);
+  testProbe.value = null;
   const enabled = isChannelEnabled(
     preferenceDraft.value.rows.find((item) => item.id === row.id) ?? row,
     channel.value
@@ -33,6 +37,7 @@ function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
 
 function recordQuietHoursAction() {
   preferenceDraft.value = toggleQuietHours(preferenceDraft.value);
+  testProbe.value = null;
   preferenceStatus.value =
     `Quiet hours ${preferenceDraft.value.quietHours.start} - ${preferenceDraft.value.quietHours.end} đã ${
       preferenceDraft.value.quietHours.enabled ? "bật" : "tắt"
@@ -41,13 +46,15 @@ function recordQuietHoursAction() {
 
 function recordDigestAction(option: DigestOption) {
   preferenceDraft.value = selectDigestMode(preferenceDraft.value, option.value);
+  testProbe.value = null;
   preferenceStatus.value =
     `Digest mode ${option.label} đã chọn trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
 
 function recordProbeAction() {
+  testProbe.value = createNotificationTestProbe(preferenceDraft.value, preferenceDraft.value.rows[0]?.id ?? "booking-created");
   preferenceStatus.value =
-    "UI-only: Test thông báo chờ notification-service delivery contract; chưa phát In-app, Email, SMS hoặc Zalo OA.";
+    `${testProbe.value.eventLabel}: dựng test notification local qua ${testProbe.value.channels.length} channel; chưa phát In-app, Email, SMS hoặc Zalo OA.`;
 }
 </script>
 
@@ -129,6 +136,16 @@ function recordProbeAction() {
     <p v-if="preferenceStatus" class="preference-status" role="status" aria-live="polite">
       {{ preferenceStatus }}
     </p>
+
+    <section v-if="testProbe" class="test-probe-card" aria-labelledby="test-probe-title">
+      <p>Local test notification</p>
+      <h3 id="test-probe-title">{{ testProbe.eventLabel }}</h3>
+      <span>
+        Channels: {{ testProbe.channels.length > 0 ? testProbe.channels.join(", ") : "none" }}
+        · Digest: {{ testProbe.digestMode }}
+        · Quiet hours: {{ testProbe.quietHoursEnabled ? "on" : "off" }}
+      </span>
+    </section>
   </section>
 </template>
 
@@ -349,6 +366,36 @@ function recordProbeAction() {
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.test-probe-card {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.test-probe-card p,
+.test-probe-card h3,
+.test-probe-card span {
+  margin: 0;
+}
+
+.test-probe-card p,
+.test-probe-card span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.test-probe-card h3 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 20px;
 }
 
 @media (max-width: 980px) {
