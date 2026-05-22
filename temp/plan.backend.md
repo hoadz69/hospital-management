@@ -6,6 +6,65 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-CAD-APT-RANGE-QUERY-01 — Done/Verified source/local + runtime API smoke.**
+
+Goal:
+- Cho phép Clinic Admin Appointment Calendar đọc lịch hẹn theo khoảng ngày `from/to` để day/week/month không còn chỉ gọi một `date` rồi lọc UI-only.
+
+Scope:
+- Booking Service read-only appointment list query.
+- API Gateway Booking forward-only route/client plus pre-forward invalid range guard.
+- Không đổi create/status mutation, không thêm DB migration, không đổi auth model.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/*Appointment*`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Implementation rules:
+- Giữ `date` query tương thích cho call cũ.
+- Nếu có `from/to`, validate cả hai là ISO date và `from <= to`; lỗi input trả `400`.
+- Query luôn tenant-scoped; không fallback tenant/date hardcoded.
+- Gateway forward nguyên query string hợp lệ tới Booking Service và giữ tenant/correlation headers.
+
+Acceptance criteria:
+- Booking `GET /api/tenants/{tenantId}/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD` trả các appointment trong inclusive range.
+- `date=YYYY-MM-DD` vẫn hoạt động như trước.
+- Invalid range trả `400`.
+- Gateway forward `from/to` thay vì drop query string.
+- Focused Booking + Gateway tests RED rồi GREEN; full backend build/test PASS trước khi Done.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler, IAppointmentRepository, DapperAppointmentRepository, MapBookingEndpoints, BookingGatewayEndpoints, createClinicOperationsApiClient, createClinicOperationsClient, and filterAppointmentsForCalendar.
+RED Booking focused tests failed on missing ListByDateRangeAsync/handler overload; RED Gateway focused tests failed on old IBookingServiceClient signature; RED Gateway invalid-range follow-up failed 200 vs expected 400; RED clinic-admin typecheck failed because listAppointments only accepted string.
+GREEN focused Booking tests PASS 13/13.
+GREEN focused ApiGateway ClinicOperations tests PASS 18/18.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Backend restore PASS.
+Backend build PASS 0 warnings/errors.
+Backend test PASS 484/484.
+Frontend full typecheck PASS.
+Frontend full build PASS.
+GitNexus detect MEDIUM expected because this is cross-lane Booking/Gateway/Clinic Admin appointment range scope plus pre-existing AGENTS/CLAUDE metadata dirty.
+```
+
+Runtime smoke:
+- Booking Service and API Gateway runtime-smoke artifacts were published from current source, uploaded through gitignored SSH env, and restarted only for those two containers.
+- Gateway smoke after `deploy.local.ps1` PASS: health `200`, legacy `date` `200`, week/month `from/to` `200`, reversed/partial/bad-format range `400`.
+- Recent container status Up; only known non-fatal `libgssapi_krb5.so.2` log line appeared.
+
+Current stopping point:
+- Booking Service and API Gateway support read-only appointment `from/to` range query while `date` remains compatible; Gateway also rejects malformed/partial/reversed `from/to` before downstream forwarding.
+- Source/local and runtime API smoke are complete for the appointment range read path.
+
 **BE-TPL-TENANT-REGISTRY-GATEWAY-01 — Done/Verified source/local.**
 
 Goal:

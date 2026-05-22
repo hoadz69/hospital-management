@@ -6,6 +6,56 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-APT-RANGE-QUERY-01 — Done/Verified source/build.**
+
+Goal:
+- Appointment Calendar dùng API range `from/to` theo chế độ day/week/month thay vì chỉ gọi một ngày rồi để week/month/status là UI-only filter.
+
+Scope:
+- Frontend shared Clinic Operations client + Clinic Admin appointment page/model.
+- Paired backend route: `BE-CAD-APT-RANGE-QUERY-01`.
+- Không redesign layout, không thêm Figma, không đổi create/status mutation, không thêm mock-only feature.
+
+Files touched:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/components/appointmentCalendarModel.ts`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/*appointment*`
+
+Implementation rules:
+- Day mode gọi `from=selectedDate&to=selectedDate`.
+- Week mode gọi inclusive Monday-Sunday quanh selected date.
+- Month mode gọi từ ngày đầu tới ngày cuối tháng.
+- Status filter giữ là UI filter trên kết quả range hiện có.
+- Missing real API vẫn dùng wrapper/fallback hiện hữu, không thêm mock fallback mới ngoài pattern đang có.
+
+Acceptance criteria:
+- API client expose list appointments by `{ from, to }` và giữ tương thích call theo `date`.
+- `/appointments` đổi mode hoặc ngày sẽ reload range đúng.
+- Calendar rows dùng dữ liệu API-backed range; status filter không quyết định server query.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient, createClinicOperationsClient, and filterAppointmentsForCalendar.
+RED clinic-admin typecheck failed because listAppointments only accepted string, not { from, to }.
+GREEN focused clinic-admin typecheck PASS.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+Paired backend focused Booking tests PASS 13/13 and ApiGateway BookingRoute tests PASS 3/3.
+Backend restore/build/test PASS 483/483.
+git diff --check PASS with LF/CRLF warnings only.
+GitNexus detect HIGH expected because this is cross-lane Booking/Gateway/Clinic Admin appointment range scope plus pre-existing AGENTS/CLAUDE metadata dirty.
+```
+
+Runtime smoke:
+- Read-only UI/API smoke optional after backend source passes; use Vite same-origin proxy + Gateway/Booking if services are available.
+
+Current stopping point:
+- Appointment Calendar now loads API range by day/week/month and keeps status/staff/service as UI filters over the loaded range.
+- Runtime UI smoke skipped because source/typecheck/build and paired backend contract tests passed; no provider/runtime side effect.
+
 **FE-TPL-LIBRARY-API-01 — Done/Verified source/typecheck/build.**
 
 Goal:
