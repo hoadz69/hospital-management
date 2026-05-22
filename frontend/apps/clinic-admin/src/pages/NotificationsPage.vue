@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import {
+  buildNotificationFilterCounts,
+  buildNotificationFilters,
   filterNotificationItems,
-  notificationFilters,
   notificationsInboxItems,
-  notificationsInboxUnreadTotal,
+  markNotificationItemsRead,
   type NotificationFilterValue,
   type NotificationInboxItem,
   type NotificationInboxTone
 } from "../components/notificationsInboxModel";
 
 const activeFilter = ref<NotificationFilterValue>("unread");
+const inboxItems = ref<NotificationInboxItem[]>(notificationsInboxItems.map((item) => ({ ...item })));
 const notificationActionStatus = ref("");
-const visibleItems = computed(() => filterNotificationItems(notificationsInboxItems, activeFilter.value));
+const notificationCounts = computed(() => buildNotificationFilterCounts(inboxItems.value));
+const notificationFilters = computed(() => buildNotificationFilters(notificationCounts.value));
+const unreadTotal = computed(() => notificationCounts.value.unread);
+const visibleItems = computed(() => filterNotificationItems(inboxItems.value, activeFilter.value));
 
 function notificationRowClass(item: NotificationInboxItem) {
   return {
@@ -26,15 +31,22 @@ function iconClass(tone: NotificationInboxTone) {
 }
 
 function recordMarkAllRead() {
+  if (unreadTotal.value === 0) {
+    notificationActionStatus.value = "Inbox hiện không còn thông báo chưa đọc.";
+    return;
+  }
+
+  const previousUnreadTotal = unreadTotal.value;
+  inboxItems.value = markNotificationItemsRead(inboxItems.value);
   notificationActionStatus.value =
-    "UI-only: Mark all read chờ notification-service mark-read API; chưa thay đổi persistence.";
+    `Đã đánh dấu ${previousUnreadTotal} thông báo là đã đọc trong inbox hiện tại; persistence vẫn chờ notification-service mark-read API.`;
 }
 </script>
 
 <template>
   <section class="notifications-page">
     <header class="notifications-header">
-      <h2>Inbox ({{ notificationsInboxUnreadTotal }} chưa đọc)</h2>
+      <h2>Inbox ({{ unreadTotal }} chưa đọc)</h2>
 
       <div class="filter-tabs" role="tablist" aria-label="Notification filters">
         <button
@@ -50,7 +62,9 @@ function recordMarkAllRead() {
 
       <span class="header-spacer" aria-hidden="true"></span>
 
-      <button class="mark-read-button" type="button" @click="recordMarkAllRead">Mark all read</button>
+      <button class="mark-read-button" type="button" :disabled="unreadTotal === 0" @click="recordMarkAllRead">
+        Mark all read
+      </button>
     </header>
 
     <p v-if="notificationActionStatus" class="notification-action-status" role="status" aria-live="polite">
@@ -58,6 +72,9 @@ function recordMarkAllRead() {
     </p>
 
     <section class="notification-list" aria-label="Notifications inbox">
+      <p v-if="visibleItems.length === 0" class="notification-empty-state">
+        Không có thông báo phù hợp bộ lọc hiện tại.
+      </p>
       <article v-for="item in visibleItems" :key="item.id" :class="notificationRowClass(item)">
         <span v-if="item.unread" class="unread-dot" aria-label="Unread notification"></span>
 
@@ -143,6 +160,11 @@ function recordMarkAllRead() {
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.mark-read-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
 }
 
 .mark-read-button:focus-visible,
@@ -268,6 +290,15 @@ function recordMarkAllRead() {
   font-size: 11px;
   line-height: 15px;
   white-space: nowrap;
+}
+
+.notification-empty-state {
+  margin: 0;
+  padding: 18px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
 }
 
 @media (max-width: 900px) {

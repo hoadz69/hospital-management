@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATIONS-MARK-READ-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Notifications `Mark all read` cập nhật inbox state hiện tại thay vì chỉ báo UI-only.
+
+Scope:
+- Frontend Clinic Admin only: notifications inbox model/type-test and Notifications page.
+- Không thêm notification-service API, không đổi routing/layout lớn, không persist backend.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/notificationsInboxModel.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/notificationsInboxModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Unread count/filter labels được tính từ current inbox items, không còn hardcoded `12`.
+- `Mark all read` clear unread state cho current inbox rows mà không mutate source fixture.
+- Khi unread count về 0, button disabled và unread filter hiển thị empty state rõ.
+- Status copy nói rõ local inbox state đã cập nhật, persistence còn chờ notification-service mark-read API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for filterNotificationItems and buildNotificationFilterCounts; NotificationsPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing markNotificationItemsRead.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/notificationsInboxModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Mark-all-read is local inbox behavior only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-OA-TENANT-LIST-CSV-EXPORT-01 — Done/Verified source/typecheck/build.**
 
 Goal:

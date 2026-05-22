@@ -22,15 +22,15 @@ export type NotificationInboxItem = {
 
 export type NotificationFilterCounts = Record<NotificationFilterValue, number>;
 
-export const notificationsInboxUnreadTotal = 12;
-
-export const notificationFilters: NotificationFilter[] = [
-  { value: "unread", label: "Unread (12)" },
-  { value: "all", label: "All" },
-  { value: "booking", label: "Booking" },
-  { value: "payment", label: "Payment" },
-  { value: "alert", label: "Alert" }
-];
+export function buildNotificationFilters(counts: NotificationFilterCounts): NotificationFilter[] {
+  return [
+    { value: "unread", label: `Unread (${counts.unread})` },
+    { value: "all", label: `All (${counts.all})` },
+    { value: "booking", label: `Booking (${counts.booking})` },
+    { value: "payment", label: `Payment (${counts.payment})` },
+    { value: "alert", label: `Alert (${counts.alert})` }
+  ];
+}
 
 export const notificationsInboxItems: NotificationInboxItem[] = [
   {
@@ -97,7 +97,7 @@ export const notificationsInboxItems: NotificationInboxItem[] = [
 
 export function buildNotificationFilterCounts(items: readonly NotificationInboxItem[]): NotificationFilterCounts {
   return {
-    unread: notificationsInboxUnreadTotal,
+    unread: items.filter((item) => item.unread).length,
     all: items.length,
     booking: items.filter((item) => item.type === "booking").length,
     payment: items.filter((item) => item.type === "payment").length,
@@ -118,4 +118,8 @@ export function filterNotificationItems(
   }
 
   return items.filter((item) => item.type === activeFilter);
+}
+
+export function markNotificationItemsRead(items: readonly NotificationInboxItem[]): NotificationInboxItem[] {
+  return items.map((item) => ({ ...item, unread: false }));
 }
