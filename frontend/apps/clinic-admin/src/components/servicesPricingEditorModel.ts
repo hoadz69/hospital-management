@@ -1,9 +1,17 @@
-import type { ClinicService, ServiceCategory, StaffMember, UpsertServiceRequest } from "@clinic-saas/shared-types";
+import type { ClinicService, ServiceCategory, StaffMember, UpdateStaffScheduleRequest, UpsertServiceRequest } from "@clinic-saas/shared-types";
 
 export type ServicesPricingGroup = {
   category: ServiceCategory;
   label: string;
   services: ClinicService[];
+};
+
+export type DoctorAssignmentOption = {
+  id: string;
+  fullName: string;
+  displayName: string;
+  specialization: string;
+  isAssigned: boolean;
 };
 
 export const categoryOptions: { value: ServiceCategory | "all"; label: string }[] = [
@@ -58,6 +66,36 @@ export function getAssignedDoctorNames(staff: StaffMember[], serviceId: string):
   return staff
     .filter((member) => member.role === "doctor" && member.status === "active" && member.assignedServices.includes(serviceId))
     .map((member) => formatDoctorChip(member.fullName));
+}
+
+export function getDoctorAssignmentOptions(staff: StaffMember[], serviceId: string): DoctorAssignmentOption[] {
+  return staff
+    .filter((member) => member.role === "doctor" && member.status === "active")
+    .map((member) => ({
+      id: member.id,
+      fullName: member.fullName,
+      displayName: formatDoctorChip(member.fullName),
+      specialization: member.specialization,
+      isAssigned: member.assignedServices.includes(serviceId)
+    }));
+}
+
+export function buildStaffServiceAssignmentRequest(
+  member: StaffMember,
+  serviceId: string,
+  isAssigned: boolean
+): UpdateStaffScheduleRequest {
+  const assignedServices = new Set(member.assignedServices);
+  if (isAssigned) {
+    assignedServices.add(serviceId);
+  } else {
+    assignedServices.delete(serviceId);
+  }
+
+  return {
+    schedule: member.schedule.map((item) => ({ ...item })),
+    assignedServices: [...assignedServices]
+  };
 }
 
 function formatDoctorChip(fullName: string): string {

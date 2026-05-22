@@ -6,6 +6,49 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SVC-DOCTOR-ASSIGN-01 — Done/Verified source/typecheck/build + browser mock UI smoke.**
+
+Goal:
+- Services page cho phép gán/bỏ gán bác sĩ active cho dịch vụ đang chọn bằng contract staff schedule đã có, thay cho chip `+ Them` UI-only.
+
+Scope:
+- Frontend Clinic Admin only: Services pricing model, `/services` page, type-test.
+- Dùng `clinicOperationsClient.updateStaffSchedule(staffId, { schedule, assignedServices })`.
+- Không đổi backend, không đổi service create/update contract, không redesign layout, không thêm mock fallback mới.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/servicesPricingEditorModel.ts`
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/servicesPricingEditorModel.type-test.ts`
+
+Implementation rules:
+- Chỉ hiển thị bác sĩ `role=doctor` và `status=active`.
+- Khi gán/bỏ gán, giữ nguyên `member.schedule`, chỉ thêm/xóa selected `serviceId` trong `assignedServices`.
+- Chỉ gọi mutation cho bác sĩ có thay đổi; cập nhật local `staff` từ response trả về.
+- Dịch vụ mới chưa có id phải được lưu trước khi gán bác sĩ.
+
+Acceptance criteria:
+- `/services` hiển thị checkbox assignment theo dịch vụ đang chọn.
+- `Luu phan cong` disabled khi chưa có thay đổi, gọi `updateStaffSchedule` khi có thay đổi.
+- UI báo success/error và cập nhật số/tên bác sĩ đã gán sau khi lưu.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus index refreshed. Impact LOW for getAssignedDoctorNames and createClinicOperationsClient; ServicesPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing services pricing assignment helpers.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM expected Services page/model/type-test scope plus pre-existing AGENTS/CLAUDE metadata dirty.
+Browser mock UI smoke PASS on temporary Clinic Admin Vite http://127.0.0.1:5184/services: toggled one doctor assignment, saved, success `Da cap nhat 1 bac si cho dich vu.` appeared; console only favicon 404; Vite stopped.
+```
+
+Current stopping point:
+- Source/build/browser-smoke complete.
+- Real runtime API smoke skipped because mutation reuses the already verified Catalog staff schedule endpoint from `FE-CAD-STAFF-SCHEDULE-UI-01`; this slice changed only Services UI orchestration over that contract.
+
 **FE-CAD-APT-RANGE-QUERY-01 — Done/Verified source/build.**
 
 Goal:

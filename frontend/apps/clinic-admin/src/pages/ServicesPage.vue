@@ -3,9 +3,10 @@ import { computed, onMounted, ref } from "vue";
 import type { ClinicService, ServiceStatus, StaffMember, UpsertServiceRequest } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
+  buildStaffServiceAssignmentRequest,
   categoryLabel,
   categoryOptions,
-  getAssignedDoctorNames,
+  getDoctorAssignmentOptions,
   groupServicesForPricingEditor,
   selectInitialServiceId,
   toServiceEditorDraft
@@ -26,8 +27,10 @@ const emptyDraft: UpsertServiceRequest = {
 
 const loading = ref(false);
 const savingService = ref(false);
+const savingAssignments = ref(false);
 const errorMessage = ref("");
 const formMessage = ref("");
+const assignmentMessage = ref("");
 const dataSource = ref<ClinicOperationsSource>("mock");
 const activeTab = ref<EditorTab>("services");
 const selectedServiceId = ref<string | null>(null);
@@ -35,17 +38,26 @@ const editingService = ref<ClinicService | null>(null);
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
 const formDraft = ref<UpsertServiceRequest>({ ...emptyDraft });
+const assignmentDraft = ref<Record<string, boolean>>({});
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const groupedServices = computed(() => groupServicesForPricingEditor(services.value));
 const selectedService = computed(() => services.value.find((service) => service.id === selectedServiceId.value) ?? null);
-const assignedDoctorNames = computed(() => {
-  if (!selectedService.value) {
+const doctorAssignmentOptions = computed(() => {
+  if (!selectedServiceId.value) {
     return [];
   }
 
-  return getAssignedDoctorNames(staff.value, selectedService.value.id);
+  return getDoctorAssignmentOptions(staff.value, selectedServiceId.value);
 });
+const assignedDoctorNames = computed(() =>
+  doctorAssignmentOptions.value
+    .filter((doctor) => doctor.isAssigned)
+    .map((doctor) => doctor.displayName)
+);
+const hasAssignmentChanges = computed(() =>
+  doctorAssignmentOptions.value.some((doctor) => (assignmentDraft.value[doctor.id] ?? false) !== doctor.isAssigned)
+);
 const categorySummaries = computed(() =>
   categoryOptions
     .filter((option) => option.value !== "all")
@@ -94,6 +106,8 @@ function selectService(service: ClinicService) {
   editingService.value = service;
   formDraft.value = toServiceEditorDraft(service);
   formMessage.value = "";
+  assignmentMessage.value = "";
+  resetDoctorAssignmentDraft();
 }
 
 function openCreate() {
@@ -101,7 +115,15 @@ function openCreate() {
   editingService.value = null;
   formDraft.value = { ...emptyDraft };
   formMessage.value = "";
+  assignmentMessage.value = "";
+  assignmentDraft.value = {};
   activeTab.value = "services";
+}
+
+function resetDoctorAssignmentDraft() {
+  assignmentDraft.value = Object.fromEntries(
+    doctorAssignmentOptions.value.map((doctor) => [doctor.id, doctor.isAssigned])
+  );
 }
 
 async function saveService() {
@@ -127,6 +149,45 @@ async function saveService() {
     formMessage.value = error instanceof Error ? error.message : "Khong luu duoc dich vu.";
   } finally {
     savingService.value = false;
+  }
+}
+
+async function saveDoctorAssignments() {
+  if (!selectedServiceId.value) {
+    assignmentMessage.value = "Hay chon dich vu truoc khi gan bac si.";
+    return;
+  }
+
+  const changedDoctors = doctorAssignmentOptions.value.filter((doctor) => (assignmentDraft.value[doctor.id] ?? false) !== doctor.isAssigned);
+  if (changedDoctors.length === 0) {
+    assignmentMessage.value = "Chua co thay doi phan cong bac si.";
+    return;
+  }
+
+  savingAssignments.value = true;
+  assignmentMessage.value = "";
+  try {
+    const serviceId = selectedServiceId.value;
+    const updatedStaff = await Promise.all(
+      changedDoctors.map((doctor) => {
+        const member = staff.value.find((item) => item.id === doctor.id);
+        if (!member) {
+          throw new Error("Khong tim thay bac si trong danh sach hien tai.");
+        }
+
+        return clinicOperationsClient.updateStaffSchedule(
+          member.id,
+          buildStaffServiceAssignmentRequest(member, serviceId, assignmentDraft.value[member.id] === true)
+        );
+      })
+    );
+    staff.value = staff.value.map((member) => updatedStaff.find((item) => item.id === member.id) ?? member);
+    resetDoctorAssignmentDraft();
+    assignmentMessage.value = `Da cap nhat ${updatedStaff.length} bac si cho dich vu.`;
+  } catch (error) {
+    assignmentMessage.value = error instanceof Error ? error.message : "Khong luu duoc phan cong bac si.";
+  } finally {
+    savingAssignments.value = false;
   }
 }
 
@@ -278,16 +339,49 @@ onMounted(loadServices);
           </label>
 
           <div class="doctor-section">
-            <span>Bac si duoc phep kham</span>
-            <div class="doctor-chips">
-              <span v-for="doctorName in assignedDoctorNames" :key="doctorName" class="doctor-chip">
-                {{ doctorName }}
-                <span aria-hidden="true">x</span>
-              </span>
-              <span v-if="assignedDoctorNames.length === 0" class="doctor-chip doctor-chip--empty">
-                Chua gan bac si
-              </span>
-              <span class="doctor-chip doctor-chip--add">+ Them</span>
+            <div class="doctor-section-heading">
+              <span>Bac si duoc phep kham</span>
+              <small>{{ assignedDoctorNames.length }} dang duoc gan</small>
+            </div>
+
+            <StatePanel
+              v-if="assignmentMessage"
+              :title="assignmentMessage"
+              :tone="assignmentMessage.startsWith('Da ') ? 'success' : 'danger'"
+            />
+
+            <div v-if="!selectedServiceId" class="assignment-empty">
+              Luu dich vu truoc khi gan bac si.
+            </div>
+            <div v-else-if="doctorAssignmentOptions.length === 0" class="assignment-empty">
+              Chua co bac si active de gan dich vu.
+            </div>
+            <div v-else class="doctor-assignment-list">
+              <label
+                v-for="doctor in doctorAssignmentOptions"
+                :key="doctor.id"
+                class="doctor-assignment-row"
+                :class="{ 'doctor-assignment-row--selected': assignmentDraft[doctor.id] }"
+              >
+                <input v-model="assignmentDraft[doctor.id]" type="checkbox" :disabled="savingAssignments" />
+                <span class="doctor-assignment-meta">
+                  <strong>{{ doctor.displayName }}</strong>
+                  <small>{{ doctor.specialization || "Chua co chuyen khoa" }}</small>
+                </span>
+                <span class="doctor-assignment-state">{{ assignmentDraft[doctor.id] ? "Gan" : "Chua gan" }}</span>
+              </label>
+            </div>
+
+            <div v-if="selectedServiceId" class="doctor-assignment-actions">
+              <span>{{ assignedDoctorNames.length ? assignedDoctorNames.join(", ") : "Chua gan bac si" }}</span>
+              <AppButton
+                label="Luu phan cong"
+                size="sm"
+                variant="secondary"
+                :disabled="savingAssignments || !hasAssignmentChanges"
+                :loading="savingAssignments"
+                @click="saveDoctorAssignments"
+              />
             </div>
           </div>
 
@@ -584,29 +678,88 @@ onMounted(loadServices);
   gap: 8px;
 }
 
-.doctor-chips {
+.doctor-section-heading,
+.doctor-assignment-actions {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.doctor-section-heading small,
+.doctor-assignment-actions span,
+.doctor-assignment-meta small {
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.assignment-empty {
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.doctor-assignment-list {
+  display: grid;
   gap: 6px;
 }
 
-.doctor-chip {
-  min-height: 24px;
-  display: inline-flex;
+.doctor-assignment-row {
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px;
-  border-radius: 999px;
-  padding: 0 10px;
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--color-surface-muted);
+}
+
+.doctor-assignment-row--selected {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.doctor-assignment-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand-primary);
+}
+
+.doctor-assignment-meta {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.doctor-assignment-meta strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doctor-assignment-state {
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 700;
 }
 
-.doctor-chip--empty,
-.doctor-chip--add {
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
+.doctor-assignment-actions span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toggle-row {
