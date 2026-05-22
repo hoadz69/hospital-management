@@ -187,6 +187,18 @@ export function createWorkingHoursDraft(rows: readonly WorkingHoursRow[]): Worki
   return rows.map((row) => ({ ...row }));
 }
 
+export function createClinicInfoDraft(fields: readonly ClinicInfoField[]): ClinicInfoField[] {
+  return fields.map((field) => ({ ...field }));
+}
+
+export function updateClinicInfoField(
+  fields: readonly ClinicInfoField[],
+  fieldId: string,
+  value: string
+): ClinicInfoField[] {
+  return fields.map((field) => (field.id === fieldId ? { ...field, value } : { ...field }));
+}
+
 export function toggleWorkingHoursRow(rows: readonly WorkingHoursRow[], rowId: string): WorkingHoursRow[] {
   return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
 }

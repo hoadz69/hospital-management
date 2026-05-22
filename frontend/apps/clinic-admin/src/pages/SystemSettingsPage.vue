@@ -3,10 +3,13 @@ import { computed, ref } from "vue";
 import {
   buildSystemSettingsSections,
   clinicInfoFields,
+  createClinicInfoDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   toggleWorkingHoursRow,
+  updateClinicInfoField,
   workingHoursRows,
+  type ClinicInfoField,
   type WorkingHoursRow,
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
@@ -14,6 +17,7 @@ import {
 const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
+const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
 
@@ -28,6 +32,12 @@ function selectSection(section: SystemSettingsSection) {
   selectedSection.value = section.value;
   settingsActionStatus.value =
     `UI-only: đang xem ${section.label}; tenant settings section API chưa wired trong slice này.`;
+}
+
+function updateClinicInfo(field: ClinicInfoField, value: string) {
+  clinicInfoDraft.value = updateClinicInfoField(clinicInfoDraft.value, field.id, value);
+  settingsActionStatus.value =
+    `${field.label} đã cập nhật trong UI hiện tại; tenant info persistence vẫn chờ tenant settings API.`;
 }
 
 function toggleWorkingHours(row: WorkingHoursRow) {
@@ -71,9 +81,12 @@ function toggleWorkingHours(row: WorkingHoursRow) {
           <p>{{ selectedSectionContent.helper }}</p>
         </div>
 
-        <label v-for="field in clinicInfoFields" :key="field.id" class="field-row">
+        <label v-for="field in clinicInfoDraft" :key="field.id" class="field-row">
           <span>{{ field.label }}<strong v-if="field.required"> *</strong></span>
-          <input :value="field.value" readonly />
+          <input
+            :value="field.value"
+            @input="updateClinicInfo(field, ($event.target as HTMLInputElement).value)"
+          />
         </label>
       </section>
 

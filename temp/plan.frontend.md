@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SYSTEM-CLINIC-INFO-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings `Clinic info` thao tac duoc bang local draft thay vi render readonly fixture.
+
+Scope:
+- Frontend clinic-admin only: system settings model/page/type-test.
+- Khong them tenant settings API, persistence, backend call, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createClinicInfoDraft` clone array/field rows tu `clinicInfoFields`.
+- `updateClinicInfoField` tra draft moi, update dung field id, khong mutate draft cu, va giu nguyen value khi field id khong ton tai.
+- System Settings `Clinic info` render editable local inputs va status noi ro tenant-info persistence van la future API scope.
+- Working-hours local draft/toggle va section handoff hien co khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for clinicInfoFields/createWorkingHoursDraft/toggleWorkingHoursRow; SystemSettingsPage source review.
+RED focused clinic-admin typecheck failed on missing createClinicInfoDraft/updateClinicInfoField.
+GREEN runtime assertion PASS: npx tsx src/type-tests/systemSettingsModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Clinic info is local UI state only; runtime/API smoke skipped because no tenant settings API, persistence, or backend call is introduced.
+
 **FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

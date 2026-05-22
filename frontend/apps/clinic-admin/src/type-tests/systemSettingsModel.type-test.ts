@@ -1,12 +1,19 @@
 import {
+  clinicInfoFields,
+  createClinicInfoDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   toggleWorkingHoursRow,
+  updateClinicInfoField,
+  type ClinicInfoField,
   type SystemSettingsSectionContent,
   type WorkingHoursRow,
   workingHoursRows
 } from "../components/systemSettingsModel";
 
+const clinicInfoDraft = createClinicInfoDraft(clinicInfoFields);
+const updatedClinicInfoDraft = updateClinicInfoField(clinicInfoDraft, "hotline", "1900 6688");
+const missingClinicInfoDraft = updateClinicInfoField(clinicInfoDraft, "missing-field", "ignored");
 const draft = createWorkingHoursDraft(workingHoursRows);
 const toggledDraft = toggleWorkingHoursRow(draft, "sunday");
 const missingToggleDraft = toggleWorkingHoursRow(draft, "unknown-row");
@@ -17,6 +24,7 @@ const securityContent = getSystemSettingsSectionContent("security-2fa");
 toggledDraft[0].enabled satisfies boolean;
 toggledDraft[0].hours satisfies string;
 integrationsContent satisfies SystemSettingsSectionContent;
+clinicInfoDraft satisfies ClinicInfoField[];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -24,6 +32,15 @@ function assert(condition: unknown, message: string): asserts condition {
   }
 }
 
+assert(clinicInfoDraft !== clinicInfoFields, "Clinic-info draft must be a cloned array.");
+assert(clinicInfoDraft[0] !== clinicInfoFields[0], "Clinic-info draft must clone each field row.");
+assert(updatedClinicInfoDraft !== clinicInfoDraft, "Updating clinic info should return a new draft array.");
+assert(updatedClinicInfoDraft.find((field) => field.id === "hotline")?.value === "1900 6688", "Clinic-info update should replace the selected field value.");
+assert(clinicInfoDraft.find((field) => field.id === "hotline")?.value === "1900-XXXX", "Clinic-info update must not mutate the previous draft.");
+assert(
+  missingClinicInfoDraft.every((field, index) => field.value === clinicInfoDraft[index].value),
+  "Updating an unknown clinic-info field should keep existing draft values."
+);
 assert(draft !== workingHoursRows, "Working-hours draft must be a cloned array.");
 assert(draft[2].enabled === true, "Sunday fixture should start enabled.");
 assert(toggledDraft[2].enabled === false, "Toggling Sunday should update the current draft row.");

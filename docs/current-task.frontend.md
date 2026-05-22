@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-CAD-SYSTEM-CLINIC-INFO-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Clinic info now uses a cloned local draft, updates selected field values immutably, and renders editable local inputs with explicit tenant-info persistence handoff; no tenant settings API, persistence, or backend call was added.
 - **FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01**: Done/Verified source/typecheck/build. Public-web patient mobile `Lam moi` now emits a local refresh draft with checked UTC timestamp and explicit no-API/offline-sync copy; no patient portal API, service worker, cache offline, persistence, or backend call was added.
 - **FE-PUB-BOOKING-MANAGEMENT-DRAFT-LOCAL-01**: Done/Verified source/typecheck/build. Public Booking post-submit `Xác nhận chuyển`/`Xác nhận hủy` now creates a local management request draft with appointment id, masked phone, requested slot or cancel reason; no booking reschedule/cancel API, persistence, notification, or backend call was added.
 - **FE-PUB-PATIENT-MOBILE-ACCOUNT-ANCHOR-01**: Done/Verified source/typecheck/build. Public-web patient mobile tabbar `Tai khoan` now routes to the existing dashboard profile anchor, so all mobile tabs open production patient portal surfaces; no account API, profile persistence, PWA/offline sync, or backend call was added.
@@ -85,6 +86,8 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 - Backend sensitive-write encryption/audit contract is verified local + server-test; FE `auditReason` wiring is verified by real UI smoke.
 
 ## Verify Snapshot
+
+FE-CAD-SYSTEM-CLINIC-INFO-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for clinicInfoFields/createWorkingHoursDraft/toggleWorkingHoursRow, with SystemSettingsPage source review. RED focused clinic-admin typecheck failed on missing createClinicInfoDraft/updateClinicInfoField. GREEN runtime assertion PASS `npx tsx src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is local UI state and adds no backend call.
 
 FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for `patientMobileRefreshStatus`/`patientMobileTabs`; `PatientMobileShell` unindexed so source review fallback used. RED focused public-web typecheck failed on missing `createPatientMobileRefreshDraft`; GREEN focused public-web typecheck PASS, runtime assertion PASS `npx tsx apps/public-web/src/type-tests/patientMobileShell.type-test.ts`, `git diff --check` PASS with LF/CRLF warnings only, full frontend typecheck PASS, full frontend build PASS, GitNexus detect LOW. Runtime/browser/API smoke skipped because this is local mobile status state and adds no backend call.
 
