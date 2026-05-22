@@ -8,6 +8,11 @@ import { patientDashboardProfileTarget } from "./patientDashboardModel";
 
 export type PatientMobileTabId = "home" | "appointments" | "labs" | "messages" | "account";
 
+export type PatientMobileRefreshDraft = {
+  checkedAtUtc: string;
+  message: string;
+};
+
 export const patientMobileTabs = [
   { id: "home", label: "Trang chu", target: patientDashboardRoutePath },
   { id: "appointments", label: "Lich hen", target: patientAppointmentsRoutePath },
@@ -25,3 +30,15 @@ export const patientMobileUnavailableStatus =
 
 export const patientMobileRefreshStatus =
   "Lam moi: Dang cho PWA/offline sync contract. Chua goi API, service worker, cache offline hay ghi du lieu.";
+
+export function createPatientMobileRefreshDraft(now = new Date()): PatientMobileRefreshDraft {
+  const checkedAtUtc = now.toISOString();
+  const checkedTime = checkedAtUtc.slice(11, 16);
+
+  return {
+    checkedAtUtc,
+    message:
+      `Lam moi local luc ${checkedTime} UTC: da cap nhat trang thai hien thi, ` +
+      "chua goi API, service worker, cache offline hay ghi du lieu."
+  };
+}

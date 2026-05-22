@@ -1,10 +1,49 @@
 # Ke Hoach Frontend - Living Active Plan
 
-Ngay cap nhat: 2026-05-22
+Ngay cap nhat: 2026-05-23
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.frontend.history.md`; dashboard lane: `docs/current-task.frontend.md`.
 
 ## Current Active Slice
+
+**FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web patient mobile `Lam moi` thao tac duoc bang local refresh draft/status thay vi chi emit copy pending tinh.
+
+Scope:
+- Frontend public-web only: patient mobile nav model, mobile shell, mobile type-test.
+- Khong them patient portal API, service worker, cache offline, persistence, backend call, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientMobileNavModel.ts`
+- `frontend/apps/public-web/src/components/PatientMobileShell.vue`
+- `frontend/apps/public-web/src/type-tests/patientMobileShell.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createPatientMobileRefreshDraft` tao local draft co `checkedAtUtc` va message hien thi thoi diem check.
+- Message refresh van noi ro khong goi API, service worker, cache offline hay ghi du lieu.
+- Patient mobile shell `Lam moi` emit message tu draft moi thay vi copy tinh.
+- Existing patient mobile tab routes, booking FAB, active tab, va guarded patient routes khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientMobileRefreshStatus/patientMobileTabs; PatientMobileShell unindexed so source review fallback used.
+RED focused public-web typecheck failed on missing createPatientMobileRefreshDraft.
+GREEN focused public-web typecheck PASS.
+Runtime assertion PASS: npx tsx apps/public-web/src/type-tests/patientMobileShell.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Patient mobile refresh is local UI status only; runtime/browser/API smoke skipped because no backend call, service worker, offline cache, or persistent mutation is introduced.
 
 **FE-PUB-BOOKING-MANAGEMENT-DRAFT-LOCAL-01 — Done/Verified source/typecheck/build.**
 

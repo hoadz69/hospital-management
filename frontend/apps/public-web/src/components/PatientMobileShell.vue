@@ -2,7 +2,7 @@
 import { RouterLink } from "vue-router";
 import { bookingRoutePath } from "../router";
 import {
-  patientMobileRefreshStatus,
+  createPatientMobileRefreshDraft,
   patientMobileTabs,
   type PatientMobileTabId
 } from "./patientMobileNavModel";
@@ -14,11 +14,15 @@ defineProps<{
 const emit = defineEmits<{
   pending: [message: string];
 }>();
+
+function refreshMobilePortal() {
+  emit("pending", createPatientMobileRefreshDraft().message);
+}
 </script>
 
 <template>
   <div class="patient-mobile-shell" aria-label="Patient portal mobile controls">
-    <button class="mobile-refresh" type="button" @click="emit('pending', patientMobileRefreshStatus)">
+    <button class="mobile-refresh" type="button" @click="refreshMobilePortal">
       Lam moi
     </button>
 

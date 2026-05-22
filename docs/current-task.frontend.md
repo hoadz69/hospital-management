@@ -1,11 +1,12 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-22
+Ngay cap nhat: 2026-05-23
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01**: Done/Verified source/typecheck/build. Public-web patient mobile `Lam moi` now emits a local refresh draft with checked UTC timestamp and explicit no-API/offline-sync copy; no patient portal API, service worker, cache offline, persistence, or backend call was added.
 - **FE-PUB-BOOKING-MANAGEMENT-DRAFT-LOCAL-01**: Done/Verified source/typecheck/build. Public Booking post-submit `Xác nhận chuyển`/`Xác nhận hủy` now creates a local management request draft with appointment id, masked phone, requested slot or cancel reason; no booking reschedule/cancel API, persistence, notification, or backend call was added.
 - **FE-PUB-PATIENT-MOBILE-ACCOUNT-ANCHOR-01**: Done/Verified source/typecheck/build. Public-web patient mobile tabbar `Tai khoan` now routes to the existing dashboard profile anchor, so all mobile tabs open production patient portal surfaces; no account API, profile persistence, PWA/offline sync, or backend call was added.
 - **FE-PUB-PATIENT-MESSAGES-COMPOSE-ATTACHMENT-LOCAL-01**: Done/Verified source/typecheck/build. Public-web Patient Messages `Dinh kem` now opens a local compose-attachment draft for the selected doctor thread with accepted file types and max-size copy; no upload/download provider, attachment persistence, or backend call was added.
@@ -84,6 +85,8 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 - Backend sensitive-write encryption/audit contract is verified local + server-test; FE `auditReason` wiring is verified by real UI smoke.
 
 ## Verify Snapshot
+
+FE-PUB-PATIENT-MOBILE-REFRESH-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for `patientMobileRefreshStatus`/`patientMobileTabs`; `PatientMobileShell` unindexed so source review fallback used. RED focused public-web typecheck failed on missing `createPatientMobileRefreshDraft`; GREEN focused public-web typecheck PASS, runtime assertion PASS `npx tsx apps/public-web/src/type-tests/patientMobileShell.type-test.ts`, `git diff --check` PASS with LF/CRLF warnings only, full frontend typecheck PASS, full frontend build PASS, GitNexus detect LOW. Runtime/browser/API smoke skipped because this is local mobile status state and adds no backend call.
 
 FE-PUB-BOOKING-MANAGEMENT-DRAFT-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for buildBookingSummaryRows/toBookingDoctorCards/toBookingSpecialtyCards; BookingPage unindexed so source review fallback used. RED focused public-web typecheck failed on missing createBookingManagementRequestDraft/BookingManagementRequestDraft. GREEN focused public-web typecheck PASS, runtime assertion PASS `npx tsx apps/public-web/src/type-tests/publicBookingV3Model.type-test.ts`, `git diff --check` PASS with LF/CRLF warnings only, full frontend typecheck PASS, full frontend build PASS. GitNexus detect MEDIUM due broad dirty worktree with expected Public Booking page/model/type-test scope. Runtime/API smoke skipped because this is local UI state and adds no backend call.
 FE-PUB-PATIENT-MOBILE-ACCOUNT-ANCHOR-01 verify PASS source/typecheck/build: GitNexus impact LOW for patientMobileTabs/patientDashboardProfile/patientDashboardNavItems. RED focused public-web typecheck failed on missing patientDashboardProfileTarget and account tab target. GREEN focused public-web typecheck PASS, runtime assertion PASS `npx tsx apps/public-web/src/type-tests/patientMobileShell.type-test.ts`, `git diff --check` PASS with LF/CRLF warnings only, full frontend typecheck PASS, full frontend build PASS. GitNexus detect MEDIUM due broad dirty worktree with expected PatientMobileShell/dashboard/mobile nav/type-test scope. Runtime/browser smoke skipped because this is guarded route/anchor wiring and adds no backend call.
