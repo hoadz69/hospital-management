@@ -212,6 +212,19 @@ export function getMovedBuilderSectionIds(
   return nextSectionIds;
 }
 
+export function createBuilderSectionVisibilityDraft(sections: readonly BuilderSection[]): BuilderSection[] {
+  return sections.map((section) => ({ ...section }));
+}
+
+export function toggleBuilderSectionVisibility(
+  sections: readonly BuilderSection[],
+  sectionId: BuilderSectionId
+): BuilderSection[] {
+  return sections.map((section) =>
+    section.id === sectionId ? { ...section, isVisible: !section.isVisible } : { ...section }
+  );
+}
+
 export function createBuilderShellLayoutState(): BuilderShellLayoutState {
   return {
     isSectionRailCollapsed: false,

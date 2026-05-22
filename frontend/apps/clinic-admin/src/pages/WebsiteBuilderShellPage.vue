@@ -7,10 +7,12 @@ import {
   builderSections,
   builderTopbarState,
   builderZoomLevels,
+  createBuilderSectionVisibilityDraft,
   createBuilderShellLayoutState,
   getBuilderInspectorFields,
   getMovedBuilderSectionIds,
   getBuilderPreviewServices,
+  toggleBuilderSectionVisibility,
   toggleBuilderShellPanel,
   type BuilderBreakpointId,
   type BuilderInspectorTabId,
@@ -23,6 +25,7 @@ const activeTab = ref<BuilderInspectorTabId>("content");
 const selectedSectionId = ref<BuilderSectionId>("hero");
 const activeZoom = ref<(typeof builderZoomLevels)[number]>("75%");
 const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => section.id));
+const sectionDraft = ref<BuilderSection[]>(createBuilderSectionVisibilityDraft(builderSections));
 const openSectionMenuId = ref<BuilderSectionId | null>(null);
 const layoutState = ref(createBuilderShellLayoutState());
 const conflictAuditMessage = ref("");
@@ -44,7 +47,7 @@ const zoomScale = computed(() => {
 
 const orderedBuilderSections = computed(() => {
   return sectionOrder.value
-    .map((sectionId) => builderSections.find((section) => section.id === sectionId))
+    .map((sectionId) => sectionDraft.value.find((section) => section.id === sectionId))
     .filter((section): section is BuilderSection => Boolean(section));
 });
 const selectedSection = computed<BuilderSection>(
@@ -77,6 +80,15 @@ function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
   openSectionMenuId.value = null;
   builderActionStatus.value =
     `UI-only: di chuyển section ${sectionId} ${direction}; chưa lưu thứ tự vào builder draft API.`;
+}
+
+function toggleSectionVisibility(sectionId: BuilderSectionId) {
+  const previousSection = sectionDraft.value.find((section) => section.id === sectionId);
+  sectionDraft.value = toggleBuilderSectionVisibility(sectionDraft.value, sectionId);
+  selectedSectionId.value = sectionId;
+  openSectionMenuId.value = null;
+  builderActionStatus.value =
+    `UI-only: ${previousSection?.isVisible ? "ẩn" : "hiện"} section ${sectionId} trong draft local; chưa lưu visibility vào builder API.`;
 }
 
 function toggleSectionMenu(sectionId: BuilderSectionId) {
@@ -219,7 +231,15 @@ function recordBuilderAction(actionLabel: string) {
             <button class="section-select-button" type="button" @click="selectSection(section.id)">
               <strong>{{ section.label }}</strong>
             </button>
-            <span aria-hidden="true">{{ section.isVisible ? "👁" : "—" }}</span>
+            <button
+              class="visibility-toggle-button"
+              type="button"
+              :aria-label="`${section.isVisible ? 'Hide' : 'Show'} ${section.label} section`"
+              :aria-pressed="section.isVisible"
+              @click="toggleSectionVisibility(section.id)"
+            >
+              <span aria-hidden="true">{{ section.isVisible ? "👁" : "—" }}</span>
+            </button>
             <div class="section-kebab">
               <button
                 class="section-kebab__trigger"
@@ -758,9 +778,26 @@ function recordBuilderAction(actionLabel: string) {
 }
 
 .drag-handle,
-.section-row > span:nth-of-type(3) {
+.visibility-toggle-button {
   color: var(--color-text-muted);
   font-weight: 900;
+}
+
+.visibility-toggle-button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: transparent;
+}
+
+.visibility-toggle-button:hover,
+.visibility-toggle-button:focus-visible {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
 }
 
 .section-kebab {

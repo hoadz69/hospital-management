@@ -1,6 +1,10 @@
 import {
+  builderSections,
+  createBuilderSectionVisibilityDraft,
   createBuilderShellLayoutState,
+  toggleBuilderSectionVisibility,
   toggleBuilderShellPanel,
+  type BuilderSection,
   type BuilderShellLayoutState
 } from "../components/websiteBuilderShellModel";
 
@@ -12,6 +16,13 @@ const expandedSections = toggleBuilderShellPanel(collapsedProperties, "sections"
 initialState satisfies BuilderShellLayoutState;
 collapsedSections.isSectionRailCollapsed satisfies boolean;
 collapsedProperties.isPropertyPanelCollapsed satisfies boolean;
+
+const visibilityDraft = createBuilderSectionVisibilityDraft(builderSections);
+const hiddenHeroSections = toggleBuilderSectionVisibility(visibilityDraft, "hero");
+const unknownToggleSections = toggleBuilderSectionVisibility(visibilityDraft, "footer-missing" as never);
+
+visibilityDraft satisfies BuilderSection[];
+hiddenHeroSections satisfies BuilderSection[];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -26,3 +37,11 @@ assert(collapsedSections.isSectionRailCollapsed === true, "Sections rail toggle 
 assert(collapsedSections.isPropertyPanelCollapsed === false, "Sections rail toggle should not affect properties.");
 assert(collapsedProperties.isPropertyPanelCollapsed === true, "Properties toggle should collapse properties.");
 assert(expandedSections.isSectionRailCollapsed === false, "Second sections toggle should expand sections again.");
+assert(visibilityDraft !== builderSections, "Visibility draft should clone the source sections.");
+assert(visibilityDraft[0] !== builderSections[0], "Visibility draft should clone each section row.");
+assert(builderSections[0].isVisible === true, "Source builder section fixture should remain visible.");
+assert(hiddenHeroSections !== visibilityDraft, "Visibility toggle should return a new section draft.");
+assert(hiddenHeroSections[0].isVisible === false, "Visibility toggle should hide the selected section.");
+assert(visibilityDraft[0].isVisible === true, "Visibility toggle should not mutate the previous draft.");
+assert(hiddenHeroSections[1].isVisible === visibilityDraft[1].isVisible, "Visibility toggle should not affect other sections.");
+assert(unknownToggleSections.every((section, index) => section.isVisible === visibilityDraft[index].isVisible), "Unknown section id should leave visibility unchanged.");

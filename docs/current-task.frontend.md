@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-CAD-WEBSITE-BUILDER-VISIBILITY-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin Website Builder section rail now clones section visibility into local draft state and the eye icon toggles selected section visibility locally; builder draft persistence/API remains future scope.
 - **FE-CAD-WEBSITE-BUILDER-COLLAPSE-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin Website Builder shell now routes section rail/property panel collapse through a typed local layout-state helper instead of page-local boolean flips; builder draft persistence/workspace preference API remain future scope.
 - **FE-PUB-PATIENT-LABS-MARK-READ-LOCAL-01**: Done/Verified source/typecheck/build. Public-web Patient Lab Results now clones lab result fixtures into local draft state and `Danh dau da doc` clears the selected result unread badge locally; lab result persistence/PDF remain future patient-service scope.
 - **FE-PUB-PATIENT-DASHBOARD-LABS-ROUTE-01**: Done/Verified source/typecheck/build. Public-web Patient Dashboard lab result chips now route to `/patient/lab-results` instead of showing backend-pending status copy.

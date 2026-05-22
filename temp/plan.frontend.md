@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-WEBSITE-BUILDER-VISIBILITY-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Website Builder section rail visibility icon thao tác được trên local draft state thay vì chỉ đọc fixture tĩnh.
+
+Scope:
+- Frontend Clinic Admin only: Website Builder shell model/page/type-test.
+- Không thêm builder draft API, workspace preference persistence, backend call, Figma change, hoặc runtime publish/apply smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/websiteBuilderShellModel.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderShellPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/websiteBuilderShellModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createBuilderSectionVisibilityDraft` clone section fixture thành local draft, không mutate source fixture.
+- `toggleBuilderSectionVisibility` trả draft mới, chỉ đổi `isVisible` của section được chọn và giữ nguyên section khác.
+- Website Builder page dùng local draft cho ordered section rail; eye icon trở thành toggle button có `aria-pressed`.
+- Status copy nói rõ visibility chỉ là draft local, chưa lưu vào builder API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for builderSections/getMovedBuilderSectionIds/createBuilderShellLayoutState; WebsiteBuilderShellPage UNKNOWN/unindexed so source review fallback scoped blast radius to Website Builder shell page.
+RED focused clinic-admin typecheck failed on missing createBuilderSectionVisibilityDraft/toggleBuilderSectionVisibility.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/websiteBuilderShellModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Website Builder section visibility is local rail state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-CAD-WEBSITE-BUILDER-COLLAPSE-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:
