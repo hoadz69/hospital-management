@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-RECORDS-EXPAND-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Records APSO `Expand` thao tác được trên local section draft thay vì chỉ báo status-only.
+
+Scope:
+- Frontend Clinic Admin only: Records APSO model/page/type-test.
+- Không thêm EMR section detail API, e-prescribe persistence, audit trail backend call, Figma change, hoặc runtime smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/recordsApsoModel.ts`
+- `frontend/apps/clinic-admin/src/pages/RecordsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/recordsApsoModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createRecordsApsoDraft` clone APSO section fixtures, không mutate source fixture.
+- `expandRecordsApsoSection` trả draft mới, mở đúng section được chọn và thêm local body copy cho collapsed S/O sections.
+- Records page dùng local draft cho primary/collapsed APSO grids; `Expand` chuyển section từ collapsed grid lên primary grid.
+- e-Prescribe vẫn explicit pending EMR/e-prescribe contract.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for buildRecordsApsoSections/recordRecordsAction; RecordsPage UNKNOWN/unindexed so source review fallback scoped blast radius to Records page/model/type-test.
+RED focused clinic-admin typecheck failed on missing createRecordsApsoDraft/expandRecordsApsoSection.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/recordsApsoModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Records APSO expand is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-CAD-WEBSITE-BUILDER-VISIBILITY-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

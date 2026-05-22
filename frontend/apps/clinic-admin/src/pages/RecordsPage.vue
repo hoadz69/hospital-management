@@ -3,6 +3,8 @@ import { computed, ref } from "vue";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildRecordsApsoSections,
+  createRecordsApsoDraft,
+  expandRecordsApsoSection,
   recordsApsoAttachments,
   visitContext,
   type RecordsApsoSection,
@@ -14,9 +16,9 @@ type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
 const loading = ref(false);
 const errorMessage = ref("");
 const recordsActionStatus = ref("");
-const sections = buildRecordsApsoSections();
-const primarySections = computed(() => sections.filter((section) => !section.collapsed));
-const collapsedSections = computed(() => sections.filter((section) => section.collapsed));
+const sections = ref(createRecordsApsoDraft(buildRecordsApsoSections()));
+const primarySections = computed(() => sections.value.filter((section) => !section.collapsed));
+const collapsedSections = computed(() => sections.value.filter((section) => section.collapsed));
 
 function sectionClass(section: RecordsApsoSection) {
   return `apso-card apso-card--${section.tone}`;
@@ -37,8 +39,11 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
     return;
   }
 
+  if (section) {
+    sections.value = expandRecordsApsoSection(sections.value, section.key);
+  }
   recordsActionStatus.value =
-    `UI-only: Expand ${section?.title ?? "section"} chờ EMR section detail/audit contract; chưa tải thêm hồ sơ.`;
+    `Da mo ${section?.title ?? "section"} trong APSO draft local; EMR section detail/audit persistence van la backend slice sau.`;
 }
 </script>
 

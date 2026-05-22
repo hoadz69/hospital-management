@@ -15,6 +15,13 @@ export type RecordsApsoAttachment = {
   label: string;
 };
 
+const expandedBodyBySectionKey: Partial<Record<RecordsApsoSection["key"], string>> = {
+  subjective:
+    "Bệnh nhân ghi nhận đau đầu nhẹ vào buổi sáng, thỉnh thoảng hồi hộp khi làm việc căng thẳng. Không đau ngực, không khó thở khi gắng sức nhẹ.",
+  objective:
+    "Mạch 78 lần/phút, huyết áp 145/92 mmHg sau nghỉ 5 phút. Tim đều, phổi thông khí rõ. ECG không ghi nhận ST-T bất thường, siêu âm tim EF 60%."
+};
+
 export const visitContext = {
   summary: "Khám tim mạch tổng quát · 10/05/2026 14:30 · BS Linh",
   patient: "BN Trần Thị B",
@@ -65,4 +72,23 @@ export function buildRecordsApsoSections(): RecordsApsoSection[] {
       tone: "info"
     }
   ];
+}
+
+export function createRecordsApsoDraft(sections: readonly RecordsApsoSection[]): RecordsApsoSection[] {
+  return sections.map((section) => ({ ...section }));
+}
+
+export function expandRecordsApsoSection(
+  sections: readonly RecordsApsoSection[],
+  sectionKey: RecordsApsoSection["key"]
+): RecordsApsoSection[] {
+  return sections.map((section) =>
+    section.key === sectionKey
+      ? {
+          ...section,
+          collapsed: false,
+          body: section.body ?? expandedBodyBySectionKey[section.key] ?? section.helper
+        }
+      : { ...section }
+  );
 }
