@@ -25,6 +25,12 @@ export type QuietHoursPreference = {
   end: "07:00";
 };
 
+export type NotificationPreferenceDraft = {
+  rows: PreferenceRow[];
+  quietHours: QuietHoursPreference;
+  digestMode: DigestModeValue;
+};
+
 export const notificationPreferenceChannels: PreferenceChannel[] = [
   { value: "in-app", label: "In-app" },
   { value: "email", label: "Email" },
@@ -96,4 +102,66 @@ export function isChannelEnabled(
   channel: PreferenceChannelValue
 ) {
   return row.enabledChannels.includes(channel);
+}
+
+export function createNotificationPreferenceDraft(
+  rows: readonly PreferenceRow[],
+  quietHours: QuietHoursPreference,
+  digestMode: DigestModeValue
+): NotificationPreferenceDraft {
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      enabledChannels: [...row.enabledChannels]
+    })),
+    quietHours: { ...quietHours },
+    digestMode
+  };
+}
+
+export function toggleNotificationChannel(
+  draft: NotificationPreferenceDraft,
+  rowId: string,
+  channel: PreferenceChannelValue
+): NotificationPreferenceDraft {
+  return {
+    ...draft,
+    rows: draft.rows.map((row) => {
+      if (row.id !== rowId) {
+        return { ...row, enabledChannels: [...row.enabledChannels] };
+      }
+
+      const nextChannels = row.enabledChannels.includes(channel)
+        ? row.enabledChannels.filter((value) => value !== channel)
+        : [...row.enabledChannels, channel];
+
+      return {
+        ...row,
+        enabledChannels: nextChannels
+      };
+    })
+  };
+}
+
+export function toggleQuietHours(draft: NotificationPreferenceDraft): NotificationPreferenceDraft {
+  return {
+    ...draft,
+    quietHours: {
+      ...draft.quietHours,
+      enabled: !draft.quietHours.enabled
+    },
+    rows: draft.rows.map((row) => ({ ...row, enabledChannels: [...row.enabledChannels] }))
+  };
+}
+
+export function selectDigestMode(
+  draft: NotificationPreferenceDraft,
+  digestMode: DigestModeValue
+): NotificationPreferenceDraft {
+  return {
+    ...draft,
+    digestMode,
+    rows: draft.rows.map((row) => ({ ...row, enabledChannels: [...row.enabledChannels] })),
+    quietHours: { ...draft.quietHours }
+  };
 }

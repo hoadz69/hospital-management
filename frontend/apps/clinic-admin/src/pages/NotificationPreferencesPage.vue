@@ -1,32 +1,48 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import {
+  createNotificationPreferenceDraft,
   defaultDigestMode,
   isChannelEnabled,
   notificationDigestOptions,
   notificationPreferenceChannels,
   notificationPreferenceRows,
   quietHoursPreference,
+  selectDigestMode,
+  toggleNotificationChannel,
+  toggleQuietHours,
   type DigestOption,
   type PreferenceChannel,
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
 
+const preferenceDraft = ref(
+  createNotificationPreferenceDraft(notificationPreferenceRows, quietHoursPreference, defaultDigestMode)
+);
 const preferenceStatus = ref("");
 
 function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
+  preferenceDraft.value = toggleNotificationChannel(preferenceDraft.value, row.id, channel.value);
+  const enabled = isChannelEnabled(
+    preferenceDraft.value.rows.find((item) => item.id === row.id) ?? row,
+    channel.value
+  );
   preferenceStatus.value =
-    `UI-only: ${row.label} qua ${channel.label} chờ notification-service preference API và channel routing; chưa lưu thay đổi.`;
+    `${row.label} qua ${channel.label} đã ${enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
 
 function recordQuietHoursAction() {
+  preferenceDraft.value = toggleQuietHours(preferenceDraft.value);
   preferenceStatus.value =
-    "UI-only: Quiet hours 22:00 - 07:00 chờ notification-service preference API; chưa lưu thay đổi.";
+    `Quiet hours ${preferenceDraft.value.quietHours.start} - ${preferenceDraft.value.quietHours.end} đã ${
+      preferenceDraft.value.quietHours.enabled ? "bật" : "tắt"
+    } trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
 
 function recordDigestAction(option: DigestOption) {
+  preferenceDraft.value = selectDigestMode(preferenceDraft.value, option.value);
   preferenceStatus.value =
-    `UI-only: Digest mode ${option.label} chờ notification-service preference API; chưa lưu thay đổi.`;
+    `Digest mode ${option.label} đã chọn trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
 
 function recordProbeAction() {
@@ -51,7 +67,7 @@ function recordProbeAction() {
         <span v-for="channel in notificationPreferenceChannels" :key="channel.value">{{ channel.label }}</span>
       </div>
 
-      <article v-for="row in notificationPreferenceRows" :key="row.id" class="matrix matrix--row">
+      <article v-for="row in preferenceDraft.rows" :key="row.id" class="matrix matrix--row">
         <div class="event-copy">
           <strong>{{ row.label }}</strong>
           <span>{{ row.description }}</span>
@@ -76,13 +92,15 @@ function recordProbeAction() {
       <section class="preferences-card preference-panel" aria-labelledby="quiet-hours-title">
         <div>
           <p>Quiet hours</p>
-          <h3 id="quiet-hours-title">{{ quietHoursPreference.start }} - {{ quietHoursPreference.end }}</h3>
+          <h3 id="quiet-hours-title">
+            {{ preferenceDraft.quietHours.start }} - {{ preferenceDraft.quietHours.end }}
+          </h3>
         </div>
         <button
           type="button"
           class="quiet-toggle"
-          :class="{ 'quiet-toggle--enabled': quietHoursPreference.enabled }"
-          :aria-pressed="quietHoursPreference.enabled"
+          :class="{ 'quiet-toggle--enabled': preferenceDraft.quietHours.enabled }"
+          :aria-pressed="preferenceDraft.quietHours.enabled"
           @click="recordQuietHoursAction"
         >
           <span></span>
@@ -99,7 +117,7 @@ function recordProbeAction() {
             v-for="option in notificationDigestOptions"
             :key="option.value"
             type="button"
-            :class="{ 'digest-option--active': option.value === defaultDigestMode }"
+            :class="{ 'digest-option--active': option.value === preferenceDraft.digestMode }"
             @click="recordDigestAction(option)"
           >
             {{ option.label }}

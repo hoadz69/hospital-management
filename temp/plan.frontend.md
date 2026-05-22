@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATION-PREFERENCES-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Notification Preferences thao tác được trên UI state hiện tại thay vì chỉ báo UI-only.
+
+Scope:
+- Frontend Clinic Admin only: notification preferences model/page/type-tests.
+- Không thêm notification-service API, không persist backend, không đổi route/layout lớn.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/notificationPreferencesRoute.type-test.ts`
+- `frontend/apps/clinic-admin/src/type-tests/notificationPreferencesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Channel matrix toggle bật/tắt channel trong local draft và không mutate fixture.
+- Quiet hours toggle flip enabled state hiện tại.
+- Digest mode chọn active option mới.
+- Status copy nói rõ UI state đã đổi, persistence còn chờ notification-service preference API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for isChannelEnabled and notificationPreferenceRows; NotificationPreferencesPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing createNotificationPreferenceDraft/toggle/select helpers.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/notificationPreferencesModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Notification preference changes are local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-CAD-NOTIFICATIONS-MARK-READ-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:
