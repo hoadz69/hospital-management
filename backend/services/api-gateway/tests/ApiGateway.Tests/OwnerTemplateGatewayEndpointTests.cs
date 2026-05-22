@@ -84,6 +84,43 @@ public sealed class OwnerTemplateGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantTemplateRegistryRoute_ValidClinicTenantHeader_ForwardsToTemplateService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/template/registry");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-tenant-template-list");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TemplateListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        Assert.Equal("dental", body.Items[0].TemplateKey);
+        Assert.Equal("ListTemplates", fixture.TemplateClient.LastOperation);
+        Assert.Null(fixture.TemplateClient.LastTenantId);
+        Assert.Equal("corr-tenant-template-list", fixture.TemplateClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task TenantTemplateRegistryRoute_WrongClinicRole_ReturnsForbiddenWithoutForwarding()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/template/registry");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Null(fixture.TemplateClient.LastOperation);
+    }
+
+    [Fact]
     public async Task ApplyTemplateRoute_ValidTenantHeader_ForwardsToTemplateService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();

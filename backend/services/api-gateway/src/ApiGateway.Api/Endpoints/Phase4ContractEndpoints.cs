@@ -41,17 +41,17 @@ public static class Phase4ContractEndpoints
         var group = endpoints.MapGroup("/api/tenants/{tenantId:guid}")
             .WithTags("Phase 4 Domain Contract")
             .RequireTenantContext()
-            .RequireRole(RoleNames.OwnerSuperAdmin)
-            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
-            .AddEndpointFilter(RequireOwnerWhenRoleIsPresentAsync);
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
 
         group.MapGet("/domains", async (
             Guid tenantId,
-            [FromServices] IDomainServiceClient domainServiceClient,
+            [FromServices] ITenantServiceClient tenantServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
-                using var response = await domainServiceClient.ListDomainsAsync(
+                using var response = await tenantServiceClient.ListTenantDomainDnsSslStatesAsync(
                     tenantId,
                     GetCorrelationId(httpContext),
                     cancellationToken);
@@ -160,11 +160,11 @@ public static class Phase4ContractEndpoints
         group.MapGet("/domains/{domainId:guid}/ssl-status", async (
             Guid tenantId,
             Guid domainId,
-            [FromServices] IDomainServiceClient domainServiceClient,
+            [FromServices] ITenantServiceClient tenantServiceClient,
             HttpContext httpContext,
             CancellationToken cancellationToken) =>
             {
-                using var response = await domainServiceClient.GetSslStatusAsync(
+                using var response = await tenantServiceClient.GetTenantDomainSslStatusAsync(
                     tenantId,
                     domainId,
                     GetCorrelationId(httpContext),
@@ -282,7 +282,40 @@ public static class Phase4ContractEndpoints
             .WithTags("Phase 4 Template Contract")
             .RequireTenantContext()
             .RequireRole(RoleNames.ClinicAdmin)
-            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync);
+            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
+
+        tenantTemplates.MapGet("/registry", async (
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.ListTemplatesAsync(
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.TemplatesRead)
+            .WithName("ApiGatewayPhase4TenantListTemplates")
+            .WithSummary("Forwards Clinic Admin tenant-scoped template registry reads to Template Service.");
+
+        tenantTemplates.MapGet("/registry/{templateKey}", async (
+            string templateKey,
+            [FromServices] ITemplateServiceClient templateServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await templateServiceClient.GetTemplateAsync(
+                    templateKey,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.TemplatesRead)
+            .WithName("ApiGatewayPhase4TenantGetTemplate")
+            .WithSummary("Forwards Clinic Admin tenant-scoped template detail reads to Template Service.");
 
         tenantTemplates.MapPost("/apply", async (
             Guid tenantId,

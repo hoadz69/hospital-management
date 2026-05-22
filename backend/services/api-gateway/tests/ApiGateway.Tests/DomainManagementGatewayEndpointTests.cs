@@ -32,7 +32,7 @@ public sealed class DomainManagementGatewayEndpointTests
         var domainId = Guid.NewGuid();
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/domains/{domainId}");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
-        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
         request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-domain-get");
 
         using var response = await fixture.Client.SendAsync(request);
@@ -47,6 +47,28 @@ public sealed class DomainManagementGatewayEndpointTests
     }
 
     [Fact]
+    public async Task ListDomainsRoute_ValidClinicTenantHeader_ForwardsDnsSslStateToTenantService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/domains");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-domain-list");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<DomainDnsSslListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var item = Assert.Single(body.Items);
+        Assert.Equal("persisted.clinicos.local", item.DomainName);
+        Assert.Equal(1, fixture.TenantClient.InvocationCount);
+        Assert.Equal($"/api/tenants/{tenantId}/domains", fixture.TenantClient.LastPath);
+        Assert.Equal("corr-domain-list", fixture.TenantClient.LastCorrelationId);
+    }
+
+    [Fact]
     public async Task RequestSslRoute_ValidTenantHeader_ForwardsToTenantService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -54,7 +76,7 @@ public sealed class DomainManagementGatewayEndpointTests
         var domainId = Guid.NewGuid();
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/domains/{domainId}/ssl-request");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
-        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
         request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-ssl-request");
 
         using var response = await fixture.Client.SendAsync(request);
@@ -66,6 +88,22 @@ public sealed class DomainManagementGatewayEndpointTests
         Assert.Equal(1, fixture.TenantClient.InvocationCount);
         Assert.Equal($"/api/tenants/{tenantId}/domains/{domainId}/ssl-request", fixture.TenantClient.LastPath);
         Assert.Equal("corr-ssl-request", fixture.TenantClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task RequestSslRoute_WrongClinicRole_ReturnsForbiddenWithoutForwarding()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var domainId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/domains/{domainId}/ssl-request");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", "receptionist");
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(0, fixture.TenantClient.InvocationCount);
     }
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
@@ -121,7 +159,30 @@ public sealed class DomainManagementGatewayEndpointTests
         public Task<HttpResponseMessage> ListTenantsAsync(string? status, string? search, int? limit, int? offset, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetTenantByIdAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> UpdateTenantStatusAsync(Guid tenantId, UpdateTenantStatusRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<HttpResponseMessage> ListTenantDomainDnsSslStatesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListTenantDomainDnsSslStatesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPath = $"/api/tenants/{tenantId}/domains";
+            LastCorrelationId = correlationId;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new DomainDnsSslListResponse([
+                    new DomainDnsSslStateResponse(
+                        Guid.NewGuid(),
+                        "persisted.clinicos.local",
+                        "verified",
+                        [],
+                        DateTimeOffset.UtcNow,
+                        0,
+                        null,
+                        true,
+                        "issued",
+                        "acme-staging",
+                        DateTimeOffset.UtcNow.AddDays(30),
+                        "Domain is active.")
+                ]))
+            });
+        }
         public Task<HttpResponseMessage> RetryTenantDomainDnsAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetTenantDomainSslStatusAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RequestTenantDomainSslIssuanceAsync(
