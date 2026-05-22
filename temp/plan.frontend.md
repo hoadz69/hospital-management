@@ -6,6 +6,394 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-LABS-MARK-READ-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Lab Results `Danh dau da doc` thao tác được trên lab result draft local thay vì chỉ giữ badge unread tĩnh.
+
+Scope:
+- Frontend public-web only: Patient Lab Results model/page/type-test.
+- Không thêm patient-service lab result API, PDF persistence, backend call, route guard/auth change, hoặc Figma change.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientLabResultsModel.ts`
+- `frontend/apps/public-web/src/pages/PatientLabResultsPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientLabResultsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Lab result fixture được clone thành local draft, không mutate source fixture.
+- `markPatientLabResultRead` clear unread cho selected row và unknown id không đổi unread flags.
+- Patient Lab Results page dùng local draft và nút `Danh dau da doc` disable khi selected result đã đọc.
+- Copy vẫn nói rõ patient-service lab result persistence/PDF là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientLabResultRows; PatientLabResultsPage UNKNOWN/unindexed so source review fallback scoped blast radius to public-web Patient Lab Results model/page/type-test.
+RED focused public-web typecheck failed on missing createPatientLabResultDraft/markPatientLabResultRead/PatientLabResultRow.
+GREEN focused public-web typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/public-web/src/type-tests/patientLabResultsModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Patient Lab Results mark-read is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-PUB-PATIENT-DASHBOARD-LABS-ROUTE-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Dashboard lab result chips điều hướng tới Patient Lab Results route đã có thay vì chỉ báo pending.
+
+Scope:
+- Frontend public-web only: Patient Dashboard model/page/type-test.
+- Không thêm lab-result API, detail persistence, backend call, hoặc thay đổi route guard/auth.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientDashboardModel.ts`
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientDashboardRoute.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Mỗi `patientDashboardLabResults` row có `target` trỏ tới `/patient/lab-results`.
+- Dashboard lab result chip render `RouterLink` tới target thay vì gọi pending status.
+- Existing pending copy cho prescription/profile không đổi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientDashboardLabResults; PatientDashboardPage UNKNOWN/unindexed so source review fallback scoped blast radius to dashboard model/page/type-test.
+RED focused public-web typecheck failed on missing lab target.
+GREEN focused public-web typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Dashboard lab route is source/typecheck/build verified; browser smoke skipped because this is guarded route wiring and adds no backend call.
+
+**FE-PUB-PATIENT-DASHBOARD-MESSAGE-ROUTE-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Dashboard message card `Mo` điều hướng tới Patient Messages route đã có thay vì chỉ báo pending.
+
+Scope:
+- Frontend public-web only: Patient Dashboard model/page/type-test.
+- Không thêm messaging API, backend call, hoặc thay đổi route guard/auth.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientDashboardModel.ts`
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientDashboardRoute.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `patientDashboardSections.message.target` trỏ tới `/patient/messages`.
+- Dashboard message card `Mo` render `RouterLink` tới target thay vì gọi pending status.
+- Existing pending copy cho prescription/profile/lab detail không đổi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientDashboardSections/patientDashboardQuickActions; PatientDashboardPage UNKNOWN/unindexed so source review fallback scoped blast radius to dashboard model/page/type-test.
+RED focused public-web typecheck failed on missing patientDashboardSections.message.target.
+GREEN focused public-web typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Dashboard message route is source/typecheck/build verified; browser smoke skipped because this is guarded route wiring and adds no backend call.
+
+**FE-PUB-PATIENT-APPOINTMENTS-DETAIL-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Appointments `Xem chi tiet` thao tác được trên appointment snapshot local thay vì chỉ báo pending.
+
+Scope:
+- Frontend public-web only: Patient Appointments model/page/type-test.
+- Không thêm booking-service patient-history API, rebook/rate persistence, detail pagination, hoặc backend call.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientAppointmentsModel.ts`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientAppointmentsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Helper tìm appointment theo id trả clone của row local hoặc `null` khi không có.
+- Click `Xem chi tiet` chọn appointment và render detail panel local trên Patient Appointments page.
+- `Dat lai`/`Danh gia` vẫn explicit pending booking-service patient-history contract.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientAppointmentRows; findPatientAppointmentById/PatientAppointmentsPage UNKNOWN/unindexed so source review fallback scoped blast radius to public-web Patient Appointments model/page/type-test.
+RED focused public-web typecheck/runtime assertion failed on missing findPatientAppointmentById/PatientAppointmentRow.
+GREEN focused public-web typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/public-web/src/type-tests/patientAppointmentsModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Patient Appointments detail is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-PUB-PATIENT-MESSAGES-MARK-READ-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Messages `Danh dau da doc` thao tác được trong local conversation state thay vì chỉ báo pending read-receipt backend.
+
+Scope:
+- Frontend public-web only: Patient Messages model/page/type-test.
+- Không thêm notification-service API, realtime delivery, read receipt persistence, hoặc backend call.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientMessagesModel.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientMessagesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Helper mark-read clear unread count cho selected thread và không mutate draft gốc.
+- Unknown thread id không đổi giá trị các row hiện tại.
+- Patient Messages page dùng helper cho `Danh dau da doc`.
+- Nút mark-read disabled khi selected thread đã có unread count `0`.
+- Copy vẫn nói rõ read-receipt persistence là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for patientMessageConversations; markPatientMessageThreadRead/PatientMessagesPage UNKNOWN/unindexed so source review fallback scoped blast radius to public-web Patient Messages model/page/type-test.
+RED focused public-web typecheck/runtime assertion failed on missing markPatientMessageThreadRead.
+GREEN focused public-web typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/public-web/src/type-tests/patientMessagesModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Patient Messages mark-read is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-PUB-PATIENT-MESSAGES-LOCAL-SEND-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Public-web Patient Messages `Gui` thao tác được trong local conversation state thay vì chỉ báo pending notification-service.
+
+Scope:
+- Frontend public-web only: Patient Messages model/page/type-tests.
+- Không thêm notification-service API, realtime delivery, file attachment persistence, read receipt persistence, hoặc backend call.
+
+Files touched:
+- `frontend/apps/public-web/src/components/patientMessagesModel.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- `frontend/apps/public-web/src/type-tests/patientMessagesRoute.type-test.ts`
+- `frontend/apps/public-web/src/type-tests/patientMessagesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Conversation fixture được clone thành local draft, không mutate source fixture.
+- Submit message trim body, append message `sender=patient` vào selected thread, update preview/timestamp/unread count local.
+- Blank message giữ current draft và báo nhập nội dung.
+- Copy vẫn nói rõ notification-service/realtime delivery là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact UNKNOWN for createPatientMessageConversationDraft/appendPatientMessageToThread; source review fallback scoped blast radius to public-web Patient Messages model/page/type-tests.
+RED focused public-web typecheck failed on route type-test runtime assertions comparing non-overlapping array types.
+RED runtime `npx tsx apps/public-web/src/type-tests/patientMessagesRoute.type-test.ts` failed because router imports `.vue`.
+GREEN moved runtime assertions to model-only type-test.
+Runtime model assertion PASS: npx tsx apps/public-web/src/type-tests/patientMessagesModel.type-test.ts.
+Focused public-web typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect MEDIUM due broad dirty frontend/docs worktree.
+```
+
+Current stopping point:
+- Patient Messages send is local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-CAD-BILLING-INVOICE-VIEW-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Billing `View` thao tác được trên snapshot invoice local thay vì chỉ ghi status-only.
+
+Scope:
+- Frontend Clinic Admin only: payment invoice model, Billing page, type-test.
+- Không thêm Billing detail API, PDF export API, payment provider, hay persistence.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/paymentInvoicesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Helper tìm invoice theo id trả clone của row local hoặc `null` khi không có.
+- Click `View` chọn invoice và render detail panel local trên Billing page.
+- `Export PDF` vẫn explicit UI-only pending billing PDF export API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for buildPaymentInvoiceRows; PaymentInvoiceRow/BillingPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing findPaymentInvoiceById.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Invoice View is local snapshot detail only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-CAD-BILLING-RANGE-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Billing revenue range tabs đổi dữ liệu chart local thật thay vì chỉ đổi status copy.
+
+Scope:
+- Frontend Clinic Admin only: payment invoice/revenue model, Billing page, type-test.
+- Không thêm Billing analytics API, không gọi backend, không đổi invoice/payment provider behavior.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/paymentInvoicesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `7d/30d/90d/12m` trả bộ chart bars local khác nhau và clone fixture rows.
+- Billing page chart dùng bars computed từ selected range.
+- Status copy nói rõ chart local đã đổi, real billing analytics API filter còn là backend slice sau.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for revenueChartBars and paymentChartRanges; BillingPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing buildRevenueChartBarsForRange.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Billing revenue range changes are local chart state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
+**FE-TPL-APPLY-SUPPORTED-MODES-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Template Library apply dialog chỉ cho chọn mode mà template registry khai báo hỗ trợ.
+
+Scope:
+- Frontend Clinic Admin only: template apply dialog model/dialog/page/type-test.
+- Không gọi template apply mutation, không đổi backend, không runtime apply smoke vì chưa có cleanup/revert path an toàn.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/templateApplyModesDialogModel.ts`
+- `frontend/apps/clinic-admin/src/components/TemplateApplyModesDialog.vue`
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/templateApplyModesDialogModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Registry `style-only` map sang dialog mode `style`; `content-only` map sang `content`.
+- Dialog chỉ render các apply mode nằm trong `supportedModes` của template đang apply.
+- Default selected mode dùng mode được hỗ trợ đầu tiên; unknown/empty `supportedModes` fallback về safe `style`.
+- Status/apply vẫn chỉ là handoff local, không gọi template apply API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for templateApplyModes and createTemplateLibraryClient; TemplateApplyModesDialog/TemplateLibraryPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing getSupportedTemplateApplyModes/getDefaultSupportedTemplateApplyMode.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/templateApplyModesDialogModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Apply mode dialog respects template supported modes in local UI only; template apply mutation/runtime smoke remains deferred until safe active-template cleanup/revert path exists.
+
+**FE-CAD-SYSTEM-WORKING-HOURS-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings working-hours thao tác được trên UI state hiện tại thay vì chỉ báo UI-only.
+
+Scope:
+- Frontend Clinic Admin only: system settings model/page/type-test.
+- Không thêm tenant working-hours API, không persist backend, không đổi route/layout lớn.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Working-hours fixture được clone thành local draft, không mutate source fixture.
+- Toggle từng row bật/tắt enabled state trong draft hiện tại.
+- Unknown row id không làm đổi draft.
+- Status copy nói rõ UI state đã đổi, persistence còn chờ tenant working-hours API.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for workingHoursRows and buildSystemSettingsSections; SystemSettingsPage UNKNOWN/unindexed so source review fallback used.
+RED focused clinic-admin typecheck failed on missing createWorkingHoursDraft/toggleWorkingHoursRow.
+GREEN focused clinic-admin typecheck PASS.
+Runtime model assertion PASS: npx tsx apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Working-hours changes are local UI state only; runtime/API smoke skipped because no backend call or persistent mutation is introduced.
+
 **FE-CAD-NOTIFICATION-PREFERENCES-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

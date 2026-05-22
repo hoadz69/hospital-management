@@ -3,6 +3,9 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
+  appendPatientMessageToThread,
+  createPatientMessageConversationDraft,
+  markPatientMessageThreadRead,
   patientMessageConversations,
   patientMessageSafetyNote,
   patientMessageUnavailableStatus
@@ -20,10 +23,11 @@ import { logoutClinicAdminSession, readClinicAdminSession } from "../services/cl
 const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
 const draftMessage = ref("");
 const messageStatus = ref("");
+const conversations = ref(createPatientMessageConversationDraft(patientMessageConversations));
 const router = useRouter();
 
 const selectedThread = computed(
-  () => patientMessageConversations.find((thread) => thread.id === selectedThreadId.value) ?? patientMessageConversations[0]
+  () => conversations.value.find((thread) => thread.id === selectedThreadId.value) ?? conversations.value[0]
 );
 
 function selectThread(threadId: string) {
@@ -33,6 +37,35 @@ function selectThread(threadId: string) {
 
 function showPendingStatus(context: string) {
   messageStatus.value = `${context}: ${patientMessageUnavailableStatus}`;
+}
+
+function sendLocalMessage() {
+  const currentThread = selectedThread.value;
+  if (!currentThread) {
+    return;
+  }
+
+  const nextConversations = appendPatientMessageToThread(conversations.value, currentThread.id, draftMessage.value);
+  if (nextConversations === conversations.value) {
+    messageStatus.value = "Nhap noi dung tin nhan truoc khi gui.";
+    return;
+  }
+
+  conversations.value = nextConversations;
+  draftMessage.value = "";
+  messageStatus.value =
+    `Da them tin nhan vao hoi thoai hien tai; notification-service/realtime delivery van la backend slice sau.`;
+}
+
+function markSelectedThreadRead() {
+  const currentThread = selectedThread.value;
+  if (!currentThread) {
+    return;
+  }
+
+  conversations.value = markPatientMessageThreadRead(conversations.value, currentThread.id);
+  messageStatus.value =
+    `Da danh dau hoi thoai hien tai la da doc trong UI; read receipt persistence van la backend slice sau.`;
 }
 
 function logoutFromPatientPortal() {
@@ -79,7 +112,7 @@ function logoutFromPatientPortal() {
       <section class="messages-layout">
         <aside class="conversation-list" aria-label="Danh sach hoi thoai">
           <button
-            v-for="thread in patientMessageConversations"
+            v-for="thread in conversations"
             :key="thread.id"
             type="button"
             class="conversation-row"
@@ -103,7 +136,9 @@ function logoutFromPatientPortal() {
               <h2>{{ selectedThread.doctorName }}</h2>
               <span>{{ selectedThread.specialty }}</span>
             </div>
-            <button type="button" @click="showPendingStatus('Trang thai da doc')">Danh dau da doc</button>
+            <button type="button" :disabled="selectedThread.unreadCount === 0" @click="markSelectedThreadRead">
+              Danh dau da doc
+            </button>
           </div>
 
           <div class="message-list">
@@ -121,7 +156,7 @@ function logoutFromPatientPortal() {
             </section>
           </div>
 
-          <form class="composer" @submit.prevent="showPendingStatus('Gui tin nhan')">
+          <form class="composer" @submit.prevent="sendLocalMessage">
             <label for="patient-message-draft">Noi dung tin nhan</label>
             <textarea
               id="patient-message-draft"

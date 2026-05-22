@@ -70,13 +70,15 @@ export const patientDashboardLabResults = [
     name: "Cong thuc mau",
     date: "10/05/2026",
     doctor: "BS. Le Ha",
-    status: "Binh thuong"
+    status: "Binh thuong",
+    target: "/patient/lab-results"
   },
   {
     name: "Duong huyet luc doi",
     date: "02/04/2026",
     doctor: "BS. Le Ha",
-    status: "Cho ket qua"
+    status: "Cho ket qua",
+    target: "/patient/lab-results"
   }
 ] as const;
 
@@ -89,7 +91,8 @@ export const patientDashboardSections = {
   message: {
     doctor: "BS. Nguyen Thanh Lan",
     preview: "Neu dau bung tang hoac sot, vui long dat lich tai kham som.",
-    time: "08:20 hom nay"
+    time: "08:20 hom nay",
+    target: "/patient/messages"
   }
 } as const;
 

@@ -1,5 +1,23 @@
 export type PatientMessageSender = "patient" | "doctor";
 
+export type PatientMessage = {
+  id: string;
+  sender: PatientMessageSender;
+  body: string;
+  timestamp: string;
+  attachment?: string;
+};
+
+export type PatientMessageConversation = {
+  id: string;
+  doctorName: string;
+  specialty: string;
+  lastMessage: string;
+  timestamp: string;
+  unreadCount: number;
+  messages: readonly PatientMessage[];
+};
+
 export const patientMessageConversations = [
   {
     id: "thread-lan",
@@ -79,3 +97,59 @@ export const patientMessageSafetyNote = "Tin nhan duoc ma hoa dau cuoi. Khong du
 
 export const patientMessageUnavailableStatus =
   "Dang cho notification-service, realtime messaging va bao mat dau cuoi. Chua gui tin, dinh kem tep, luu da doc hay mo ket noi thoi gian thuc.";
+
+function cloneConversation(thread: PatientMessageConversation): PatientMessageConversation {
+  return {
+    ...thread,
+    messages: thread.messages.map((message) => ({ ...message }))
+  };
+}
+
+export function createPatientMessageConversationDraft(
+  conversations: readonly PatientMessageConversation[]
+): PatientMessageConversation[] {
+  return conversations.map(cloneConversation);
+}
+
+export function appendPatientMessageToThread(
+  conversations: readonly PatientMessageConversation[],
+  threadId: string,
+  body: string
+): PatientMessageConversation[] {
+  const trimmedBody = body.trim();
+  if (!trimmedBody) {
+    return conversations as PatientMessageConversation[];
+  }
+
+  return conversations.map((thread) => {
+    if (thread.id !== threadId) {
+      return cloneConversation(thread);
+    }
+
+    const nextMessage: PatientMessage = {
+      id: `${thread.id}-local-${thread.messages.length + 1}`,
+      sender: "patient",
+      body: trimmedBody,
+      timestamp: "Vua xong",
+      attachment: undefined
+    };
+
+    return {
+      ...cloneConversation(thread),
+      lastMessage: trimmedBody,
+      timestamp: "Vua xong",
+      unreadCount: 0,
+      messages: [...thread.messages.map((message) => ({ ...message })), nextMessage]
+    };
+  });
+}
+
+export function markPatientMessageThreadRead(
+  conversations: readonly PatientMessageConversation[],
+  threadId: string
+): PatientMessageConversation[] {
+  return conversations.map((thread) => ({
+    ...cloneConversation(thread),
+    unreadCount: thread.id === threadId ? 0 : thread.unreadCount
+  }));
+}

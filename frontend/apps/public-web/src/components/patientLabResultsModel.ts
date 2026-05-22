@@ -1,5 +1,22 @@
 export type PatientLabResultStatus = "normal" | "abnormal" | "pending";
 
+export type PatientLabResultValue = {
+  label: string;
+  value: string;
+  reference: string;
+};
+
+export type PatientLabResultRow = {
+  id: string;
+  name: string;
+  date: string;
+  orderingDoctor: string;
+  status: PatientLabResultStatus;
+  unread: boolean;
+  values: readonly PatientLabResultValue[];
+  notes: string;
+};
+
 export const patientLabResultStatusLabels: Record<PatientLabResultStatus, string> = {
   normal: "Binh thuong",
   abnormal: "Bat thuong",
@@ -47,9 +64,30 @@ export const patientLabResultRows = [
     ],
     notes: "Phong xet nghiem dang cap nhat ket qua cuoi."
   }
-] as const;
+] as const satisfies readonly PatientLabResultRow[];
 
 export const patientLabResultsNotificationNote = "Ket qua moi se thong bao qua SMS/app";
 
 export const patientLabResultUnavailableStatus =
   "Dang cho patient-service lab result contract. Chua doc chi tiet that, ghi nhat ky PII, tai PDF hay dang ky thong bao.";
+
+function cloneLabResult(row: PatientLabResultRow): PatientLabResultRow {
+  return {
+    ...row,
+    values: row.values.map((value) => ({ ...value }))
+  };
+}
+
+export function createPatientLabResultDraft(results: readonly PatientLabResultRow[]): PatientLabResultRow[] {
+  return results.map(cloneLabResult);
+}
+
+export function markPatientLabResultRead(
+  results: readonly PatientLabResultRow[],
+  resultId: string
+): PatientLabResultRow[] {
+  return results.map((row) => ({
+    ...cloneLabResult(row),
+    unread: row.id === resultId ? false : row.unread
+  }));
+}

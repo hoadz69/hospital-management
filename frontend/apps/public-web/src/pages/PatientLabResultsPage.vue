@@ -3,10 +3,13 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
+  createPatientLabResultDraft,
+  markPatientLabResultRead,
   patientLabResultRows,
   patientLabResultStatusLabels,
   patientLabResultUnavailableStatus,
-  patientLabResultsNotificationNote
+  patientLabResultsNotificationNote,
+  type PatientLabResultRow
 } from "../components/patientLabResultsModel";
 import {
   bookingRoutePath,
@@ -20,9 +23,12 @@ import { logoutClinicAdminSession, readClinicAdminSession } from "../services/cl
 
 const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
 const labStatus = ref("");
+const labResults = ref<PatientLabResultRow[]>(createPatientLabResultDraft(patientLabResultRows));
 const router = useRouter();
 
-const selectedLab = computed(() => patientLabResultRows.find((result) => result.id === selectedLabId.value) ?? patientLabResultRows[0]);
+const selectedLab = computed(
+  () => labResults.value.find((result) => result.id === selectedLabId.value) ?? labResults.value[0]
+);
 
 function selectLab(resultId: string) {
   selectedLabId.value = resultId;
@@ -31,6 +37,17 @@ function selectLab(resultId: string) {
 
 function showPendingStatus(context: string) {
   labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
+}
+
+function markSelectedLabRead() {
+  const currentLab = selectedLab.value;
+  if (!currentLab) {
+    return;
+  }
+
+  labResults.value = markPatientLabResultRead(labResults.value, currentLab.id);
+  labStatus.value =
+    "Da danh dau ket qua hien tai la da doc trong UI; patient-service lab result persistence van la backend slice sau.";
 }
 
 function logoutFromPatientPortal() {
@@ -77,7 +94,7 @@ function logoutFromPatientPortal() {
       <section class="lab-layout">
         <aside class="lab-list" aria-label="Danh sach ket qua xet nghiem">
           <button
-            v-for="result in patientLabResultRows"
+            v-for="result in labResults"
             :key="result.id"
             type="button"
             class="lab-list-row"
@@ -100,7 +117,12 @@ function logoutFromPatientPortal() {
               <h2>{{ selectedLab.name }}</h2>
               <span>{{ selectedLab.date }} · {{ selectedLab.orderingDoctor }}</span>
             </div>
-            <em :class="`status-${selectedLab.status}`">{{ patientLabResultStatusLabels[selectedLab.status] }}</em>
+            <div class="detail-actions">
+              <em :class="`status-${selectedLab.status}`">{{ patientLabResultStatusLabels[selectedLab.status] }}</em>
+              <button type="button" :disabled="!selectedLab.unread" @click="markSelectedLabRead">
+                Danh dau da doc
+              </button>
+            </div>
           </div>
 
           <div class="result-values">
@@ -196,6 +218,7 @@ function logoutFromPatientPortal() {
 .booking-link,
 .session-logout,
 .lab-heading button,
+.detail-actions button,
 .lab-list-row,
 .pdf-action {
   box-sizing: border-box;
@@ -300,6 +323,7 @@ function logoutFromPatientPortal() {
 
 .lab-heading button,
 .lab-list-row,
+.detail-actions button,
 .pdf-action {
   border: 1px solid var(--color-border-subtle);
   cursor: pointer;
@@ -309,6 +333,24 @@ function logoutFromPatientPortal() {
   background: var(--color-surface-elevated);
   color: var(--color-brand-primary);
   padding: 0 var(--space-4);
+}
+
+.detail-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.detail-actions button {
+  background: var(--color-surface-elevated);
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  padding: 0 var(--space-3);
+}
+
+.detail-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .lab-layout {
@@ -438,6 +480,7 @@ function logoutFromPatientPortal() {
 .session-logout:hover,
 .lab-heading button:hover,
 .lab-list-row:hover,
+.detail-actions button:not(:disabled):hover,
 .pdf-action:hover {
   background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
 }
@@ -449,6 +492,7 @@ function logoutFromPatientPortal() {
 .session-logout:focus-visible,
 .lab-heading button:focus-visible,
 .lab-list-row:focus-visible,
+.detail-actions button:focus-visible,
 .pdf-action:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
   outline-offset: 3px;
@@ -490,6 +534,7 @@ function logoutFromPatientPortal() {
   .booking-link,
   .session-logout,
   .lab-heading button,
+  .detail-actions button,
   .pdf-action {
     width: 100%;
   }

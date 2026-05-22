@@ -267,6 +267,7 @@ onMounted(loadTemplateRegistry);
     <TemplateApplyModesDialog
       :open="pendingApplyTemplate !== null"
       :template-name="pendingApplyTemplate?.name ?? ''"
+      :supported-modes="pendingApplyTemplate?.supportedModes ?? []"
       @close="closeApplyDialog"
       @confirm="confirmApplyMode"
     />

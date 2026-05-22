@@ -3,6 +3,8 @@ import { ref } from "vue";
 import {
   buildSystemSettingsSections,
   clinicInfoFields,
+  createWorkingHoursDraft,
+  toggleWorkingHoursRow,
   workingHoursRows,
   type WorkingHoursRow,
   type SystemSettingsSection
@@ -11,6 +13,7 @@ import {
 const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
+const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
 
 function sectionClass(section: SystemSettingsSection) {
   return {
@@ -25,9 +28,11 @@ function selectSection(section: SystemSettingsSection) {
     `UI-only: đang xem ${section.label}; tenant settings section API chưa wired trong slice này.`;
 }
 
-function recordWorkingHoursEdit(row: WorkingHoursRow) {
+function toggleWorkingHours(row: WorkingHoursRow) {
+  workingHoursDraft.value = toggleWorkingHoursRow(workingHoursDraft.value, row.id);
+  const nextRow = workingHoursDraft.value.find((draftRow) => draftRow.id === row.id);
   settingsActionStatus.value =
-    `UI-only: Edit ${row.label} chờ tenant working-hours/holiday persistence contract; chưa lưu thay đổi.`;
+    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ tenant working-hours API.`;
 }
 </script>
 
@@ -66,13 +71,15 @@ function recordWorkingHoursEdit(row: WorkingHoursRow) {
       <section class="settings-card settings-card--compact" aria-labelledby="working-hours-title">
         <h2 id="working-hours-title">Working hours weekly</h2>
 
-        <article v-for="row in workingHoursRows" :key="row.id" class="working-hours-row">
+        <article v-for="row in workingHoursDraft" :key="row.id" class="working-hours-row">
           <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
             <span></span>
           </span>
           <strong>{{ row.label }}</strong>
           <span>{{ row.hours }}</span>
-          <button type="button" @click="recordWorkingHoursEdit(row)">Edit</button>
+          <button type="button" @click="toggleWorkingHours(row)">
+            {{ row.enabled ? "Tắt" : "Bật" }}
+          </button>
         </article>
       </section>
 

@@ -130,7 +130,7 @@ function logoutFromPatientPortal() {
                 <strong>{{ lab.name }}</strong>
                 <span>{{ lab.date }} · {{ lab.doctor }}</span>
               </div>
-              <button type="button" @click="showPendingStatus(lab.name)">{{ lab.status }}</button>
+              <RouterLink :to="lab.target">{{ lab.status }}</RouterLink>
             </div>
           </div>
         </article>
@@ -155,7 +155,7 @@ function logoutFromPatientPortal() {
               <p>Tin nhan moi</p>
               <h2 id="message-title">Tin nhan</h2>
             </div>
-            <button type="button" @click="showPendingStatus('Tin nhan')">Mo</button>
+            <RouterLink :to="patientDashboardSections.message.target">Mo</RouterLink>
           </div>
           <div class="stacked-copy">
             <strong>{{ patientDashboardSections.message.doctor }}</strong>
@@ -230,7 +230,9 @@ function logoutFromPatientPortal() {
 
 .brand-mark,
 .dashboard-hero a,
-.quick-action {
+.quick-action,
+.panel-heading a,
+.lab-row a {
   text-decoration: none;
 }
 
@@ -261,7 +263,9 @@ function logoutFromPatientPortal() {
 .patient-nav button,
 .session-logout,
 .patient-avatar,
+.panel-heading a,
 .panel-heading button,
+.lab-row a,
 .lab-row button,
 .quick-action {
   font: inherit;
@@ -451,8 +455,13 @@ function logoutFromPatientPortal() {
   gap: var(--space-4);
 }
 
+.panel-heading a,
 .panel-heading button,
+.lab-row a,
 .lab-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-pill);
@@ -526,7 +535,9 @@ function logoutFromPatientPortal() {
 .quick-action:hover,
 .session-logout:hover,
 .patient-avatar:hover,
+.panel-heading a:hover,
 .panel-heading button:hover,
+.lab-row a:hover,
 .lab-row button:hover {
   background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
 }
@@ -537,7 +548,9 @@ function logoutFromPatientPortal() {
 .patient-nav button:focus-visible,
 .session-logout:focus-visible,
 .patient-avatar:focus-visible,
+.panel-heading a:focus-visible,
 .panel-heading button:focus-visible,
+.lab-row a:focus-visible,
 .lab-row button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
   outline-offset: 3px;

@@ -41,3 +41,36 @@ export const templateApplyModes = [
     actionLabel: "Áp dụng Content Only →"
   }
 ] as const satisfies readonly TemplateApplyModeDefinition[];
+
+function normalizeTemplateApplyMode(mode: string): TemplateApplyMode | null {
+  if (mode === "style-only") {
+    return "style";
+  }
+
+  if (mode === "content-only") {
+    return "content";
+  }
+
+  if (mode === "full" || mode === "style" || mode === "content") {
+    return mode;
+  }
+
+  return null;
+}
+
+export function getSupportedTemplateApplyModes(
+  supportedModes: readonly string[] | undefined
+): TemplateApplyModeDefinition[] {
+  const normalizedModes = new Set(
+    (supportedModes ?? [])
+      .map(normalizeTemplateApplyMode)
+      .filter((mode): mode is TemplateApplyMode => mode !== null)
+  );
+
+  const filteredModes = templateApplyModes.filter((mode) => normalizedModes.has(mode.id));
+  return filteredModes.length > 0 ? [...filteredModes] : templateApplyModes.filter((mode) => mode.id === defaultTemplateApplyMode);
+}
+
+export function getDefaultSupportedTemplateApplyMode(supportedModes: readonly string[] | undefined): TemplateApplyMode {
+  return getSupportedTemplateApplyModes(supportedModes)[0]?.id ?? defaultTemplateApplyMode;
+}

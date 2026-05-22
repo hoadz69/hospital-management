@@ -3,6 +3,8 @@ import { useFocusTrap, useReducedMotion } from "@clinic-saas/ui";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import {
   defaultTemplateApplyMode,
+  getDefaultSupportedTemplateApplyMode,
+  getSupportedTemplateApplyModes,
   templateApplyModes,
   type TemplateApplyMode
 } from "./templateApplyModesDialogModel";
@@ -10,6 +12,7 @@ import {
 const props = defineProps<{
   open: boolean;
   templateName: string;
+  supportedModes?: readonly string[];
 }>();
 
 const emit = defineEmits<{
@@ -22,8 +25,9 @@ const selectedMode = ref<TemplateApplyMode>(defaultTemplateApplyMode);
 const previousBodyOverflow = ref<string | undefined>();
 const { prefersReducedMotion } = useReducedMotion();
 
+const supportedApplyModes = computed(() => getSupportedTemplateApplyModes(props.supportedModes));
 const selectedModeDefinition = computed(
-  () => templateApplyModes.find((mode) => mode.id === selectedMode.value) ?? templateApplyModes[1]
+  () => supportedApplyModes.value.find((mode) => mode.id === selectedMode.value) ?? supportedApplyModes.value[0] ?? templateApplyModes[1]
 );
 
 const dialogTitle = computed(() => `Áp dụng template ${props.templateName}`);
@@ -55,7 +59,7 @@ watch(
     }
 
     if (open) {
-      selectedMode.value = defaultTemplateApplyMode;
+      selectedMode.value = getDefaultSupportedTemplateApplyMode(props.supportedModes);
       await nextTick();
       focusTrap.activate();
     } else {
@@ -103,7 +107,7 @@ onBeforeUnmount(() => {
 
         <div class="template-apply-dialog__modes" role="radiogroup" aria-label="Chọn cách áp dụng template">
           <button
-            v-for="mode in templateApplyModes"
+            v-for="mode in supportedApplyModes"
             :key="mode.id"
             class="template-apply-dialog__mode"
             :class="{ 'template-apply-dialog__mode--selected': selectedMode === mode.id }"

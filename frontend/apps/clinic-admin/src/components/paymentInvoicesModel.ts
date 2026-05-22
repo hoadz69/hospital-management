@@ -43,6 +43,20 @@ export const revenueChartBars: RevenueChartBar[] = [
   { id: "bar-13", height: 106 }
 ];
 
+const revenueChartBarsByRange: Record<PaymentChartRange["value"], readonly number[]> = {
+  "7d": [54, 72, 64, 98, 86, 118, 132],
+  "30d": revenueChartBars.map((bar) => bar.height),
+  "90d": [48, 64, 70, 88, 76, 96, 108, 102, 124, 116, 136, 128],
+  "12m": [58, 66, 72, 84, 92, 104, 126, 118, 110, 132, 142, 150]
+};
+
+export function buildRevenueChartBarsForRange(range: PaymentChartRange["value"]): RevenueChartBar[] {
+  return revenueChartBarsByRange[range].map((height, index) => ({
+    id: `${range}-bar-${index.toString().padStart(2, "0")}`,
+    height
+  }));
+}
+
 export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
   return [
     {
@@ -86,4 +100,9 @@ export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
       statusLabel: "Overdue"
     }
   ];
+}
+
+export function findPaymentInvoiceById(invoiceId: string): PaymentInvoiceRow | null {
+  const invoice = buildPaymentInvoiceRows().find((row) => row.id === invoiceId);
+  return invoice ? { ...invoice } : null;
 }

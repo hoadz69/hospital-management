@@ -100,3 +100,11 @@ export const workingHoursRows: WorkingHoursRow[] = [
     enabled: true
   }
 ];
+
+export function createWorkingHoursDraft(rows: readonly WorkingHoursRow[]): WorkingHoursRow[] {
+  return rows.map((row) => ({ ...row }));
+}
+
+export function toggleWorkingHoursRow(rows: readonly WorkingHoursRow[], rowId: string): WorkingHoursRow[] {
+  return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
+}

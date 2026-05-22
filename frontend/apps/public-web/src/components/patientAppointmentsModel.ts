@@ -8,6 +8,17 @@ export const patientAppointmentFilters = [
 export type PatientAppointmentFilterId = (typeof patientAppointmentFilters)[number]["id"];
 export type PatientAppointmentStatusGroup = Exclude<PatientAppointmentFilterId, "all">;
 export type PatientAppointmentAction = "detail" | "rebook" | "rate";
+export type PatientAppointmentRow = {
+  id: string;
+  date: string;
+  time: string;
+  doctorName: string;
+  doctorInitials: string;
+  service: string;
+  status: string;
+  statusGroup: PatientAppointmentStatusGroup;
+  actions: readonly PatientAppointmentAction[];
+};
 
 export const patientAppointmentRows = [
   {
@@ -64,3 +75,18 @@ export const patientAppointmentActionLabels: Record<PatientAppointmentAction, st
 
 export const patientAppointmentUnavailableStatus =
   "Dang cho booking-service patient history contract. Chua doc chi tiet, dat lai, danh gia hay ghi phan trang.";
+
+function cloneAppointment(row: PatientAppointmentRow): PatientAppointmentRow {
+  return {
+    ...row,
+    actions: [...row.actions]
+  };
+}
+
+export function findPatientAppointmentById(
+  appointments: readonly PatientAppointmentRow[],
+  appointmentId: string
+): PatientAppointmentRow | null {
+  const appointment = appointments.find((row) => row.id === appointmentId);
+  return appointment ? cloneAppointment(appointment) : null;
+}

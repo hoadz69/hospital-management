@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { AppButton, StatusPill } from "@clinic-saas/ui";
 import {
   buildPaymentInvoiceRows,
+  buildRevenueChartBarsForRange,
+  findPaymentInvoiceById,
   paymentChartRanges,
-  revenueChartBars,
   type PaymentChartRange,
   type PaymentInvoiceRow,
   type PaymentInvoiceStatus
@@ -16,6 +17,8 @@ const activeTab = ref<"invoices" | "payments">("invoices");
 const selectedRange = ref<PaymentChartRange["value"]>("30d");
 const billingActionStatus = ref("");
 const invoices = buildPaymentInvoiceRows();
+const selectedInvoice = ref<PaymentInvoiceRow | null>(null);
+const selectedRevenueChartBars = computed(() => buildRevenueChartBarsForRange(selectedRange.value));
 
 function statusTone(status: PaymentInvoiceStatus): PillTone {
   const tones: Record<PaymentInvoiceStatus, PillTone> = {
@@ -29,10 +32,17 @@ function statusTone(status: PaymentInvoiceStatus): PillTone {
 }
 
 function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "export") {
-  const actionLabel = action === "view" ? "View invoice" : "Export PDF";
-  const contractLabel = action === "view" ? "billing detail API" : "billing PDF export API";
+  if (action === "view") {
+    selectedInvoice.value = findPaymentInvoiceById(invoice.id);
+    billingActionStatus.value =
+      selectedInvoice.value === null
+        ? `Không tìm thấy invoice ${invoice.id} trong snapshot local.`
+        : `Đang xem invoice ${invoice.id} trong snapshot local; billing detail API vẫn là slice backend sau.`;
+    return;
+  }
+
   billingActionStatus.value =
-    `UI-only: ${actionLabel} ${invoice.id} cho ${invoice.patient} chờ ${contractLabel}; chưa gọi persistence/export.`;
+    `UI-only: Export PDF ${invoice.id} cho ${invoice.patient} chờ billing PDF export API; chưa gọi persistence/export.`;
 }
 
 function selectBillingTab(tab: "invoices" | "payments") {
@@ -46,7 +56,7 @@ function selectBillingTab(tab: "invoices" | "payments") {
 function selectRevenueRange(range: PaymentChartRange["value"]) {
   selectedRange.value = range;
   billingActionStatus.value =
-    `UI-only: đổi revenue range ${range}; chart vẫn dùng bars Figma local tới khi billing analytics API có filter thật.`;
+    `Đã đổi revenue range ${range} trong chart local; billing analytics API có filter thật vẫn là slice backend sau.`;
 }
 </script>
 
@@ -92,7 +102,7 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
       <div class="chart-shell" aria-label="Bieu do doanh thu">
         <div class="chart-bars">
           <span
-            v-for="bar in revenueChartBars"
+            v-for="bar in selectedRevenueChartBars"
             :key="bar.id"
             class="chart-bar"
             :style="{ height: `${bar.height}px` }"
@@ -126,7 +136,30 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
       </article>
     </section>
 
-    <section v-else class="payments-handoff-panel" aria-labelledby="payments-handoff-title">
+    <section
+      v-if="activeTab === 'invoices' && selectedInvoice"
+      class="invoice-detail-panel"
+      aria-labelledby="invoice-detail-title"
+    >
+      <p>Invoice detail local</p>
+      <h2 id="invoice-detail-title">{{ selectedInvoice.id }} · {{ selectedInvoice.patient }}</h2>
+      <dl>
+        <div>
+          <dt>Ngày</dt>
+          <dd>{{ selectedInvoice.date }}</dd>
+        </div>
+        <div>
+          <dt>Số tiền</dt>
+          <dd>{{ selectedInvoice.amount }}</dd>
+        </div>
+        <div>
+          <dt>Trạng thái</dt>
+          <dd>{{ selectedInvoice.statusLabel }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section v-if="activeTab === 'payments'" class="payments-handoff-panel" aria-labelledby="payments-handoff-title">
       <p>Phase 7 handoff</p>
       <h2 id="payments-handoff-title">Payments reconciliation chưa có billing payment contract</h2>
       <span>
@@ -183,6 +216,7 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
 
 .revenue-card,
 .invoice-panel,
+.invoice-detail-panel,
 .payments-handoff-panel {
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
@@ -236,7 +270,8 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
   display: grid;
 }
 
-.payments-handoff-panel {
+.payments-handoff-panel,
+.invoice-detail-panel {
   display: grid;
   gap: 8px;
   padding: 20px;
@@ -244,17 +279,23 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
 
 .payments-handoff-panel p,
 .payments-handoff-panel h2,
-.payments-handoff-panel span {
+.payments-handoff-panel span,
+.invoice-detail-panel p,
+.invoice-detail-panel h2,
+.invoice-detail-panel dl,
+.invoice-detail-panel dd {
   margin: 0;
 }
 
-.payments-handoff-panel p {
+.payments-handoff-panel p,
+.invoice-detail-panel p {
   color: var(--color-brand-primary);
   font-size: 12px;
   font-weight: 800;
 }
 
-.payments-handoff-panel h2 {
+.payments-handoff-panel h2,
+.invoice-detail-panel h2 {
   color: var(--color-text-primary);
   font-size: 16px;
   line-height: 22px;
@@ -264,6 +305,32 @@ function selectRevenueRange(range: PaymentChartRange["value"]) {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 20px;
+}
+
+.invoice-detail-panel dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.invoice-detail-panel div {
+  display: grid;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+}
+
+.invoice-detail-panel dt {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.invoice-detail-panel dd {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .invoice-row {

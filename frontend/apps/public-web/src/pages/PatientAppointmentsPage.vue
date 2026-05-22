@@ -3,12 +3,14 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
+  findPatientAppointmentById,
   patientAppointmentActionLabels,
   patientAppointmentFilters,
   patientAppointmentRows,
   patientAppointmentUnavailableStatus,
   type PatientAppointmentAction,
-  type PatientAppointmentFilterId
+  type PatientAppointmentFilterId,
+  type PatientAppointmentRow
 } from "../components/patientAppointmentsModel";
 import {
   bookingRoutePath,
@@ -21,6 +23,7 @@ import { logoutClinicAdminSession, readClinicAdminSession } from "../services/cl
 
 const activeFilter = ref<PatientAppointmentFilterId>("all");
 const appointmentStatus = ref("");
+const selectedAppointment = ref<PatientAppointmentRow | null>(null);
 const router = useRouter();
 
 const visibleAppointments = computed(() => {
@@ -38,6 +41,23 @@ function selectFilter(filterId: PatientAppointmentFilterId) {
 
 function showPendingStatus(action: PatientAppointmentAction, service: string) {
   appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}: ${patientAppointmentUnavailableStatus}`;
+}
+
+function selectAppointmentDetail(appointmentId: string) {
+  const appointment = findPatientAppointmentById(patientAppointmentRows, appointmentId);
+  selectedAppointment.value = appointment;
+  appointmentStatus.value = appointment
+    ? `Dang xem chi tiet local cho ${appointment.service}; booking-service patient detail API van la slice sau.`
+    : "Khong tim thay lich hen trong snapshot local.";
+}
+
+function handleAppointmentAction(action: PatientAppointmentAction, appointment: PatientAppointmentRow) {
+  if (action === "detail") {
+    selectAppointmentDetail(appointment.id);
+    return;
+  }
+
+  showPendingStatus(action, appointment.service);
 }
 
 function logoutFromPatientPortal() {
@@ -118,13 +138,35 @@ function logoutFromPatientPortal() {
               v-for="action in appointment.actions"
               :key="`${appointment.id}-${action}`"
               type="button"
-              @click="showPendingStatus(action, appointment.service)"
+              @click="handleAppointmentAction(action, appointment)"
             >
               {{ patientAppointmentActionLabels[action] }}
             </button>
           </div>
         </article>
       </section>
+
+      <aside v-if="selectedAppointment" class="appointment-detail-panel" aria-label="Chi tiet lich hen local">
+        <div>
+          <p>Chi tiet local</p>
+          <h2>{{ selectedAppointment.service }}</h2>
+          <span>{{ selectedAppointment.doctorName }}</span>
+        </div>
+        <dl>
+          <div>
+            <dt>Ngay gio</dt>
+            <dd>{{ selectedAppointment.date }} - {{ selectedAppointment.time }}</dd>
+          </div>
+          <div>
+            <dt>Trang thai</dt>
+            <dd>{{ selectedAppointment.status }}</dd>
+          </div>
+          <div>
+            <dt>Pham vi</dt>
+            <dd>Snapshot patient portal; detail API va phan trang la backend slice sau.</dd>
+          </div>
+        </dl>
+      </aside>
 
       <section v-else class="empty-state" aria-live="polite">
         <strong>Chua co lich hen nao</strong>
@@ -372,6 +414,63 @@ function logoutFromPatientPortal() {
   padding: clamp(16px, 3vw, 22px);
 }
 
+.appointment-detail-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: var(--space-5);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-elevation-1);
+  padding: clamp(18px, 3vw, 24px);
+}
+
+.appointment-detail-panel p,
+.appointment-detail-panel h2,
+.appointment-detail-panel span,
+.appointment-detail-panel dl,
+.appointment-detail-panel dd {
+  margin: 0;
+}
+
+.appointment-detail-panel p {
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.appointment-detail-panel h2 {
+  margin: var(--space-2) 0;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.appointment-detail-panel span,
+.appointment-detail-panel dt {
+  color: var(--color-text-secondary);
+}
+
+.appointment-detail-panel dl {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.appointment-detail-panel dl div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.appointment-detail-panel dt {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.appointment-detail-panel dd {
+  font-weight: 800;
+}
+
 .appointment-date {
   gap: var(--space-1);
 }
@@ -472,7 +571,8 @@ function logoutFromPatientPortal() {
 @media (max-width: 980px) {
   .patient-topbar,
   .appointments-heading,
-  .appointment-card {
+  .appointment-card,
+  .appointment-detail-panel {
     grid-template-columns: 1fr;
   }
 
