@@ -38,6 +38,15 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
         return result.AsList();
     }
 
+    public async Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<AppointmentEntity>(
+            """SELECT id, tenant_id AS TenantId, patient_name AS PatientName, patient_phone AS PatientPhone, service_id AS ServiceId, service_name AS ServiceName, staff_id AS StaffId, staff_name AS StaffName, date, start_time AS StartTime, end_time AS EndTime, status, source, notes, created_at AS CreatedAt, updated_at AS UpdatedAt FROM booking.appointments WHERE tenant_id = @TenantId AND date >= @From AND date <= @To ORDER BY date, start_time""",
+            new { TenantId = tenantId, From = ToDbDateParameter(from), To = ToDbDateParameter(to) });
+        return result.AsList();
+    }
+
     public async Task<AppointmentEntity?> GetByIdAsync(Guid tenantId, Guid appointmentId)
     {
         using var db = CreateConnection();

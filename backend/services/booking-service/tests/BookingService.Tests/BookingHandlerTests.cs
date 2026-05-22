@@ -34,6 +34,33 @@ public class BookingHandlerTests
     }
 
     [Fact]
+    public async Task ListAppointments_ValidRange_ReturnsItems()
+    {
+        var tenantId = Guid.NewGuid();
+        var from = new DateOnly(2026, 5, 12);
+        var to = new DateOnly(2026, 5, 18);
+        var expected = new List<AppointmentEntity>
+        {
+            new() { Id = Guid.NewGuid(), TenantId = tenantId, PatientName = "Tran Thi B", Date = new DateOnly(2026, 5, 18) }
+        };
+        _repo.ListByDateRangeAsync(tenantId, from, to).Returns(expected);
+
+        var result = await _handler.ListAppointmentsAsync(tenantId, from, to);
+
+        Assert.Single(result);
+        Assert.Equal("Tran Thi B", result[0].PatientName);
+    }
+
+    [Fact]
+    public async Task ListAppointments_RangeEndBeforeStart_Throws()
+    {
+        var tenantId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.ListAppointmentsAsync(tenantId, new DateOnly(2026, 5, 18), new DateOnly(2026, 5, 12)));
+    }
+
+    [Fact]
     public async Task ListAppointments_EmptyTenant_Throws()
     {
         await Assert.ThrowsAsync<ArgumentException>(

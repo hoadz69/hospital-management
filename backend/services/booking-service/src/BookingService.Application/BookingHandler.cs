@@ -30,6 +30,23 @@ public sealed class BookingHandler
     }
 
     /// <summary>
+    /// Lay danh sach lich hen cua tenant trong khoang ngay inclusive.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bat buoc.</param>
+    /// <param name="from">Ngay bat dau khoang loc.</param>
+    /// <param name="to">Ngay ket thuc khoang loc.</param>
+    /// <returns>Danh sach lich hen trong khoang ngay.</returns>
+    public Task<IReadOnlyList<AppointmentEntity>> ListAppointmentsAsync(Guid tenantId, DateOnly from, DateOnly to)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (from > to)
+            throw new ArgumentException("Khoang ngay lich hen khong hop le.", nameof(from));
+
+        return _repo.ListByDateRangeAsync(tenantId, from, to);
+    }
+
+    /// <summary>
     /// Lay chi tiet mot lich hen.
     /// </summary>
     /// <param name="tenantId">Tenant context bat buoc.</param>

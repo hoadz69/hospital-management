@@ -417,6 +417,42 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal(1, fixture.BookingClient.InvocationCount);
     }
 
+    [Fact]
+    public async Task BookingRoute_FromToQuery_ForwardsRangeToBookingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/?from=2026-05-12&to=2026-05-18");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(1, fixture.BookingClient.InvocationCount);
+        Assert.Null(fixture.BookingClient.LastDate);
+        Assert.Equal("2026-05-12", fixture.BookingClient.LastFrom);
+        Assert.Equal("2026-05-18", fixture.BookingClient.LastTo);
+    }
+
+    [Fact]
+    public async Task BookingRoute_InvalidRange_ReturnsBadRequestWithoutForwarding()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/?from=2026-05-18&to=2026-05-12");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, fixture.BookingClient.InvocationCount);
+    }
+
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();
@@ -518,10 +554,16 @@ public sealed class ClinicOperationsGatewayEndpointTests
     private sealed class RecordingBookingServiceClient : IBookingServiceClient
     {
         public int InvocationCount { get; private set; }
+        public string? LastDate { get; private set; }
+        public string? LastFrom { get; private set; }
+        public string? LastTo { get; private set; }
 
-        public Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? correlationId, CancellationToken cancellationToken)
+        public Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken)
         {
             InvocationCount++;
+            LastDate = date;
+            LastFrom = from;
+            LastTo = to;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

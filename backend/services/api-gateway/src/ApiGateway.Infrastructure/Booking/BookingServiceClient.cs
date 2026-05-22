@@ -15,11 +15,10 @@ public sealed class BookingServiceClient : IBookingServiceClient
         _httpClient = httpClient;
     }
 
-    public async Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? correlationId, CancellationToken cancellationToken)
+    public async Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken)
     {
-        var url = string.IsNullOrWhiteSpace(date)
-            ? $"/api/tenants/{tenantId}/appointments"
-            : $"/api/tenants/{tenantId}/appointments?date={date}";
+        var query = BuildListAppointmentsQuery(date, from, to);
+        var url = $"/api/tenants/{tenantId}/appointments{query}";
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
@@ -55,5 +54,22 @@ public sealed class BookingServiceClient : IBookingServiceClient
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());
         if (!string.IsNullOrWhiteSpace(correlationId))
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+    }
+
+    private static string BuildListAppointmentsQuery(string? date, string? from, string? to)
+    {
+        var values = new List<string>();
+        AddQueryValue(values, "date", date);
+        AddQueryValue(values, "from", from);
+        AddQueryValue(values, "to", to);
+        return values.Count == 0 ? string.Empty : $"?{string.Join("&", values)}";
+    }
+
+    private static void AddQueryValue(ICollection<string> values, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            values.Add($"{name}={Uri.EscapeDataString(value)}");
+        }
     }
 }

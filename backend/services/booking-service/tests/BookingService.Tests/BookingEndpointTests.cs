@@ -132,6 +132,51 @@ public sealed class BookingEndpointTests
         await fixture.AppointmentRepository.Received(1).ListByDateAsync(tenantId, Arg.Any<DateOnly>());
     }
 
+    [Fact]
+    public async Task BookingRoute_FromToQuery_ReturnsRangeAppointments()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var from = new DateOnly(2026, 5, 12);
+        var to = new DateOnly(2026, 5, 18);
+        fixture.AppointmentRepository.ListByDateRangeAsync(tenantId, from, to).Returns(
+        [
+            new AppointmentEntity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PatientName = "Tran Thi B",
+                Date = to,
+                Status = "confirmed"
+            }
+        ]);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/?from=2026-05-12&to=2026-05-18");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<AppointmentListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        await fixture.AppointmentRepository.Received(1).ListByDateRangeAsync(tenantId, from, to);
+    }
+
+    [Fact]
+    public async Task BookingRoute_InvalidRange_ReturnsBadRequestWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/?from=2026-05-18&to=2026-05-12");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive()
+            .ListByDateRangeAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>());
+    }
+
     private static async Task<BookingFixture> CreateFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();

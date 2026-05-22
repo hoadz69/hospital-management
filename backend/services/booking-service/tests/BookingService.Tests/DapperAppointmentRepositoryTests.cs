@@ -42,6 +42,21 @@ public class DapperAppointmentRepositoryTests
         Assert.Equal(new DateTime(2026, 5, 18, 0, 0, 0), parameters["Date"]);
     }
 
+    [Fact]
+    public async Task ListByDateRangeAsync_ConvertsRangeBeforeSendingDapperParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+
+        await repository.ListByDateRangeAsync(Guid.NewGuid(), new DateOnly(2026, 5, 12), new DateOnly(2026, 5, 18));
+
+        var parameters = connection.CapturedParameters;
+        Assert.IsType<DateTime>(parameters["From"]);
+        Assert.Equal(new DateTime(2026, 5, 12, 0, 0, 0), parameters["From"]);
+        Assert.IsType<DateTime>(parameters["To"]);
+        Assert.Equal(new DateTime(2026, 5, 18, 0, 0, 0), parameters["To"]);
+    }
+
     private static DapperAppointmentRepository CreateRepository(CapturingDbConnection connection)
     {
         var constructor = typeof(DapperAppointmentRepository).GetConstructor(

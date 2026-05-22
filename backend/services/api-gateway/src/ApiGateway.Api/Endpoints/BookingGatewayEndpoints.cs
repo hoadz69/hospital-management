@@ -1,4 +1,5 @@
 ﻿using ApiGateway.Application.Booking;
+using System.Globalization;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
@@ -25,11 +26,19 @@ public static class BookingGatewayEndpoints
         group.MapGet("/", async (
             Guid tenantId,
             string? date,
+            string? from,
+            string? to,
             IBookingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            using var response = await client.ListAppointmentsAsync(tenantId, date, GetCorrelationId(httpContext), ct);
+            var rangeValidation = ValidateAppointmentRange(from, to);
+            if (rangeValidation is not null)
+            {
+                return rangeValidation;
+            }
+
+            using var response = await client.ListAppointmentsAsync(tenantId, date, from, to, GetCorrelationId(httpContext), ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListAppointments");
 
@@ -73,6 +82,32 @@ public static class BookingGatewayEndpoints
         return httpContext.Items.TryGetValue(CorrelationIdMiddleware.HeaderName, out var value)
             ? value as string
             : httpContext.Request.Headers[CorrelationIdMiddleware.HeaderName].FirstOrDefault();
+    }
+
+    private static IResult? ValidateAppointmentRange(string? from, string? to)
+    {
+        if (string.IsNullOrWhiteSpace(from) && string.IsNullOrWhiteSpace(to))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))
+        {
+            return HttpResults.BadRequest(new { error = "from va to phai duoc truyen cung nhau." });
+        }
+
+        if (!DateOnly.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromDate)
+            || !DateOnly.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var toDate))
+        {
+            return HttpResults.BadRequest(new { error = "from/to phai dung dinh dang yyyy-MM-dd." });
+        }
+
+        if (fromDate > toDate)
+        {
+            return HttpResults.BadRequest(new { error = "from phai nho hon hoac bang to." });
+        }
+
+        return null;
     }
 
     private static async Task<IResult> ToGatewayResultAsync(

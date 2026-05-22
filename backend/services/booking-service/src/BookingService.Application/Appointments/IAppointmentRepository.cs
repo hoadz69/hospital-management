@@ -16,6 +16,15 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<AppointmentEntity>> ListByDateAsync(Guid tenantId, DateOnly date);
 
     /// <summary>
+    /// Lay danh sach lich hen cua tenant trong khoang ngay inclusive.
+    /// </summary>
+    /// <param name="tenantId">ID tenant so huu lich hen.</param>
+    /// <param name="from">Ngay bat dau khoang loc.</param>
+    /// <param name="to">Ngay ket thuc khoang loc.</param>
+    /// <returns>Danh sach lich hen trong khoang ngay.</returns>
+    Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to);
+
+    /// <summary>
     /// Lay chi tiet mot lich hen theo ID va tenant.
     /// </summary>
     /// <param name="tenantId">ID tenant so huu.</param>

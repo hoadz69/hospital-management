@@ -21,10 +21,21 @@ public static class BookingEndpoints
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
             .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
-        group.MapGet("/", async (Guid tenantId, DateOnly? date, BookingHandler handler) =>
+        group.MapGet("/", async (Guid tenantId, DateOnly? date, DateOnly? from, DateOnly? to, BookingHandler handler) =>
         {
-            var queryDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-            var items = await handler.ListAppointmentsAsync(tenantId, queryDate);
+            if (from.HasValue != to.HasValue)
+            {
+                return Results.BadRequest(new { error = "from va to phai duoc truyen cung nhau." });
+            }
+
+            if (from.HasValue && to.HasValue && from.Value > to.Value)
+            {
+                return Results.BadRequest(new { error = "from phai nho hon hoac bang to." });
+            }
+
+            var items = from.HasValue && to.HasValue
+                ? await handler.ListAppointmentsAsync(tenantId, from.Value, to.Value)
+                : await handler.ListAppointmentsAsync(tenantId, date ?? DateOnly.FromDateTime(DateTime.UtcNow));
             return Results.Ok(new { items, total = items.Count });
         });
 
