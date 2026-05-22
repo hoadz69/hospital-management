@@ -6,6 +6,42 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-FAVICON-OG-SAVE-01 — Proposed / approval gate.**
+
+Goal:
+- Brand & Logo luu `faviconUrl` va `ogImageUrl` vao Website CMS settings thay vi chi ghi UI-only action.
+
+Scope:
+- Frontend Clinic Admin only: Brand & Logo page/model/type-test.
+- Dung `websiteSettingsClient.saveWebsiteSettings()` hien co; khong them backend/API moi, khong upload binary moi, khong doi publish/logo upload/brand colors.
+
+Allowed files:
+- `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/brandLogoSettingsModel.type-test.ts`
+- Docs handoff sau verify: `docs/current-task.frontend.md`, `docs/current-task.md`, `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Model expose helper build payload giu nguyen `themeKey/logoUrl/brandColors/contact/social/seo/domain` va chi cap nhat `faviconUrl` + `seoMeta.ogImageUrl`.
+- UI hien input cho favicon URL va OG image URL tren Brand & Logo, prefill tu Website CMS settings.
+- Save disabled khi chua co thay doi; khi save thanh cong cap nhat local snapshot/saved values va bao status ro.
+- Full frontend typecheck/build PASS.
+
+Verify plan:
+```powershell
+git diff --check
+cd frontend
+npm run typecheck
+npm run build
+gitnexus detect-changes --scope all
+```
+
+Out of scope:
+- Khong them favicon upload multipart, dark logo upload, image validation provider, publish/rollback/diff, preview refresh, typography, Figma, backend, runtime smoke.
+
+Next decision:
+- Owner/Lead approve slice nay thi implement theo TDD trong scope tren; neu khong, chon slice hẹp khac tu Backend/Frontend Next.
+
 **FE-WCMS-BRAND-COLORS-SAVE-01 — Done/Verified source/typecheck/build.**
 
 Goal:

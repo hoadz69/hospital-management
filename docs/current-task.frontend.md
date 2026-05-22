@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-WCMS-FAVICON-OG-SAVE-01**: Proposed / approval gate in `temp/plan.frontend.md`. Narrow Clinic Admin Brand & Logo slice to persist favicon URL and OG image URL through the existing Website CMS settings client; no backend/API/upload/provider/Figma change.
 - **FE-WCMS-BRAND-COLORS-SAVE-01**: Done/Verified source/typecheck/build. Clinic Admin Brand & Logo `Brand colors` now saves selected colors through the existing Website CMS settings client instead of leaving color selection UI-only.
 - **FE-WCMS-PUBLISH-HISTORY-CSV-EXPORT-01**: Done/Verified source/typecheck/build. Clinic Admin Publish History `Export log` now generates a client-side CSV from the currently loaded Website CMS history rows instead of leaving export as handoff-only; diff/rollback remain backend/API handoff.
 - **FE-CAD-REPORTS-CSV-EXPORT-01**: Done/Verified source/typecheck/build. Clinic Admin Reports `Export CSV` now generates a client-side CSV from the current KPI snapshot instead of only showing UI-only copy; reporting API/export backend remains future scope.
@@ -100,10 +101,11 @@ Server-test patient emergency smoke PASS through Gateway.
 
 ## Next
 
-1. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, and custom-domain DNS/ACME.
-2. Production auth refresh token/OIDC/external provider follow-up after storage/security policy decision.
-3. Later backend billing provider/webhook/PDF/email worker slice when approved.
-4. Continue narrow Clinic Admin API/UI slices if provider env remains missing; avoid mutating publish/register/template-apply runtime smoke without cleanup/revert route.
+1. Approve/implement `FE-WCMS-FAVICON-OG-SAVE-01`, or pick a different narrow Clinic Admin/public-web API/UI slice.
+2. Later backend worker/provider slices for Clinic Admin invite delivery SMTP/provider runtime, onboarding template mutation, and custom-domain DNS/ACME.
+3. Production auth refresh token/OIDC/external provider follow-up after storage/security policy decision.
+4. Later backend billing provider/webhook/PDF/email worker slice when approved.
+5. Avoid mutating publish/register/template-apply runtime smoke without cleanup/revert route.
 
 ## Archive Index
 
