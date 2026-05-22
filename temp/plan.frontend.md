@@ -6,6 +6,47 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SYSTEM-ANALYTICS-TRACKER-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings `Analytics tracker` thao tac duoc bang local draft thay vi chi render handoff panel.
+
+Scope:
+- Frontend clinic-admin only: system settings model/page/type-test.
+- Khong them Website CMS analytics API, persistence, backend call, script injection, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `analyticsTrackerFields` co measurement id, consent mode va publish-validation flag.
+- `createAnalyticsTrackerDraft` clone array/field.
+- `updateAnalyticsTrackerField` update dung field id va khong mutate draft cu.
+- `toggleAnalyticsTrackerFlag` toggle boolean flag local va giu nguyen value khi field id khong ton tai.
+- System Settings `Analytics tracker` render local inputs/toggle va copy noi ro analytics API/script injection/persistence van la future scope.
+- Clinic info, working-hours, holiday-calendar, route/handoff sections hien co khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections; affected processes 0.
+RED focused clinic-admin typecheck failed on missing analyticsTrackerFields/createAnalyticsTrackerDraft/updateAnalyticsTrackerField/toggleAnalyticsTrackerFlag/AnalyticsTrackerField and analytics-tracker content kind.
+GREEN runtime assertion PASS: npx tsx src/type-tests/systemSettingsModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Analytics tracker is local UI state only; runtime/API smoke skipped because no Website CMS analytics API, script injection, persistence, or backend call is introduced.
+
 **FE-CAD-SYSTEM-HOLIDAY-CALENDAR-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

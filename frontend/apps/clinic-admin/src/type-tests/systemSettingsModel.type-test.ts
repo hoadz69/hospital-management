@@ -1,12 +1,17 @@
 import {
+  analyticsTrackerFields,
   clinicInfoFields,
+  createAnalyticsTrackerDraft,
   createClinicInfoDraft,
   createHolidayCalendarDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
+  toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
   toggleWorkingHoursRow,
+  updateAnalyticsTrackerField,
+  type AnalyticsTrackerField,
   updateClinicInfoField,
   type ClinicInfoField,
   type HolidayCalendarRow,
@@ -21,11 +26,16 @@ const missingClinicInfoDraft = updateClinicInfoField(clinicInfoDraft, "missing-f
 const holidayDraft = createHolidayCalendarDraft(holidayCalendarRows);
 const toggledHolidayDraft = toggleHolidayCalendarRow(holidayDraft, "tet");
 const missingHolidayToggleDraft = toggleHolidayCalendarRow(holidayDraft, "unknown-holiday");
+const analyticsDraft = createAnalyticsTrackerDraft(analyticsTrackerFields);
+const updatedAnalyticsDraft = updateAnalyticsTrackerField(analyticsDraft, "measurement-id", "G-CLINIC123");
+const toggledAnalyticsDraft = toggleAnalyticsTrackerFlag(analyticsDraft, "publish-validation");
+const missingAnalyticsDraft = updateAnalyticsTrackerField(analyticsDraft, "unknown-field", "ignored");
 const draft = createWorkingHoursDraft(workingHoursRows);
 const toggledDraft = toggleWorkingHoursRow(draft, "sunday");
 const missingToggleDraft = toggleWorkingHoursRow(draft, "unknown-row");
 const clinicInfoContent = getSystemSettingsSectionContent("clinic-info");
 const holidayCalendarContent = getSystemSettingsSectionContent("holiday-calendar");
+const analyticsTrackerContent = getSystemSettingsSectionContent("analytics-tracker");
 const integrationsContent = getSystemSettingsSectionContent("integrations");
 const securityContent = getSystemSettingsSectionContent("security-2fa");
 
@@ -34,6 +44,7 @@ toggledDraft[0].hours satisfies string;
 integrationsContent satisfies SystemSettingsSectionContent;
 clinicInfoDraft satisfies ClinicInfoField[];
 holidayDraft satisfies HolidayCalendarRow[];
+analyticsDraft satisfies AnalyticsTrackerField[];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -60,6 +71,15 @@ assert(
   missingHolidayToggleDraft.every((row, index) => row.enabled === holidayDraft[index].enabled),
   "Toggling an unknown holiday row should keep existing draft values."
 );
+assert(analyticsDraft !== analyticsTrackerFields, "Analytics tracker draft must be a cloned array.");
+assert(analyticsDraft[0] !== analyticsTrackerFields[0], "Analytics tracker draft must clone each field.");
+assert(updatedAnalyticsDraft.find((field) => field.id === "measurement-id")?.value === "G-CLINIC123", "Analytics tracker update should replace the selected field value.");
+assert(analyticsDraft.find((field) => field.id === "measurement-id")?.value === "G-XXXXXXX", "Analytics tracker update must not mutate the previous draft.");
+assert(toggledAnalyticsDraft.find((field) => field.id === "publish-validation")?.enabled === true, "Analytics tracker toggle should update boolean flags.");
+assert(
+  missingAnalyticsDraft.every((field, index) => field.value === analyticsDraft[index].value),
+  "Updating an unknown analytics field should keep existing values."
+);
 assert(draft !== workingHoursRows, "Working-hours draft must be a cloned array.");
 assert(draft[2].enabled === true, "Sunday fixture should start enabled.");
 assert(toggledDraft[2].enabled === false, "Toggling Sunday should update the current draft row.");
@@ -71,6 +91,7 @@ assert(
 );
 assert(clinicInfoContent.kind === "clinic-info", "Clinic info section should render the clinic info form content.");
 assert(holidayCalendarContent.kind === "holiday-calendar", "Holiday calendar section should render local holiday rows.");
+assert(analyticsTrackerContent.kind === "analytics-tracker", "Analytics tracker section should render local analytics fields.");
 assert(integrationsContent.kind === "handoff", "Integrations should render a local handoff panel.");
 assert(
   integrationsContent.title.includes("Integrations"),

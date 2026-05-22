@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import {
+  analyticsTrackerFields,
   buildSystemSettingsSections,
   clinicInfoFields,
+  createAnalyticsTrackerDraft,
   createClinicInfoDraft,
   createHolidayCalendarDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
+  toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
   toggleWorkingHoursRow,
+  updateAnalyticsTrackerField,
   updateClinicInfoField,
   workingHoursRows,
+  type AnalyticsTrackerField,
   type ClinicInfoField,
   type HolidayCalendarRow,
   type WorkingHoursRow,
@@ -21,6 +26,7 @@ import {
 const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
+const analyticsTrackerDraft = ref(createAnalyticsTrackerDraft(analyticsTrackerFields));
 const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
 const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
@@ -43,6 +49,19 @@ function updateClinicInfo(field: ClinicInfoField, value: string) {
   clinicInfoDraft.value = updateClinicInfoField(clinicInfoDraft.value, field.id, value);
   settingsActionStatus.value =
     `${field.label} đã cập nhật trong UI hiện tại; tenant info persistence vẫn chờ tenant settings API.`;
+}
+
+function updateAnalyticsTracker(field: AnalyticsTrackerField, value: string) {
+  analyticsTrackerDraft.value = updateAnalyticsTrackerField(analyticsTrackerDraft.value, field.id, value);
+  settingsActionStatus.value =
+    `${field.label} đã cập nhật trong UI hiện tại; analytics settings API và script injection vẫn là scope sau.`;
+}
+
+function toggleAnalyticsFlag(field: AnalyticsTrackerField) {
+  analyticsTrackerDraft.value = toggleAnalyticsTrackerFlag(analyticsTrackerDraft.value, field.id);
+  const nextField = analyticsTrackerDraft.value.find((draftField) => draftField.id === field.id);
+  settingsActionStatus.value =
+    `${field.label} đã ${nextField?.enabled ? "bật" : "tắt"} trong UI hiện tại; publish validation thật vẫn chờ Website CMS analytics API.`;
 }
 
 function toggleHoliday(row: HolidayCalendarRow) {
@@ -147,6 +166,36 @@ function toggleWorkingHours(row: WorkingHoursRow) {
         </article>
       </section>
 
+      <section
+        v-else-if="selectedSectionContent.kind === 'analytics-tracker'"
+        class="settings-card"
+        aria-labelledby="analytics-tracker-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="analytics-tracker-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
+
+        <label v-for="field in analyticsTrackerDraft" :key="field.id" class="field-row">
+          <span>{{ field.label }}</span>
+          <input
+            v-if="field.enabled === undefined"
+            :value="field.value"
+            @input="updateAnalyticsTracker(field, ($event.target as HTMLInputElement).value)"
+          />
+          <button
+            v-else
+            type="button"
+            class="settings-toggle-button"
+            :aria-pressed="field.enabled"
+            @click="toggleAnalyticsFlag(field)"
+          >
+            {{ field.enabled ? "Bật" : "Tắt" }}
+          </button>
+          <small>{{ field.helper }}</small>
+        </label>
+      </section>
+
       <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
         <p>Local handoff</p>
         <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
@@ -214,6 +263,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .settings-section-item:focus-visible,
 .holiday-calendar-row button:focus-visible,
+.settings-toggle-button:focus-visible,
 .working-hours-row button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
   outline-offset: 3px;
@@ -320,6 +370,33 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .field-row input:focus {
   outline: 0;
+}
+
+.field-row small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.settings-toggle-button {
+  justify-self: start;
+  min-height: 32px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.settings-toggle-button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--color-status-success) 46%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-muted));
+  color: var(--color-status-success);
 }
 
 .holiday-calendar-row,

@@ -38,6 +38,14 @@ export type HolidayCalendarRow = {
   enabled: boolean;
 };
 
+export type AnalyticsTrackerField = {
+  id: string;
+  label: string;
+  value: string;
+  helper: string;
+  enabled?: boolean;
+};
+
 export type SystemSettingsSectionContent =
   | {
       kind: "clinic-info";
@@ -51,6 +59,11 @@ export type SystemSettingsSectionContent =
     }
   | {
       kind: "holiday-calendar";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "analytics-tracker";
       title: string;
       helper: string;
     }
@@ -95,12 +108,6 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       helper: "Domain Settings có route riêng cho DNS/SSL API-backed; section này chỉ giữ chỉ dẫn local.",
       nextScope: "Dùng Domain Settings để đăng ký domain, verify DNS và request SSL qua Gateway."
     },
-    "analytics-tracker": {
-      kind: "handoff",
-      title: "Analytics tracker",
-      helper: "Tracking pixel chưa được lưu vào Website CMS để tránh inject script chưa kiểm duyệt.",
-      nextScope: "Analytics settings API sẽ lưu measurement id, consent mode và publish validation."
-    },
     "security-2fa": {
       kind: "handoff",
       title: "Security & 2FA",
@@ -130,6 +137,14 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       kind: "holiday-calendar",
       title: "Holiday calendar",
       helper: "Holiday-calendar draft local active; tenant holiday calendar API vẫn là slice backend sau."
+    };
+  }
+
+  if (value === "analytics-tracker") {
+    return {
+      kind: "analytics-tracker",
+      title: "Analytics tracker",
+      helper: "Analytics tracker draft local active; Website CMS analytics API và script publish validation vẫn là slice sau."
     };
   }
 
@@ -222,6 +237,28 @@ export const holidayCalendarRows: HolidayCalendarRow[] = [
   }
 ];
 
+export const analyticsTrackerFields: AnalyticsTrackerField[] = [
+  {
+    id: "measurement-id",
+    label: "Measurement ID",
+    value: "G-XXXXXXX",
+    helper: "Chỉ lưu trong UI hiện tại; chưa inject script hay publish vào Website CMS."
+  },
+  {
+    id: "consent-mode",
+    label: "Consent mode",
+    value: "required-before-track",
+    helper: "Tracking chỉ nên bật sau khi có consent mode backend/publish validation."
+  },
+  {
+    id: "publish-validation",
+    label: "Publish validation",
+    value: "required",
+    helper: "Bật local guard để nhắc kiểm duyệt trước khi publish.",
+    enabled: false
+  }
+];
+
 export function createWorkingHoursDraft(rows: readonly WorkingHoursRow[]): WorkingHoursRow[] {
   return rows.map((row) => ({ ...row }));
 }
@@ -244,6 +281,25 @@ export function createHolidayCalendarDraft(rows: readonly HolidayCalendarRow[]):
 
 export function toggleHolidayCalendarRow(rows: readonly HolidayCalendarRow[], rowId: string): HolidayCalendarRow[] {
   return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
+}
+
+export function createAnalyticsTrackerDraft(fields: readonly AnalyticsTrackerField[]): AnalyticsTrackerField[] {
+  return fields.map((field) => ({ ...field }));
+}
+
+export function updateAnalyticsTrackerField(
+  fields: readonly AnalyticsTrackerField[],
+  fieldId: string,
+  value: string
+): AnalyticsTrackerField[] {
+  return fields.map((field) => (field.id === fieldId ? { ...field, value } : { ...field }));
+}
+
+export function toggleAnalyticsTrackerFlag(
+  fields: readonly AnalyticsTrackerField[],
+  fieldId: string
+): AnalyticsTrackerField[] {
+  return fields.map((field) => (field.id === fieldId ? { ...field, enabled: !field.enabled } : { ...field }));
 }
 
 export function toggleWorkingHoursRow(rows: readonly WorkingHoursRow[], rowId: string): WorkingHoursRow[] {
