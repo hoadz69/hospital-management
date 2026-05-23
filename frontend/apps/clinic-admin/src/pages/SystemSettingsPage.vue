@@ -7,11 +7,17 @@ import {
   createAnalyticsTrackerDraft,
   createClinicInfoDraft,
   createHolidayCalendarDraft,
+  createIntegrationProviderDraft,
+  createSecurityPolicyDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
+  integrationProviderRows,
+  securityPolicyRows,
   toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
+  toggleIntegrationProvider,
+  toggleSecurityPolicyItem,
   toggleWorkingHoursRow,
   updateAnalyticsTrackerField,
   updateClinicInfoField,
@@ -19,6 +25,8 @@ import {
   type AnalyticsTrackerField,
   type ClinicInfoField,
   type HolidayCalendarRow,
+  type IntegrationProviderRow,
+  type SecurityPolicyRow,
   type WorkingHoursRow,
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
@@ -29,6 +37,8 @@ const settingsActionStatus = ref("");
 const analyticsTrackerDraft = ref(createAnalyticsTrackerDraft(analyticsTrackerFields));
 const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
 const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
+const integrationProviderDraft = ref(createIntegrationProviderDraft(integrationProviderRows));
+const securityPolicyDraft = ref(createSecurityPolicyDraft(securityPolicyRows));
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
 
@@ -69,6 +79,20 @@ function toggleHoliday(row: HolidayCalendarRow) {
   const nextRow = holidayCalendarDraft.value.find((draftRow) => draftRow.id === row.id);
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; tenant holiday calendar API vẫn là scope sau.`;
+}
+
+function toggleIntegration(row: IntegrationProviderRow) {
+  integrationProviderDraft.value = toggleIntegrationProvider(integrationProviderDraft.value, row.id);
+  const nextRow = integrationProviderDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionStatus.value =
+    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; notification provider API và credential vault vẫn là scope sau.`;
+}
+
+function toggleSecurityPolicy(row: SecurityPolicyRow) {
+  securityPolicyDraft.value = toggleSecurityPolicyItem(securityPolicyDraft.value, row.id);
+  const nextRow = securityPolicyDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionStatus.value =
+    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; Identity/OIDC security API vẫn là scope sau.`;
 }
 
 function toggleWorkingHours(row: WorkingHoursRow) {
@@ -196,6 +220,51 @@ function toggleWorkingHours(row: WorkingHoursRow) {
         </label>
       </section>
 
+      <section
+        v-else-if="selectedSectionContent.kind === 'integrations'"
+        class="settings-card settings-card--compact"
+        aria-labelledby="integrations-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="integrations-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
+
+        <article v-for="row in integrationProviderDraft" :key="row.id" class="integration-provider-row">
+          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+            <span></span>
+          </span>
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.channel }}</span>
+          <small>{{ row.helper }}</small>
+          <button type="button" @click="toggleIntegration(row)">
+            {{ row.enabled ? "Tắt" : "Bật" }}
+          </button>
+        </article>
+      </section>
+
+      <section
+        v-else-if="selectedSectionContent.kind === 'security-2fa'"
+        class="settings-card settings-card--compact"
+        aria-labelledby="security-2fa-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="security-2fa-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
+
+        <article v-for="row in securityPolicyDraft" :key="row.id" class="security-policy-row">
+          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+            <span></span>
+          </span>
+          <strong>{{ row.label }}</strong>
+          <small>{{ row.description }}</small>
+          <button type="button" @click="toggleSecurityPolicy(row)">
+            {{ row.enabled ? "Tắt" : "Bật" }}
+          </button>
+        </article>
+      </section>
+
       <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
         <p>Local handoff</p>
         <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
@@ -263,6 +332,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .settings-section-item:focus-visible,
 .holiday-calendar-row button:focus-visible,
+.integration-provider-row button:focus-visible,
+.security-policy-row button:focus-visible,
 .settings-toggle-button:focus-visible,
 .working-hours-row button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
@@ -400,6 +471,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .holiday-calendar-row,
+.integration-provider-row,
+.security-policy-row,
 .working-hours-row {
   min-width: 0;
   display: grid;
@@ -413,6 +486,14 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .holiday-calendar-row {
   grid-template-columns: auto minmax(0, 1fr) auto minmax(120px, auto) auto;
+}
+
+.integration-provider-row {
+  grid-template-columns: auto minmax(160px, 0.7fr) auto minmax(0, 1.3fr) auto;
+}
+
+.security-policy-row {
+  grid-template-columns: auto minmax(180px, 0.8fr) minmax(0, 1.2fr) auto;
 }
 
 .switch {
@@ -438,6 +519,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .holiday-calendar-row strong,
+.integration-provider-row strong,
+.security-policy-row strong,
 .working-hours-row strong {
   overflow: hidden;
   color: var(--color-text-primary);
@@ -447,7 +530,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   white-space: nowrap;
 }
 
-.holiday-calendar-row small {
+.holiday-calendar-row small,
+.integration-provider-row small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
@@ -455,7 +539,15 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   white-space: nowrap;
 }
 
+.security-policy-row small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
 .holiday-calendar-row > span:not(.switch),
+.integration-provider-row > span:not(.switch),
 .working-hours-row > span:not(.switch) {
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -464,6 +556,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .holiday-calendar-row button,
+.integration-provider-row button,
+.security-policy-row button,
 .working-hours-row button {
   border: 0;
   padding: 0;
@@ -509,15 +603,21 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   }
 
   .holiday-calendar-row,
+  .integration-provider-row,
+  .security-policy-row,
   .working-hours-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .holiday-calendar-row small {
+  .holiday-calendar-row small,
+  .integration-provider-row small,
+  .security-policy-row small {
     grid-column: 2 / -1;
   }
 
   .holiday-calendar-row button,
+  .integration-provider-row button,
+  .security-policy-row button,
   .working-hours-row button {
     grid-column: 2;
     justify-self: start;

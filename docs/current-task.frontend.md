@@ -1,11 +1,13 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-23
+Ngay cap nhat: 2026-05-24
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-CAD-SYSTEM-INTEGRATIONS-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Integrations now uses cloned local provider rows for Zalo OA, SMS gateway, and transactional email, toggles provider state immutably, and renders explicit notification provider API/credential vault handoff; no notification provider API, credential persistence, test delivery, or backend call was added.
+- **FE-CAD-SYSTEM-SECURITY-2FA-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Security & 2FA now uses cloned local policy rows, toggles 2FA/security policy items immutably, and renders explicit Identity/OIDC security API handoff; no Identity/OIDC API, enrollment, token revoke, persistence, or backend call was added.
 - **FE-CAD-SYSTEM-ANALYTICS-TRACKER-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Analytics tracker now uses cloned local measurement/consent/publish-validation fields, updates text values immutably, and toggles publish-validation locally; no Website CMS analytics API, script injection, persistence, or backend call was added.
 - **FE-CAD-SYSTEM-HOLIDAY-CALENDAR-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Holiday calendar now uses cloned local rows, toggles row availability immutably, and renders date/staffing context with explicit tenant holiday-calendar persistence handoff; no tenant settings API, persistence, or backend call was added.
 - **FE-CAD-SYSTEM-CLINIC-INFO-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Clinic info now uses a cloned local draft, updates selected field values immutably, and renders editable local inputs with explicit tenant-info persistence handoff; no tenant settings API, persistence, or backend call was added.
@@ -88,6 +90,10 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 - Backend sensitive-write encryption/audit contract is verified local + server-test; FE `auditReason` wiring is verified by real UI smoke.
 
 ## Verify Snapshot
+
+FE-CAD-SYSTEM-INTEGRATIONS-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections, affected processes 0. RED focused clinic-admin typecheck failed on missing integration provider helpers/type/content kind. GREEN runtime assertion PASS `npx tsx src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is local UI state and adds no backend call.
+
+FE-CAD-SYSTEM-SECURITY-2FA-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections, affected processes 0. RED focused clinic-admin typecheck failed on missing security policy helpers/type/content kind. GREEN runtime assertion PASS `npx tsx src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is local UI state and adds no backend call.
 
 FE-CAD-SYSTEM-ANALYTICS-TRACKER-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections, affected processes 0. RED focused clinic-admin typecheck failed on missing analyticsTrackerFields/createAnalyticsTrackerDraft/updateAnalyticsTrackerField/toggleAnalyticsTrackerFlag/AnalyticsTrackerField and analytics-tracker content kind. GREEN runtime assertion PASS `npx tsx src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is local UI state and adds no backend call.
 

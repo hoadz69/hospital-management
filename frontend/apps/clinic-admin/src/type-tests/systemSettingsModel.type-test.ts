@@ -4,17 +4,25 @@ import {
   createAnalyticsTrackerDraft,
   createClinicInfoDraft,
   createHolidayCalendarDraft,
+  createIntegrationProviderDraft,
+  createSecurityPolicyDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
+  integrationProviderRows,
+  securityPolicyRows,
   toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
+  toggleIntegrationProvider,
+  toggleSecurityPolicyItem,
   toggleWorkingHoursRow,
   updateAnalyticsTrackerField,
   type AnalyticsTrackerField,
   updateClinicInfoField,
   type ClinicInfoField,
   type HolidayCalendarRow,
+  type IntegrationProviderRow,
+  type SecurityPolicyRow,
   type SystemSettingsSectionContent,
   type WorkingHoursRow,
   workingHoursRows
@@ -30,6 +38,12 @@ const analyticsDraft = createAnalyticsTrackerDraft(analyticsTrackerFields);
 const updatedAnalyticsDraft = updateAnalyticsTrackerField(analyticsDraft, "measurement-id", "G-CLINIC123");
 const toggledAnalyticsDraft = toggleAnalyticsTrackerFlag(analyticsDraft, "publish-validation");
 const missingAnalyticsDraft = updateAnalyticsTrackerField(analyticsDraft, "unknown-field", "ignored");
+const integrationDraft = createIntegrationProviderDraft(integrationProviderRows);
+const toggledIntegrationDraft = toggleIntegrationProvider(integrationDraft, "zalo-oa");
+const missingIntegrationToggleDraft = toggleIntegrationProvider(integrationDraft, "unknown-provider");
+const securityDraft = createSecurityPolicyDraft(securityPolicyRows);
+const toggledSecurityDraft = toggleSecurityPolicyItem(securityDraft, "require-2fa");
+const missingSecurityToggleDraft = toggleSecurityPolicyItem(securityDraft, "unknown-policy");
 const draft = createWorkingHoursDraft(workingHoursRows);
 const toggledDraft = toggleWorkingHoursRow(draft, "sunday");
 const missingToggleDraft = toggleWorkingHoursRow(draft, "unknown-row");
@@ -45,6 +59,8 @@ integrationsContent satisfies SystemSettingsSectionContent;
 clinicInfoDraft satisfies ClinicInfoField[];
 holidayDraft satisfies HolidayCalendarRow[];
 analyticsDraft satisfies AnalyticsTrackerField[];
+integrationDraft satisfies IntegrationProviderRow[];
+securityDraft satisfies SecurityPolicyRow[];
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -80,6 +96,26 @@ assert(
   missingAnalyticsDraft.every((field, index) => field.value === analyticsDraft[index].value),
   "Updating an unknown analytics field should keep existing values."
 );
+assert(integrationDraft !== integrationProviderRows, "Integration provider draft must be a cloned array.");
+assert(integrationDraft[0] !== integrationProviderRows[0], "Integration provider draft must clone each provider row.");
+assert(integrationDraft[0].channel === "Zalo OA", "Integration provider fixture should identify the Zalo OA channel.");
+assert(toggledIntegrationDraft !== integrationDraft, "Toggling an integration provider should return a new draft array.");
+assert(toggledIntegrationDraft.find((row) => row.id === "zalo-oa")?.enabled === true, "Zalo OA toggle should update the current draft row.");
+assert(integrationDraft.find((row) => row.id === "zalo-oa")?.enabled === false, "Toggling integration provider must not mutate the previous draft.");
+assert(
+  missingIntegrationToggleDraft.every((row, index) => row.enabled === integrationDraft[index].enabled),
+  "Toggling an unknown integration provider should keep existing draft values."
+);
+assert(securityDraft !== securityPolicyRows, "Security policy draft must be a cloned array.");
+assert(securityDraft[0] !== securityPolicyRows[0], "Security policy draft must clone each policy row.");
+assert(securityDraft[0].description.includes("2FA"), "Security policy fixture should explain 2FA behavior.");
+assert(toggledSecurityDraft !== securityDraft, "Toggling a security policy should return a new draft array.");
+assert(toggledSecurityDraft.find((row) => row.id === "require-2fa")?.enabled === true, "Require 2FA toggle should update the current draft row.");
+assert(securityDraft.find((row) => row.id === "require-2fa")?.enabled === false, "Toggling security policy must not mutate the previous draft.");
+assert(
+  missingSecurityToggleDraft.every((row, index) => row.enabled === securityDraft[index].enabled),
+  "Toggling an unknown security policy should keep existing draft values."
+);
 assert(draft !== workingHoursRows, "Working-hours draft must be a cloned array.");
 assert(draft[2].enabled === true, "Sunday fixture should start enabled.");
 assert(toggledDraft[2].enabled === false, "Toggling Sunday should update the current draft row.");
@@ -92,12 +128,9 @@ assert(
 assert(clinicInfoContent.kind === "clinic-info", "Clinic info section should render the clinic info form content.");
 assert(holidayCalendarContent.kind === "holiday-calendar", "Holiday calendar section should render local holiday rows.");
 assert(analyticsTrackerContent.kind === "analytics-tracker", "Analytics tracker section should render local analytics fields.");
-assert(integrationsContent.kind === "handoff", "Integrations should render a local handoff panel.");
+assert(integrationsContent.kind === "integrations", "Integrations should render local provider rows.");
 assert(
   integrationsContent.title.includes("Integrations"),
-  "Integrations handoff content should identify the selected settings section."
+  "Integrations content should identify the selected settings section."
 );
-assert(
-  securityContent.kind === "handoff" && securityContent.nextScope.includes("2FA"),
-  "Security section should explain that 2FA persistence is a future API scope."
-);
+assert(securityContent.kind === "security-2fa", "Security section should render local 2FA policy rows.");

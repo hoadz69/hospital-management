@@ -46,6 +46,21 @@ export type AnalyticsTrackerField = {
   enabled?: boolean;
 };
 
+export type IntegrationProviderRow = {
+  id: string;
+  label: string;
+  channel: string;
+  helper: string;
+  enabled: boolean;
+};
+
+export type SecurityPolicyRow = {
+  id: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+};
+
 export type SystemSettingsSectionContent =
   | {
       kind: "clinic-info";
@@ -64,6 +79,16 @@ export type SystemSettingsSectionContent =
     }
   | {
       kind: "analytics-tracker";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "integrations";
+      title: string;
+      helper: string;
+    }
+  | {
+      kind: "security-2fa";
       title: string;
       helper: string;
     }
@@ -90,12 +115,6 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
 
 export function getSystemSettingsSectionContent(value: SystemSettingsSectionValue): SystemSettingsSectionContent {
   const handoffContent: Partial<Record<SystemSettingsSectionValue, SystemSettingsSectionContent>> = {
-    integrations: {
-      kind: "handoff",
-      title: "Integrations (Zalo / SMS)",
-      helper: "Thông tin provider chỉ hiển thị hướng tích hợp; chưa lưu credential hay gửi test message.",
-      nextScope: "Notification provider API sẽ quản lý Zalo OA, SMS gateway và secret ngoài repo."
-    },
     "payment-provider": {
       kind: "handoff",
       title: "Payment provider",
@@ -108,12 +127,6 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       helper: "Domain Settings có route riêng cho DNS/SSL API-backed; section này chỉ giữ chỉ dẫn local.",
       nextScope: "Dùng Domain Settings để đăng ký domain, verify DNS và request SSL qua Gateway."
     },
-    "security-2fa": {
-      kind: "handoff",
-      title: "Security & 2FA",
-      helper: "2FA policy đang là local handoff; chưa bật bắt buộc cho người dùng clinic.",
-      nextScope: "Identity/OIDC security API sẽ quản lý 2FA enrollment, recovery code và backend token revoke."
-    }
   };
 
   if (value === "clinic-info") {
@@ -145,6 +158,22 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       kind: "analytics-tracker",
       title: "Analytics tracker",
       helper: "Analytics tracker draft local active; Website CMS analytics API và script publish validation vẫn là slice sau."
+    };
+  }
+
+  if (value === "integrations") {
+    return {
+      kind: "integrations",
+      title: "Integrations (Zalo / SMS)",
+      helper: "Integration provider draft local active; notification provider API, credential vault và test delivery vẫn là slice sau."
+    };
+  }
+
+  if (value === "security-2fa") {
+    return {
+      kind: "security-2fa",
+      title: "Security & 2FA",
+      helper: "Security policy draft local active; Identity/OIDC security API, enrollment và backend token revoke vẫn là slice sau."
     };
   }
 
@@ -259,6 +288,51 @@ export const analyticsTrackerFields: AnalyticsTrackerField[] = [
   }
 ];
 
+export const integrationProviderRows: IntegrationProviderRow[] = [
+  {
+    id: "zalo-oa",
+    label: "Zalo Official Account",
+    channel: "Zalo OA",
+    helper: "Chỉ bật/tắt trong draft local; chưa lưu OA credential hoặc gửi test message.",
+    enabled: false
+  },
+  {
+    id: "sms-gateway",
+    label: "SMS gateway",
+    channel: "SMS",
+    helper: "Nhắc cấu hình provider sau; secret và sender id không được lưu trong UI.",
+    enabled: false
+  },
+  {
+    id: "email-delivery",
+    label: "Transactional email",
+    channel: "Email",
+    helper: "Email delivery runtime vẫn phụ thuộc SMTP/provider config và password setup base URL.",
+    enabled: true
+  }
+];
+
+export const securityPolicyRows: SecurityPolicyRow[] = [
+  {
+    id: "require-2fa",
+    label: "Bắt buộc 2FA cho Clinic Admin",
+    description: "2FA chỉ bật trong draft local; enrollment và recovery code vẫn chờ Identity/OIDC security API.",
+    enabled: false
+  },
+  {
+    id: "remember-device",
+    label: "Ghi nhớ thiết bị tin cậy",
+    description: "Chỉ mô phỏng policy trong UI; chưa tạo trusted-device token hoặc revoke backend session.",
+    enabled: true
+  },
+  {
+    id: "recovery-code-review",
+    label: "Nhắc rà soát recovery code",
+    description: "Nhắc vận hành local trước khi có recovery-code lifecycle thật từ Identity Service.",
+    enabled: true
+  }
+];
+
 export function createWorkingHoursDraft(rows: readonly WorkingHoursRow[]): WorkingHoursRow[] {
   return rows.map((row) => ({ ...row }));
 }
@@ -300,6 +374,25 @@ export function toggleAnalyticsTrackerFlag(
   fieldId: string
 ): AnalyticsTrackerField[] {
   return fields.map((field) => (field.id === fieldId ? { ...field, enabled: !field.enabled } : { ...field }));
+}
+
+export function createIntegrationProviderDraft(rows: readonly IntegrationProviderRow[]): IntegrationProviderRow[] {
+  return rows.map((row) => ({ ...row }));
+}
+
+export function toggleIntegrationProvider(
+  rows: readonly IntegrationProviderRow[],
+  rowId: string
+): IntegrationProviderRow[] {
+  return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
+}
+
+export function createSecurityPolicyDraft(rows: readonly SecurityPolicyRow[]): SecurityPolicyRow[] {
+  return rows.map((row) => ({ ...row }));
+}
+
+export function toggleSecurityPolicyItem(rows: readonly SecurityPolicyRow[], rowId: string): SecurityPolicyRow[] {
+  return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
 }
 
 export function toggleWorkingHoursRow(rows: readonly WorkingHoursRow[], rowId: string): WorkingHoursRow[] {
