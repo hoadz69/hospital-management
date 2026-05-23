@@ -54,6 +54,14 @@ export type IntegrationProviderRow = {
   enabled: boolean;
 };
 
+export type PaymentProviderRow = {
+  id: string;
+  label: string;
+  provider: string;
+  helper: string;
+  enabled: boolean;
+};
+
 export type SecurityPolicyRow = {
   id: string;
   label: string;
@@ -88,6 +96,11 @@ export type SystemSettingsSectionContent =
       helper: string;
     }
   | {
+      kind: "payment-provider";
+      title: string;
+      helper: string;
+    }
+  | {
       kind: "security-2fa";
       title: string;
       helper: string;
@@ -115,12 +128,6 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
 
 export function getSystemSettingsSectionContent(value: SystemSettingsSectionValue): SystemSettingsSectionContent {
   const handoffContent: Partial<Record<SystemSettingsSectionValue, SystemSettingsSectionContent>> = {
-    "payment-provider": {
-      kind: "handoff",
-      title: "Payment provider",
-      helper: "Thanh toán đang chờ billing provider contract; UI không lưu credential hoặc webhook secret.",
-      nextScope: "Billing provider API sẽ cấu hình PSP, webhook, refund và reconciliation thật."
-    },
     "domain-dns": {
       kind: "handoff",
       title: "Domain & DNS",
@@ -166,6 +173,14 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
       kind: "integrations",
       title: "Integrations (Zalo / SMS)",
       helper: "Integration provider draft local active; notification provider API, credential vault và test delivery vẫn là slice sau."
+    };
+  }
+
+  if (value === "payment-provider") {
+    return {
+      kind: "payment-provider",
+      title: "Payment provider",
+      helper: "Payment provider draft local active; billing provider API, webhook secret, refund và reconciliation vẫn là slice sau."
     };
   }
 
@@ -312,6 +327,30 @@ export const integrationProviderRows: IntegrationProviderRow[] = [
   }
 ];
 
+export const paymentProviderRows: PaymentProviderRow[] = [
+  {
+    id: "vnpay",
+    label: "VNPay",
+    provider: "VNPay",
+    helper: "Chỉ bật/tắt trong draft local; chưa lưu merchant key hoặc webhook secret.",
+    enabled: false
+  },
+  {
+    id: "momo",
+    label: "MoMo Business",
+    provider: "MoMo",
+    helper: "Nhắc provider contract sau; refund và reconciliation vẫn do Billing Service xử lý.",
+    enabled: false
+  },
+  {
+    id: "bank-transfer",
+    label: "Chuyển khoản thủ công",
+    provider: "Bank",
+    helper: "Hiển thị tùy chọn vận hành local; chưa tạo payment intent hoặc đối soát tự động.",
+    enabled: true
+  }
+];
+
 export const securityPolicyRows: SecurityPolicyRow[] = [
   {
     id: "require-2fa",
@@ -384,6 +423,14 @@ export function toggleIntegrationProvider(
   rows: readonly IntegrationProviderRow[],
   rowId: string
 ): IntegrationProviderRow[] {
+  return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
+}
+
+export function createPaymentProviderDraft(rows: readonly PaymentProviderRow[]): PaymentProviderRow[] {
+  return rows.map((row) => ({ ...row }));
+}
+
+export function togglePaymentProvider(rows: readonly PaymentProviderRow[], rowId: string): PaymentProviderRow[] {
   return rows.map((row) => (row.id === rowId ? { ...row, enabled: !row.enabled } : { ...row }));
 }
 

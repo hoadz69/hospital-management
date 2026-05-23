@@ -5,15 +5,18 @@ import {
   createClinicInfoDraft,
   createHolidayCalendarDraft,
   createIntegrationProviderDraft,
+  createPaymentProviderDraft,
   createSecurityPolicyDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
   integrationProviderRows,
+  paymentProviderRows,
   securityPolicyRows,
   toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
   toggleIntegrationProvider,
+  togglePaymentProvider,
   toggleSecurityPolicyItem,
   toggleWorkingHoursRow,
   updateAnalyticsTrackerField,
@@ -22,6 +25,7 @@ import {
   type ClinicInfoField,
   type HolidayCalendarRow,
   type IntegrationProviderRow,
+  type PaymentProviderRow,
   type SecurityPolicyRow,
   type SystemSettingsSectionContent,
   type WorkingHoursRow,
@@ -41,6 +45,9 @@ const missingAnalyticsDraft = updateAnalyticsTrackerField(analyticsDraft, "unkno
 const integrationDraft = createIntegrationProviderDraft(integrationProviderRows);
 const toggledIntegrationDraft = toggleIntegrationProvider(integrationDraft, "zalo-oa");
 const missingIntegrationToggleDraft = toggleIntegrationProvider(integrationDraft, "unknown-provider");
+const paymentDraft = createPaymentProviderDraft(paymentProviderRows);
+const toggledPaymentDraft = togglePaymentProvider(paymentDraft, "vnpay");
+const missingPaymentToggleDraft = togglePaymentProvider(paymentDraft, "unknown-provider");
 const securityDraft = createSecurityPolicyDraft(securityPolicyRows);
 const toggledSecurityDraft = toggleSecurityPolicyItem(securityDraft, "require-2fa");
 const missingSecurityToggleDraft = toggleSecurityPolicyItem(securityDraft, "unknown-policy");
@@ -51,6 +58,7 @@ const clinicInfoContent = getSystemSettingsSectionContent("clinic-info");
 const holidayCalendarContent = getSystemSettingsSectionContent("holiday-calendar");
 const analyticsTrackerContent = getSystemSettingsSectionContent("analytics-tracker");
 const integrationsContent = getSystemSettingsSectionContent("integrations");
+const paymentProviderContent = getSystemSettingsSectionContent("payment-provider");
 const securityContent = getSystemSettingsSectionContent("security-2fa");
 
 toggledDraft[0].enabled satisfies boolean;
@@ -60,6 +68,7 @@ clinicInfoDraft satisfies ClinicInfoField[];
 holidayDraft satisfies HolidayCalendarRow[];
 analyticsDraft satisfies AnalyticsTrackerField[];
 integrationDraft satisfies IntegrationProviderRow[];
+paymentDraft satisfies PaymentProviderRow[];
 securityDraft satisfies SecurityPolicyRow[];
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -106,6 +115,16 @@ assert(
   missingIntegrationToggleDraft.every((row, index) => row.enabled === integrationDraft[index].enabled),
   "Toggling an unknown integration provider should keep existing draft values."
 );
+assert(paymentDraft !== paymentProviderRows, "Payment provider draft must be a cloned array.");
+assert(paymentDraft[0] !== paymentProviderRows[0], "Payment provider draft must clone each provider row.");
+assert(paymentDraft[0].provider === "VNPay", "Payment provider fixture should expose the VNPay provider.");
+assert(toggledPaymentDraft !== paymentDraft, "Toggling a payment provider should return a new draft array.");
+assert(toggledPaymentDraft.find((row) => row.id === "vnpay")?.enabled === true, "VNPay toggle should update the current draft row.");
+assert(paymentDraft.find((row) => row.id === "vnpay")?.enabled === false, "Toggling payment provider must not mutate the previous draft.");
+assert(
+  missingPaymentToggleDraft.every((row, index) => row.enabled === paymentDraft[index].enabled),
+  "Toggling an unknown payment provider should keep existing draft values."
+);
 assert(securityDraft !== securityPolicyRows, "Security policy draft must be a cloned array.");
 assert(securityDraft[0] !== securityPolicyRows[0], "Security policy draft must clone each policy row.");
 assert(securityDraft[0].description.includes("2FA"), "Security policy fixture should explain 2FA behavior.");
@@ -133,4 +152,5 @@ assert(
   integrationsContent.title.includes("Integrations"),
   "Integrations content should identify the selected settings section."
 );
+assert(paymentProviderContent.kind === "payment-provider", "Payment provider section should render local provider rows.");
 assert(securityContent.kind === "security-2fa", "Security section should render local 2FA policy rows.");

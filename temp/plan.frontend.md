@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SYSTEM-PAYMENT-PROVIDER-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings `Payment provider` thao tac duoc bang local provider draft thay vi chi render handoff panel.
+
+Scope:
+- Frontend clinic-admin only: system settings model/page/type-test.
+- Khong them payment provider API, credential/webhook secret persistence, refund/reconciliation side effect, backend call, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `paymentProviderRows` co local VNPay/MoMo/bank-transfer provider rows.
+- `createPaymentProviderDraft` clone array/row.
+- `togglePaymentProvider` tra draft moi, toggle dung row id, khong mutate draft cu, va giu nguyen value khi row id khong ton tai.
+- System Settings `Payment provider` render local provider rows/toggle va copy noi ro Billing provider API, webhook secret, refund, reconciliation, persistence van la future scope.
+- Clinic info, working-hours, holiday-calendar, analytics tracker, integrations, security policy, route/handoff sections hien co khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections; affected processes 0.
+RED focused clinic-admin typecheck failed on missing createPaymentProviderDraft/paymentProviderRows/togglePaymentProvider/PaymentProviderRow and payment-provider content kind.
+GREEN runtime assertion PASS: npx tsx src/type-tests/systemSettingsModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Payment provider is local UI state only; runtime/API smoke skipped because no Billing provider API, credential/webhook secret persistence, refund/reconciliation side effect, or backend call is introduced.
+
 **FE-CAD-SYSTEM-INTEGRATIONS-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

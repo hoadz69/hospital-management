@@ -8,15 +8,18 @@ import {
   createClinicInfoDraft,
   createHolidayCalendarDraft,
   createIntegrationProviderDraft,
+  createPaymentProviderDraft,
   createSecurityPolicyDraft,
   createWorkingHoursDraft,
   getSystemSettingsSectionContent,
   holidayCalendarRows,
   integrationProviderRows,
+  paymentProviderRows,
   securityPolicyRows,
   toggleAnalyticsTrackerFlag,
   toggleHolidayCalendarRow,
   toggleIntegrationProvider,
+  togglePaymentProvider,
   toggleSecurityPolicyItem,
   toggleWorkingHoursRow,
   updateAnalyticsTrackerField,
@@ -26,6 +29,7 @@ import {
   type ClinicInfoField,
   type HolidayCalendarRow,
   type IntegrationProviderRow,
+  type PaymentProviderRow,
   type SecurityPolicyRow,
   type WorkingHoursRow,
   type SystemSettingsSection
@@ -38,6 +42,7 @@ const analyticsTrackerDraft = ref(createAnalyticsTrackerDraft(analyticsTrackerFi
 const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
 const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
 const integrationProviderDraft = ref(createIntegrationProviderDraft(integrationProviderRows));
+const paymentProviderDraft = ref(createPaymentProviderDraft(paymentProviderRows));
 const securityPolicyDraft = ref(createSecurityPolicyDraft(securityPolicyRows));
 const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
@@ -86,6 +91,13 @@ function toggleIntegration(row: IntegrationProviderRow) {
   const nextRow = integrationProviderDraft.value.find((draftRow) => draftRow.id === row.id);
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; notification provider API và credential vault vẫn là scope sau.`;
+}
+
+function togglePayment(row: PaymentProviderRow) {
+  paymentProviderDraft.value = togglePaymentProvider(paymentProviderDraft.value, row.id);
+  const nextRow = paymentProviderDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionStatus.value =
+    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; billing provider API và webhook secret vẫn là scope sau.`;
 }
 
 function toggleSecurityPolicy(row: SecurityPolicyRow) {
@@ -244,6 +256,29 @@ function toggleWorkingHours(row: WorkingHoursRow) {
       </section>
 
       <section
+        v-else-if="selectedSectionContent.kind === 'payment-provider'"
+        class="settings-card settings-card--compact"
+        aria-labelledby="payment-provider-title"
+      >
+        <div class="settings-card-heading">
+          <h2 id="payment-provider-title">{{ selectedSectionContent.title }}</h2>
+          <p>{{ selectedSectionContent.helper }}</p>
+        </div>
+
+        <article v-for="row in paymentProviderDraft" :key="row.id" class="payment-provider-row">
+          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+            <span></span>
+          </span>
+          <strong>{{ row.label }}</strong>
+          <span>{{ row.provider }}</span>
+          <small>{{ row.helper }}</small>
+          <button type="button" @click="togglePayment(row)">
+            {{ row.enabled ? "Tắt" : "Bật" }}
+          </button>
+        </article>
+      </section>
+
+      <section
         v-else-if="selectedSectionContent.kind === 'security-2fa'"
         class="settings-card settings-card--compact"
         aria-labelledby="security-2fa-title"
@@ -333,6 +368,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 .settings-section-item:focus-visible,
 .holiday-calendar-row button:focus-visible,
 .integration-provider-row button:focus-visible,
+.payment-provider-row button:focus-visible,
 .security-policy-row button:focus-visible,
 .settings-toggle-button:focus-visible,
 .working-hours-row button:focus-visible {
@@ -472,6 +508,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .holiday-calendar-row,
 .integration-provider-row,
+.payment-provider-row,
 .security-policy-row,
 .working-hours-row {
   min-width: 0;
@@ -490,6 +527,10 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .integration-provider-row {
   grid-template-columns: auto minmax(160px, 0.7fr) auto minmax(0, 1.3fr) auto;
+}
+
+.payment-provider-row {
+  grid-template-columns: auto minmax(150px, 0.7fr) auto minmax(0, 1.3fr) auto;
 }
 
 .security-policy-row {
@@ -520,6 +561,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .holiday-calendar-row strong,
 .integration-provider-row strong,
+.payment-provider-row strong,
 .security-policy-row strong,
 .working-hours-row strong {
   overflow: hidden;
@@ -531,7 +573,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .holiday-calendar-row small,
-.integration-provider-row small {
+.integration-provider-row small,
+.payment-provider-row small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
@@ -548,6 +591,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .holiday-calendar-row > span:not(.switch),
 .integration-provider-row > span:not(.switch),
+.payment-provider-row > span:not(.switch),
 .working-hours-row > span:not(.switch) {
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -557,6 +601,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
 .holiday-calendar-row button,
 .integration-provider-row button,
+.payment-provider-row button,
 .security-policy-row button,
 .working-hours-row button {
   border: 0;
@@ -604,6 +649,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
   .holiday-calendar-row,
   .integration-provider-row,
+  .payment-provider-row,
   .security-policy-row,
   .working-hours-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -611,12 +657,14 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 
   .holiday-calendar-row small,
   .integration-provider-row small,
+  .payment-provider-row small,
   .security-policy-row small {
     grid-column: 2 / -1;
   }
 
   .holiday-calendar-row button,
   .integration-provider-row button,
+  .payment-provider-row button,
   .security-policy-row button,
   .working-hours-row button {
     grid-column: 2;
