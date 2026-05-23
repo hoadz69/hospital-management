@@ -1,4 +1,5 @@
 import {
+  createPaymentInvoicePdfDraft,
   buildPaymentReconciliationDraft,
   buildRevenueChartBarsForRange,
   findPaymentInvoiceById,
@@ -6,6 +7,7 @@ import {
   revenueChartBars,
   selectPaymentReconciliationRow,
   type PaymentChartRange,
+  type PaymentInvoicePdfDraft,
   type PaymentReconciliationRow,
   type RevenueChartBar
 } from "../components/paymentInvoicesModel";
@@ -15,6 +17,7 @@ const thirtyDayBars = buildRevenueChartBarsForRange("30d");
 const twelveMonthBars = buildRevenueChartBarsForRange("12m");
 const selectedInvoice = findPaymentInvoiceById("INV-2026-0583");
 const missingInvoice = findPaymentInvoiceById("INV-404");
+const invoicePdfDraft = selectedInvoice ? createPaymentInvoicePdfDraft(selectedInvoice) : null;
 const paymentDraft = buildPaymentReconciliationDraft();
 const secondPaymentDraft = buildPaymentReconciliationDraft();
 const selectedPaymentDraft = selectPaymentReconciliationRow(paymentDraft, "PAY-2026-019");
@@ -24,6 +27,7 @@ const refundRequestedDraft = recordPaymentRefundRequest(paymentDraft, "PAY-2026-
 sevenDayBars[0].height satisfies number;
 sevenDayBars[0].id satisfies string;
 paymentDraft.rows[0] satisfies PaymentReconciliationRow;
+invoicePdfDraft satisfies PaymentInvoicePdfDraft | null;
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -49,6 +53,13 @@ assert(
 );
 assert(selectedInvoice?.patient === "Nguyễn Văn C", "Selecting an invoice id should return the matching local invoice.");
 assert(missingInvoice === null, "Unknown invoice id should return null for local detail view.");
+assert(invoicePdfDraft?.invoiceId === "INV-2026-0583", "PDF draft should preserve the selected invoice id.");
+assert(invoicePdfDraft?.fileName === "invoice-INV-2026-0583.pdf", "PDF draft should create a stable invoice file name.");
+assert(invoicePdfDraft?.amount === selectedInvoice?.amount, "PDF draft should clone invoice amount from the selected invoice.");
+assert(
+  (invoicePdfDraft as unknown) !== selectedInvoice,
+  "PDF draft should be a separate snapshot from the invoice row."
+);
 assert(paymentDraft.rows.length >= 3, "Payments tab should render local reconciliation rows.");
 assert(
   paymentDraft.rows.every((row, index) => row !== secondPaymentDraft.rows[index]),

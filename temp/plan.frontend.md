@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-BILLING-INVOICE-PDF-DRAFT-LOCAL-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin Billing `Export PDF` thao tac duoc bang local invoice PDF draft thay vi chi ghi status copy.
+
+Scope:
+- Frontend clinic-admin only: Billing model/page/type-test.
+- Khong them billing PDF export API, persistence, download provider, backend call, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/paymentInvoicesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `createPaymentInvoicePdfDraft` tao snapshot rieng tu invoice row, giu invoice id/patient/amount/status label.
+- PDF draft co stable filename `invoice-{invoiceId}.pdf`.
+- Billing `Export PDF` render local draft panel va status noi ro billing PDF export API/download provider van la future scope.
+- Existing invoice View, Payments reconciliation local, refund request local, va revenue range local khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus impact LOW for buildPaymentInvoiceRows/findPaymentInvoiceById; affected processes 0.
+RED focused clinic-admin typecheck failed on missing createPaymentInvoicePdfDraft/PaymentInvoicePdfDraft.
+GREEN runtime assertion PASS: npx tsx apps/clinic-admin/src/type-tests/paymentInvoicesModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Invoice PDF export is local UI state only; runtime/API smoke skipped because no billing PDF export API, persistence, download provider, or backend call is introduced.
+
 **FE-CAD-SYSTEM-DOMAIN-DNS-ROUTE-01 — Done/Verified source/typecheck/build.**
 
 Goal:

@@ -10,6 +10,15 @@ export type PaymentInvoiceRow = {
   statusLabel: string;
 };
 
+export type PaymentInvoicePdfDraft = {
+  invoiceId: string;
+  patient: string;
+  amount: string;
+  statusLabel: string;
+  fileName: string;
+  exportedAtLabel: string;
+};
+
 export type PaymentReconciliationRow = {
   id: string;
   invoiceId: string;
@@ -159,6 +168,17 @@ export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
 export function findPaymentInvoiceById(invoiceId: string): PaymentInvoiceRow | null {
   const invoice = buildPaymentInvoiceRows().find((row) => row.id === invoiceId);
   return invoice ? { ...invoice } : null;
+}
+
+export function createPaymentInvoicePdfDraft(invoice: PaymentInvoiceRow): PaymentInvoicePdfDraft {
+  return {
+    invoiceId: invoice.id,
+    patient: invoice.patient,
+    amount: invoice.amount,
+    statusLabel: invoice.statusLabel,
+    fileName: `invoice-${invoice.id}.pdf`,
+    exportedAtLabel: "Local PDF draft"
+  };
 }
 
 export function buildPaymentReconciliationDraft(): PaymentReconciliationDraft {

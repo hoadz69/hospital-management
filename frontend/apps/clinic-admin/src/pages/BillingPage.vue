@@ -5,11 +5,13 @@ import {
   buildPaymentInvoiceRows,
   buildPaymentReconciliationDraft,
   buildRevenueChartBarsForRange,
+  createPaymentInvoicePdfDraft,
   findPaymentInvoiceById,
   paymentChartRanges,
   recordPaymentRefundRequest,
   selectPaymentReconciliationRow,
   type PaymentChartRange,
+  type PaymentInvoicePdfDraft,
   type PaymentInvoiceRow,
   type PaymentInvoiceStatus,
   type PaymentReconciliationRow,
@@ -23,6 +25,7 @@ const selectedRange = ref<PaymentChartRange["value"]>("30d");
 const billingActionStatus = ref("");
 const invoices = buildPaymentInvoiceRows();
 const selectedInvoice = ref<PaymentInvoiceRow | null>(null);
+const invoicePdfDraft = ref<PaymentInvoicePdfDraft | null>(null);
 const paymentDraft = ref(buildPaymentReconciliationDraft());
 const selectedRevenueChartBars = computed(() => buildRevenueChartBarsForRange(selectedRange.value));
 const selectedPayment = computed(
@@ -53,6 +56,7 @@ function reconciliationTone(status: PaymentReconciliationStatus): PillTone {
 function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "export") {
   if (action === "view") {
     selectedInvoice.value = findPaymentInvoiceById(invoice.id);
+    invoicePdfDraft.value = null;
     billingActionStatus.value =
       selectedInvoice.value === null
         ? `Không tìm thấy invoice ${invoice.id} trong snapshot local.`
@@ -60,8 +64,9 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
     return;
   }
 
+  invoicePdfDraft.value = createPaymentInvoicePdfDraft(invoice);
   billingActionStatus.value =
-    `UI-only: Export PDF ${invoice.id} cho ${invoice.patient} chờ billing PDF export API; chưa gọi persistence/export.`;
+    `${invoicePdfDraft.value.fileName}: dựng PDF draft local cho ${invoice.patient}; billing PDF export API vẫn là scope sau.`;
 }
 
 function selectBillingTab(tab: "invoices" | "payments") {
@@ -188,6 +193,34 @@ function requestRefund(payment: PaymentReconciliationRow) {
           <dd>{{ selectedInvoice.statusLabel }}</dd>
         </div>
       </dl>
+    </section>
+
+    <section
+      v-if="activeTab === 'invoices' && invoicePdfDraft"
+      class="invoice-detail-panel"
+      aria-labelledby="invoice-pdf-draft-title"
+    >
+      <p>Invoice PDF draft local</p>
+      <h2 id="invoice-pdf-draft-title">{{ invoicePdfDraft.fileName }}</h2>
+      <dl>
+        <div>
+          <dt>Invoice</dt>
+          <dd>{{ invoicePdfDraft.invoiceId }}</dd>
+        </div>
+        <div>
+          <dt>Bệnh nhân</dt>
+          <dd>{{ invoicePdfDraft.patient }}</dd>
+        </div>
+        <div>
+          <dt>Số tiền</dt>
+          <dd>{{ invoicePdfDraft.amount }}</dd>
+        </div>
+        <div>
+          <dt>Trạng thái</dt>
+          <dd>{{ invoicePdfDraft.statusLabel }}</dd>
+        </div>
+      </dl>
+      <span>{{ invoicePdfDraft.exportedAtLabel }}; chưa gọi billing PDF export API.</span>
     </section>
 
     <section v-if="activeTab === 'payments'" class="payment-reconciliation-panel" aria-labelledby="payments-recon-title">
