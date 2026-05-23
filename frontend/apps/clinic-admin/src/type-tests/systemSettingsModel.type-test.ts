@@ -1,5 +1,6 @@
 import {
   analyticsTrackerFields,
+  buildSystemSettingsSections,
   clinicInfoFields,
   createAnalyticsTrackerDraft,
   createClinicInfoDraft,
@@ -60,6 +61,7 @@ const analyticsTrackerContent = getSystemSettingsSectionContent("analytics-track
 const integrationsContent = getSystemSettingsSectionContent("integrations");
 const paymentProviderContent = getSystemSettingsSectionContent("payment-provider");
 const securityContent = getSystemSettingsSectionContent("security-2fa");
+const domainDnsSection = buildSystemSettingsSections().find((section) => section.value === "domain-dns");
 
 toggledDraft[0].enabled satisfies boolean;
 toggledDraft[0].hours satisfies string;
@@ -153,4 +155,5 @@ assert(
   "Integrations content should identify the selected settings section."
 );
 assert(paymentProviderContent.kind === "payment-provider", "Payment provider section should render local provider rows.");
+assert(domainDnsSection?.routePath === "/website/domains", "Domain & DNS should route to the production Domain Settings page.");
 assert(securityContent.kind === "security-2fa", "Security section should render local 2FA policy rows.");

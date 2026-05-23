@@ -120,7 +120,7 @@ export function buildSystemSettingsSections(): SystemSettingsSection[] {
     { value: "notification-preferences", label: "Notification preferences", active: false, routePath: "/settings/notifications" },
     { value: "integrations", label: "Integrations (Zalo / SMS)", active: false },
     { value: "payment-provider", label: "Payment provider", active: false },
-    { value: "domain-dns", label: "Domain & DNS", active: false },
+    { value: "domain-dns", label: "Domain & DNS", active: false, routePath: "/website/domains" },
     { value: "analytics-tracker", label: "Analytics tracker", active: false },
     { value: "security-2fa", label: "Security & 2FA", active: false }
   ];

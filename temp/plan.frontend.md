@@ -6,6 +6,43 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-SYSTEM-DOMAIN-DNS-ROUTE-01 — Done/Verified source/typecheck/build.**
+
+Goal:
+- Clinic Admin System Settings `Domain & DNS` route trực tiếp sang Domain Settings production surface thay vì giữ handoff panel cục bộ trùng chức năng.
+
+Scope:
+- Frontend clinic-admin only: system settings model/type-test.
+- Khong them domain API, persistence, DNS/SSL side effect, backend call, route guard/auth change, Figma change, hoac browser/API smoke.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/components/systemSettingsModel.ts`
+- `frontend/apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`
+- `docs/current-task.frontend.md`
+- `docs/current-task.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `buildSystemSettingsSections()` gan `routePath: "/website/domains"` cho `domain-dns`.
+- System Settings sidebar render `Domain & DNS` qua existing `RouterLink`, khong render local handoff panel cho click tu sidebar.
+- Domain Settings page/API client hien co khong doi.
+- Full frontend typecheck/build PASS.
+
+Verify:
+```txt
+GitNexus refreshed index; impact LOW for buildSystemSettingsSections/getSystemSettingsSectionContent; affected processes 0.
+RED runtime assertion failed because Domain & DNS did not route to /website/domains.
+GREEN runtime assertion PASS: npx tsx apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts.
+GREEN focused clinic-admin typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+Full frontend typecheck PASS.
+Full frontend build PASS.
+GitNexus detect LOW.
+```
+
+Current stopping point:
+- Domain & DNS is route metadata wiring only; runtime/API smoke skipped because it reuses the already verified Domain Settings DNS/SSL surface and adds no backend call.
+
 **FE-CAD-SYSTEM-PAYMENT-PROVIDER-LOCAL-01 — Done/Verified source/typecheck/build.**
 
 Goal:

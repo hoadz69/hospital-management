@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-CAD-SYSTEM-DOMAIN-DNS-ROUTE-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Domain & DNS now routes directly to the existing production Domain Settings page at `/website/domains`, reusing the verified DNS/SSL API-backed surface instead of a local handoff panel; no domain API, persistence, DNS/SSL side effect, or backend call was added.
 - **FE-CAD-SYSTEM-PAYMENT-PROVIDER-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Payment provider now uses cloned local provider rows for VNPay, MoMo, and bank transfer, toggles provider state immutably, and renders explicit Billing provider API/webhook secret/refund/reconciliation handoff; no payment provider API, credential persistence, webhook, refund, reconciliation, or backend call was added.
 - **FE-CAD-SYSTEM-INTEGRATIONS-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Integrations now uses cloned local provider rows for Zalo OA, SMS gateway, and transactional email, toggles provider state immutably, and renders explicit notification provider API/credential vault handoff; no notification provider API, credential persistence, test delivery, or backend call was added.
 - **FE-CAD-SYSTEM-SECURITY-2FA-LOCAL-01**: Done/Verified source/typecheck/build. Clinic Admin System Settings Security & 2FA now uses cloned local policy rows, toggles 2FA/security policy items immutably, and renders explicit Identity/OIDC security API handoff; no Identity/OIDC API, enrollment, token revoke, persistence, or backend call was added.
@@ -91,6 +92,8 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 - Backend sensitive-write encryption/audit contract is verified local + server-test; FE `auditReason` wiring is verified by real UI smoke.
 
 ## Verify Snapshot
+
+FE-CAD-SYSTEM-DOMAIN-DNS-ROUTE-01 verify PASS source/typecheck/build: GitNexus refreshed index, impact LOW for buildSystemSettingsSections/getSystemSettingsSectionContent, affected processes 0. RED runtime assertion failed because Domain & DNS did not route to `/website/domains`. GREEN runtime assertion PASS `npx tsx apps/clinic-admin/src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is route metadata wiring to an already verified Domain Settings page and adds no backend call.
 
 FE-CAD-SYSTEM-PAYMENT-PROVIDER-LOCAL-01 verify PASS source/typecheck/build: GitNexus impact LOW for getSystemSettingsSectionContent/buildSystemSettingsSections, affected processes 0. RED focused clinic-admin typecheck failed on missing payment provider helpers/type/content kind. GREEN runtime assertion PASS `npx tsx src/type-tests/systemSettingsModel.type-test.ts`; focused clinic-admin typecheck PASS; git diff --check PASS with LF/CRLF warnings only; full frontend typecheck PASS; full frontend build PASS; GitNexus detect LOW. Runtime/API smoke skipped because this is local UI state and adds no backend call.
 
