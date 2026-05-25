@@ -9,6 +9,33 @@ export type MedicalNote = {
   content: string;
 };
 
+export type PatientLabResultStatus = "normal" | "abnormal" | "pending";
+
+export type PatientLabResultValue = {
+  label: string;
+  value: string;
+  reference: string;
+};
+
+export type PatientLabResult = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  name: string;
+  resultDate: string;
+  orderingDoctor: string;
+  status: PatientLabResultStatus;
+  unread: boolean;
+  values: PatientLabResultValue[];
+  notes: string;
+  releasedAtUtc: string | null;
+};
+
+export type PatientLabResultListResponse = {
+  items: PatientLabResult[];
+  total: number;
+};
+
 export type Patient = {
   id: string;
   tenantId: string;

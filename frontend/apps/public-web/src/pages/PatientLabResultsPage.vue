@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
+import type { PatientLabResult } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
@@ -39,11 +41,79 @@ const labResults = ref<PatientLabResultRow[]>(createPatientLabResultDraft(patien
 const labPdfDraft = ref<PatientLabResultPdfDraft | null>(null);
 const labNotificationDraft = ref<PatientLabNotificationDraft | null>(null);
 const labActionDraft = ref<PatientLabActionDraft | null>(null);
+const labSource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const selectedLab = computed(
   () => labResults.value.find((result) => result.id === selectedLabId.value) ?? labResults.value[0]
 );
+const labSourceLabel = computed(() => labSource.value === "api" ? "API" : "local");
+
+onMounted(() => {
+  void loadPatientLabResults();
+});
+
+async function loadPatientLabResults() {
+  const context = createPatientLabApiContext();
+  if (!context) {
+    labSource.value = "local";
+    return;
+  }
+
+  try {
+    const response = await context.client.listPatientLabResults(context.patientId, 50);
+    labResults.value = response.items.map(mapPatientLabResult);
+    selectedLabId.value = labResults.value[0]?.id ?? "";
+    labSource.value = "api";
+    labStatus.value = "Da tai ket qua xet nghiem tu Patient lab-results API.";
+  } catch {
+    labResults.value = createPatientLabResultDraft(patientLabResultRows);
+    selectedLabId.value = labResults.value[0]?.id ?? "";
+    labSource.value = "local";
+    labStatus.value = "Chua tai duoc Patient lab-results API; dang dung snapshot local.";
+  }
+}
+
+function createPatientLabApiContext() {
+  const session = readClinicAdminSession();
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
+
+  if (!baseUrl || !tenantId || !patientId) {
+    return null;
+  }
+
+  return {
+    patientId,
+    client: createClinicOperationsApiClient({
+      baseUrl,
+      tenantId,
+      headers: () => ({
+        "X-Clinic-Role": "clinic.admin",
+        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
+      })
+    })
+  };
+}
+
+function mapPatientLabResult(item: PatientLabResult): PatientLabResultRow {
+  return {
+    id: item.id,
+    name: item.name,
+    date: formatLabResultDate(item.resultDate),
+    orderingDoctor: item.orderingDoctor,
+    status: item.status,
+    unread: item.unread,
+    values: item.values.map((value) => ({ ...value })),
+    notes: item.notes
+  };
+}
+
+function formatLabResultDate(value: string) {
+  const [year, month, day] = value.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : value;
+}
 
 function selectLab(resultId: string) {
   selectedLabId.value = resultId;
@@ -53,10 +123,12 @@ function selectLab(resultId: string) {
   const selected = labResults.value.find((result) => result.id === resultId);
   labActionDraft.value = selected
     ? {
-        label: "Local lab result selection",
+        label: labSource.value === "api" ? "API lab result selection" : "Local lab result selection",
         title: selected.name,
         detail: `${selected.date} · ${selected.orderingDoctor}.`,
-        backendScope: "Patient-service lab detail API, PII audit va pagination van la backend slice sau."
+        backendScope: labSource.value === "api"
+          ? "Chi tiet lay tu lab-results read-model; PDF/download provider va pagination van la slice sau."
+          : "Patient lab-results API can patient id runtime de thay snapshot local."
       }
     : null;
 }
@@ -71,10 +143,33 @@ function showPendingStatus(context: string) {
   labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
 }
 
-function markSelectedLabRead() {
+async function markSelectedLabRead() {
   const currentLab = selectedLab.value;
   if (!currentLab) {
     return;
+  }
+
+  const context = createPatientLabApiContext();
+  if (labSource.value === "api" && context) {
+    try {
+      const updated = await context.client.markPatientLabResultRead(
+        context.patientId,
+        currentLab.id,
+        "Patient portal marked lab result as read"
+      );
+      const updatedRow = mapPatientLabResult(updated);
+      labResults.value = labResults.value.map((result) => result.id === updatedRow.id ? updatedRow : result);
+      labActionDraft.value = {
+        label: "API lab read receipt",
+        title: updatedRow.name,
+        detail: `${updatedRow.date} · synced qua lab-results read API.`,
+        backendScope: "Read receipt da ghi qua Customer patient lab-results endpoint; PDF/download provider van la slice sau."
+      };
+      labStatus.value = `Da dong bo trang thai da doc qua API cho ${updatedRow.name}.`;
+      return;
+    } catch {
+      labStatus.value = "Chua dong bo duoc read receipt qua API; dang cap nhat local fallback.";
+    }
   }
 
   labResults.value = markPatientLabResultRead(labResults.value, currentLab.id);
@@ -82,10 +177,10 @@ function markSelectedLabRead() {
     label: "Local lab read receipt",
     title: currentLab.name,
     detail: `${currentLab.date} · marked read trong draft UI.`,
-    backendScope: "Patient-service read receipt persistence va PII audit van la backend slice sau."
+    backendScope: "Patient lab-results API can runtime patient id/API env de ghi read receipt that."
   };
   labStatus.value =
-    "Da danh dau ket qua hien tai la da doc trong UI; patient-service lab result persistence van la backend slice sau.";
+    "Da danh dau ket qua hien tai la da doc trong UI fallback; API read receipt can runtime env de dong bo.";
 }
 
 function prepareSelectedLabPdf() {
@@ -166,7 +261,7 @@ function logoutFromPatientPortal() {
         <div>
           <p>Patient Portal</p>
           <h1 id="patient-lab-title">Ket qua xet nghiem</h1>
-          <span>{{ patientLabResultsNotificationNote }}</span>
+          <span>{{ patientLabResultsNotificationNote }} · Nguon {{ labSourceLabel }}</span>
         </div>
         <button type="button" @click="prepareSelectedLabNotification">Bat thong bao</button>
       </div>

@@ -11,6 +11,9 @@ import type {
   Patient,
   PatientAppointmentHistory,
   PatientAppointmentHistoryListResponse,
+  PatientLabResult,
+  PatientLabResultListResponse,
+  PatientLabResultStatus,
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
@@ -60,6 +63,11 @@ type BackendPatientAppointmentHistory = Partial<Record<keyof PatientAppointmentH
   serviceName?: unknown;
 };
 
+type BackendPatientLabResult = Partial<Record<keyof PatientLabResult, unknown>> & {
+  resultDate?: unknown;
+  releasedAtUtc?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -88,6 +96,9 @@ export type ClinicOperationsClient = {
   listAppointments(query: AppointmentListQuery): Promise<AppointmentListResponse>;
   listPatientAppointments(patientId: string, limit?: number): Promise<PatientAppointmentHistoryListResponse>;
   getPatientAppointment(patientId: string, appointmentId: string): Promise<PatientAppointmentHistory>;
+  listPatientLabResults(patientId: string, limit?: number): Promise<PatientLabResultListResponse>;
+  getPatientLabResult(patientId: string, labResultId: string): Promise<PatientLabResult>;
+  markPatientLabResultRead(patientId: string, labResultId: string, auditReason: string): Promise<PatientLabResult>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -186,6 +197,11 @@ function toPatientAppointmentStatusGroup(value: unknown): PatientAppointmentStat
 
 function toPatientAppointmentAction(value: unknown): PatientAppointmentAction | null {
   return value === "detail" || value === "rebook" || value === "rate" ? value : null;
+}
+
+function toPatientLabResultStatus(value: unknown): PatientLabResultStatus {
+  const status = toString(value, "pending");
+  return status === "normal" || status === "abnormal" || status === "pending" ? status : "pending";
 }
 
 function toPatientGender(value: unknown): PatientGender {
@@ -310,6 +326,26 @@ function adaptPatientAppointmentHistory(raw: BackendPatientAppointmentHistory): 
     statusGroup: toPatientAppointmentStatusGroup(raw.statusGroup),
     actions: actions.length > 0 ? actions : ["detail"],
     notes: toString(raw.notes, "")
+  };
+}
+
+function adaptPatientLabResult(raw: BackendPatientLabResult): PatientLabResult {
+  return {
+    id: toString(raw.id, "unknown-lab-result"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    name: toString(raw.name, "Ket qua xet nghiem"),
+    resultDate: toString(raw.resultDate, ""),
+    orderingDoctor: toString(raw.orderingDoctor, ""),
+    status: toPatientLabResultStatus(raw.status),
+    unread: typeof raw.unread === "boolean" ? raw.unread : false,
+    values: Array.isArray(raw.values) ? raw.values.filter(isRecord).map((value) => ({
+      label: toString(value.label, ""),
+      value: toString(value.value, ""),
+      reference: toString(value.reference, "")
+    })) : [],
+    notes: toString(raw.notes, ""),
+    releasedAtUtc: toNullableString(raw.releasedAtUtc)
   };
 }
 
@@ -494,6 +530,33 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/appointments/${encodeURIComponent(appointmentId)}`
       );
       return adaptPatientAppointmentHistory(raw);
+    },
+
+    async listPatientLabResults(patientId, limit) {
+      const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
+      const raw = await http.request<ItemsEnvelope<BackendPatientLabResult>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/lab-results${query}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientLabResult);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async getPatientLabResult(patientId, labResultId) {
+      const raw = await http.request<BackendPatientLabResult>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/lab-results/${encodeURIComponent(labResultId)}`
+      );
+      return adaptPatientLabResult(raw);
+    },
+
+    async markPatientLabResultRead(patientId, labResultId, auditReason) {
+      const raw = await http.request<BackendPatientLabResult>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/lab-results/${encodeURIComponent(labResultId)}/read`,
+        {
+          method: "PUT",
+          body: { auditReason }
+        }
+      );
+      return adaptPatientLabResult(raw);
     },
 
     async createAppointment(request) {

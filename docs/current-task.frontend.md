@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-PUB-PATIENT-LAB-RESULTS-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Lab Results now loads Customer lab-results API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; mark-read calls the real lab-results read endpoint in API mode and falls back to local state if runtime/env/API is missing. Shared FE API client/types include patient lab result list/detail/mark-read; PDF/download provider, notification subscription, patient auth provider, and server-side pagination remain out of scope.
 - **FE-PUB-PATIENT-APPOINTMENTS-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Appointments page now loads Booking patient-history API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; it falls back to the existing local snapshot when runtime patient id/API env is missing. Shared FE API client/types include patient appointment history list/detail; rating persistence, rebook workflow, patient auth provider, and server-side pagination remain out of scope.
 - **FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01**: Implemented/no-test per owner override. Clinic Admin Services doctor assignment checkbox changes now record a local assignment draft while preserving existing assignment local state and `updateStaffSchedule` save path; assigned-service conflict audit, booking eligibility recalculation, public cache invalidation, and assignment audit persistence remain out of scope.
 - **FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01**: Implemented/no-test per owner override. Public Services nav `Bang gia` link now records a local services booking intent draft while preserving `/booking` navigation, service list load, local filters, insurance chips, topbar booking CTA, and service-detail link draft behavior; booking attribution, eligibility, pricing snapshot, and conversion audit remain out of scope.
@@ -57,6 +58,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-PUB-PATIENT-LAB-RESULTS-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectLab/markSelectedLabRead/createPatientLabResultDraft/patientLabResultRows; PatientLabResultsPage component symbol source review fallback used. Public Patient Lab Results keeps local snapshot fallback and uses Customer lab-results API only when runtime patient id/tenant/API env exist. FE/BE test/build skipped by owner instruction.
 FE-PUB-PATIENT-APPOINTMENTS-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectAppointmentDetail/findPatientAppointmentById/patientAppointmentRows; PatientAppointmentsPage component symbol source review fallback used. Public Patient Appointments keeps local snapshot fallback and uses Booking patient-history API only when runtime patient id/tenant/API env exist. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
 FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01: GitNexus impact LOW for ServicesPage saveDoctorAssignments/selectService; recordDoctorAssignmentDraft source review fallback used because new handler is not indexed. Existing assignment local state, Save assignment button, updateStaffSchedule path, service create/update, and online-booking draft remain unchanged. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
 FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01: GitNexus impact LOW for ServicesPage toggleCategory proxy; pricing-nav branch on recordBookingIntent source review fallback used because handler/component symbols are not indexed. Existing /booking navigation, service list load, local filters, insurance chips, topbar booking CTA, and service-detail link draft remain unchanged. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
@@ -112,7 +114,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 ## Next
 
 1. Do not add new FE local-draft surfaces unless owner explicitly asks for UI-only cleanup.
-2. Continue API wiring only where backend contract already exists: patient lab results/messages/dashboard action audit, then appointment detail/rating/rebook after backend persistence exists.
+2. Continue API wiring only where backend contract already exists: patient messages/dashboard action audit, then appointment detail/rating/rebook after backend persistence exists.
 3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 
 ## Archive Index
