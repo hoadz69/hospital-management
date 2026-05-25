@@ -298,6 +298,28 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             transaction,
             cancellationToken: cancellationToken));
 
+        if (probe.Channels.Contains("in-app", StringComparer.OrdinalIgnoreCase))
+        {
+            // Kênh in-app có thể materialize ngay vào inbox; các kênh provider vẫn chỉ ghi probe/audit.
+            await db.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO notification.tenant_notifications
+                    (id, tenant_id, title, message, type, tone, icon, created_at_utc, updated_at_utc)
+                VALUES
+                    (@Id, @TenantId, @Title, @Message, 'alert', 'info', 'bell', @CreatedAtUtc, @CreatedAtUtc)
+                """,
+                new
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Title = $"Test notification: {probe.EventLabel}",
+                    Message = $"Provider-free test probe queued for {probe.Channels.Count} channel(s).",
+                    CreatedAtUtc = probe.CreatedAtUtc.UtcDateTime
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+        }
+
         await db.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO notification.tenant_notification_test_probe_audit_logs

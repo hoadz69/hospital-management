@@ -6,6 +6,37 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-NOTIFICATION-TEST-PROBE-INAPP-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Make Notification test probes create a real in-app inbox notification when `in-app` is one of the selected channels, without adding Email/SMS/Zalo providers.
+
+Scope:
+- Notification Service Infrastructure repository only.
+- Provider-free in-app materialization in the same transaction as test-probe persistence/audit.
+
+Files touched:
+- `backend/services/notification-service/src/NotificationService.Infrastructure/Persistence/DapperTenantNotificationRepository.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- `RegisterTestProbeAsync` inserts into `notification.tenant_notifications` when selected channels include `in-app`.
+- Probe row, in-app inbox row, and probe audit row share the same transaction.
+- Email/SMS/Zalo channels do not call any provider in this slice.
+
+Verify:
+```txt
+GitNexus impact LOW for DapperTenantNotificationRepository.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply/API smoke to prove in-app row appears through the Notification inbox API.
+
 **BE-NOTIFICATION-TEST-PROBE-PERSISTENCE-01 — Implemented/no-test per owner override.**
 
 Goal:
