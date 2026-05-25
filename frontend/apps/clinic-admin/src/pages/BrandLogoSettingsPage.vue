@@ -26,6 +26,13 @@ type BrandColor = {
   value: string;
   displayValue: string;
 };
+type BrandActionDraft = {
+  action: string;
+  surface: string;
+  currentBrandName: string;
+  currentClinicName: string;
+  statusMessage: string;
+};
 
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
@@ -42,6 +49,7 @@ const savingBrandMedia = ref(false);
 const logoFileInput = ref<HTMLInputElement | null>(null);
 const currentSettings = ref<WebsiteSettings | null>(null);
 const currentLogoUrl = ref<string | null>(null);
+const brandActionDraft = ref<BrandActionDraft | null>(null);
 const defaultBrandColors = {
   primary: { value: "#1E5BD6", tokenValue: "var(--color-brand-primary)", displayValue: "--color-brand-primary" },
   secondary: { value: "#14B8A6", tokenValue: "var(--color-brand-accent)", displayValue: "--color-brand-accent" },
@@ -166,9 +174,28 @@ function recordConflictAudit(action: "override") {
     `Audit local: ${actionLabel} conflict section ${builderConflictState.sectionName} để ${intent}. Chưa có override/version API an toàn.`;
 }
 
+function resolveBrandActionSurface(action: string): string {
+  if (action.includes("font")) {
+    return "Typography";
+  }
+
+  if (action.includes("Preview")) {
+    return "Live preview homepage";
+  }
+
+  return "Brand media";
+}
+
 function recordBrandAction(action: string) {
-  brandActionStatus.value =
-    `UI-only: ${action} chờ Website CMS brand/media/typography contract; chưa upload file hoặc lưu cấu hình.`;
+  brandActionDraft.value = {
+    action,
+    surface: resolveBrandActionSurface(action),
+    currentBrandName: brandName.value,
+    currentClinicName: clinicDisplayName.value,
+    statusMessage:
+      `${action}: draft thao tác local; chưa gọi Website CMS brand/media/typography API, upload provider hay persistence.`
+  };
+  brandActionStatus.value = brandActionDraft.value.statusMessage;
 }
 
 function openLogoFilePicker() {
@@ -435,6 +462,14 @@ async function saveBrandMedia() {
         <p v-if="brandActionStatus" class="brand-action-status" role="status" aria-live="polite">
           {{ brandActionStatus }}
         </p>
+
+        <section v-if="brandActionDraft" class="brand-action-draft-card" aria-labelledby="brand-action-draft-title">
+          <p>Local brand action</p>
+          <h2 id="brand-action-draft-title">{{ brandActionDraft.action }}</h2>
+          <span>{{ brandActionDraft.surface }} · {{ brandActionDraft.currentBrandName }}</span>
+          <small>{{ brandActionDraft.currentClinicName }}</small>
+          <strong>{{ brandActionDraft.statusMessage }}</strong>
+        </section>
       </div>
 
       <aside class="preview-panel" aria-label="Live preview homepage">
@@ -892,6 +927,51 @@ async function saveBrandMedia() {
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.brand-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.brand-action-draft-card p,
+.brand-action-draft-card h2,
+.brand-action-draft-card span,
+.brand-action-draft-card small,
+.brand-action-draft-card strong {
+  margin: 0;
+}
+
+.brand-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.brand-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 22px;
+}
+
+.brand-action-draft-card span,
+.brand-action-draft-card small,
+.brand-action-draft-card strong {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.brand-action-draft-card strong {
+  color: var(--color-text-primary);
 }
 
 .brand-upload-error {

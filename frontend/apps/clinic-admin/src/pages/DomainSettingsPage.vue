@@ -26,6 +26,20 @@ type DnsRecord = {
   ttl: string;
 };
 
+type DomainSlugDraft = {
+  domainId: string;
+  currentDomain: string;
+  currentSlug: string;
+  proposedSlug: string;
+  statusMessage: string;
+};
+
+type DomainStateActionDraft = {
+  action: string;
+  target: string;
+  description: string;
+};
+
 type VerifyStep = {
   key: string;
   order: string;
@@ -99,6 +113,8 @@ const addDomainOpen = ref(false);
 const addDomainBusy = ref(false);
 const newDomainName = ref("");
 const domainStates = ref<DomainDnsSslState[]>([]);
+const slugDraft = ref<DomainSlugDraft | null>(null);
+const stateActionDraft = ref<DomainStateActionDraft | null>(null);
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const primaryDomain = computed(() => domainStates.value.find((item) => item.sslStatus === "issued") ?? domainStates.value[0] ?? null);
@@ -237,8 +253,35 @@ async function loadDomainStates() {
 }
 
 function recordDomainAction(action: string, target?: string) {
+  stateActionDraft.value = {
+    action,
+    target: target ?? "Domain state",
+    description:
+      `${action}${target ? ` cho ${target}` : ""}: draft thao tac local; chua goi DNS provider, ACME, edge reload hay audit persistence.`
+  };
+  domainActionStatus.value = stateActionDraft.value.description;
+}
+
+function createDomainSlugDraft(domain: DomainDnsSslState | null): DomainSlugDraft | null {
+  if (!domain) {
+    return null;
+  }
+
+  const currentSlug = domain.domainName.split(".")[0] || domain.domainName;
+  return {
+    domainId: domain.domainId,
+    currentDomain: domain.domainName,
+    currentSlug,
+    proposedSlug: `${currentSlug}-clinic`,
+    statusMessage:
+      `${domain.domainName}: draft rename slug local da san sang; chua goi tenant domain API, DNS rewrite hay SSL reissue.`
+  };
+}
+
+function openSlugDraft() {
+  slugDraft.value = createDomainSlugDraft(primaryDomain.value);
   domainActionStatus.value =
-    `${action}${target ? ` cho ${target}` : ""} chưa nằm trong slice DNS/SSL state hiện tại.`;
+    slugDraft.value?.statusMessage ?? "Khong tao duoc draft rename slug vi chua co primary domain.";
 }
 
 function openAddDomainForm() {
@@ -345,10 +388,20 @@ onMounted(loadDomainStates);
           <span>{{ dataSourceLabel }}</span>
           <small>{{ primaryDomain?.sslStatus === "issued" ? "SSL Active" : "SSL pending" }}</small>
         </div>
-        <button type="button" @click="recordDomainAction('Rename slug', primaryDomain?.domainName)">
+        <button type="button" @click="openSlugDraft">
           Rename slug
         </button>
       </div>
+
+      <section v-if="slugDraft" class="slug-draft-card" aria-labelledby="slug-draft-title">
+        <p>Local slug draft</p>
+        <h3 id="slug-draft-title">{{ slugDraft.currentDomain }}</h3>
+        <div>
+          <span>{{ slugDraft.currentSlug }}</span>
+          <strong>{{ slugDraft.proposedSlug }}</strong>
+        </div>
+        <small>Tenant domain rename API, DNS rewrite và SSL reissue vẫn là backend/provider slice sau.</small>
+      </section>
     </section>
 
     <section class="custom-domain-panel" aria-labelledby="custom-domain-title">
@@ -430,6 +483,13 @@ onMounted(loadDomainStates);
       <p v-if="domainActionStatus" class="domain-action-status" role="status" aria-live="polite">
         {{ domainActionStatus }}
       </p>
+
+      <section v-if="stateActionDraft" class="domain-local-draft-card" aria-labelledby="domain-local-draft-title">
+        <p>Local domain action</p>
+        <h3 id="domain-local-draft-title">{{ stateActionDraft.action }}</h3>
+        <span>{{ stateActionDraft.target }}</span>
+        <small>{{ stateActionDraft.description }}</small>
+      </section>
     </section>
 
     <section class="dns-state-machine" aria-labelledby="dns-state-title">
@@ -573,6 +633,63 @@ onMounted(loadDomainStates);
   color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 700;
+}
+
+.slug-draft-card {
+  display: grid;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 34%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.slug-draft-card p,
+.slug-draft-card h3,
+.slug-draft-card small {
+  margin: 0;
+}
+
+.slug-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.slug-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.slug-draft-card div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.slug-draft-card span,
+.slug-draft-card strong {
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.slug-draft-card strong {
+  color: var(--color-status-info);
+}
+
+.slug-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .custom-domain-header {
@@ -852,6 +969,44 @@ onMounted(loadDomainStates);
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.domain-local-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-warning) 34%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-warning) 8%, var(--color-surface-elevated));
+}
+
+.domain-local-draft-card p,
+.domain-local-draft-card h3,
+.domain-local-draft-card span,
+.domain-local-draft-card small {
+  margin: 0;
+}
+
+.domain-local-draft-card p {
+  color: var(--color-status-warning);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.domain-local-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.domain-local-draft-card span,
+.domain-local-draft-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;

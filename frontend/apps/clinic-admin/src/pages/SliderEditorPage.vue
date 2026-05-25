@@ -6,6 +6,13 @@ import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PageState = "loading" | "ready" | "error";
 type SliderDraft = WebsiteSliderMutationRequest;
+type SliderPreviewDraft = {
+  direction: "previous" | "next";
+  slideId: string;
+  slideTitle: string;
+  order: number;
+  statusMessage: string;
+};
 
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
@@ -13,6 +20,7 @@ const slides = ref<WebsiteSlider[]>([]);
 const selectedSlideId = ref<string | null>(null);
 const sliderActionStatus = ref("");
 const isSavingSlider = ref(false);
+const sliderPreviewDraft = ref<SliderPreviewDraft | null>(null);
 const sliderDraft = ref<SliderDraft>({
   title: "",
   subtitle: null,
@@ -92,6 +100,7 @@ const selectedSlide = computed(() => {
 
 function selectSlide(slide: WebsiteSlider) {
   selectedSlideId.value = slide.id;
+  sliderPreviewDraft.value = null;
   syncDraftFromSlide(slide);
 }
 
@@ -230,7 +239,15 @@ function selectPreviewSlide(direction: "previous" | "next") {
   }
 
   selectedSlideId.value = nextSlide.id;
-  sliderActionStatus.value = `Preview only: đang xem ${nextSlide.title}; chưa lưu thứ tự/autoplay vào Website CMS.`;
+  sliderPreviewDraft.value = {
+    direction,
+    slideId: nextSlide.id,
+    slideTitle: nextSlide.title,
+    order: nextSlide.order,
+    statusMessage:
+      `Dang preview ${nextSlide.title} bang dieu huong ${direction}; chua luu thu tu/autoplay vao Website CMS.`
+  };
+  sliderActionStatus.value = sliderPreviewDraft.value.statusMessage;
 }
 
 async function loadSliderSettings() {
@@ -374,6 +391,14 @@ onMounted(loadSliderSettings);
           <div class="dots" aria-hidden="true">
             <span v-for="slide in orderedSlides" :key="slide.id" :class="{ active: selectedSlide.id === slide.id }"></span>
           </div>
+        </section>
+
+        <section v-if="sliderPreviewDraft" class="slider-preview-draft-card" aria-labelledby="slider-preview-draft-title">
+          <p>Local preview navigation</p>
+          <h2 id="slider-preview-draft-title">{{ sliderPreviewDraft.slideTitle }}</h2>
+          <span>Slide {{ sliderPreviewDraft.order }} · {{ sliderPreviewDraft.direction }}</span>
+          <small>{{ sliderPreviewDraft.slideId }}</small>
+          <strong>{{ sliderPreviewDraft.statusMessage }}</strong>
         </section>
 
         <p v-if="sliderActionStatus" class="slider-action-status" role="status" aria-live="polite">
@@ -651,6 +676,51 @@ onMounted(loadSliderSettings);
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.slider-preview-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.slider-preview-draft-card p,
+.slider-preview-draft-card h2,
+.slider-preview-draft-card span,
+.slider-preview-draft-card small,
+.slider-preview-draft-card strong {
+  margin: 0;
+}
+
+.slider-preview-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.slider-preview-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 22px;
+}
+
+.slider-preview-draft-card span,
+.slider-preview-draft-card small,
+.slider-preview-draft-card strong {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.slider-preview-draft-card strong {
+  color: var(--color-text-primary);
 }
 
 .field-grid {

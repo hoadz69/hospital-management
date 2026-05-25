@@ -20,6 +20,14 @@ const actionStatus = ref("Diff preview v23 đang mở từ dữ liệu mock.");
 const loadingHistory = ref(false);
 const loadingError = ref("");
 const dataSource = ref<"api" | "mock">("mock");
+const historyActionDraft = ref<{
+  action: Exclude<BuilderPublishHistoryAction, "export">;
+  versionLabel: string;
+  publishedAt: string;
+  actor: string;
+  diffRowCount: number;
+  statusMessage: string;
+} | null>(null);
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 
@@ -80,6 +88,7 @@ function toHistoryRow(item: WebsitePublishHistoryItem, index: number): BuilderPu
 async function loadPublishHistory() {
   loadingHistory.value = true;
   loadingError.value = "";
+  historyActionDraft.value = null;
   try {
     const history = await websiteSettingsClient.getPublishHistory();
     dataSource.value = history.source;
@@ -113,6 +122,7 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
   selectedHistoryId.value = row.id;
   activeHistoryAction.value = action;
   if (action === "export") {
+    historyActionDraft.value = null;
     const fileName = buildBuilderPublishHistoryExportFileName(dataSource.value);
     const csv = buildBuilderPublishHistoryCsv(historyRows.value);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -127,12 +137,16 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
     return;
   }
 
-  if (action === "diff") {
-    actionStatus.value = `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)}`;
-    return;
-  }
-
-  actionStatus.value = getBuilderPublishHistoryActionMessage(row, action);
+  historyActionDraft.value = {
+    action,
+    versionLabel: row.versionLabel,
+    publishedAt: row.publishedAt,
+    actor: row.actor,
+    diffRowCount: selectedDiffRows.value.length,
+    statusMessage:
+      `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Diff/rollback API vẫn là backend slice sau.`
+  };
+  actionStatus.value = historyActionDraft.value.statusMessage;
 }
 
 onMounted(loadPublishHistory);
@@ -214,6 +228,12 @@ onMounted(loadPublishHistory);
       </div>
 
       <p class="retention-note">{{ builderPublishRetentionNote }}</p>
+      <section v-if="historyActionDraft" class="history-local-draft-card" aria-labelledby="history-local-draft-title">
+        <p>{{ historyActionDraft.action === "rollback" ? "Local rollback draft" : "Local diff draft" }}</p>
+        <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
+        <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
+        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS diff/rollback API vẫn là backend slice sau.</small>
+      </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>
   </section>
@@ -444,6 +464,38 @@ h4 {
 
 .history-action-status {
   color: var(--color-text-muted);
+}
+
+.history-local-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.history-local-draft-card p,
+.history-local-draft-card h4,
+.history-local-draft-card span,
+.history-local-draft-card small {
+  margin: 0;
+}
+
+.history-local-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.history-local-draft-card span,
+.history-local-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 @media (max-width: 820px) {

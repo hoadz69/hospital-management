@@ -32,6 +32,16 @@ const layoutState = ref(createBuilderShellLayoutState());
 const conflictAuditMessage = ref("");
 const builderActionStatus = ref("");
 
+type BuilderActionDraft = {
+  actionLabel: string;
+  sectionLabel: string;
+  tabLabel: string;
+  breakpointLabel: string;
+  statusMessage: string;
+};
+
+const builderActionDraft = ref<BuilderActionDraft | null>(null);
+
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
   mobile: { label: "390 width", width: 390, minHeight: 760 },
   tablet: { label: "768 width", width: 768, minHeight: 980 },
@@ -140,8 +150,15 @@ function recordConflictAudit(action: "refresh" | "override") {
 }
 
 function recordBuilderAction(actionLabel: string) {
-  builderActionStatus.value =
-    `UI-only: ${actionLabel} chờ builder draft/version API; chưa gọi hoặc giả lập persistence.`;
+  builderActionDraft.value = {
+    actionLabel,
+    sectionLabel: selectedSection.value.label,
+    tabLabel: activeTab.value,
+    breakpointLabel: activePreviewCanvas.value.label,
+    statusMessage:
+      `${actionLabel}: draft action local cho ${selectedSection.value.label}; chua goi builder draft/version API, publish worker hay audit persistence.`
+  };
+  builderActionStatus.value = builderActionDraft.value.statusMessage;
 }
 </script>
 
@@ -406,6 +423,13 @@ function recordBuilderAction(actionLabel: string) {
       </span>
       <strong>⚠ {{ builderTopbarState.conflictLabel }}</strong>
     </footer>
+
+    <section v-if="builderActionDraft" class="builder-action-draft-card" aria-labelledby="builder-action-draft-title">
+      <p>Local builder action</p>
+      <h2 id="builder-action-draft-title">{{ builderActionDraft.actionLabel }}</h2>
+      <span>{{ builderActionDraft.sectionLabel }} · {{ builderActionDraft.tabLabel }} · {{ builderActionDraft.breakpointLabel }}</span>
+      <small>{{ builderActionDraft.statusMessage }}</small>
+    </section>
   </section>
 </template>
 
@@ -414,7 +438,7 @@ function recordBuilderAction(actionLabel: string) {
   min-width: 0;
   min-height: 100vh;
   display: grid;
-  grid-template-rows: 56px auto minmax(0, 1fr) 32px;
+  grid-template-rows: 56px auto minmax(0, 1fr) 32px auto;
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
 }
@@ -1237,9 +1261,46 @@ function recordBuilderAction(actionLabel: string) {
   font-size: 11px;
 }
 
+.builder-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.builder-action-draft-card p,
+.builder-action-draft-card h2,
+.builder-action-draft-card span,
+.builder-action-draft-card small {
+  margin: 0;
+}
+
+.builder-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.builder-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.builder-action-draft-card span,
+.builder-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
 @media (max-width: 1180px) {
   .builder-shell {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   }
 
   .builder-topbar {
