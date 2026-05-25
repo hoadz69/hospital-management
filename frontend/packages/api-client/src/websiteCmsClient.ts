@@ -1,6 +1,8 @@
 import type {
   WebsitePublishHistory,
   WebsitePublishHistoryItem,
+  WebsitePublishDiff,
+  WebsitePublishDiffRow,
   WebsitePublishResponse,
   WebsiteLogoAssetResponse,
   WebsitePage,
@@ -45,6 +47,10 @@ type BackendWebsitePublishHistoryItem = Partial<Record<keyof WebsitePublishHisto
   publishedAtUtc?: unknown;
 };
 
+type BackendWebsitePublishDiff = Partial<Record<keyof WebsitePublishDiff, unknown>>;
+
+type BackendWebsitePublishDiffRow = Partial<Record<keyof WebsitePublishDiffRow, unknown>>;
+
 type BackendWebsiteLogoAssetResponse = Partial<Record<keyof WebsiteLogoAssetResponse, unknown>>;
 
 type ItemsEnvelope<T> = {
@@ -64,10 +70,13 @@ export type WebsiteCmsClient = {
   upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
+  getPublishDiff(version: string): Promise<WebsitePublishDiff>;
 };
 
 export type {
   WebsiteLogoAssetResponse,
+  WebsitePublishDiff,
+  WebsitePublishDiffRow,
   WebsitePage,
   WebsitePageMutationRequest,
   WebsitePageSection,
@@ -231,6 +240,24 @@ function adaptPublishHistoryItem(raw: BackendWebsitePublishHistoryItem): Website
   };
 }
 
+function adaptPublishDiffRow(raw: BackendWebsitePublishDiffRow): WebsitePublishDiffRow {
+  return {
+    key: toString(raw.key, "metadata"),
+    label: toString(raw.label, "Publish metadata"),
+    before: toString(raw.before, ""),
+    after: toString(raw.after, "")
+  };
+}
+
+function adaptPublishDiff(raw: BackendWebsitePublishDiff): WebsitePublishDiff {
+  const rows = Array.isArray(raw.rows) ? raw.rows.filter(isRecord).map(adaptPublishDiffRow) : [];
+  return {
+    version: toString(raw.version, "draft"),
+    comparedToVersion: toString(raw.comparedToVersion, "no-previous-version"),
+    rows
+  };
+}
+
 export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): WebsiteCmsClient {
   const tenantId = () => resolveTenantId(options.tenantId);
   const baseUrl = options.baseUrl.replace(/\/$/, "");
@@ -374,6 +401,13 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       return {
         items: unwrapItems(raw).filter(isRecord).map(adaptPublishHistoryItem)
       };
+    },
+
+    async getPublishDiff(version) {
+      const raw = await http.request<BackendWebsitePublishDiff>(
+        `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/diff`
+      );
+      return adaptPublishDiff(raw);
     }
   };
 }

@@ -28,4 +28,6 @@ public interface IWebsiteCmsRepository
     Task<WebsitePublishResponse> PublishAsync(Guid tenantId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<WebsitePublishHistoryItem>> GetPublishHistoryAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(Guid tenantId, string version, CancellationToken cancellationToken);
 }

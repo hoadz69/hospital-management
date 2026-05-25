@@ -57,7 +57,8 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             ("GET", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsRead),
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
-            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead)
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead)
         };
 
         foreach (var (method, route, permission) in expectedRoutes)
@@ -154,7 +155,8 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             { "GetPage", HttpMethod.Get, "/pages/home", HttpStatusCode.OK },
             { "UpsertPage", HttpMethod.Put, "/pages/home", HttpStatusCode.OK },
             { "PublishWebsite", HttpMethod.Post, "/publish", HttpStatusCode.OK },
-            { "GetPublishHistory", HttpMethod.Get, "/publish-history", HttpStatusCode.OK }
+            { "GetPublishHistory", HttpMethod.Get, "/publish-history", HttpStatusCode.OK },
+            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff", HttpStatusCode.OK }
         };
     }
 
@@ -449,6 +451,13 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
 
         public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
+        public Task<HttpResponseMessage> GetPublishDiffAsync(
+            Guid tenantId,
+            string version,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
     }
 
     private sealed class RecordingWebsiteCmsServiceClient : IWebsiteCmsServiceClient
@@ -584,6 +593,23 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                 new WebsitePublishHistoryResponse([
                     new WebsitePublishHistoryItem("v1", "published", DateTimeOffset.UtcNow, "clinic-admin")
                 ])));
+        }
+
+        public Task<HttpResponseMessage> GetPublishDiffAsync(
+            Guid tenantId,
+            string version,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishDiffResponse(
+                    version,
+                    "v0",
+                    [
+                        new WebsitePublishDiffRow("version", "Version", "v0", version)
+                    ])));
         }
 
         private HttpResponseMessage Record(

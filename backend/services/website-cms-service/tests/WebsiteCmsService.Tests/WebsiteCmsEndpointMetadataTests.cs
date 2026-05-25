@@ -52,7 +52,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
             ("GET", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsRead),
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
-            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead)
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead)
         };
 
         foreach (var (method, route, permission) in expectedRoutes)
@@ -112,7 +113,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
             { "GetPage", HttpMethod.Get, "/pages/home" },
             { "UpsertPage", HttpMethod.Put, "/pages/home" },
             { "PublishWebsite", HttpMethod.Post, "/publish" },
-            { "GetPublishHistory", HttpMethod.Get, "/publish-history" }
+            { "GetPublishHistory", HttpMethod.Get, "/publish-history" },
+            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff" }
         };
     }
 
@@ -323,6 +325,12 @@ public sealed class WebsiteCmsEndpointMetadataTests
 
         public Task<IReadOnlyList<WebsitePublishHistoryItem>> GetPublishHistoryAsync(
             Guid tenantId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
+        public Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(
+            Guid tenantId,
+            string version,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
     }

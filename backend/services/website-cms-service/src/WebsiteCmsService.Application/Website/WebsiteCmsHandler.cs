@@ -216,6 +216,28 @@ public sealed class WebsiteCmsHandler(
         return Result<WebsitePublishHistoryResponse>.Success(new WebsitePublishHistoryResponse(history));
     }
 
+    public async Task<Result<WebsitePublishDiffResponse>> GetPublishDiffAsync(
+        Guid tenantId,
+        string version,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishDiffResponse>.Failure(scopeError);
+        }
+
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return Result<WebsitePublishDiffResponse>.Failure(WebsiteCmsContractErrors.Validation("version", "Publish version is required."));
+        }
+
+        var diff = await repository.GetPublishDiffAsync(tenantId, version.Trim(), cancellationToken);
+        return diff is null
+            ? Result<WebsitePublishDiffResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website publish version"))
+            : Result<WebsitePublishDiffResponse>.Success(diff);
+    }
+
     private Error? ValidateTenantScope(Guid tenantId)
     {
         return string.Equals(

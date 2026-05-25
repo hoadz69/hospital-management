@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-PUBLISH-HISTORY-DIFF-READ-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Replace the Clinic Admin Publish History `View diff` local-only handoff with a tenant-scoped read-only Website CMS diff metadata API.
+
+Scope:
+- Website CMS Service contracts/Application/Infrastructure/API + API Gateway forward route/client.
+- Reuse Mongo `website_publish_history`; no migration, rollback, restore mutation, content snapshot replay, seed data, or runtime smoke.
+
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/IWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/WebsiteCmsHandler.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Api/Endpoints/WebsiteCmsEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/Phase4ContractEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/WebsiteCms/IWebsiteCmsServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/WebsiteCms/WebsiteCmsServiceClient.cs`
+- Website CMS/API Gateway test doubles updated for interface shape.
+
+Acceptance criteria:
+- Website CMS route `GET /api/tenants/{tenantId}/website/publish-history/{version}/diff` requires tenant context and Clinic Admin read permission.
+- Handler validates tenant scope and non-empty version.
+- Repository returns `404`-compatible null when the version is missing in tenant scope.
+- Repository compares the selected publish-history document with the previous tenant snapshot and returns metadata rows only.
+- API Gateway forwards escaped `version` and tenant/correlation headers.
+
+Verify:
+```txt
+GitNexus impact LOW for MapWebsiteCmsEndpoints, WebsiteCmsHandler, IWebsiteCmsRepository, WebsiteCmsServiceClient, and createWebsiteCmsClient.
+GitNexus impact MEDIUM for MongoWebsiteCmsRepository because the repository class is imported broadly; expected edit is limited to tenant-scoped read method on existing publish-history collection.
+git diff --check PASS with LF/CRLF warnings only.
+BE tests/build, FE typecheck/build, browser smoke, and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Later runtime smoke should seed/publish at least two Website CMS snapshots and call Gateway `GET /api/tenants/{tenantId}/website/publish-history/{version}/diff`.
+- Rollback/restore remains a separate future contract because it needs safe atomic restore semantics.
+
 **BE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01 — Implemented/verified source-local.**
 
 Goal:

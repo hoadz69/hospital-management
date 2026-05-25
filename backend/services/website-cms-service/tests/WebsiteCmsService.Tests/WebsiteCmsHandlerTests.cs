@@ -367,5 +367,27 @@ public sealed class WebsiteCmsHandlerTests
             var items = _history.GetValueOrDefault(tenantId)?.ToArray() ?? [];
             return Task.FromResult<IReadOnlyList<WebsitePublishHistoryItem>>(items);
         }
+
+        public Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(
+            Guid tenantId,
+            string version,
+            CancellationToken cancellationToken)
+        {
+            var items = _history.GetValueOrDefault(tenantId)?.ToArray() ?? [];
+            var targetIndex = Array.FindIndex(items, item => string.Equals(item.Version, version, StringComparison.Ordinal));
+            if (targetIndex < 0)
+            {
+                return Task.FromResult<WebsitePublishDiffResponse?>(null);
+            }
+
+            var target = items[targetIndex];
+            var previous = targetIndex + 1 < items.Length ? items[targetIndex + 1] : null;
+            return Task.FromResult<WebsitePublishDiffResponse?>(new WebsitePublishDiffResponse(
+                target.Version,
+                previous?.Version ?? "no-previous-version",
+                [
+                    new WebsitePublishDiffRow("version", "Version", previous?.Version ?? "Chưa có snapshot trước", target.Version)
+                ]));
+        }
     }
 }

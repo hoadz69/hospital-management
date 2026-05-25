@@ -154,6 +154,15 @@ public static class WebsiteCmsEndpoints
             .WithName("WebsiteCmsServiceGetPublishHistory")
             .WithSummary("Gets website publish history from Website CMS persistence.");
 
+        group.MapGet("/publish-history/{version}/diff", async (
+            Guid tenantId,
+            string version,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.GetPublishDiffAsync(tenantId, version, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("WebsiteCmsServiceGetPublishDiff")
+            .WithSummary("Gets read-only Website CMS publish diff metadata.");
+
         endpoints.MapGet("/assets/tenants/{tenantId:guid}/logos/{fileName}", async (
             Guid tenantId,
             string fileName,

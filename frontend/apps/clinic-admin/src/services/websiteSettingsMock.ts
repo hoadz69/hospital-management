@@ -1,4 +1,5 @@
 import type {
+  WebsitePublishDiff,
   WebsitePublishHistory,
   WebsitePublishResponse,
   WebsiteSettings,
@@ -115,6 +116,27 @@ export function createMockWebsitePublishHistory(): WebsitePublishHistory {
         status: "published",
         publishedAt: "2026-05-07T16:45:00.000Z",
         publishedBy: "Hoa (Editor)"
+      }
+    ]
+  };
+}
+
+export function createMockWebsitePublishDiff(version: string): WebsitePublishDiff {
+  return {
+    version,
+    comparedToVersion: version === "LIVE" ? "v23" : "previous-mock",
+    rows: [
+      {
+        key: "version",
+        label: "Version",
+        before: version === "LIVE" ? "v23" : "previous-mock",
+        after: version
+      },
+      {
+        key: "status",
+        label: "Publish status",
+        before: "published",
+        after: "published"
       }
     ]
   };

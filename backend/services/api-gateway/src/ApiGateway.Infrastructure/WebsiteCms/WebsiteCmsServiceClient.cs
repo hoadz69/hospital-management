@@ -107,6 +107,18 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
     public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         => SendTenantScopedAsync(HttpMethod.Get, $"/api/tenants/{tenantId}/website/publish-history", tenantId, correlationId, cancellationToken);
 
+    public Task<HttpResponseMessage> GetPublishDiffAsync(
+        Guid tenantId,
+        string version,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/website/publish-history/{Uri.EscapeDataString(version)}/diff",
+            tenantId,
+            correlationId,
+            cancellationToken);
+
     private Task<HttpResponseMessage> SendTenantScopedAsync(
         HttpMethod method,
         string path,

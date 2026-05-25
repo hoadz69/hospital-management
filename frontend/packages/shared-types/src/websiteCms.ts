@@ -111,3 +111,16 @@ export type WebsitePublishHistoryItem = {
 export type WebsitePublishHistory = {
   items: WebsitePublishHistoryItem[];
 };
+
+export type WebsitePublishDiffRow = {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+};
+
+export type WebsitePublishDiff = {
+  version: string;
+  comparedToVersion: string;
+  rows: WebsitePublishDiffRow[];
+};

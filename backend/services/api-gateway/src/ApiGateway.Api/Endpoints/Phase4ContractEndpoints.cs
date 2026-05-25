@@ -642,6 +642,25 @@ public static class Phase4ContractEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4GetPublishHistory")
             .WithSummary("Forwards Website CMS publish history requests to WebsiteCmsService.");
+
+        group.MapGet("/publish-history/{version}/diff", async (
+            Guid tenantId,
+            string version,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.GetPublishDiffAsync(
+                    tenantId,
+                    version,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("ApiGatewayPhase4GetPublishDiff")
+            .WithSummary("Forwards Website CMS publish diff metadata requests to WebsiteCmsService.");
     }
 
     private static DomainResponse BuildDomain(Guid tenantId, Guid domainId, string? domainName = null, bool isPrimary = true)

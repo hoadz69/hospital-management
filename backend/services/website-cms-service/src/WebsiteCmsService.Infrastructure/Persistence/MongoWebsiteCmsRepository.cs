@@ -173,6 +173,39 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
             .ToArray();
     }
 
+    public async Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(
+        Guid tenantId,
+        string version,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var normalizedVersion = version.Trim();
+        var target = await _publishHistory
+            .Find(document => document.TenantId == tenantKey && document.Version == normalizedVersion)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (target is null)
+        {
+            return null;
+        }
+
+        var previous = await _publishHistory
+            .Find(document => document.TenantId == tenantKey && document.PublishedAtUtc < target.PublishedAtUtc)
+            .SortByDescending(document => document.PublishedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var previousVersion = previous?.Version ?? "no-previous-version";
+        return new WebsitePublishDiffResponse(
+            target.Version,
+            previousVersion,
+            [
+                new WebsitePublishDiffRow("version", "Version", previous?.Version ?? "Chưa có snapshot trước", target.Version),
+                new WebsitePublishDiffRow("status", "Publish status", previous?.Status ?? "Chưa publish", target.Status),
+                new WebsitePublishDiffRow("published_at", "Published at", FormatPublishTime(previous), FormatPublishTime(target)),
+                new WebsitePublishDiffRow("published_by", "Published by", previous?.PublishedBy ?? "Chưa có actor", target.PublishedBy ?? "Website CMS")
+            ]);
+    }
+
     private static string ToTenantKey(Guid tenantId) => tenantId.ToString("D");
 
     private static string ToSliderId(Guid tenantId, Guid slideId) => $"{ToTenantKey(tenantId)}:slider:{slideId:D}";
@@ -182,6 +215,13 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
     private static string ToPublishHistoryId(Guid tenantId, string version) => $"{ToTenantKey(tenantId)}:publish:{version}";
 
     private static DateTimeOffset ToOffset(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static string FormatPublishTime(WebsitePublishHistoryDocument? document)
+    {
+        return document is null
+            ? "Chưa có thời điểm"
+            : $"{DateTime.SpecifyKind(document.PublishedAtUtc, DateTimeKind.Utc):yyyy-MM-dd HH:mm:ss} UTC";
+    }
 
     private sealed class WebsiteSettingsDocument
     {

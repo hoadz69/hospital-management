@@ -30,4 +30,6 @@ public interface IWebsiteCmsServiceClient
     Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
 
     Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> GetPublishDiffAsync(Guid tenantId, string version, string? correlationId, CancellationToken cancellationToken);
 }

@@ -205,3 +205,27 @@ public sealed record WebsitePublishHistoryItem(
 /// </summary>
 /// <param name="Items">Các lần publish gần nhất.</param>
 public sealed record WebsitePublishHistoryResponse(IReadOnlyList<WebsitePublishHistoryItem> Items);
+
+/// <summary>
+/// Một dòng diff read-only giữa hai publish snapshot của Website CMS.
+/// </summary>
+/// <param name="Key">Khóa kỹ thuật ổn định của dòng diff.</param>
+/// <param name="Label">Nhãn hiển thị cho người quản trị phòng khám.</param>
+/// <param name="Before">Giá trị từ snapshot trước đó hoặc trạng thái chưa có bản trước.</param>
+/// <param name="After">Giá trị từ snapshot đang được xem.</param>
+public sealed record WebsitePublishDiffRow(
+    string Key,
+    string Label,
+    string Before,
+    string After);
+
+/// <summary>
+/// Response diff read-only cho một publish snapshot của tenant.
+/// </summary>
+/// <param name="Version">Version publish đang được xem diff.</param>
+/// <param name="ComparedToVersion">Version được dùng làm mốc so sánh, hoặc trạng thái không có bản trước.</param>
+/// <param name="Rows">Các dòng diff metadata an toàn để UI hiển thị.</param>
+public sealed record WebsitePublishDiffResponse(
+    string Version,
+    string ComparedToVersion,
+    IReadOnlyList<WebsitePublishDiffRow> Rows);

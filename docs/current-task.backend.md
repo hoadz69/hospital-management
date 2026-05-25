@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-WCMS-PUBLISH-HISTORY-DIFF-READ-01**: Implemented/no-test per owner override. Website CMS now exposes tenant-scoped read-only publish diff metadata at `GET /api/tenants/{tenantId}/website/publish-history/{version}/diff`; Mongo repository compares the selected publish-history document with the previous tenant snapshot and returns safe metadata rows; API Gateway forwards the same route. No rollback/restore mutation, content snapshot restore, Mongo migration, seed data, runtime smoke, or provider side effect in this slice.
 - **BE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01**: Implemented/verified source-local. Customer Service patient list now accepts optional `query` and `status` filters, applies them inside the tenant-scoped `customer.patients` query with parameterized SQL, validates status as `active/inactive/all`, and API Gateway forwards encoded query/status. No schema/index migration, cursor pagination, audit query history, seed data, or runtime API smoke in this slice.
 - **BE-PATIENT-PORTAL-MESSAGES-SEND-01**: Implemented/no-test per owner override. Customer Service now exposes provider-free `POST /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/messages`, appends a patient-authored message to `customer.patient_message_threads.messages_json`, updates last-message/read-state fields, and writes portal audit in the same transaction; API Gateway forwards the route. No new migration, realtime delivery, attachment upload/download provider, notification fan-out, seed data, or runtime smoke in this slice.
 - **BE-PATIENT-PORTAL-MESSAGES-MARK-READ-01**: Implemented/verified source-local. Customer Service now exposes `PUT /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read`, sets `customer.patient_message_threads.unread_count` to `0`, and writes patient portal audit in the same transaction; API Gateway forwards the same route. No new migration, realtime messaging, attachment provider, notification delivery, FE wiring, seed data, or runtime smoke in this slice.
@@ -131,7 +132,7 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Seed/runtime-smoke Billing/Notification migrations, or continue the next backend/API persistence slice.
+1. Wire/verify Website CMS publish-history diff through Clinic Admin UI when runtime data is available, then decide whether rollback needs a separate safe restore contract.
 2. Owner Admin Billing refund UI is wired to the Owner-only refund operation API; Clinic Admin Billing refund remains local unless a tenant-scoped backend contract is approved.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.

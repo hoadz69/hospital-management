@@ -146,6 +146,19 @@ public sealed class WebsiteCmsServiceClientTests
         AssertForwarded(handler.Request!, HttpMethod.Get, $"/api/tenants/{tenantId}/website/publish-history", tenantId, "corr-history");
     }
 
+    [Fact]
+    public async Task GetPublishDiffAsync_ForwardsEscapedTenantDiffEndpoint()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetPublishDiffAsync(tenantId, "site 1", "corr-diff", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertForwarded(handler.Request!, HttpMethod.Get, $"/api/tenants/{tenantId}/website/publish-history/site%201/diff", tenantId, "corr-diff");
+    }
+
     private static void AssertForwarded(
         HttpRequestMessage request,
         HttpMethod method,

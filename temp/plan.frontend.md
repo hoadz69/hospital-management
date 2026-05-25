@@ -6,6 +6,36 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-PUBLISH-HISTORY-DIFF-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Clinic Admin Publish History `View diff` to the Website CMS publish diff metadata API while preserving static/mock fallback.
+
+Scope:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- No rollback mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke.
+
+Acceptance criteria:
+- Shared FE types/client expose `WebsitePublishDiff` and `getPublishDiff(version)`.
+- Clinic Admin Website settings client returns `{ source: "api" | "mock" }` for diff.
+- Publish History `View diff` loads API diff rows per selected version in API mode.
+- API failure or missing runtime env keeps static/mock diff fallback.
+- Rollback remains local handoff until a safe backend restore contract exists.
+
+Verify:
+```txt
+GitNexus impact LOW for createWebsiteCmsClient.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build, browser smoke, and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later typecheck/build or runtime/browser smoke if owner requests verification sweep.
+
 **FE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01 — Implemented/verified source-local.**
 
 Goal:

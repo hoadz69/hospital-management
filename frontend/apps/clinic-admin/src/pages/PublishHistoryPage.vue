@@ -9,6 +9,7 @@ import {
   getBuilderPublishHistoryActionMessage,
   getBuilderPublishHistoryDiffRows,
   type BuilderPublishHistoryRow,
+  type BuilderPublishHistoryDiffRow,
   type BuilderPublishHistoryAction
 } from "../components/websiteBuilderContentModel";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
@@ -20,6 +21,7 @@ const actionStatus = ref("Diff preview v23 đang mở từ dữ liệu mock.");
 const loadingHistory = ref(false);
 const loadingError = ref("");
 const dataSource = ref<"api" | "mock">("mock");
+const diffRowsByVersion = ref<Record<string, BuilderPublishHistoryDiffRow[]>>({});
 const historyActionDraft = ref<{
   action: Exclude<BuilderPublishHistoryAction, "export">;
   versionLabel: string;
@@ -39,6 +41,11 @@ const selectedDiffRows = computed(() => {
   const row = selectedHistoryRow.value;
   if (!row) {
     return [];
+  }
+
+  const apiRows = diffRowsByVersion.value[row.id] ?? [];
+  if (apiRows.length > 0) {
+    return apiRows;
   }
 
   const staticRows = getBuilderPublishHistoryDiffRows(row.id);
@@ -85,6 +92,15 @@ function toHistoryRow(item: WebsitePublishHistoryItem, index: number): BuilderPu
   };
 }
 
+function toDiffRows(rows: Awaited<ReturnType<typeof websiteSettingsClient.getPublishDiff>>["rows"]): BuilderPublishHistoryDiffRow[] {
+  return rows.map((row) => ({
+    id: row.key,
+    label: row.label,
+    before: row.before,
+    after: row.after
+  }));
+}
+
 async function loadPublishHistory() {
   loadingHistory.value = true;
   loadingError.value = "";
@@ -112,7 +128,7 @@ async function loadPublishHistory() {
   }
 }
 
-function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction) {
+async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction) {
   const row = historyRows.value.find((item) => item.id === rowId);
 
   if (!row) {
@@ -133,8 +149,24 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
     anchor.click();
     URL.revokeObjectURL(url);
     actionStatus.value =
-      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot đang load; diff/rollback API vẫn là backend slice sau.`;
+      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot đang load; rollback/export audit API vẫn là backend slice sau.`;
     return;
+  }
+
+  if (action === "diff") {
+    try {
+      const diff = await websiteSettingsClient.getPublishDiff(row.id);
+      diffRowsByVersion.value = {
+        ...diffRowsByVersion.value,
+        [row.id]: toDiffRows(diff.rows)
+      };
+      dataSource.value = diff.source;
+    } catch {
+      diffRowsByVersion.value = {
+        ...diffRowsByVersion.value,
+        [row.id]: [...selectedDiffRows.value]
+      };
+    }
   }
 
   historyActionDraft.value = {
@@ -144,7 +176,9 @@ function selectHistoryAction(rowId: string, action: BuilderPublishHistoryAction)
     actor: row.actor,
     diffRowCount: selectedDiffRows.value.length,
     statusMessage:
-      `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Diff/rollback API vẫn là backend slice sau.`
+      action === "diff"
+        ? `${dataSourceLabel.value}: đã tải diff metadata cho ${row.versionLabel}; rollback API vẫn là backend slice sau.`
+        : `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Rollback API vẫn là backend slice sau.`
   };
   actionStatus.value = historyActionDraft.value.statusMessage;
 }
@@ -157,7 +191,7 @@ onMounted(loadPublishHistory);
     <header class="publish-history-header">
       <div>
         <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
-        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback vẫn là handoff UI.</p>
+        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff metadata có API; rollback vẫn là handoff UI.</p>
       </div>
       <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
         Export log
@@ -229,10 +263,10 @@ onMounted(loadPublishHistory);
 
       <p class="retention-note">{{ builderPublishRetentionNote }}</p>
       <section v-if="historyActionDraft" class="history-local-draft-card" aria-labelledby="history-local-draft-title">
-        <p>{{ historyActionDraft.action === "rollback" ? "Local rollback draft" : "Local diff draft" }}</p>
+        <p>{{ historyActionDraft.action === "rollback" ? "Local rollback draft" : "Diff metadata" }}</p>
         <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
         <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
-        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS diff/rollback API vẫn là backend slice sau.</small>
+        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS rollback API vẫn là backend slice sau.</small>
       </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>
