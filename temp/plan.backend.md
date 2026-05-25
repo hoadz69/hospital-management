@@ -6,6 +6,171 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-PATIENT-PORTAL-ACTION-AUDIT-01 — Done/Verified source/local + runtime-smoke.**
+
+Goal:
+- Ghi audit tenant/patient-scoped cho hanh dong patient portal thay vi chi hien local draft tren FE.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Provider-free audit persistence only; no lab/message read-model, PDF, realtime, notification delivery, or FE wiring in this slice.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Migrations/0006_create_patient_portal_action_audit_logs.sql`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.*`
+- Focused Customer/Gateway tests.
+
+Verify:
+```txt
+RED focused CustomerService compile failed on missing portal action audit contracts/methods.
+GREEN CustomerService focused PASS 41/41.
+GREEN ApiGateway focused PASS 26/26.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose dev config PASS.
+Backend restore/build/test PASS 492/492, build 0 warnings/errors.
+GitNexus detect HIGH expected Customer/Gateway route+repository+tests plus docs dirty.
+```
+
+Current stopping point:
+- Runtime smoke complete after loading `deploy.local.ps1`: migration 0006 applied idempotently, Customer Service + API Gateway artifacts published/restarted from current source, Gateway health `200`, POST portal action returned `202`, DB audit row matched `1|mark-read|lab-results`, missing auditReason returned `400`, cleanup left `0` rows.
+- Owner no-test/comment request handled by adding Vietnamese PII/audit comments above Customer/Gateway sensitive-write and portal-action endpoint blocks, plus XML docs for new public audit contracts/methods; tests/build skipped for that comment-only follow-up.
+
+**BE-NEXT-PROVIDER-PERSISTENCE-01 — Planned / approval gate.**
+
+Goal:
+- Chuyen huong tu FE local-draft sang backend/API persistence. Moi slice tiep theo phai dong mot hanh vi san pham that: co contract, tenant guard, persistence/audit neu can, Gateway, test, va FE wiring sau khi backend xanh.
+
+Decision:
+- Pause FE-only local-draft slices.
+- Recommended first backend slice: **BE-PATIENT-PORTAL-ACTIONS-01** because public-web already has patient dashboard/appointments/lab/messages draft surfaces and no SMTP/ACME/payment provider is required.
+- Full token/workflow rationale and candidate backlog live in `temp/codex-token-workflow-audit.md` to keep this active plan short.
+
+Acceptance / verify:
+- Backend contract + tenant/patient guard + persistence/audit where needed.
+- Focused service/Gateway tests, full backend build/test.
+- FE wiring only after backend green; then frontend typecheck/build.
+
+Current stopping point:
+- First backend patient portal audit slice is runtime verified. Next backend-owned provider/API persistence slice should be lab/message/read-model or appointment history detail unless owner explicitly asks FE API wiring first.
+
+**BE-PATIENT-PORTAL-ACTION-READ-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Cho Patient Portal doc read-model audit action da ghi, thay vi chi ghi du lieu ma khong co API doc lai.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Dung lai bang `customer.patient_portal_action_audit_logs` tu migration 0006; khong them migration, provider, FE wiring, PDF, realtime, notification delivery.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- Compile-safety route metadata/stub updates in existing Gateway/Customer tests.
+
+Acceptance criteria:
+- Customer route `GET /api/tenants/{tenantId}/patients/{patientId}/portal-actions?limit=...` reads latest audit rows for matching tenant/patient.
+- Missing patient returns `404` through Customer handler null result.
+- `limit` is clamped to 1..50 before repository query.
+- Gateway forwards the same route and preserves tenant/correlation headers.
+- No new DB table/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler/IPatientRepository/DapperPatientRepository/CustomerEndpoints/CustomerGatewayEndpoints/CustomerServiceClient; MEDIUM for ICustomerServiceClient because Gateway test stubs implement the interface.
+Tests/build skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source implemented only. Runtime smoke/build/test intentionally skipped by owner override; do not mark this slice Done under default backend gate until a later verify sweep runs.
+
+**BE-PATIENT-PORTAL-LAB-RESULTS-READ-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Cho Patient Portal đọc danh sách/chi tiết kết quả xét nghiệm từ backend read-model thay vì chỉ dùng local fixture trong public-web.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Thêm migration `0007_create_patient_lab_results.sql` cho bảng `customer.patient_lab_results`.
+- Provider-free read-model only; không PDF generation, notification delivery, FE wiring, seed data, realtime, hoặc runtime migration apply trong slice này.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Migrations/0007_create_patient_lab_results.sql`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- Compile-safety stub update in `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`.
+
+Acceptance criteria:
+- Customer route `GET /api/tenants/{tenantId}/patients/{patientId}/lab-results?limit=...` reads latest lab results for matching tenant/patient.
+- Customer route `GET /api/tenants/{tenantId}/patients/{patientId}/lab-results/{labResultId}` reads one result within matching tenant/patient.
+- Missing patient or result returns `404` through handler null result.
+- `limit` is clamped to 1..50 before repository query.
+- Gateway forwards both routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, patient FK, status/value JSON checks, and indexes for tenant/patient/date plus unread.
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler/IPatientRepository/DapperPatientRepository/CustomerEndpoints/CustomerGatewayEndpoints/ICustomerServiceClient/CustomerServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source implemented only. Do not mark this slice Done under default backend gate until a later verify sweep runs build/test and applies migration/runtime smoke.
+
+**BE-PATIENT-PORTAL-LAB-RESULTS-MARK-READ-01 / BE-PATIENT-PORTAL-MESSAGES-READ-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Đóng thêm hai local-only patient portal gaps: đánh dấu lab result đã đọc bằng API thật và đọc thread tin nhắn từ backend read-model.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Lab mark-read dùng bảng `customer.patient_lab_results` và ghi portal audit vào `customer.patient_portal_action_audit_logs` trong cùng transaction.
+- Message read-model dùng migration `0008_create_patient_message_threads.sql`.
+- Provider-free read-model/action persistence only; không realtime messaging, attachment download provider, notification delivery, FE wiring, seed data, hoặc runtime migration apply trong slice này.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Migrations/0008_create_patient_message_threads.sql`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- Compile-safety stub update in `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`.
+
+Acceptance criteria:
+- Customer route `PUT /api/tenants/{tenantId}/patients/{patientId}/lab-results/{labResultId}/read` clears unread flag and writes portal audit with required `auditReason`.
+- Customer route `GET /api/tenants/{tenantId}/patients/{patientId}/messages?limit=...` reads latest message threads for matching tenant/patient.
+- Customer route `GET /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}` reads one thread within matching tenant/patient.
+- Missing patient/result/thread returns `404` through handler null result.
+- Gateway forwards all routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, patient FK, JSON array check, unread index, and tenant/patient/last-message index.
+
+Verify:
+```txt
+GitNexus impact LOW for the same Customer/Gateway symbols used by the lab read-model slice.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source implemented only. Commit split should run now per owner cadence after about five backend patient portal functions; do not mark Done under default backend gate until a later verify sweep runs build/test and applies migrations/runtime smoke.
+
 **BE/FE-WCMS-FAVICON-OG-SAVE-01 — Done/Verified source/local/typecheck/build.**
 
 Goal:
