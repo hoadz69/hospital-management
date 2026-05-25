@@ -8,18 +8,38 @@ import {
   publicAuthVerifyOtpStatusMessages
 } from "../components/publicAuthVerifyOtpModel";
 
+type OtpActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const otpDigits = ref<string[]>([...publicAuthVerifyOtpDigits]);
 const otpStatus = ref("");
+const otpActionDraft = ref<OtpActionDraft | null>(null);
 
 function updateDigit(index: number, value: string) {
   otpDigits.value[index] = value.replace(/\D/g, "").slice(0, 1);
 }
 
 function submitOtp() {
+  otpActionDraft.value = {
+    label: "Local OTP confirmation",
+    title: otpDigits.value.join(""),
+    detail: `Recipient ${publicAuthVerifyOtpRecipient}.`,
+    backendScope: "Identity OTP verify API, session issue va audit persistence van la backend slice sau."
+  };
   otpStatus.value = publicAuthVerifyOtpStatusMessages.confirm;
 }
 
 function handleSecondaryAction(actionId: "resend" | "email") {
+  otpActionDraft.value = {
+    label: actionId === "resend" ? "Local OTP resend" : "Local email fallback",
+    title: publicAuthVerifyOtpStatusMessages[actionId],
+    detail: `Recipient ${publicAuthVerifyOtpRecipient}.`,
+    backendScope: "OTP resend/email fallback provider delivery van la Identity/provider slice sau."
+  };
   otpStatus.value = publicAuthVerifyOtpStatusMessages[actionId];
 }
 </script>
@@ -73,6 +93,13 @@ function handleSecondaryAction(actionId: "resend" | "email") {
       </div>
 
       <p v-if="otpStatus" class="otp-status" role="status" aria-live="polite">{{ otpStatus }}</p>
+
+      <section v-if="otpActionDraft" class="otp-draft-card" aria-labelledby="otp-draft-title">
+        <p>{{ otpActionDraft.label }}</p>
+        <h2 id="otp-draft-title">{{ otpActionDraft.title }}</h2>
+        <span>{{ otpActionDraft.detail }}</span>
+        <small>{{ otpActionDraft.backendScope }}</small>
+      </section>
 
       <RouterLink to="/auth/login" class="back-link">Quay lai dang nhap</RouterLink>
     </section>
@@ -174,6 +201,8 @@ function handleSecondaryAction(actionId: "resend" | "email") {
 
 .heading-copy span,
 .otp-status,
+.otp-draft-card span,
+.otp-draft-card small,
 .otp-form legend,
 .secondary-actions small {
   color: var(--color-text-secondary);
@@ -263,6 +292,40 @@ function handleSecondaryAction(actionId: "resend" | "email") {
   background: var(--color-surface-muted);
   padding: var(--space-3) var(--space-4);
   text-align: left;
+}
+
+.otp-draft-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+  text-align: left;
+}
+
+.otp-draft-card p,
+.otp-draft-card h2,
+.otp-draft-card span,
+.otp-draft-card small {
+  margin: 0;
+}
+
+.otp-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.otp-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
 }
 
 .back-link {

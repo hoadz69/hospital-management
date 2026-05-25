@@ -26,6 +26,13 @@ import {
 } from "../router";
 import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
+type PatientMessageActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
 const draftMessage = ref("");
 const messageStatus = ref("");
@@ -33,6 +40,7 @@ const conversations = ref(createPatientMessageConversationDraft(patientMessageCo
 const attachmentDraft = ref<PatientMessageAttachmentDraft | null>(null);
 const composeAttachmentDraft = ref<PatientMessageComposeAttachmentDraft | null>(null);
 const notificationOptionsDraft = ref<PatientMessageNotificationOptionsDraft | null>(null);
+const messageActionDraft = ref<PatientMessageActionDraft | null>(null);
 const router = useRouter();
 
 const selectedThread = computed(
@@ -45,6 +53,15 @@ function selectThread(threadId: string) {
   attachmentDraft.value = null;
   composeAttachmentDraft.value = null;
   notificationOptionsDraft.value = null;
+  const thread = conversations.value.find((item) => item.id === threadId);
+  messageActionDraft.value = thread
+    ? {
+        label: "Local message thread",
+        title: thread.doctorName,
+        detail: `${thread.specialty} · ${thread.timestamp}.`,
+        backendScope: "Notification-service conversation API, realtime sync va read model persistence van la backend slice sau."
+      }
+    : null;
 }
 
 function sendLocalMessage() {
@@ -55,11 +72,23 @@ function sendLocalMessage() {
 
   const nextConversations = appendPatientMessageToThread(conversations.value, currentThread.id, draftMessage.value);
   if (nextConversations === conversations.value) {
+    messageActionDraft.value = {
+      label: "Local message validation",
+      title: currentThread.doctorName,
+      detail: "Noi dung tin nhan dang rong.",
+      backendScope: "Notification-service validation va delivery API van la backend slice sau."
+    };
     messageStatus.value = "Nhap noi dung tin nhan truoc khi gui.";
     return;
   }
 
   conversations.value = nextConversations;
+  messageActionDraft.value = {
+    label: "Local message draft",
+    title: currentThread.doctorName,
+    detail: draftMessage.value.trim(),
+    backendScope: "Notification-service send API, realtime delivery va audit persistence van la backend slice sau."
+  };
   draftMessage.value = "";
   messageStatus.value =
     `Da them tin nhan vao hoi thoai hien tai; notification-service/realtime delivery van la backend slice sau.`;
@@ -72,6 +101,12 @@ function markSelectedThreadRead() {
   }
 
   conversations.value = markPatientMessageThreadRead(conversations.value, currentThread.id);
+  messageActionDraft.value = {
+    label: "Local read receipt",
+    title: currentThread.doctorName,
+    detail: `${currentThread.unreadCount} unread da clear trong draft UI.`,
+    backendScope: "Read receipt persistence, realtime sync va audit trail van la backend slice sau."
+  };
   messageStatus.value =
     `Da danh dau hoi thoai hien tai la da doc trong UI; read receipt persistence van la backend slice sau.`;
 }
@@ -83,6 +118,12 @@ function openLocalAttachment(messageId: string) {
   }
 
   attachmentDraft.value = draft;
+  messageActionDraft.value = {
+    label: "Local attachment preview",
+    title: draft.fileName,
+    detail: `${draft.doctorName} · ${draft.openedAt}.`,
+    backendScope: "Attachment download provider, virus scan va audit persistence van la backend/provider slice sau."
+  };
   messageStatus.value =
     `Da mo preview dinh kem local ${draft.fileName}; attachment download/audit van la backend slice sau.`;
 }
@@ -94,6 +135,12 @@ function openComposeAttachmentDraft() {
   }
 
   composeAttachmentDraft.value = draft;
+  messageActionDraft.value = {
+    label: "Local compose attachment",
+    title: draft.doctorName,
+    detail: `${draft.acceptedTypes.join(" / ")} · toi da ${draft.maxSizeLabel}.`,
+    backendScope: "Upload/download provider, attachment persistence va scan pipeline van la backend/provider slice sau."
+  };
   messageStatus.value =
     `Da mo draft dinh kem local cho ${draft.doctorName}; upload/download provider van la backend slice sau.`;
 }
@@ -105,8 +152,24 @@ function openNotificationOptions() {
   }
 
   notificationOptionsDraft.value = draft;
+  messageActionDraft.value = {
+    label: "Local notification options",
+    title: draft.doctorName,
+    detail: `${draft.channels.join(" + ")} · ${draft.digestMode}.`,
+    backendScope: "Notification preference API, provider delivery va realtime sync van la backend/provider slice sau."
+  };
   messageStatus.value =
     `Da mo tuy chon thong bao local cho ${draft.doctorName}; notification-service delivery van la backend slice sau.`;
+}
+
+function recordMobilePending(message: string) {
+  messageActionDraft.value = {
+    label: "Local mobile refresh",
+    title: "Patient messages mobile",
+    detail: message,
+    backendScope: "Notification-service API, realtime channel va offline cache van la backend/provider slice sau."
+  };
+  messageStatus.value = message;
 }
 
 function logoutFromPatientPortal() {
@@ -138,7 +201,7 @@ function logoutFromPatientPortal() {
       </div>
     </header>
 
-    <PatientMobileShell active-tab="messages" @pending="messageStatus = $event" />
+    <PatientMobileShell active-tab="messages" @pending="recordMobilePending" />
 
     <section class="messages-shell" aria-labelledby="patient-messages-title">
       <div class="messages-heading">
@@ -246,6 +309,13 @@ function logoutFromPatientPortal() {
       </section>
 
       <p v-if="messageStatus" class="message-status" role="status" aria-live="polite">{{ messageStatus }}</p>
+
+      <section v-if="messageActionDraft" class="message-action-draft-card" aria-labelledby="message-action-draft-title">
+        <p>{{ messageActionDraft.label }}</p>
+        <h2 id="message-action-draft-title">{{ messageActionDraft.title }}</h2>
+        <span>{{ messageActionDraft.detail }}</span>
+        <small>{{ messageActionDraft.backendScope }}</small>
+      </section>
     </section>
   </main>
 </template>
@@ -615,6 +685,45 @@ function logoutFromPatientPortal() {
 
 .message-status {
   padding: var(--space-3) var(--space-4);
+}
+
+.message-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.message-action-draft-card p,
+.message-action-draft-card h2,
+.message-action-draft-card span,
+.message-action-draft-card small {
+  margin: 0;
+}
+
+.message-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.message-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.message-action-draft-card span,
+.message-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .patient-nav a:hover,

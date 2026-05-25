@@ -11,11 +11,21 @@ import {
 } from "../components/publicServicesV3Model";
 import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 
+type PublicServiceCard = ReturnType<typeof toPublicServiceCard>;
+
 const services = ref<ClinicService[]>([]);
 const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const selectedCategories = ref<string[]>([]);
+const selectedInsuranceProviders = ref<string[]>([]);
+const serviceFilterDraft = ref("");
+const serviceActionDraft = ref<{
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
 const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
@@ -30,6 +40,11 @@ const resultText = computed(() => {
   const count = visibleCards.value.length;
   return count > 0 ? `Hien thi ${count} dich vu cong khai` : "Chua co dich vu phu hop";
 });
+const insuranceSummary = computed(() =>
+  selectedInsuranceProviders.value.length > 0
+    ? `Bao hiem: ${selectedInsuranceProviders.value.join(", ")}`
+    : "Chua chon bao hiem"
+);
 
 onMounted(async () => {
   try {
@@ -47,6 +62,41 @@ function toggleCategory(label: string) {
   selectedCategories.value = selectedCategories.value.includes(label)
     ? selectedCategories.value.filter((item) => item !== label)
     : [...selectedCategories.value, label];
+  serviceFilterDraft.value = `${label}: da cap nhat filter chuyen khoa local; service catalog API filter audit van la backend slice sau.`;
+}
+
+function toggleInsuranceProvider(provider: string) {
+  selectedInsuranceProviders.value = selectedInsuranceProviders.value.includes(provider)
+    ? selectedInsuranceProviders.value.filter((item) => item !== provider)
+    : [...selectedInsuranceProviders.value, provider];
+  serviceFilterDraft.value = `${provider}: da ghi nhan filter bao hiem local; insurance acceptance matrix API van la provider/backend slice sau.`;
+}
+
+function clearFilters() {
+  selectedCategories.value = [];
+  selectedInsuranceProviders.value = [];
+  serviceFilterDraft.value = "Da xoa filter local; API-side filter/pagination van la backend slice sau.";
+}
+
+function recordBookingIntent(surface: "topbar" | "pricing-nav" = "topbar") {
+  const surfaceLabel = surface === "pricing-nav" ? "Bang gia nav" : "Topbar";
+  serviceActionDraft.value = {
+    label: "Local services booking intent",
+    title: "Dat lich tu danh sach dich vu",
+    detail: `${surfaceLabel}: ${resultText.value}; ${insuranceSummary.value}.`,
+    backendScope:
+      "Booking intent analytics, selected filter attribution, eligibility precheck va pricing snapshot van la backend/provider slice sau."
+  };
+}
+
+function recordServiceDetailIntent(service: PublicServiceCard) {
+  serviceActionDraft.value = {
+    label: "Local service detail intent",
+    title: service.name,
+    detail: `Mo chi tiet dich vu voi gia hien thi ${service.priceLabel} va thoi luong ${service.durationLabel}.`,
+    backendScope:
+      "Service detail analytics, CMS click attribution, ranking feedback va pricing audit persistence van la Website CMS/search API slice sau."
+  };
 }
 </script>
 
@@ -62,10 +112,10 @@ function toggleCategory(label: string) {
         <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Bang gia</RouterLink>
+        <RouterLink to="/booking" @click="recordBookingIntent('pricing-nav')">Bang gia</RouterLink>
         <RouterLink to="/contact">Ve chung toi</RouterLink>
       </div>
-      <RouterLink to="/booking" class="topbar-cta">Dat lich ngay</RouterLink>
+      <RouterLink to="/booking" class="topbar-cta" @click="recordBookingIntent">Dat lich ngay</RouterLink>
     </nav>
 
     <section class="page-heading" aria-labelledby="public-services-title">
@@ -111,7 +161,15 @@ function toggleCategory(label: string) {
 
         <div class="filter-group">
           <p>Bao hiem</p>
-          <button v-for="item in ['BHYT', 'Bao Viet', 'Manulife', 'Prudential']" :key="item" type="button" class="filter-option">
+          <button
+            v-for="item in ['BHYT', 'Bao Viet', 'Manulife', 'Prudential']"
+            :key="item"
+            type="button"
+            class="filter-option"
+            :class="{ selected: selectedInsuranceProviders.includes(item) }"
+            :aria-pressed="selectedInsuranceProviders.includes(item)"
+            @click="toggleInsuranceProvider(item)"
+          >
             <span class="checkmark" aria-hidden="true"></span>
             <span>{{ item }}</span>
           </button>
@@ -125,9 +183,21 @@ function toggleCategory(label: string) {
 
       <div class="services-panel">
         <div class="result-row" aria-live="polite">
-          <p>{{ resultText }}</p>
-          <button v-if="selectedCategories.length > 0" type="button" @click="selectedCategories = []">Xoa bo loc</button>
+          <p>{{ resultText }} · {{ insuranceSummary }}</p>
+          <button v-if="selectedCategories.length > 0 || selectedInsuranceProviders.length > 0" type="button" @click="clearFilters">
+            Xoa bo loc
+          </button>
         </div>
+        <section v-if="serviceFilterDraft" class="service-filter-draft-card" aria-label="Service filter draft local">
+          <p>Local service filter draft</p>
+          <strong>{{ serviceFilterDraft }}</strong>
+        </section>
+        <section v-if="serviceActionDraft" class="service-action-draft-card" aria-labelledby="service-action-draft-title">
+          <p>{{ serviceActionDraft.label }}</p>
+          <h2 id="service-action-draft-title">{{ serviceActionDraft.title }}</h2>
+          <span>{{ serviceActionDraft.detail }}</span>
+          <small>{{ serviceActionDraft.backendScope }}</small>
+        </section>
 
         <div class="service-grid" aria-label="Danh sach dich vu">
           <article v-for="service in visibleCards" :key="service.id" class="service-card">
@@ -136,7 +206,7 @@ function toggleCategory(label: string) {
             <p>{{ service.description }} · {{ service.durationLabel }}</p>
             <div class="card-footer">
               <strong>{{ service.priceLabel }}</strong>
-              <RouterLink :to="`/services/${service.slug}`">Xem chi tiet &gt;</RouterLink>
+              <RouterLink :to="`/services/${service.slug}`" @click="recordServiceDetailIntent(service)">Xem chi tiet &gt;</RouterLink>
             </div>
           </article>
 
@@ -298,6 +368,8 @@ function toggleCategory(label: string) {
 }
 
 .filter-rail,
+.service-filter-draft-card,
+.service-action-draft-card,
 .service-card {
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -415,6 +487,50 @@ function toggleCategory(label: string) {
   flex: 1;
   display: grid;
   gap: 16px;
+}
+
+.service-filter-draft-card,
+.service-action-draft-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.service-filter-draft-card p,
+.service-filter-draft-card strong,
+.service-action-draft-card p,
+.service-action-draft-card h2,
+.service-action-draft-card span,
+.service-action-draft-card small {
+  margin: 0;
+}
+
+.service-filter-draft-card p,
+.service-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.service-filter-draft-card strong,
+.service-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.service-action-draft-card h2 {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.service-action-draft-card span,
+.service-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .result-row {

@@ -10,11 +10,21 @@ import {
 import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
 
+type PublicContactInquiryDraft = {
+  fullName: string;
+  email: string;
+  phone: string;
+  topic: string;
+  messagePreview: string;
+  backendScope: string;
+};
+
 const snapshot = ref<PublicWebsiteSnapshot | null>(null);
 const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const formStatus = ref("");
+const inquiryDraft = ref<PublicContactInquiryDraft | null>(null);
 
 const settings = computed(() => snapshot.value?.settings);
 const brandName = computed(() => settings.value?.seoMeta.title || "ClinicOS");
@@ -33,8 +43,29 @@ onMounted(async () => {
   }
 });
 
-function submitContactQuestion() {
-  formStatus.value = "Cau hoi se duoc gui khi contact API duoc mo; vui long goi hotline neu can ho tro ngay.";
+function getFormValue(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function submitContactQuestion(event: Event) {
+  const form = event.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
+  const formData = form ? new FormData(form) : new FormData();
+  const fullName = getFormValue(formData, "fullName") || "Khach truy cap";
+  const email = getFormValue(formData, "email") || "Chua co email";
+  const phone = getFormValue(formData, "phone") || "Chua co so dien thoai";
+  const topic = getFormValue(formData, "topic") || "Cau hoi chung";
+  const message = getFormValue(formData, "message");
+
+  inquiryDraft.value = {
+    fullName,
+    email,
+    phone,
+    topic,
+    messagePreview: message.length > 96 ? `${message.slice(0, 96)}...` : message || "Chua co noi dung",
+    backendScope: "Contact API, captcha verification, CRM handoff và notification delivery vẫn là backend/provider slice sau."
+  };
+  formStatus.value = `${fullName}: da tao contact inquiry draft local; contact API va notification delivery chua duoc goi.`;
 }
 </script>
 
@@ -103,6 +134,14 @@ function submitContactQuestion() {
           <button type="submit">Gui cau hoi</button>
         </div>
         <p v-if="formStatus" role="status" aria-live="polite">{{ formStatus }}</p>
+
+        <section v-if="inquiryDraft" class="contact-inquiry-draft-card" aria-labelledby="contact-inquiry-draft-title">
+          <p>Local contact inquiry</p>
+          <h3 id="contact-inquiry-draft-title">{{ inquiryDraft.topic }}</h3>
+          <span>{{ inquiryDraft.fullName }} · {{ inquiryDraft.email }} · {{ inquiryDraft.phone }}</span>
+          <small>{{ inquiryDraft.messagePreview }}</small>
+          <strong>{{ inquiryDraft.backendScope }}</strong>
+        </section>
       </form>
     </section>
   </main>
@@ -281,7 +320,8 @@ function submitContactQuestion() {
 .question-form h2,
 .message-field,
 .form-footer,
-.question-form p {
+.question-form p,
+.contact-inquiry-draft-card {
   grid-column: 1 / -1;
 }
 
@@ -339,6 +379,51 @@ function submitContactQuestion() {
   font: inherit;
   font-weight: 850;
   cursor: pointer;
+}
+
+.contact-inquiry-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.contact-inquiry-draft-card p,
+.contact-inquiry-draft-card h3,
+.contact-inquiry-draft-card span,
+.contact-inquiry-draft-card small,
+.contact-inquiry-draft-card strong {
+  margin: 0;
+}
+
+.contact-inquiry-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.contact-inquiry-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.contact-inquiry-draft-card span,
+.contact-inquiry-draft-card small,
+.contact-inquiry-draft-card strong {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.contact-inquiry-draft-card strong {
+  color: var(--color-text-primary);
 }
 
 @media (max-width: 900px) {

@@ -17,6 +17,11 @@ const formValues = ref<Record<string, string>>({
 const authStatus = ref("");
 const authError = ref("");
 const isSubmitting = ref(false);
+const oauthDraft = ref<{
+  provider: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 const tenantId = computed(() => {
   const fromQuery = readQueryValue(route.query.tenantId);
@@ -55,6 +60,13 @@ async function submitLogin() {
 
 function submitGoogleLogin() {
   authStatus.value = "Dang cho OAuth Identity Service. Chua tao phien dang nhap hay token.";
+  authError.value = "";
+  oauthDraft.value = {
+    provider: "Google OAuth",
+    detail: "Da ghi nhan login intent local cho provider Google; chua redirect OIDC hay cap token.",
+    backendScope:
+      "Production OIDC provider selection, callback exchange, refresh token va tenant-scoped audit van la backend/auth slice sau."
+  };
 }
 
 function readQueryValue(value: unknown): string | null {
@@ -140,6 +152,13 @@ function formatExpiry(expiresAtUtc: string): string {
 
         <p v-if="authStatus" class="auth-status success" role="status" aria-live="polite">{{ authStatus }}</p>
         <p v-if="authError" class="auth-status error" role="alert">{{ authError }}</p>
+
+        <section v-if="oauthDraft" class="oauth-draft-card" aria-labelledby="oauth-draft-title">
+          <p>Local OAuth draft</p>
+          <h3 id="oauth-draft-title">{{ oauthDraft.provider }}</h3>
+          <span>{{ oauthDraft.detail }}</span>
+          <small>{{ oauthDraft.backendScope }}</small>
+        </section>
 
         <p class="register-link">
           Chua co tai khoan?
@@ -392,6 +411,43 @@ function formatExpiry(expiresAtUtc: string): string {
   border-color: color-mix(in srgb, var(--color-status-danger) 34%, var(--color-border-subtle));
   background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-muted));
   color: var(--color-status-danger);
+}
+
+.oauth-draft-card {
+  display: grid;
+  gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-muted));
+}
+
+.oauth-draft-card p,
+.oauth-draft-card h3,
+.oauth-draft-card span,
+.oauth-draft-card small {
+  margin: 0;
+}
+
+.oauth-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.oauth-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.oauth-draft-card span,
+.oauth-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .register-link {

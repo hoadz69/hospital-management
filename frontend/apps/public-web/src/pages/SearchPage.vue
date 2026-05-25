@@ -8,12 +8,19 @@ import {
   buildPublicSearchSpecialties,
   filterPublicSearchResults,
   publicSearchTabs,
+  type PublicSearchResultCard,
   type PublicSearchTab
 } from "../components/publicSearchResultsModel";
 import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const router = useRouter();
+
+type SearchActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
 
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
@@ -23,6 +30,8 @@ const loadError = ref("");
 const searchQuery = ref(resolveQuery(route.query.q));
 const activeTab = ref<PublicSearchTab>(resolveTab(route.query.tab));
 const selectedSpecialties = ref<string[]>([]);
+const searchActionStatus = ref("");
+const searchActionDraft = ref<SearchActionDraft | null>(null);
 
 const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
 const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
@@ -79,25 +88,77 @@ function resolveTab(value: unknown): PublicSearchTab {
   return publicSearchTabs.includes(value as PublicSearchTab) ? value as PublicSearchTab : "Tat ca";
 }
 
+function recordSearchAction(
+  title: string,
+  detail: string,
+  backendScope = "Public search index, ranking, article search va server-side facets van la backend/CMS slice sau."
+) {
+  searchActionDraft.value = {
+    title,
+    detail,
+    backendScope
+  };
+  searchActionStatus.value = `${title}: ${detail}`;
+}
+
+function recordSearchBookingIntent() {
+  recordSearchAction(
+    "Search booking intent draft",
+    `${filteredResults.value.length} ket qua dang hien thi voi tab ${activeTab.value}; giu nguyen dieu huong /booking.`,
+    "Booking intent attribution tu public search, campaign source va abandoned-booking recovery van la backend/provider slice sau."
+  );
+}
+
+function recordSearchResultIntent(item: PublicSearchResultCard) {
+  recordSearchAction(
+    item.kind === "doctor" ? "Doctor result click draft" : "Service result click draft",
+    `${item.title}: da ghi nhan click local tu search result truoc khi dieu huong ${item.href}.`,
+    "Search click analytics, ranking feedback, result attribution va conversion audit persistence van la backend/CMS slice sau."
+  );
+}
+
 function submitSearch() {
+  const query = searchQuery.value.trim();
   void router.replace({
     path: "/search",
     query: {
-      q: searchQuery.value.trim() || undefined,
+      q: query || undefined,
       tab: activeTab.value === "Tat ca" ? undefined : activeTab.value
     }
   });
+  recordSearchAction(
+    query ? "Search query draft" : "Search reset draft",
+    query
+      ? `${query}: da cap nhat query local va URL; public search index/ranking API chua duoc goi.`
+      : "Da reset query search local; public search index/ranking API chua duoc goi."
+  );
 }
 
 function setTab(tab: PublicSearchTab) {
   activeTab.value = tab;
   submitSearch();
+  recordSearchAction(
+    "Search tab draft",
+    `${tab}: da chon tab search local; content index va article search API chua duoc goi.`
+  );
 }
 
 function toggleSpecialty(label: string) {
   selectedSpecialties.value = selectedSpecialties.value.includes(label)
     ? selectedSpecialties.value.filter((item) => item !== label)
     : [...selectedSpecialties.value, label];
+  recordSearchAction(
+    "Specialty facet draft",
+    `${label}: da cap nhat specialty filter local; server-side search facets chua duoc goi.`
+  );
+}
+
+function clearSearchFilters() {
+  selectedSpecialties.value = [];
+  recordSearchAction(
+    "Clear facet draft",
+    "Da xoa specialty filters local; server-side search facets chua duoc goi."
+  );
 }
 </script>
 
@@ -115,7 +176,7 @@ function toggleSpecialty(label: string) {
         <RouterLink to="/doctors">Bac si</RouterLink>
         <RouterLink to="/booking">Dat lich</RouterLink>
       </div>
-      <RouterLink to="/booking" class="topbar-cta">Dat lich ngay</RouterLink>
+      <RouterLink to="/booking" class="topbar-cta" @click="recordSearchBookingIntent">Dat lich ngay</RouterLink>
     </nav>
 
     <section class="search-hero" aria-labelledby="public-search-title">
@@ -191,11 +252,24 @@ function toggleSpecialty(label: string) {
           <button
             v-if="selectedSpecialties.length > 0"
             type="button"
-            @click="selectedSpecialties = []"
+            @click="clearSearchFilters"
           >
             Xoa bo loc
           </button>
         </div>
+        <p v-if="searchActionStatus" class="search-action-status" role="status" aria-live="polite">
+          {{ searchActionStatus }}
+        </p>
+        <section
+          v-if="searchActionDraft"
+          class="search-action-draft-card"
+          aria-labelledby="search-action-draft-title"
+        >
+          <p>Local search draft</p>
+          <h2 id="search-action-draft-title">{{ searchActionDraft.title }}</h2>
+          <span>{{ searchActionDraft.detail }}</span>
+          <small>{{ searchActionDraft.backendScope }}</small>
+        </section>
 
         <div v-if="activeTab === 'Bai viet'" class="article-panel">
           <strong>Bai viet sap duoc cap nhat</strong>
@@ -211,7 +285,7 @@ function toggleSpecialty(label: string) {
             <div class="meta-row">
               <small v-for="meta in item.meta" :key="meta">{{ meta }}</small>
             </div>
-            <RouterLink :to="item.href">{{ item.actionLabel }} &gt;</RouterLink>
+            <RouterLink :to="item.href" @click="recordSearchResultIntent(item)">{{ item.actionLabel }} &gt;</RouterLink>
           </article>
 
           <p v-if="!isLoading && filteredResults.length === 0" class="empty-state">
@@ -535,6 +609,57 @@ function toggleSpecialty(label: string) {
   color: var(--color-brand-primary);
   border: 1px solid var(--color-border-subtle);
   padding: 8px 12px;
+}
+
+.search-action-status {
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface-elevated);
+  padding: 10px 12px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 18px;
+}
+
+.search-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 28%, var(--color-border-subtle));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
+  padding: 14px 16px;
+}
+
+.search-action-draft-card p,
+.search-action-draft-card h2,
+.search-action-draft-card span,
+.search-action-draft-card small {
+  margin: 0;
+}
+
+.search-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.search-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.search-action-draft-card span,
+.search-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 18px;
 }
 
 .result-grid {

@@ -26,8 +26,16 @@ import {
 } from "../router";
 import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
+type PatientAppointmentActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const activeFilter = ref<PatientAppointmentFilterId>("all");
 const appointmentStatus = ref("");
+const appointmentActionDraft = ref<PatientAppointmentActionDraft | null>(null);
 const selectedAppointment = ref<PatientAppointmentRow | null>(null);
 const ratingDraft = ref<PatientAppointmentRatingDraft | null>(null);
 const router = useRouter();
@@ -42,10 +50,22 @@ const visibleAppointments = computed(() => {
 
 function selectFilter(filterId: PatientAppointmentFilterId) {
   activeFilter.value = filterId;
+  appointmentActionDraft.value = {
+    label: "Local appointment filter",
+    title: patientAppointmentFilters.find((filter) => filter.id === filterId)?.label ?? filterId,
+    detail: `${visibleAppointments.value.length} lich hen dang hien thi trong snapshot local.`,
+    backendScope: "Booking patient-history filter/pagination API van la backend slice sau."
+  };
   appointmentStatus.value = "";
 }
 
 function showPendingStatus(action: PatientAppointmentAction, service: string) {
+  appointmentActionDraft.value = {
+    label: "Local appointment action",
+    title: `${patientAppointmentActionLabels[action]} - ${service}`,
+    detail: "Action da duoc ghi nhan trong UI hien tai.",
+    backendScope: "Booking-service patient history/action API, audit va notification delivery van la backend slice sau."
+  };
   appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}: ${patientAppointmentUnavailableStatus}`;
 }
 
@@ -53,6 +73,14 @@ function selectAppointmentDetail(appointmentId: string) {
   const appointment = findPatientAppointmentById(patientAppointmentRows, appointmentId);
   selectedAppointment.value = appointment;
   ratingDraft.value = null;
+  appointmentActionDraft.value = appointment
+    ? {
+        label: "Local appointment detail",
+        title: appointment.service,
+        detail: `${appointment.date} ${appointment.time} · ${appointment.doctorName}.`,
+        backendScope: "Booking-service patient detail API va audit persistence van la backend slice sau."
+      }
+    : null;
   appointmentStatus.value = appointment
     ? `Dang xem chi tiet local cho ${appointment.service}; booking-service patient detail API van la slice sau.`
     : "Khong tim thay lich hen trong snapshot local.";
@@ -62,6 +90,14 @@ function selectAppointmentRating(appointmentId: string) {
   const draft = createPatientAppointmentRatingDraft(patientAppointmentRows, appointmentId);
   ratingDraft.value = draft;
   selectedAppointment.value = null;
+  appointmentActionDraft.value = draft
+    ? {
+        label: "Local appointment rating",
+        title: draft.service,
+        detail: `${draft.doctorName} · default ${draft.score}/5.`,
+        backendScope: "Booking-service rating persistence, moderation va audit trail van la backend slice sau."
+      }
+    : null;
   appointmentStatus.value = draft
     ? `Dang ghi danh gia local cho ${draft.service}; rating persistence van la backend slice sau.`
     : "Khong tim thay lich hen trong snapshot local.";
@@ -73,8 +109,24 @@ function submitAppointmentRating(score: number) {
   }
 
   ratingDraft.value = recordPatientAppointmentRating(ratingDraft.value, score);
+  appointmentActionDraft.value = {
+    label: "Local rating submitted",
+    title: ratingDraft.value.service,
+    detail: `${ratingDraft.value.doctorName} · ${ratingDraft.value.score}/5.`,
+    backendScope: "Booking-service rating persistence, notification va audit trail van la backend slice sau."
+  };
   appointmentStatus.value =
     `Da ghi danh gia ${ratingDraft.value.score}/5 trong UI; booking-service rating persistence van la backend slice sau.`;
+}
+
+function recordMobilePending(message: string) {
+  appointmentActionDraft.value = {
+    label: "Local mobile refresh",
+    title: "Patient appointments mobile",
+    detail: message,
+    backendScope: "Booking patient-history API, service worker va offline cache van la backend/provider slice sau."
+  };
+  appointmentStatus.value = message;
 }
 
 function handleAppointmentAction(action: PatientAppointmentAction, appointment: PatientAppointmentRow) {
@@ -120,7 +172,7 @@ function logoutFromPatientPortal() {
       </div>
     </header>
 
-    <PatientMobileShell active-tab="appointments" @pending="appointmentStatus = $event" />
+    <PatientMobileShell active-tab="appointments" @pending="recordMobilePending" />
 
     <section class="appointments-shell" aria-labelledby="patient-appointments-title">
       <div class="appointments-heading">
@@ -242,6 +294,13 @@ function logoutFromPatientPortal() {
       <p v-if="appointmentStatus" class="appointments-status" role="status" aria-live="polite">
         {{ appointmentStatus }}
       </p>
+
+      <section v-if="appointmentActionDraft" class="appointment-action-draft-card" aria-labelledby="appointment-action-draft-title">
+        <p>{{ appointmentActionDraft.label }}</p>
+        <h2 id="appointment-action-draft-title">{{ appointmentActionDraft.title }}</h2>
+        <span>{{ appointmentActionDraft.detail }}</span>
+        <small>{{ appointmentActionDraft.backendScope }}</small>
+      </section>
     </section>
   </main>
 </template>
@@ -628,6 +687,45 @@ function logoutFromPatientPortal() {
   justify-content: center;
   background: var(--color-surface-muted);
   color: var(--color-brand-primary);
+}
+
+.appointment-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.appointment-action-draft-card p,
+.appointment-action-draft-card h2,
+.appointment-action-draft-card span,
+.appointment-action-draft-card small {
+  margin: 0;
+}
+
+.appointment-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.appointment-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.appointment-action-draft-card span,
+.appointment-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .empty-state {

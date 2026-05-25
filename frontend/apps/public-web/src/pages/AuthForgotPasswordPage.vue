@@ -7,10 +7,20 @@ import {
   publicAuthForgotPasswordStatusMessage
 } from "../components/publicAuthForgotPasswordModel";
 
+type PasswordResetDraft = {
+  email: string;
+  backendScope: string;
+};
+
 const email = ref("");
 const resetStatus = ref("");
+const resetDraft = ref<PasswordResetDraft | null>(null);
 
 function submitPasswordReset() {
+  resetDraft.value = {
+    email: email.value.trim() || "Chua nhap email",
+    backendScope: "Identity password-reset API, setup token, email delivery va audit persistence van la backend/provider slice sau."
+  };
   resetStatus.value = publicAuthForgotPasswordStatusMessage;
 }
 </script>
@@ -49,6 +59,12 @@ function submitPasswordReset() {
       </form>
 
       <p v-if="resetStatus" class="reset-status" role="status" aria-live="polite">{{ resetStatus }}</p>
+
+      <section v-if="resetDraft" class="reset-draft-card" aria-labelledby="reset-draft-title">
+        <p>Local password reset draft</p>
+        <h2 id="reset-draft-title">{{ resetDraft.email }}</h2>
+        <span>{{ resetDraft.backendScope }}</span>
+      </section>
 
       <ul class="security-list" aria-label="Bao mat dat lai mat khau">
         <li v-for="note in publicAuthForgotPasswordSecurityNotes" :key="note">{{ note }}</li>
@@ -152,6 +168,7 @@ function submitPasswordReset() {
 
 .heading-copy span,
 .reset-status,
+.reset-draft-card span,
 .security-list {
   color: var(--color-text-secondary);
   font-size: 15px;
@@ -161,6 +178,39 @@ function submitPasswordReset() {
 .forgot-form {
   width: 100%;
   gap: var(--space-4);
+}
+
+.reset-draft-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+  text-align: left;
+}
+
+.reset-draft-card p,
+.reset-draft-card h2,
+.reset-draft-card span {
+  margin: 0;
+}
+
+.reset-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.reset-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
 }
 
 .forgot-form label {

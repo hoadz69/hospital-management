@@ -26,11 +26,19 @@ import {
 } from "../router";
 import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
+type PatientLabActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
 const labStatus = ref("");
 const labResults = ref<PatientLabResultRow[]>(createPatientLabResultDraft(patientLabResultRows));
 const labPdfDraft = ref<PatientLabResultPdfDraft | null>(null);
 const labNotificationDraft = ref<PatientLabNotificationDraft | null>(null);
+const labActionDraft = ref<PatientLabActionDraft | null>(null);
 const router = useRouter();
 
 const selectedLab = computed(
@@ -42,9 +50,24 @@ function selectLab(resultId: string) {
   labStatus.value = "";
   labPdfDraft.value = null;
   labNotificationDraft.value = null;
+  const selected = labResults.value.find((result) => result.id === resultId);
+  labActionDraft.value = selected
+    ? {
+        label: "Local lab result selection",
+        title: selected.name,
+        detail: `${selected.date} · ${selected.orderingDoctor}.`,
+        backendScope: "Patient-service lab detail API, PII audit va pagination van la backend slice sau."
+      }
+    : null;
 }
 
 function showPendingStatus(context: string) {
+  labActionDraft.value = {
+    label: "Local lab action",
+    title: context,
+    detail: "Lab result action duoc ghi nhan trong UI hien tai.",
+    backendScope: "Patient-service lab result API, PDF provider va notification delivery van la backend/provider slice sau."
+  };
   labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
 }
 
@@ -55,6 +78,12 @@ function markSelectedLabRead() {
   }
 
   labResults.value = markPatientLabResultRead(labResults.value, currentLab.id);
+  labActionDraft.value = {
+    label: "Local lab read receipt",
+    title: currentLab.name,
+    detail: `${currentLab.date} · marked read trong draft UI.`,
+    backendScope: "Patient-service read receipt persistence va PII audit van la backend slice sau."
+  };
   labStatus.value =
     "Da danh dau ket qua hien tai la da doc trong UI; patient-service lab result persistence van la backend slice sau.";
 }
@@ -66,6 +95,12 @@ function prepareSelectedLabPdf() {
   }
 
   labPdfDraft.value = draft;
+  labActionDraft.value = {
+    label: "Local lab PDF draft",
+    title: draft.fileName,
+    detail: `${draft.values.length} chi so · ${draft.orderingDoctor}.`,
+    backendScope: "Patient-service PDF generation, file storage va download audit van la backend/provider slice sau."
+  };
   labStatus.value = `Da tao PDF draft local ${draft.fileName}; patient-service PDF persistence van la backend slice sau.`;
 }
 
@@ -76,7 +111,23 @@ function prepareSelectedLabNotification() {
   }
 
   labNotificationDraft.value = draft;
+  labActionDraft.value = {
+    label: "Local lab notification draft",
+    title: draft.resultName,
+    detail: `${draft.channels.join(" + ")} · ${draft.date}.`,
+    backendScope: "Notification delivery provider, subscription persistence va audit trail van la backend/provider slice sau."
+  };
   labStatus.value = `Da bat thong bao local cho ${draft.resultName}; notification delivery van la backend slice sau.`;
+}
+
+function recordMobilePending(message: string) {
+  labActionDraft.value = {
+    label: "Local mobile refresh",
+    title: "Patient lab results mobile",
+    detail: message,
+    backendScope: "Patient-service lab API, service worker va offline cache van la backend/provider slice sau."
+  };
+  labStatus.value = message;
 }
 
 function logoutFromPatientPortal() {
@@ -108,7 +159,7 @@ function logoutFromPatientPortal() {
       </div>
     </header>
 
-    <PatientMobileShell active-tab="labs" @pending="labStatus = $event" />
+    <PatientMobileShell active-tab="labs" @pending="recordMobilePending" />
 
     <section class="lab-shell" aria-labelledby="patient-lab-title">
       <div class="lab-heading">
@@ -194,6 +245,13 @@ function logoutFromPatientPortal() {
       </section>
 
       <p v-if="labStatus" class="lab-status" role="status" aria-live="polite">{{ labStatus }}</p>
+
+      <section v-if="labActionDraft" class="lab-action-draft-card" aria-labelledby="lab-action-draft-title">
+        <p>{{ labActionDraft.label }}</p>
+        <h2 id="lab-action-draft-title">{{ labActionDraft.title }}</h2>
+        <span>{{ labActionDraft.detail }}</span>
+        <small>{{ labActionDraft.backendScope }}</small>
+      </section>
     </section>
   </main>
 </template>
@@ -549,6 +607,45 @@ function logoutFromPatientPortal() {
 
 .lab-status {
   padding: var(--space-3) var(--space-4);
+}
+
+.lab-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.lab-action-draft-card p,
+.lab-action-draft-card h2,
+.lab-action-draft-card span,
+.lab-action-draft-card small {
+  margin: 0;
+}
+
+.lab-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.lab-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.lab-action-draft-card span,
+.lab-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .patient-nav a:hover,

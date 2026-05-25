@@ -49,10 +49,20 @@ const insuranceProvider = ref("Bảo Việt");
 const insuranceCode = ref("");
 const insurancePlan = ref("Gói An Tâm 365");
 const insuranceNote = ref("");
+const doctorFilterMode = ref<"all" | "earliest" | "rating">("all");
+const doctorFilterStatus = ref("");
 const managementStatus = ref("");
 const selectedManagementSlot = ref("09:00");
 const cancelReason = ref("Có việc đột xuất");
 const managementDraft = ref<BookingManagementRequestDraft | null>(null);
+type BookingActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const bookingActionDraft = ref<BookingActionDraft | null>(null);
 const submitted = ref(false);
 const submittedAppointment = ref<Appointment | null>(null);
 
@@ -62,6 +72,17 @@ const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Moc
 const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
 const serviceCards = computed(() => toBookingSpecialtyCards(activeServices.value));
 const doctorCards = computed(() => toBookingDoctorCards(activeDoctors.value));
+const visibleDoctorCards = computed(() => {
+  if (doctorFilterMode.value === "earliest") {
+    return [...doctorCards.value].sort((left, right) => left.nextSlot.localeCompare(right.nextSlot, "vi"));
+  }
+
+  if (doctorFilterMode.value === "rating") {
+    return [...doctorCards.value].sort((left, right) => extractRating(right.ratingLabel) - extractRating(left.ratingLabel));
+  }
+
+  return doctorCards.value;
+});
 const selectedServiceItem = computed(() => activeServices.value.find((service) => service.id === selectedService.value));
 const selectedDoctorItem = computed(() => activeDoctors.value.find((doctor) => doctor.id === selectedDoctor.value));
 const selectedServiceName = computed(() => selectedServiceItem.value?.name ?? "Chưa chọn dịch vụ");
@@ -136,10 +157,32 @@ function buildDateOptions() {
 function startBooking(mode: "service" | "doctor") {
   hasStarted.value = true;
   step.value = mode === "doctor" ? 2 : 1;
+  bookingActionDraft.value = {
+    label: "Local booking start draft",
+    title: mode === "doctor" ? "Doctor-first flow" : "Service-first flow",
+    detail: `Bắt đầu luồng đặt lịch từ ${mode === "doctor" ? "bác sĩ" : "dịch vụ"} trong UI local.`,
+    backendScope: "Booking intent analytics, campaign attribution và abandoned-booking recovery vẫn là backend/provider scope sau."
+  };
+}
+
+function startBookingWithService(serviceId: string) {
+  chooseService(serviceId);
+  hasStarted.value = true;
+}
+
+function startBookingWithDoctor(doctorId: string) {
+  chooseDoctor(doctorId);
+  hasStarted.value = true;
 }
 
 function chooseService(serviceId: string) {
   selectedService.value = serviceId;
+  bookingActionDraft.value = {
+    label: "Local service selection draft",
+    title: selectedServiceName.value,
+    detail: "Dịch vụ được chọn trong booking flow local; chưa khóa slot hay tính eligibility trên backend.",
+    backendScope: "Booking eligibility, service availability search và cache invalidation vẫn là backend/provider scope sau."
+  };
   if (!selectedDoctor.value) {
     step.value = 2;
   }
@@ -147,18 +190,60 @@ function chooseService(serviceId: string) {
 
 function chooseDoctor(doctorId: string) {
   selectedDoctor.value = doctorId;
+  bookingActionDraft.value = {
+    label: "Local doctor selection draft",
+    title: selectedDoctorName.value,
+    detail: "Bác sĩ được chọn trong booking flow local; ranking/filter vẫn dựa trên dữ liệu public staff hiện có.",
+    backendScope: "Provider ranking, real availability search và conflict check vẫn là backend/provider scope sau."
+  };
   if (selectedService.value) {
     step.value = 3;
   }
 }
 
+function extractRating(ratingLabel: string) {
+  const ratingMatch = ratingLabel.match(/\d+(?:\.\d+)?/);
+  return ratingMatch ? Number(ratingMatch[0]) : 0;
+}
+
+function selectDoctorFilterMode(mode: "all" | "earliest" | "rating") {
+  doctorFilterMode.value = mode;
+  doctorFilterStatus.value = mode === "all"
+    ? "Dang hien thi tat ca bac si trong draft dat lich local."
+    : `${mode === "earliest" ? "Som nhat" : "Rating cao"}: da sap xep danh sach bac si local; Booking API provider ranking van la scope sau.`;
+}
+
 function chooseDate(date: string) {
   selectedDate.value = date;
+  bookingActionDraft.value = {
+    label: "Local booking date draft",
+    title: date,
+    detail: "Ngày hẹn được chọn trong UI local; unavailable slots vẫn là fixture phía client.",
+    backendScope: "Real slot search, timezone handling và provider conflict window vẫn là backend/API scope sau."
+  };
 }
 
 function chooseTime(time: string) {
   if (unavailableSlots.has(time)) return;
   selectedTime.value = time;
+  bookingActionDraft.value = {
+    label: "Local booking time draft",
+    title: time,
+    detail: `${selectedDate.value || "Chưa chọn ngày"} ${time}: slot được chọn trong UI local.`,
+    backendScope: "Slot hold, concurrent booking lock và conflict audit vẫn là backend/provider scope sau."
+  };
+}
+
+function toggleInsuranceDraft() {
+  usesInsurance.value = !usesInsurance.value;
+  bookingActionDraft.value = {
+    label: "Local insurance draft",
+    title: usesInsurance.value ? "Insurance enabled" : "Insurance disabled",
+    detail: usesInsurance.value
+      ? `${insuranceProvider.value}: thông tin bảo hiểm được nhập trong booking form local.`
+      : "Booking flow đã tắt bảo hiểm trong form local.",
+    backendScope: "Insurance eligibility verification, payer policy mapping và audit trail vẫn là backend/provider scope sau."
+  };
 }
 
 function canProceedCurrentStep() {
@@ -335,7 +420,7 @@ function markManagementDraft(action: BookingManagementAction) {
             :key="service.id"
             type="button"
             class="quick-chip"
-            @click="chooseService(service.id); hasStarted = true"
+            @click="startBookingWithService(service.id)"
           >
             <span aria-hidden="true">{{ service.icon }}</span>
             {{ service.name }}
@@ -354,7 +439,7 @@ function markManagementDraft(action: BookingManagementAction) {
             :key="doctor.id"
             type="button"
             class="recent-doctor-card"
-            @click="chooseDoctor(doctor.id); hasStarted = true"
+            @click="startBookingWithDoctor(doctor.id)"
           >
             <span class="avatar" :class="doctor.tone">{{ doctor.initials }}</span>
             <strong>{{ doctor.name }}</strong>
@@ -465,6 +550,13 @@ function markManagementDraft(action: BookingManagementAction) {
           <span v-if="loadError" class="load-state error-state">{{ loadError }}</span>
         </div>
 
+        <section v-if="bookingActionDraft" class="booking-action-draft-card" aria-labelledby="booking-action-draft-title">
+          <p>{{ bookingActionDraft.label }}</p>
+          <h2 id="booking-action-draft-title">{{ bookingActionDraft.title }}</h2>
+          <span>{{ bookingActionDraft.detail }}</span>
+          <small>{{ bookingActionDraft.backendScope }}</small>
+        </section>
+
         <div v-if="step === 1" class="specialty-grid" aria-label="Chọn dịch vụ">
           <button
             v-for="service in serviceCards"
@@ -486,13 +578,35 @@ function markManagementDraft(action: BookingManagementAction) {
 
         <div v-if="step === 2" class="doctor-step">
           <div class="filter-pills" aria-label="Bộ lọc bác sĩ">
-            <button type="button" class="active">Tất cả</button>
-            <button type="button">⏰ Sớm nhất</button>
-            <button type="button">★ Rating cao</button>
+            <button
+              type="button"
+              :class="{ active: doctorFilterMode === 'all' }"
+              :aria-pressed="doctorFilterMode === 'all'"
+              @click="selectDoctorFilterMode('all')"
+            >
+              Tất cả
+            </button>
+            <button
+              type="button"
+              :class="{ active: doctorFilterMode === 'earliest' }"
+              :aria-pressed="doctorFilterMode === 'earliest'"
+              @click="selectDoctorFilterMode('earliest')"
+            >
+              ⏰ Sớm nhất
+            </button>
+            <button
+              type="button"
+              :class="{ active: doctorFilterMode === 'rating' }"
+              :aria-pressed="doctorFilterMode === 'rating'"
+              @click="selectDoctorFilterMode('rating')"
+            >
+              ★ Rating cao
+            </button>
           </div>
+          <p v-if="doctorFilterStatus" class="doctor-filter-status" role="status">{{ doctorFilterStatus }}</p>
           <div class="doctor-list" aria-label="Chọn bác sĩ">
             <button
-              v-for="doctor in doctorCards"
+              v-for="doctor in visibleDoctorCards"
               :key="doctor.id"
               type="button"
               class="doctor-select-card"
@@ -508,7 +622,7 @@ function markManagementDraft(action: BookingManagementAction) {
               </span>
               <b aria-hidden="true"></b>
             </button>
-            <p v-if="!isLoading && doctorCards.length === 0" class="empty-state">
+            <p v-if="!isLoading && visibleDoctorCards.length === 0" class="empty-state">
               Chưa có bác sĩ công khai để đặt lịch cho tenant này.
             </p>
           </div>
@@ -558,7 +672,7 @@ function markManagementDraft(action: BookingManagementAction) {
           </div>
 
           <div class="insurance-box">
-            <button type="button" class="toggle-row" :aria-pressed="usesInsurance" @click="usesInsurance = !usesInsurance">
+            <button type="button" class="toggle-row" :aria-pressed="usesInsurance" @click="toggleInsuranceDraft">
               <span>🛡 Sử dụng BHYT</span>
               <b :class="{ enabled: usesInsurance }" aria-hidden="true"></b>
             </button>
@@ -978,6 +1092,42 @@ function markManagementDraft(action: BookingManagementAction) {
   line-height: 1.2;
 }
 
+.booking-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.booking-action-draft-card p,
+.booking-action-draft-card h2,
+.booking-action-draft-card span,
+.booking-action-draft-card small {
+  margin: 0;
+}
+
+.booking-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.booking-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.booking-action-draft-card span,
+.booking-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .specialty-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -1033,6 +1183,13 @@ function markManagementDraft(action: BookingManagementAction) {
 .doctor-step {
   display: grid;
   gap: 16px;
+}
+
+.doctor-filter-status {
+  margin: -6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .filter-pills {

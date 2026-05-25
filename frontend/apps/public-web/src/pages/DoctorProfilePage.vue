@@ -15,6 +15,13 @@ const staff = ref<StaffMember[]>([]);
 const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
+const activeProfileTab = ref(publicDoctorProfileTabs[0]);
+const profileTabStatus = ref("");
+const doctorProfileActionDraft = ref<{
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 const doctorId = computed(() => String(route.params.doctorId ?? ""));
 const doctor = computed(() => findPublicDoctorById(staff.value, doctorId.value));
@@ -32,6 +39,31 @@ onMounted(async () => {
     isLoading.value = false;
   }
 });
+
+function selectProfileTab(tab: string) {
+  activeProfileTab.value = tab;
+  doctorProfileActionDraft.value = {
+    title: `${tab} tab draft`,
+    detail: `${profile.value?.name ?? doctorId.value}: da chon tab local tren public doctor profile.`,
+    backendScope: "Public doctor detail sections, analytics/audit va CMS profile read-model van la backend/API slice sau."
+  };
+  profileTabStatus.value = `${tab}: da chon tab local; public doctor detail sections/audit analytics van la backend/API slice sau.`;
+}
+
+function recordDoctorProfileBookingIntent(source: string, slot?: string) {
+  const currentProfile = profile.value;
+  doctorProfileActionDraft.value = {
+    title: source,
+    detail: slot
+      ? `${currentProfile?.name ?? doctorId.value}: chon slot ${slot}; giu nguyen booking route voi time query.`
+      : `${currentProfile?.name ?? doctorId.value}: giu nguyen booking route ${currentProfile?.bookingHref ?? "/booking"}.`,
+    backendScope:
+      "Doctor availability precheck, slot hold, booking attribution va conflict audit van la Booking/Catalog backend slice sau."
+  };
+  profileTabStatus.value = slot
+    ? `${slot}: da ghi nhan booking slot intent local.`
+    : `${source}: da ghi nhan doctor booking intent local.`;
+}
 </script>
 
 <template>
@@ -42,7 +74,7 @@ onMounted(async () => {
         <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/booking">Dat lich</RouterLink>
+        <RouterLink to="/booking" @click="recordDoctorProfileBookingIntent('Topbar booking')">Dat lich</RouterLink>
       </div>
     </nav>
 
@@ -69,7 +101,13 @@ onMounted(async () => {
             <dd>{{ fact.value }}</dd>
           </div>
         </dl>
-        <RouterLink :to="profile.bookingHref" class="booking-cta">Dat lich voi bac si nay</RouterLink>
+        <RouterLink
+          :to="profile.bookingHref"
+          class="booking-cta"
+          @click="recordDoctorProfileBookingIntent('Doctor profile booking CTA')"
+        >
+          Dat lich voi bac si nay
+        </RouterLink>
       </aside>
 
       <div class="profile-detail">
@@ -79,12 +117,14 @@ onMounted(async () => {
             :key="tab"
             type="button"
             role="tab"
-            :aria-selected="index === 0"
-            :class="{ active: index === 0 }"
+            :aria-selected="activeProfileTab === tab"
+            :class="{ active: activeProfileTab === tab }"
+            @click="selectProfileTab(tab)"
           >
             {{ tab }}
           </button>
         </div>
+        <p v-if="profileTabStatus" class="profile-tab-status" role="status">{{ profileTabStatus }}</p>
 
         <article class="detail-card">
           <h2>Tieu su</h2>
@@ -101,12 +141,27 @@ onMounted(async () => {
             <div v-for="day in publicDoctorScheduleDays" :key="day.label" class="schedule-day">
               <strong>{{ day.label }}</strong>
               <span>{{ day.date }}</span>
-              <RouterLink v-for="slot in day.slots" :key="slot" :to="`${profile.bookingHref}&time=${slot}`">
+              <RouterLink
+                v-for="slot in day.slots"
+                :key="slot"
+                :to="`${profile.bookingHref}&time=${slot}`"
+                @click="recordDoctorProfileBookingIntent(`${day.label} ${day.date}`, slot)"
+              >
                 {{ slot }}
               </RouterLink>
             </div>
           </div>
         </article>
+        <section
+          v-if="doctorProfileActionDraft"
+          class="doctor-profile-action-draft-card"
+          aria-labelledby="doctor-profile-action-draft-title"
+        >
+          <p>Local doctor profile draft</p>
+          <h2 id="doctor-profile-action-draft-title">{{ doctorProfileActionDraft.title }}</h2>
+          <span>{{ doctorProfileActionDraft.detail }}</span>
+          <small>{{ doctorProfileActionDraft.backendScope }}</small>
+        </section>
       </div>
     </section>
 
@@ -324,6 +379,51 @@ onMounted(async () => {
 .tabs button.active {
   background: var(--color-brand-primary);
   color: var(--color-on-brand);
+}
+
+.profile-tab-status {
+  margin: -6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.doctor-profile-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.doctor-profile-action-draft-card p,
+.doctor-profile-action-draft-card h2,
+.doctor-profile-action-draft-card span,
+.doctor-profile-action-draft-card small {
+  margin: 0;
+}
+
+.doctor-profile-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.doctor-profile-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.doctor-profile-action-draft-card span,
+.doctor-profile-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 18px;
 }
 
 .detail-card,

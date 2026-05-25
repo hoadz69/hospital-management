@@ -16,12 +16,35 @@ type DoctorCard = {
   portraitToneClass: string;
 };
 
+type DoctorDirectoryDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+type DoctorBookingDraft = {
+  doctorName: string;
+  detail: string;
+  backendScope: string;
+};
+
+type DoctorProfileDraft = {
+  doctorName: string;
+  detail: string;
+  backendScope: string;
+};
+
 const doctors = ref<StaffMember[]>([]);
 const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const selectedSpecialty = ref("Tat ca");
 const sortMode = ref("rating");
+const selectedDirectoryFilters = ref<Record<string, string>>({});
+const currentPage = ref(1);
+const directoryDraft = ref<DoctorDirectoryDraft | null>(null);
+const doctorBookingDraft = ref<DoctorBookingDraft | null>(null);
+const doctorProfileDraft = ref<DoctorProfileDraft | null>(null);
 
 const filterGroups = [
   { label: "Chuyen khoa", options: ["Tat ca", "Tim mach", "Noi tong quat", "Da lieu"] },
@@ -72,6 +95,13 @@ const resultLabel = computed(() => {
   const total = activeStaff.value.length;
   return count > 0 ? `Hien thi 1-${count} trong ${total} bac si` : `Hien thi 0 trong ${total} bac si`;
 });
+const selectedFilterSummary = computed(() => {
+  const entries = Object.entries(selectedDirectoryFilters.value);
+  return entries.length === 0
+    ? "Chua chon filter phu"
+    : entries.map(([group, option]) => `${group}: ${option}`).join(" · ");
+});
+const sortModeLabel = computed(() => sortMode.value === "experience" ? "Nhieu kinh nghiem" : "Danh gia cao");
 
 onMounted(async () => {
   try {
@@ -88,7 +118,79 @@ onMounted(async () => {
 function selectFilter(groupLabel: string, option: string) {
   if (groupLabel === "Chuyen khoa") {
     selectedSpecialty.value = option;
+    currentPage.value = 1;
+    directoryDraft.value = {
+      title: "Specialty filter local",
+      detail: `${option}: danh sach bac si da loc theo du lieu public staff hien co.`,
+      backendScope: "Doctor directory API filter/pagination audit van la backend slice sau."
+    };
+    return;
   }
+
+  selectedDirectoryFilters.value = {
+    ...selectedDirectoryFilters.value,
+    [groupLabel]: option
+  };
+  currentPage.value = 1;
+  directoryDraft.value = {
+    title: `${groupLabel} filter draft`,
+    detail: `${option}: da ghi nhan filter local; du lieu staff hien tai chua co truong provider/deep-filter tu API.`,
+    backendScope: "Public doctor directory deep filter, search index va pagination persistence van la backend/provider slice sau."
+  };
+}
+
+function selectSortMode(event: Event) {
+  const target = event.target as HTMLSelectElement;
+  sortMode.value = target.value;
+  currentPage.value = 1;
+  directoryDraft.value = {
+    title: "Doctor sort draft",
+    detail: `${sortModeLabel.value}: UI da sap xep local bang du lieu staff hien co.`,
+    backendScope: "Doctor directory ranking/search persistence va analytics van la backend/provider slice sau."
+  };
+}
+
+function selectDoctorPage(page: number) {
+  currentPage.value = page;
+  directoryDraft.value = {
+    title: "Doctor pagination draft",
+    detail: `Trang ${page}: UI da ghi nhan page intent local; danh sach hien tai van render tat ca ket qua tai client.`,
+    backendScope: "Doctor directory server-side pagination va search cursor van la backend slice sau."
+  };
+}
+
+function stepDoctorPage(direction: "previous" | "next") {
+  const nextPage = direction === "previous"
+    ? Math.max(1, currentPage.value - 1)
+    : Math.min(5, currentPage.value + 1);
+  selectDoctorPage(nextPage);
+}
+
+function recordDoctorBookingIntent(doctor: DoctorCard) {
+  doctorBookingDraft.value = {
+    doctorName: doctor.name,
+    detail: `${doctor.specialty}, slot gan nhat ${doctor.nextSlot}, filter ${selectedFilterSummary.value}.`,
+    backendScope:
+      "Doctor booking intent analytics, availability precheck, provider ranking attribution va conflict audit van la Booking/Catalog backend slice sau."
+  };
+}
+
+function recordDoctorTopbarBookingIntent() {
+  doctorBookingDraft.value = {
+    doctorName: "Directory booking intent",
+    detail: `Route /booking, ket qua ${filteredCards.value.length}/${activeStaff.value.length}, sort ${sortModeLabel.value}, filter ${selectedFilterSummary.value}.`,
+    backendScope:
+      "Directory booking attribution, search result conversion audit va availability precheck van la Booking/Catalog backend slice sau."
+  };
+}
+
+function recordDoctorProfileIntent(doctor: DoctorCard) {
+  doctorProfileDraft.value = {
+    doctorName: doctor.name,
+    detail: `${doctor.specialty}, route /doctors/${doctor.id}, filter ${selectedFilterSummary.value}.`,
+    backendScope:
+      "Doctor profile click analytics, public profile read-model attribution va profile audit van la backend/API slice sau."
+  };
 }
 </script>
 
@@ -104,7 +206,7 @@ function selectFilter(groupLabel: string, option: string) {
         <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Dat lich</RouterLink>
+        <RouterLink to="/booking" @click="recordDoctorTopbarBookingIntent">Dat lich</RouterLink>
       </div>
     </nav>
 
@@ -123,7 +225,7 @@ function selectFilter(groupLabel: string, option: string) {
       <p>{{ resultLabel }}</p>
       <label>
         <span>Sap xep:</span>
-        <select v-model="sortMode" aria-label="Sap xep bac si">
+        <select :value="sortMode" aria-label="Sap xep bac si" @change="selectSortMode">
           <option value="rating">Danh gia cao</option>
           <option value="experience">Nhieu kinh nghiem</option>
         </select>
@@ -140,7 +242,8 @@ function selectFilter(groupLabel: string, option: string) {
               v-for="option in group.label === 'Chuyen khoa' ? specialties : group.options"
               :key="option"
               type="button"
-              :class="{ active: group.label === 'Chuyen khoa' ? selectedSpecialty === option : option === group.options[0] }"
+              :class="{ active: group.label === 'Chuyen khoa' ? selectedSpecialty === option : selectedDirectoryFilters[group.label] === option }"
+              :aria-pressed="group.label === 'Chuyen khoa' ? selectedSpecialty === option : selectedDirectoryFilters[group.label] === option"
               @click="selectFilter(group.label, option)"
             >
               {{ option }}
@@ -150,6 +253,26 @@ function selectFilter(groupLabel: string, option: string) {
       </aside>
 
       <div class="doctor-grid" aria-live="polite">
+        <section v-if="directoryDraft" class="directory-draft-card" aria-labelledby="directory-draft-title">
+          <p>Local directory draft</p>
+          <h2 id="directory-draft-title">{{ directoryDraft.title }}</h2>
+          <span>{{ directoryDraft.detail }}</span>
+          <small>{{ selectedFilterSummary }}</small>
+          <strong>{{ directoryDraft.backendScope }}</strong>
+        </section>
+        <section v-if="doctorBookingDraft" class="doctor-booking-draft-card" aria-labelledby="doctor-booking-draft-title">
+          <p>Local doctor booking intent</p>
+          <h2 id="doctor-booking-draft-title">{{ doctorBookingDraft.doctorName }}</h2>
+          <span>{{ doctorBookingDraft.detail }}</span>
+          <small>{{ doctorBookingDraft.backendScope }}</small>
+        </section>
+        <section v-if="doctorProfileDraft" class="doctor-profile-draft-card" aria-labelledby="doctor-profile-draft-title">
+          <p>Local doctor profile intent</p>
+          <h2 id="doctor-profile-draft-title">{{ doctorProfileDraft.doctorName }}</h2>
+          <span>{{ doctorProfileDraft.detail }}</span>
+          <small>{{ doctorProfileDraft.backendScope }}</small>
+        </section>
+
         <article v-for="doctor in filteredCards" :key="doctor.id" class="doctor-card">
           <div class="portrait" :class="doctor.portraitToneClass">
             <span>{{ doctor.name.slice(0, 2).toUpperCase() }}</span>
@@ -161,8 +284,8 @@ function selectFilter(groupLabel: string, option: string) {
             <span>· {{ doctor.experienceYears }} nam</span>
           </div>
           <span class="slot-pill">{{ doctor.nextSlot }}</span>
-          <RouterLink :to="`/doctors/${doctor.id}`" class="profile-link">Xem ho so</RouterLink>
-          <RouterLink :to="`/booking?doctor=${doctor.id}`" class="doctor-cta">Dat voi bac si nay</RouterLink>
+          <RouterLink :to="`/doctors/${doctor.id}`" class="profile-link" @click="recordDoctorProfileIntent(doctor)">Xem ho so</RouterLink>
+          <RouterLink :to="`/booking?doctor=${doctor.id}`" class="doctor-cta" @click="recordDoctorBookingIntent(doctor)">Dat voi bac si nay</RouterLink>
         </article>
 
         <p v-if="!isLoading && filteredCards.length === 0" class="empty-state">
@@ -172,13 +295,18 @@ function selectFilter(groupLabel: string, option: string) {
     </section>
 
     <nav class="pager" aria-label="Phan trang bac si">
-      <button type="button" aria-label="Trang truoc">‹</button>
-      <button type="button" class="active" aria-current="page">1</button>
-      <button type="button">2</button>
-      <button type="button">3</button>
-      <button type="button">4</button>
-      <button type="button">5</button>
-      <button type="button" aria-label="Trang sau">›</button>
+      <button type="button" aria-label="Trang truoc" :disabled="currentPage === 1" @click="stepDoctorPage('previous')">‹</button>
+      <button
+        v-for="page in [1, 2, 3, 4, 5]"
+        :key="page"
+        type="button"
+        :class="{ active: currentPage === page }"
+        :aria-current="currentPage === page ? 'page' : undefined"
+        @click="selectDoctorPage(page)"
+      >
+        {{ page }}
+      </button>
+      <button type="button" aria-label="Trang sau" :disabled="currentPage === 5" @click="stepDoctorPage('next')">›</button>
     </nav>
   </main>
 </template>
@@ -344,6 +472,9 @@ function selectFilter(groupLabel: string, option: string) {
 }
 
 .filter-rail,
+.directory-draft-card,
+.doctor-booking-draft-card,
+.doctor-profile-draft-card,
 .doctor-card {
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
@@ -401,6 +532,66 @@ function selectFilter(groupLabel: string, option: string) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+
+.directory-draft-card,
+.doctor-booking-draft-card,
+.doctor-profile-draft-card {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.directory-draft-card p,
+.directory-draft-card h2,
+.directory-draft-card span,
+.directory-draft-card small,
+.directory-draft-card strong,
+.doctor-booking-draft-card p,
+.doctor-booking-draft-card h2,
+.doctor-booking-draft-card span,
+.doctor-booking-draft-card small,
+.doctor-profile-draft-card p,
+.doctor-profile-draft-card h2,
+.doctor-profile-draft-card span,
+.doctor-profile-draft-card small {
+  margin: 0;
+}
+
+.directory-draft-card p,
+.doctor-booking-draft-card p,
+.doctor-profile-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.directory-draft-card h2,
+.doctor-booking-draft-card h2,
+.doctor-profile-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.directory-draft-card span,
+.directory-draft-card small,
+.doctor-booking-draft-card span,
+.doctor-booking-draft-card small,
+.doctor-profile-draft-card span,
+.doctor-profile-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.directory-draft-card strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 850;
 }
 
 .doctor-card {
@@ -534,6 +725,11 @@ function selectFilter(groupLabel: string, option: string) {
   border-color: var(--color-brand-primary);
   background: var(--color-brand-primary);
   color: var(--color-surface-elevated);
+}
+
+.pager button:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 @media (max-width: 1080px) {

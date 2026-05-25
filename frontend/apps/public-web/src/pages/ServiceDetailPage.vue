@@ -17,6 +17,12 @@ const staff = ref<StaffMember[]>([]);
 const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
+const serviceDetailActionDraft = ref<{
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 const slug = computed(() => String(route.params.slug ?? ""));
 const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
@@ -36,6 +42,43 @@ const detail = computed<PublicServiceDetail | null>(() => {
 const bookingUrl = computed(() =>
   activeService.value ? `/booking?service=${encodeURIComponent(activeService.value.id)}` : "/booking"
 );
+
+function recordBookingIntent(surface: "topbar" | "hero" | "pricing-nav") {
+  const serviceName = activeService.value?.name ?? "Dich vu dang xem";
+  const surfaceLabel = surface === "hero"
+    ? "Hero"
+    : surface === "pricing-nav"
+      ? "Bang gia nav"
+      : "Topbar";
+  serviceDetailActionDraft.value = {
+    label: "Local service booking intent",
+    title: serviceName,
+    detail: `${surfaceLabel} CTA da chuyen sang Booking voi service id hien tai.`,
+    backendScope:
+      "Booking intent analytics, service eligibility, pricing snapshot va attribution audit van la backend/provider slice sau."
+  };
+}
+
+function recordPhoneIntent() {
+  const serviceName = activeService.value?.name ?? "Dich vu dang xem";
+  serviceDetailActionDraft.value = {
+    label: "Local service phone intent",
+    title: serviceName,
+    detail: "Nguoi dung chon goi hotline tu trang chi tiet dich vu.",
+    backendScope:
+      "Call tracking, CRM lead capture, notification handoff va conversion audit van la provider/API slice sau."
+  };
+}
+
+function recordRelatedServiceIntent(service: PublicServiceDetail["relatedServices"][number]) {
+  serviceDetailActionDraft.value = {
+    label: "Local related service intent",
+    title: service.name,
+    detail: `Chuyen sang dich vu lien quan voi gia hien thi ${service.priceLabel}.`,
+    backendScope:
+      "Related-service ranking, recommendation analytics va click attribution persistence van la Website CMS/search API slice sau."
+  };
+}
 
 onMounted(async () => {
   try {
@@ -66,9 +109,9 @@ onMounted(async () => {
         <RouterLink to="/search">Tim kiem</RouterLink>
         <RouterLink to="/services">Dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Bang gia</RouterLink>
+        <RouterLink to="/booking" @click="recordBookingIntent('pricing-nav')">Bang gia</RouterLink>
       </div>
-      <RouterLink to="/booking" class="topbar-cta">Dat lich ngay</RouterLink>
+      <RouterLink to="/booking" class="topbar-cta" @click="recordBookingIntent('topbar')">Dat lich ngay</RouterLink>
     </nav>
 
     <div class="breadcrumb" aria-label="Duong dan">
@@ -113,9 +156,20 @@ onMounted(async () => {
           <span class="sticky-chip">Uu tien dat lich</span>
           <h2>Dat lich dich vu nay</h2>
           <p>Chon khung gio phu hop, phong kham se xac nhan lai thong tin truoc khi den kham.</p>
-          <RouterLink :to="bookingUrl" class="primary-action">Dat lich ngay &gt;</RouterLink>
-          <a href="tel:19006688" class="secondary-action">Goi 1900 6688</a>
+          <RouterLink :to="bookingUrl" class="primary-action" @click="recordBookingIntent('hero')">Dat lich ngay &gt;</RouterLink>
+          <a href="tel:19006688" class="secondary-action" @click="recordPhoneIntent">Goi 1900 6688</a>
         </aside>
+      </section>
+
+      <section
+        v-if="serviceDetailActionDraft"
+        class="service-detail-action-draft-card"
+        aria-labelledby="service-detail-action-draft-title"
+      >
+        <p>{{ serviceDetailActionDraft.label }}</p>
+        <h2 id="service-detail-action-draft-title">{{ serviceDetailActionDraft.title }}</h2>
+        <span>{{ serviceDetailActionDraft.detail }}</span>
+        <small>{{ serviceDetailActionDraft.backendScope }}</small>
       </section>
 
       <section class="detail-body">
@@ -162,6 +216,7 @@ onMounted(async () => {
             :key="service.id"
             :to="`/services/${service.slug}`"
             class="related-card"
+            @click="recordRelatedServiceIntent(service)"
           >
             <strong>{{ service.name }}</strong>
             <span>{{ service.priceLabel }}</span>
@@ -295,6 +350,7 @@ onMounted(async () => {
 .load-state,
 .not-found-state,
 .hero-section,
+.service-detail-action-draft-card,
 .detail-body,
 .related-section {
   margin: 0;
@@ -327,6 +383,10 @@ onMounted(async () => {
 .content-block h2,
 .content-block p,
 .related-section h2,
+.service-detail-action-draft-card p,
+.service-detail-action-draft-card h2,
+.service-detail-action-draft-card span,
+.service-detail-action-draft-card small,
 .empty-related {
   margin: 0;
 }
@@ -453,6 +513,41 @@ onMounted(async () => {
 .secondary-action {
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
+}
+
+.service-detail-action-draft-card {
+  display: grid;
+  gap: 8px;
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.service-detail-action-draft-card {
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 18%, var(--color-border-subtle));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
+  margin: 0 clamp(16px, 7vw, 64px);
+  padding: 16px 18px;
+}
+
+.service-detail-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.service-detail-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.service-detail-action-draft-card span,
+.service-detail-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .detail-body {

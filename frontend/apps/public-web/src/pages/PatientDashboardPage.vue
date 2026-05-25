@@ -16,11 +16,58 @@ import {
 import { buildClinicAdminLogoutRedirect } from "../router";
 import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
 
+type PatientDashboardActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const dashboardStatus = ref("");
+const dashboardActionDraft = ref<PatientDashboardActionDraft | null>(null);
 const router = useRouter();
 
 function showPendingStatus(context: string) {
+  dashboardActionDraft.value = {
+    label: "Local patient portal action",
+    title: context,
+    detail: "Patient dashboard action duoc ghi nhan trong UI hien tai.",
+    backendScope: "Patient portal API, PWA/offline sync va persistence van la backend/provider slice sau."
+  };
   dashboardStatus.value = `${context}: ${patientDashboardUnavailableStatus}`;
+}
+
+function recordMobilePending(message: string) {
+  dashboardActionDraft.value = {
+    label: "Local mobile refresh",
+    title: "Patient portal mobile",
+    detail: message,
+    backendScope: "Patient portal API, service worker va offline cache van la backend/provider slice sau."
+  };
+  dashboardStatus.value = message;
+}
+
+function recordDashboardNavigation(label: string, target: string) {
+  dashboardActionDraft.value = {
+    label: "Local patient portal navigation",
+    title: label,
+    detail: `Da ghi nhan dieu huong local toi ${target}; route hien co duoc giu nguyen.`,
+    backendScope:
+      "Patient portal navigation audit, personalized read-model preload va PII-safe analytics van la backend/provider slice sau."
+  };
+  dashboardStatus.value = `${label}: da ghi nhan local navigation intent.`;
+}
+
+function recordDashboardBookingIntent(source: string) {
+  dashboardActionDraft.value = {
+    label: "Local patient booking intent",
+    title: source,
+    detail:
+      `${patientDashboardUpcomingAppointment.service} · ${patientDashboardUpcomingAppointment.doctor}; giu nguyen dieu huong /booking.`,
+    backendScope:
+      "Booking patient-history handoff, follow-up recommendation, insurance eligibility va attribution audit van la backend/provider slice sau."
+  };
+  dashboardStatus.value = `${source}: da ghi nhan booking intent local.`;
 }
 
 function logoutFromPatientPortal() {
@@ -43,6 +90,7 @@ function logoutFromPatientPortal() {
           v-for="item in patientDashboardNavItems"
           :key="item.id"
           :to="item.target"
+          @click="recordDashboardNavigation(item.label, item.target)"
         >
           {{ item.label }}
         </RouterLink>
@@ -50,11 +98,17 @@ function logoutFromPatientPortal() {
 
       <div class="patient-session-actions">
         <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
-        <RouterLink class="patient-avatar" :to="patientDashboardProfile.target">ML</RouterLink>
+        <RouterLink
+          class="patient-avatar"
+          :to="patientDashboardProfile.target"
+          @click="recordDashboardNavigation('Ho so ca nhan', patientDashboardProfile.target)"
+        >
+          ML
+        </RouterLink>
       </div>
     </header>
 
-    <PatientMobileShell active-tab="home" @pending="dashboardStatus = $event" />
+    <PatientMobileShell active-tab="home" @pending="recordMobilePending" />
 
     <section class="dashboard-shell" aria-labelledby="patient-dashboard-title">
       <div class="dashboard-hero">
@@ -63,7 +117,7 @@ function logoutFromPatientPortal() {
           <h1 id="patient-dashboard-title">Xin chao, Mai Lan</h1>
           <span>Quan ly lich hen, ket qua va trao doi voi phong kham trong mot noi.</span>
         </div>
-        <RouterLink to="/booking">Dat lich</RouterLink>
+        <RouterLink to="/booking" @click="recordDashboardBookingIntent('Dashboard hero booking')">Dat lich</RouterLink>
       </div>
 
       <section class="upcoming-panel" aria-labelledby="upcoming-title">
@@ -84,6 +138,9 @@ function logoutFromPatientPortal() {
           :key="action.id"
           class="quick-action"
           :to="action.target"
+          @click="action.id === 'booking'
+            ? recordDashboardBookingIntent(action.label)
+            : recordDashboardNavigation(action.label, action.target)"
         >
           <strong>{{ action.label }}</strong>
           <span>{{ action.helper }}</span>
@@ -97,7 +154,12 @@ function logoutFromPatientPortal() {
               <p>Ho so kham</p>
               <h2 id="history-title">Lich su kham</h2>
             </div>
-            <RouterLink :to="patientDashboardHistoryTarget">Xem tat ca</RouterLink>
+            <RouterLink
+              :to="patientDashboardHistoryTarget"
+              @click="recordDashboardNavigation('Lich su kham', patientDashboardHistoryTarget)"
+            >
+              Xem tat ca
+            </RouterLink>
           </div>
 
           <div class="history-list">
@@ -125,7 +187,9 @@ function logoutFromPatientPortal() {
                 <strong>{{ lab.name }}</strong>
                 <span>{{ lab.date }} · {{ lab.doctor }}</span>
               </div>
-              <RouterLink :to="lab.target">{{ lab.status }}</RouterLink>
+              <RouterLink :to="lab.target" @click="recordDashboardNavigation(lab.name, lab.target)">
+                {{ lab.status }}
+              </RouterLink>
             </div>
           </div>
         </article>
@@ -150,7 +214,12 @@ function logoutFromPatientPortal() {
               <p>Tin nhan moi</p>
               <h2 id="message-title">Tin nhan</h2>
             </div>
-            <RouterLink :to="patientDashboardSections.message.target">Mo</RouterLink>
+            <RouterLink
+              :to="patientDashboardSections.message.target"
+              @click="recordDashboardNavigation('Tin nhan moi', patientDashboardSections.message.target)"
+            >
+              Mo
+            </RouterLink>
           </div>
           <div class="stacked-copy">
             <strong>{{ patientDashboardSections.message.doctor }}</strong>
@@ -184,6 +253,13 @@ function logoutFromPatientPortal() {
       </section>
 
       <p v-if="dashboardStatus" class="dashboard-status" role="status" aria-live="polite">{{ dashboardStatus }}</p>
+
+      <section v-if="dashboardActionDraft" class="dashboard-action-draft-card" aria-labelledby="dashboard-action-draft-title">
+        <p>{{ dashboardActionDraft.label }}</p>
+        <h2 id="dashboard-action-draft-title">{{ dashboardActionDraft.title }}</h2>
+        <span>{{ dashboardActionDraft.detail }}</span>
+        <small>{{ dashboardActionDraft.backendScope }}</small>
+      </section>
     </section>
   </main>
 </template>
@@ -534,6 +610,45 @@ function logoutFromPatientPortal() {
   border-radius: var(--radius-input);
   background: var(--color-surface-muted);
   padding: var(--space-3) var(--space-4);
+}
+
+.dashboard-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.dashboard-action-draft-card p,
+.dashboard-action-draft-card h2,
+.dashboard-action-draft-card span,
+.dashboard-action-draft-card small {
+  margin: 0;
+}
+
+.dashboard-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.dashboard-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.dashboard-action-draft-card span,
+.dashboard-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 .patient-nav a:hover,

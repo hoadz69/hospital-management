@@ -20,6 +20,8 @@ import {
 } from "../services/publicWebsiteClient";
 import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
 
+type HomepageDoctorCard = ReturnType<typeof buildHomepageDoctorCards>[number];
+
 const snapshot = ref<PublicWebsiteSnapshot | null>(null);
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
@@ -29,6 +31,17 @@ const staffSource = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const expandedFaq = ref(homepageFaqItems[0]?.question ?? "");
+const faqActionDraft = ref<{
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
+const homeBookingActionDraft = ref<{
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 const heroSlide = computed(() => snapshot.value?.sliders.find((slider) => slider.isEnabled) ?? snapshot.value?.sliders[0]);
 const settings = computed(() => snapshot.value?.settings);
@@ -89,7 +102,34 @@ onMounted(async () => {
 });
 
 function toggleFaq(question: string) {
-  expandedFaq.value = expandedFaq.value === question ? "" : question;
+  const willCollapse = expandedFaq.value === question;
+  expandedFaq.value = willCollapse ? "" : question;
+  faqActionDraft.value = {
+    title: willCollapse ? "FAQ collapsed" : "FAQ expanded",
+    detail: `${question}: da ${willCollapse ? "dong" : "mo"} trong UI local cua public website.`,
+    backendScope:
+      "Website CMS FAQ block persistence, public FAQ analytics va search-index feedback van la backend/CMS slice sau."
+  };
+}
+
+function recordHomeBookingIntent(surface: "topbar" | "hero" | "footer" | "fab") {
+  homeBookingActionDraft.value = {
+    label: "Local home booking intent",
+    title: `${surface} booking CTA`,
+    detail: `${brandName.value}: ${activeServiceCount.value} dich vu, ${activeDoctorCount.value} bac si public dang hien thi.`,
+    backendScope:
+      "Booking intent analytics, landing-page attribution, availability precheck va conversion audit van la Booking/Website CMS backend slice sau."
+  };
+}
+
+function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
+  homeBookingActionDraft.value = {
+    label: "Local home doctor booking intent",
+    title: doctor.name,
+    detail: `${doctor.specialty}, availability ${doctor.availability}; CTA dieu huong den Booking voi doctor context hien co.`,
+    backendScope:
+      "Doctor booking attribution, public-profile ranking feedback, availability precheck va conflict audit van la Booking/Catalog backend slice sau."
+  };
 }
 </script>
 
@@ -110,7 +150,7 @@ function toggleFaq(question: string) {
       </div>
       <div class="topbar-actions">
         <span class="language-pill">VN · EN</span>
-        <RouterLink to="/booking" class="button-link button-link-primary">Dat lich</RouterLink>
+        <RouterLink to="/booking" class="button-link button-link-primary" @click="recordHomeBookingIntent('topbar')">Dat lich</RouterLink>
       </div>
     </nav>
 
@@ -125,7 +165,7 @@ function toggleFaq(question: string) {
         <h1 id="public-home-title">{{ heroTitle }}</h1>
         <p>{{ heroDescription }}</p>
         <div class="hero-actions">
-          <RouterLink to="/booking" class="button-link button-link-primary">Dat lich ngay</RouterLink>
+          <RouterLink to="/booking" class="button-link button-link-primary" @click="recordHomeBookingIntent('hero')">Dat lich ngay</RouterLink>
           <RouterLink to="/search?tab=Bac%20si" class="button-link button-link-secondary">Tim bac si</RouterLink>
         </div>
         <span class="proof-line">Bac si chung chi Bo Y Te · ISO 9001 · BHYT supported</span>
@@ -138,6 +178,13 @@ function toggleFaq(question: string) {
           <span>1.200+ danh gia tich cuc</span>
         </aside>
       </div>
+    </section>
+
+    <section v-if="homeBookingActionDraft" class="home-booking-action-draft-card" aria-labelledby="home-booking-action-draft-title">
+      <p>{{ homeBookingActionDraft.label }}</p>
+      <h2 id="home-booking-action-draft-title">{{ homeBookingActionDraft.title }}</h2>
+      <span>{{ homeBookingActionDraft.detail }}</span>
+      <small>{{ homeBookingActionDraft.backendScope }}</small>
     </section>
 
     <section class="trust-strip" aria-label="Doi tac va chung nhan">
@@ -189,7 +236,7 @@ function toggleFaq(question: string) {
           <h3>{{ doctor.name }}</h3>
           <p>{{ doctor.specialty }}</p>
           <span>{{ doctor.availability }}</span>
-          <RouterLink :to="doctor.bookingHref">Dat voi bac si nay</RouterLink>
+          <RouterLink :to="doctor.bookingHref" @click="recordHomeDoctorBookingIntent(doctor)">Dat voi bac si nay</RouterLink>
         </article>
         <p v-if="!isLoading && doctorCards.length === 0" class="empty-state">
           Chua co bac si cong khai cho tenant nay.
@@ -250,6 +297,12 @@ function toggleFaq(question: string) {
           <p v-if="expandedFaq === item.question">{{ item.answer }}</p>
         </article>
       </div>
+      <section v-if="faqActionDraft" class="faq-action-draft-card" aria-labelledby="faq-action-draft-title">
+        <p>Local FAQ draft</p>
+        <h3 id="faq-action-draft-title">{{ faqActionDraft.title }}</h3>
+        <span>{{ faqActionDraft.detail }}</span>
+        <small>{{ faqActionDraft.backendScope }}</small>
+      </section>
     </section>
 
     <footer id="contact" class="footer-main">
@@ -261,7 +314,7 @@ function toggleFaq(question: string) {
         <strong>Dich vu</strong>
         <RouterLink to="/services">Danh sach dich vu</RouterLink>
         <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Dat lich</RouterLink>
+        <RouterLink to="/booking" @click="recordHomeBookingIntent('footer')">Dat lich</RouterLink>
       </div>
       <div>
         <strong>Lien he</strong>
@@ -272,7 +325,7 @@ function toggleFaq(question: string) {
       <p class="copyright">© 2026 ClinicOS · Multi-tenant Healthcare SaaS</p>
     </footer>
 
-    <RouterLink to="/booking" class="booking-fab" aria-label="Dat lich nhanh">DL</RouterLink>
+    <RouterLink to="/booking" class="booking-fab" aria-label="Dat lich nhanh" @click="recordHomeBookingIntent('fab')">DL</RouterLink>
   </main>
 </template>
 
@@ -516,6 +569,43 @@ function toggleFaq(question: string) {
   gap: 12px;
   padding: 22px clamp(16px, 5vw, 64px);
   background: var(--color-surface-muted);
+}
+
+.home-booking-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 24%, var(--color-border-subtle));
+  border-radius: 12px;
+  margin: 0 clamp(16px, 5vw, 64px) 18px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+}
+
+.home-booking-action-draft-card p,
+.home-booking-action-draft-card h2,
+.home-booking-action-draft-card span,
+.home-booking-action-draft-card small {
+  margin: 0;
+}
+
+.home-booking-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.home-booking-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.home-booking-action-draft-card span,
+.home-booking-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .trust-strip p {
@@ -788,6 +878,44 @@ function toggleFaq(question: string) {
 .faq-list {
   display: grid;
   gap: 8px;
+}
+
+.faq-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.faq-action-draft-card p,
+.faq-action-draft-card h3,
+.faq-action-draft-card span,
+.faq-action-draft-card small {
+  margin: 0;
+}
+
+.faq-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.faq-action-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.faq-action-draft-card span,
+.faq-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .faq-item {

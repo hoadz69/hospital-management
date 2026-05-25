@@ -7,6 +7,15 @@ import {
   publicAuthRegisterTrustNotes
 } from "../components/publicAuthRegisterModel";
 
+type RegisterDraft = {
+  fullName: string;
+  email: string;
+  phone: string;
+  clinicName: string;
+  acceptedTerms: boolean;
+  backendScope: string;
+};
+
 const formValues = ref<Record<string, string>>({
   fullName: "",
   email: "",
@@ -17,10 +26,19 @@ const formValues = ref<Record<string, string>>({
 });
 const acceptedTerms = ref(false);
 const registerStatus = ref("");
+const registerDraft = ref<RegisterDraft | null>(null);
 
 const requiredFields = computed(() => publicAuthRegisterFields.filter((field) => field.required).length);
 
 function submitRegister() {
+  registerDraft.value = {
+    fullName: formValues.value.fullName.trim() || "Chua nhap ho ten",
+    email: formValues.value.email.trim() || "Chua nhap email",
+    phone: formValues.value.phone.trim() || "Chua nhap so dien thoai",
+    clinicName: formValues.value.clinicName.trim() || "Chua nhap ten phong kham",
+    acceptedTerms: acceptedTerms.value,
+    backendScope: "Identity registration, tenant provisioning, email verify va onboarding session van la backend/provider slice sau."
+  };
   registerStatus.value =
     "Dang cho Identity Service. Chua tao tenant, phien dang nhap, email verify hay chuyen trang.";
 }
@@ -82,6 +100,14 @@ function submitRegister() {
 
         <p class="form-note">{{ requiredFields }} truong bat buoc duoc chuan bi cho Identity Service.</p>
         <p v-if="registerStatus" class="register-status" role="status" aria-live="polite">{{ registerStatus }}</p>
+
+        <section v-if="registerDraft" class="register-draft-card" aria-labelledby="register-draft-title">
+          <p>Local registration draft</p>
+          <h3 id="register-draft-title">{{ registerDraft.clinicName }}</h3>
+          <span>{{ registerDraft.fullName }} · {{ registerDraft.email }} · {{ registerDraft.phone }}</span>
+          <small>Terms: {{ registerDraft.acceptedTerms ? "accepted" : "not accepted" }}</small>
+          <strong>{{ registerDraft.backendScope }}</strong>
+        </section>
 
         <p class="login-link">
           Da co tai khoan?
@@ -161,6 +187,11 @@ function submitRegister() {
 .form-heading h2,
 .form-note,
 .register-status,
+.register-draft-card p,
+.register-draft-card h3,
+.register-draft-card span,
+.register-draft-card small,
+.register-draft-card strong,
 .login-link {
   margin: 0;
 }
@@ -231,6 +262,9 @@ function submitRegister() {
 .form-heading p,
 .form-note,
 .register-status,
+.register-draft-card span,
+.register-draft-card small,
+.register-draft-card strong,
 .login-link {
   color: var(--color-text-secondary);
   font-size: 15px;
@@ -317,6 +351,41 @@ function submitRegister() {
   border-radius: var(--radius-input);
   background: var(--color-surface-muted);
   padding: var(--space-3) var(--space-4);
+}
+
+.register-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.register-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.register-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.register-draft-card span,
+.register-draft-card small,
+.register-draft-card strong {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.register-draft-card strong {
+  color: var(--color-text-primary);
 }
 
 .login-link {
