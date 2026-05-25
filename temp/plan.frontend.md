@@ -6,6 +6,36 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATION-TEST-PROBE-API-WIRE-01 — Implemented with typecheck/build.**
+
+Goal:
+- Wire Clinic Admin Notification Preferences `Test notification` to the new provider-free Notification Service test-probe API while preserving local fallback when runtime env/API is unavailable.
+
+Scope:
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- No Email/SMS/Zalo delivery provider, worker dispatch, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- Shared FE types/client expose notification test-probe request/response contracts.
+- Notification Preferences `Test notification` keeps the existing local card/status fallback.
+- In API mode, the button calls `registerTenantNotificationTestProbe` with event, channels, digest mode, quiet-hours state, and audit reason.
+- Missing API env or request failure keeps local test-probe status/card behavior.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient, recordProbeAction, and createNotificationTestProbe; NotificationPreferencesPage component symbol source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+frontend npm run typecheck PASS.
+frontend npm run build PASS.
+Real API smoke skipped because Notification test-probe migration/runtime seed is not applied.
+```
+
+Current stopping point:
+- Source/typecheck/build complete. Runtime API smoke should run after Notification migration `0003` is applied and a tenant context is available.
+
 **FE-CAD-NOTIFICATION-PREFERENCES-API-WIRE-01 — Implemented with typecheck/build.**
 
 Goal:

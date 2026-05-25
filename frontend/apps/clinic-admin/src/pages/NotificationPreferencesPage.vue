@@ -143,18 +143,39 @@ async function recordDigestAction(option: DigestOption) {
   await syncNotificationPreferences(`notification.preference.digest.${option.value}`);
 }
 
-function recordProbeAction() {
-  testProbe.value = createNotificationTestProbe(preferenceDraft.value, preferenceDraft.value.rows[0]?.id ?? "booking-created");
+async function recordProbeAction() {
+  const probe = createNotificationTestProbe(preferenceDraft.value, preferenceDraft.value.rows[0]?.id ?? "booking-created");
+  testProbe.value = probe;
   preferenceActionDraft.value = {
-    label: "Local notification probe",
-    title: testProbe.value.eventLabel,
-    detail: `${testProbe.value.channels.length} channel selected; digest ${testProbe.value.digestMode}; quiet hours ${
-      testProbe.value.quietHoursEnabled ? "on" : "off"
+    label: "Notification test probe",
+    title: probe.eventLabel,
+    detail: `${probe.channels.length} channel selected; digest ${probe.digestMode}; quiet hours ${
+      probe.quietHoursEnabled ? "on" : "off"
     }.`,
-    backendScope: "In-app, Email, SMS và Zalo OA delivery provider chưa được gọi trong slice này."
+    backendScope: "Notification Service ghi probe/audit provider-free; Email, SMS và Zalo OA provider chưa được gọi trong slice này."
   };
-  preferenceStatus.value =
-    `${testProbe.value.eventLabel}: dựng test notification local qua ${testProbe.value.channels.length} channel; chưa phát In-app, Email, SMS hoặc Zalo OA.`;
+
+  preferenceSyncing.value = true;
+  try {
+    const response = await clinicOperationsClient.registerNotificationTestProbe({
+      eventId: probe.eventId,
+      channels: probe.channels,
+      digestMode: probe.digestMode,
+      quietHoursEnabled: probe.quietHoursEnabled,
+      auditReason: `notification.preference.test.${probe.eventId}`
+    });
+    preferenceSource.value = response.source;
+    preferenceStatus.value =
+      response.source === "api"
+        ? `${response.items.eventLabel}: test probe đã ghi qua Notification Service API; provider delivery chưa chạy.`
+        : `${probe.eventLabel}: dựng test notification local qua ${probe.channels.length} channel; API runtime chưa khả dụng.`;
+  } catch {
+    preferenceSource.value = "local";
+    preferenceStatus.value =
+      `${probe.eventLabel}: dựng test notification local qua ${probe.channels.length} channel; API test probe failed.`;
+  } finally {
+    preferenceSyncing.value = false;
+  }
 }
 </script>
 

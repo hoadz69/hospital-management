@@ -78,3 +78,24 @@ export type UpdateTenantNotificationPreferencesResponse = {
   updated: number;
   updatedAtUtc: string;
 };
+
+export type RegisterTenantNotificationTestProbeRequest = {
+  eventId: string;
+  channels: NotificationPreferenceChannelValue[];
+  digestMode: NotificationDigestModeValue;
+  quietHoursEnabled: boolean;
+  auditReason: string;
+};
+
+export type TenantNotificationTestProbeResponse = {
+  id: string;
+  tenantId: string;
+  eventId: string;
+  eventLabel: string;
+  channels: NotificationPreferenceChannelValue[];
+  digestMode: NotificationDigestModeValue;
+  quietHoursEnabled: boolean;
+  status: string;
+  createdAtUtc: string;
+  source: string;
+};

@@ -29,6 +29,7 @@ import type {
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
+  RegisterTenantNotificationTestProbeRequest,
   RegisterPatientAppointmentActionRequest,
   RegisterPatientAppointmentRebookRequest,
   RegisterPatientPortalActionRequest,
@@ -50,6 +51,7 @@ import type {
   TenantNotificationPreferenceItem,
   TenantNotificationPreferencesResponse,
   TenantNotificationQuietHoursPreference,
+  TenantNotificationTestProbeResponse,
   TenantNotificationTone,
   TenantNotificationType,
   UpdateTenantNotificationPreferencesRequest,
@@ -138,6 +140,10 @@ type BackendTenantNotificationPreferencesResponse = Partial<Record<keyof TenantN
   digestMode?: unknown;
 };
 
+type BackendTenantNotificationTestProbeResponse = Partial<Record<keyof TenantNotificationTestProbeResponse, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -194,6 +200,9 @@ export type ClinicOperationsClient = {
   updateTenantNotificationPreferences(
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
+  registerTenantNotificationTestProbe(
+    request: RegisterTenantNotificationTestProbeRequest
+  ): Promise<TenantNotificationTestProbeResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -634,6 +643,25 @@ function adaptNotificationPreferences(raw: BackendTenantNotificationPreferencesR
   };
 }
 
+function adaptNotificationTestProbe(raw: BackendTenantNotificationTestProbeResponse): TenantNotificationTestProbeResponse {
+  const channels = Array.isArray(raw.channels)
+    ? raw.channels.map(toNotificationPreferenceChannel).filter((item): item is TenantNotificationTestProbeResponse["channels"][number] => item !== null)
+    : [];
+
+  return {
+    id: toString(raw.id, "unknown-notification-test-probe"),
+    tenantId: toString(raw.tenantId, ""),
+    eventId: toString(raw.eventId, ""),
+    eventLabel: toString(raw.eventLabel, "Notification"),
+    channels,
+    digestMode: toNotificationDigestMode(raw.digestMode),
+    quietHoursEnabled: typeof raw.quietHoursEnabled === "boolean" ? raw.quietHoursEnabled : false,
+    status: toString(raw.status, "queued-provider-free"),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    source: toString(raw.source, "read-model")
+  };
+}
+
 function adaptPatient(raw: BackendPatient): Patient {
   return {
     id: toString(raw.id, "unknown-patient"),
@@ -959,6 +987,17 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
           body: request
         }
       );
+    },
+
+    async registerTenantNotificationTestProbe(request) {
+      const raw = await http.request<BackendTenantNotificationTestProbeResponse>(
+        `/api/tenants/${tenantId()}/notifications/test-probes`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptNotificationTestProbe(raw);
     },
 
     async createAppointment(request) {

@@ -12,10 +12,12 @@ import type {
   CreateStaffRequest,
   MarkTenantNotificationsReadRequest,
   MarkTenantNotificationsReadResponse,
+  RegisterTenantNotificationTestProbeRequest,
   Patient,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
+  TenantNotificationTestProbeResponse,
   UpdateTenantNotificationPreferencesRequest,
   UpdateTenantNotificationPreferencesResponse,
   UpdatePatientEmergencyContactRequest,
@@ -85,6 +87,9 @@ export type ClinicOperationsClient = {
   updateNotificationPreferences(
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
+  registerNotificationTestProbe(
+    request: RegisterTenantNotificationTestProbeRequest
+  ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -157,6 +162,24 @@ function createMockNotificationPreferencesUpdateResponse(
   return {
     updated: request.items.length,
     updatedAtUtc: new Date().toISOString()
+  };
+}
+
+function createMockNotificationTestProbeResponse(
+  request: RegisterTenantNotificationTestProbeRequest,
+  tenantId: string
+): TenantNotificationTestProbeResponse {
+  return {
+    id: "local-notification-test-probe",
+    tenantId,
+    eventId: request.eventId,
+    eventLabel: request.eventId,
+    channels: [...request.channels],
+    digestMode: request.digestMode,
+    quietHoursEnabled: request.quietHoursEnabled,
+    status: "local-fallback",
+    createdAtUtc: new Date().toISOString(),
+    source: "mock"
   };
 }
 
@@ -448,6 +471,31 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         }
 
         return createMockNotificationPreferencesUpdateResponse(request);
+      }
+    },
+
+    async registerNotificationTestProbe(request) {
+      if (!realClient) {
+        return {
+          items: createMockNotificationTestProbeResponse(request, options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.registerTenantNotificationTestProbe(request),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockNotificationTestProbeResponse(request, options.tenantId),
+          source: "mock"
+        };
       }
     }
   };
