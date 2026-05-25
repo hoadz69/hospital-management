@@ -77,13 +77,14 @@ function recordPatientFilterAction(filterLabel: string) {
   selectedPatientId.value = filteredPatients.value[0]?.id ?? null;
   activeDetailTab.value = "History";
   patientDirectoryActionDraft.value = {
-    label: "Local patient filter",
+    label: dataSource.value === "api" ? "API patient filter" : "Local patient filter",
     title: `${filterLabel} filter draft`,
     detail: `Query "${filters.value.query || "tat ca"}", status ${filters.value.status}, last visit ${filters.value.lastVisit}, tag ${filters.value.tag}.`,
-    backendScope: "Patient directory server-side search/filter, cursor pagination va audit-friendly query API van la backend scope sau."
+    backendScope: "Customer API da nhan query/status filter; last-visit/tag, cursor pagination va audit-friendly query history van la backend scope sau."
   };
   patientActionStatus.value =
-    "Da cap nhat filter local cho Patient directory; search/filter API co cursor va audit van la backend slice sau.";
+    "Da cap nhat filter cho Patient directory; query/status se goi Customer API khi runtime API san sang.";
+  void loadPatients();
 }
 
 function buildEmptyCreatePatientForm(): CreatePatientRequest {
@@ -136,10 +137,14 @@ async function loadPatients() {
   loading.value = true;
   errorMessage.value = "";
   try {
-    const result = await clinicOperationsClient.listPatients();
+    const result = await clinicOperationsClient.listPatients({
+      query: filters.value.query,
+      status: filters.value.status,
+      lastVisit: filters.value.lastVisit
+    });
     patients.value = result.items;
     dataSource.value = result.source;
-    selectedPatientId.value = result.items[0]?.id ?? null;
+    selectedPatientId.value = filteredPatients.value[0]?.id ?? result.items[0]?.id ?? null;
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach benh nhan.";
   } finally {

@@ -7,7 +7,7 @@ namespace CustomerService.Application.Patients;
 /// </summary>
 public interface IPatientRepository
 {
-    Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId);
+    Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId, string? query = null, string? status = null, string? lastVisit = null);
     Task<PatientEntity?> GetByIdAsync(Guid tenantId, Guid patientId);
     Task InsertAsync(PatientEntity entity);
     Task UpdateAsync(PatientEntity entity);

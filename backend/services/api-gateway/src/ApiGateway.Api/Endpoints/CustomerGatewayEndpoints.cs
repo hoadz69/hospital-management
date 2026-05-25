@@ -33,7 +33,10 @@ public static class CustomerGatewayEndpoints
             HttpContext httpContext,
             CancellationToken ct) =>
         {
-            using var response = await client.ListPatientsAsync(tenantId, GetCorrelationId(httpContext), ct);
+            var query = httpContext.Request.Query["query"].FirstOrDefault();
+            var status = httpContext.Request.Query["status"].FirstOrDefault();
+            var lastVisit = httpContext.Request.Query["lastVisit"].FirstOrDefault();
+            using var response = await client.ListPatientsAsync(tenantId, GetCorrelationId(httpContext), ct, query, status, lastVisit);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListPatients");
 

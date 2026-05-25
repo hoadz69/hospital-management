@@ -117,7 +117,7 @@ public sealed class CustomerEndpointTests
     {
         await using var fixture = await CreateFixtureAsync();
         var tenantId = Guid.NewGuid();
-        fixture.PatientRepository.ListByTenantAsync(tenantId).Returns(
+        fixture.PatientRepository.ListByTenantAsync(tenantId, "nguyen", "active", "recent").Returns(
         [
             new PatientEntity
             {
@@ -127,7 +127,7 @@ public sealed class CustomerEndpointTests
                 Status = "active"
             }
         ]);
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active&lastVisit=recent");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
 
         using var response = await fixture.Client.SendAsync(request);
@@ -136,7 +136,7 @@ public sealed class CustomerEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(body);
         Assert.Single(body.Items);
-        await fixture.PatientRepository.Received(1).ListByTenantAsync(tenantId);
+        await fixture.PatientRepository.Received(1).ListByTenantAsync(tenantId, "nguyen", "active", "recent");
     }
 
     [Fact]

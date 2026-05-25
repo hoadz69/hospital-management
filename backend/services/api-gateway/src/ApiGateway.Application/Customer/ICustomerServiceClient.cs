@@ -11,8 +11,17 @@ public interface ICustomerServiceClient
     /// <param name="tenantId">ID tenant.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
+    /// <param name="query">Tu khoa search theo ten, so dien thoai, email hoac ma benh nhan.</param>
+    /// <param name="status">Trang thai benh nhan can filter neu caller truyen.</param>
+    /// <param name="lastVisit">Nhom lan kham gan nhat neu caller can loc recent/stale/none.</param>
     /// <returns>HttpResponseMessage tu CustomerService.</returns>
-    Task<HttpResponseMessage> ListPatientsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken);
+    Task<HttpResponseMessage> ListPatientsAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken,
+        string? query = null,
+        string? status = null,
+        string? lastVisit = null);
 
     /// <summary>
     /// Forward GET chi tiet mot benh nhan.

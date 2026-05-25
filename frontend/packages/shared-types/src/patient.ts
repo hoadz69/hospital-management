@@ -125,6 +125,12 @@ export type PatientListResponse = {
   total: number;
 };
 
+export type PatientListQuery = {
+  query?: string;
+  status?: PatientStatus | "all";
+  lastVisit?: "all" | "recent" | "stale" | "none";
+};
+
 export type CreatePatientRequest = {
   fullName: string;
   gender: PatientGender;

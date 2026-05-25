@@ -122,7 +122,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         await using var fixture = await CreateGatewayFixtureAsync();
         var tenantId = Guid.NewGuid();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active&lastVisit=recent");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
         request.Headers.Add("X-Clinic-Role", RoleNames.OwnerSuperAdmin);
 
@@ -137,7 +137,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         await using var fixture = await CreateGatewayFixtureAsync();
         var tenantId = Guid.NewGuid();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
 
         using var response = await fixture.Client.SendAsync(request);
@@ -167,7 +167,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         await using var fixture = await CreateGatewayFixtureAsync();
         var tenantId = Guid.NewGuid();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
         request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
         request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer");
@@ -180,6 +180,9 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal(tenantId, body.TenantId);
         Assert.Equal(1, fixture.CustomerClient.InvocationCount);
         Assert.Equal("corr-customer", fixture.CustomerClient.LastCorrelationId);
+        Assert.Equal("nguyen", fixture.CustomerClient.LastQuery);
+        Assert.Equal("active", fixture.CustomerClient.LastStatus);
+        Assert.Equal("recent", fixture.CustomerClient.LastLastVisit);
     }
 
     [Fact]
@@ -720,13 +723,25 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         public int InvocationCount { get; private set; }
         public string? LastCorrelationId { get; private set; }
+        public string? LastQuery { get; private set; }
+        public string? LastStatus { get; private set; }
+        public string? LastLastVisit { get; private set; }
         public Guid? LastPatientId { get; private set; }
         public Guid? LastThreadId { get; private set; }
 
-        public Task<HttpResponseMessage> ListPatientsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
+        public Task<HttpResponseMessage> ListPatientsAsync(
+            Guid tenantId,
+            string? correlationId,
+            CancellationToken cancellationToken,
+            string? query = null,
+            string? status = null,
+            string? lastVisit = null)
         {
             InvocationCount++;
             LastCorrelationId = correlationId;
+            LastQuery = query;
+            LastStatus = status;
+            LastLastVisit = lastVisit;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

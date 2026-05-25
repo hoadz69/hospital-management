@@ -1,11 +1,12 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-25
+Ngay cap nhat: 2026-05-26
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01**: Implemented/verified source-local. Shared FE patient types/client now support optional `PatientListQuery`; Clinic Admin operations client forwards query/status to Customer patient list in API mode with existing mock fallback; Patients page passes current search/status when loading and keeps last-visit/tag filtering local. No Figma change, browser smoke, cursor pagination UI, or patient detail read-model/audit in this slice.
 - **FE-PUB-PATIENT-MESSAGES-SEND-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Messages compose submit now calls Customer `POST /messages/{threadId}/messages` through shared FE API client in API mode and preserves local send fallback when env/API is missing or request fails. Shared FE API client/types include send-message request/method. No realtime delivery, attachment upload provider, notification fan-out, browser smoke, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-PUB-PATIENT-MESSAGES-MARK-READ-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Messages `Danh dau da doc` now calls Customer `PUT /messages/{threadId}/read` through shared FE API client when API mode has base URL, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID`; local read-state fallback remains when env/API is missing or request fails. Shared FE API client/types now include message-thread mark-read request/method. No send message API, realtime sync, notification fan-out, browser smoke, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-OA-BILLING-OPERATIONS-AUDIT-CONTEXT-01**: Implemented/no-test per owner override. Owner Admin tenant billing operation intent rows now show `requestedBy` and `reason` from the existing API response, so export/reminder/refund/change/suspension actions are visible with audit context. No backend/provider side effect, browser smoke, runtime migration/seed, or Figma change.

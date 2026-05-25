@@ -6,6 +6,36 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01 — Implemented/verified source-local.**
+
+Goal:
+- Make Clinic Admin Patients directory send current search/status filters to the Customer list API while preserving local fallback and local last-visit/tag filters.
+
+Scope:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- No browser smoke, Figma change, cursor pagination, patient detail read-model, or audit query history.
+
+Acceptance criteria:
+- Shared FE client exposes optional `PatientListQuery` for `listPatients`.
+- API client encodes `query/status` into `/api/tenants/{tenantId}/patients/`.
+- Clinic Admin Patients passes current `filters.query` and `filters.status` when loading.
+- Missing API env/API failure keeps existing mock fallback; last-visit/tag filtering remains local.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because multiple patient portal flows use the client; touched behavior is limited to optional listPatients query.
+frontend npm run typecheck PASS.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL due full dirty scope including pre-existing AGENTS.md/CLAUDE.md and expected Customer/Gateway/FE shared client changes.
+Runtime/browser smoke skipped because seeded runtime patient filter data was not prepared.
+```
+
+Current stopping point:
+- Source/typecheck complete. Later runtime smoke should use real tenant and seeded active/inactive patients.
+
 **FE-PUB-PATIENT-MESSAGES-SEND-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

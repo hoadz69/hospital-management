@@ -85,12 +85,62 @@ public sealed class DapperPatientRepository : IPatientRepository
 
     private IDbConnection CreateConnection() => _connectionFactory();
 
-    public async Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId)
+    public async Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId, string? query = null, string? status = null, string? lastVisit = null)
     {
         using var db = CreateConnection();
+        var conditions = new List<string>
+        {
+            "tenant_id = @TenantId"
+        };
+        var parameters = new DynamicParameters();
+        parameters.Add("TenantId", tenantId);
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            conditions.Add("status = @Status");
+            parameters.Add("Status", status.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            conditions.Add("""
+                (
+                    full_name ILIKE @SearchPattern
+                    OR phone ILIKE @SearchPattern
+                    OR email ILIKE @SearchPattern
+                    OR id::text ILIKE @SearchPattern
+                )
+                """);
+            parameters.Add("SearchPattern", $"%{query.Trim()}%");
+        }
+
+        if (!string.IsNullOrWhiteSpace(lastVisit))
+        {
+            var cutoff = DateTime.UtcNow.Date.AddDays(-30);
+            switch (lastVisit.Trim())
+            {
+                case "recent":
+                    conditions.Add("last_visit IS NOT NULL AND last_visit >= @LastVisitCutoff");
+                    parameters.Add("LastVisitCutoff", cutoff);
+                    break;
+                case "stale":
+                    conditions.Add("last_visit IS NOT NULL AND last_visit < @LastVisitCutoff");
+                    parameters.Add("LastVisitCutoff", cutoff);
+                    break;
+                case "none":
+                    conditions.Add("last_visit IS NULL");
+                    break;
+            }
+        }
+
         var result = await db.QueryAsync<PatientEntity>(
-            $"SELECT {PatientSelectColumns} FROM customer.patients WHERE tenant_id = @TenantId ORDER BY full_name",
-            new { TenantId = tenantId });
+            $"""
+            SELECT {PatientSelectColumns}
+            FROM customer.patients
+            WHERE {string.Join(" AND ", conditions)}
+            ORDER BY full_name
+            """,
+            parameters);
         var items = result.AsList();
         foreach (var item in items)
         {

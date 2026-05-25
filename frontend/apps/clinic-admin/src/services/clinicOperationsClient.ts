@@ -14,6 +14,7 @@ import type {
   MarkTenantNotificationsReadResponse,
   RegisterTenantNotificationTestProbeRequest,
   Patient,
+  PatientListQuery,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
@@ -76,7 +77,7 @@ export type ClinicOperationsClient = {
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
-  listPatients(): Promise<ClinicOperationsResult<Patient[]>>;
+  listPatients(query?: PatientListQuery): Promise<ClinicOperationsResult<Patient[]>>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
@@ -320,9 +321,9 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       }
     },
 
-    listPatients() {
+    listPatients(query) {
       return withListFallback(
-        async (client) => (await client.listPatients()).items,
+        async (client) => (await client.listPatients(query)).items,
         listMockPatients,
         realClient,
         fallbackEnabled

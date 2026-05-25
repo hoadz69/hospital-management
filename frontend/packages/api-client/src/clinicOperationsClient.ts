@@ -39,6 +39,7 @@ import type {
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
   PatientListResponse,
+  PatientListQuery,
   PatientStatus,
   ServiceCategory,
   ServiceListResponse,
@@ -218,7 +219,7 @@ export type ClinicOperationsClient = {
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
-  listPatients(): Promise<PatientListResponse>;
+  listPatients(query?: PatientListQuery): Promise<PatientListResponse>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
@@ -428,6 +429,25 @@ function buildLimitQuery(limit?: number): string {
 
   const search = params.toString();
   return search ? `?${search}` : "";
+}
+
+function buildPatientListQuery(query?: PatientListQuery): string {
+  const params = new URLSearchParams();
+  const search = query?.query?.trim();
+  if (search) {
+    params.set("query", search);
+  }
+
+  if (query?.status && query.status !== "all") {
+    params.set("status", query.status);
+  }
+
+  if (query?.lastVisit && query.lastVisit !== "all") {
+    params.set("lastVisit", query.lastVisit);
+  }
+
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
 }
 
 function adaptService(raw: BackendClinicService): ClinicService {
@@ -1086,9 +1106,9 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return adaptAppointment(raw);
     },
 
-    async listPatients() {
+    async listPatients(query) {
       const raw = await http.request<ItemsEnvelope<BackendPatient>>(
-        `/api/tenants/${tenantId()}/patients/`
+        `/api/tenants/${tenantId()}/patients/${buildPatientListQuery(query)}`
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptPatient);
       return { items, total: unwrapTotal(raw, items.length) };

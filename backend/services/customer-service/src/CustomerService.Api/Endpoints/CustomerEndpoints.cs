@@ -45,9 +45,12 @@ public static class CustomerEndpoints
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
             .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
-        group.MapGet("/", async (Guid tenantId, CustomerHandler handler) =>
+        group.MapGet("/", async (Guid tenantId, CustomerHandler handler, HttpContext httpContext) =>
         {
-            var items = await handler.ListPatientsAsync(tenantId);
+            var query = httpContext.Request.Query["query"].FirstOrDefault();
+            var status = httpContext.Request.Query["status"].FirstOrDefault();
+            var lastVisit = httpContext.Request.Query["lastVisit"].FirstOrDefault();
+            var items = await handler.ListPatientsAsync(tenantId, query, status, lastVisit);
             return Results.Ok(new { items, total = items.Count });
         });
 

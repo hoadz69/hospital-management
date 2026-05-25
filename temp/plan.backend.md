@@ -6,6 +6,40 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01 — Implemented/verified source-local.**
+
+Goal:
+- Replace Clinic Admin Patients directory query/status local-only filtering with a tenant-scoped Customer list API filter while keeping schema unchanged.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Reuse `customer.patients`; no migration/index in this slice.
+- Query matches name, phone, email, or patient id; status accepts `active`, `inactive`, or no filter.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/customer-service/tests/CustomerService.Tests/CustomerEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler/IPatientRepository/DapperPatientRepository/CustomerEndpoints/CustomerGatewayEndpoints/ICustomerServiceClient/CustomerServiceClient.
+Focused CustomerService.Tests CustomerEndpointTests + CustomerHandlerTests PASS 37/37.
+Focused ApiGateway CustomerServiceClientTests + ClinicOperationsGatewayEndpointTests PASS 28/28.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL due full dirty scope including pre-existing AGENTS.md/CLAUDE.md and expected Customer/Gateway/FE shared client changes.
+Runtime API smoke skipped: no seeded runtime patient filter dataset prepared.
+```
+
+Current stopping point:
+- Source/local verification complete. Runtime smoke can seed active/inactive patients and call Gateway `GET /api/tenants/{tenantId}/patients/?query=...&status=active` later.
+
 **BE-PATIENT-PORTAL-MESSAGES-SEND-01 — Implemented/no-test per owner override.**
 
 Goal:

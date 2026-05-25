@@ -16,11 +16,18 @@ public sealed class CustomerHandler
         _repo = repo;
     }
 
-    public Task<IReadOnlyList<PatientEntity>> ListPatientsAsync(Guid tenantId)
+    public Task<IReadOnlyList<PatientEntity>> ListPatientsAsync(Guid tenantId, string? query = null, string? status = null, string? lastVisit = null)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
-        return _repo.ListByTenantAsync(tenantId);
+
+        var safeStatus = NormalizePatientStatus(status);
+        var safeLastVisit = NormalizeLastVisitFilter(lastVisit);
+        return _repo.ListByTenantAsync(
+            tenantId,
+            string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
+            safeStatus,
+            safeLastVisit);
     }
 
     public Task<PatientEntity?> GetPatientAsync(Guid tenantId, Guid patientId)
@@ -533,5 +540,34 @@ public sealed class CustomerHandler
             throw new ArgumentException("Danh sach field PII bat buoc.", nameof(writeContext));
         if (string.IsNullOrWhiteSpace(writeContext.AuditReason))
             throw new ArgumentException("Audit reason bat buoc khi ghi PII benh nhan.", nameof(writeContext));
+    }
+
+    private static string? NormalizePatientStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status) || string.Equals(status, "all", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var normalized = status.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "active" => "active",
+            "inactive" => "inactive",
+            _ => throw new ArgumentException("Trang thai benh nhan khong hop le.", nameof(status))
+        };
+    }
+
+    private static string? NormalizeLastVisitFilter(string? lastVisit)
+    {
+        if (string.IsNullOrWhiteSpace(lastVisit) || string.Equals(lastVisit, "all", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var normalized = lastVisit.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "recent" => "recent",
+            "stale" => "stale",
+            "none" => "none",
+            _ => throw new ArgumentException("Filter lan kham gan nhat khong hop le.", nameof(lastVisit))
+        };
     }
 }

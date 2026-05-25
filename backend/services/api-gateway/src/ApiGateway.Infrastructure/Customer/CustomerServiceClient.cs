@@ -16,9 +16,15 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         _httpClient = httpClient;
     }
 
-    public async Task<HttpResponseMessage> ListPatientsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
+    public async Task<HttpResponseMessage> ListPatientsAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken,
+        string? query = null,
+        string? status = null,
+        string? lastVisit = null)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients");
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients{BuildListPatientsQuery(query, status, lastVisit)}");
         AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
@@ -238,5 +244,22 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());
         if (!string.IsNullOrWhiteSpace(correlationId))
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+    }
+
+    private static string BuildListPatientsQuery(string? query, string? status, string? lastVisit)
+    {
+        var values = new List<string>();
+        AddQueryValue(values, "query", query);
+        AddQueryValue(values, "status", status);
+        AddQueryValue(values, "lastVisit", lastVisit);
+        return values.Count == 0 ? string.Empty : $"?{string.Join("&", values)}";
+    }
+
+    private static void AddQueryValue(ICollection<string> values, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            values.Add($"{name}={Uri.EscapeDataString(value.Trim())}");
+        }
     }
 }
