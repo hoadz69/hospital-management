@@ -69,6 +69,30 @@ export type PatientAppointmentHistoryListResponse = {
   total: number;
 };
 
+export type RegisterPatientAppointmentActionRequest = {
+  actionType: "rating" | "rebook";
+  ratingScore?: number | null;
+  detail?: string | null;
+  auditReason: string;
+};
+
+export type PatientAppointmentActionAudit = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  appointmentId: string;
+  actionType: "rating" | "rebook";
+  ratingScore: number | null;
+  detail: string;
+  auditReason: string;
+  createdAtUtc: string;
+};
+
+export type PatientAppointmentActionListResponse = {
+  items: PatientAppointmentActionAudit[];
+  total: number;
+};
+
 export type CreateAppointmentRequest = {
   patientName: string;
   patientPhone: string;

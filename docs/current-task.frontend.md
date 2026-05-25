@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-PUB-PATIENT-APPOINTMENT-ACTIONS-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Appointments rating submit and rebook click now call Booking appointment action API when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; local rating/rebook UI remains the fallback when runtime/env/API is missing. Shared FE API client/types include patient appointment action list/register; slot hold, actual rebook workflow, rating moderation, notification delivery, patient auth provider, and server-side pagination remain out of scope.
 - **FE-PUB-PATIENT-DASHBOARD-ACTION-AUDIT-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Dashboard navigation, booking intent, mobile refresh, and pending actions now call Customer portal-actions audit API when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; local draft UI remains the fallback when runtime/env/API is missing. Shared FE API client/types include patient portal action audit list/register; personalized dashboard read-model, patient auth provider, PWA/offline sync, and analytics aggregation remain out of scope.
 - **FE-PUB-PATIENT-MESSAGES-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Messages now loads Customer message-thread list/detail API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; it falls back to the existing local snapshot when runtime/env/API is missing. Shared FE API client/types include patient message thread list/detail; send message, read receipt persistence, attachment provider, realtime sync, notification subscription, patient auth provider, and server-side pagination remain out of scope.
 - **FE-PUB-PATIENT-LAB-RESULTS-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Lab Results now loads Customer lab-results API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; mark-read calls the real lab-results read endpoint in API mode and falls back to local state if runtime/env/API is missing. Shared FE API client/types include patient lab result list/detail/mark-read; PDF/download provider, notification subscription, patient auth provider, and server-side pagination remain out of scope.
@@ -60,6 +61,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-PUB-PATIENT-APPOINTMENT-ACTIONS-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectAppointmentRating/submitAppointmentRating/handleAppointmentAction. Public Patient Appointments keeps local fallback and writes Booking appointment action API only when runtime patient id/tenant/API env exist. FE/BE test/build skipped by owner instruction.
 FE-PUB-PATIENT-DASHBOARD-ACTION-AUDIT-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/showPendingStatus/recordDashboardNavigation/recordDashboardBookingIntent; PatientDashboardPage component symbol source review fallback used. Public Patient Dashboard keeps local draft fallback and writes Customer portal-actions audit only when runtime patient id/tenant/API env exist. FE/BE test/build skipped by owner instruction.
 FE-PUB-PATIENT-MESSAGES-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectThread/markSelectedThreadRead/createPatientMessageConversationDraft/patientMessageConversations; PatientMessagesPage component symbol source review fallback used. Public Patient Messages keeps local snapshot fallback and uses Customer messages API only when runtime patient id/tenant/API env exist. FE/BE test/build skipped by owner instruction.
 FE-PUB-PATIENT-LAB-RESULTS-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectLab/markSelectedLabRead/createPatientLabResultDraft/patientLabResultRows; PatientLabResultsPage component symbol source review fallback used. Public Patient Lab Results keeps local snapshot fallback and uses Customer lab-results API only when runtime patient id/tenant/API env exist. FE/BE test/build skipped by owner instruction.
@@ -118,7 +120,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 ## Next
 
 1. Do not add new FE local-draft surfaces unless owner explicitly asks for UI-only cleanup.
-2. Continue next backend/provider persistence slice: appointment rating/rebook, notification read-state, or provider-gated work after env readiness.
+2. Continue next backend/provider persistence slice: notification read-state, slot-hold/rebook workflow, or provider-gated work after env readiness.
 3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 
 ## Archive Index

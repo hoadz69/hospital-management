@@ -187,24 +187,32 @@ function selectAppointmentRating(appointmentId: string) {
       }
     : null;
   appointmentStatus.value = draft
-    ? `Dang ghi danh gia local cho ${draft.service}; rating persistence van la backend slice sau.`
+    ? `Dang ghi danh gia cho ${draft.service}; rating API se duoc dung khi co runtime env.`
     : "Khong tim thay lich hen trong snapshot local.";
 }
 
-function submitAppointmentRating(score: number) {
+async function submitAppointmentRating(score: number) {
   if (!ratingDraft.value) {
     return;
   }
 
   ratingDraft.value = recordPatientAppointmentRating(ratingDraft.value, score);
   appointmentActionDraft.value = {
-    label: "Local rating submitted",
+    label: appointmentSource.value === "api" ? "API rating submitted" : "Local rating submitted",
     title: ratingDraft.value.service,
     detail: `${ratingDraft.value.doctorName} · ${ratingDraft.value.score}/5.`,
-    backendScope: "Booking-service rating persistence, notification va audit trail van la backend slice sau."
+    backendScope: appointmentSource.value === "api"
+      ? "Rating intent duoc gui toi Booking appointment action API khi runtime env san sang."
+      : "Booking appointment action API can patient id runtime de dong bo rating intent."
   };
   appointmentStatus.value =
-    `Da ghi danh gia ${ratingDraft.value.score}/5 trong UI; booking-service rating persistence van la backend slice sau.`;
+    `Da ghi danh gia ${ratingDraft.value.score}/5 trong UI; dang thu dong bo Booking action API neu co env.`;
+  await syncPatientAppointmentAction(ratingDraft.value.appointmentId, {
+    actionType: "rating",
+    ratingScore: ratingDraft.value.score,
+    detail: `${ratingDraft.value.service} - ${ratingDraft.value.doctorName}`,
+    auditReason: "Patient portal appointment rating"
+  }, ratingDraft.value.service);
 }
 
 function recordMobilePending(message: string) {
@@ -215,6 +223,47 @@ function recordMobilePending(message: string) {
     backendScope: "Booking patient-history API, service worker va offline cache van la backend/provider slice sau."
   };
   appointmentStatus.value = message;
+}
+
+function recordAppointmentRebookIntent(appointment: PatientAppointmentRow) {
+  appointmentActionDraft.value = {
+    label: appointmentSource.value === "api" ? "API rebook intent" : "Local rebook intent",
+    title: appointment.service,
+    detail: `${appointment.date} ${appointment.time} · ${appointment.doctorName}.`,
+    backendScope: appointmentSource.value === "api"
+      ? "Rebook intent duoc gui toi Booking action API; slot hold va workflow dat lai lich van la slice sau."
+      : "Booking appointment action API can patient id runtime de dong bo rebook intent."
+  };
+  appointmentStatus.value = `${appointment.service}: da ghi nhan rebook intent local va se dong bo API neu co env.`;
+  void syncPatientAppointmentAction(appointment.id, {
+    actionType: "rebook",
+    ratingScore: null,
+    detail: `${appointment.date} ${appointment.time} - ${appointment.doctorName}`,
+    auditReason: "Patient portal appointment rebook intent"
+  }, appointment.service);
+}
+
+async function syncPatientAppointmentAction(
+  appointmentId: string,
+  request: {
+    actionType: "rating" | "rebook";
+    ratingScore: number | null;
+    detail: string;
+    auditReason: string;
+  },
+  label: string
+) {
+  const context = createPatientAppointmentApiContext();
+  if (appointmentSource.value !== "api" || !context) {
+    return;
+  }
+
+  try {
+    await context.client.registerPatientAppointmentAction(context.patientId, appointmentId, request);
+    appointmentStatus.value = `${label}: da dong bo Booking appointment action API.`;
+  } catch {
+    appointmentStatus.value = `${label}: chua dong bo duoc Booking action API, da giu local intent.`;
+  }
 }
 
 function handleAppointmentAction(action: PatientAppointmentAction, appointment: PatientAppointmentRow) {
@@ -309,6 +358,7 @@ function logoutFromPatientPortal() {
               v-for="action in appointment.actions.filter((item) => item === 'rebook')"
               :key="`${appointment.id}-${action}`"
               :to="patientAppointmentRebookTarget"
+              @click="recordAppointmentRebookIntent(appointment)"
             >
               {{ patientAppointmentActionLabels[action] }}
             </RouterLink>

@@ -6,6 +6,38 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-APPOINTMENT-ACTIONS-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Appointments rating/rebook actions to the new Booking appointment action API when runtime has a real patient id, while preserving local fallback UI and existing booking navigation.
+
+Scope:
+- Frontend public-web + shared FE API client/types only.
+- No slot hold, actual rebook workflow, rating moderation, notification delivery, patient auth provider, server-side pagination UI, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/packages/shared-types/src/booking.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `clinicOperationsClient` exposes `listPatientAppointmentActions(patientId, limit)` and `registerPatientAppointmentAction(patientId, appointmentId, request)` against `/api/tenants/{tenantId}/patients/{patientId}/appointments`.
+- Rating submit calls API in API mode and keeps local rating draft otherwise.
+- Rebook click keeps `/booking` navigation and records API action intent in API mode.
+- Missing API env or request failure keeps existing local draft/status behavior.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/selectAppointmentRating/submitAppointmentRating/handleAppointmentAction.
+FE/BE test/build skipped by owner instruction.
+```
+
+Current stopping point:
+- Source implemented. Needs later runtime smoke with real tenant + patient GUID and Booking migration applied before marking API wiring Done under the default full gate.
+
 **FE-PUB-PATIENT-DASHBOARD-ACTION-AUDIT-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:
