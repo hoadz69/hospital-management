@@ -6,16 +6,1023 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
-**FE-WCMS-PUBLISH-HISTORY-DIFF-ROLLBACK-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+**FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
 
 Goal:
-- Clinic Admin Publish History `View diff`/`Rollback` thao tac duoc bang local draft thay vi chi ghi status handoff.
+- Clinic Admin Services doctor assignment checkbox changes expose a local assignment draft while keeping existing assignment local state and save API behavior unchanged.
 
 Scope:
-- Frontend clinic-admin only: `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`.
-- Khong them Website CMS diff API, rollback API, atomic restore, backend call, Figma change, hoac browser/API smoke.
+- Frontend clinic-admin only: `ServicesPage.vue`.
+- No assigned-service conflict audit API, booking eligibility recalculation, public cache invalidation, assignment audit persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Doctor assignment checkbox still toggles `assignmentDraft` local state.
+- Checkbox change records selected doctor/service/assigned state in the existing local service draft card.
+- `Luu phan cong bac si` still uses existing `clinicOperationsClient.updateStaffSchedule` path.
+- Existing service create/update and online-booking local draft behavior remain unchanged.
+- No backend/provider side effect before save.
+
+Verify:
+```txt
+GitNexus impact LOW for ServicesPage saveDoctorAssignments and selectService.
+recordDoctorAssignmentDraft source review fallback used because new handler is not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Assigned-service conflict audit, booking eligibility recalculation, public cache invalidation, and assignment audit persistence remain backend/provider scopes.
+
+**FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Services nav `Bang gia` link records a local services booking intent draft while keeping `/booking` navigation and existing services list/filter behavior unchanged.
+
+Scope:
+- Frontend public-web only: `ServicesPage.vue`.
+- No Booking intent API, eligibility provider, pricing snapshot persistence, conversion audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/ServicesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Nav `Bang gia` keeps `/booking` route navigation.
+- Click creates a local services booking intent draft with current result/filter/insurance context.
+- Existing service list load, local category filters, insurance chips, clear-filter behavior, topbar booking CTA, and service-detail link draft remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for ServicesPage toggleCategory proxy.
+pricing-nav branch on recordBookingIntent source review fallback used because handler/component symbols are not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Booking attribution, eligibility, pricing snapshot, and conversion audit remain backend/provider scopes.
+
+**FE-PUB-SERVICE-DETAIL-PRICING-NAV-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Service Detail nav `Bang gia` link records a local booking intent draft while keeping existing `/booking` navigation, public service/staff load, and current action draft surface unchanged.
+
+Scope:
+- Frontend public-web only: `ServiceDetailPage.vue`.
+- No Booking intent API, pricing snapshot persistence, attribution analytics, eligibility provider, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/ServiceDetailPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Nav `Bang gia` keeps `/booking` route navigation.
+- Click creates a local service booking intent draft using the existing action draft surface.
+- Existing topbar CTA, hero CTA, phone intent, related-service intent, and public Website service/staff load remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for ServiceDetailPage bookingUrl proxy.
+pricing-nav branch on recordBookingIntent source review fallback used because new handler/component symbols are not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Pricing click attribution, booking conversion audit, eligibility, and pricing snapshot persistence remain backend/provider scopes.
+
+**FE-PUB-DOCTORS-NAV-SORT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctors topbar booking and sort actions expose local handoff drafts while keeping existing public staff load, local filters/pager, `/booking` navigation, profile draft, and doctor booking CTA draft behavior unchanged.
+
+Scope:
+- Frontend public-web only: `DoctorsPage.vue`.
+- No directory ranking API, conversion attribution persistence, availability precheck, search analytics, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Topbar `Dat lich` keeps `/booking` route navigation and records current result/filter/sort context in a local booking draft.
+- Sort dropdown keeps local sort behavior and records selected sort mode in a local directory draft.
+- Existing `publicWebsiteClient.listStaff`, filters/pager, profile draft, and doctor booking CTA draft behavior remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorsPage selectFilter proxy.
+selectSortMode/recordDoctorTopbarBookingIntent source review fallback used because new handlers are not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Directory ranking/search persistence, conversion attribution, availability precheck, and analytics remain backend/provider scopes.
+
+**FE-PUB-DOCTORS-PROFILE-INTENT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctors profile links expose a local profile intent draft while keeping existing public staff load, local filters/pager, `/doctors/{id}` navigation, and booking CTA draft behavior unchanged.
+
+Scope:
+- Frontend public-web only: `DoctorsPage.vue`.
+- No profile click analytics API, profile read-model attribution persistence, profile audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `Xem ho so` keeps `/doctors/{id}` route navigation.
+- Profile link click records selected doctor, specialty, route, and active filter summary in a local profile draft.
+- Existing `publicWebsiteClient.listStaff`, local filters/pager, and `Dat voi bac si nay` booking draft behavior remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorsPage selectFilter proxy.
+recordDoctorProfileIntent source review fallback used because new handler is not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all MEDIUM due full dirty frontend stack; no HIGH/CRITICAL.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Doctor profile click analytics, public profile read-model attribution, and profile audit remain backend/API scopes.
+
+**FE-PUB-DOCTOR-PROFILE-BOOKING-DRAFT-LOCAL-02 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctor Profile booking CTA, schedule slots, and profile tabs expose local handoff drafts while keeping existing public doctor profile load and booking route navigation unchanged.
+
+Scope:
+- Frontend public-web only: `DoctorProfilePage.vue`.
+- No Booking/Catalog availability precheck, slot hold, profile analytics API, conflict audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorProfilePage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Topbar booking link keeps `/booking` navigation and records local doctor booking context.
+- Profile booking CTA keeps `profile.bookingHref` and records selected doctor context.
+- Schedule slot links keep `bookingHref&time={slot}` route and record selected slot context.
+- Profile tabs keep local active state and now share the local draft card surface.
+- Existing `publicWebsiteClient.listStaff`, doctor profile lookup, and not-found route behavior remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorProfilePage profile.
+selectProfileTab/new booking handlers source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Doctor availability precheck, slot hold, booking attribution, conflict audit, and profile analytics/audit remain Booking/Catalog/backend scopes.
+
+**FE-PUB-PATIENT-DASHBOARD-NAV-DRAFT-LOCAL-02 — Implemented/no-test per owner override.**
+
+Goal:
+- Patient Dashboard navigation, profile, booking, quick-action, history, lab, and message links expose local handoff drafts while keeping existing patient portal route navigation unchanged.
+
+Scope:
+- Frontend public-web only: `PatientDashboardPage.vue`.
+- No patient portal API, PII audit, personalized read-model preload, booking recommendation API, analytics persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Patient portal nav and profile avatar keep existing routes and record local navigation context.
+- Hero/quick booking links keep `/booking` navigation and record local patient booking-intent context.
+- Quick-action, history, lab, and message links keep existing targets and record local handoff context.
+- Mobile pending event now uses the same local draft card surface.
+- Logout route behavior remains unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for PatientDashboardPage showPendingStatus.
+New navigation/booking handlers source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Patient portal navigation audit, personalized read-model preload, PII-safe analytics, booking follow-up recommendation, insurance eligibility, and attribution audit remain backend/provider scopes.
+
+**FE-PUB-SEARCH-INTENT-DRAFT-LOCAL-02 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Search booking CTA and result-card clicks expose local intent drafts while keeping existing `/booking`, result navigation, and search URL update behavior unchanged.
+
+Scope:
+- Frontend public-web only: `SearchPage.vue`.
+- No public search analytics API, ranking feedback persistence, conversion audit, Booking intent API, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/SearchPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Topbar `Dat lich ngay` keeps `/booking` navigation and records current result/tab context in a local booking intent draft.
+- Result-card links keep existing doctor/service result routes and record selected result context in a local click intent draft.
+- Existing search submit URL update, tab/facet filters, and public Website service/staff load remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for submitSearch as indexed SearchPage proxy.
+New intent handlers source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Search click analytics, ranking feedback, result attribution, campaign source, and conversion audit persistence remain backend/CMS/provider scopes.
+
+**FE-PUB-PASSWORD-SETUP-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Password Setup success/error/validation states expose local handoff drafts while keeping the existing Identity password setup API path and login route unchanged.
+
+Scope:
+- Frontend public-web only: `PasswordSetupPage.vue`.
+- No Identity API contract change, resend invite, expired-token recovery, OIDC/refresh-token handoff, provider notification, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/PasswordSetupPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Missing-token, password validation, API success, and API error paths show a local password setup draft with backend/provider scope.
+- Existing `publicIdentityClient.completePasswordSetup` submit path remains unchanged.
+- Login route still uses activated tenant id after a successful response.
+- Raw invite token is not rendered in UI or docs.
+- No backend/provider side effect beyond the existing API submit.
+
+Verify:
+```txt
+GitNexus impact LOW for submitPasswordSetup.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. OIDC provider handoff, refresh-token issuance, invite completion audit, expired-token recovery, resend invite, and post-activation notification remain backend/provider scopes.
+
+**FE-PUB-SERVICE-DETAIL-ACTION-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Service Detail booking CTA, phone CTA, and related-service clicks expose local handoff drafts while keeping existing public Website service/staff load and Booking route navigation unchanged.
+
+Scope:
+- Frontend public-web only: `ServiceDetailPage.vue`.
+- No booking intent analytics, service eligibility, pricing snapshot, call tracking, CRM lead capture, related-service attribution persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/ServiceDetailPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Booking CTA clicks keep existing RouterLink navigation and create local booking-intent draft context.
+- Phone CTA keeps existing `tel:` behavior and creates local phone-intent draft context.
+- Related-service card clicks keep existing route navigation and create local related-service draft context.
+- Existing `publicWebsiteClient.listServices`, `listStaff`, and Booking route query behavior remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for ServiceDetailPage bookingUrl.
+Component symbol ServiceDetailPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Booking intent analytics, service eligibility/pricing snapshot, call tracking/CRM, and related-service attribution remain backend/provider scopes.
+
+**FE-PUB-SERVICES-LIST-ACTION-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Services topbar booking CTA and service-detail card links expose local action drafts while keeping existing public Website service load, local filters, insurance chips, and route navigation unchanged.
+
+Scope:
+- Frontend public-web only: `ServicesPage.vue`.
+- No booking intent attribution API, service detail analytics, pricing audit persistence, ranking feedback, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/ServicesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Topbar booking CTA keeps existing `/booking` navigation and records visible result/filter context in a local booking-intent draft.
+- Service detail card links keep existing `/services/{slug}` navigation and record selected service context in a local detail-intent draft.
+- Existing `publicWebsiteClient.listServices`, category filters, insurance chips, clear-filter behavior, and service detail route remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for ServicesPage toggleCategory as indexed handler proxy.
+Component/new handler symbols source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Booking intent attribution, service detail analytics, pricing audit, and ranking feedback remain backend/provider scopes.
+
+**FE-PUB-DOCTORS-BOOKING-INTENT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctors `Dat voi bac si nay` CTA records local doctor booking-intent context while keeping existing public staff load, local directory filters/pager, and `/booking?doctor=` navigation unchanged.
+
+Scope:
+- Frontend public-web only: `DoctorsPage.vue`.
+- No Booking/Catalog API call, availability precheck, provider ranking attribution, conflict audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Doctor booking CTA keeps existing `/booking?doctor={id}` route.
+- CTA click records selected doctor, specialty, next slot, and active filter summary in a local booking draft.
+- Existing `publicWebsiteClient.listStaff`, specialty/deep filters, local pager, profile links, and sort behavior remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorsPage selectFilter.
+selectDoctorPage/new booking handler source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Booking intent analytics, availability precheck, provider ranking attribution, and conflict audit remain Booking/Catalog backend scopes.
+
+**FE-PUB-HOME-BOOKING-INTENT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Home booking CTAs and featured-doctor booking links record local booking-intent context while keeping existing Website CMS snapshot, service/staff loads, FAQ draft, and route navigation unchanged.
+
+Scope:
+- Frontend public-web only: `HomePage.vue`.
+- No Booking/Catalog API call, landing-page attribution API, availability precheck, public-profile ranking feedback, conversion audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/HomePage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Topbar, hero, footer, and floating booking CTAs keep existing `/booking` route and record local home booking-intent context.
+- Featured-doctor booking links keep existing doctor booking href and record selected doctor/specialty/availability context.
+- Existing Website CMS snapshot, public services/staff loading, FAQ draft behavior, source labels, and hero content remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for HomePage toggleFaq as indexed handler proxy.
+New booking handlers source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Landing-page attribution, availability precheck, ranking feedback, and conversion audit remain Booking/Website CMS/Catalog backend scopes.
+
+**FE-PUB-BOOKING-FLOW-ACTION-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Booking start/quick service/quick doctor/service/date/time/insurance interactions expose local handoff drafts while keeping existing public Website data load and Booking createAppointment API unchanged.
+
+Scope:
+- Frontend public-web only: `BookingPage.vue`.
+- No booking intent analytics, eligibility provider, slot hold, real availability search, conflict audit, insurance verification, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/BookingPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Entry start and quick service/doctor actions use explicit handlers and show local booking intent draft context.
+- Service, doctor, date, time, and insurance actions keep existing UI state and show backend/provider handoff context.
+- Existing `publicWebsiteClient.listServices`, `listStaff`, and `createAppointment` paths remain unchanged.
+- No backend/provider side effect beyond existing final submit.
+
+Verify:
+```txt
+GitNexus impact LOW for chooseService, chooseDoctor, submitBooking, and resetBooking.
+Component symbol BookingPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Booking intent analytics, eligibility, slot hold, real availability search, conflict audit, and insurance verification remain backend/provider scopes.
+
+**FE-CAD-DOCTOR-FORM-SERVICE-SCHEDULE-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Doctor Form service assignment and weekly schedule edits expose local handoff drafts while keeping existing staff create/update and schedule save APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `DoctorFormPage.vue`.
+- No assigned-service conflict audit, booking eligibility recalculation, public cache invalidation, availability exception API, notification fan-out, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/DoctorFormPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Service assignment checkbox keeps existing local form draft and shows a local assignment handoff draft.
+- Weekly schedule enable/start/end changes keep existing local form draft and show a local schedule handoff draft.
+- Existing `createStaff`, `updateStaff`, and `updateStaffSchedule` save paths remain unchanged.
+- No backend/provider side effect beyond the existing save submit.
+
+Verify:
+```txt
+GitNexus impact LOW for saveDoctorForm, updateDoctorProfile, and goBackToStaff.
+Component symbol DoctorFormPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Assigned-service conflict audit, booking eligibility recalculation, public cache invalidation, availability exception API, and notification fan-out remain backend/provider scopes.
+
+**FE-WCMS-WEBSITE-SETTINGS-MODULE-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Website Settings homepage module toggles expose local handoff drafts while keeping existing Website CMS settings load/save and publish APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `WebsiteSettingsPage.vue`.
+- No module order/visibility API, preview diff, publish audit persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/WebsiteSettingsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Module toggle keeps existing local enabled state.
+- Module toggle shows a local homepage module draft with Website CMS backend handoff context.
+- Existing `loadWebsiteSettings`, `saveWebsiteSettings`, and `publishWebsite` client paths remain unchanged.
+- No new backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for WebsiteSettingsPage toggleModule.
+Component symbol WebsiteSettingsPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Homepage module order/visibility persistence, preview diff, and publish audit remain Website CMS backend/provider scopes.
+
+**FE-WCMS-MENU-VISIBILITY-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Website Builder Menu Content navigation visibility actions expose local handoff drafts while keeping existing Website CMS page list/load/save APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `WebsiteBuilderMenuContentPage.vue`.
+- No navigation order/visibility API, nested menu persistence, publish diff/audit, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderMenuContentPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Navigation visibility buttons keep existing local visibility state and status message.
+- Visibility action also shows a local navigation draft with selected row/target context.
+- Existing Website CMS page list/load/save paths remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for updateNavigationVisibility and selectPage.
+Component symbol WebsiteBuilderMenuContentPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Navigation order/visibility API, nested menu persistence, publish diff, and audit remain Website CMS backend/provider scopes.
+
+**FE-CAD-APPOINTMENTS-CALENDAR-FILTER-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Appointments calendar mode/date/filter/detail actions expose local handoff drafts while keeping existing appointment list/create/status-update APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `AppointmentsPage.vue`.
+- No server-side calendar filter API, conflict window, detail read-model, audit timeline, workflow tracking, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Day/week/month and date changes keep existing reload behavior and show local calendar draft context.
+- Staff/service/status filters keep local filtering and show local appointment filter draft.
+- Appointment event click still opens the detail drawer and also shows local detail handoff context.
+- Existing `listAppointments`, `createAppointment`, and `updateAppointmentStatus` API paths remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for selectCalendarMode and openDetail.
+Component symbol AppointmentsPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Appointment calendar server-side filters, conflict window, detail read-model, audit timeline, and workflow tracking remain backend/API scopes.
+
+**FE-CAD-PATIENTS-DIRECTORY-FILTER-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Patients directory filters/row selection/detail tabs expose local handoff drafts while keeping existing Customer patient list/create APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `PatientsPage.vue`.
+- No server-side search/filter cursor API, patient detail read-model, PII audit persistence, permission-gated section APIs, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Search/status/last-visit/tag filters keep local filter state and show a local patient filter draft.
+- Patient row selection keeps detail selection, resets detail tab to History, and shows local handoff context.
+- Detail tab click uses an explicit handler and shows backend/API handoff context.
+- Existing `listPatients` and `createPatient` API paths remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for selectPatient.
+Component symbol PatientsPage UNKNOWN in GitNexus, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Patient directory server-side search/filter cursor, detail read-model, PII audit, and permission-gated section APIs remain backend/API scopes.
+
+**FE-PUB-HOME-FAQ-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Home FAQ accordion exposes a local FAQ handoff draft while keeping existing Website CMS/public data loading unchanged.
+
+Scope:
+- Frontend public-web only: `HomePage.vue`.
+- No Website CMS FAQ block persistence, public FAQ analytics, search-index feedback, backend call, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/HomePage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- FAQ click still expands/collapses the selected question.
+- FAQ click also shows a local FAQ draft card with CMS/analytics/search handoff context.
+- Existing public homepage Website CMS snapshot/service/staff loading remains unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for toggleFaq.
+Component symbol HomePage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Website CMS FAQ block persistence, public FAQ analytics, and search-index feedback remain backend/CMS scopes.
+
+**FE-CAD-SERVICES-EDITOR-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Services editor tab/new-service/online-booking interactions expose local service handoff drafts while keeping existing service and staff assignment APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `ServicesPage.vue`.
+- No pricing audit, category management API, rich-text/media provider, public cache invalidation, booking eligibility recalculation, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Services/Categories tabs use an explicit handler and show local service draft context.
+- `+ Them` still opens the existing create-service form and shows local draft context.
+- Online booking toggle still changes `formDraft.status` and shows local handoff context.
+- Existing service create/update and doctor assignment save APIs remain unchanged.
+- No backend/provider side effect beyond existing submit handlers.
+
+Verify:
+```txt
+GitNexus impact LOW for selectService, openCreate, saveService, and onlineBookingEnabled.
+Component symbol ServicesPage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Pricing audit, category management, rich-text/media provider, public cache invalidation, and booking eligibility recalculation remain backend/provider scopes.
+
+**FE-CAD-DASHBOARD-QUICK-ACTION-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Dashboard quick actions expose a local handoff draft while preserving existing route navigation.
+
+Scope:
+- Frontend clinic-admin only: `DashboardPage.vue`.
+- No dashboard KPI/timeline API, workflow tracking API, quick-action audit persistence, backend call, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/DashboardPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Quick action click still navigates through `getDashboardQuickActionRoute`.
+- Quick action click also shows local quick-action draft card with route/action/backend handoff context.
+- Existing KPI/timeline/recent-patient static dashboard surfaces remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for openQuickAction and getDashboardQuickActionRoute.
+Component symbol DashboardPage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Dashboard KPI/timeline read-model, quick-action audit, and cross-module workflow tracking remain backend/API scopes.
+
+**FE-PUB-AUTH-LOGIN-OAUTH-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Auth Login Google OAuth action exposes a local provider handoff draft while keeping existing email/password Clinic Admin login behavior unchanged.
+
+Scope:
+- Frontend public-web only: `AuthLoginPage.vue`.
+- No OIDC redirect/callback exchange, refresh-token handling, production auth provider config, tenant audit persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/AuthLoginPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Google OAuth button shows a local OAuth draft card with provider/backend handoff context.
+- Existing email/password login still calls `publicIdentityClient.clinicAdminLogin` and stores session via `storeClinicAdminSession`.
+- OAuth action does not create a token, redirect, or backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for submitGoogleLogin and submitLogin.
+Component symbol AuthLoginPage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Production OIDC provider selection, callback exchange, refresh token, and tenant-scoped audit remain backend/auth scopes.
+
+**FE-CAD-PATIENT-PROFILE-TAB-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Patient Profile Edit tab switching exposes a local handoff draft while keeping existing Customer patient save APIs unchanged.
+
+Scope:
+- Frontend clinic-admin only: `PatientProfileEditPage.vue`.
+- No new backend API, no change to core/insurance/emergency/medical-background save request shapes, no PII audit viewer, insurer verification, attachment evidence, permission policy, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/PatientProfileEditPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Patient profile edit tabs use an explicit handler instead of inline state mutation.
+- Tab selection keeps existing active tab UI and shows a local profile draft card.
+- Existing save APIs for core profile, insurance, emergency contact, and medical background remain unchanged.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for saveActiveSection and recordCancelAction.
+Component symbol PatientProfileEditPage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Patient profile versioning, PII audit viewer, insurer verification, evidence attachments, and granular permission policy remain backend/provider scopes.
+
+**FE-CAD-STAFF-ONE-OFF-SCHEDULE-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Staff one-off schedule interactions expose a local handoff draft instead of only a transient status line, while keeping existing weekly schedule API save behavior.
+
+Scope:
+- Frontend clinic-admin only: `StaffPage.vue`.
+- No new Catalog availability exception API, conflict audit persistence, notification fan-out, backend call for one-off rows, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Switching `Weekly recurring` / `One-off` keeps existing mode state and shows a local schedule draft card.
+- One-off row selection keeps selected state and shows selected row/date/time/status in a local draft card.
+- Weekly schedule `Save` remains wired to the existing `updateStaffSchedule` path and one-off mode remains disabled for save.
+- No backend/provider side effect for one-off availability exceptions.
+
+Verify:
+```txt
+GitNexus impact LOW for selectScheduleMode, selectOneOffSchedule, and saveSchedule.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Availability exception API, conflict audit, and notification fan-out remain backend/provider scope.
+
+**FE-CAD-TEMPLATE-LIBRARY-FILTER-APPLY-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Template Library filter/tab/apply-mode actions expose local handoff drafts instead of silently changing UI-only state or implying template apply persistence is complete.
+
+Scope:
+- Frontend clinic-admin only: `TemplateLibraryPage.vue`.
+- Keep existing Template registry load path through `templateLibraryClient`.
+- No new Template Service mutation, Website CMS saved-template read-model, apply runtime smoke, rollback/audit, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Specialty, layout style, and color theme filters keep local state and create a local template draft card with backend/API handoff context.
+- Template Library tabs use an explicit handler and create a local draft for `Templates`, `Custom`, and `My templates`.
+- Apply preview and apply-mode confirmation create local draft context without calling mutation/provider APIs.
+- Existing registry loading, empty/error/source messages, and `TemplateApplyModesDialog` behavior remain intact.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for setSpecialty, toggleLayoutStyle, toggleColorTheme, previewApply, and confirmApplyMode.
+Component symbol TemplateLibraryPage UNKNOWN in GitNexus, so source review fallback used.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Remaining Template custom/my-template read-model, apply mutation, atomic restore/rollback, audit persistence, and runtime smoke need backend/provider scope plus safe cleanup/revert path.
+
+**FE-CAD-REPORTS-NOTIFICATIONS-FILTER-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Clinic Admin Reports tab/range/export and Notifications filter/mark-read actions show local draft cards instead of only status text or silent local state changes.
+
+Scope:
+- Frontend clinic-admin only:
+  - `ReportsPage.vue` tab/range selection.
+  - `NotificationsPage.vue` filter tabs.
+- No reporting query/aggregation API, notification read-state persistence API, backend call, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/NotificationsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Reports tab/range selection keeps existing local state and shows backend handoff status plus draft context.
+- Reports CSV export keeps existing local download behavior and shows export draft context.
+- Notifications filter selection keeps existing local state and shows backend handoff status plus draft context.
+- Notifications mark-all-read keeps existing local read-state behavior and shows mark-read draft context.
+- Existing Reports CSV local export and Notifications mark-all-read local behavior remain intact.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for recordExportAction and recordMarkAllRead; Reports tab/range and Notification filter handlers source review fallback because symbols are not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Reporting query/aggregation/export persistence and notification read-state persistence remain backend/API scopes.
+
+**FE-PUB-SEARCH-FILTER-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Search submit/tab/specialty/clear-filter actions expose a local search draft card instead of only changing client state/status.
+
+Scope:
+- Frontend public-web only: `SearchPage.vue`.
+- No public search index/ranking/facet API, article search API, backend call, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/SearchPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Search submit updates URL and shows local search handoff status plus draft context.
+- Search tab change shows local tab handoff status plus draft context.
+- Specialty filter toggle and clear-filter show local facet handoff status plus draft context.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for SearchPage submitSearch, setTab, and toggleSpecialty; clearSearchFilters source review fallback because symbol is not indexed.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Remaining public search index/ranking/facets/article search are backend/CMS API scopes.
+
+**FE-PUB-DOCTOR-PROFILE-TABS-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctor Profile tabs become stateful instead of always showing the first tab active.
+
+Scope:
+- Frontend public-web only: `DoctorProfilePage.vue` tab active state/status.
+- No doctor profile detail-section API, analytics/audit persistence, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorProfilePage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Doctor profile tab buttons update selected/aria-selected state when clicked.
+- Tab choice shows local status with backend/API handoff context.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorProfilePage profile and publicDoctorProfileTabs.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Remaining doctor detail analytics/audit/deep section data is backend/API scope.
+
+**FE-PUB-BOOKING-DOCTOR-FILTER-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Booking doctor-step filter pills become stateful and produce local sort behavior/status instead of static buttons.
+
+Scope:
+- Frontend public-web only: `BookingPage.vue` doctor-step filter pills.
+- No Booking provider ranking API, availability search API, backend call, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/BookingPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `Tat ca`, `Som nhat`, and `Rating cao` buttons expose selected/aria-pressed state.
+- `Som nhat` and `Rating cao` sort visible doctor cards locally.
+- Filter choice shows a status handoff explaining provider ranking/search remains future backend/API scope.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingPage chooseDoctor and doctorCards.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Remaining Booking provider ranking/search/availability logic is backend/API scope.
+
+**FE-PUB-DIRECTORY-FILTER-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public Doctors/Services directory filters that were visual-only now record local draft state and show provider/backend handoff context.
+
+Scope:
+- Frontend public-web only:
+  - `DoctorsPage.vue` non-specialty filters and pager buttons.
+  - `ServicesPage.vue` insurance filter chips.
+- No doctor directory API filtering, server-side pagination, insurance acceptance matrix API, backend call, Figma change, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/public-web/src/pages/DoctorsPage.vue`
+- `frontend/apps/public-web/src/pages/ServicesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- Doctors non-specialty filter chips have selected state and create a local directory draft card.
+- Doctors pagination buttons have local page state and create a local pagination draft card.
+- Services insurance chips have selected state and create a local insurance-filter draft card.
+- Clear filters resets both specialty and insurance local filters on Services.
+- No backend/provider side effect.
+
+Verify:
+```txt
+GitNexus impact LOW for DoctorsPage selectFilter and ServicesPage toggleCategory.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. Remaining directory deep filter/pagination and insurance acceptance matrix are backend/provider/API scopes.
+
+**FE-PUB-PATIENT-PORTAL-ACTION-DRAFTS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Public patient portal Dashboard/Appointments/Lab Results/Messages status/mobile actions tao local action draft cards thay vi chi ghi status handoff.
+
+Scope:
+- Frontend public-web only: patient portal pages.
+- Khong them patient portal APIs, PII audit, realtime sync, PDF/download providers, offline cache, backend call, Figma change, hoac browser/API smoke.
 
 Files touched in latest frontend stack:
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `frontend/apps/public-web/src/pages/PatientLabResultsPage.vue`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- `frontend/apps/public-web/src/pages/AuthForgotPasswordPage.vue`
+- `frontend/apps/public-web/src/pages/AuthVerifyOtpPage.vue`
+- `frontend/apps/public-web/src/pages/AuthRegisterPage.vue`
+- `frontend/apps/public-web/src/pages/ContactPage.vue`
+- `frontend/apps/clinic-admin/src/pages/BillingPage.vue`
+- `frontend/apps/clinic-admin/src/pages/SystemSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
 - `frontend/apps/clinic-admin/src/pages/SliderEditorPage.vue`
 - `frontend/apps/clinic-admin/src/pages/BrandLogoSettingsPage.vue`
@@ -29,31 +1036,98 @@ Files touched in latest frontend stack:
 - `temp/plan.frontend.md`
 
 Acceptance criteria:
-- `View diff`/`Rollback` tao local draft co action, version, published time, actor, diff-row count.
-- Status/panel noi ro Website CMS diff/rollback API va atomic restore van la backend scope sau.
-- Existing publish-history load va export CSV khong doi; export clear local diff/rollback draft.
+- Dashboard/mobile refresh tao local patient portal action draft co backend/offline handoff.
+- Appointments filter/detail/rating/mobile/pending actions tao local action draft co booking patient-history handoff.
+- Lab Results selection/read/PDF/notification/mobile actions tao local action draft co patient-service/provider handoff.
+- Messages thread/send/read/attachment/notification/mobile actions tao local action draft co notification-service/realtime/provider handoff.
 - No backend/provider side effect.
 
 Verify:
 ```txt
-GitNexus impact LOW for selectHistoryAction; affected processes 0.
+GitNexus impact LOW for patient dashboard/appointment/lab/message handlers; affected processes 0 except Appointment showPendingStatus has direct LOW dependency through handleAppointmentAction.
 FE/BE test/build skipped by owner instruction on 2026-05-25.
 ```
 
 Current stopping point:
 - Source implemented. FE/BE test/build intentionally skipped per owner no-test override.
-- Active docs were re-compressed again per `temp/codex-token-workflow-audit.md` because `temp/plan.frontend.md`, `docs/current-task.frontend.md`, and `docs/current-task.md` had grown back into append-heavy files.
+- Handoff docs updated in compact form. Runtime notification provider/persistence remains future scope.
+
+**FE-DOMAIN-DNS-COPY-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Domain Settings DNS record copy exposes a local action draft and API-backed domain actions do not leave stale local draft cards behind.
+
+Scope:
+- Frontend clinic-admin only: `DomainSettingsPage.vue`.
+- No DNS provider mutation, ACME call, edge reload, audit persistence, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/apps/clinic-admin/src/pages/DomainSettingsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- DNS record `Copy` still writes to Clipboard API when available and now shows a local action draft for success/fallback.
+- Add-domain, Verify, Recheck, and SSL actions keep the existing Domain Settings API paths and clear any stale local draft before calling them.
+- Existing `registerDomain`, `retryDns`, `refreshSslStatus`, and `requestSsl` client paths remain unchanged.
+- No backend/provider side effect beyond existing API-backed domain actions.
+
+Verify:
+```txt
+GitNexus impact LOW for copyDnsRecord, registerDomain, retryDomain, refreshSsl, requestSsl, openAddDomainForm, and cancelAddDomain.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all MEDIUM due full dirty frontend stack; no HIGH/CRITICAL.
+FE/BE test/build skipped by owner instruction on 2026-05-25.
+```
+
+Current stopping point:
+- Source implemented. DNS provider mutation, ACME, edge reload, and audit persistence remain backend/provider scopes.
 
 ## Recent No-Test Stack
 
 | Slice | State | Files |
 |---|---|---|
+| `FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01` | Implemented/no-test | `ServicesPage.vue` |
+| `FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01` | Implemented/no-test | `ServicesPage.vue` |
+| `FE-PUB-SERVICE-DETAIL-PRICING-NAV-DRAFT-LOCAL-01` | Implemented/no-test | `ServiceDetailPage.vue` |
+| `FE-PUB-DOCTORS-NAV-SORT-DRAFT-LOCAL-01` | Implemented/no-test | `DoctorsPage.vue` |
+| `FE-PUB-DOCTORS-PROFILE-INTENT-DRAFT-LOCAL-01` | Implemented/no-test | `DoctorsPage.vue` |
+| `FE-PUB-SERVICE-DETAIL-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `ServiceDetailPage.vue` |
+| `FE-PUB-SERVICES-LIST-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `ServicesPage.vue` |
+| `FE-PUB-DOCTORS-BOOKING-INTENT-DRAFT-LOCAL-01` | Implemented/no-test | `DoctorsPage.vue` |
+| `FE-PUB-HOME-BOOKING-INTENT-DRAFT-LOCAL-01` | Implemented/no-test | `HomePage.vue` |
+| `FE-PUB-BOOKING-FLOW-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `BookingPage.vue` |
+| `FE-CAD-DOCTOR-FORM-SERVICE-SCHEDULE-DRAFT-LOCAL-01` | Implemented/no-test | `DoctorFormPage.vue` |
+| `FE-WCMS-WEBSITE-SETTINGS-MODULE-DRAFT-LOCAL-01` | Implemented/no-test | `WebsiteSettingsPage.vue` |
+| `FE-WCMS-MENU-VISIBILITY-DRAFT-LOCAL-01` | Implemented/no-test | `WebsiteBuilderMenuContentPage.vue` |
+| `FE-CAD-APPOINTMENTS-CALENDAR-FILTER-DRAFT-LOCAL-01` | Implemented/no-test | `AppointmentsPage.vue` |
+| `FE-CAD-PATIENTS-DIRECTORY-FILTER-DRAFT-LOCAL-01` | Implemented/no-test | `PatientsPage.vue` |
+| `FE-PUB-HOME-FAQ-DRAFT-LOCAL-01` | Implemented/no-test | `HomePage.vue` |
+| `FE-CAD-SERVICES-EDITOR-DRAFT-LOCAL-01` | Implemented/no-test | `ServicesPage.vue` |
+| `FE-CAD-DASHBOARD-QUICK-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `DashboardPage.vue` |
+| `FE-PUB-AUTH-LOGIN-OAUTH-DRAFT-LOCAL-01` | Implemented/no-test | `AuthLoginPage.vue` |
+| `FE-CAD-PATIENT-PROFILE-TAB-DRAFT-LOCAL-01` | Implemented/no-test | `PatientProfileEditPage.vue` |
+| `FE-CAD-STAFF-ONE-OFF-SCHEDULE-DRAFT-LOCAL-01` | Implemented/no-test | `StaffPage.vue` |
+| `FE-CAD-TEMPLATE-LIBRARY-FILTER-APPLY-DRAFT-LOCAL-01` | Implemented/no-test | `TemplateLibraryPage.vue` |
+| `FE-CAD-REPORTS-NOTIFICATIONS-FILTER-DRAFT-LOCAL-01` | Implemented/no-test | Reports/Notifications pages |
+| `FE-PUB-SEARCH-FILTER-DRAFT-LOCAL-01` | Implemented/no-test | Public Search page |
+| `FE-PUB-DOCTOR-PROFILE-TABS-LOCAL-01` | Implemented/no-test | Public Doctor Profile page |
+| `FE-PUB-BOOKING-DOCTOR-FILTER-LOCAL-01` | Implemented/no-test | Public Booking page |
+| `FE-PUB-DIRECTORY-FILTER-DRAFT-LOCAL-01` | Implemented/no-test | Public Doctors/Services pages |
+| `FE-PUB-PATIENT-PORTAL-ACTION-DRAFTS-01` | Implemented/no-test | Patient portal pages |
+| `FE-PUB-AUTH-LOCAL-DRAFTS-01` | Implemented/no-test | Auth forgot/OTP/register pages |
+| `FE-PUB-CONTACT-INQUIRY-DRAFT-LOCAL-01` | Implemented/no-test | `ContactPage.vue` |
+| `FE-CAD-BILLING-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `BillingPage.vue` |
+| `FE-CAD-SYSTEM-SETTINGS-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `SystemSettingsPage.vue` |
+| `FE-CAD-NOTIFICATION-PREFERENCE-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `NotificationPreferencesPage.vue` |
 | `FE-WCMS-PUBLISH-HISTORY-DIFF-ROLLBACK-DRAFT-LOCAL-01` | Implemented/no-test | `PublishHistoryPage.vue` |
 | `FE-WCMS-SLIDER-PREVIEW-DRAFT-LOCAL-01` | Implemented/no-test | `SliderEditorPage.vue` |
 | `FE-WCMS-BRAND-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `BrandLogoSettingsPage.vue` |
 | `FE-BUILDER-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `WebsiteBuilderShellPage.vue` |
 | `FE-DOMAIN-STATE-ACTION-DRAFT-LOCAL-01` | Implemented/no-test | `DomainSettingsPage.vue` |
 | `FE-DOMAIN-SLUG-DRAFT-LOCAL-01` | Implemented/no-test | `DomainSettingsPage.vue` |
+| `FE-DOMAIN-DNS-COPY-DRAFT-LOCAL-01` | Implemented/no-test | `DomainSettingsPage.vue` |
 | `FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01` | Done/verified before override | Records APSO model/page/type-test |
 | `FE-CAD-RECORDS-EPRESCRIBE-LOCAL-01` | Done/verified | Records APSO model/page/type-test |
 
@@ -65,13 +1139,35 @@ Current stopping point:
 - Do not stage/commit/push unless owner asks.
 - Do not stage logs, screenshots, generated artifacts, or `temp/runtime-logs/**`.
 
+## Full Team Active Backlog
+
+Lead direction:
+- Full Team Budget Mode theo `temp/Full_team_loop_prompt_hospital_management.markdown`: Lead tu dong dong vai Frontend + Backend/Architect + QA + Documentation, khong goi Figma/browser/subagent neu slice khong bat buoc.
+- Muc tieu hien tai la lam tiep cac slice hep co the hoan tat ngay, uu tien source/frontend cleanup khong tao side effect backend khi provider/env chua san sang.
+- Owner override ngay 2026-05-25: khong chay FE/BE test/build trong cac frontend local-draft cleanup; van chay GitNexus impact/source review va `git diff --check`.
+
+Current execution queue:
+
+| Priority | Candidate | Lane | Scope | Acceptance | Verify gate |
+|---|---|---|---|---|---|
+| 1 | Public Doctors nav/sort profile-intent cleanup | FE public-web | `DoctorsPage.vue` only | topbar booking/sort/profile clicks create local drafts while routes/data load stay unchanged | GitNexus LOW/source review + `git diff --check`; skip FE/BE build |
+| 2 | Public Service/Doctor detail residual link scan | FE public-web | `ServiceDetailPage.vue`, `DoctorProfilePage.vue` if source shows route-only actions | remaining link-only actions record local intent without backend call | GitNexus/source review + `git diff --check`; skip FE/BE build |
+| 3 | Clinic Admin residual status-only scan | FE clinic-admin | one page per slice only | remaining transient status actions show local draft cards | GitNexus/source review + `git diff --check`; skip FE/BE build |
+| 4 | Backend/provider readiness recheck | BE/DevOps | read-only env/preflight only | identify if SMTP/OIDC/ACME/billing provider env became available; no secret logged | `deploy.local.ps1` load before runtime checks; no source edit unless env ready |
+| 5 | API-backed persistence slice | BE/FE | only after env/contracts ready | replace one local draft with real provider/API persistence | full lane verify required unless owner separately overrides backend gate |
+
+Shared acceptance for local-draft cleanup:
+- Preserve existing `RouterLink`/route, API client load, and current mock/API fallback behavior.
+- Add only local state/UI draft context; no new backend call, provider call, storage write, or tenant/security shortcut.
+- Keep one-file runtime source scope where possible; docs update only after verified guard.
+- Mark backend/provider analytics, attribution, audit, availability, ranking, and persistence as out of scope.
+
 ## Next Decision
 
 Pick the next low-blast-radius UI/API cleanup from current source, preferably one file:
-- Clinic Admin `BillingPage.vue` invoice/payment local status cleanup if still status-only.
-- Clinic Admin `NotificationPreferencesPage.vue` local preference/probe actions if still status-only.
-- Clinic Admin `SystemSettingsPage.vue` remaining handoff/status-only sections if they can become local drafts without backend calls.
-- Public-web narrow local action slice if Clinic Admin placeholders are exhausted.
+- Frontend local-draft cleanup is mostly provider/API persistence now; scan only if new status-only surfaces appear.
+- Backend/provider scope when env/contracts are ready: SMTP invite delivery, auth/OIDC/reset/OTP/register, ACME/DNS, billing providers, notification delivery, patient portal APIs.
+- If owner asks commit split, stage frontend UI local-draft batch separately from docs handoff.
 
 ## Blockers / Caveats
 
