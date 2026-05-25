@@ -63,6 +63,33 @@ export type PatientMessageThreadListResponse = {
   total: number;
 };
 
+export type RegisterPatientPortalActionRequest = {
+  actionType: string;
+  surface: string;
+  targetId?: string | null;
+  targetLabel?: string | null;
+  detail?: string | null;
+  auditReason: string;
+};
+
+export type PatientPortalActionAudit = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  actionType: string;
+  surface: string;
+  targetId: string;
+  targetLabel: string;
+  detail: string;
+  auditReason: string;
+  createdAtUtc: string;
+};
+
+export type PatientPortalActionListResponse = {
+  items: PatientPortalActionAudit[];
+  total: number;
+};
+
 export type Patient = {
   id: string;
   tenantId: string;

@@ -6,6 +6,38 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-DASHBOARD-ACTION-AUDIT-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Dashboard local actions to the Customer portal-actions audit API when runtime has a real patient id, while preserving local fallback UI.
+
+Scope:
+- Frontend public-web + shared FE API client/types only.
+- No personalized dashboard read-model, patient auth provider, PWA/offline sync, analytics aggregation, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `clinicOperationsClient` exposes `listPatientPortalActions(patientId, limit)` and `registerPatientPortalAction(patientId, request)` against `/api/tenants/{tenantId}/patients/{patientId}/portal-actions`.
+- Dashboard navigation, booking intent, mobile refresh, and pending actions call `registerPatientPortalAction` when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` exist.
+- Missing API env or request failure keeps existing local draft/status behavior.
+- Existing RouterLink navigation and logout behavior remain unchanged.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/showPendingStatus/recordDashboardNavigation/recordDashboardBookingIntent.
+FE/BE test/build skipped by owner instruction.
+```
+
+Current stopping point:
+- Source implemented. Needs later runtime smoke with real tenant + patient GUID and Customer migration applied before marking API wiring Done under the default full gate.
+
 **FE-PUB-PATIENT-MESSAGES-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

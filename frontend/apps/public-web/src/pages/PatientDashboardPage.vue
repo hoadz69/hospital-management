@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
+import type { RegisterPatientPortalActionRequest } from "@clinic-saas/shared-types";
 import { ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
@@ -35,6 +37,14 @@ function showPendingStatus(context: string) {
     backendScope: "Patient portal API, PWA/offline sync va persistence van la backend/provider slice sau."
   };
   dashboardStatus.value = `${context}: ${patientDashboardUnavailableStatus}`;
+  void syncDashboardActionAudit({
+    actionType: "pending-action",
+    surface: "patient-dashboard",
+    targetId: null,
+    targetLabel: context,
+    detail: "Patient dashboard pending action clicked.",
+    auditReason: "Patient portal dashboard pending action audit"
+  }, context);
 }
 
 function recordMobilePending(message: string) {
@@ -45,6 +55,14 @@ function recordMobilePending(message: string) {
     backendScope: "Patient portal API, service worker va offline cache van la backend/provider slice sau."
   };
   dashboardStatus.value = message;
+  void syncDashboardActionAudit({
+    actionType: "mobile-refresh",
+    surface: "patient-dashboard",
+    targetId: "patient-mobile-shell",
+    targetLabel: "Patient portal mobile",
+    detail: message,
+    auditReason: "Patient portal dashboard mobile action audit"
+  }, "Patient portal mobile");
 }
 
 function recordDashboardNavigation(label: string, target: string) {
@@ -56,6 +74,14 @@ function recordDashboardNavigation(label: string, target: string) {
       "Patient portal navigation audit, personalized read-model preload va PII-safe analytics van la backend/provider slice sau."
   };
   dashboardStatus.value = `${label}: da ghi nhan local navigation intent.`;
+  void syncDashboardActionAudit({
+    actionType: "navigation",
+    surface: "patient-dashboard",
+    targetId: target,
+    targetLabel: label,
+    detail: `Patient dashboard navigation to ${target}.`,
+    auditReason: "Patient portal dashboard navigation audit"
+  }, label);
 }
 
 function recordDashboardBookingIntent(source: string) {
@@ -68,6 +94,51 @@ function recordDashboardBookingIntent(source: string) {
       "Booking patient-history handoff, follow-up recommendation, insurance eligibility va attribution audit van la backend/provider slice sau."
   };
   dashboardStatus.value = `${source}: da ghi nhan booking intent local.`;
+  void syncDashboardActionAudit({
+    actionType: "booking-intent",
+    surface: "patient-dashboard",
+    targetId: "/booking",
+    targetLabel: source,
+    detail: `${patientDashboardUpcomingAppointment.service} - ${patientDashboardUpcomingAppointment.doctor}.`,
+    auditReason: "Patient portal dashboard booking intent audit"
+  }, source);
+}
+
+async function syncDashboardActionAudit(request: RegisterPatientPortalActionRequest, label: string) {
+  const context = createPatientDashboardApiContext();
+  if (!context) {
+    return;
+  }
+
+  try {
+    await context.client.registerPatientPortalAction(context.patientId, request);
+    dashboardStatus.value = `${label}: da ghi audit patient portal action qua API.`;
+  } catch {
+    dashboardStatus.value = `${label}: chua ghi duoc audit API, da giu local intent.`;
+  }
+}
+
+function createPatientDashboardApiContext() {
+  const session = readClinicAdminSession();
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
+
+  if (!baseUrl || !tenantId || !patientId) {
+    return null;
+  }
+
+  return {
+    patientId,
+    client: createClinicOperationsApiClient({
+      baseUrl,
+      tenantId,
+      headers: () => ({
+        "X-Clinic-Role": "clinic.admin",
+        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
+      })
+    })
+  };
 }
 
 function logoutFromPatientPortal() {

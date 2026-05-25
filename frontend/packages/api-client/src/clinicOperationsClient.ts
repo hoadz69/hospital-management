@@ -18,9 +18,12 @@ import type {
   PatientMessageSender,
   PatientMessageThread,
   PatientMessageThreadListResponse,
+  PatientPortalActionAudit,
+  PatientPortalActionListResponse,
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
+  RegisterPatientPortalActionRequest,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
@@ -82,6 +85,10 @@ type BackendPatientMessageThread = Partial<Record<keyof PatientMessageThread, un
   messages?: unknown;
 };
 
+type BackendPatientPortalActionAudit = Partial<Record<keyof PatientPortalActionAudit, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -115,6 +122,11 @@ export type ClinicOperationsClient = {
   markPatientLabResultRead(patientId: string, labResultId: string, auditReason: string): Promise<PatientLabResult>;
   listPatientMessageThreads(patientId: string, limit?: number): Promise<PatientMessageThreadListResponse>;
   getPatientMessageThread(patientId: string, threadId: string): Promise<PatientMessageThread>;
+  listPatientPortalActions(patientId: string, limit?: number): Promise<PatientPortalActionListResponse>;
+  registerPatientPortalAction(
+    patientId: string,
+    request: RegisterPatientPortalActionRequest
+  ): Promise<PatientPortalActionAudit>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -393,6 +405,21 @@ function adaptPatientMessageThread(raw: BackendPatientMessageThread): PatientMes
   };
 }
 
+function adaptPatientPortalActionAudit(raw: BackendPatientPortalActionAudit): PatientPortalActionAudit {
+  return {
+    id: toString(raw.id, "unknown-portal-action"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    actionType: toString(raw.actionType, ""),
+    surface: toString(raw.surface, ""),
+    targetId: toString(raw.targetId, ""),
+    targetLabel: toString(raw.targetLabel, ""),
+    detail: toString(raw.detail, ""),
+    auditReason: toString(raw.auditReason, ""),
+    createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
 function adaptPatient(raw: BackendPatient): Patient {
   return {
     id: toString(raw.id, "unknown-patient"),
@@ -617,6 +644,26 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages/${encodeURIComponent(threadId)}`
       );
       return adaptPatientMessageThread(raw);
+    },
+
+    async listPatientPortalActions(patientId, limit) {
+      const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
+      const raw = await http.request<ItemsEnvelope<BackendPatientPortalActionAudit>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/portal-actions${query}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientPortalActionAudit);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async registerPatientPortalAction(patientId, request) {
+      const raw = await http.request<BackendPatientPortalActionAudit>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/portal-actions`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptPatientPortalActionAudit(raw);
     },
 
     async createAppointment(request) {
