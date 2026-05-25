@@ -258,6 +258,78 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         return updated;
     }
 
+    /// <inheritdoc />
+    public async Task<TenantNotificationTestProbeResponse> RegisterTestProbeAsync(
+        Guid tenantId,
+        TenantNotificationTestProbeResponse probe,
+        string auditReason,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        await db.OpenAsync(cancellationToken);
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+
+        await db.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO notification.tenant_notification_test_probes
+                (id, tenant_id, event_id, event_label, channels, digest_mode, quiet_hours_enabled,
+                 status, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @EventId, @EventLabel, @Channels, @DigestMode, @QuietHoursEnabled,
+                 @Status, @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            new
+            {
+                probe.Id,
+                TenantId = tenantId,
+                probe.EventId,
+                probe.EventLabel,
+                Channels = probe.Channels.ToArray(),
+                probe.DigestMode,
+                probe.QuietHoursEnabled,
+                probe.Status,
+                AuditReason = auditReason,
+                ActorId = actorId,
+                CorrelationId = correlationId,
+                CreatedAtUtc = probe.CreatedAtUtc.UtcDateTime
+            },
+            transaction,
+            cancellationToken: cancellationToken));
+
+        await db.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO notification.tenant_notification_test_probe_audit_logs
+                (id, tenant_id, probe_id, payload_json, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @ProbeId, CAST(@PayloadJson AS jsonb), @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            new
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ProbeId = probe.Id,
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    probe.EventId,
+                    probe.Channels,
+                    probe.DigestMode,
+                    probe.QuietHoursEnabled,
+                    probe.Status
+                }),
+                AuditReason = auditReason,
+                ActorId = actorId,
+                CorrelationId = correlationId,
+                CreatedAtUtc = probe.CreatedAtUtc.UtcDateTime
+            },
+            transaction,
+            cancellationToken: cancellationToken));
+
+        await transaction.CommitAsync(cancellationToken);
+        return probe;
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 
     private static Task InsertReadAuditAsync(

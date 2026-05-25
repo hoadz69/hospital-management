@@ -78,6 +78,22 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> RegisterTenantNotificationTestProbeAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/notifications/test-probes")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new("application/json");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static string BuildQuery(string? type, bool? unreadOnly, int? limit)
     {
         var query = new List<string>();

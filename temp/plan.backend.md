@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-NOTIFICATION-TEST-PROBE-PERSISTENCE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist Clinic Admin "test notification" actions in Notification Service as provider-free probes instead of leaving the test button as a local-only UI draft.
+
+Scope:
+- Notification Service Application/Infrastructure/API + API Gateway forward route/client.
+- Provider-free probe persistence and audit only; no Email/SMS/Zalo delivery provider, worker dispatch, FE wiring, seed data, or runtime migration apply in this slice.
+
+Files touched:
+- `backend/shared/contracts/Notifications/NotificationContracts.cs`
+- `backend/services/notification-service/src/NotificationService.Application/Notifications/ITenantNotificationRepository.cs`
+- `backend/services/notification-service/src/NotificationService.Application/Notifications/TenantNotificationHandler.cs`
+- `backend/services/notification-service/src/NotificationService.Infrastructure/Persistence/DapperTenantNotificationRepository.cs`
+- `backend/services/notification-service/src/NotificationService.Infrastructure/Migrations/0003_create_tenant_notification_test_probes.sql`
+- `backend/services/notification-service/src/NotificationService.Api/Endpoints/TenantNotificationEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/NotificationGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Notifications/INotificationServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Notifications/NotificationServiceClient.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- Notification route `POST /api/tenants/{tenantId}/notifications/test-probes` validates audit reason, event id, channels, and digest mode before persisting.
+- Test probe persistence writes a probe row and audit row in the same transaction.
+- Gateway forwards the test-probe route and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, event/channel/digest/status constraints, and indexes for tenant/time and tenant/event query paths.
+
+Verify:
+```txt
+GitNexus impact LOW for TenantNotificationHandler, DapperTenantNotificationRepository, TenantNotificationEndpoints, NotificationGatewayEndpoints, and NotificationServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply/API smoke and FE test-button wiring before closing the visible UI gap end to end.
+
 **BE-NOTIFICATION-PREFERENCES-PERSISTENCE-01 — Implemented/no-test per owner override.**
 
 Goal:

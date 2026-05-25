@@ -92,6 +92,21 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdateTenantNotificationPreferences");
 
+        // Forward test probe provider-free; Notification Service ghi audit, Gateway không gọi provider delivery.
+        group.MapPost("/test-probes", async (
+            Guid tenantId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RegisterTenantNotificationTestProbeAsync(
+                tenantId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRegisterTenantNotificationTestProbe");
+
         return endpoints;
     }
 

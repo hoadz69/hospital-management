@@ -78,6 +78,24 @@ public interface ITenantNotificationRepository
         string? actorId,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ghi nhận test notification probe provider-free và audit trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu probe.</param>
+    /// <param name="probe">Probe đã validate cần lưu.</param>
+    /// <param name="auditReason">Lý do audit đã validate.</param>
+    /// <param name="actorId">Actor thao tác nếu xác định được.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Probe đã lưu để trả về API caller.</returns>
+    Task<TenantNotificationTestProbeResponse> RegisterTestProbeAsync(
+        Guid tenantId,
+        TenantNotificationTestProbeResponse probe,
+        string auditReason,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

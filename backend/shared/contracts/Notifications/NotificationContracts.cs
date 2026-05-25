@@ -123,3 +123,43 @@ public sealed record UpdateTenantNotificationPreferencesRequest(
 public sealed record UpdateTenantNotificationPreferencesResponse(
     int Updated,
     DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Request ghi nhận một lần Clinic Admin bấm test notification trong phạm vi tenant.
+/// </summary>
+/// <param name="EventId">Mã sự kiện dùng để dựng nội dung test notification.</param>
+/// <param name="Channels">Danh sách kênh muốn test như in-app, email, sms hoặc zalo-oa.</param>
+/// <param name="DigestMode">Digest mode hiện đang chọn trên màn hình cài đặt.</param>
+/// <param name="QuietHoursEnabled">Cho biết quiet hours đang bật tại thời điểm test.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi nhận test probe.</param>
+public sealed record RegisterTenantNotificationTestProbeRequest(
+    string EventId,
+    IReadOnlyList<string> Channels,
+    string DigestMode,
+    bool QuietHoursEnabled,
+    string AuditReason);
+
+/// <summary>
+/// Response sau khi ghi nhận test notification probe provider-free.
+/// </summary>
+/// <param name="Id">ID probe dùng để truy vết trong audit/runtime sau này.</param>
+/// <param name="TenantId">Tenant sở hữu probe.</param>
+/// <param name="EventId">Mã sự kiện được test.</param>
+/// <param name="EventLabel">Nhãn sự kiện để UI hiển thị lại.</param>
+/// <param name="Channels">Danh sách kênh đã ghi nhận để provider worker xử lý sau.</param>
+/// <param name="DigestMode">Digest mode đã ghi nhận.</param>
+/// <param name="QuietHoursEnabled">Trạng thái quiet hours tại thời điểm ghi nhận.</param>
+/// <param name="Status">Trạng thái provider-free của probe, chưa đồng nghĩa đã gửi notification thật.</param>
+/// <param name="CreatedAtUtc">Thời điểm ghi nhận probe theo UTC.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, hiện là read-model PostgreSQL.</param>
+public sealed record TenantNotificationTestProbeResponse(
+    Guid Id,
+    Guid TenantId,
+    string EventId,
+    string EventLabel,
+    IReadOnlyList<string> Channels,
+    string DigestMode,
+    bool QuietHoursEnabled,
+    string Status,
+    DateTimeOffset CreatedAtUtc,
+    string Source);

@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-NOTIFICATION-TEST-PROBE-PERSISTENCE-01**: Implemented/no-test per owner override. Notification Service now persists tenant-scoped provider-free notification test probes via migration `0003_create_tenant_notification_test_probes.sql`, Application handler/repository method, route `POST /api/tenants/{tenantId}/notifications/test-probes`, and API Gateway forward route/client. Scope is test-probe/audit persistence only; no Email/SMS/Zalo delivery provider, worker dispatch, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-NOTIFICATION-PREFERENCES-PERSISTENCE-01**: Implemented/no-test per owner override. Notification Service now persists tenant-scoped notification preferences via migration `0002_create_tenant_notification_preferences.sql`, Application handler/repository methods, routes `GET/PUT /api/tenants/{tenantId}/notifications/preferences`, and API Gateway forwards both. Scope is preference/read-model persistence + audit only; no Email/SMS/Zalo delivery provider, digest scheduler, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-PATIENT-APPOINTMENT-REBOOK-REQUESTS-01**: Implemented/no-test per owner override. Booking Service now persists provider-free tenant/patient-scoped rebook/slot-hold requests via new migration `0004_create_patient_appointment_rebook_requests.sql`, Application handler/repository methods, Booking API routes `GET /patients/{patientId}/appointments/rebook-requests` and `POST /patients/{patientId}/appointments/{appointmentId}/rebook-requests`, and API Gateway forwards both. No actual appointment mutation, provider availability lock, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-NOTIFICATION-INBOX-READ-STATE-01**: Implemented/no-test per owner override. New Notification Service Clean Architecture shell now has provider-free tenant-scoped inbox list/read-state persistence with migration `0001_create_tenant_notifications.sql`, Application handler/repository port, Dapper repository, routes `GET /api/tenants/{tenantId}/notifications` and `PUT /api/tenants/{tenantId}/notifications/read`, and API Gateway forwards both through `NOTIFICATION_SERVICE_URL`. No realtime, email/SMS/Zalo delivery, seed data, FE wiring, or runtime migration apply in this slice.
@@ -125,8 +126,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Commit split Notification preferences backend/Gateway slice per owner cadence; keep GitNexus metadata docs separate if changed by analyze.
-2. Continue follow-up: wire Clinic Admin Notification Preferences UI to the new Notification preferences API, or seed/runtime-smoke Notification migration.
+1. Wire Clinic Admin Notification Preferences test button to the new Notification test-probe API, or seed/runtime-smoke Notification migrations.
+2. Continue next backend/API persistence slice only after current Notification code commit is clean.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 5. Template apply mutation/runtime smoke should still wait for a safe active-template cleanup/revert path.

@@ -209,6 +209,69 @@ public sealed class TenantNotificationHandler
             new UpdateTenantNotificationPreferencesResponse(updated, updatedAtUtc));
     }
 
+    /// <summary>
+    /// Ghi nhận test notification probe provider-free để worker/provider slice xử lý sau.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu probe.</param>
+    /// <param name="request">Request test notification từ API layer.</param>
+    /// <param name="actorId">Actor thao tác nếu lấy được từ user context.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Probe đã ghi nhận hoặc lỗi validation.</returns>
+    public async Task<Result<TenantNotificationTestProbeResponse>> RegisterTestProbeAsync(
+        Guid tenantId,
+        RegisterTenantNotificationTestProbeRequest request,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.AuditReason))
+        {
+            return Result<TenantNotificationTestProbeResponse>.Failure(NotificationErrors.AuditReasonRequired);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.EventId)
+            || !PreferenceTemplates.TryGetValue(request.EventId.Trim(), out var template))
+        {
+            return Result<TenantNotificationTestProbeResponse>.Failure(NotificationErrors.InvalidPreference);
+        }
+
+        var digestMode = NormalizeDigestMode(request.DigestMode);
+        if (digestMode is null)
+        {
+            return Result<TenantNotificationTestProbeResponse>.Failure(NotificationErrors.InvalidDigestMode);
+        }
+
+        var channels = NormalizeChannels(request.Channels);
+        if (channels is null || channels.Count == 0)
+        {
+            return Result<TenantNotificationTestProbeResponse>.Failure(NotificationErrors.InvalidPreference);
+        }
+
+        var createdAtUtc = DateTimeOffset.UtcNow;
+        var probe = new TenantNotificationTestProbeResponse(
+            Guid.NewGuid(),
+            tenantId,
+            template.EventId,
+            template.EventLabel,
+            channels,
+            digestMode,
+            request.QuietHoursEnabled,
+            "queued-provider-free",
+            createdAtUtc,
+            "read-model");
+
+        var saved = await _repository.RegisterTestProbeAsync(
+            tenantId,
+            probe,
+            request.AuditReason.Trim(),
+            actorId,
+            correlationId,
+            cancellationToken);
+
+        return Result<TenantNotificationTestProbeResponse>.Success(saved);
+    }
+
     private const string InvalidTypeSentinel = "__invalid_notification_type__";
 
     private static string? NormalizeType(string? type)
@@ -282,6 +345,22 @@ public sealed class TenantNotificationHandler
                 template.EventLabel,
                 template.EventDescription,
                 channels));
+        }
+
+        return normalized;
+    }
+
+    private static IReadOnlyList<string>? NormalizeChannels(IReadOnlyList<string>? channels)
+    {
+        var normalized = channels?
+            .Where(channel => !string.IsNullOrWhiteSpace(channel))
+            .Select(channel => channel.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (normalized is null || normalized.Any(channel => !AllowedPreferenceChannels.Contains(channel)))
+        {
+            return null;
         }
 
         return normalized;
