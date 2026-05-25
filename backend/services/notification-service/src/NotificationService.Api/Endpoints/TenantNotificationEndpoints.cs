@@ -61,6 +61,38 @@ public static class TenantNotificationEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("MarkTenantNotificationsRead");
 
+        // Đọc preference đã lưu; delivery providers chỉ đọc dữ liệu này ở worker/provider slice sau.
+        group.MapGet("/preferences", async (
+            Guid tenantId,
+            int? limit,
+            TenantNotificationHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.ListPreferencesAsync(tenantId, limit ?? 20, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("ListTenantNotificationPreferences");
+
+        // Lưu preference và audit; route này không phát thử Email/SMS/Zalo trong request lifecycle.
+        group.MapPut("/preferences", async (
+            Guid tenantId,
+            UpdateTenantNotificationPreferencesRequest request,
+            TenantNotificationHandler handler,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            var result = await handler.UpdatePreferencesAsync(
+                tenantId,
+                request,
+                ResolveActorId(httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current),
+                httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault(),
+                ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("UpdateTenantNotificationPreferences");
+
         return endpoints;
     }
 
@@ -71,6 +103,12 @@ public static class TenantNotificationEndpoints
             "notifications.audit_reason_required" => HttpResults.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["auditReason"] = [error.Message]
+            }),
+            "notifications.invalid_preference" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code),
+            "notifications.invalid_digest_mode" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code),
+            "notifications.invalid_quiet_hours" => HttpResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["quietHours"] = [error.Message]
             }),
             "notifications.invalid_type" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code),
             "notifications.too_many_ids" => HttpResults.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest, title: error.Code),

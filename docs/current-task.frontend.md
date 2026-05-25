@@ -124,7 +124,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 ## Next
 
 1. Do not add new FE local-draft surfaces unless owner explicitly asks for UI-only cleanup.
-2. Continue next backend/provider persistence slice: slot-hold/rebook workflow, Notification API seed/runtime smoke, or provider-gated work after env readiness.
+2. Next approved API wiring candidate: Clinic Admin Notification Preferences can call the new `GET/PUT /notifications/preferences` contract after backend slice `BE-NOTIFICATION-PREFERENCES-PERSISTENCE-01`.
 3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 
 ## Archive Index

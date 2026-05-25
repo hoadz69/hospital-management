@@ -6,6 +6,47 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-NOTIFICATION-PREFERENCES-PERSISTENCE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist Clinic Admin notification preferences in Notification Service instead of leaving channel/digest/quiet-hours choices as local UI drafts only.
+
+Scope:
+- Notification Service Application/Infrastructure/API + API Gateway forward route/client.
+- Provider-free preference persistence and audit only; no Email/SMS/Zalo delivery provider, digest scheduler, FE wiring, seed data, or runtime migration apply in this slice.
+
+Files touched:
+- `backend/shared/contracts/Notifications/NotificationContracts.cs`
+- `backend/services/notification-service/src/NotificationService.Application/Notifications/ITenantNotificationRepository.cs`
+- `backend/services/notification-service/src/NotificationService.Application/Notifications/TenantNotificationHandler.cs`
+- `backend/services/notification-service/src/NotificationService.Infrastructure/Persistence/DapperTenantNotificationRepository.cs`
+- `backend/services/notification-service/src/NotificationService.Infrastructure/Migrations/0002_create_tenant_notification_preferences.sql`
+- `backend/services/notification-service/src/NotificationService.Api/Endpoints/TenantNotificationEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/NotificationGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Notifications/INotificationServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Notifications/NotificationServiceClient.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- Notification route `GET /api/tenants/{tenantId}/notifications/preferences?limit=...` returns tenant-scoped saved preferences with quiet-hours and digest mode defaults when no rows exist.
+- Notification route `PUT /api/tenants/{tenantId}/notifications/preferences` validates event/channel/digest/quiet-hours/audit reason before upserting preferences.
+- Preference update writes audit payload in the same transaction.
+- Gateway forwards preference read/update routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, event/channel/digest/quiet-hours constraints, tenant/event uniqueness, and audit indexes.
+
+Verify:
+```txt
+GitNexus index refreshed; impact LOW for TenantNotificationHandler, ITenantNotificationRepository, DapperTenantNotificationRepository, TenantNotificationEndpoints, NotificationGatewayEndpoints, INotificationServiceClient, and NotificationServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply/API smoke and FE Notification Preferences wiring before this closes the visible UI gap end to end.
+
 **BE-PATIENT-APPOINTMENT-REBOOK-REQUESTS-01 — Implemented/no-test per owner override.**
 
 Goal:

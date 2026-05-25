@@ -49,6 +49,35 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> ListTenantNotificationPreferencesAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/preferences{query}");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> UpdateTenantNotificationPreferencesAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/notifications/preferences")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new("application/json");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static string BuildQuery(string? type, bool? unreadOnly, int? limit)
     {
         var query = new List<string>();

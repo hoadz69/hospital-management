@@ -12,6 +12,8 @@ namespace NotificationService.Infrastructure.Persistence;
 /// </summary>
 public sealed class DapperTenantNotificationRepository : ITenantNotificationRepository
 {
+    private static readonly TenantNotificationQuietHoursPreference DefaultQuietHours = new(true, "22:00", "07:00");
+
     private const string NotificationSelectColumns = """
         id AS Id,
         tenant_id AS TenantId,
@@ -136,6 +138,126 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         return markedRead;
     }
 
+    /// <inheritdoc />
+    public async Task<TenantNotificationPreferencesQueryResult> ListPreferencesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        var command = new CommandDefinition(
+            """
+            SELECT event_id AS EventId,
+                   event_label AS EventLabel,
+                   event_description AS EventDescription,
+                   enabled_channels AS EnabledChannels,
+                   quiet_hours_enabled AS QuietHoursEnabled,
+                   quiet_hours_start AS QuietHoursStart,
+                   quiet_hours_end AS QuietHoursEnd,
+                   digest_mode AS DigestMode
+            FROM notification.tenant_notification_preferences
+            WHERE tenant_id = @TenantId
+            ORDER BY event_id
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, Limit = limit },
+            cancellationToken: cancellationToken);
+
+        var rows = (await db.QueryAsync<TenantNotificationPreferenceRow>(command)).AsList();
+        var first = rows.FirstOrDefault();
+        var quietHours = first is null
+            ? DefaultQuietHours
+            : new TenantNotificationQuietHoursPreference(
+                first.QuietHoursEnabled,
+                first.QuietHoursStart,
+                first.QuietHoursEnd);
+        var digestMode = string.IsNullOrWhiteSpace(first?.DigestMode) ? "realtime" : first.DigestMode;
+        var items = rows
+            .Select(row => new TenantNotificationPreferenceItem(
+                row.EventId,
+                row.EventLabel,
+                row.EventDescription,
+                row.EnabledChannels))
+            .ToArray();
+
+        return new TenantNotificationPreferencesQueryResult(items, quietHours, digestMode);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> UpsertPreferencesAsync(
+        Guid tenantId,
+        IReadOnlyList<TenantNotificationPreferenceItem> items,
+        TenantNotificationQuietHoursPreference quietHours,
+        string digestMode,
+        DateTimeOffset updatedAtUtc,
+        string auditReason,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        await db.OpenAsync(cancellationToken);
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        var updated = 0;
+
+        foreach (var item in items)
+        {
+            updated += await db.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO notification.tenant_notification_preferences
+                    (id, tenant_id, event_id, event_label, event_description, enabled_channels,
+                     quiet_hours_enabled, quiet_hours_start, quiet_hours_end, digest_mode,
+                     created_at_utc, updated_at_utc)
+                VALUES
+                    (@Id, @TenantId, @EventId, @EventLabel, @EventDescription, @EnabledChannels,
+                     @QuietHoursEnabled, @QuietHoursStart, @QuietHoursEnd, @DigestMode,
+                     @UpdatedAtUtc, @UpdatedAtUtc)
+                ON CONFLICT (tenant_id, event_id) DO UPDATE
+                SET event_label = EXCLUDED.event_label,
+                    event_description = EXCLUDED.event_description,
+                    enabled_channels = EXCLUDED.enabled_channels,
+                    quiet_hours_enabled = EXCLUDED.quiet_hours_enabled,
+                    quiet_hours_start = EXCLUDED.quiet_hours_start,
+                    quiet_hours_end = EXCLUDED.quiet_hours_end,
+                    digest_mode = EXCLUDED.digest_mode,
+                    updated_at_utc = EXCLUDED.updated_at_utc
+                """,
+                new
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    item.EventId,
+                    item.EventLabel,
+                    item.EventDescription,
+                    EnabledChannels = item.EnabledChannels.ToArray(),
+                    QuietHoursEnabled = quietHours.Enabled,
+                    QuietHoursStart = quietHours.Start,
+                    QuietHoursEnd = quietHours.End,
+                    DigestMode = digestMode,
+                    UpdatedAtUtc = updatedAtUtc.UtcDateTime
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+        }
+
+        await InsertPreferenceAuditAsync(
+            db,
+            transaction,
+            tenantId,
+            items,
+            quietHours,
+            digestMode,
+            updated,
+            updatedAtUtc,
+            auditReason,
+            actorId,
+            correlationId,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return updated;
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 
     private static Task InsertReadAuditAsync(
@@ -173,5 +295,71 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             },
             transaction,
             cancellationToken: cancellationToken));
+    }
+
+    private static Task InsertPreferenceAuditAsync(
+        IDbConnection db,
+        IDbTransaction transaction,
+        Guid tenantId,
+        IReadOnlyList<TenantNotificationPreferenceItem> items,
+        TenantNotificationQuietHoursPreference quietHours,
+        string digestMode,
+        int updated,
+        DateTimeOffset updatedAtUtc,
+        string auditReason,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var preferencesJson = JsonSerializer.Serialize(new
+        {
+            items = items.Select(item => new
+            {
+                item.EventId,
+                item.EnabledChannels
+            }),
+            quietHours,
+            digestMode
+        });
+
+        return db.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO notification.tenant_notification_preference_audit_logs
+                (id, tenant_id, preferences_json, updated_count, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, CAST(@PreferencesJson AS jsonb), @UpdatedCount, @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            new
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PreferencesJson = preferencesJson,
+                UpdatedCount = updated,
+                AuditReason = auditReason,
+                ActorId = actorId,
+                CorrelationId = correlationId,
+                CreatedAtUtc = updatedAtUtc.UtcDateTime
+            },
+            transaction,
+            cancellationToken: cancellationToken));
+    }
+
+    private sealed class TenantNotificationPreferenceRow
+    {
+        public string EventId { get; init; } = string.Empty;
+
+        public string EventLabel { get; init; } = string.Empty;
+
+        public string EventDescription { get; init; } = string.Empty;
+
+        public string[] EnabledChannels { get; init; } = [];
+
+        public bool QuietHoursEnabled { get; init; }
+
+        public string QuietHoursStart { get; init; } = "22:00";
+
+        public string QuietHoursEnd { get; init; } = "07:00";
+
+        public string DigestMode { get; init; } = "realtime";
     }
 }

@@ -1387,7 +1387,7 @@ Shared acceptance for local-draft cleanup:
 
 Frontend local-draft cleanup is paused:
 - Do not create additional FE-only local draft cards by default.
-- Wait for `BE-NEXT-PROVIDER-PERSISTENCE-01` to produce an approved backend/API contract, then wire the matching FE page to real persistence.
+- Backend contract now exists for Notification Preferences (`GET/PUT /api/tenants/{tenantId}/notifications/preferences`); next FE candidate is wiring `NotificationPreferencesPage.vue` to that API while preserving local fallback.
 - FE-only work is allowed only for visual/Figma correction, real UI bug, or owner-explicit UI cleanup.
 - If owner asks commit split, keep cleanup/docs separate from any later API-wiring code.
 

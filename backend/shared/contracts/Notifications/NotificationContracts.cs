@@ -55,3 +55,71 @@ public sealed record MarkTenantNotificationsReadRequest(
 public sealed record MarkTenantNotificationsReadResponse(
     int MarkedRead,
     DateTimeOffset ReadAtUtc);
+
+/// <summary>
+/// Một dòng cấu hình kênh nhận notification theo sự kiện trong phạm vi tenant.
+/// </summary>
+/// <param name="EventId">Mã sự kiện nghiệp vụ, ví dụ booking-created hoặc lab-result-ready.</param>
+/// <param name="EventLabel">Nhãn hiển thị cho Clinic Admin.</param>
+/// <param name="EventDescription">Mô tả ngắn giúp UI giải thích sự kiện.</param>
+/// <param name="EnabledChannels">Danh sách kênh đang bật cho sự kiện.</param>
+public sealed record TenantNotificationPreferenceItem(
+    string EventId,
+    string EventLabel,
+    string EventDescription,
+    IReadOnlyList<string> EnabledChannels);
+
+/// <summary>
+/// Cấu hình quiet hours dùng để tạm ngưng delivery ngoài khung giờ cho phép.
+/// </summary>
+/// <param name="Enabled">Cho biết quiet hours đang bật hay tắt.</param>
+/// <param name="Start">Giờ bắt đầu dạng HH:mm theo timezone tenant đã chọn ở tầng cấu hình.</param>
+/// <param name="End">Giờ kết thúc dạng HH:mm theo timezone tenant đã chọn ở tầng cấu hình.</param>
+public sealed record TenantNotificationQuietHoursPreference(
+    bool Enabled,
+    string Start,
+    string End);
+
+/// <summary>
+/// Response cấu hình notification preference hiện tại của tenant.
+/// </summary>
+/// <param name="Items">Các cấu hình sự kiện đã tenant-scope.</param>
+/// <param name="QuietHours">Cấu hình quiet hours áp dụng chung cho tenant.</param>
+/// <param name="DigestMode">Cadence gom notification như realtime, hourly hoặc daily-summary.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, ví dụ read-model PostgreSQL.</param>
+public sealed record TenantNotificationPreferencesResponse(
+    IReadOnlyList<TenantNotificationPreferenceItem> Items,
+    TenantNotificationQuietHoursPreference QuietHours,
+    string DigestMode,
+    string Source);
+
+/// <summary>
+/// Một dòng preference cần cập nhật trong request lưu cấu hình notification.
+/// </summary>
+/// <param name="EventId">Mã sự kiện nghiệp vụ cần cập nhật.</param>
+/// <param name="EnabledChannels">Danh sách kênh muốn bật cho sự kiện.</param>
+public sealed record UpdateTenantNotificationPreferenceItem(
+    string EventId,
+    IReadOnlyList<string> EnabledChannels);
+
+/// <summary>
+/// Request lưu cấu hình notification preference tenant-scoped.
+/// </summary>
+/// <param name="Items">Danh sách preference theo sự kiện cần upsert.</param>
+/// <param name="QuietHours">Cấu hình quiet hours áp dụng chung cho tenant.</param>
+/// <param name="DigestMode">Cadence gom notification cần lưu.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi thay đổi cấu hình delivery.</param>
+public sealed record UpdateTenantNotificationPreferencesRequest(
+    IReadOnlyList<UpdateTenantNotificationPreferenceItem> Items,
+    TenantNotificationQuietHoursPreference QuietHours,
+    string DigestMode,
+    string AuditReason);
+
+/// <summary>
+/// Response sau khi lưu notification preference.
+/// </summary>
+/// <param name="Updated">Số dòng preference được upsert.</param>
+/// <param name="UpdatedAtUtc">Thời điểm cập nhật theo UTC.</param>
+public sealed record UpdateTenantNotificationPreferencesResponse(
+    int Updated,
+    DateTimeOffset UpdatedAtUtc);

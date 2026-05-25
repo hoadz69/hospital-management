@@ -42,6 +42,42 @@ public interface ITenantNotificationRepository
         string? actorId,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đọc cấu hình notification preference đã lưu cho tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu cấu hình.</param>
+    /// <param name="limit">Số dòng tối đa cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Preference đã lưu cùng cấu hình chung của tenant.</returns>
+    Task<TenantNotificationPreferencesQueryResult> ListPreferencesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Upsert notification preference và ghi audit trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu cấu hình.</param>
+    /// <param name="items">Danh sách preference đã validate.</param>
+    /// <param name="quietHours">Quiet hours đã validate.</param>
+    /// <param name="digestMode">Digest mode đã validate.</param>
+    /// <param name="updatedAtUtc">Thời điểm cập nhật theo UTC.</param>
+    /// <param name="auditReason">Lý do audit đã validate.</param>
+    /// <param name="actorId">Actor thao tác nếu xác định được.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Số dòng preference được upsert.</returns>
+    Task<int> UpsertPreferencesAsync(
+        Guid tenantId,
+        IReadOnlyList<TenantNotificationPreferenceItem> items,
+        TenantNotificationQuietHoursPreference quietHours,
+        string digestMode,
+        DateTimeOffset updatedAtUtc,
+        string auditReason,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -54,3 +90,14 @@ public sealed record TenantNotificationInboxQueryResult(
     IReadOnlyList<TenantNotificationInboxItem> Items,
     int Total,
     int Unread);
+
+/// <summary>
+/// Kết quả đọc notification preference từ repository.
+/// </summary>
+/// <param name="Items">Các preference theo sự kiện đã map sang shared contract.</param>
+/// <param name="QuietHours">Quiet hours lưu chung trên các dòng preference.</param>
+/// <param name="DigestMode">Digest mode lưu chung trên các dòng preference.</param>
+public sealed record TenantNotificationPreferencesQueryResult(
+    IReadOnlyList<TenantNotificationPreferenceItem> Items,
+    TenantNotificationQuietHoursPreference QuietHours,
+    string DigestMode);

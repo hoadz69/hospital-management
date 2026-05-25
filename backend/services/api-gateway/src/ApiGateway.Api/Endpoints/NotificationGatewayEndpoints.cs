@@ -61,6 +61,37 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayMarkTenantNotificationsRead");
 
+        // Forward preference read-model; Gateway giữ vai trò tenant guard và không đọc DB Notification.
+        group.MapGet("/preferences", async (
+            Guid tenantId,
+            int? limit,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListTenantNotificationPreferencesAsync(
+                tenantId,
+                limit,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListTenantNotificationPreferences");
+
+        // Forward preference update để Notification Service tự ghi persistence/audit trong transaction.
+        group.MapPut("/preferences", async (
+            Guid tenantId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdateTenantNotificationPreferencesAsync(
+                tenantId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdateTenantNotificationPreferences");
+
         return endpoints;
     }
 

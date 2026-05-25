@@ -8,11 +8,38 @@ namespace NotificationService.Application.Notifications;
 /// </summary>
 public sealed class TenantNotificationHandler
 {
+    private static readonly IReadOnlyDictionary<string, NotificationPreferenceTemplate> PreferenceTemplates =
+        new Dictionary<string, NotificationPreferenceTemplate>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["booking-created"] = new("booking-created", "Booking mới", "Lịch mới từ public booking hoặc nhân viên tạo"),
+            ["booking-cancelled"] = new("booking-cancelled", "Booking hủy", "Bệnh nhân hoặc lễ tân hủy lịch"),
+            ["payment-received"] = new("payment-received", "Payment received", "Thanh toán hóa đơn hoặc đặt cọc đã ghi nhận"),
+            ["no-show"] = new("no-show", "No-show", "Lịch hẹn quá giờ nhưng bệnh nhân chưa tới"),
+            ["reschedule"] = new("reschedule", "Reschedule", "Đổi bác sĩ, phòng hoặc khung giờ khám"),
+            ["lab-result-ready"] = new("lab-result-ready", "Lab result ready", "Kết quả xét nghiệm sẵn sàng cho bác sĩ hoặc bệnh nhân"),
+            ["system-alert"] = new("system-alert", "System alert", "Cảnh báo vận hành, tích hợp hoặc bảo mật")
+        };
+
     private static readonly HashSet<string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "booking",
         "payment",
         "alert"
+    };
+
+    private static readonly HashSet<string> AllowedPreferenceChannels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "in-app",
+        "email",
+        "sms",
+        "zalo-oa"
+    };
+
+    private static readonly HashSet<string> AllowedDigestModes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "realtime",
+        "hourly",
+        "daily-summary"
     };
 
     private readonly ITenantNotificationRepository _repository;
@@ -103,6 +130,85 @@ public sealed class TenantNotificationHandler
             new MarkTenantNotificationsReadResponse(markedRead, readAtUtc));
     }
 
+    /// <summary>
+    /// Đọc cấu hình notification preference tenant-scoped đã lưu trong Notification Service.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc preference.</param>
+    /// <param name="limit">Số dòng tối đa client yêu cầu.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Kết quả preference hoặc lỗi validation.</returns>
+    public async Task<Result<TenantNotificationPreferencesResponse>> ListPreferencesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var clampedLimit = Math.Clamp(limit, 1, 50);
+        var queryResult = await _repository.ListPreferencesAsync(tenantId, clampedLimit, cancellationToken);
+
+        return Result<TenantNotificationPreferencesResponse>.Success(
+            new TenantNotificationPreferencesResponse(
+                queryResult.Items,
+                queryResult.QuietHours,
+                queryResult.DigestMode,
+                "read-model"));
+    }
+
+    /// <summary>
+    /// Lưu preference notification và ghi audit cấu hình cho tenant hiện tại.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu preference.</param>
+    /// <param name="request">Request cập nhật preference từ API layer.</param>
+    /// <param name="actorId">Actor thao tác nếu lấy được từ user context.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Response số dòng được cập nhật hoặc lỗi validation.</returns>
+    public async Task<Result<UpdateTenantNotificationPreferencesResponse>> UpdatePreferencesAsync(
+        Guid tenantId,
+        UpdateTenantNotificationPreferencesRequest request,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.AuditReason))
+        {
+            return Result<UpdateTenantNotificationPreferencesResponse>.Failure(NotificationErrors.AuditReasonRequired);
+        }
+
+        var digestMode = NormalizeDigestMode(request.DigestMode);
+        if (digestMode is null)
+        {
+            return Result<UpdateTenantNotificationPreferencesResponse>.Failure(NotificationErrors.InvalidDigestMode);
+        }
+
+        if (request.QuietHours is null
+            || !IsValidClock(request.QuietHours.Start)
+            || !IsValidClock(request.QuietHours.End))
+        {
+            return Result<UpdateTenantNotificationPreferencesResponse>.Failure(NotificationErrors.InvalidQuietHours);
+        }
+
+        var normalizedItems = NormalizePreferenceItems(request.Items);
+        if (normalizedItems is null)
+        {
+            return Result<UpdateTenantNotificationPreferencesResponse>.Failure(NotificationErrors.InvalidPreference);
+        }
+
+        var updatedAtUtc = DateTimeOffset.UtcNow;
+        var updated = await _repository.UpsertPreferencesAsync(
+            tenantId,
+            normalizedItems,
+            request.QuietHours,
+            digestMode,
+            updatedAtUtc,
+            request.AuditReason.Trim(),
+            actorId,
+            correlationId,
+            cancellationToken);
+
+        return Result<UpdateTenantNotificationPreferencesResponse>.Success(
+            new UpdateTenantNotificationPreferencesResponse(updated, updatedAtUtc));
+    }
+
     private const string InvalidTypeSentinel = "__invalid_notification_type__";
 
     private static string? NormalizeType(string? type)
@@ -125,6 +231,66 @@ public sealed class TenantNotificationHandler
 
         return notificationIds.Where(id => id != Guid.Empty).Distinct().ToArray();
     }
+
+    private static string? NormalizeDigestMode(string? digestMode)
+    {
+        if (string.IsNullOrWhiteSpace(digestMode))
+        {
+            return null;
+        }
+
+        var normalized = digestMode.Trim().ToLowerInvariant();
+        return AllowedDigestModes.Contains(normalized) ? normalized : null;
+    }
+
+    private static bool IsValidClock(string? value)
+    {
+        return TimeOnly.TryParseExact(value, "HH:mm", out _);
+    }
+
+    private static IReadOnlyList<TenantNotificationPreferenceItem>? NormalizePreferenceItems(
+        IReadOnlyList<UpdateTenantNotificationPreferenceItem>? items)
+    {
+        if (items is null || items.Count == 0 || items.Count > PreferenceTemplates.Count)
+        {
+            return null;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var normalized = new List<TenantNotificationPreferenceItem>(items.Count);
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item.EventId)
+                || !PreferenceTemplates.TryGetValue(item.EventId.Trim(), out var template)
+                || !seen.Add(template.EventId))
+            {
+                return null;
+            }
+
+            var channels = item.EnabledChannels?
+                .Where(channel => !string.IsNullOrWhiteSpace(channel))
+                .Select(channel => channel.Trim().ToLowerInvariant())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (channels is null || channels.Any(channel => !AllowedPreferenceChannels.Contains(channel)))
+            {
+                return null;
+            }
+
+            normalized.Add(new TenantNotificationPreferenceItem(
+                template.EventId,
+                template.EventLabel,
+                template.EventDescription,
+                channels));
+        }
+
+        return normalized;
+    }
+
+    private sealed record NotificationPreferenceTemplate(
+        string EventId,
+        string EventLabel,
+        string EventDescription);
 }
 
 /// <summary>
@@ -152,4 +318,25 @@ public static class NotificationErrors
     public static Error TooManyIds { get; } = new(
         "notifications.too_many_ids",
         "A mark-read request can include at most 100 notification ids.");
+
+    /// <summary>
+    /// Preference request chứa event hoặc channel ngoài whitelist.
+    /// </summary>
+    public static Error InvalidPreference { get; } = new(
+        "notifications.invalid_preference",
+        "Notification preference contains an unsupported event or channel.");
+
+    /// <summary>
+    /// Digest mode không thuộc các cadence đang hỗ trợ.
+    /// </summary>
+    public static Error InvalidDigestMode { get; } = new(
+        "notifications.invalid_digest_mode",
+        "Digest mode must be realtime, hourly, or daily-summary.");
+
+    /// <summary>
+    /// Quiet hours không dùng định dạng HH:mm hợp lệ.
+    /// </summary>
+    public static Error InvalidQuietHours { get; } = new(
+        "notifications.invalid_quiet_hours",
+        "Quiet hours must use HH:mm values.");
 }

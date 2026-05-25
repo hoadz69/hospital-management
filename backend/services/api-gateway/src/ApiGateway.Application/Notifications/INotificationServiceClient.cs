@@ -36,4 +36,32 @@ public interface INotificationServiceClient
         Stream body,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET cấu hình notification preference của tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc preference.</param>
+    /// <param name="limit">Số dòng tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
+    Task<HttpResponseMessage> ListTenantNotificationPreferencesAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT lưu cấu hình notification preference theo tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu preference.</param>
+    /// <param name="body">Request body cần relay sang Notification Service.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
+    Task<HttpResponseMessage> UpdateTenantNotificationPreferencesAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }
