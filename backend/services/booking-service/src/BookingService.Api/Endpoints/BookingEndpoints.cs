@@ -86,6 +86,47 @@ public static class BookingEndpoints
             var item = await handler.GetPatientAppointmentHistoryAsync(tenantId, patientId, appointmentId);
             return item is null ? Results.NotFound() : Results.Ok(PatientAppointmentHistoryResponse.FromEntry(item));
         });
+
+        // Đọc action rating/rebook intent đã lưu cho patient portal; provider workflow vẫn là slice sau.
+        patientPortalGroup.MapGet("/actions", async (Guid tenantId, Guid patientId, int? limit, BookingHandler handler) =>
+        {
+            var items = await handler.ListPatientAppointmentActionsAsync(tenantId, patientId, limit ?? 20);
+            return Results.Ok(new
+            {
+                items = items.Select(PatientAppointmentActionResponse.FromEntry).ToArray(),
+                total = items.Count
+            });
+        });
+
+        // Ghi action rating/rebook intent trong đúng tenant/bệnh nhân/lịch hẹn.
+        patientPortalGroup.MapPost("/{appointmentId:guid}/actions", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid appointmentId,
+            RegisterPatientAppointmentActionRequest request,
+            BookingHandler handler) =>
+        {
+            try
+            {
+                var item = await handler.RegisterPatientAppointmentActionAsync(
+                    tenantId,
+                    patientId,
+                    appointmentId,
+                    request.ActionType,
+                    request.RatingScore,
+                    request.Detail,
+                    request.AuditReason);
+                return item is null
+                    ? Results.NotFound()
+                    : Results.Accepted(
+                        $"/api/tenants/{tenantId}/patients/{patientId}/appointments/actions/{item.Id}",
+                        PatientAppointmentActionResponse.FromEntry(item));
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -220,4 +261,57 @@ public sealed record PatientAppointmentHistoryResponse(
 
         return JsonSerializer.Deserialize<string[]>(actionsJson, ActionJsonOptions) ?? [];
     }
+}
+
+/// <summary>
+/// Request ghi nhận action rating/rebook intent của bệnh nhân trên một lịch hẹn patient portal.
+/// </summary>
+/// <param name="ActionType">Loại action cần ghi, hiện hỗ trợ rating hoặc rebook.</param>
+/// <param name="RatingScore">Điểm đánh giá 1..5 khi action là rating.</param>
+/// <param name="Detail">Bối cảnh ngắn từ UI để hỗ trợ vận hành.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi action liên quan dữ liệu bệnh nhân.</param>
+public sealed record RegisterPatientAppointmentActionRequest(
+    string ActionType,
+    int? RatingScore,
+    string? Detail,
+    string AuditReason);
+
+/// <summary>
+/// Response action rating/rebook intent của bệnh nhân đã được tenant/patient-scope.
+/// </summary>
+/// <param name="Id">ID action đã lưu.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+/// <param name="PatientId">Bệnh nhân phát sinh action.</param>
+/// <param name="AppointmentId">Lịch hẹn mà action gắn vào.</param>
+/// <param name="ActionType">Loại action đã ghi.</param>
+/// <param name="RatingScore">Điểm đánh giá nếu action là rating.</param>
+/// <param name="Detail">Bối cảnh ngắn của action.</param>
+/// <param name="AuditReason">Lý do audit đã lưu cùng action.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo action theo UTC.</param>
+public sealed record PatientAppointmentActionResponse(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    Guid AppointmentId,
+    string ActionType,
+    int? RatingScore,
+    string Detail,
+    string AuditReason,
+    DateTime CreatedAtUtc)
+{
+    /// <summary>
+    /// Chuyển action entry nội bộ sang response contract trả qua HTTP.
+    /// </summary>
+    /// <param name="entry">Action entry đã đọc từ Application/Repository.</param>
+    /// <returns>Response contract tương ứng để serialize cho client.</returns>
+    public static PatientAppointmentActionResponse FromEntry(PatientAppointmentActionEntry entry) => new(
+        entry.Id,
+        entry.TenantId,
+        entry.PatientId,
+        entry.AppointmentId,
+        entry.ActionType,
+        entry.RatingScore,
+        entry.Detail,
+        entry.AuditReason,
+        entry.CreatedAtUtc);
 }

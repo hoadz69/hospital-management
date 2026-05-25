@@ -43,6 +43,22 @@ public interface IAppointmentRepository
     Task<PatientAppointmentHistoryEntry?> GetPatientAppointmentHistoryAsync(Guid tenantId, Guid patientId, Guid appointmentId);
 
     /// <summary>
+    /// Lưu một action của bệnh nhân trên lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="entry">Action đã được Application validate tenant/patient/appointment scope.</param>
+    /// <returns>Task hoàn thành khi action được lưu.</returns>
+    Task InsertPatientAppointmentActionAsync(PatientAppointmentActionEntry entry);
+
+    /// <summary>
+    /// Đọc action gần nhất của một bệnh nhân trên lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc action.</param>
+    /// <param name="limit">Số action tối đa cần lấy.</param>
+    /// <returns>Danh sách action mới nhất trong đúng tenant/bệnh nhân.</returns>
+    Task<IReadOnlyList<PatientAppointmentActionEntry>> ListPatientAppointmentActionsAsync(Guid tenantId, Guid patientId, int limit);
+
+    /// <summary>
     /// Lay chi tiet mot lich hen theo ID va tenant.
     /// </summary>
     /// <param name="tenantId">ID tenant so huu.</param>
@@ -99,3 +115,26 @@ public sealed record PatientAppointmentHistoryEntry(
     string Notes,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);
+
+/// <summary>
+/// Action provider-free của bệnh nhân trên một lịch hẹn patient portal, ví dụ rating hoặc rebook intent.
+/// </summary>
+/// <param name="Id">ID action dùng để truy vết.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+/// <param name="PatientId">Bệnh nhân phát sinh action.</param>
+/// <param name="AppointmentId">Lịch hẹn mà action gắn vào.</param>
+/// <param name="ActionType">Loại action, hiện hỗ trợ rating và rebook.</param>
+/// <param name="RatingScore">Điểm đánh giá nếu action là rating.</param>
+/// <param name="Detail">Bối cảnh ngắn hoặc ghi chú UI của action.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi action patient portal.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo action theo UTC.</param>
+public sealed record PatientAppointmentActionEntry(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    Guid AppointmentId,
+    string ActionType,
+    int? RatingScore,
+    string Detail,
+    string AuditReason,
+    DateTime CreatedAtUtc);

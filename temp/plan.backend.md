@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-PATIENT-APPOINTMENT-ACTIONS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist patient portal appointment rating/rebook intents in Booking Service instead of leaving those actions local-only.
+
+Scope:
+- Booking Service Application/Infrastructure/API + API Gateway forward route/client.
+- Provider-free action persistence only; no slot hold, actual rebook workflow, rating moderation, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Migrations/0003_create_patient_appointment_actions.sql`
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- Booking route `POST /api/tenants/{tenantId}/patients/{patientId}/appointments/{appointmentId}/actions` validates tenant/patient/appointment scope before persisting action.
+- Rating action requires score 1..5; rebook action must not include score.
+- Booking route `GET /api/tenants/{tenantId}/patients/{patientId}/appointments/actions?limit=...` returns latest actions for matching tenant/patient.
+- Gateway forwards list/register routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, patient/appointment fields, action/rating/audit constraints, and indexes for tenant/patient and appointment trace.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler/DapperAppointmentRepository/BookingEndpoints/BookingGatewayEndpoints/BookingServiceClient/IBookingServiceClient and MEDIUM for IAppointmentRepository due interface implementation/import blast radius.
+Tests/build/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source implemented only. Needs later build/test and runtime migration smoke before marking Done under the default backend gate.
+
 **BE-PATIENT-PORTAL-ACTION-AUDIT-01 — Done/Verified source/local + runtime-smoke.**
 
 Goal:

@@ -49,6 +49,17 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
         created_at_utc AS CreatedAtUtc,
         updated_at_utc AS UpdatedAtUtc
         """;
+    private const string PatientAppointmentActionSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        patient_id AS PatientId,
+        appointment_id AS AppointmentId,
+        action_type AS ActionType,
+        rating_score AS RatingScore,
+        detail AS Detail,
+        audit_reason AS AuditReason,
+        created_at_utc AS CreatedAtUtc
+        """;
 
     public DapperAppointmentRepository(IConfiguration configuration)
     {
@@ -121,6 +132,64 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
             WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @AppointmentId
             """,
             new { TenantId = tenantId, PatientId = patientId, AppointmentId = appointmentId });
+    }
+
+    /// <summary>
+    /// Lưu action rating/rebook intent của bệnh nhân trên lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="entry">Action đã được Application validate tenant/patient/appointment scope.</param>
+    /// <returns>Task hoàn thành khi insert xong.</returns>
+    public async Task InsertPatientAppointmentActionAsync(PatientAppointmentActionEntry entry)
+    {
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            INSERT INTO booking.patient_appointment_actions (
+                id,
+                tenant_id,
+                patient_id,
+                appointment_id,
+                action_type,
+                rating_score,
+                detail,
+                audit_reason,
+                created_at_utc
+            )
+            VALUES (
+                @Id,
+                @TenantId,
+                @PatientId,
+                @AppointmentId,
+                @ActionType,
+                @RatingScore,
+                @Detail,
+                @AuditReason,
+                @CreatedAtUtc
+            )
+            """,
+            entry);
+    }
+
+    /// <summary>
+    /// Đọc action rating/rebook intent gần nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc action.</param>
+    /// <param name="limit">Số action tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách action mới nhất.</returns>
+    public async Task<IReadOnlyList<PatientAppointmentActionEntry>> ListPatientAppointmentActionsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientAppointmentActionEntry>(
+            $"""
+            SELECT {PatientAppointmentActionSelectColumns}
+            FROM booking.patient_appointment_actions
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
     }
 
     public async Task<AppointmentEntity?> GetByIdAsync(Guid tenantId, Guid appointmentId)

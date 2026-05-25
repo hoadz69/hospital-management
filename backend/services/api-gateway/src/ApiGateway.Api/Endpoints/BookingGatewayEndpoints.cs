@@ -107,6 +107,38 @@ public static class BookingGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayGetPatientAppointment");
 
+        // Forward action rating/rebook intent của patient portal; Gateway giữ vai trò relay, không ghi DB.
+        patientPortalGroup.MapGet("/actions", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientAppointmentActionsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientAppointmentActions");
+
+        // Forward ghi action rating/rebook intent trong đúng tenant/bệnh nhân/lịch hẹn.
+        patientPortalGroup.MapPost("/{appointmentId:guid}/actions", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid appointmentId,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RegisterPatientAppointmentActionAsync(
+                tenantId,
+                patientId,
+                appointmentId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRegisterPatientAppointmentAction");
+
         return endpoints;
     }
 

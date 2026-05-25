@@ -54,6 +54,8 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/actions"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}/actions"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("POST", "/api/tenants/{tenantId:guid}/patients/"),
@@ -624,6 +626,28 @@ public sealed class ClinicOperationsGatewayEndpointTests
             LastCorrelationId = correlationId;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> ListPatientAppointmentActionsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> RegisterPatientAppointmentActionAsync(Guid tenantId, Guid patientId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
             {
                 Content = JsonContent.Create(new ForwardedResponse(tenantId))
             });

@@ -90,6 +90,83 @@ public sealed class BookingHandler
     }
 
     /// <summary>
+    /// Ghi action rating/rebook intent của bệnh nhân trên lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân phát sinh action.</param>
+    /// <param name="appointmentId">Lịch hẹn mà action gắn vào.</param>
+    /// <param name="actionType">Loại action: rating hoặc rebook.</param>
+    /// <param name="ratingScore">Điểm đánh giá 1..5 khi action là rating.</param>
+    /// <param name="detail">Bối cảnh ngắn của action từ UI.</param>
+    /// <param name="auditReason">Lý do audit bắt buộc cho action patient portal.</param>
+    /// <returns>Action đã lưu, hoặc null nếu lịch hẹn không thuộc đúng tenant/bệnh nhân.</returns>
+    public async Task<PatientAppointmentActionEntry?> RegisterPatientAppointmentActionAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid appointmentId,
+        string actionType,
+        int? ratingScore,
+        string? detail,
+        string auditReason)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (appointmentId == Guid.Empty)
+            throw new ArgumentException("Appointment id bat buoc.", nameof(appointmentId));
+
+        var normalizedActionType = (actionType ?? string.Empty).Trim().ToLowerInvariant();
+        if (normalizedActionType is not ("rating" or "rebook"))
+            throw new ArgumentException("Action lich hen patient portal khong hop le.", nameof(actionType));
+        if (normalizedActionType == "rating" && (ratingScore is null or < 1 or > 5))
+            throw new ArgumentException("Diem danh gia phai tu 1 den 5.", nameof(ratingScore));
+        if (normalizedActionType == "rebook" && ratingScore is not null)
+            throw new ArgumentException("Rebook action khong nhan diem danh gia.", nameof(ratingScore));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi ghi appointment action.", nameof(auditReason));
+
+        var appointment = await _repo.GetPatientAppointmentHistoryAsync(tenantId, patientId, appointmentId);
+        if (appointment is null)
+            return null;
+
+        var entry = new PatientAppointmentActionEntry(
+            Guid.NewGuid(),
+            tenantId,
+            patientId,
+            appointmentId,
+            normalizedActionType,
+            ratingScore,
+            detail?.Trim() ?? string.Empty,
+            auditReason.Trim(),
+            DateTime.UtcNow);
+
+        await _repo.InsertPatientAppointmentActionAsync(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Đọc action rating/rebook intent gần nhất của bệnh nhân trên patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc action.</param>
+    /// <param name="limit">Số action tối đa client yêu cầu, được clamp trong biên an toàn.</param>
+    /// <returns>Danh sách action trong đúng tenant/bệnh nhân.</returns>
+    public Task<IReadOnlyList<PatientAppointmentActionEntry>> ListPatientAppointmentActionsAsync(
+        Guid tenantId,
+        Guid patientId,
+        int limit = 20)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var safeLimit = Math.Clamp(limit, 1, 50);
+        return _repo.ListPatientAppointmentActionsAsync(tenantId, patientId, safeLimit);
+    }
+
+    /// <summary>
     /// Lay chi tiet mot lich hen.
     /// </summary>
     /// <param name="tenantId">Tenant context bat buoc.</param>
