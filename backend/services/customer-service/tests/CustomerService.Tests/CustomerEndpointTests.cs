@@ -49,7 +49,9 @@ public sealed class CustomerEndpointTests
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/medical-background"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions"),
-            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions")
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/messages/{threadId:guid}/read"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/messages/{threadId:guid}/messages")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -440,6 +442,88 @@ public sealed class CustomerEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         await fixture.PatientRepository.DidNotReceive().InsertPatientPortalActionAuditAsync(
+            Arg.Any<PatientPortalActionAuditEntry>());
+    }
+
+    [Fact]
+    public async Task MarkPatientMessageThreadReadRoute_ValidTenantHeader_UpdatesThreadAndPersistsAudit()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var threadId = Guid.NewGuid();
+        var updatedThread = new PatientMessageThreadEntry(
+            threadId,
+            tenantId,
+            patientId,
+            "BS. Nguyen",
+            "Noi tong quat",
+            "Hen tai kham",
+            DateTime.UtcNow,
+            0,
+            "[]",
+            DateTime.UtcNow.AddDays(-1),
+            DateTime.UtcNow);
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Mai Lan",
+            Phone = "0901234567",
+            Status = "active"
+        });
+        fixture.PatientRepository
+            .MarkPatientMessageThreadReadAsync(
+                tenantId,
+                patientId,
+                threadId,
+                Arg.Any<PatientPortalActionAuditEntry>())
+            .Returns(updatedThread);
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Correlation-Id", "corr-message-read");
+        request.Content = JsonContent.Create(new MarkPatientMessageThreadReadRequest("Benh nhan da doc tin nhan"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientMessageThreadResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(threadId, body.Id);
+        Assert.Equal(0, body.UnreadCount);
+        await fixture.PatientRepository.Received(1).MarkPatientMessageThreadReadAsync(
+            tenantId,
+            patientId,
+            threadId,
+            Arg.Is<PatientPortalActionAuditEntry>(entry =>
+                entry.TenantId == tenantId
+                && entry.PatientId == patientId
+                && entry.ActionType == "mark-read"
+                && entry.Surface == "messages"
+                && entry.TargetId == threadId.ToString("D")
+                && entry.AuditReason == "Benh nhan da doc tin nhan"
+                && entry.CorrelationId == "corr-message-read"));
+    }
+
+    [Fact]
+    public async Task MarkPatientMessageThreadReadRoute_MissingAuditReason_ReturnsBadRequestWithoutUpdate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var threadId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new MarkPatientMessageThreadReadRequest(""));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await fixture.PatientRepository.DidNotReceive().MarkPatientMessageThreadReadAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
             Arg.Any<PatientPortalActionAuditEntry>());
     }
 

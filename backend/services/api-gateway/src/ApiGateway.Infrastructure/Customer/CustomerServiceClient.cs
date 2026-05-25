@@ -195,6 +195,44 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>
+    /// Gửi PUT sang Customer Service để đánh dấu một thread tin nhắn đã đọc.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đánh dấu đã đọc.</param>
+    /// <param name="body">Request body JSON chứa audit reason.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> MarkPatientMessageThreadReadAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để append tin nhắn patient vào thread hiện có.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân gửi tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn nhận nội dung mới.</param>
+    /// <param name="body">Request body JSON chứa nội dung tin nhắn và audit reason.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> SendPatientMessageAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/messages");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
     {
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());

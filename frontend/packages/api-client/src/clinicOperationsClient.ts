@@ -20,10 +20,12 @@ import type {
   PatientLabResult,
   PatientLabResultListResponse,
   PatientLabResultStatus,
+  MarkPatientMessageThreadReadRequest,
   PatientMessageItem,
   PatientMessageSender,
   PatientMessageThread,
   PatientMessageThreadListResponse,
+  SendPatientMessageRequest,
   PatientPortalActionAudit,
   PatientPortalActionListResponse,
   PatientGender,
@@ -189,6 +191,16 @@ export type ClinicOperationsClient = {
   markPatientLabResultRead(patientId: string, labResultId: string, auditReason: string): Promise<PatientLabResult>;
   listPatientMessageThreads(patientId: string, limit?: number): Promise<PatientMessageThreadListResponse>;
   getPatientMessageThread(patientId: string, threadId: string): Promise<PatientMessageThread>;
+  markPatientMessageThreadRead(
+    patientId: string,
+    threadId: string,
+    request: MarkPatientMessageThreadReadRequest
+  ): Promise<PatientMessageThread>;
+  sendPatientMessage(
+    patientId: string,
+    threadId: string,
+    request: SendPatientMessageRequest
+  ): Promise<PatientMessageThread>;
   listPatientPortalActions(patientId: string, limit?: number): Promise<PatientPortalActionListResponse>;
   registerPatientPortalAction(
     patientId: string,
@@ -924,6 +936,28 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
     async getPatientMessageThread(patientId, threadId) {
       const raw = await http.request<BackendPatientMessageThread>(
         `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages/${encodeURIComponent(threadId)}`
+      );
+      return adaptPatientMessageThread(raw);
+    },
+
+    async markPatientMessageThreadRead(patientId, threadId, request) {
+      const raw = await http.request<BackendPatientMessageThread>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages/${encodeURIComponent(threadId)}/read`,
+        {
+          method: "PUT",
+          body: request
+        }
+      );
+      return adaptPatientMessageThread(raw);
+    },
+
+    async sendPatientMessage(patientId, threadId, request) {
+      const raw = await http.request<BackendPatientMessageThread>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages/${encodeURIComponent(threadId)}/messages`,
+        {
+          method: "POST",
+          body: request
+        }
       );
       return adaptPatientMessageThread(raw);
     },

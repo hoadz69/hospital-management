@@ -75,6 +75,32 @@ public interface IPatientRepository
     /// <param name="threadId">ID thread tin nhắn cần đọc.</param>
     /// <returns>Thread tin nhắn nếu tồn tại trong đúng tenant/bệnh nhân; ngược lại trả null.</returns>
     Task<PatientMessageThreadEntry?> GetPatientMessageThreadAsync(Guid tenantId, Guid patientId, Guid threadId);
+
+    /// <summary>
+    /// Đánh dấu một thread tin nhắn đã đọc và ghi audit portal trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân và thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đánh dấu đã đọc.</param>
+    /// <param name="auditEntry">Audit entry ghi lại hành động mark-read của patient portal.</param>
+    /// <returns>Thread tin nhắn sau cập nhật nếu tồn tại trong đúng scope; ngược lại trả null.</returns>
+    Task<PatientMessageThreadEntry?> MarkPatientMessageThreadReadAsync(Guid tenantId, Guid patientId, Guid threadId, PatientPortalActionAuditEntry auditEntry);
+
+    /// <summary>
+    /// Thêm tin nhắn bệnh nhân vào thread patient portal và ghi audit trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân và thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân gửi tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn nhận nội dung mới.</param>
+    /// <param name="message">Tin nhắn đã chuẩn hóa để append vào read-model JSON.</param>
+    /// <param name="auditEntry">Audit entry ghi lại hành động gửi tin nhắn.</param>
+    /// <returns>Thread tin nhắn sau cập nhật nếu tồn tại trong đúng scope; ngược lại trả null.</returns>
+    Task<PatientMessageThreadEntry?> AppendPatientMessageAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid threadId,
+        PatientMessageAppendEntry message,
+        PatientPortalActionAuditEntry auditEntry);
 }
 
 /// <summary>
@@ -163,3 +189,16 @@ public sealed record PatientMessageThreadEntry(
     string MessagesJson,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);
+
+/// <summary>
+/// Tin nhắn bệnh nhân gửi từ patient portal để append vào read-model thread hiện tại.
+/// </summary>
+/// <param name="Id">ID tin nhắn sinh ở Application layer để trace ổn định.</param>
+/// <param name="Body">Nội dung tin nhắn đã trim và validate.</param>
+/// <param name="AttachmentName">Tên file đính kèm an toàn nếu FE gửi metadata cục bộ.</param>
+/// <param name="SentAtUtc">Thời điểm gửi tin nhắn theo UTC.</param>
+public sealed record PatientMessageAppendEntry(
+    Guid Id,
+    string Body,
+    string? AttachmentName,
+    DateTime SentAtUtc);

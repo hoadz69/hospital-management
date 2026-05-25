@@ -155,4 +155,28 @@ public interface ICustomerServiceClient
     /// <param name="cancellationToken">Token hủy request.</param>
     /// <returns>HttpResponseMessage từ CustomerService.</returns>
     Task<HttpResponseMessage> GetPatientMessageThreadAsync(Guid tenantId, Guid patientId, Guid threadId, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT đánh dấu một thread tin nhắn đã đọc.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đánh dấu đã đọc.</param>
+    /// <param name="body">Request body JSON stream chứa audit reason.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> MarkPatientMessageThreadReadAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST gửi một tin nhắn vào thread patient portal hiện có.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID bệnh nhân gửi tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn nhận nội dung mới.</param>
+    /// <param name="body">Request body JSON stream chứa nội dung tin nhắn và audit reason.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> SendPatientMessageAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

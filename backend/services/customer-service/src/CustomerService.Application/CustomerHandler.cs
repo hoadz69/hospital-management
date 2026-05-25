@@ -418,6 +418,113 @@ public sealed class CustomerHandler
         return await _repo.GetPatientMessageThreadAsync(tenantId, patientId, threadId);
     }
 
+    /// <summary>
+    /// Đánh dấu thread tin nhắn đã đọc và ghi audit hành động patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc thread.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đánh dấu đã đọc.</param>
+    /// <param name="auditReason">Lý do audit bắt buộc cho hành động mark-read.</param>
+    /// <param name="actorId">Actor hiện tại nếu request có user context.</param>
+    /// <param name="correlationId">Correlation id dùng để nối audit với request/log.</param>
+    /// <returns>Thread tin nhắn sau cập nhật; null nếu bệnh nhân hoặc thread không thuộc tenant.</returns>
+    public async Task<PatientMessageThreadEntry?> MarkPatientMessageThreadReadAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid threadId,
+        string auditReason,
+        string? actorId,
+        string? correlationId)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (threadId == Guid.Empty)
+            throw new ArgumentException("Message thread id bat buoc.", nameof(threadId));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi danh dau thread tin nhan da doc.", nameof(auditReason));
+
+        var patient = await _repo.GetByIdAsync(tenantId, patientId);
+        if (patient is null)
+            return null;
+
+        var auditEntry = new PatientPortalActionAuditEntry(
+            Guid.NewGuid(),
+            tenantId,
+            patientId,
+            "mark-read",
+            "messages",
+            threadId.ToString("D"),
+            string.Empty,
+            "Bệnh nhân đánh dấu thread tin nhắn đã đọc.",
+            auditReason.Trim(),
+            string.IsNullOrWhiteSpace(actorId) ? null : actorId.Trim(),
+            string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Trim(),
+            DateTime.UtcNow);
+
+        return await _repo.MarkPatientMessageThreadReadAsync(tenantId, patientId, threadId, auditEntry);
+    }
+
+    /// <summary>
+    /// Thêm tin nhắn mới của bệnh nhân vào thread patient portal và ghi audit.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân gửi tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn nhận nội dung mới.</param>
+    /// <param name="body">Nội dung tin nhắn từ patient portal.</param>
+    /// <param name="attachmentName">Tên file đính kèm an toàn nếu request có metadata.</param>
+    /// <param name="auditReason">Lý do audit bắt buộc cho hành động gửi tin nhắn.</param>
+    /// <param name="actorId">Actor hiện tại nếu request có user context.</param>
+    /// <param name="correlationId">Correlation id dùng để nối audit với request/log.</param>
+    /// <returns>Thread tin nhắn sau cập nhật; null nếu bệnh nhân hoặc thread không thuộc tenant.</returns>
+    public async Task<PatientMessageThreadEntry?> AppendPatientMessageAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid threadId,
+        string body,
+        string? attachmentName,
+        string auditReason,
+        string? actorId,
+        string? correlationId)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (threadId == Guid.Empty)
+            throw new ArgumentException("Message thread id bat buoc.", nameof(threadId));
+        if (string.IsNullOrWhiteSpace(body))
+            throw new ArgumentException("Noi dung tin nhan bat buoc.", nameof(body));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi gui tin nhan patient portal.", nameof(auditReason));
+
+        var patient = await _repo.GetByIdAsync(tenantId, patientId);
+        if (patient is null)
+            return null;
+
+        var message = new PatientMessageAppendEntry(
+            Guid.NewGuid(),
+            body.Trim(),
+            string.IsNullOrWhiteSpace(attachmentName) ? null : attachmentName.Trim(),
+            DateTime.UtcNow);
+        var auditEntry = new PatientPortalActionAuditEntry(
+            Guid.NewGuid(),
+            tenantId,
+            patientId,
+            "send-message",
+            "messages",
+            threadId.ToString("D"),
+            string.Empty,
+            "Bệnh nhân gửi tin nhắn trong patient portal.",
+            auditReason.Trim(),
+            string.IsNullOrWhiteSpace(actorId) ? null : actorId.Trim(),
+            string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Trim(),
+            message.SentAtUtc);
+
+        return await _repo.AppendPatientMessageAsync(tenantId, patientId, threadId, message, auditEntry);
+    }
+
     private static void EnsureSensitiveWriteContext(PatientSensitiveWriteContext writeContext)
     {
         if (string.IsNullOrWhiteSpace(writeContext.Operation))

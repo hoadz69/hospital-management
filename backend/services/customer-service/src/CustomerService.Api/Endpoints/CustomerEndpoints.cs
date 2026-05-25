@@ -203,6 +203,47 @@ public static class CustomerEndpoints
             var item = await handler.GetPatientMessageThreadAsync(tenantId, patientId, threadId);
             return item is null ? Results.NotFound() : Results.Ok(PatientMessageThreadResponse.FromEntry(item));
         });
+
+        // Đánh dấu thread tin nhắn đã đọc và ghi audit portal; không gửi realtime/notification trong route này.
+        group.MapPut("/{patientId:guid}/messages/{threadId:guid}/read", async (Guid tenantId, Guid patientId, Guid threadId, MarkPatientMessageThreadReadRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.AuditReason))
+                return AuditReasonRequiredProblem();
+
+            var item = await handler.MarkPatientMessageThreadReadAsync(
+                tenantId,
+                patientId,
+                threadId,
+                request.AuditReason,
+                ResolveActorId(httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current),
+                httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault());
+            return item is null ? Results.NotFound() : Results.Ok(PatientMessageThreadResponse.FromEntry(item));
+        });
+
+        // Append tin nhắn patient vào read-model hiện tại và audit; realtime/provider delivery là slice riêng.
+        group.MapPost("/{patientId:guid}/messages/{threadId:guid}/messages", async (Guid tenantId, Guid patientId, Guid threadId, SendPatientMessageRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Body))
+                return Results.Problem(
+                    detail: "Message body is required.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Message body required");
+            if (string.IsNullOrWhiteSpace(request.AuditReason))
+                return AuditReasonRequiredProblem();
+
+            var item = await handler.AppendPatientMessageAsync(
+                tenantId,
+                patientId,
+                threadId,
+                request.Body,
+                request.AttachmentName,
+                request.AuditReason,
+                ResolveActorId(httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current),
+                httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault());
+            return item is null ? Results.NotFound() : Results.Accepted(
+                $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}",
+                PatientMessageThreadResponse.FromEntry(item));
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -375,6 +416,23 @@ public sealed record PatientLabResultValueResponse(
 /// </summary>
 /// <param name="AuditReason">Lý do audit bắt buộc khi cập nhật trạng thái đọc của kết quả xét nghiệm.</param>
 public sealed record MarkPatientLabResultReadRequest(string AuditReason);
+
+/// <summary>
+/// Request đánh dấu một thread tin nhắn đã đọc trong patient portal.
+/// </summary>
+/// <param name="AuditReason">Lý do audit bắt buộc khi cập nhật trạng thái đọc của thread tin nhắn.</param>
+public sealed record MarkPatientMessageThreadReadRequest(string AuditReason);
+
+/// <summary>
+/// Request gửi một tin nhắn patient portal vào thread hiện có.
+/// </summary>
+/// <param name="Body">Nội dung tin nhắn bệnh nhân gửi.</param>
+/// <param name="AttachmentName">Tên file đính kèm an toàn nếu FE có metadata cục bộ.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi hành động gửi tin nhắn.</param>
+public sealed record SendPatientMessageRequest(
+    string Body,
+    string? AttachmentName,
+    string AuditReason);
 
 /// <summary>
 /// Response kết quả xét nghiệm của bệnh nhân đã được tenant-scope.

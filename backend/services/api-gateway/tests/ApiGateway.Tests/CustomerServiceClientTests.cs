@@ -136,6 +136,26 @@ public sealed class CustomerServiceClientTests
         Assert.Equal("corr-patient-portal", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
     }
 
+    [Fact]
+    public async Task MarkPatientMessageThreadReadAsync_ForwardsPutBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var threadId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"auditReason":"Benh nhan da doc tin nhan"}"""u8.ToArray());
+
+        using var response = await client.MarkPatientMessageThreadReadAsync(tenantId, patientId, threadId, body, "corr-message-read", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-message-read", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
     private static CustomerServiceClient CreateClient(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler)

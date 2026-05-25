@@ -1,10 +1,94 @@
 # Ke Hoach Backend/DevOps - Living Active Plan
 
-Ngay cap nhat: 2026-05-22
+Ngay cap nhat: 2026-05-26
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.backend.history.md`; dashboard lane: `docs/current-task.backend.md`.
 
 ## Current Active Slice
+
+**BE-PATIENT-PORTAL-MESSAGES-SEND-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Let patient portal compose submit persist a provider-free patient-authored message into the existing Customer message-thread read-model.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Reuse existing `customer.patient_message_threads.messages_json`; no migration needed.
+- Provider-free append + portal audit only; no realtime delivery, attachment upload/download provider, notification fan-out, seed data, runtime smoke, test, or build in this slice.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/customer-service/tests/CustomerService.Tests/CustomerEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Customer route `POST /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/messages` requires non-empty body and `auditReason`.
+- Handler validates tenant/patient/thread ids, confirms patient belongs to tenant, and builds `send-message/messages` portal audit context.
+- Repository appends a `patient` message object to `messages_json`, updates `last_message`, `last_message_at_utc`, `unread_count = 0`, and inserts portal audit in the same transaction only when the thread exists in tenant/patient scope.
+- Gateway forwards the route and preserves tenant/correlation headers.
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler, IPatientRepository, DapperPatientRepository, CustomerEndpoints, CustomerGatewayEndpoints, ICustomerServiceClient, and CustomerServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL because full dirty scope includes pre-existing AGENTS.md/CLAUDE.md, previous message mark-read backend/FE slice, docs, and expected Customer/Gateway/FE changes.
+BE tests/build and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later backend build/test or runtime smoke with seeded `customer.patient_message_threads` row if owner requests verification sweep.
+
+**BE-PATIENT-PORTAL-MESSAGES-MARK-READ-01 — Implemented/verified source-local.**
+
+Goal:
+- Let patient portal message threads be marked as read through Customer Service persistence instead of leaving unread state local-only.
+
+Scope:
+- Customer Service Application/Infrastructure/API + API Gateway forward route/client.
+- Reuse existing `customer.patient_message_threads.unread_count`; no migration needed.
+- Provider-free read-state update + patient portal audit only; no realtime messaging, attachment provider, notification delivery, FE wiring, seed data, or runtime smoke in this slice.
+
+Files touched:
+- `backend/services/customer-service/src/CustomerService.Application/Patients/IPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Application/CustomerHandler.cs`
+- `backend/services/customer-service/src/CustomerService.Infrastructure/Persistence/DapperPatientRepository.cs`
+- `backend/services/customer-service/src/CustomerService.Api/Endpoints/CustomerEndpoints.cs`
+- `backend/services/customer-service/tests/CustomerService.Tests/CustomerEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/CustomerGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Customer/ICustomerServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Customer/CustomerServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/CustomerServiceClientTests.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- Customer route `PUT /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read` requires `auditReason`.
+- Handler validates tenant/patient/thread ids, confirms patient belongs to tenant, and builds `mark-read/messages` portal audit context.
+- Repository sets `unread_count = 0`, updates `updated_at_utc`, and inserts portal audit in the same transaction only when the thread exists in the tenant/patient scope.
+- Gateway forwards the route and preserves tenant/correlation headers.
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler, IPatientRepository, DapperPatientRepository, CustomerEndpoints, CustomerGatewayEndpoints, ICustomerServiceClient, and CustomerServiceClient.
+RED confirmed missing Customer repository/request contract and Gateway client method.
+Focused CustomerEndpointTests PASS 16/16.
+Focused ApiGateway ClinicOperationsGatewayEndpointTests + CustomerServiceClientTests PASS 28/28.
+git diff --check PASS with LF/CRLF warnings only.
+docker compose -f infrastructure/docker/docker-compose.dev.yml config PASS.
+Backend restore/build/test PASS 496/496, build 0 warnings/errors.
+gitnexus detect-changes --scope all HIGH because full dirty scope includes pre-existing AGENTS.md/CLAUDE.md plus expected Customer/Gateway endpoint/test changes.
+```
+
+Current stopping point:
+- Source/local verification complete. Runtime API smoke with a seeded `customer.patient_message_threads` row remains a later follow-up if owner wants runtime proof.
 
 **BE-BIL-REFUND-OPERATION-REQUEST-01 — Implemented/no-test per owner override.**
 

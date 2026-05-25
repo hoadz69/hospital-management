@@ -168,10 +168,48 @@ async function selectThread(threadId: string) {
     : null;
 }
 
-function sendLocalMessage() {
+async function sendLocalMessage() {
   const currentThread = selectedThread.value;
   if (!currentThread) {
     return;
+  }
+
+  const trimmedMessage = draftMessage.value.trim();
+  if (!trimmedMessage) {
+    messageActionDraft.value = {
+      label: "Local message validation",
+      title: currentThread.doctorName,
+      detail: "Noi dung tin nhan dang rong.",
+      backendScope: "Notification-service validation va delivery API van la backend slice sau."
+    };
+    messageStatus.value = "Nhap noi dung tin nhan truoc khi gui.";
+    return;
+  }
+
+  const context = createPatientMessageApiContext();
+  if (messageSource.value === "api" && context) {
+    try {
+      const updated = mapPatientMessageThread(await context.client.sendPatientMessage(
+        context.patientId,
+        currentThread.id,
+        {
+          body: trimmedMessage,
+          auditReason: "Patient portal sent message"
+        }
+      ));
+      conversations.value = conversations.value.map((thread) => thread.id === updated.id ? updated : thread);
+      draftMessage.value = "";
+      messageActionDraft.value = {
+        label: "API message sent",
+        title: updated.doctorName,
+        detail: trimmedMessage,
+        backendScope: "Customer messages endpoint da ghi provider-free read-model/audit; realtime delivery va attachment provider van la slice sau."
+      };
+      messageStatus.value = `Da gui tin nhan qua API cho ${updated.doctorName}.`;
+      return;
+    } catch {
+      messageStatus.value = "Chua gui duoc tin nhan qua API; dang giu local fallback.";
+    }
   }
 
   const nextConversations = appendPatientMessageToThread(conversations.value, currentThread.id, draftMessage.value);
@@ -198,21 +236,43 @@ function sendLocalMessage() {
     `Da them tin nhan vao hoi thoai hien tai; notification-service/realtime delivery van la backend slice sau.`;
 }
 
-function markSelectedThreadRead() {
+async function markSelectedThreadRead() {
   const currentThread = selectedThread.value;
   if (!currentThread) {
     return;
   }
 
+  const context = createPatientMessageApiContext();
+  if (messageSource.value === "api" && context) {
+    try {
+      const updated = mapPatientMessageThread(await context.client.markPatientMessageThreadRead(
+        context.patientId,
+        currentThread.id,
+        { auditReason: "Patient portal marked message thread as read" }
+      ));
+      conversations.value = conversations.value.map((thread) => thread.id === updated.id ? updated : thread);
+      messageActionDraft.value = {
+        label: "API message read receipt",
+        title: updated.doctorName,
+        detail: `${currentThread.unreadCount} unread da clear qua messages read API.`,
+        backendScope: "Read receipt da ghi qua Customer messages endpoint; realtime sync va notification fan-out van la slice sau."
+      };
+      messageStatus.value = `Da dong bo trang thai da doc qua API cho ${updated.doctorName}.`;
+      return;
+    } catch {
+      messageStatus.value = "Chua dong bo duoc read receipt qua API; dang cap nhat local fallback.";
+    }
+  }
+
   conversations.value = markPatientMessageThreadRead(conversations.value, currentThread.id);
   messageActionDraft.value = {
-    label: messageSource.value === "api" ? "Local read receipt on API thread" : "Local read receipt",
+    label: messageSource.value === "api" ? "Local read receipt fallback" : "Local read receipt",
     title: currentThread.doctorName,
     detail: `${currentThread.unreadCount} unread da clear trong draft UI.`,
-    backendScope: "Message read-receipt endpoint chua co; list/detail API da san sang, realtime sync va audit trail van la slice sau."
+    backendScope: "Messages read API can runtime patient id/API env de ghi read receipt that."
   };
   messageStatus.value =
-    `Da danh dau hoi thoai hien tai la da doc trong UI; message read receipt API van la backend slice sau.`;
+    "Da danh dau hoi thoai hien tai la da doc trong UI fallback; API read receipt can runtime env de dong bo.";
 }
 
 function openLocalAttachment(messageId: string) {

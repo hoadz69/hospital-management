@@ -195,6 +195,32 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayGetPatientMessageThread");
 
+        // Forward đánh dấu thread tin nhắn đã đọc; Customer Service chịu trách nhiệm update read-state và audit.
+        group.MapPut("/{patientId:guid}/messages/{threadId:guid}/read", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid threadId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.MarkPatientMessageThreadReadAsync(tenantId, patientId, threadId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayMarkPatientMessageThreadRead");
+
+        // Forward gửi tin nhắn patient portal; Customer Service append read-model và ghi audit.
+        group.MapPost("/{patientId:guid}/messages/{threadId:guid}/messages", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid threadId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.SendPatientMessageAsync(tenantId, patientId, threadId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewaySendPatientMessage");
+
         return endpoints;
     }
 

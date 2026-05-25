@@ -66,7 +66,9 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/medical-background"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions"),
-            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions")
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions"),
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/messages/{threadId:guid}/read"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/messages/{threadId:guid}/messages")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -324,6 +326,34 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
         Assert.Equal(1, fixture.CustomerClient.InvocationCount);
         Assert.Equal("corr-customer-portal-action", fixture.CustomerClient.LastCorrelationId);
+    }
+
+    [Fact]
+    public async Task CustomerMarkPatientMessageThreadReadRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var threadId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-message-read");
+        request.Content = JsonContent.Create(new
+        {
+            auditReason = "Benh nhan da doc tin nhan"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(threadId, fixture.CustomerClient.LastThreadId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-message-read", fixture.CustomerClient.LastCorrelationId);
     }
 
     [Fact]
@@ -691,6 +721,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
         public int InvocationCount { get; private set; }
         public string? LastCorrelationId { get; private set; }
         public Guid? LastPatientId { get; private set; }
+        public Guid? LastThreadId { get; private set; }
 
         public Task<HttpResponseMessage> ListPatientsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         {
@@ -833,9 +864,36 @@ public sealed class ClinicOperationsGatewayEndpointTests
         {
             InvocationCount++;
             LastPatientId = patientId;
+            LastThreadId = threadId;
             LastCorrelationId = correlationId;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> MarkPatientMessageThreadReadAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastThreadId = threadId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> SendPatientMessageAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastThreadId = threadId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
             {
                 Content = JsonContent.Create(new ForwardedResponse(tenantId))
             });

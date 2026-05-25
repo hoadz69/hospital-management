@@ -367,6 +367,99 @@ public sealed class DapperPatientRepository : IPatientRepository
             new { TenantId = tenantId, PatientId = patientId, ThreadId = threadId });
     }
 
+    /// <summary>
+    /// Đặt unread_count của thread tin nhắn về 0 và ghi audit portal trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đánh dấu đã đọc.</param>
+    /// <param name="auditEntry">Audit entry đã chuẩn hóa ở Application layer.</param>
+    /// <returns>Thread tin nhắn sau cập nhật nếu tìm thấy trong đúng scope; ngược lại trả null.</returns>
+    public async Task<PatientMessageThreadEntry?> MarkPatientMessageThreadReadAsync(Guid tenantId, Guid patientId, Guid threadId, PatientPortalActionAuditEntry auditEntry)
+    {
+        using var db = CreateConnection();
+        db.Open();
+        using var transaction = db.BeginTransaction();
+
+        var updated = await db.QuerySingleOrDefaultAsync<PatientMessageThreadEntry>(
+            $"""
+            UPDATE customer.patient_message_threads
+            SET unread_count = 0,
+                updated_at_utc = now()
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @ThreadId
+            RETURNING {PatientMessageThreadSelectColumns}
+            """,
+            new { TenantId = tenantId, PatientId = patientId, ThreadId = threadId },
+            transaction);
+
+        if (updated is not null)
+        {
+            await InsertPatientPortalActionAuditAsync(db, transaction, auditEntry);
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
+    /// <summary>
+    /// Append tin nhắn patient vào messages_json, cập nhật preview/read-state và ghi audit portal cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân gửi tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn cần append.</param>
+    /// <param name="message">Tin nhắn đã validate ở Application layer.</param>
+    /// <param name="auditEntry">Audit entry đã chuẩn hóa ở Application layer.</param>
+    /// <returns>Thread tin nhắn sau cập nhật nếu tìm thấy trong đúng scope; ngược lại trả null.</returns>
+    public async Task<PatientMessageThreadEntry?> AppendPatientMessageAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid threadId,
+        PatientMessageAppendEntry message,
+        PatientPortalActionAuditEntry auditEntry)
+    {
+        using var db = CreateConnection();
+        db.Open();
+        using var transaction = db.BeginTransaction();
+
+        var updated = await db.QuerySingleOrDefaultAsync<PatientMessageThreadEntry>(
+            $"""
+            UPDATE customer.patient_message_threads
+            SET last_message = @Body,
+                last_message_at_utc = @SentAtUtc,
+                unread_count = 0,
+                messages_json = messages_json || jsonb_build_array(jsonb_build_object(
+                    'id', @MessageId,
+                    'sender', 'patient',
+                    'body', @Body,
+                    'sentAtUtc', @SentAtUtcIso,
+                    'attachmentName', @AttachmentName
+                )),
+                updated_at_utc = now()
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @ThreadId
+            RETURNING {PatientMessageThreadSelectColumns}
+            """,
+            new
+            {
+                TenantId = tenantId,
+                PatientId = patientId,
+                ThreadId = threadId,
+                MessageId = message.Id.ToString("D"),
+                message.Body,
+                message.AttachmentName,
+                message.SentAtUtc,
+                SentAtUtcIso = message.SentAtUtc.ToString("O")
+            },
+            transaction);
+
+        if (updated is not null)
+        {
+            await InsertPatientPortalActionAuditAsync(db, transaction, auditEntry);
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
     private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
     private static DateTime? ToDbDateParameter(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);

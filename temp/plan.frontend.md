@@ -1,10 +1,66 @@
 # Ke Hoach Frontend - Living Active Plan
 
-Ngay cap nhat: 2026-05-25
+Ngay cap nhat: 2026-05-26
 
 File nay la active plan ngan. Khong append full history/log/diff vao day. History cu: `temp/archive/plan.frontend.history.md`; dashboard lane: `docs/current-task.frontend.md`.
 
 ## Current Active Slice
+
+**FE-PUB-PATIENT-MESSAGES-SEND-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Messages compose submit to the Customer send-message API while preserving local fallback.
+
+Scope:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- No realtime delivery, attachment upload provider, notification fan-out, browser smoke, FE typecheck/build, or runtime API smoke.
+
+Acceptance criteria:
+- Shared FE API client/types expose `SendPatientMessageRequest` and `sendPatientMessage`.
+- Patient Messages compose submit calls Customer `POST /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/messages` in API mode.
+- Missing API env or request failure keeps existing local send fallback.
+- Empty message validation, attachment draft, notification-options draft, list/detail API loading, and mark-read API wiring remain unchanged.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient and markSelectedThreadRead in this page stack.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL due full dirty scope including pre-existing AGENTS.md/CLAUDE.md, previous backend Customer/Gateway slice, docs, and expected FE patient messages/client changes.
+FE typecheck/build and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later FE typecheck/build or real API smoke with seeded patient message thread if owner requests verification sweep.
+
+**FE-PUB-PATIENT-MESSAGES-MARK-READ-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Messages read-state action to the Customer messages mark-read API while preserving local fallback.
+
+Scope:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- No send message API, realtime sync, attachment provider, notification fan-out, browser smoke, FE typecheck/build, or runtime API smoke.
+
+Acceptance criteria:
+- Shared FE API client/types expose `MarkPatientMessageThreadReadRequest` and `markPatientMessageThreadRead`.
+- Patient Messages `Danh dau da doc` calls Customer `PUT /api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}/read` in API mode.
+- Missing API env or request failure keeps existing local read-state fallback.
+- Existing list/detail API loading, send local draft, attachment draft, and notification-options local behavior remain unchanged.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient and markSelectedThreadRead.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all HIGH due full dirty scope including pre-existing AGENTS.md/CLAUDE.md, previous backend Customer/Gateway slice, and expected FE patient messages/client changes.
+FE typecheck/build and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later FE typecheck/build or real API smoke with seeded patient message thread if owner requests verification sweep.
 
 **FE-OA-BILLING-OPERATIONS-AUDIT-CONTEXT-01 — Implemented/no-test per owner override.**
 

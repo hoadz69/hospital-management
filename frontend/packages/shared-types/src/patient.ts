@@ -63,6 +63,16 @@ export type PatientMessageThreadListResponse = {
   total: number;
 };
 
+export type MarkPatientMessageThreadReadRequest = {
+  auditReason: string;
+};
+
+export type SendPatientMessageRequest = {
+  body: string;
+  attachmentName?: string | null;
+  auditReason: string;
+};
+
 export type RegisterPatientPortalActionRequest = {
   actionType: string;
   surface: string;
