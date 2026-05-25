@@ -336,6 +336,7 @@ watch(() => props.tenantId, loadTenantBilling);
             <div>
               <strong>{{ operationLabel(operation.operationType) }}</strong>
               <span>{{ operation.invoiceId ?? operation.targetPlanCode ?? operation.operationId }}</span>
+              <small>{{ operation.requestedBy }} · {{ operation.reason }}</small>
             </div>
             <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />
             <time :datetime="operation.createdAtUtc">{{ formatDateTime(operation.createdAtUtc) }}</time>
@@ -614,6 +615,7 @@ a {
 
 .operation-item strong,
 .operation-item span,
+.operation-item small,
 .operation-item time {
   overflow-wrap: anywhere;
 }
@@ -624,10 +626,16 @@ a {
 }
 
 .operation-item span,
+.operation-item small,
 .operation-item time {
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 800;
+}
+
+.operation-item small {
+  font-weight: 700;
+  line-height: 16px;
 }
 
 .tabs {

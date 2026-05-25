@@ -6,6 +6,29 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-OPERATIONS-AUDIT-CONTEXT-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Expose audit context for Owner Billing operation intents in the UI using fields already returned by the API.
+
+Scope:
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- No backend change, provider side effect, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- Operation intent rows render `requestedBy` and `reason`.
+- Long reason text wraps inside the operation row without breaking mobile layout.
+
+Verify:
+```txt
+GitNexus impact LOW for latestOperations/operationLabel.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and real API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later typecheck/build or browser/API smoke if owner asks for a verification sweep.
+
 **FE-OA-BILLING-OPERATIONS-REFRESH-01 — Implemented/no-test per owner override.**
 
 Goal:
