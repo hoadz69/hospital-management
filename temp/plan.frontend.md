@@ -6,6 +6,38 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATION-PREFERENCES-API-WIRE-01 — Implemented with typecheck/build.**
+
+Goal:
+- Wire Clinic Admin Notification Preferences to the new Notification Service preference API while preserving local fallback when runtime env/API is unavailable.
+
+Scope:
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/components/notificationPreferencesModel.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/notificationPreferencesRoute.type-test.ts`
+- No Email/SMS/Zalo delivery provider, digest scheduler, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- Shared FE types/client expose notification preference list/update contracts.
+- Notification Preferences page loads API rows in API mode and maps event channels, quiet hours, and digest mode into the existing UI.
+- Matrix, quiet-hours, and digest actions save the current preference snapshot through the API in API mode.
+- Missing API env/load/save failure keeps existing local draft/status behavior.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient and NotificationPreferencesPage handlers.
+git diff --check PASS with LF/CRLF warnings only.
+frontend npm run typecheck PASS.
+frontend npm run build PASS.
+Real API smoke skipped because Notification preference migration/runtime seed is not applied.
+```
+
+Current stopping point:
+- Source/typecheck/build complete. Runtime API smoke should run after Notification migration `0002` is applied and sample tenant preferences exist.
+
 **FE-PUB-PATIENT-APPOINTMENT-REBOOK-API-WIRE-01 — Implemented with typecheck/build.**
 
 Goal:
@@ -1387,7 +1419,7 @@ Shared acceptance for local-draft cleanup:
 
 Frontend local-draft cleanup is paused:
 - Do not create additional FE-only local draft cards by default.
-- Backend contract now exists for Notification Preferences (`GET/PUT /api/tenants/{tenantId}/notifications/preferences`); next FE candidate is wiring `NotificationPreferencesPage.vue` to that API while preserving local fallback.
+- Notification Preferences API wiring is source/typecheck/build complete; next work should apply/seed/runtime-smoke Notification migration or continue another backend/API persistence slice before more FE wiring.
 - FE-only work is allowed only for visual/Figma correction, real UI bug, or owner-explicit UI cleanup.
 - If owner asks commit split, keep cleanup/docs separate from any later API-wiring code.
 

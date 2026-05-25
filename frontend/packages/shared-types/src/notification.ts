@@ -37,3 +37,44 @@ export type MarkTenantNotificationsReadResponse = {
   markedRead: number;
   readAtUtc: string;
 };
+
+export type NotificationPreferenceChannelValue = "in-app" | "email" | "sms" | "zalo-oa";
+
+export type NotificationDigestModeValue = "realtime" | "hourly" | "daily-summary";
+
+export type TenantNotificationPreferenceItem = {
+  eventId: string;
+  eventLabel: string;
+  eventDescription: string;
+  enabledChannels: NotificationPreferenceChannelValue[];
+};
+
+export type TenantNotificationQuietHoursPreference = {
+  enabled: boolean;
+  start: string;
+  end: string;
+};
+
+export type TenantNotificationPreferencesResponse = {
+  items: TenantNotificationPreferenceItem[];
+  quietHours: TenantNotificationQuietHoursPreference;
+  digestMode: NotificationDigestModeValue;
+  source: string;
+};
+
+export type UpdateTenantNotificationPreferenceItem = {
+  eventId: string;
+  enabledChannels: NotificationPreferenceChannelValue[];
+};
+
+export type UpdateTenantNotificationPreferencesRequest = {
+  items: UpdateTenantNotificationPreferenceItem[];
+  quietHours: TenantNotificationQuietHoursPreference;
+  digestMode: NotificationDigestModeValue;
+  auditReason: string;
+};
+
+export type UpdateTenantNotificationPreferencesResponse = {
+  updated: number;
+  updatedAtUtc: string;
+};

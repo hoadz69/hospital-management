@@ -21,8 +21,8 @@ export type DigestOption = {
 
 export type QuietHoursPreference = {
   enabled: boolean;
-  start: "22:00";
-  end: "07:00";
+  start: string;
+  end: string;
 };
 
 export type NotificationPreferenceDraft = {

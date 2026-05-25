@@ -13,8 +13,11 @@ import type {
   MarkTenantNotificationsReadRequest,
   MarkTenantNotificationsReadResponse,
   Patient,
+  TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
+  UpdateTenantNotificationPreferencesRequest,
+  UpdateTenantNotificationPreferencesResponse,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
@@ -78,6 +81,10 @@ export type ClinicOperationsClient = {
   updatePatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Promise<Patient>;
   listNotifications(query?: TenantNotificationListQuery): Promise<ClinicOperationsResult<TenantNotificationInboxItem[]>>;
   markNotificationsRead(request: MarkTenantNotificationsReadRequest): Promise<MarkTenantNotificationsReadResponse>;
+  listNotificationPreferences(limit?: number): Promise<ClinicOperationsResult<TenantNotificationPreferencesResponse>>;
+  updateNotificationPreferences(
+    request: UpdateTenantNotificationPreferencesRequest
+  ): Promise<UpdateTenantNotificationPreferencesResponse>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -128,6 +135,28 @@ function createMockNotificationReadResponse(): MarkTenantNotificationsReadRespon
   return {
     markedRead: 0,
     readAtUtc: new Date().toISOString()
+  };
+}
+
+function createMockNotificationPreferencesResponse(): TenantNotificationPreferencesResponse {
+  return {
+    items: [],
+    quietHours: {
+      enabled: true,
+      start: "22:00",
+      end: "07:00"
+    },
+    digestMode: "realtime",
+    source: "mock"
+  };
+}
+
+function createMockNotificationPreferencesUpdateResponse(
+  request: UpdateTenantNotificationPreferencesRequest
+): UpdateTenantNotificationPreferencesResponse {
+  return {
+    updated: request.items.length,
+    updatedAtUtc: new Date().toISOString()
   };
 }
 
@@ -384,6 +413,41 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         }
 
         return createMockNotificationReadResponse();
+      }
+    },
+
+    async listNotificationPreferences(limit) {
+      if (!realClient) {
+        return { items: createMockNotificationPreferencesResponse(), source: "mock" };
+      }
+
+      try {
+        return {
+          items: await realClient.listTenantNotificationPreferences(limit),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return { items: createMockNotificationPreferencesResponse(), source: "mock" };
+      }
+    },
+
+    async updateNotificationPreferences(request) {
+      if (!realClient) {
+        return createMockNotificationPreferencesUpdateResponse(request);
+      }
+
+      try {
+        return await realClient.updateTenantNotificationPreferences(request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockNotificationPreferencesUpdateResponse(request);
       }
     }
   };

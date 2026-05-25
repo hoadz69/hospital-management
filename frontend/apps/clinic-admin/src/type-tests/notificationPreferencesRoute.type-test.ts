@@ -14,8 +14,8 @@ notificationPreferenceRows[0].label satisfies string;
 notificationPreferenceChannels[0].label satisfies string;
 notificationDigestOptions[0].value satisfies string;
 defaultDigestMode satisfies "realtime";
-quietHoursPreference.start satisfies "22:00";
-quietHoursPreference.end satisfies "07:00";
+quietHoursPreference.start satisfies string;
+quietHoursPreference.end satisfies string;
 
 type NotificationPreferencesRoute = Extract<
   (typeof clinicAdminChildRoutes)[number],

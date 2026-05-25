@@ -47,8 +47,13 @@ import type {
   TenantNotificationInboxItem,
   TenantNotificationInboxResponse,
   TenantNotificationListQuery,
+  TenantNotificationPreferenceItem,
+  TenantNotificationPreferencesResponse,
+  TenantNotificationQuietHoursPreference,
   TenantNotificationTone,
   TenantNotificationType,
+  UpdateTenantNotificationPreferencesRequest,
+  UpdateTenantNotificationPreferencesResponse,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
@@ -120,6 +125,19 @@ type BackendTenantNotificationInboxItem = Partial<Record<keyof TenantNotificatio
   readAtUtc?: unknown;
 };
 
+type BackendTenantNotificationPreferenceItem = Partial<Record<keyof TenantNotificationPreferenceItem, unknown>> & {
+  eventId?: unknown;
+  eventLabel?: unknown;
+  eventDescription?: unknown;
+  enabledChannels?: unknown;
+};
+
+type BackendTenantNotificationPreferencesResponse = Partial<Record<keyof TenantNotificationPreferencesResponse, unknown>> & {
+  items?: unknown;
+  quietHours?: unknown;
+  digestMode?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -172,6 +190,10 @@ export type ClinicOperationsClient = {
   ): Promise<PatientPortalActionAudit>;
   listTenantNotifications(query?: TenantNotificationListQuery): Promise<TenantNotificationInboxResponse>;
   markTenantNotificationsRead(request: MarkTenantNotificationsReadRequest): Promise<MarkTenantNotificationsReadResponse>;
+  listTenantNotificationPreferences(limit?: number): Promise<TenantNotificationPreferencesResponse>;
+  updateTenantNotificationPreferences(
+    request: UpdateTenantNotificationPreferencesRequest
+  ): Promise<UpdateTenantNotificationPreferencesResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -313,6 +335,14 @@ function toTenantNotificationTone(value: unknown): TenantNotificationTone {
     : "info";
 }
 
+function toNotificationPreferenceChannel(value: unknown): TenantNotificationPreferenceItem["enabledChannels"][number] | null {
+  return value === "in-app" || value === "email" || value === "sms" || value === "zalo-oa" ? value : null;
+}
+
+function toNotificationDigestMode(value: unknown): TenantNotificationPreferencesResponse["digestMode"] {
+  return value === "hourly" || value === "daily-summary" ? value : "realtime";
+}
+
 function unwrapItems<T>(payload: ItemsEnvelope<T> | T[]): T[] {
   if (Array.isArray(payload)) {
     return payload;
@@ -363,6 +393,16 @@ function buildTenantNotificationQuery(query?: TenantNotificationListQuery): stri
 
   if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
     params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function buildLimitQuery(limit?: number): string {
+  const params = new URLSearchParams();
+  if (typeof limit === "number" && Number.isFinite(limit)) {
+    params.set("limit", String(Math.trunc(limit)));
   }
 
   const search = params.toString();
@@ -552,6 +592,44 @@ function adaptTenantNotification(raw: BackendTenantNotificationInboxItem): Tenan
     isRead: typeof raw.isRead === "boolean" ? raw.isRead : false,
     createdAtUtc: toString(raw.createdAtUtc, ""),
     readAtUtc: toNullableString(raw.readAtUtc),
+    source: toString(raw.source, "read-model")
+  };
+}
+
+function adaptNotificationPreference(raw: BackendTenantNotificationPreferenceItem): TenantNotificationPreferenceItem {
+  const channels = Array.isArray(raw.enabledChannels)
+    ? raw.enabledChannels.map(toNotificationPreferenceChannel).filter((item): item is TenantNotificationPreferenceItem["enabledChannels"][number] => item !== null)
+    : [];
+
+  return {
+    eventId: toString(raw.eventId, ""),
+    eventLabel: toString(raw.eventLabel, "Notification"),
+    eventDescription: toString(raw.eventDescription, ""),
+    enabledChannels: channels
+  };
+}
+
+function adaptQuietHours(raw: unknown): TenantNotificationQuietHoursPreference {
+  if (!isRecord(raw)) {
+    return { enabled: true, start: "22:00", end: "07:00" };
+  }
+
+  return {
+    enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
+    start: toString(raw.start, "22:00"),
+    end: toString(raw.end, "07:00")
+  };
+}
+
+function adaptNotificationPreferences(raw: BackendTenantNotificationPreferencesResponse): TenantNotificationPreferencesResponse {
+  const items = Array.isArray(raw.items)
+    ? raw.items.filter(isRecord).map(adaptNotificationPreference)
+    : [];
+
+  return {
+    items,
+    quietHours: adaptQuietHours(raw.quietHours),
+    digestMode: toNotificationDigestMode(raw.digestMode),
     source: toString(raw.source, "read-model")
   };
 }
@@ -859,6 +937,23 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
     markTenantNotificationsRead(request) {
       return http.request<MarkTenantNotificationsReadResponse>(
         `/api/tenants/${tenantId()}/notifications/read`,
+        {
+          method: "PUT",
+          body: request
+        }
+      );
+    },
+
+    async listTenantNotificationPreferences(limit) {
+      const raw = await http.request<BackendTenantNotificationPreferencesResponse>(
+        `/api/tenants/${tenantId()}/notifications/preferences${buildLimitQuery(limit)}`
+      );
+      return adaptNotificationPreferences(raw);
+    },
+
+    updateTenantNotificationPreferences(request) {
+      return http.request<UpdateTenantNotificationPreferencesResponse>(
+        `/api/tenants/${tenantId()}/notifications/preferences`,
         {
           method: "PUT",
           body: request

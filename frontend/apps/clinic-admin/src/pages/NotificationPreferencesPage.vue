@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import {
   createNotificationPreferenceDraft,
   createNotificationTestProbe,
@@ -17,6 +17,7 @@ import {
   type PreferenceChannel,
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type NotificationPreferenceActionDraft = {
   label: string;
@@ -29,10 +30,72 @@ const preferenceDraft = ref(
   createNotificationPreferenceDraft(notificationPreferenceRows, quietHoursPreference, defaultDigestMode)
 );
 const preferenceStatus = ref("");
+const preferenceSource = ref<ClinicOperationsSource | "local">("local");
+const preferenceSyncing = ref(false);
 const testProbe = ref<NotificationTestProbe | null>(null);
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
-function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
+onMounted(() => {
+  void loadNotificationPreferences();
+});
+
+async function loadNotificationPreferences() {
+  try {
+    const response = await clinicOperationsClient.listNotificationPreferences(notificationPreferenceRows.length);
+    preferenceSource.value = response.source;
+
+    if (response.source !== "api" || response.items.items.length === 0) {
+      return;
+    }
+
+    const apiRows = new Map(response.items.items.map((item) => [item.eventId, item]));
+    preferenceDraft.value = {
+      rows: preferenceDraft.value.rows.map((row) => {
+        const apiRow = apiRows.get(row.id);
+        return apiRow
+          ? {
+              ...row,
+              enabledChannels: apiRow.enabledChannels
+            }
+          : row;
+      }),
+      quietHours: response.items.quietHours,
+      digestMode: response.items.digestMode
+    };
+    preferenceStatus.value = "Notification preferences loaded from API-backed read-model.";
+  } catch {
+    preferenceSource.value = "local";
+    preferenceStatus.value = "Notification preferences are using local fallback because API load failed.";
+  }
+}
+
+async function syncNotificationPreferences(auditReason: string) {
+  preferenceSyncing.value = true;
+
+  try {
+    await clinicOperationsClient.updateNotificationPreferences({
+      items: preferenceDraft.value.rows.map((row) => ({
+        eventId: row.id,
+        enabledChannels: [...row.enabledChannels]
+      })),
+      quietHours: preferenceDraft.value.quietHours,
+      digestMode: preferenceDraft.value.digestMode,
+      auditReason
+    });
+
+    preferenceStatus.value =
+      preferenceSource.value === "api"
+        ? "Notification preferences saved through Notification Service API."
+        : "Notification preferences kept in local fallback; API runtime is not available.";
+  } catch {
+    preferenceSource.value = "local";
+    preferenceStatus.value = "Notification preferences stayed local because API save failed.";
+  } finally {
+    preferenceSyncing.value = false;
+  }
+}
+
+async function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
   preferenceDraft.value = toggleNotificationChannel(preferenceDraft.value, row.id, channel.value);
   testProbe.value = null;
   const enabled = isChannelEnabled(
@@ -47,9 +110,10 @@ function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
   };
   preferenceStatus.value =
     `${row.label} qua ${channel.label} đã ${enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
+  await syncNotificationPreferences(`notification.preference.channel.${row.id}.${channel.value}`);
 }
 
-function recordQuietHoursAction() {
+async function recordQuietHoursAction() {
   preferenceDraft.value = toggleQuietHours(preferenceDraft.value);
   testProbe.value = null;
   preferenceActionDraft.value = {
@@ -62,9 +126,10 @@ function recordQuietHoursAction() {
     `Quiet hours ${preferenceDraft.value.quietHours.start} - ${preferenceDraft.value.quietHours.end} đã ${
       preferenceDraft.value.quietHours.enabled ? "bật" : "tắt"
     } trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
+  await syncNotificationPreferences("notification.preference.quiet-hours.toggle");
 }
 
-function recordDigestAction(option: DigestOption) {
+async function recordDigestAction(option: DigestOption) {
   preferenceDraft.value = selectDigestMode(preferenceDraft.value, option.value);
   testProbe.value = null;
   preferenceActionDraft.value = {
@@ -75,6 +140,7 @@ function recordDigestAction(option: DigestOption) {
   };
   preferenceStatus.value =
     `Digest mode ${option.label} đã chọn trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
+  await syncNotificationPreferences(`notification.preference.digest.${option.value}`);
 }
 
 function recordProbeAction() {
@@ -99,7 +165,7 @@ function recordProbeAction() {
         <p>System settings</p>
         <h2 id="notification-preferences-title">Cài đặt thông báo</h2>
       </div>
-      <button type="button" class="test-button" @click="recordProbeAction">Test notification</button>
+      <button type="button" class="test-button" :disabled="preferenceSyncing" @click="recordProbeAction">Test notification</button>
     </header>
 
     <section class="preferences-card" aria-label="Channel matrix table">
@@ -122,6 +188,7 @@ function recordProbeAction() {
           :class="{ 'matrix-toggle--enabled': isChannelEnabled(row, channel.value) }"
           :aria-pressed="isChannelEnabled(row, channel.value)"
           :aria-label="`${row.label} ${channel.label}`"
+          :disabled="preferenceSyncing"
           @click="recordMatrixAction(row, channel)"
         >
           <span></span>
@@ -142,6 +209,7 @@ function recordProbeAction() {
           class="quiet-toggle"
           :class="{ 'quiet-toggle--enabled': preferenceDraft.quietHours.enabled }"
           :aria-pressed="preferenceDraft.quietHours.enabled"
+          :disabled="preferenceSyncing"
           @click="recordQuietHoursAction"
         >
           <span></span>
@@ -159,6 +227,7 @@ function recordProbeAction() {
             :key="option.value"
             type="button"
             :class="{ 'digest-option--active': option.value === preferenceDraft.digestMode }"
+            :disabled="preferenceSyncing"
             @click="recordDigestAction(option)"
           >
             {{ option.label }}
@@ -387,6 +456,14 @@ function recordProbeAction() {
   border-color: color-mix(in srgb, var(--color-brand-primary) 32%, var(--color-border-subtle));
   background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
   color: var(--color-brand-primary);
+}
+
+.test-button:disabled,
+.matrix-toggle:disabled,
+.quiet-toggle:disabled,
+.digest-options button:disabled {
+  cursor: wait;
+  opacity: 0.62;
 }
 
 .test-button:focus-visible,
