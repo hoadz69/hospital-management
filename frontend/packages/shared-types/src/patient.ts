@@ -36,6 +36,33 @@ export type PatientLabResultListResponse = {
   total: number;
 };
 
+export type PatientMessageSender = "patient" | "doctor";
+
+export type PatientMessageItem = {
+  id: string;
+  sender: PatientMessageSender;
+  body: string;
+  sentAtUtc: string;
+  attachmentName: string | null;
+};
+
+export type PatientMessageThread = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  doctorName: string;
+  specialty: string;
+  lastMessage: string;
+  lastMessageAtUtc: string;
+  unreadCount: number;
+  messages: PatientMessageItem[];
+};
+
+export type PatientMessageThreadListResponse = {
+  items: PatientMessageThread[];
+  total: number;
+};
+
 export type Patient = {
   id: string;
   tenantId: string;

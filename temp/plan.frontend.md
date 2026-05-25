@@ -6,6 +6,39 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-MESSAGES-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Messages to the Customer message-thread API when runtime has a real patient id, while preserving local snapshot fallback.
+
+Scope:
+- Frontend public-web + shared FE API client/types only.
+- No send message API, read receipt persistence, attachment provider, realtime sync, notification subscription, patient auth provider, server-side pagination UI, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientMessagesPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `clinicOperationsClient` exposes `listPatientMessageThreads(patientId, limit)` and `getPatientMessageThread(patientId, threadId)` against `/api/tenants/{tenantId}/patients/{patientId}/messages`.
+- Patient Messages page loads API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` exist.
+- Selecting a thread refreshes detail from the API in API mode.
+- Missing API env or request failure keeps existing local snapshot behavior.
+- Send/attachment/notification/read-receipt actions keep current local draft behavior; provider persistence remains future backend scope.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/selectThread/markSelectedThreadRead/createPatientMessageConversationDraft/patientMessageConversations.
+FE/BE test/build skipped by owner instruction.
+```
+
+Current stopping point:
+- Source implemented. Needs later runtime smoke with real tenant + patient GUID and Customer migration applied before marking API wiring Done under the default full gate.
+
 **FE-PUB-PATIENT-LAB-RESULTS-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
+import type { PatientMessageThread } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
@@ -11,6 +13,7 @@ import {
   markPatientMessageThreadRead,
   type PatientMessageAttachmentDraft,
   type PatientMessageComposeAttachmentDraft,
+  type PatientMessageConversation,
   type PatientMessageNotificationOptionsDraft,
   patientMessageConversations,
   patientMessageSafetyNote
@@ -41,25 +44,126 @@ const attachmentDraft = ref<PatientMessageAttachmentDraft | null>(null);
 const composeAttachmentDraft = ref<PatientMessageComposeAttachmentDraft | null>(null);
 const notificationOptionsDraft = ref<PatientMessageNotificationOptionsDraft | null>(null);
 const messageActionDraft = ref<PatientMessageActionDraft | null>(null);
+const messageSource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const selectedThread = computed(
   () => conversations.value.find((thread) => thread.id === selectedThreadId.value) ?? conversations.value[0]
 );
+const messageSourceLabel = computed(() => messageSource.value === "api" ? "API" : "local");
 
-function selectThread(threadId: string) {
+onMounted(() => {
+  void loadPatientMessages();
+});
+
+async function loadPatientMessages() {
+  const context = createPatientMessageApiContext();
+  if (!context) {
+    messageSource.value = "local";
+    return;
+  }
+
+  try {
+    const response = await context.client.listPatientMessageThreads(context.patientId, 50);
+    conversations.value = response.items.map(mapPatientMessageThread);
+    selectedThreadId.value = conversations.value[0]?.id ?? "";
+    messageSource.value = "api";
+    messageStatus.value = "Da tai hoi thoai tu Patient messages API.";
+  } catch {
+    conversations.value = createPatientMessageConversationDraft(patientMessageConversations);
+    selectedThreadId.value = conversations.value[0]?.id ?? "";
+    messageSource.value = "local";
+    messageStatus.value = "Chua tai duoc Patient messages API; dang dung snapshot local.";
+  }
+}
+
+function createPatientMessageApiContext() {
+  const session = readClinicAdminSession();
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
+
+  if (!baseUrl || !tenantId || !patientId) {
+    return null;
+  }
+
+  return {
+    patientId,
+    client: createClinicOperationsApiClient({
+      baseUrl,
+      tenantId,
+      headers: () => ({
+        "X-Clinic-Role": "clinic.admin",
+        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
+      })
+    })
+  };
+}
+
+function mapPatientMessageThread(item: PatientMessageThread): PatientMessageConversation {
+  return {
+    id: item.id,
+    doctorName: item.doctorName,
+    specialty: item.specialty,
+    lastMessage: item.lastMessage,
+    timestamp: formatMessageTimestamp(item.lastMessageAtUtc),
+    unreadCount: item.unreadCount,
+    messages: item.messages.map((message) => ({
+      id: message.id,
+      sender: message.sender,
+      body: message.body,
+      timestamp: formatMessageTimestamp(message.sentAtUtc),
+      attachment: message.attachmentName ?? undefined
+    }))
+  };
+}
+
+function formatMessageTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+async function selectThread(threadId: string) {
   selectedThreadId.value = threadId;
   messageStatus.value = "";
   attachmentDraft.value = null;
   composeAttachmentDraft.value = null;
   notificationOptionsDraft.value = null;
+  const context = createPatientMessageApiContext();
+  if (messageSource.value === "api" && context) {
+    try {
+      const detail = mapPatientMessageThread(await context.client.getPatientMessageThread(context.patientId, threadId));
+      conversations.value = conversations.value.map((item) => item.id === detail.id ? detail : item);
+      messageActionDraft.value = {
+        label: "API message thread",
+        title: detail.doctorName,
+        detail: `${detail.specialty} · ${detail.timestamp}.`,
+        backendScope: "Thread detail lay tu Customer messages read-model; send/read-receipt/realtime van la slice sau."
+      };
+      return;
+    } catch {
+      messageStatus.value = "Chua tai duoc chi tiet hoi thoai qua API; dang giu snapshot hien tai.";
+    }
+  }
+
   const thread = conversations.value.find((item) => item.id === threadId);
   messageActionDraft.value = thread
     ? {
-        label: "Local message thread",
+        label: messageSource.value === "api" ? "API message thread snapshot" : "Local message thread",
         title: thread.doctorName,
         detail: `${thread.specialty} · ${thread.timestamp}.`,
-        backendScope: "Notification-service conversation API, realtime sync va read model persistence van la backend slice sau."
+        backendScope: messageSource.value === "api"
+          ? "List lay tu Customer messages read-model; send/read-receipt/realtime van la slice sau."
+          : "Customer messages API can patient id runtime de thay snapshot local."
       }
     : null;
 }
@@ -102,13 +206,13 @@ function markSelectedThreadRead() {
 
   conversations.value = markPatientMessageThreadRead(conversations.value, currentThread.id);
   messageActionDraft.value = {
-    label: "Local read receipt",
+    label: messageSource.value === "api" ? "Local read receipt on API thread" : "Local read receipt",
     title: currentThread.doctorName,
     detail: `${currentThread.unreadCount} unread da clear trong draft UI.`,
-    backendScope: "Read receipt persistence, realtime sync va audit trail van la backend slice sau."
+    backendScope: "Message read-receipt endpoint chua co; list/detail API da san sang, realtime sync va audit trail van la slice sau."
   };
   messageStatus.value =
-    `Da danh dau hoi thoai hien tai la da doc trong UI; read receipt persistence van la backend slice sau.`;
+    `Da danh dau hoi thoai hien tai la da doc trong UI; message read receipt API van la backend slice sau.`;
 }
 
 function openLocalAttachment(messageId: string) {
@@ -208,7 +312,7 @@ function logoutFromPatientPortal() {
         <div>
           <p>Patient Portal</p>
           <h1 id="patient-messages-title">Tin nhan voi bac si</h1>
-          <span>{{ patientMessageSafetyNote }}</span>
+          <span>{{ patientMessageSafetyNote }} · Nguon {{ messageSourceLabel }}</span>
         </div>
         <button type="button" @click="openNotificationOptions">Tuy chon thong bao</button>
       </div>

@@ -14,6 +14,10 @@ import type {
   PatientLabResult,
   PatientLabResultListResponse,
   PatientLabResultStatus,
+  PatientMessageItem,
+  PatientMessageSender,
+  PatientMessageThread,
+  PatientMessageThreadListResponse,
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
@@ -68,6 +72,16 @@ type BackendPatientLabResult = Partial<Record<keyof PatientLabResult, unknown>> 
   releasedAtUtc?: unknown;
 };
 
+type BackendPatientMessageItem = Partial<Record<keyof PatientMessageItem, unknown>> & {
+  sentAtUtc?: unknown;
+  attachmentName?: unknown;
+};
+
+type BackendPatientMessageThread = Partial<Record<keyof PatientMessageThread, unknown>> & {
+  lastMessageAtUtc?: unknown;
+  messages?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -99,6 +113,8 @@ export type ClinicOperationsClient = {
   listPatientLabResults(patientId: string, limit?: number): Promise<PatientLabResultListResponse>;
   getPatientLabResult(patientId: string, labResultId: string): Promise<PatientLabResult>;
   markPatientLabResultRead(patientId: string, labResultId: string, auditReason: string): Promise<PatientLabResult>;
+  listPatientMessageThreads(patientId: string, limit?: number): Promise<PatientMessageThreadListResponse>;
+  getPatientMessageThread(patientId: string, threadId: string): Promise<PatientMessageThread>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -202,6 +218,10 @@ function toPatientAppointmentAction(value: unknown): PatientAppointmentAction | 
 function toPatientLabResultStatus(value: unknown): PatientLabResultStatus {
   const status = toString(value, "pending");
   return status === "normal" || status === "abnormal" || status === "pending" ? status : "pending";
+}
+
+function toPatientMessageSender(value: unknown): PatientMessageSender {
+  return value === "patient" || value === "doctor" ? value : "doctor";
 }
 
 function toPatientGender(value: unknown): PatientGender {
@@ -346,6 +366,30 @@ function adaptPatientLabResult(raw: BackendPatientLabResult): PatientLabResult {
     })) : [],
     notes: toString(raw.notes, ""),
     releasedAtUtc: toNullableString(raw.releasedAtUtc)
+  };
+}
+
+function adaptPatientMessageItem(raw: BackendPatientMessageItem): PatientMessageItem {
+  return {
+    id: toString(raw.id, "unknown-message"),
+    sender: toPatientMessageSender(raw.sender),
+    body: toString(raw.body, ""),
+    sentAtUtc: toString(raw.sentAtUtc, ""),
+    attachmentName: toNullableString(raw.attachmentName)
+  };
+}
+
+function adaptPatientMessageThread(raw: BackendPatientMessageThread): PatientMessageThread {
+  return {
+    id: toString(raw.id, "unknown-thread"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    doctorName: toString(raw.doctorName, "Phong kham"),
+    specialty: toString(raw.specialty, "Cham soc"),
+    lastMessage: toString(raw.lastMessage, ""),
+    lastMessageAtUtc: toString(raw.lastMessageAtUtc, ""),
+    unreadCount: toNumber(raw.unreadCount, 0),
+    messages: Array.isArray(raw.messages) ? raw.messages.filter(isRecord).map(adaptPatientMessageItem) : []
   };
 }
 
@@ -557,6 +601,22 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptPatientLabResult(raw);
+    },
+
+    async listPatientMessageThreads(patientId, limit) {
+      const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
+      const raw = await http.request<ItemsEnvelope<BackendPatientMessageThread>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages${query}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientMessageThread);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async getPatientMessageThread(patientId, threadId) {
+      const raw = await http.request<BackendPatientMessageThread>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/messages/${encodeURIComponent(threadId)}`
+      );
+      return adaptPatientMessageThread(raw);
     },
 
     async createAppointment(request) {
