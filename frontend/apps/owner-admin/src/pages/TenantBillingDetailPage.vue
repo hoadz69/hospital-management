@@ -24,9 +24,16 @@ const actionStatus = ref("Đang tải Billing Service read model và operation i
 const actionLoading = ref<OwnerBillingOperationType | null>(null);
 const operationCount = ref<number | null>(null);
 const operations = ref<OwnerBillingOperation[]>([]);
+const operationLoading = ref(false);
+const operationError = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
+const latestOperations = computed(() =>
+  [...operations.value]
+    .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
+    .slice(0, 4)
+);
 
 function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US")}`;
@@ -116,9 +123,18 @@ function actionPending(label: string) {
 }
 
 async function refreshOperationCount() {
-  const list = await ownerBillingClient.listBillingOperations(props.tenantId);
-  operations.value = list.items;
-  operationCount.value = list.items.length;
+  operationLoading.value = true;
+  operationError.value = null;
+
+  try {
+    const list = await ownerBillingClient.listBillingOperations(props.tenantId);
+    operations.value = list.items;
+    operationCount.value = list.items.length;
+  } catch (caught) {
+    operationError.value = caught instanceof Error ? caught.message : "Không tải được billing operation intents.";
+  } finally {
+    operationLoading.value = false;
+  }
 }
 
 async function requestBillingOperation(type: OwnerBillingOperationType, selectedInvoiceId?: string) {
@@ -300,11 +316,23 @@ watch(() => props.tenantId, loadTenantBilling);
           <StatusPill :label="billingSourceLabel(billing.source)" :tone="billingSourceTone(billing.source)" />
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
-        <p v-if="operationCount !== null" class="operation-count">
-          Operation intents queued/listed for this tenant: {{ operationCount }}
+        <div class="operation-header">
+          <p v-if="operationCount !== null" class="operation-count">
+            Operation intents queued/listed for this tenant: {{ operationCount }}
+          </p>
+          <AppButton
+            label="Refresh operations"
+            variant="secondary"
+            :loading="operationLoading"
+            :disabled="operationLoading"
+            @click="refreshOperationCount"
+          />
+        </div>
+        <p v-if="operationError" class="operation-error" role="status" aria-live="polite">
+          {{ operationError }}
         </p>
-        <div v-if="operations.length > 0" class="operation-list" aria-label="Billing operation intents">
-          <article v-for="operation in operations.slice(0, 4)" :key="operation.operationId" class="operation-item">
+        <div v-if="latestOperations.length > 0" class="operation-list" aria-label="Billing operation intents">
+          <article v-for="operation in latestOperations" :key="operation.operationId" class="operation-item">
             <div>
               <strong>{{ operationLabel(operation.operationType) }}</strong>
               <span>{{ operation.invoiceId ?? operation.targetPlanCode ?? operation.operationId }}</span>
@@ -538,6 +566,30 @@ a {
   font-weight: 800;
 }
 
+.operation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.operation-header :deep(.app-button) {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+}
+
+.operation-error {
+  border: 1px solid color-mix(in srgb, var(--color-status-danger) 34%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-status-danger) 8%, var(--color-surface-muted));
+  color: var(--color-status-danger);
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .operation-list {
   display: grid;
   gap: var(--space-2);
@@ -714,6 +766,11 @@ a {
   .operation-item {
     grid-template-columns: 1fr;
     align-items: flex-start;
+  }
+
+  .operation-header {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 </style>

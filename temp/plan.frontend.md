@@ -6,6 +6,30 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-OPERATIONS-REFRESH-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Make the Owner Admin Billing operation-intent panel resilient and refreshable without adding backend/provider behavior.
+
+Scope:
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- No backend change, provider side effect, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- Operation-intent fetch has its own loading/error state and does not fail the main billing detail view.
+- Summary card exposes a manual `Refresh operations` action.
+- Rendered latest operations are sorted by `createdAtUtc` descending and remain mobile-safe.
+
+Verify:
+```txt
+GitNexus impact LOW for refreshOperationCount/loadTenantBilling.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and real API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later typecheck/build or browser/API smoke if owner asks for a verification sweep.
+
 **FE-OA-BILLING-OPERATIONS-LIST-UI-01 — Implemented/no-test per owner override.**
 
 Goal:
