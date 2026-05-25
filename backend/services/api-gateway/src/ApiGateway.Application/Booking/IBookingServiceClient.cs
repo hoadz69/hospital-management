@@ -7,6 +7,27 @@ public interface IBookingServiceClient
 {
     Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken);
     Task<HttpResponseMessage> GetAppointmentAsync(Guid tenantId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Forward GET danh sách lịch hẹn patient portal của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc lịch sử lịch hẹn.</param>
+    /// <param name="limit">Số lịch hẹn tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BookingService.</returns>
+    Task<HttpResponseMessage> ListPatientAppointmentsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET chi tiết lịch hẹn patient portal của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc chi tiết lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BookingService.</returns>
+    Task<HttpResponseMessage> GetPatientAppointmentAsync(Guid tenantId, Guid patientId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken);
     Task<HttpResponseMessage> CreateAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
     Task<HttpResponseMessage> UpdateAppointmentStatusAsync(Guid tenantId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

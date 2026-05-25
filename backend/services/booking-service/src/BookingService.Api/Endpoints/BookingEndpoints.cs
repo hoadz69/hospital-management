@@ -1,8 +1,10 @@
 using BookingService.Application;
+using BookingService.Application.Appointments;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
+using System.Text.Json;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
 namespace BookingService.Api.Endpoints;
@@ -16,6 +18,12 @@ public static class BookingEndpoints
     public static void MapBookingEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/tenants/{tenantId:guid}/appointments")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
+
+        var patientPortalGroup = app.MapGroup("/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments")
             .RequireTenantContext()
             .RequireRole(RoleNames.ClinicAdmin)
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
@@ -59,6 +67,24 @@ public static class BookingEndpoints
         {
             var entity = await handler.UpdateStatusAsync(tenantId, appointmentId, request.Status);
             return entity is null ? Results.NotFound() : Results.Ok(entity);
+        });
+
+        // Đọc lịch sử lịch hẹn patient portal từ read-model Booking; không ghi rating, rebook hay notification trong route này.
+        patientPortalGroup.MapGet("/", async (Guid tenantId, Guid patientId, int? limit, BookingHandler handler) =>
+        {
+            var items = await handler.ListPatientAppointmentHistoryAsync(tenantId, patientId, limit ?? 20);
+            return Results.Ok(new
+            {
+                items = items.Select(PatientAppointmentHistoryResponse.FromEntry).ToArray(),
+                total = items.Count
+            });
+        });
+
+        // Đọc chi tiết một lịch hẹn patient portal trong đúng tenant/bệnh nhân.
+        patientPortalGroup.MapGet("/{appointmentId:guid}", async (Guid tenantId, Guid patientId, Guid appointmentId, BookingHandler handler) =>
+        {
+            var item = await handler.GetPatientAppointmentHistoryAsync(tenantId, patientId, appointmentId);
+            return item is null ? Results.NotFound() : Results.Ok(PatientAppointmentHistoryResponse.FromEntry(item));
         });
     }
 
@@ -133,3 +159,65 @@ public sealed record CreateAppointmentRequest(
 /// </summary>
 /// <param name="Status">Trang thai moi (confirmed, waiting, in_progress, completed, cancelled, no_show).</param>
 public sealed record UpdateStatusRequest(string Status);
+
+/// <summary>
+/// Response lịch hẹn patient portal đã được tenant/patient-scope.
+/// </summary>
+/// <param name="Id">ID lịch hẹn.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+/// <param name="PatientId">Bệnh nhân mà lịch hẹn thuộc về.</param>
+/// <param name="AppointmentDate">Ngày hẹn theo lịch phòng khám.</param>
+/// <param name="StartTime">Giờ bắt đầu lịch hẹn.</param>
+/// <param name="EndTime">Giờ kết thúc lịch hẹn.</param>
+/// <param name="DoctorName">Tên bác sĩ hoặc nhân sự phụ trách.</param>
+/// <param name="DoctorInitials">Tên viết tắt an toàn để UI hiển thị avatar chữ.</param>
+/// <param name="ServiceName">Tên dịch vụ khám/điều trị.</param>
+/// <param name="Status">Nhãn trạng thái hiển thị cho bệnh nhân.</param>
+/// <param name="StatusGroup">Nhóm trạng thái dùng cho filter patient portal.</param>
+/// <param name="Actions">Danh sách action UI được phép hiển thị.</param>
+/// <param name="Notes">Ghi chú an toàn để hiển thị cho bệnh nhân.</param>
+public sealed record PatientAppointmentHistoryResponse(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    DateOnly AppointmentDate,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
+    string DoctorName,
+    string DoctorInitials,
+    string ServiceName,
+    string Status,
+    string StatusGroup,
+    IReadOnlyList<string> Actions,
+    string Notes)
+{
+    private static readonly JsonSerializerOptions ActionJsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Chuyển read-model lịch hẹn nội bộ sang response contract trả qua HTTP.
+    /// </summary>
+    /// <param name="entry">Read-model lịch hẹn đã đọc từ Application/Repository.</param>
+    /// <returns>Response contract tương ứng để serialize cho client.</returns>
+    public static PatientAppointmentHistoryResponse FromEntry(PatientAppointmentHistoryEntry entry) => new(
+        entry.Id,
+        entry.TenantId,
+        entry.PatientId,
+        entry.AppointmentDate,
+        entry.StartTime,
+        entry.EndTime,
+        entry.DoctorName,
+        entry.DoctorInitials,
+        entry.ServiceName,
+        entry.Status,
+        entry.StatusGroup,
+        ParseActions(entry.ActionsJson),
+        entry.Notes);
+
+    private static IReadOnlyList<string> ParseActions(string actionsJson)
+    {
+        if (string.IsNullOrWhiteSpace(actionsJson))
+            return [];
+
+        return JsonSerializer.Deserialize<string[]>(actionsJson, ActionJsonOptions) ?? [];
+    }
+}

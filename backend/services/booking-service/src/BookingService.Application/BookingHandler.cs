@@ -47,6 +47,49 @@ public sealed class BookingHandler
     }
 
     /// <summary>
+    /// Đọc lịch sử lịch hẹn patient portal của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc lịch sử lịch hẹn.</param>
+    /// <param name="limit">Số dòng tối đa client yêu cầu, được clamp trong biên an toàn.</param>
+    /// <returns>Danh sách lịch hẹn patient portal đã tenant/patient-scope.</returns>
+    public Task<IReadOnlyList<PatientAppointmentHistoryEntry>> ListPatientAppointmentHistoryAsync(
+        Guid tenantId,
+        Guid patientId,
+        int limit = 20)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var safeLimit = Math.Clamp(limit, 1, 50);
+        return _repo.ListPatientAppointmentHistoryAsync(tenantId, patientId, safeLimit);
+    }
+
+    /// <summary>
+    /// Đọc chi tiết một lịch hẹn patient portal của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc chi tiết lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc.</param>
+    /// <returns>Read-model lịch hẹn nếu thuộc đúng tenant/bệnh nhân; ngược lại trả null.</returns>
+    public Task<PatientAppointmentHistoryEntry?> GetPatientAppointmentHistoryAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid appointmentId)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (appointmentId == Guid.Empty)
+            throw new ArgumentException("Appointment id bat buoc.", nameof(appointmentId));
+
+        return _repo.GetPatientAppointmentHistoryAsync(tenantId, patientId, appointmentId);
+    }
+
+    /// <summary>
     /// Lay chi tiet mot lich hen.
     /// </summary>
     /// <param name="tenantId">Tenant context bat buoc.</param>

@@ -25,6 +25,24 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to);
 
     /// <summary>
+    /// Đọc lịch sử lịch hẹn patient portal của một bệnh nhân trong tenant.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc lịch sử lịch hẹn.</param>
+    /// <param name="limit">Số lịch hẹn tối đa cần trả về sau khi Application clamp.</param>
+    /// <returns>Danh sách lịch hẹn mới nhất hoặc sắp tới trước theo read-model portal.</returns>
+    Task<IReadOnlyList<PatientAppointmentHistoryEntry>> ListPatientAppointmentHistoryAsync(Guid tenantId, Guid patientId, int limit);
+
+    /// <summary>
+    /// Đọc chi tiết một lịch hẹn patient portal trong đúng tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc chi tiết lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc.</param>
+    /// <returns>Read-model lịch hẹn nếu tồn tại trong đúng scope; ngược lại trả null.</returns>
+    Task<PatientAppointmentHistoryEntry?> GetPatientAppointmentHistoryAsync(Guid tenantId, Guid patientId, Guid appointmentId);
+
+    /// <summary>
     /// Lay chi tiet mot lich hen theo ID va tenant.
     /// </summary>
     /// <param name="tenantId">ID tenant so huu.</param>
@@ -46,3 +64,38 @@ public interface IAppointmentRepository
     /// <returns>Task hoan thanh khi update xong.</returns>
     Task UpdateAsync(AppointmentEntity entity);
 }
+
+/// <summary>
+/// Read-model lịch hẹn patient portal do Booking Service sở hữu để bệnh nhân đọc lịch sử/chi tiết.
+/// </summary>
+/// <param name="Id">ID lịch hẹn hiển thị trong patient portal.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+/// <param name="PatientId">Bệnh nhân mà lịch hẹn thuộc về.</param>
+/// <param name="AppointmentDate">Ngày hẹn theo lịch phòng khám.</param>
+/// <param name="StartTime">Giờ bắt đầu lịch hẹn.</param>
+/// <param name="EndTime">Giờ kết thúc lịch hẹn.</param>
+/// <param name="DoctorName">Tên bác sĩ hoặc nhân sự phụ trách.</param>
+/// <param name="DoctorInitials">Tên viết tắt an toàn để UI hiển thị avatar chữ.</param>
+/// <param name="ServiceName">Tên dịch vụ khám/điều trị.</param>
+/// <param name="Status">Nhãn trạng thái hiển thị cho bệnh nhân.</param>
+/// <param name="StatusGroup">Nhóm trạng thái dùng cho filter patient portal.</param>
+/// <param name="ActionsJson">Mảng JSON action UI được phép hiển thị, ví dụ detail, rebook, rate.</param>
+/// <param name="Notes">Ghi chú an toàn để hiển thị cho bệnh nhân.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo read-model theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thời điểm cập nhật read-model theo UTC.</param>
+public sealed record PatientAppointmentHistoryEntry(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    DateOnly AppointmentDate,
+    TimeOnly StartTime,
+    TimeOnly EndTime,
+    string DoctorName,
+    string DoctorInitials,
+    string ServiceName,
+    string Status,
+    string StatusGroup,
+    string ActionsJson,
+    string Notes,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc);

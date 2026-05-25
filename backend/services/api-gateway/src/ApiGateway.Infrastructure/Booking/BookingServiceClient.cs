@@ -31,6 +31,39 @@ public sealed class BookingServiceClient : IBookingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>
+    /// Gửi GET sang Booking Service để đọc lịch sử lịch hẹn patient portal của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc lịch sử lịch hẹn.</param>
+    /// <param name="limit">Số lịch hẹn tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Booking Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListPatientAppointmentsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/appointments{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Booking Service để đọc chi tiết lịch hẹn patient portal của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc chi tiết lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Booking Service trả về.</returns>
+    public async Task<HttpResponseMessage> GetPatientAppointmentAsync(Guid tenantId, Guid patientId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/appointments/{appointmentId}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     public async Task<HttpResponseMessage> CreateAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/appointments");

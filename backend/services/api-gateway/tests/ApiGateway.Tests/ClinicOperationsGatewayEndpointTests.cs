@@ -52,6 +52,8 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("GET", "/api/tenants/{tenantId:guid}/appointments/"),
             ("POST", "/api/tenants/{tenantId:guid}/appointments/"),
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("POST", "/api/tenants/{tenantId:guid}/patients/"),
@@ -604,6 +606,28 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
         public Task<HttpResponseMessage> GetAppointmentAsync(Guid tenantId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");
+
+        public Task<HttpResponseMessage> ListPatientAppointmentsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> GetPatientAppointmentAsync(Guid tenantId, Guid patientId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
 
         public Task<HttpResponseMessage> CreateAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");

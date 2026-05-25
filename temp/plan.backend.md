@@ -171,6 +171,44 @@ Tests/build/runtime migration apply skipped by owner instruction "khong can test
 Current stopping point:
 - Source implemented only. Commit split should run now per owner cadence after about five backend patient portal functions; do not mark Done under default backend gate until a later verify sweep runs build/test and applies migrations/runtime smoke.
 
+**BE-PATIENT-PORTAL-APPOINTMENTS-READ-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Cho Patient Portal đọc danh sách/chi tiết lịch hẹn từ Booking Service read-model thay vì chỉ dùng local snapshot trong public-web.
+
+Scope:
+- Booking Service Application/Infrastructure/API + API Gateway forward route/client.
+- Thêm migration `0002_create_patient_appointment_history.sql` cho bảng `booking.patient_appointment_history`.
+- Provider-free read-model only; không rating persistence, rebook workflow, patient auth provider, notification delivery, FE wiring, seed data, hoặc runtime migration apply trong slice này.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Migrations/0002_create_patient_appointment_history.sql`
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- Compile-safety stub update in `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`.
+
+Acceptance criteria:
+- Booking route `GET /api/tenants/{tenantId}/patients/{patientId}/appointments?limit=...` reads latest appointment history rows for matching tenant/patient.
+- Booking route `GET /api/tenants/{tenantId}/patients/{patientId}/appointments/{appointmentId}` reads one appointment within matching tenant/patient.
+- `limit` is clamped to 1..50 before repository query.
+- Gateway forwards both routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, `patient_id`, JSON action array check, status group check, and indexes for tenant/patient/date plus status group.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler/IAppointmentRepository/DapperAppointmentRepository/BookingEndpoints/BookingGatewayEndpoints/IBookingServiceClient/BookingServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source implemented only. Commit split should run now per owner cadence; do not mark Done under default backend gate until a later verify sweep runs build/test and applies migration/runtime smoke.
+
 **BE/FE-WCMS-FAVICON-OG-SAVE-01 — Done/Verified source/local/typecheck/build.**
 
 Goal:

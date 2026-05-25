@@ -23,6 +23,13 @@ public static class BookingGatewayEndpoints
             .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
             .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
 
+        var patientPortalGroup = endpoints.MapGroup("/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments")
+            .WithTags("Booking")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
+
         group.MapGet("/", async (
             Guid tenantId,
             string? date,
@@ -73,6 +80,32 @@ public static class BookingGatewayEndpoints
             using var response = await client.UpdateAppointmentStatusAsync(tenantId, appointmentId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdateAppointmentStatus");
+
+        // Forward lịch sử lịch hẹn patient portal; Gateway không đọc DB hoặc tự xử lý patient data.
+        patientPortalGroup.MapGet("/", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientAppointmentsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientAppointments");
+
+        // Forward chi tiết lịch hẹn patient portal theo đúng tenant/bệnh nhân.
+        patientPortalGroup.MapGet("/{appointmentId:guid}", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid appointmentId,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetPatientAppointmentAsync(tenantId, patientId, appointmentId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetPatientAppointment");
 
         return endpoints;
     }
