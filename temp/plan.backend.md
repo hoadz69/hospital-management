@@ -6,6 +6,44 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-NOTIFICATION-INBOX-READ-STATE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Replace the Clinic Admin notification inbox local read-state draft with a provider-free backend read-model and auditable mark-read API.
+
+Scope:
+- New Notification Service Clean Architecture shell + API Gateway forward routes.
+- PostgreSQL migration `notification.tenant_notifications` and `notification.tenant_notification_read_audit_logs`.
+- No realtime sync, email/SMS/Zalo provider delivery, seed data, FE wiring, runtime migration apply, or notification worker.
+
+Files touched:
+- `backend/shared/contracts/Notifications/NotificationContracts.cs`
+- `backend/services/notification-service/src/NotificationService.*`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/NotificationGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Notifications/INotificationServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Notifications/*`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/DependencyInjection.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Program.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/appsettings*.json`
+- `backend/ClinicSaaS.Backend.sln`
+
+Acceptance criteria:
+- Notification Service route `GET /api/tenants/{tenantId}/notifications?type=&unreadOnly=&limit=` returns tenant-scoped inbox rows with counts.
+- Notification Service route `PUT /api/tenants/{tenantId}/notifications/read` updates read-state and writes audit reason in one transaction.
+- Gateway forwards both routes and preserves tenant guard + correlation id.
+- Migration has Vietnamese comments, tenant_id, type/tone constraints, unread/list indexes, and audit JSON array check.
+
+Verify:
+```txt
+GitNexus impact LOW for AddApiGatewayInfrastructure and RecordingBookingServiceClient; top-level/new Notification symbols source fallback before index refresh.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply and API smoke with real tenant before marking Done under the default backend gate.
+
 **BE-PATIENT-APPOINTMENT-ACTIONS-01 — Implemented/no-test per owner override.**
 
 Goal:

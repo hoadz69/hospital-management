@@ -1,0 +1,71 @@
+using ApiGateway.Application.Notifications;
+
+namespace ApiGateway.Infrastructure.Notifications;
+
+/// <summary>
+/// Forward-only HTTP client gọi Notification Service từ API Gateway.
+/// </summary>
+public sealed class NotificationServiceClient : INotificationServiceClient
+{
+    private readonly HttpClient _httpClient;
+
+    /// <summary>
+    /// Tạo client với HttpClient đã gắn base URL Notification Service.
+    /// </summary>
+    /// <param name="httpClient">HttpClient do DI cấu hình.</param>
+    public NotificationServiceClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> ListTenantNotificationsAsync(
+        Guid tenantId,
+        string? type,
+        bool? unreadOnly,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQuery(type, unreadOnly, limit);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications{query}");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> MarkTenantNotificationsReadAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/notifications/read")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new("application/json");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    private static string BuildQuery(string? type, bool? unreadOnly, int? limit)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(type))
+            query.Add($"type={Uri.EscapeDataString(type)}");
+        if (unreadOnly.HasValue)
+            query.Add($"unreadOnly={unreadOnly.Value.ToString().ToLowerInvariant()}");
+        if (limit.HasValue)
+            query.Add($"limit={limit.Value}");
+        return query.Count == 0 ? string.Empty : "?" + string.Join("&", query);
+    }
+
+    private static void AddCorrelation(HttpRequestMessage request, string? correlationId)
+    {
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+        }
+    }
+}

@@ -592,6 +592,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
         public string? LastDate { get; private set; }
         public string? LastFrom { get; private set; }
         public string? LastTo { get; private set; }
+        public string? LastCorrelationId { get; private set; }
 
         public Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken)
         {
@@ -599,6 +600,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
             LastDate = date;
             LastFrom = from;
             LastTo = to;
+            LastCorrelationId = correlationId;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

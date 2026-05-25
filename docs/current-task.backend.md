@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-NOTIFICATION-INBOX-READ-STATE-01**: Implemented/no-test per owner override. New Notification Service Clean Architecture shell now has provider-free tenant-scoped inbox list/read-state persistence with migration `0001_create_tenant_notifications.sql`, Application handler/repository port, Dapper repository, routes `GET /api/tenants/{tenantId}/notifications` and `PUT /api/tenants/{tenantId}/notifications/read`, and API Gateway forwards both through `NOTIFICATION_SERVICE_URL`. No realtime, email/SMS/Zalo delivery, seed data, FE wiring, or runtime migration apply in this slice.
 - **BE-PATIENT-APPOINTMENT-ACTIONS-01**: Implemented/no-test per owner override. Booking Service now has provider-free tenant/patient-scoped appointment action persistence for rating/rebook intents via new migration `0003_create_patient_appointment_actions.sql`, Application handler/repository methods, Booking API routes `GET /patients/{patientId}/appointments/actions` and `POST /patients/{patientId}/appointments/{appointmentId}/actions`, and API Gateway forwards both. No slot hold, actual rebook workflow, rating moderation, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-PATIENT-PORTAL-ACTION-AUDIT-01**: Done/Verified source/local + runtime-smoke. Customer Service now has provider-free tenant/patient-scoped patient portal action audit API at `POST /api/tenants/{tenantId}/patients/{patientId}/portal-actions`, migration `0006_create_patient_portal_action_audit_logs.sql`, Application handler/repository persistence, API Gateway forward route/client/tests, and runtime proof through Gateway + DB row + cleanup. This closes the first patient portal local-draft gap as audit persistence only; lab/message/read-model/PDF/realtime remain future slices.
 - **BE-PATIENT-PORTAL-ACTION-READ-01**: Implemented/no-test per owner override. Customer Service now exposes tenant/patient-scoped audit read-model `GET /api/tenants/{tenantId}/patients/{patientId}/portal-actions?limit=...` from existing `customer.patient_portal_action_audit_logs`, and API Gateway forwards the same route. No new migration/provider/FE wiring in this slice.
@@ -122,8 +123,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Commit split patient portal backend appointment-history slice per owner cadence; do not include unrelated AGENTS/CLAUDE/frontend dirty files.
-2. Continue next patient portal follow-up: wire public-web appointment rating/rebook to the new Booking action API, or implement notification read-state persistence as a separate backend slice.
+1. Commit split Notification Service/Gateway slice per owner cadence; keep GitNexus metadata docs separate if changed by analyze.
+2. Continue follow-up: wire clinic-admin Notifications page to the new Notification API, or implement slot-hold/rebook workflow as a separate backend slice.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 5. Template apply mutation/runtime smoke should still wait for a safe active-template cleanup/revert path.

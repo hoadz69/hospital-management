@@ -13,7 +13,9 @@ using ApiGateway.Infrastructure.Domains;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Application.Identity;
+using ApiGateway.Application.Notifications;
 using ApiGateway.Infrastructure.Identity;
+using ApiGateway.Infrastructure.Notifications;
 using ApiGateway.Infrastructure.Templates;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
@@ -139,6 +141,18 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Billing Service",
                 "Services:BillingService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<NotificationServiceClientOptions>(configuration.GetSection(NotificationServiceClientOptions.SectionName));
+        services.AddHttpClient<INotificationServiceClient, NotificationServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<NotificationServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Notification Service",
+                "Services:NotificationService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 
