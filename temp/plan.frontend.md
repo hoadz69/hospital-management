@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-APPOINTMENT-REBOOK-API-WIRE-01 — Implemented with typecheck/build.**
+
+Goal:
+- Wire Public Patient Appointments rebook CTA to the new Booking rebook-request API while preserving local fallback when runtime env/API is unavailable.
+
+Scope:
+- `frontend/packages/shared-types/src/booking.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- No actual appointment mutation, provider slot lock, notification delivery, patient auth provider, server-side pagination UI, browser smoke, or backend runtime migration apply.
+
+Acceptance criteria:
+- Shared FE types/client expose patient appointment rebook request list/register contracts.
+- Rebook CTA keeps existing `/booking` navigation and local draft behavior.
+- In API mode, rebook CTA calls `registerPatientAppointmentRebookRequest` with date/time/doctor/service context and audit reason.
+- Missing API env or request failure keeps existing local rebook intent status/card behavior.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/recordAppointmentRebookIntent/syncPatientAppointmentAction; PatientAppointmentsPage component symbol source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+frontend npm run typecheck PASS.
+frontend npm run build PASS.
+Real API smoke skipped because Booking migration/runtime seed is not applied.
+```
+
+Current stopping point:
+- Source/typecheck/build complete. Runtime API smoke should run after Booking migration `0004` is applied and patient appointment history seed exists.
+
 **FE-CAD-NOTIFICATIONS-API-WIRE-01 — Implemented with typecheck/build.**
 
 Goal:

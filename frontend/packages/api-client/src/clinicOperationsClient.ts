@@ -15,6 +15,8 @@ import type {
   PatientAppointmentActionListResponse,
   PatientAppointmentHistory,
   PatientAppointmentHistoryListResponse,
+  PatientAppointmentRebookRequest,
+  PatientAppointmentRebookRequestListResponse,
   PatientLabResult,
   PatientLabResultListResponse,
   PatientLabResultStatus,
@@ -28,6 +30,7 @@ import type {
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
   RegisterPatientAppointmentActionRequest,
+  RegisterPatientAppointmentRebookRequest,
   RegisterPatientPortalActionRequest,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
@@ -82,6 +85,15 @@ type BackendPatientAppointmentHistory = Partial<Record<keyof PatientAppointmentH
 
 type BackendPatientAppointmentActionAudit = Partial<Record<keyof PatientAppointmentActionAudit, unknown>> & {
   createdAtUtc?: unknown;
+};
+
+type BackendPatientAppointmentRebookRequest = Partial<Record<keyof PatientAppointmentRebookRequest, unknown>> & {
+  requestedDate?: unknown;
+  preferredStartTime?: unknown;
+  preferredEndTime?: unknown;
+  slotHoldExpiresAtUtc?: unknown;
+  createdAtUtc?: unknown;
+  updatedAtUtc?: unknown;
 };
 
 type BackendPatientLabResult = Partial<Record<keyof PatientLabResult, unknown>> & {
@@ -142,6 +154,12 @@ export type ClinicOperationsClient = {
     appointmentId: string,
     request: RegisterPatientAppointmentActionRequest
   ): Promise<PatientAppointmentActionAudit>;
+  listPatientAppointmentRebookRequests(patientId: string, limit?: number): Promise<PatientAppointmentRebookRequestListResponse>;
+  registerPatientAppointmentRebookRequest(
+    patientId: string,
+    appointmentId: string,
+    request: RegisterPatientAppointmentRebookRequest
+  ): Promise<PatientAppointmentRebookRequest>;
   listPatientLabResults(patientId: string, limit?: number): Promise<PatientLabResultListResponse>;
   getPatientLabResult(patientId: string, labResultId: string): Promise<PatientLabResult>;
   markPatientLabResultRead(patientId: string, labResultId: string, auditReason: string): Promise<PatientLabResult>;
@@ -256,6 +274,12 @@ function toPatientAppointmentAction(value: unknown): PatientAppointmentAction | 
 
 function toPatientAppointmentActionAuditType(value: unknown): PatientAppointmentActionAudit["actionType"] {
   return value === "rating" || value === "rebook" ? value : "rebook";
+}
+
+function toPatientAppointmentRebookStatus(value: unknown): PatientAppointmentRebookRequest["status"] {
+  return value === "hold_requested" || value === "confirmed" || value === "cancelled" || value === "expired"
+    ? value
+    : "requested";
 }
 
 function toPatientLabResultStatus(value: unknown): PatientLabResultStatus {
@@ -434,6 +458,26 @@ function adaptPatientAppointmentActionAudit(raw: BackendPatientAppointmentAction
     detail: toString(raw.detail, ""),
     auditReason: toString(raw.auditReason, ""),
     createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
+function adaptPatientAppointmentRebookRequest(raw: BackendPatientAppointmentRebookRequest): PatientAppointmentRebookRequest {
+  return {
+    id: toString(raw.id, "unknown-rebook-request"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    sourceAppointmentId: toString(raw.sourceAppointmentId, ""),
+    requestedDate: toNullableString(raw.requestedDate),
+    preferredStartTime: toNullableString(raw.preferredStartTime),
+    preferredEndTime: toNullableString(raw.preferredEndTime),
+    preferredDoctorName: toString(raw.preferredDoctorName, ""),
+    preferredServiceName: toString(raw.preferredServiceName, ""),
+    note: toString(raw.note, ""),
+    status: toPatientAppointmentRebookStatus(raw.status),
+    slotHoldExpiresAtUtc: toNullableString(raw.slotHoldExpiresAtUtc),
+    auditReason: toString(raw.auditReason, ""),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    updatedAtUtc: toString(raw.updatedAtUtc, "")
   };
 }
 
@@ -713,6 +757,26 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptPatientAppointmentActionAudit(raw);
+    },
+
+    async listPatientAppointmentRebookRequests(patientId, limit) {
+      const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
+      const raw = await http.request<ItemsEnvelope<BackendPatientAppointmentRebookRequest>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/appointments/rebook-requests${query}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientAppointmentRebookRequest);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async registerPatientAppointmentRebookRequest(patientId, appointmentId, request) {
+      const raw = await http.request<BackendPatientAppointmentRebookRequest>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/appointments/${encodeURIComponent(appointmentId)}/rebook-requests`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptPatientAppointmentRebookRequest(raw);
     },
 
     async listPatientLabResults(patientId, limit) {

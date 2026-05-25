@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
-import type { PatientAppointmentHistory } from "@clinic-saas/shared-types";
+import type { PatientAppointmentHistory, RegisterPatientAppointmentRebookRequest } from "@clinic-saas/shared-types";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
@@ -227,20 +227,15 @@ function recordMobilePending(message: string) {
 
 function recordAppointmentRebookIntent(appointment: PatientAppointmentRow) {
   appointmentActionDraft.value = {
-    label: appointmentSource.value === "api" ? "API rebook intent" : "Local rebook intent",
+    label: appointmentSource.value === "api" ? "API rebook request" : "Local rebook intent",
     title: appointment.service,
     detail: `${appointment.date} ${appointment.time} · ${appointment.doctorName}.`,
     backendScope: appointmentSource.value === "api"
-      ? "Rebook intent duoc gui toi Booking action API; slot hold va workflow dat lai lich van la slice sau."
-      : "Booking appointment action API can patient id runtime de dong bo rebook intent."
+      ? "Rebook request duoc gui toi Booking rebook-request API; tao lich moi va provider lock van la slice sau."
+      : "Booking rebook-request API can patient id runtime de dong bo rebook intent."
   };
-  appointmentStatus.value = `${appointment.service}: da ghi nhan rebook intent local va se dong bo API neu co env.`;
-  void syncPatientAppointmentAction(appointment.id, {
-    actionType: "rebook",
-    ratingScore: null,
-    detail: `${appointment.date} ${appointment.time} - ${appointment.doctorName}`,
-    auditReason: "Patient portal appointment rebook intent"
-  }, appointment.service);
+  appointmentStatus.value = `${appointment.service}: da ghi nhan rebook intent local va se dong bo rebook API neu co env.`;
+  void syncPatientAppointmentRebookRequest(appointment);
 }
 
 async function syncPatientAppointmentAction(
@@ -264,6 +259,55 @@ async function syncPatientAppointmentAction(
   } catch {
     appointmentStatus.value = `${label}: chua dong bo duoc Booking action API, da giu local intent.`;
   }
+}
+
+async function syncPatientAppointmentRebookRequest(appointment: PatientAppointmentRow) {
+  const context = createPatientAppointmentApiContext();
+  if (appointmentSource.value !== "api" || !context) {
+    return;
+  }
+
+  try {
+    await context.client.registerPatientAppointmentRebookRequest(
+      context.patientId,
+      appointment.id,
+      buildPatientAppointmentRebookRequest(appointment)
+    );
+    appointmentStatus.value = `${appointment.service}: da dong bo Booking rebook-request API.`;
+  } catch {
+    appointmentStatus.value = `${appointment.service}: chua dong bo duoc Booking rebook-request API, da giu local intent.`;
+  }
+}
+
+function buildPatientAppointmentRebookRequest(appointment: PatientAppointmentRow): RegisterPatientAppointmentRebookRequest {
+  const [preferredStartTime, preferredEndTime] = appointment.time
+    .split("-")
+    .map((part) => normalizeAppointmentTime(part.trim()));
+
+  return {
+    requestedDate: normalizeAppointmentDate(appointment.date),
+    preferredStartTime,
+    preferredEndTime,
+    preferredDoctorName: appointment.doctorName,
+    preferredServiceName: appointment.service,
+    note: `${appointment.date} ${appointment.time} - ${appointment.doctorName}`,
+    auditReason: "Patient portal appointment rebook request"
+  };
+}
+
+function normalizeAppointmentDate(value: string) {
+  const parts = value.split("/");
+  if (parts.length === 3) {
+    const [day, month, year] = parts;
+    return year && month && day ? `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}` : null;
+  }
+
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function normalizeAppointmentTime(value: string) {
+  const time = value.trim();
+  return /^\d{2}:\d{2}$/.test(time) ? time : null;
 }
 
 function handleAppointmentAction(action: PatientAppointmentAction, appointment: PatientAppointmentRow) {
