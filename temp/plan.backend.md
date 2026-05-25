@@ -6,6 +6,79 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-PUBLISH-HISTORY-RESTORE-EXPORT-01 — Implemented/source-local.**
+
+Goal:
+- Add backend export audit and restore-from-snapshot mutations so Website CMS publish history actions move beyond local UI handoff once publish history contains snapshots.
+
+Scope:
+- Website CMS shared contracts/Application/Infrastructure/API + API Gateway forward route/client + compile-only test doubles.
+- Record export audit intent for publish history CSV export.
+- Restore current settings/sliders/pages from the selected publish snapshot in tenant scope.
+- No runtime Mongo transaction smoke, seed data, background worker, or restore scheduling in this slice.
+
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/IWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/WebsiteCmsHandler.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Api/Endpoints/WebsiteCmsEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/WebsiteCms/IWebsiteCmsServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/WebsiteCms/WebsiteCmsServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/Phase4ContractEndpoints.cs`
+- Website CMS/API Gateway tests updated for interface/route/client compile shape.
+
+Acceptance criteria:
+- Website CMS route `POST /api/tenants/{tenantId}/website/publish-history/export-requests` requires tenant context and Clinic Admin read permission.
+- Website CMS route `POST /api/tenants/{tenantId}/website/publish-history/{version}/restore` requires tenant context and Clinic Admin write permission.
+- Handler validates tenant scope, non-empty version when needed, requestedBy, auditReason, and export format.
+- Repository records export audit in `website_publish_export_requests` with current tenant publish-history item count.
+- Repository restores settings/sliders/pages only from a tenant-owned publish snapshot and records audit/status in `website_publish_rollback_requests`.
+- API Gateway forwards export/restore body, escaped `version`, tenant header, and correlation header.
+
+Verify:
+```txt
+GitNexus impact LOW for rollback-like handler/repository/endpoint/Gateway symbols.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL due full dirty Website CMS + AGENTS/CLAUDE metadata scope.
+Tests/build/runtime smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Backend export/restore routes are source-local implemented. Runtime proof still needs a Mongo runtime that supports transactions plus seeded publish snapshot.
+
+**BE-WCMS-PUBLISH-HISTORY-SNAPSHOT-CAPTURE-01 — Implemented/build-verified.**
+
+Goal:
+- Make Website CMS publish history contain enough tenant-scoped CMS content snapshot data to support future safe restore work, instead of storing metadata-only history.
+
+Scope:
+- Website CMS Mongo repository only.
+- Capture current `website_settings`, `website_sliders`, and `website_pages` documents into each new `website_publish_history` document.
+- Extend existing diff response rows with safe snapshot summaries for settings/pages/sliders.
+- No API contract change, restore mutation, rollback worker, seed data, tests, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+
+Acceptance criteria:
+- `PublishAsync` stores tenant-scoped settings/sliders/pages snapshots in the same publish history document.
+- Existing publish-history documents without snapshots still deserialize and diff clearly reports missing snapshot state.
+- `GetPublishDiffAsync` keeps existing metadata rows and adds snapshot summary rows without changing the public response type.
+
+Verify:
+```txt
+GitNexus impact LOW for MongoWebsiteCmsRepository.PublishAsync and MongoWebsiteCmsRepository.GetPublishDiffAsync.
+GitNexus impact HIGH for WebsitePublishHistoryDocument because it participates in publish endpoint flows; expected edit is backward-compatible optional Mongo fields only.
+git diff --check PASS with LF/CRLF warnings only.
+dotnet build backend\services\website-cms-service\src\WebsiteCmsService.Api\WebsiteCmsService.Api.csproj --no-restore PASS 0 warnings/errors.
+Tests/runtime smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- New publish events will include snapshots. Old history rows remain metadata-only.
+- Future restore contract still needs a safe atomic mutation/worker design before changing live settings/pages/sliders from a snapshot.
+
 **BE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-01 — Implemented/no-test per owner override.**
 
 Goal:

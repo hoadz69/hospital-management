@@ -36,4 +36,15 @@ public interface IWebsiteCmsRepository
         string version,
         WebsitePublishRollbackRequest request,
         CancellationToken cancellationToken);
+
+    Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRestoreRequest request,
+        CancellationToken cancellationToken);
+
+    Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
+        Guid tenantId,
+        WebsitePublishHistoryExportRequest request,
+        CancellationToken cancellationToken);
 }

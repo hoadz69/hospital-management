@@ -6,6 +6,39 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-PUBLISH-HISTORY-RESTORE-EXPORT-API-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Wire Clinic Admin Publish History `Export log` to Website CMS export audit and `Rollback` to the Website CMS restore-from-snapshot API now that backend support exists.
+
+Scope:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- No browser smoke, Figma change, runtime seed/smoke, or restore UX redesign.
+
+Acceptance criteria:
+- Shared FE types/client expose export audit request/response and `recordPublishHistoryExport(payload)`.
+- Shared FE types/client expose restore request/response and `restorePublishSnapshot(version, payload)`.
+- Clinic Admin Website settings client returns `{ source: "api" | "mock" }` for export audit.
+- Clinic Admin Website settings client returns `{ source: "api" | "mock" }` for restore.
+- Publish History `Export log` records export audit before generating the local CSV.
+- Publish History `Rollback` calls restore API in API mode and reports restored page/slider counts.
+- Missing API env/API failure keeps mock fallback.
+
+Verify:
+```txt
+GitNexus impact LOW for createWebsiteCmsClient and selectHistoryAction.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL due full dirty Website CMS + AGENTS/CLAUDE metadata scope.
+FE typecheck/build and browser/runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof still needs seeded publish snapshot on Website CMS runtime.
+
 **FE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

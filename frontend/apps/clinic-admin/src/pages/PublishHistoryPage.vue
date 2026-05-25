@@ -139,6 +139,20 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
   activeHistoryAction.value = action;
   if (action === "export") {
     historyActionDraft.value = null;
+    let exportSource: "api" | "mock" = dataSource.value;
+    let exportStatus = "";
+    try {
+      const exportAudit = await websiteSettingsClient.recordPublishHistoryExport({
+        requestedBy: "clinic-admin-ui",
+        auditReason: `publish history export for ${historyRows.value.length} snapshots`,
+        format: "csv"
+      });
+      exportSource = exportAudit.source;
+      exportStatus = ` audit ${exportAudit.status} (${exportAudit.itemCount} snapshot).`;
+    } catch {
+      exportStatus = " audit chưa gửi được, vẫn export CSV local.";
+    }
+
     const fileName = buildBuilderPublishHistoryExportFileName(dataSource.value);
     const csv = buildBuilderPublishHistoryCsv(historyRows.value);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -148,8 +162,9 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
     anchor.download = fileName;
     anchor.click();
     URL.revokeObjectURL(url);
+    dataSource.value = exportSource;
     actionStatus.value =
-      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot đang load; rollback/export audit API vẫn là backend slice sau.`;
+      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot.${exportStatus}`;
     return;
   }
 
@@ -172,14 +187,14 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
   let rollbackStatus: string | null = null;
   if (action === "rollback") {
     try {
-      const rollback = await websiteSettingsClient.requestPublishRollback(row.id, {
+      const restore = await websiteSettingsClient.restorePublishSnapshot(row.id, {
         requestedBy: "clinic-admin-ui",
-        auditReason: `rollback requested for ${row.id}`
+        auditReason: `restore requested for ${row.id}`
       });
-      dataSource.value = rollback.source;
-      rollbackStatus = `${dataSourceLabel.value}: đã ghi nhận rollback request ${rollback.requestId || row.id} cho ${row.versionLabel}; restore thật vẫn là backend slice sau.`;
+      dataSource.value = restore.source;
+      rollbackStatus = `${dataSourceLabel.value}: đã restore ${restore.restoredPages} page, ${restore.restoredSliders} slider từ ${row.versionLabel}; status ${restore.status}.`;
     } catch {
-      rollbackStatus = `${dataSourceLabel.value}: rollback request chưa gửi được, giữ local rollback draft cho ${row.versionLabel}.`;
+      rollbackStatus = `${dataSourceLabel.value}: restore chưa gửi được, giữ local rollback draft cho ${row.versionLabel}.`;
     }
   }
 
@@ -191,8 +206,8 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
     diffRowCount: selectedDiffRows.value.length,
     statusMessage:
       action === "diff"
-        ? `${dataSourceLabel.value}: đã tải diff metadata cho ${row.versionLabel}; rollback API vẫn là backend slice sau.`
-        : rollbackStatus ?? `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Restore API vẫn là backend slice sau.`
+        ? `${dataSourceLabel.value}: đã tải diff metadata cho ${row.versionLabel}; restore API đã sẵn sàng khi chọn rollback.`
+        : rollbackStatus ?? `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)}`
   };
   actionStatus.value = historyActionDraft.value.statusMessage;
 }
@@ -205,7 +220,7 @@ onMounted(loadPublishHistory);
     <header class="publish-history-header">
       <div>
         <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
-        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback request có API; restore vẫn là handoff UI.</p>
+        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback restore đều có API.</p>
       </div>
       <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
         Export log
@@ -280,7 +295,7 @@ onMounted(loadPublishHistory);
         <p>{{ historyActionDraft.action === "rollback" ? "Rollback request" : "Diff metadata" }}</p>
         <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
         <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
-        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS restore API vẫn là backend slice sau.</small>
+        <small>{{ historyActionDraft.diffRowCount }} diff row; rollback restore dùng Website CMS API khi runtime khả dụng.</small>
       </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>

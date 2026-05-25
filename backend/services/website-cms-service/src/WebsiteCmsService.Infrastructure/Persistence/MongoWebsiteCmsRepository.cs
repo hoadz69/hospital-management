@@ -15,12 +15,14 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
     private const string PagesCollectionName = "website_pages";
     private const string PublishHistoryCollectionName = "website_publish_history";
     private const string PublishRollbackRequestsCollectionName = "website_publish_rollback_requests";
+    private const string PublishExportRequestsCollectionName = "website_publish_export_requests";
 
     private readonly IMongoCollection<WebsiteSettingsDocument> _settings;
     private readonly IMongoCollection<WebsiteSliderDocument> _sliders;
     private readonly IMongoCollection<WebsitePageDocument> _pages;
     private readonly IMongoCollection<WebsitePublishHistoryDocument> _publishHistory;
     private readonly IMongoCollection<WebsitePublishRollbackRequestDocument> _publishRollbackRequests;
+    private readonly IMongoCollection<WebsitePublishHistoryExportRequestDocument> _publishExportRequests;
 
     public MongoWebsiteCmsRepository(IMongoDatabase database)
     {
@@ -29,6 +31,7 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         _pages = database.GetCollection<WebsitePageDocument>(PagesCollectionName);
         _publishHistory = database.GetCollection<WebsitePublishHistoryDocument>(PublishHistoryCollectionName);
         _publishRollbackRequests = database.GetCollection<WebsitePublishRollbackRequestDocument>(PublishRollbackRequestsCollectionName);
+        _publishExportRequests = database.GetCollection<WebsitePublishHistoryExportRequestDocument>(PublishExportRequestsCollectionName);
     }
 
     public async Task<WebsiteSettingsResponse?> GetSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -145,14 +148,30 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
     {
         var now = DateTime.UtcNow;
         var version = $"site-{now:yyyyMMddHHmmss}";
+        var tenantKey = ToTenantKey(tenantId);
+        var settingsSnapshot = await _settings
+            .Find(document => document.TenantId == tenantKey)
+            .FirstOrDefaultAsync(cancellationToken);
+        var sliderSnapshots = await _sliders
+            .Find(document => document.TenantId == tenantKey)
+            .SortBy(document => document.Order)
+            .ThenBy(document => document.Title)
+            .ToListAsync(cancellationToken);
+        var pageSnapshots = await _pages
+            .Find(document => document.TenantId == tenantKey)
+            .SortBy(document => document.PageKey)
+            .ToListAsync(cancellationToken);
         var document = new WebsitePublishHistoryDocument
         {
             Id = ToPublishHistoryId(tenantId, version),
-            TenantId = ToTenantKey(tenantId),
+            TenantId = tenantKey,
             Version = version,
             Status = "published",
             PublishedAtUtc = now,
-            PublishedBy = "clinic-admin"
+            PublishedBy = "clinic-admin",
+            SettingsSnapshot = settingsSnapshot,
+            SliderSnapshots = sliderSnapshots,
+            PageSnapshots = pageSnapshots
         };
         await _publishHistory.InsertOneAsync(document, cancellationToken: cancellationToken);
 
@@ -205,7 +224,10 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 new WebsitePublishDiffRow("version", "Version", previous?.Version ?? "Chưa có snapshot trước", target.Version),
                 new WebsitePublishDiffRow("status", "Publish status", previous?.Status ?? "Chưa publish", target.Status),
                 new WebsitePublishDiffRow("published_at", "Published at", FormatPublishTime(previous), FormatPublishTime(target)),
-                new WebsitePublishDiffRow("published_by", "Published by", previous?.PublishedBy ?? "Chưa có actor", target.PublishedBy ?? "Website CMS")
+                new WebsitePublishDiffRow("published_by", "Published by", previous?.PublishedBy ?? "Chưa có actor", target.PublishedBy ?? "Website CMS"),
+                new WebsitePublishDiffRow("settings_snapshot", "Settings snapshot", FormatSettingsSnapshot(previous), FormatSettingsSnapshot(target)),
+                new WebsitePublishDiffRow("pages_snapshot", "Pages snapshot", FormatPagesSnapshot(previous), FormatPagesSnapshot(target)),
+                new WebsitePublishDiffRow("sliders_snapshot", "Sliders snapshot", FormatSlidersSnapshot(previous), FormatSlidersSnapshot(target))
             ]);
     }
 
@@ -242,6 +264,98 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         return document.ToResponse();
     }
 
+    public async Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRestoreRequest request,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var normalizedVersion = version.Trim();
+        var target = await _publishHistory
+            .Find(document => document.TenantId == tenantKey && document.Version == normalizedVersion)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (target is null)
+        {
+            return null;
+        }
+
+        var now = DateTime.UtcNow;
+        var requestDocument = WebsitePublishRollbackRequestDocument.FromRestoreRequest(
+            tenantId,
+            normalizedVersion,
+            request,
+            HasRestorableSnapshot(target) ? "completed" : "snapshot_missing",
+            now);
+
+        if (!HasRestorableSnapshot(target))
+        {
+            await _publishRollbackRequests.InsertOneAsync(requestDocument, cancellationToken: cancellationToken);
+            return requestDocument.ToRestoreResponse(false, 0, 0);
+        }
+
+        using var session = await _publishHistory.Database.Client.StartSessionAsync(cancellationToken: cancellationToken);
+        session.StartTransaction();
+        try
+        {
+            if (target.SettingsSnapshot is not null)
+            {
+                await _settings.ReplaceOneAsync(
+                    session,
+                    item => item.Id == target.SettingsSnapshot.Id && item.TenantId == tenantKey,
+                    target.SettingsSnapshot,
+                    new ReplaceOptions { IsUpsert = true },
+                    cancellationToken);
+            }
+
+            await _sliders.DeleteManyAsync(
+                session,
+                Builders<WebsiteSliderDocument>.Filter.Eq(item => item.TenantId, tenantKey),
+                cancellationToken: cancellationToken);
+            if (target.SliderSnapshots.Count > 0)
+            {
+                await _sliders.InsertManyAsync(session, target.SliderSnapshots, cancellationToken: cancellationToken);
+            }
+
+            await _pages.DeleteManyAsync(
+                session,
+                Builders<WebsitePageDocument>.Filter.Eq(item => item.TenantId, tenantKey),
+                cancellationToken: cancellationToken);
+            if (target.PageSnapshots.Count > 0)
+            {
+                await _pages.InsertManyAsync(session, target.PageSnapshots, cancellationToken: cancellationToken);
+            }
+
+            await _publishRollbackRequests.InsertOneAsync(session, requestDocument, cancellationToken: cancellationToken);
+            await session.CommitTransactionAsync(cancellationToken);
+        }
+        catch
+        {
+            await session.AbortTransactionAsync(cancellationToken);
+            throw;
+        }
+
+        return requestDocument.ToRestoreResponse(
+            target.SettingsSnapshot is not null,
+            target.PageSnapshots.Count,
+            target.SliderSnapshots.Count);
+    }
+
+    public async Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
+        Guid tenantId,
+        WebsitePublishHistoryExportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var itemCount = (int)await _publishHistory
+            .CountDocumentsAsync(document => document.TenantId == tenantKey, cancellationToken: cancellationToken);
+        var document = WebsitePublishHistoryExportRequestDocument.FromRequest(tenantId, request, itemCount, DateTime.UtcNow);
+
+        await _publishExportRequests.InsertOneAsync(document, cancellationToken: cancellationToken);
+        return document.ToResponse();
+    }
+
     private static string ToTenantKey(Guid tenantId) => tenantId.ToString("D");
 
     private static string ToSliderId(Guid tenantId, Guid slideId) => $"{ToTenantKey(tenantId)}:slider:{slideId:D}";
@@ -257,6 +371,53 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         return document is null
             ? "Chưa có thời điểm"
             : $"{DateTime.SpecifyKind(document.PublishedAtUtc, DateTimeKind.Utc):yyyy-MM-dd HH:mm:ss} UTC";
+    }
+
+    private static string FormatSettingsSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var snapshot = document?.SettingsSnapshot;
+        if (snapshot is null)
+        {
+            return "Chưa có settings snapshot";
+        }
+
+        var logoState = string.IsNullOrWhiteSpace(snapshot.LogoUrl) ? "không logo" : "có logo";
+        var domainState = string.IsNullOrWhiteSpace(snapshot.CustomDomain) ? "không custom domain" : snapshot.CustomDomain;
+        return $"{snapshot.ThemeKey}; {logoState}; {domainState}";
+    }
+
+    private static string FormatPagesSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var pages = document?.PageSnapshots ?? [];
+        if (pages.Count == 0)
+        {
+            return "0 page";
+        }
+
+        var statuses = pages
+            .GroupBy(page => string.IsNullOrWhiteSpace(page.PublishStatus) ? "unknown" : page.PublishStatus.Trim())
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => $"{group.Key}:{group.Count()}");
+        return $"{pages.Count} page ({string.Join(", ", statuses)})";
+    }
+
+    private static string FormatSlidersSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var sliders = document?.SliderSnapshots ?? [];
+        if (sliders.Count == 0)
+        {
+            return "0 slider";
+        }
+
+        var enabledCount = sliders.Count(slider => slider.IsEnabled);
+        return $"{enabledCount}/{sliders.Count} slider enabled";
+    }
+
+    private static bool HasRestorableSnapshot(WebsitePublishHistoryDocument document)
+    {
+        return document.SettingsSnapshot is not null
+            || document.PageSnapshots.Count > 0
+            || document.SliderSnapshots.Count > 0;
     }
 
     private sealed class WebsiteSettingsDocument
@@ -460,6 +621,15 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
 
         [BsonElement("published_by")]
         public string? PublishedBy { get; set; }
+
+        [BsonElement("settings_snapshot")]
+        public WebsiteSettingsDocument? SettingsSnapshot { get; set; }
+
+        [BsonElement("slider_snapshots")]
+        public List<WebsiteSliderDocument> SliderSnapshots { get; set; } = [];
+
+        [BsonElement("page_snapshots")]
+        public List<WebsitePageDocument> PageSnapshots { get; set; } = [];
     }
 
     private sealed class WebsitePublishRollbackRequestDocument
@@ -495,6 +665,102 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 RequestedBy,
                 AuditReason,
                 ToOffset(CreatedAtUtc));
+        }
+
+        public WebsitePublishRestoreResponse ToRestoreResponse(
+            bool restoredSettings,
+            int restoredPages,
+            int restoredSliders)
+        {
+            return new WebsitePublishRestoreResponse(
+                Guid.Parse(Id),
+                Guid.Parse(TenantId),
+                SourceVersion,
+                Status,
+                restoredSettings,
+                restoredPages,
+                restoredSliders,
+                RequestedBy,
+                AuditReason,
+                ToOffset(CreatedAtUtc));
+        }
+
+        public static WebsitePublishRollbackRequestDocument FromRestoreRequest(
+            Guid tenantId,
+            string sourceVersion,
+            WebsitePublishRestoreRequest request,
+            string status,
+            DateTime now)
+        {
+            return new WebsitePublishRollbackRequestDocument
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                TenantId = ToTenantKey(tenantId),
+                SourceVersion = sourceVersion,
+                Status = status,
+                RequestedBy = request.RequestedBy.Trim(),
+                AuditReason = request.AuditReason.Trim(),
+                CreatedAtUtc = now
+            };
+        }
+    }
+
+    private sealed class WebsitePublishHistoryExportRequestDocument
+    {
+        [BsonId]
+        public string Id { get; set; } = string.Empty;
+
+        [BsonElement("tenant_id")]
+        public string TenantId { get; set; } = string.Empty;
+
+        [BsonElement("status")]
+        public string Status { get; set; } = "recorded";
+
+        [BsonElement("format")]
+        public string Format { get; set; } = "csv";
+
+        [BsonElement("item_count")]
+        public int ItemCount { get; set; }
+
+        [BsonElement("requested_by")]
+        public string RequestedBy { get; set; } = string.Empty;
+
+        [BsonElement("audit_reason")]
+        public string AuditReason { get; set; } = string.Empty;
+
+        [BsonElement("created_at_utc")]
+        public DateTime CreatedAtUtc { get; set; }
+
+        public WebsitePublishHistoryExportResponse ToResponse()
+        {
+            return new WebsitePublishHistoryExportResponse(
+                Guid.Parse(Id),
+                Guid.Parse(TenantId),
+                Status,
+                Format,
+                ItemCount,
+                RequestedBy,
+                AuditReason,
+                ToOffset(CreatedAtUtc));
+        }
+
+        public static WebsitePublishHistoryExportRequestDocument FromRequest(
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
+            int itemCount,
+            DateTime now)
+        {
+            return new WebsitePublishHistoryExportRequestDocument
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                TenantId = ToTenantKey(tenantId),
+                Status = "recorded",
+                Format = request.Format.Trim().ToLowerInvariant(),
+                ItemCount = itemCount,
+                RequestedBy = request.RequestedBy.Trim(),
+                AuditReason = request.AuditReason.Trim(),
+                CreatedAtUtc = now
+            };
         }
     }
 

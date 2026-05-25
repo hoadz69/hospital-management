@@ -410,5 +410,45 @@ public sealed class WebsiteCmsHandlerTests
                     DateTimeOffset.UtcNow)
                 : null);
         }
+
+        public Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRestoreRequest request,
+            CancellationToken cancellationToken)
+        {
+            var exists = _history.GetValueOrDefault(tenantId)?.Any(
+                item => string.Equals(item.Version, version, StringComparison.Ordinal)) == true;
+
+            return Task.FromResult<WebsitePublishRestoreResponse?>(exists
+                ? new WebsitePublishRestoreResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    version,
+                    "completed",
+                    true,
+                    _pages.GetValueOrDefault(tenantId)?.Count ?? 0,
+                    _sliders.GetValueOrDefault(tenantId)?.Count ?? 0,
+                    request.RequestedBy,
+                    request.AuditReason,
+                    DateTimeOffset.UtcNow)
+                : null);
+        }
+
+        public Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new WebsitePublishHistoryExportResponse(
+                Guid.NewGuid(),
+                tenantId,
+                "recorded",
+                request.Format,
+                _history.GetValueOrDefault(tenantId)?.Count ?? 0,
+                request.RequestedBy,
+                request.AuditReason,
+                DateTimeOffset.UtcNow));
+        }
     }
 }

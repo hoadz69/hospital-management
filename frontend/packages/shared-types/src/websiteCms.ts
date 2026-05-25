@@ -139,3 +139,38 @@ export type WebsitePublishRollbackResponse = {
   auditReason: string;
   createdAt: string;
 };
+
+export type WebsitePublishRestoreRequest = {
+  requestedBy: string;
+  auditReason: string;
+};
+
+export type WebsitePublishRestoreResponse = {
+  requestId: string;
+  tenantId: string;
+  sourceVersion: string;
+  status: string;
+  restoredSettings: boolean;
+  restoredPages: number;
+  restoredSliders: number;
+  requestedBy: string;
+  auditReason: string;
+  restoredAt: string;
+};
+
+export type WebsitePublishHistoryExportRequest = {
+  requestedBy: string;
+  auditReason: string;
+  format: string;
+};
+
+export type WebsitePublishHistoryExportResponse = {
+  requestId: string;
+  tenantId: string;
+  status: string;
+  format: string;
+  itemCount: number;
+  requestedBy: string;
+  auditReason: string;
+  createdAt: string;
+};

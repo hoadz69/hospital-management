@@ -107,6 +107,19 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
     public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
         => SendTenantScopedAsync(HttpMethod.Get, $"/api/tenants/{tenantId}/website/publish-history", tenantId, correlationId, cancellationToken);
 
+    public Task<HttpResponseMessage> RecordPublishHistoryExportAsync(
+        Guid tenantId,
+        WebsitePublishHistoryExportRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/website/publish-history/export-requests",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            JsonContent.Create(request));
+
     public Task<HttpResponseMessage> GetPublishDiffAsync(
         Guid tenantId,
         string version,
@@ -128,6 +141,20 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
         => SendTenantScopedAsync(
             HttpMethod.Post,
             $"/api/tenants/{tenantId}/website/publish-history/{Uri.EscapeDataString(version)}/rollback-requests",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            JsonContent.Create(request));
+
+    public Task<HttpResponseMessage> RestorePublishSnapshotAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRestoreRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/website/publish-history/{Uri.EscapeDataString(version)}/restore",
             tenantId,
             correlationId,
             cancellationToken,

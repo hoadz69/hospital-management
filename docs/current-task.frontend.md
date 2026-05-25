@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-WCMS-PUBLISH-HISTORY-RESTORE-EXPORT-API-WIRE-01**: Implemented/source-local. Clinic Admin Publish History `Export log` records Website CMS export audit in API mode before local CSV export, and `Rollback` calls Website CMS restore-from-snapshot API in API mode with mock fallback; UI copy reports export audit status and restored page/slider counts. No browser smoke, Figma change, FE build/typecheck, or runtime seeded restore smoke in this slice per owner no-test override.
 - **FE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-API-WIRE-01**: Implemented/no-test per owner override. Clinic Admin Publish History `Rollback` now posts a provider-free rollback request intent in API mode and keeps local/mock fallback when env/API fails; UI copy now distinguishes rollback request from future restore. No restore mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-WCMS-PUBLISH-HISTORY-DIFF-API-WIRE-01**: Implemented/no-test per owner override. Clinic Admin Publish History `View diff` now calls Website CMS publish diff API in API mode and stores returned diff metadata rows per version, while preserving static/mock diff fallback and leaving rollback as local handoff. No rollback mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01**: Implemented/verified source-local. Shared FE patient types/client now support optional `PatientListQuery`; Clinic Admin operations client forwards query/status to Customer patient list in API mode with existing mock fallback; Patients page passes current search/status when loading and keeps last-visit/tag filtering local. No Figma change, browser smoke, cursor pagination UI, or patient detail read-model/audit in this slice.
@@ -74,6 +75,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-WCMS-PUBLISH-HISTORY-RESTORE-API-WIRE-01: GitNexus impact LOW for createWebsiteCmsClient and selectHistoryAction. Clinic Admin Publish History rollback now calls Website CMS restore API with mock fallback. npm run typecheck PASS; npm run build PASS; browser/runtime API smoke skipped because Website CMS runtime restore seed was not prepared.
 FE-OA-BILLING-OPERATIONS-AUDIT-CONTEXT-01: GitNexus impact LOW for latestOperations/operationLabel. Owner Admin billing operation intent rows now render requestedBy and reason audit context from the existing API response. git diff --check PASS with LF/CRLF warnings only; FE typecheck/build and real API smoke skipped by owner instruction.
 FE-OA-BILLING-OPERATIONS-REFRESH-01: GitNexus impact LOW for refreshOperationCount/loadTenantBilling. Owner Admin billing detail now isolates operation-list fetch errors, supports manual refresh, and sorts latest operation intents by createdAtUtc. git diff --check PASS with LF/CRLF warnings only; FE typecheck/build and real API smoke skipped by owner instruction.
 FE-OA-BILLING-OPERATIONS-LIST-UI-01: GitNexus impact LOW for refreshOperationCount. Owner Admin billing detail now stores listBillingOperations response and renders up to four latest operation intents with status/time. git diff --check PASS with LF/CRLF warnings only; FE typecheck/build and real API smoke skipped by owner instruction.
@@ -140,7 +142,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Keep restore local until a safe Website CMS atomic restore contract/worker is approved/implemented.
+1. Runtime-smoke Website CMS publish history diff/restore when seeded runtime data is available.
 2. Next follow-up: seed/runtime-smoke Billing/Notification migrations, or continue the next backend/API persistence slice before more FE wiring.
 3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 

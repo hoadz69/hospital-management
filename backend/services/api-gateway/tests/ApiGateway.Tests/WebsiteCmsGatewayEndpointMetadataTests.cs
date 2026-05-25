@@ -157,8 +157,10 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             { "UpsertPage", HttpMethod.Put, "/pages/home", HttpStatusCode.OK },
             { "PublishWebsite", HttpMethod.Post, "/publish", HttpStatusCode.OK },
             { "GetPublishHistory", HttpMethod.Get, "/publish-history", HttpStatusCode.OK },
+            { "RecordPublishHistoryExport", HttpMethod.Post, "/publish-history/export-requests", HttpStatusCode.OK },
             { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff", HttpStatusCode.OK },
-            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests", HttpStatusCode.OK }
+            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests", HttpStatusCode.OK },
+            { "RestorePublishSnapshot", HttpMethod.Post, "/publish-history/v1/restore", HttpStatusCode.OK }
         };
     }
 
@@ -271,9 +273,16 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
+            "RecordPublishHistoryExport" => JsonContent.Create(new WebsitePublishHistoryExportRequest(
+                "clinic-admin-ui",
+                "publish-history.export.from.test",
+                "csv")),
             "RequestPublishRollback" => JsonContent.Create(new WebsitePublishRollbackRequest(
                 "clinic-admin-ui",
                 "rollback.requested.from.test")),
+            "RestorePublishSnapshot" => JsonContent.Create(new WebsitePublishRestoreRequest(
+                "clinic-admin-ui",
+                "restore.requested.from.test")),
             _ => null
         };
     }
@@ -457,6 +466,13 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
         public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
 
+        public Task<HttpResponseMessage> RecordPublishHistoryExportAsync(
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
         public Task<HttpResponseMessage> GetPublishDiffAsync(
             Guid tenantId,
             string version,
@@ -468,6 +484,14 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             Guid tenantId,
             string version,
             WebsitePublishRollbackRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
+        public Task<HttpResponseMessage> RestorePublishSnapshotAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRestoreRequest request,
             string? correlationId,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
@@ -608,6 +632,26 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                 ])));
         }
 
+        public Task<HttpResponseMessage> RecordPublishHistoryExportAsync(
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishHistoryExportResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    "recorded",
+                    request.Format,
+                    1,
+                    request.RequestedBy,
+                    request.AuditReason,
+                    DateTimeOffset.UtcNow)));
+        }
+
         public Task<HttpResponseMessage> GetPublishDiffAsync(
             Guid tenantId,
             string version,
@@ -640,6 +684,29 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                     tenantId,
                     version,
                     "queued",
+                    request.RequestedBy,
+                    request.AuditReason,
+                    DateTimeOffset.UtcNow)));
+        }
+
+        public Task<HttpResponseMessage> RestorePublishSnapshotAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRestoreRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishRestoreResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    version,
+                    "completed",
+                    true,
+                    1,
+                    1,
                     request.RequestedBy,
                     request.AuditReason,
                     DateTimeOffset.UtcNow)));

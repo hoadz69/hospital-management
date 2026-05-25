@@ -276,6 +276,79 @@ public sealed class WebsiteCmsHandler(
             : Result<WebsitePublishRollbackResponse>.Success(response);
     }
 
+    public async Task<Result<WebsitePublishRestoreResponse>> RestorePublishSnapshotAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRestoreRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishRestoreResponse>.Failure(scopeError);
+        }
+
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return Result<WebsitePublishRestoreResponse>.Failure(WebsiteCmsContractErrors.Validation("version", "Publish version is required."));
+        }
+
+        if (request is null)
+        {
+            return Result<WebsitePublishRestoreResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.RequestedBy))
+        {
+            return Result<WebsitePublishRestoreResponse>.Failure(WebsiteCmsContractErrors.Validation("requestedBy", "RequestedBy is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AuditReason))
+        {
+            return Result<WebsitePublishRestoreResponse>.Failure(WebsiteCmsContractErrors.Validation("auditReason", "Audit reason is required."));
+        }
+
+        var response = await repository.RestorePublishSnapshotAsync(tenantId, version.Trim(), request, cancellationToken);
+        return response is null
+            ? Result<WebsitePublishRestoreResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website publish version"))
+            : Result<WebsitePublishRestoreResponse>.Success(response);
+    }
+
+    public async Task<Result<WebsitePublishHistoryExportResponse>> RecordPublishHistoryExportAsync(
+        Guid tenantId,
+        WebsitePublishHistoryExportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishHistoryExportResponse>.Failure(scopeError);
+        }
+
+        if (request is null)
+        {
+            return Result<WebsitePublishHistoryExportResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.RequestedBy))
+        {
+            return Result<WebsitePublishHistoryExportResponse>.Failure(WebsiteCmsContractErrors.Validation("requestedBy", "RequestedBy is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AuditReason))
+        {
+            return Result<WebsitePublishHistoryExportResponse>.Failure(WebsiteCmsContractErrors.Validation("auditReason", "Audit reason is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Format))
+        {
+            return Result<WebsitePublishHistoryExportResponse>.Failure(WebsiteCmsContractErrors.Validation("format", "Export format is required."));
+        }
+
+        var response = await repository.RecordPublishHistoryExportAsync(tenantId, request, cancellationToken);
+        return Result<WebsitePublishHistoryExportResponse>.Success(response);
+    }
+
     private Error? ValidateTenantScope(Guid tenantId)
     {
         return string.Equals(

@@ -4,8 +4,12 @@ import {
   type WebsitePage,
   type WebsitePageMutationRequest,
   type WebsitePublishDiff,
+  type WebsitePublishHistoryExportRequest,
+  type WebsitePublishHistoryExportResponse,
   type WebsitePublishRollbackRequest,
   type WebsitePublishRollbackResponse,
+  type WebsitePublishRestoreRequest,
+  type WebsitePublishRestoreResponse,
   type WebsitePublishHistory,
   type WebsiteSettingsUpdateRequest,
   type WebsiteSlider,
@@ -16,7 +20,9 @@ import {
   applyMockWebsiteSettingsUpdate,
   createMockWebsitePublishDiff,
   createMockWebsitePublishHistory,
+  createMockWebsitePublishHistoryExport,
   createMockWebsitePublishRollback,
+  createMockWebsitePublishRestore,
   createMockWebsitePublishResponse,
   createMockWebsiteSettingsSnapshot,
   type WebsiteSettingsSnapshot
@@ -50,11 +56,18 @@ export type ClinicWebsiteSettingsClient = {
   upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<Awaited<ReturnType<WebsiteCmsClient["publishWebsite"]>>>;
   getPublishHistory(): Promise<WebsitePublishHistoryResult>;
+  recordPublishHistoryExport(
+    payload: WebsitePublishHistoryExportRequest
+  ): Promise<WebsitePublishHistoryExportResponse & { source: "api" | "mock" }>;
   getPublishDiff(version: string): Promise<WebsitePublishDiffResult>;
   requestPublishRollback(
     version: string,
     payload: WebsitePublishRollbackRequest
   ): Promise<WebsitePublishRollbackResponse & { source: "api" | "mock" }>;
+  restorePublishSnapshot(
+    version: string,
+    payload: WebsitePublishRestoreRequest
+  ): Promise<WebsitePublishRestoreResponse & { source: "api" | "mock" }>;
 };
 
 function hasConfiguredBaseUrl(value: string | undefined) {
@@ -212,6 +225,13 @@ export function createClinicWebsiteSettingsClient(
         });
       },
 
+      recordPublishHistoryExport() {
+        return Promise.resolve({
+          ...createMockWebsitePublishHistoryExport(createMockWebsitePublishHistory().items.length),
+          source: "mock" as const
+        });
+      },
+
       getPublishDiff(version) {
         return Promise.resolve({
           ...createMockWebsitePublishDiff(version),
@@ -222,6 +242,13 @@ export function createClinicWebsiteSettingsClient(
       requestPublishRollback(version) {
         return Promise.resolve({
           ...createMockWebsitePublishRollback(version),
+          source: "mock" as const
+        });
+      },
+
+      restorePublishSnapshot(version) {
+        return Promise.resolve({
+          ...createMockWebsitePublishRestore(version),
           source: "mock" as const
         });
       }
@@ -370,6 +397,30 @@ export function createClinicWebsiteSettingsClient(
       }
     },
 
+    async recordPublishHistoryExport(payload) {
+      const fallback = () => ({
+        ...createMockWebsitePublishHistoryExport(historyRowsFallbackCount()),
+        source: "mock" as const
+      });
+
+      if (!realClient) {
+        return fallback();
+      }
+
+      try {
+        return {
+          ...(await realClient.recordPublishHistoryExport(payload)),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return fallback();
+      }
+    },
+
     async getPublishDiff(version) {
       if (!realClient) {
         return {
@@ -418,8 +469,37 @@ export function createClinicWebsiteSettingsClient(
           source: "mock" as const
         };
       }
+    },
+
+    async restorePublishSnapshot(version, payload) {
+      if (!realClient) {
+        return {
+          ...createMockWebsitePublishRestore(version),
+          source: "mock" as const
+        };
+      }
+
+      try {
+        return {
+          ...(await realClient.restorePublishSnapshot(version, payload)),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          ...createMockWebsitePublishRestore(version),
+          source: "mock" as const
+        };
+      }
     }
   };
+}
+
+function historyRowsFallbackCount() {
+  return createMockWebsitePublishHistory().items.length;
 }
 
 export const websiteSettingsClient = createClinicWebsiteSettingsClient({

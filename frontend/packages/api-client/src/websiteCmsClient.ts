@@ -1,10 +1,14 @@
 import type {
   WebsitePublishHistory,
+  WebsitePublishHistoryExportRequest,
+  WebsitePublishHistoryExportResponse,
   WebsitePublishHistoryItem,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
   WebsitePublishRollbackRequest,
   WebsitePublishRollbackResponse,
+  WebsitePublishRestoreRequest,
+  WebsitePublishRestoreResponse,
   WebsitePublishResponse,
   WebsiteLogoAssetResponse,
   WebsitePage,
@@ -49,12 +53,20 @@ type BackendWebsitePublishHistoryItem = Partial<Record<keyof WebsitePublishHisto
   publishedAtUtc?: unknown;
 };
 
+type BackendWebsitePublishHistoryExportResponse = Partial<Record<keyof WebsitePublishHistoryExportResponse, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
 type BackendWebsitePublishDiff = Partial<Record<keyof WebsitePublishDiff, unknown>>;
 
 type BackendWebsitePublishDiffRow = Partial<Record<keyof WebsitePublishDiffRow, unknown>>;
 
 type BackendWebsitePublishRollbackResponse = Partial<Record<keyof WebsitePublishRollbackResponse, unknown>> & {
   createdAtUtc?: unknown;
+};
+
+type BackendWebsitePublishRestoreResponse = Partial<Record<keyof WebsitePublishRestoreResponse, unknown>> & {
+  restoredAtUtc?: unknown;
 };
 
 type BackendWebsiteLogoAssetResponse = Partial<Record<keyof WebsiteLogoAssetResponse, unknown>>;
@@ -76,16 +88,22 @@ export type WebsiteCmsClient = {
   upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
+  recordPublishHistoryExport(payload: WebsitePublishHistoryExportRequest): Promise<WebsitePublishHistoryExportResponse>;
   getPublishDiff(version: string): Promise<WebsitePublishDiff>;
   requestPublishRollback(version: string, payload: WebsitePublishRollbackRequest): Promise<WebsitePublishRollbackResponse>;
+  restorePublishSnapshot(version: string, payload: WebsitePublishRestoreRequest): Promise<WebsitePublishRestoreResponse>;
 };
 
 export type {
   WebsiteLogoAssetResponse,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
+  WebsitePublishHistoryExportRequest,
+  WebsitePublishHistoryExportResponse,
   WebsitePublishRollbackRequest,
   WebsitePublishRollbackResponse,
+  WebsitePublishRestoreRequest,
+  WebsitePublishRestoreResponse,
   WebsitePage,
   WebsitePageMutationRequest,
   WebsitePageSection,
@@ -249,6 +267,19 @@ function adaptPublishHistoryItem(raw: BackendWebsitePublishHistoryItem): Website
   };
 }
 
+function adaptPublishHistoryExport(raw: BackendWebsitePublishHistoryExportResponse): WebsitePublishHistoryExportResponse {
+  return {
+    requestId: toString(raw.requestId, ""),
+    tenantId: toString(raw.tenantId, ""),
+    status: toString(raw.status, "recorded"),
+    format: toString(raw.format, "csv"),
+    itemCount: toNumber(raw.itemCount),
+    requestedBy: toString(raw.requestedBy, ""),
+    auditReason: toString(raw.auditReason, ""),
+    createdAt: toString(raw.createdAt, toString(raw.createdAtUtc, ""))
+  };
+}
+
 function adaptPublishDiffRow(raw: BackendWebsitePublishDiffRow): WebsitePublishDiffRow {
   return {
     key: toString(raw.key, "metadata"),
@@ -276,6 +307,21 @@ function adaptPublishRollback(raw: BackendWebsitePublishRollbackResponse): Websi
     requestedBy: toString(raw.requestedBy, ""),
     auditReason: toString(raw.auditReason, ""),
     createdAt: toString(raw.createdAt, toString(raw.createdAtUtc, ""))
+  };
+}
+
+function adaptPublishRestore(raw: BackendWebsitePublishRestoreResponse): WebsitePublishRestoreResponse {
+  return {
+    requestId: toString(raw.requestId, ""),
+    tenantId: toString(raw.tenantId, ""),
+    sourceVersion: toString(raw.sourceVersion, ""),
+    status: toString(raw.status, "queued"),
+    restoredSettings: toBoolean(raw.restoredSettings),
+    restoredPages: toNumber(raw.restoredPages),
+    restoredSliders: toNumber(raw.restoredSliders),
+    requestedBy: toString(raw.requestedBy, ""),
+    auditReason: toString(raw.auditReason, ""),
+    restoredAt: toString(raw.restoredAt, toString(raw.restoredAtUtc, ""))
   };
 }
 
@@ -424,6 +470,17 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       };
     },
 
+    async recordPublishHistoryExport(payload) {
+      const raw = await http.request<BackendWebsitePublishHistoryExportResponse>(
+        `/api/tenants/${tenantId()}/website/publish-history/export-requests`,
+        {
+          method: "POST",
+          body: payload
+        }
+      );
+      return adaptPublishHistoryExport(raw);
+    },
+
     async getPublishDiff(version) {
       const raw = await http.request<BackendWebsitePublishDiff>(
         `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/diff`
@@ -440,6 +497,17 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
         }
       );
       return adaptPublishRollback(raw);
+    },
+
+    async restorePublishSnapshot(version, payload) {
+      const raw = await http.request<BackendWebsitePublishRestoreResponse>(
+        `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/restore`,
+        {
+          method: "POST",
+          body: payload
+        }
+      );
+      return adaptPublishRestore(raw);
     }
   };
 }

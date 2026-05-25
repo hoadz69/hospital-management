@@ -147,6 +147,22 @@ public sealed class WebsiteCmsServiceClientTests
     }
 
     [Fact]
+    public async Task RecordPublishHistoryExportAsync_ForwardsTenantExportEndpointAndBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        var request = new WebsitePublishHistoryExportRequest("clinic-admin-ui", "publish-history.export.from.test", "csv");
+
+        using var response = await client.RecordPublishHistoryExportAsync(tenantId, request, "corr-export", CancellationToken.None);
+        var forwarded = await handler.Request!.Content!.ReadFromJsonAsync<WebsitePublishHistoryExportRequest>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertForwarded(handler.Request, HttpMethod.Post, $"/api/tenants/{tenantId}/website/publish-history/export-requests", tenantId, "corr-export");
+        Assert.Equal("csv", forwarded!.Format);
+    }
+
+    [Fact]
     public async Task GetPublishDiffAsync_ForwardsEscapedTenantDiffEndpoint()
     {
         var tenantId = Guid.NewGuid();
@@ -173,6 +189,22 @@ public sealed class WebsiteCmsServiceClientTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         AssertForwarded(handler.Request, HttpMethod.Post, $"/api/tenants/{tenantId}/website/publish-history/site%201/rollback-requests", tenantId, "corr-rollback");
         Assert.Equal("rollback.requested.from.test", forwarded!.AuditReason);
+    }
+
+    [Fact]
+    public async Task RestorePublishSnapshotAsync_ForwardsEscapedTenantRestoreEndpointAndBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        var request = new WebsitePublishRestoreRequest("clinic-admin-ui", "restore.requested.from.test");
+
+        using var response = await client.RestorePublishSnapshotAsync(tenantId, "site 1", request, "corr-restore", CancellationToken.None);
+        var forwarded = await handler.Request!.Content!.ReadFromJsonAsync<WebsitePublishRestoreRequest>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertForwarded(handler.Request, HttpMethod.Post, $"/api/tenants/{tenantId}/website/publish-history/site%201/restore", tenantId, "corr-restore");
+        Assert.Equal("restore.requested.from.test", forwarded!.AuditReason);
     }
 
     private static void AssertForwarded(

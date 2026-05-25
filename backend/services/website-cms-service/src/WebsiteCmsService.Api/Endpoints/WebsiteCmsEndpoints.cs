@@ -154,6 +154,15 @@ public static class WebsiteCmsEndpoints
             .WithName("WebsiteCmsServiceGetPublishHistory")
             .WithSummary("Gets website publish history from Website CMS persistence.");
 
+        group.MapPost("/publish-history/export-requests", async (
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.RecordPublishHistoryExportAsync(tenantId, request, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("WebsiteCmsServiceRecordPublishHistoryExport")
+            .WithSummary("Records an audit intent for exporting Website CMS publish history.");
+
         group.MapGet("/publish-history/{version}/diff", async (
             Guid tenantId,
             string version,
@@ -172,6 +181,16 @@ public static class WebsiteCmsEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceRequestPublishRollback")
             .WithSummary("Records a provider-free Website CMS publish rollback request intent.");
+
+        group.MapPost("/publish-history/{version}/restore", async (
+            Guid tenantId,
+            string version,
+            WebsitePublishRestoreRequest request,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.RestorePublishSnapshotAsync(tenantId, version, request, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsWrite)
+            .WithName("WebsiteCmsServiceRestorePublishSnapshot")
+            .WithSummary("Restores Website CMS content from a stored publish snapshot.");
 
         endpoints.MapGet("/assets/tenants/{tenantId:guid}/logos/{fileName}", async (
             Guid tenantId,

@@ -257,3 +257,69 @@ public sealed record WebsitePublishRollbackResponse(
     string RequestedBy,
     string AuditReason,
     DateTimeOffset CreatedAtUtc);
+
+/// <summary>
+/// Request restore nội dung Website CMS từ một publish snapshot đã lưu.
+/// </summary>
+/// <param name="RequestedBy">Người hoặc hệ thống yêu cầu restore để phục vụ audit.</param>
+/// <param name="AuditReason">Lý do nghiệp vụ khi restore snapshot.</param>
+public sealed record WebsitePublishRestoreRequest(
+    string RequestedBy,
+    string AuditReason);
+
+/// <summary>
+/// Response sau khi Website CMS restore nội dung từ publish snapshot.
+/// </summary>
+/// <param name="RequestId">Định danh audit request dùng để đối soát restore.</param>
+/// <param name="TenantId">Tenant sở hữu snapshot được restore.</param>
+/// <param name="SourceVersion">Version publish được dùng làm nguồn restore.</param>
+/// <param name="Status">Trạng thái restore, ví dụ completed hoặc snapshot_missing.</param>
+/// <param name="RestoredSettings">Cho biết settings có được restore từ snapshot hay không.</param>
+/// <param name="RestoredPages">Số page đã restore từ snapshot.</param>
+/// <param name="RestoredSliders">Số slider đã restore từ snapshot.</param>
+/// <param name="RequestedBy">Người hoặc hệ thống đã yêu cầu restore.</param>
+/// <param name="AuditReason">Lý do audit được lưu cùng restore.</param>
+/// <param name="RestoredAtUtc">Thời điểm Website CMS xử lý restore.</param>
+public sealed record WebsitePublishRestoreResponse(
+    Guid RequestId,
+    Guid TenantId,
+    string SourceVersion,
+    string Status,
+    bool RestoredSettings,
+    int RestoredPages,
+    int RestoredSliders,
+    string RequestedBy,
+    string AuditReason,
+    DateTimeOffset RestoredAtUtc);
+
+/// <summary>
+/// Request ghi nhận audit khi người quản trị export publish history.
+/// </summary>
+/// <param name="RequestedBy">Người hoặc hệ thống yêu cầu export để phục vụ audit.</param>
+/// <param name="AuditReason">Lý do nghiệp vụ khi export lịch sử publish.</param>
+/// <param name="Format">Định dạng export mà UI tạo ra, ví dụ csv.</param>
+public sealed record WebsitePublishHistoryExportRequest(
+    string RequestedBy,
+    string AuditReason,
+    string Format);
+
+/// <summary>
+/// Response sau khi Website CMS ghi nhận export publish history audit intent.
+/// </summary>
+/// <param name="RequestId">Định danh audit request của thao tác export.</param>
+/// <param name="TenantId">Tenant sở hữu publish history được export.</param>
+/// <param name="Status">Trạng thái ghi nhận export audit.</param>
+/// <param name="Format">Định dạng export đã ghi nhận.</param>
+/// <param name="ItemCount">Số snapshot publish history hiện có tại thời điểm export.</param>
+/// <param name="RequestedBy">Người hoặc hệ thống đã yêu cầu export.</param>
+/// <param name="AuditReason">Lý do audit được lưu cùng request.</param>
+/// <param name="CreatedAtUtc">Thời điểm Website CMS ghi nhận export audit.</param>
+public sealed record WebsitePublishHistoryExportResponse(
+    Guid RequestId,
+    Guid TenantId,
+    string Status,
+    string Format,
+    int ItemCount,
+    string RequestedBy,
+    string AuditReason,
+    DateTimeOffset CreatedAtUtc);

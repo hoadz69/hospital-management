@@ -115,8 +115,10 @@ public sealed class WebsiteCmsEndpointMetadataTests
             { "UpsertPage", HttpMethod.Put, "/pages/home" },
             { "PublishWebsite", HttpMethod.Post, "/publish" },
             { "GetPublishHistory", HttpMethod.Get, "/publish-history" },
+            { "RecordPublishHistoryExport", HttpMethod.Post, "/publish-history/export-requests" },
             { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff" },
-            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests" }
+            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests" },
+            { "RestorePublishSnapshot", HttpMethod.Post, "/publish-history/v1/restore" }
         };
     }
 
@@ -237,9 +239,16 @@ public sealed class WebsiteCmsEndpointMetadataTests
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
+            "RecordPublishHistoryExport" => JsonContent.Create(new WebsitePublishHistoryExportRequest(
+                "clinic-admin-ui",
+                "publish-history.export.from.test",
+                "csv")),
             "RequestPublishRollback" => JsonContent.Create(new WebsitePublishRollbackRequest(
                 "clinic-admin-ui",
                 "rollback.requested.from.test")),
+            "RestorePublishSnapshot" => JsonContent.Create(new WebsitePublishRestoreRequest(
+                "clinic-admin-ui",
+                "restore.requested.from.test")),
             _ => null
         };
     }
@@ -343,6 +352,19 @@ public sealed class WebsiteCmsEndpointMetadataTests
             Guid tenantId,
             string version,
             WebsitePublishRollbackRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
+        public Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRestoreRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
+        public Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
+            Guid tenantId,
+            WebsitePublishHistoryExportRequest request,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
     }
