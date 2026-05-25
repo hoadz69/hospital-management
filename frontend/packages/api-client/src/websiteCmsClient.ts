@@ -10,6 +10,7 @@ import type {
   WebsitePublishRestoreRequest,
   WebsitePublishRestoreResponse,
   WebsitePublishResponse,
+  WebsiteHomepageModule,
   WebsiteLogoAssetResponse,
   WebsitePage,
   WebsitePageList,
@@ -95,6 +96,7 @@ export type WebsiteCmsClient = {
 };
 
 export type {
+  WebsiteHomepageModule,
   WebsiteLogoAssetResponse,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
@@ -169,6 +171,22 @@ function toStringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+function toHomepageModules(value: unknown): WebsiteHomepageModule[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter(isRecord)
+    .map((module, index) => ({
+      moduleKey: toString(module.moduleKey, toString(module.ModuleKey, `module-${index + 1}`)),
+      label: toString(module.label, toString(module.Label, `Module ${index + 1}`)),
+      order: toNumber(module.order, toNumber(module.Order, index + 1)),
+      isEnabled: toBoolean(module.isEnabled, toBoolean(module.IsEnabled, true))
+    }))
+    .sort((left, right) => left.order - right.order);
+}
+
 function unwrapItems<T>(payload: ItemsEnvelope<T> | T[]): T[] {
   if (Array.isArray(payload)) {
     return payload;
@@ -201,6 +219,7 @@ function adaptSettings(raw: BackendWebsiteSettings): WebsiteSettings {
       ogImageUrl: toNullableString(seoMeta.ogImageUrl)
     },
     customDomain: toNullableString(raw.customDomain),
+    homepageModules: toHomepageModules(raw.homepageModules),
     updatedAt: toString(raw.updatedAt, toString(raw.updatedAtUtc, ""))
   };
 }

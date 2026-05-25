@@ -250,6 +250,52 @@ function selectPreviewSlide(direction: "previous" | "next") {
   sliderActionStatus.value = sliderPreviewDraft.value.statusMessage;
 }
 
+async function persistSlideOrder(direction: "previous" | "next") {
+  const slidesToReorder = orderedSlides.value;
+  const currentIndex = slidesToReorder.findIndex((slide) => slide.id === selectedSlide.value.id);
+  const targetIndex = direction === "previous" ? currentIndex - 1 : currentIndex + 1;
+  const targetSlide = slidesToReorder[targetIndex];
+
+  if (currentIndex < 0 || !targetSlide) {
+    sliderActionStatus.value = direction === "previous" ? "Slide đã ở đầu danh sách." : "Slide đã ở cuối danh sách.";
+    return;
+  }
+
+  if (isFallbackSlide(selectedSlide.value) || isFallbackSlide(targetSlide)) {
+    sliderActionStatus.value = "Slide mẫu chưa tồn tại trong Website CMS; hãy lưu slide trước khi đổi thứ tự.";
+    return;
+  }
+
+  isSavingSlider.value = true;
+  sliderPreviewDraft.value = null;
+  sliderActionStatus.value = "Đang lưu thứ tự slide qua Website CMS...";
+
+  const currentPayload: SliderDraft = {
+    ...toSliderDraft(selectedSlide.value),
+    order: targetSlide.order
+  };
+  const targetPayload: SliderDraft = {
+    ...toSliderDraft(targetSlide),
+    order: selectedSlide.value.order
+  };
+
+  try {
+    const [currentUpdated, targetUpdated] = await Promise.all([
+      websiteSettingsClient.updateSlider(selectedSlide.value.id, currentPayload),
+      websiteSettingsClient.updateSlider(targetSlide.id, targetPayload)
+    ]);
+    replaceSlide(currentUpdated);
+    replaceSlide(targetUpdated);
+    selectedSlideId.value = currentUpdated.id;
+    syncDraftFromSlide(currentUpdated);
+    sliderActionStatus.value = `Đã lưu thứ tự "${currentUpdated.title}" và "${targetUpdated.title}" qua Website CMS.`;
+  } catch (error) {
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không lưu được thứ tự slide.";
+  } finally {
+    isSavingSlider.value = false;
+  }
+}
+
 async function loadSliderSettings() {
   pageState.value = "loading";
   pageMessage.value = undefined;
@@ -390,6 +436,15 @@ onMounted(loadSliderSettings);
 
           <div class="dots" aria-hidden="true">
             <span v-for="slide in orderedSlides" :key="slide.id" :class="{ active: selectedSlide.id === slide.id }"></span>
+          </div>
+
+          <div class="preview-order-actions" aria-label="Lưu thứ tự slide">
+            <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="persistSlideOrder('previous')">
+              Đưa lên trước
+            </button>
+            <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="persistSlideOrder('next')">
+              Đưa xuống sau
+            </button>
           </div>
         </section>
 
@@ -860,6 +915,14 @@ onMounted(loadSliderSettings);
 .dots span.active {
   width: 24px;
   background: var(--color-brand-primary);
+}
+
+.preview-order-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 16px;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 1180px) {

@@ -6,6 +6,38 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-HOMEPAGE-MODULE-SETTINGS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist homepage module visibility/order as part of tenant-scoped Website CMS settings so Clinic Admin module toggles can move beyond local handoff.
+
+Scope:
+- Website CMS shared settings contracts + handler validation + Mongo `website_settings` document.
+- Tenant logo metadata worker preserves module settings when it updates logo URL through the settings contract.
+- No standalone module endpoint, publish diff expansion, background worker, runtime Mongo smoke, build, or tests.
+
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/WebsiteCmsHandler.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/tenant-service/src/TenantService.Infrastructure/Onboarding/WebsiteCmsOnboardingLogoMetadataClient.cs`
+
+Acceptance criteria:
+- Settings response can return ordered `HomepageModules`.
+- Settings update can persist module key/label/order/isEnabled.
+- Older clients that omit `HomepageModules` do not wipe existing module configuration.
+- Logo metadata worker forwards existing module settings when writing logo metadata.
+
+Verify:
+```txt
+GitNexus impact LOW for UpsertWebsiteSettingsRequest, WebsiteSettingsResponse, WebsiteSettingsDocument.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Build/tests/runtime smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Publish diff/audit rows for module changes and runtime Mongo proof remain future slices.
+
 **BE-WCMS-PUBLISH-HISTORY-RESTORE-EXPORT-01 — Implemented/source-local.**
 
 Goal:

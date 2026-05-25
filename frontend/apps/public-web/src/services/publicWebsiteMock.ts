@@ -32,6 +32,26 @@ const mockWebsiteSettings: WebsiteSettings = {
     ogImageUrl: null
   },
   customDomain: mockTenant.defaultDomainName,
+  homepageModules: [
+    {
+      moduleKey: "intro",
+      label: "Giới thiệu phòng khám",
+      order: 1,
+      isEnabled: true
+    },
+    {
+      moduleKey: "services",
+      label: "Dịch vụ nổi bật",
+      order: 2,
+      isEnabled: true
+    },
+    {
+      moduleKey: "doctors",
+      label: "Bác sĩ phụ trách",
+      order: 3,
+      isEnabled: true
+    }
+  ],
   updatedAt: now
 };
 

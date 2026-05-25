@@ -6,6 +6,59 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-HOMEPAGE-MODULE-SETTINGS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Clinic Admin Website Settings homepage module visibility/order into the existing Website CMS settings save path.
+
+Scope:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteSettingsPage.vue`
+- `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
+- Website settings/public mock/type-test fixtures.
+- No standalone module-order endpoint, browser smoke, Figma change, FE build/typecheck, or runtime seed/smoke.
+
+Acceptance criteria:
+- Shared FE settings type exposes `homepageModules`.
+- Website Settings page hydrates module rows from API/mock settings.
+- Toggle changes are sent as module key/label/order/isEnabled when saving draft.
+- Brand/logo settings payloads preserve existing module settings.
+
+Verify:
+```txt
+GitNexus impact LOW for toggleModule and buildSettingsPayload.
+git diff --check scoped PASS with LF/CRLF warnings only.
+FE typecheck/build and browser/API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof and publish diff/audit for module changes remain future slices.
+
+**FE-WCMS-SLIDER-ORDER-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist Slider Editor order up/down actions through the existing Website CMS slider update API instead of leaving preview navigation as the only order-related action.
+
+Scope:
+- `frontend/apps/clinic-admin/src/pages/SliderEditorPage.vue`
+- No backend route, autoplay settings persistence, browser smoke, Figma change, FE build/typecheck, or runtime seed/smoke.
+
+Acceptance criteria:
+- Selected slide can be moved one position up/down by swapping `order` with the adjacent persisted slide.
+- Fallback sample slides are not sent to Website CMS and show a clear local guard.
+- Existing preview previous/next navigation, create/update/delete slider paths, and mock/API fallback behavior remain unchanged.
+
+Verify:
+```txt
+GitNexus impact LOW for selectPreviewSlide and saveSelectedSlide.
+git diff --check -- SliderEditorPage.vue PASS with LF/CRLF warning only.
+FE typecheck/build and browser/API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Autoplay duration/settings persistence remains a future backend/API contract.
+
 **FE-WCMS-PUBLISH-HISTORY-RESTORE-EXPORT-API-WIRE-01 — Implemented/source-local.**
 
 Goal:

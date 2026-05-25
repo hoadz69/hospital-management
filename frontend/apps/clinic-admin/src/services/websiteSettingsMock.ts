@@ -42,6 +42,32 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
         ogImageUrl: null
       },
       customDomain: mockTenant.defaultDomainName,
+      homepageModules: [
+        {
+          moduleKey: "intro",
+          label: "Giới thiệu phòng khám",
+          order: 1,
+          isEnabled: true
+        },
+        {
+          moduleKey: "services",
+          label: "Dịch vụ nổi bật",
+          order: 2,
+          isEnabled: true
+        },
+        {
+          moduleKey: "doctors",
+          label: "Bác sĩ phụ trách",
+          order: 3,
+          isEnabled: true
+        },
+        {
+          moduleKey: "articles",
+          label: "Bài viết sức khỏe",
+          order: 4,
+          isEnabled: false
+        }
+      ],
       updatedAt: new Date().toISOString()
     },
     sliders: [

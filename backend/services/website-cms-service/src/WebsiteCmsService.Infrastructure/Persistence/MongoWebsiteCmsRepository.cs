@@ -48,7 +48,14 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         UpsertWebsiteSettingsRequest request,
         CancellationToken cancellationToken)
     {
-        var document = WebsiteSettingsDocument.FromRequest(tenantId, request, DateTime.UtcNow);
+        var existingDocument = request.HomepageModules is null
+            ? await _settings.Find(item => item.TenantId == ToTenantKey(tenantId)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        var document = WebsiteSettingsDocument.FromRequest(
+            tenantId,
+            request,
+            DateTime.UtcNow,
+            existingDocument?.HomepageModules);
         await _settings.ReplaceOneAsync(
             item => item.Id == document.Id,
             document,
@@ -452,10 +459,17 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         [BsonElement("custom_domain")]
         public string? CustomDomain { get; set; }
 
+        [BsonElement("homepage_modules")]
+        public List<WebsiteHomepageModuleDocument> HomepageModules { get; set; } = [];
+
         [BsonElement("updated_at_utc")]
         public DateTime UpdatedAtUtc { get; set; }
 
-        public static WebsiteSettingsDocument FromRequest(Guid tenantId, UpsertWebsiteSettingsRequest request, DateTime now)
+        public static WebsiteSettingsDocument FromRequest(
+            Guid tenantId,
+            UpsertWebsiteSettingsRequest request,
+            DateTime now,
+            IReadOnlyList<WebsiteHomepageModuleDocument>? existingHomepageModules = null)
         {
             return new WebsiteSettingsDocument
             {
@@ -469,6 +483,12 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 SocialLinks = request.SocialLinks.ToDictionary(),
                 SeoMeta = WebsiteSeoMetaDocument.FromContract(request.SeoMeta),
                 CustomDomain = request.CustomDomain,
+                HomepageModules = request.HomepageModules is null
+                    ? existingHomepageModules?.Select(WebsiteHomepageModuleDocument.Copy).ToList() ?? []
+                    : request.HomepageModules
+                        .OrderBy(module => module.Order)
+                        .Select(WebsiteHomepageModuleDocument.FromContract)
+                        .ToList(),
                 UpdatedAtUtc = now
             };
         }
@@ -485,7 +505,53 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 SocialLinks,
                 SeoMeta.ToContract(),
                 CustomDomain,
-                ToOffset(UpdatedAtUtc));
+                ToOffset(UpdatedAtUtc),
+                HomepageModules
+                    .OrderBy(module => module.Order)
+                    .Select(module => module.ToContract())
+                    .ToArray());
+        }
+    }
+
+    private sealed class WebsiteHomepageModuleDocument
+    {
+        [BsonElement("module_key")]
+        public string ModuleKey { get; set; } = string.Empty;
+
+        [BsonElement("label")]
+        public string Label { get; set; } = string.Empty;
+
+        [BsonElement("order")]
+        public int Order { get; set; }
+
+        [BsonElement("is_enabled")]
+        public bool IsEnabled { get; set; }
+
+        public WebsiteHomepageModule ToContract()
+        {
+            return new WebsiteHomepageModule(ModuleKey, Label, Order, IsEnabled);
+        }
+
+        public static WebsiteHomepageModuleDocument Copy(WebsiteHomepageModuleDocument module)
+        {
+            return new WebsiteHomepageModuleDocument
+            {
+                ModuleKey = module.ModuleKey,
+                Label = module.Label,
+                Order = module.Order,
+                IsEnabled = module.IsEnabled
+            };
+        }
+
+        public static WebsiteHomepageModuleDocument FromContract(WebsiteHomepageModule module)
+        {
+            return new WebsiteHomepageModuleDocument
+            {
+                ModuleKey = module.ModuleKey.Trim(),
+                Label = module.Label.Trim(),
+                Order = module.Order,
+                IsEnabled = module.IsEnabled
+            };
         }
     }
 

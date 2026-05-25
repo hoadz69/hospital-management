@@ -63,6 +63,14 @@ public sealed class WebsiteCmsHandler(
             return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("seoMeta", "SEO metadata is required."));
         }
 
+        if (request.HomepageModules?.Any(module =>
+            string.IsNullOrWhiteSpace(module.ModuleKey)
+            || string.IsNullOrWhiteSpace(module.Label)
+            || module.Order < 0) == true)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("homepageModules", "Homepage modules require key, label and non-negative order."));
+        }
+
         var response = await repository.UpsertSettingsAsync(tenantId, request, cancellationToken);
         return Result<WebsiteSettingsResponse>.Success(response);
     }
@@ -376,7 +384,13 @@ public sealed class WebsiteCmsHandler(
             new Dictionary<string, string> { ["facebook"] = "https://social.example/clinic" },
             new WebsiteSeoMeta("Demo Clinic", "Website CMS default settings for Clinic SaaS.", ["clinic", "healthcare"]),
             "demo.clinicos.local",
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            [
+                new WebsiteHomepageModule("intro", "Giới thiệu phòng khám", 1, true),
+                new WebsiteHomepageModule("services", "Dịch vụ nổi bật", 2, true),
+                new WebsiteHomepageModule("doctors", "Bác sĩ phụ trách", 3, true),
+                new WebsiteHomepageModule("articles", "Bài viết sức khỏe", 4, false)
+            ]);
     }
 
     private static WebsitePageResponse BuildDefaultPage(Guid tenantId, string pageKey)

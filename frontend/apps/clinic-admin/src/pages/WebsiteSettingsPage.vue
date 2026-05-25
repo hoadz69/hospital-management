@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WebsitePublishResponse, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
+import type { WebsiteHomepageModule, WebsitePublishResponse, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
 import { mockTenant } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
@@ -17,8 +17,10 @@ type BrandField = {
 };
 
 type WebsiteModule = {
+  moduleKey: string;
   label: string;
   description: string;
+  order: number;
   enabled: boolean;
 };
 
@@ -44,28 +46,38 @@ const sliders = ref<WebsiteSlider[]>([]);
 const publishResult = ref<WebsitePublishResponse | null>(null);
 const websiteSettingsActionDraft = ref<WebsiteSettingsActionDraft | null>(null);
 
-const modules = ref<WebsiteModule[]>([
+const defaultModules: WebsiteModule[] = [
   {
+    moduleKey: "intro",
     label: "Giới thiệu phòng khám",
     description: "Thông tin chuyên khoa, giờ làm việc và đội ngũ chính.",
+    order: 1,
     enabled: true
   },
   {
+    moduleKey: "services",
     label: "Dịch vụ nổi bật",
     description: "Danh mục dịch vụ ưu tiên hiển thị trên trang chủ.",
+    order: 2,
     enabled: true
   },
   {
+    moduleKey: "doctors",
     label: "Bác sĩ phụ trách",
     description: "Danh sách bác sĩ và lịch làm việc công khai.",
+    order: 3,
     enabled: true
   },
   {
+    moduleKey: "articles",
     label: "Bài viết sức khỏe",
     description: "CMS nội dung tư vấn, tin tức và hướng dẫn sau khám.",
+    order: 4,
     enabled: false
   }
-]);
+];
+
+const modules = ref<WebsiteModule[]>(defaultModules.map((module) => ({ ...module })));
 
 const sourceLabel = computed(() =>
   clinicApiContext.mode === "mock" || settings.value?.tenantId === mockTenant.id ? "Mock fallback" : "API-backed"
@@ -130,6 +142,7 @@ async function loadWebsiteSettings() {
   try {
     const snapshot = await websiteSettingsClient.loadWebsiteSettings();
     settings.value = snapshot.settings;
+    modules.value = normalizeHomepageModules(snapshot.settings.homepageModules);
     sliders.value = snapshot.sliders;
     pageState.value = "ready";
   } catch (error) {
@@ -142,13 +155,13 @@ function toggleModule(target: WebsiteModule) {
   target.enabled = !target.enabled;
   saveState.value = "idle";
   websiteSettingsActionDraft.value = {
-    label: "Local homepage module draft",
+    label: "Homepage module draft",
     title: target.label,
-    detail: `${target.enabled ? "Bật" : "Tắt"} module "${target.label}" trong cấu hình local; chưa gọi Website CMS module-order API.`,
-    backendScope: "Homepage module order/visibility persistence, preview diff và publish audit vẫn là Website CMS backend/provider scope sau."
+    detail: `${target.enabled ? "Bật" : "Tắt"} module "${target.label}" trong cấu hình draft; bấm Lưu nháp để ghi qua Website CMS settings API.`,
+    backendScope: "Website CMS settings API lưu module order/visibility; preview diff và publish audit chi tiết vẫn là scope sau."
   };
   pageMessage.value =
-    `${target.label}: thay đổi module local đã ghi nhận; Website CMS module visibility/order API vẫn là slice sau.`;
+    `${target.label}: thay đổi module đã ghi vào draft; Lưu nháp sẽ persist qua Website CMS settings API.`;
 }
 
 function buildSettingsPayload() {
@@ -173,7 +186,8 @@ function buildSettingsPayload() {
       keywords: [mockTenant.specialty],
       ogImageUrl: null
     },
-    customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName
+    customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName,
+    homepageModules: modules.value.map(toHomepageModulePayload)
   };
 }
 
@@ -184,6 +198,7 @@ async function saveDraft() {
   try {
     const snapshot = await websiteSettingsClient.saveWebsiteSettings(buildSettingsPayload());
     settings.value = snapshot.settings;
+    modules.value = normalizeHomepageModules(snapshot.settings.homepageModules);
     sliders.value = snapshot.sliders;
     saveState.value = "success";
   } catch (error) {
@@ -203,6 +218,35 @@ async function publishWebsite() {
     saveState.value = "error";
     pageMessage.value = error instanceof Error ? error.message : "Không publish được website.";
   }
+}
+
+function normalizeHomepageModules(source: WebsiteHomepageModule[] | undefined): WebsiteModule[] {
+  const defaultsByKey = new Map(defaultModules.map((module) => [module.moduleKey, module]));
+  const persistedModules = source && source.length > 0
+    ? source
+    : defaultModules.map(toHomepageModulePayload);
+
+  return persistedModules
+    .map((module, index) => {
+      const fallback = defaultsByKey.get(module.moduleKey);
+      return {
+        moduleKey: module.moduleKey,
+        label: module.label || fallback?.label || module.moduleKey,
+        description: fallback?.description ?? "Module trang chủ được Website CMS cấu hình.",
+        order: Number.isFinite(module.order) ? module.order : index + 1,
+        enabled: module.isEnabled
+      };
+    })
+    .sort((left, right) => left.order - right.order);
+}
+
+function toHomepageModulePayload(module: WebsiteModule): WebsiteHomepageModule {
+  return {
+    moduleKey: module.moduleKey,
+    label: module.label,
+    order: module.order,
+    isEnabled: module.enabled
+  };
 }
 
 function formatTimestamp(value: string) {
@@ -370,7 +414,7 @@ onMounted(loadWebsiteSettings);
       </div>
 
       <div class="module-list">
-        <article v-for="module in modules" :key="module.label" class="module-row">
+        <article v-for="module in modules" :key="module.moduleKey" class="module-row">
           <div>
             <strong>{{ module.label }}</strong>
             <span>{{ module.description }}</span>

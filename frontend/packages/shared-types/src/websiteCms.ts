@@ -12,6 +12,13 @@ export type WebsiteSeoMeta = {
   ogImageUrl: string | null;
 };
 
+export type WebsiteHomepageModule = {
+  moduleKey: string;
+  label: string;
+  order: number;
+  isEnabled: boolean;
+};
+
 export type WebsiteSettings = {
   tenantId: string;
   themeKey: string;
@@ -22,6 +29,7 @@ export type WebsiteSettings = {
   socialLinks: Record<string, string>;
   seoMeta: WebsiteSeoMeta;
   customDomain: string | null;
+  homepageModules: WebsiteHomepageModule[];
   updatedAt: string;
 };
 
@@ -34,6 +42,7 @@ export type WebsiteSettingsUpdateRequest = {
   socialLinks: Record<string, string>;
   seoMeta: WebsiteSeoMeta;
   customDomain: string | null;
+  homepageModules?: WebsiteHomepageModule[];
 };
 
 export type WebsiteLogoAssetResponse = {

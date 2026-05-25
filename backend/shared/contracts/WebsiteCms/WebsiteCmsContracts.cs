@@ -11,6 +11,7 @@ namespace ClinicSaaS.Contracts.WebsiteCms;
 /// <param name="SocialLinks">Danh sách social link public.</param>
 /// <param name="SeoMeta">Metadata SEO mặc định.</param>
 /// <param name="CustomDomain">Domain public đang chọn nếu có.</param>
+/// <param name="HomepageModules">Danh sách module trang chủ cần lưu thứ tự và trạng thái hiển thị.</param>
 public sealed record UpsertWebsiteSettingsRequest(
     string ThemeKey,
     string? LogoUrl,
@@ -19,7 +20,8 @@ public sealed record UpsertWebsiteSettingsRequest(
     WebsiteContactInfo ContactInfo,
     IReadOnlyDictionary<string, string> SocialLinks,
     WebsiteSeoMeta SeoMeta,
-    string? CustomDomain);
+    string? CustomDomain,
+    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null);
 
 /// <summary>
 /// Response settings website của một tenant.
@@ -34,6 +36,7 @@ public sealed record UpsertWebsiteSettingsRequest(
 /// <param name="SeoMeta">Metadata SEO mặc định.</param>
 /// <param name="CustomDomain">Domain public đang chọn nếu có.</param>
 /// <param name="UpdatedAtUtc">Thời điểm settings được cập nhật dummy.</param>
+/// <param name="HomepageModules">Danh sách module trang chủ theo thứ tự hiển thị đã lưu.</param>
 public sealed record WebsiteSettingsResponse(
     Guid TenantId,
     string ThemeKey,
@@ -44,7 +47,8 @@ public sealed record WebsiteSettingsResponse(
     IReadOnlyDictionary<string, string> SocialLinks,
     WebsiteSeoMeta SeoMeta,
     string? CustomDomain,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null);
 
 /// <summary>
 /// Response sau khi Website CMS lưu file logo public của tenant.
@@ -84,6 +88,19 @@ public sealed record WebsiteSeoMeta(
     string Description,
     IReadOnlyList<string> Keywords,
     string? OgImageUrl = null);
+
+/// <summary>
+/// Cấu hình một module homepage trong Website CMS settings.
+/// </summary>
+/// <param name="ModuleKey">Khóa ổn định để UI và public website nhận diện module.</param>
+/// <param name="Label">Tên hiển thị của module trong Clinic Admin.</param>
+/// <param name="Order">Thứ tự hiển thị module trên trang chủ.</param>
+/// <param name="IsEnabled">Cho biết module có được hiển thị trên public website không.</param>
+public sealed record WebsiteHomepageModule(
+    string ModuleKey,
+    string Label,
+    int Order,
+    bool IsEnabled);
 
 /// <summary>
 /// Request tạo hoặc cập nhật một slide homepage.

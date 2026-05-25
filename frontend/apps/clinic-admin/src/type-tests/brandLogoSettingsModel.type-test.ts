@@ -31,6 +31,14 @@ const settings: WebsiteSettings = {
     ogImageUrl: "/assets/old-og.jpg"
   },
   customDomain: "clinic.example.test",
+  homepageModules: [
+    {
+      moduleKey: "intro",
+      label: "Giới thiệu phòng khám",
+      order: 1,
+      isEnabled: true
+    }
+  ],
   updatedAt: "2026-05-22T00:00:00.000Z"
 };
 

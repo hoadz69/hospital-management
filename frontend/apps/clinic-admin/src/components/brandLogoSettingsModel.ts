@@ -26,7 +26,8 @@ export function createBrandColorsSettingsPayload(
     contactInfo: settings.contactInfo,
     socialLinks: settings.socialLinks,
     seoMeta: settings.seoMeta,
-    customDomain: settings.customDomain
+    customDomain: settings.customDomain,
+    homepageModules: settings.homepageModules
   };
 }
 
@@ -45,7 +46,8 @@ export function createBrandMediaSettingsPayload(
       ...settings.seoMeta,
       ogImageUrl: media.ogImageUrl
     },
-    customDomain: settings.customDomain
+    customDomain: settings.customDomain,
+    homepageModules: settings.homepageModules
   };
 }
 
