@@ -30,4 +30,10 @@ public interface IWebsiteCmsRepository
     Task<IReadOnlyList<WebsitePublishHistoryItem>> GetPublishHistoryAsync(Guid tenantId, CancellationToken cancellationToken);
 
     Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(Guid tenantId, string version, CancellationToken cancellationToken);
+
+    Task<WebsitePublishRollbackResponse?> RequestPublishRollbackAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRollbackRequest request,
+        CancellationToken cancellationToken);
 }

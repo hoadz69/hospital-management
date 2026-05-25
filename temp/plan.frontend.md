@@ -6,6 +6,36 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Clinic Admin Publish History `Rollback` to the provider-free Website CMS rollback request intent API while preserving mock/local fallback.
+
+Scope:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- No actual restore mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke.
+
+Acceptance criteria:
+- Shared FE types/client expose rollback request/response and `requestPublishRollback(version, payload)`.
+- Clinic Admin Website settings client returns `{ source: "api" | "mock" }` for rollback request.
+- Publish History `Rollback` posts requestedBy/auditReason in API mode and reports request-intent status.
+- API failure or missing runtime env keeps local/mock fallback.
+- UI copy does not claim actual restore is complete.
+
+Verify:
+```txt
+GitNexus impact LOW for createWebsiteCmsClient and selectHistoryAction.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build, browser smoke, and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later typecheck/build or runtime/browser smoke if owner requests verification sweep.
+
 **FE-WCMS-PUBLISH-HISTORY-DIFF-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

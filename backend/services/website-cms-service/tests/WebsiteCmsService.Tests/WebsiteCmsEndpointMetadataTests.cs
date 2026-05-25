@@ -53,7 +53,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
-            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead)
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead),
+            ("POST", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/rollback-requests", PermissionCodes.WebsiteCmsWrite)
         };
 
         foreach (var (method, route, permission) in expectedRoutes)
@@ -114,7 +115,8 @@ public sealed class WebsiteCmsEndpointMetadataTests
             { "UpsertPage", HttpMethod.Put, "/pages/home" },
             { "PublishWebsite", HttpMethod.Post, "/publish" },
             { "GetPublishHistory", HttpMethod.Get, "/publish-history" },
-            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff" }
+            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff" },
+            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests" }
         };
     }
 
@@ -235,6 +237,9 @@ public sealed class WebsiteCmsEndpointMetadataTests
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
+            "RequestPublishRollback" => JsonContent.Create(new WebsitePublishRollbackRequest(
+                "clinic-admin-ui",
+                "rollback.requested.from.test")),
             _ => null
         };
     }
@@ -331,6 +336,13 @@ public sealed class WebsiteCmsEndpointMetadataTests
         public Task<WebsitePublishDiffResponse?> GetPublishDiffAsync(
             Guid tenantId,
             string version,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
+        public Task<WebsitePublishRollbackResponse?> RequestPublishRollbackAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
     }

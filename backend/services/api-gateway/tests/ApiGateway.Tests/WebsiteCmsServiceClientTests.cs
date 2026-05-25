@@ -159,6 +159,22 @@ public sealed class WebsiteCmsServiceClientTests
         AssertForwarded(handler.Request!, HttpMethod.Get, $"/api/tenants/{tenantId}/website/publish-history/site%201/diff", tenantId, "corr-diff");
     }
 
+    [Fact]
+    public async Task RequestPublishRollbackAsync_ForwardsEscapedTenantRollbackEndpointAndBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        var request = new WebsitePublishRollbackRequest("clinic-admin-ui", "rollback.requested.from.test");
+
+        using var response = await client.RequestPublishRollbackAsync(tenantId, "site 1", request, "corr-rollback", CancellationToken.None);
+        var forwarded = await handler.Request!.Content!.ReadFromJsonAsync<WebsitePublishRollbackRequest>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertForwarded(handler.Request, HttpMethod.Post, $"/api/tenants/{tenantId}/website/publish-history/site%201/rollback-requests", tenantId, "corr-rollback");
+        Assert.Equal("rollback.requested.from.test", forwarded!.AuditReason);
+    }
+
     private static void AssertForwarded(
         HttpRequestMessage request,
         HttpMethod method,

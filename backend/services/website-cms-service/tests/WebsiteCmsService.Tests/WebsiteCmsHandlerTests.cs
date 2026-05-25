@@ -389,5 +389,26 @@ public sealed class WebsiteCmsHandlerTests
                     new WebsitePublishDiffRow("version", "Version", previous?.Version ?? "Chưa có snapshot trước", target.Version)
                 ]));
         }
+
+        public Task<WebsitePublishRollbackResponse?> RequestPublishRollbackAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
+            CancellationToken cancellationToken)
+        {
+            var exists = _history.GetValueOrDefault(tenantId)?.Any(
+                item => string.Equals(item.Version, version, StringComparison.Ordinal)) == true;
+
+            return Task.FromResult<WebsitePublishRollbackResponse?>(exists
+                ? new WebsitePublishRollbackResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    version,
+                    "queued",
+                    request.RequestedBy,
+                    request.AuditReason,
+                    DateTimeOffset.UtcNow)
+                : null);
+        }
     }
 }

@@ -4,6 +4,8 @@ import {
   type WebsitePage,
   type WebsitePageMutationRequest,
   type WebsitePublishDiff,
+  type WebsitePublishRollbackRequest,
+  type WebsitePublishRollbackResponse,
   type WebsitePublishHistory,
   type WebsiteSettingsUpdateRequest,
   type WebsiteSlider,
@@ -14,6 +16,7 @@ import {
   applyMockWebsiteSettingsUpdate,
   createMockWebsitePublishDiff,
   createMockWebsitePublishHistory,
+  createMockWebsitePublishRollback,
   createMockWebsitePublishResponse,
   createMockWebsiteSettingsSnapshot,
   type WebsiteSettingsSnapshot
@@ -48,6 +51,10 @@ export type ClinicWebsiteSettingsClient = {
   publishWebsite(): Promise<Awaited<ReturnType<WebsiteCmsClient["publishWebsite"]>>>;
   getPublishHistory(): Promise<WebsitePublishHistoryResult>;
   getPublishDiff(version: string): Promise<WebsitePublishDiffResult>;
+  requestPublishRollback(
+    version: string,
+    payload: WebsitePublishRollbackRequest
+  ): Promise<WebsitePublishRollbackResponse & { source: "api" | "mock" }>;
 };
 
 function hasConfiguredBaseUrl(value: string | undefined) {
@@ -208,6 +215,13 @@ export function createClinicWebsiteSettingsClient(
       getPublishDiff(version) {
         return Promise.resolve({
           ...createMockWebsitePublishDiff(version),
+          source: "mock" as const
+        });
+      },
+
+      requestPublishRollback(version) {
+        return Promise.resolve({
+          ...createMockWebsitePublishRollback(version),
           source: "mock" as const
         });
       }
@@ -376,6 +390,31 @@ export function createClinicWebsiteSettingsClient(
 
         return {
           ...createMockWebsitePublishDiff(version),
+          source: "mock" as const
+        };
+      }
+    },
+
+    async requestPublishRollback(version, payload) {
+      if (!realClient) {
+        return {
+          ...createMockWebsitePublishRollback(version),
+          source: "mock" as const
+        };
+      }
+
+      try {
+        return {
+          ...(await realClient.requestPublishRollback(version, payload)),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          ...createMockWebsitePublishRollback(version),
           source: "mock" as const
         };
       }

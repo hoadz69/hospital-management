@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-API-WIRE-01**: Implemented/no-test per owner override. Clinic Admin Publish History `Rollback` now posts a provider-free rollback request intent in API mode and keeps local/mock fallback when env/API fails; UI copy now distinguishes rollback request from future restore. No restore mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-WCMS-PUBLISH-HISTORY-DIFF-API-WIRE-01**: Implemented/no-test per owner override. Clinic Admin Publish History `View diff` now calls Website CMS publish diff API in API mode and stores returned diff metadata rows per version, while preserving static/mock diff fallback and leaving rollback as local handoff. No rollback mutation, browser smoke, Figma change, FE typecheck/build, or runtime API smoke in this slice.
 - **FE-CAD-PATIENTS-DIRECTORY-QUERY-FILTER-01**: Implemented/verified source-local. Shared FE patient types/client now support optional `PatientListQuery`; Clinic Admin operations client forwards query/status to Customer patient list in API mode with existing mock fallback; Patients page passes current search/status when loading and keeps last-visit/tag filtering local. No Figma change, browser smoke, cursor pagination UI, or patient detail read-model/audit in this slice.
 - **FE-PUB-PATIENT-MESSAGES-SEND-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Messages compose submit now calls Customer `POST /messages/{threadId}/messages` through shared FE API client in API mode and preserves local send fallback when env/API is missing or request fails. Shared FE API client/types include send-message request/method. No realtime delivery, attachment upload provider, notification fan-out, browser smoke, FE typecheck/build, or runtime API smoke in this slice.
@@ -139,7 +140,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Keep rollback local until a safe Website CMS restore contract is approved/implemented.
+1. Keep restore local until a safe Website CMS atomic restore contract/worker is approved/implemented.
 2. Next follow-up: seed/runtime-smoke Billing/Notification migrations, or continue the next backend/API persistence slice before more FE wiring.
 3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 

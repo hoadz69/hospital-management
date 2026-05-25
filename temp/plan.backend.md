@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-PUBLISH-HISTORY-ROLLBACK-REQUEST-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Replace the Clinic Admin Publish History rollback local-only handoff with a provider-free Website CMS rollback request intent API.
+
+Scope:
+- Website CMS Service contracts/Application/Infrastructure/API + API Gateway forward route/client.
+- Reuse Mongo `website_publish_history` to validate source version; write new flexible Mongo collection `website_publish_rollback_requests`.
+- No actual restore, content mutation, worker processing, seed data, runtime smoke, or Mongo migration in this slice.
+
+Acceptance criteria:
+- Website CMS route `POST /api/tenants/{tenantId}/website/publish-history/{version}/rollback-requests` requires tenant context and Clinic Admin write permission.
+- Handler validates tenant scope, non-empty version, requestedBy, and auditReason.
+- Repository confirms source version exists in tenant scope before inserting request intent.
+- API Gateway forwards escaped `version`, body, tenant header, and correlation header.
+- Response clearly returns request intent status, not restore-complete status.
+
+Verify:
+```txt
+GitNexus impact LOW for MapWebsiteCmsEndpoints, WebsiteCmsHandler, IWebsiteCmsRepository, WebsiteCmsServiceClient, createWebsiteCmsClient, and selectHistoryAction.
+GitNexus impact MEDIUM for MongoWebsiteCmsRepository because the repository class is imported broadly; expected edit is limited to tenant-scoped publish-history lookup + rollback request insert.
+git diff --check PASS with LF/CRLF warnings only.
+BE tests/build, FE typecheck/build, browser smoke, and runtime API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Runtime smoke later should publish/seed a Website CMS version and POST rollback request through Gateway.
+- Actual atomic restore remains a future backend contract/worker.
+
 **BE-WCMS-PUBLISH-HISTORY-DIFF-READ-01 — Implemented/no-test per owner override.**
 
 Goal:

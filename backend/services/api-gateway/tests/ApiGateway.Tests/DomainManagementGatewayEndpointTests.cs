@@ -233,6 +233,7 @@ public sealed class DomainManagementGatewayEndpointTests
         public Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetPublishDiffAsync(Guid tenantId, string version, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> RequestPublishRollbackAsync(Guid tenantId, string version, WebsitePublishRollbackRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
     private sealed class RecordingDomainServiceClient : IDomainServiceClient
     {

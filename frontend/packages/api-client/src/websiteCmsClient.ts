@@ -3,6 +3,8 @@ import type {
   WebsitePublishHistoryItem,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
+  WebsitePublishRollbackRequest,
+  WebsitePublishRollbackResponse,
   WebsitePublishResponse,
   WebsiteLogoAssetResponse,
   WebsitePage,
@@ -51,6 +53,10 @@ type BackendWebsitePublishDiff = Partial<Record<keyof WebsitePublishDiff, unknow
 
 type BackendWebsitePublishDiffRow = Partial<Record<keyof WebsitePublishDiffRow, unknown>>;
 
+type BackendWebsitePublishRollbackResponse = Partial<Record<keyof WebsitePublishRollbackResponse, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
 type BackendWebsiteLogoAssetResponse = Partial<Record<keyof WebsiteLogoAssetResponse, unknown>>;
 
 type ItemsEnvelope<T> = {
@@ -71,12 +77,15 @@ export type WebsiteCmsClient = {
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
   getPublishDiff(version: string): Promise<WebsitePublishDiff>;
+  requestPublishRollback(version: string, payload: WebsitePublishRollbackRequest): Promise<WebsitePublishRollbackResponse>;
 };
 
 export type {
   WebsiteLogoAssetResponse,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
+  WebsitePublishRollbackRequest,
+  WebsitePublishRollbackResponse,
   WebsitePage,
   WebsitePageMutationRequest,
   WebsitePageSection,
@@ -258,6 +267,18 @@ function adaptPublishDiff(raw: BackendWebsitePublishDiff): WebsitePublishDiff {
   };
 }
 
+function adaptPublishRollback(raw: BackendWebsitePublishRollbackResponse): WebsitePublishRollbackResponse {
+  return {
+    requestId: toString(raw.requestId, ""),
+    tenantId: toString(raw.tenantId, ""),
+    sourceVersion: toString(raw.sourceVersion, ""),
+    status: toString(raw.status, "queued"),
+    requestedBy: toString(raw.requestedBy, ""),
+    auditReason: toString(raw.auditReason, ""),
+    createdAt: toString(raw.createdAt, toString(raw.createdAtUtc, ""))
+  };
+}
+
 export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): WebsiteCmsClient {
   const tenantId = () => resolveTenantId(options.tenantId);
   const baseUrl = options.baseUrl.replace(/\/$/, "");
@@ -408,6 +429,17 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
         `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/diff`
       );
       return adaptPublishDiff(raw);
+    },
+
+    async requestPublishRollback(version, payload) {
+      const raw = await http.request<BackendWebsitePublishRollbackResponse>(
+        `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/rollback-requests`,
+        {
+          method: "POST",
+          body: payload
+        }
+      );
+      return adaptPublishRollback(raw);
     }
   };
 }

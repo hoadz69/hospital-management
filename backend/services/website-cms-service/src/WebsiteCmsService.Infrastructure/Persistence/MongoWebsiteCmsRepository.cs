@@ -14,11 +14,13 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
     private const string SlidersCollectionName = "website_sliders";
     private const string PagesCollectionName = "website_pages";
     private const string PublishHistoryCollectionName = "website_publish_history";
+    private const string PublishRollbackRequestsCollectionName = "website_publish_rollback_requests";
 
     private readonly IMongoCollection<WebsiteSettingsDocument> _settings;
     private readonly IMongoCollection<WebsiteSliderDocument> _sliders;
     private readonly IMongoCollection<WebsitePageDocument> _pages;
     private readonly IMongoCollection<WebsitePublishHistoryDocument> _publishHistory;
+    private readonly IMongoCollection<WebsitePublishRollbackRequestDocument> _publishRollbackRequests;
 
     public MongoWebsiteCmsRepository(IMongoDatabase database)
     {
@@ -26,6 +28,7 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         _sliders = database.GetCollection<WebsiteSliderDocument>(SlidersCollectionName);
         _pages = database.GetCollection<WebsitePageDocument>(PagesCollectionName);
         _publishHistory = database.GetCollection<WebsitePublishHistoryDocument>(PublishHistoryCollectionName);
+        _publishRollbackRequests = database.GetCollection<WebsitePublishRollbackRequestDocument>(PublishRollbackRequestsCollectionName);
     }
 
     public async Task<WebsiteSettingsResponse?> GetSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -204,6 +207,39 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 new WebsitePublishDiffRow("published_at", "Published at", FormatPublishTime(previous), FormatPublishTime(target)),
                 new WebsitePublishDiffRow("published_by", "Published by", previous?.PublishedBy ?? "Chưa có actor", target.PublishedBy ?? "Website CMS")
             ]);
+    }
+
+    public async Task<WebsitePublishRollbackResponse?> RequestPublishRollbackAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRollbackRequest request,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var normalizedVersion = version.Trim();
+        var targetExists = await _publishHistory
+            .Find(document => document.TenantId == tenantKey && document.Version == normalizedVersion)
+            .AnyAsync(cancellationToken);
+
+        if (!targetExists)
+        {
+            return null;
+        }
+
+        var now = DateTime.UtcNow;
+        var document = new WebsitePublishRollbackRequestDocument
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            TenantId = tenantKey,
+            SourceVersion = normalizedVersion,
+            Status = "queued",
+            RequestedBy = request.RequestedBy.Trim(),
+            AuditReason = request.AuditReason.Trim(),
+            CreatedAtUtc = now
+        };
+
+        await _publishRollbackRequests.InsertOneAsync(document, cancellationToken: cancellationToken);
+        return document.ToResponse();
     }
 
     private static string ToTenantKey(Guid tenantId) => tenantId.ToString("D");
@@ -424,6 +460,42 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
 
         [BsonElement("published_by")]
         public string? PublishedBy { get; set; }
+    }
+
+    private sealed class WebsitePublishRollbackRequestDocument
+    {
+        [BsonId]
+        public string Id { get; set; } = string.Empty;
+
+        [BsonElement("tenant_id")]
+        public string TenantId { get; set; } = string.Empty;
+
+        [BsonElement("source_version")]
+        public string SourceVersion { get; set; } = string.Empty;
+
+        [BsonElement("status")]
+        public string Status { get; set; } = "queued";
+
+        [BsonElement("requested_by")]
+        public string RequestedBy { get; set; } = string.Empty;
+
+        [BsonElement("audit_reason")]
+        public string AuditReason { get; set; } = string.Empty;
+
+        [BsonElement("created_at_utc")]
+        public DateTime CreatedAtUtc { get; set; }
+
+        public WebsitePublishRollbackResponse ToResponse()
+        {
+            return new WebsitePublishRollbackResponse(
+                Guid.Parse(Id),
+                Guid.Parse(TenantId),
+                SourceVersion,
+                Status,
+                RequestedBy,
+                AuditReason,
+                ToOffset(CreatedAtUtc));
+        }
     }
 
     private sealed class WebsiteContactInfoDocument

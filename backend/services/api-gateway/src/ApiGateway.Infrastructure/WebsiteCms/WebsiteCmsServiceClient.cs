@@ -119,6 +119,20 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
             correlationId,
             cancellationToken);
 
+    public Task<HttpResponseMessage> RequestPublishRollbackAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRollbackRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/website/publish-history/{Uri.EscapeDataString(version)}/rollback-requests",
+            tenantId,
+            correlationId,
+            cancellationToken,
+            JsonContent.Create(request));
+
     private Task<HttpResponseMessage> SendTenantScopedAsync(
         HttpMethod method,
         string path,

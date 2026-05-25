@@ -169,6 +169,20 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
     }
   }
 
+  let rollbackStatus: string | null = null;
+  if (action === "rollback") {
+    try {
+      const rollback = await websiteSettingsClient.requestPublishRollback(row.id, {
+        requestedBy: "clinic-admin-ui",
+        auditReason: `rollback requested for ${row.id}`
+      });
+      dataSource.value = rollback.source;
+      rollbackStatus = `${dataSourceLabel.value}: đã ghi nhận rollback request ${rollback.requestId || row.id} cho ${row.versionLabel}; restore thật vẫn là backend slice sau.`;
+    } catch {
+      rollbackStatus = `${dataSourceLabel.value}: rollback request chưa gửi được, giữ local rollback draft cho ${row.versionLabel}.`;
+    }
+  }
+
   historyActionDraft.value = {
     action,
     versionLabel: row.versionLabel,
@@ -178,7 +192,7 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
     statusMessage:
       action === "diff"
         ? `${dataSourceLabel.value}: đã tải diff metadata cho ${row.versionLabel}; rollback API vẫn là backend slice sau.`
-        : `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Rollback API vẫn là backend slice sau.`
+        : rollbackStatus ?? `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)} Restore API vẫn là backend slice sau.`
   };
   actionStatus.value = historyActionDraft.value.statusMessage;
 }
@@ -191,7 +205,7 @@ onMounted(loadPublishHistory);
     <header class="publish-history-header">
       <div>
         <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
-        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff metadata có API; rollback vẫn là handoff UI.</p>
+        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback request có API; restore vẫn là handoff UI.</p>
       </div>
       <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
         Export log
@@ -263,10 +277,10 @@ onMounted(loadPublishHistory);
 
       <p class="retention-note">{{ builderPublishRetentionNote }}</p>
       <section v-if="historyActionDraft" class="history-local-draft-card" aria-labelledby="history-local-draft-title">
-        <p>{{ historyActionDraft.action === "rollback" ? "Local rollback draft" : "Diff metadata" }}</p>
+        <p>{{ historyActionDraft.action === "rollback" ? "Rollback request" : "Diff metadata" }}</p>
         <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
         <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
-        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS rollback API vẫn là backend slice sau.</small>
+        <small>{{ historyActionDraft.diffRowCount }} diff row; Website CMS restore API vẫn là backend slice sau.</small>
       </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>

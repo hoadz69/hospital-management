@@ -229,3 +229,31 @@ public sealed record WebsitePublishDiffResponse(
     string Version,
     string ComparedToVersion,
     IReadOnlyList<WebsitePublishDiffRow> Rows);
+
+/// <summary>
+/// Request ghi nhận ý định rollback một publish snapshot, chưa thực hiện restore thật.
+/// </summary>
+/// <param name="RequestedBy">Người hoặc hệ thống yêu cầu rollback để phục vụ audit.</param>
+/// <param name="AuditReason">Lý do nghiệp vụ khi yêu cầu rollback.</param>
+public sealed record WebsitePublishRollbackRequest(
+    string RequestedBy,
+    string AuditReason);
+
+/// <summary>
+/// Response sau khi Website CMS ghi nhận rollback request provider-free.
+/// </summary>
+/// <param name="RequestId">Định danh request intent để tra cứu audit sau.</param>
+/// <param name="TenantId">Tenant sở hữu publish history.</param>
+/// <param name="SourceVersion">Version publish được yêu cầu rollback về.</param>
+/// <param name="Status">Trạng thái request intent, chưa phải trạng thái restore thật.</param>
+/// <param name="RequestedBy">Người hoặc hệ thống đã yêu cầu rollback.</param>
+/// <param name="AuditReason">Lý do audit được lưu cùng request.</param>
+/// <param name="CreatedAtUtc">Thời điểm Website CMS ghi nhận request.</param>
+public sealed record WebsitePublishRollbackResponse(
+    Guid RequestId,
+    Guid TenantId,
+    string SourceVersion,
+    string Status,
+    string RequestedBy,
+    string AuditReason,
+    DateTimeOffset CreatedAtUtc);

@@ -238,6 +238,44 @@ public sealed class WebsiteCmsHandler(
             : Result<WebsitePublishDiffResponse>.Success(diff);
     }
 
+    public async Task<Result<WebsitePublishRollbackResponse>> RequestPublishRollbackAsync(
+        Guid tenantId,
+        string version,
+        WebsitePublishRollbackRequest request,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishRollbackResponse>.Failure(scopeError);
+        }
+
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return Result<WebsitePublishRollbackResponse>.Failure(WebsiteCmsContractErrors.Validation("version", "Publish version is required."));
+        }
+
+        if (request is null)
+        {
+            return Result<WebsitePublishRollbackResponse>.Failure(WebsiteCmsContractErrors.Validation("request", "Request body is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.RequestedBy))
+        {
+            return Result<WebsitePublishRollbackResponse>.Failure(WebsiteCmsContractErrors.Validation("requestedBy", "RequestedBy is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AuditReason))
+        {
+            return Result<WebsitePublishRollbackResponse>.Failure(WebsiteCmsContractErrors.Validation("auditReason", "Audit reason is required."));
+        }
+
+        var response = await repository.RequestPublishRollbackAsync(tenantId, version.Trim(), request, cancellationToken);
+        return response is null
+            ? Result<WebsitePublishRollbackResponse>.Failure(WebsiteCmsContractErrors.NotFound("Website publish version"))
+            : Result<WebsitePublishRollbackResponse>.Success(response);
+    }
+
     private Error? ValidateTenantScope(Guid tenantId)
     {
         return string.Equals(

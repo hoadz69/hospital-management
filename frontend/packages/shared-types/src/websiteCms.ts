@@ -124,3 +124,18 @@ export type WebsitePublishDiff = {
   comparedToVersion: string;
   rows: WebsitePublishDiffRow[];
 };
+
+export type WebsitePublishRollbackRequest = {
+  requestedBy: string;
+  auditReason: string;
+};
+
+export type WebsitePublishRollbackResponse = {
+  requestId: string;
+  tenantId: string;
+  sourceVersion: string;
+  status: string;
+  requestedBy: string;
+  auditReason: string;
+  createdAt: string;
+};

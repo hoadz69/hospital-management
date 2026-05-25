@@ -163,6 +163,16 @@ public static class WebsiteCmsEndpoints
             .WithName("WebsiteCmsServiceGetPublishDiff")
             .WithSummary("Gets read-only Website CMS publish diff metadata.");
 
+        group.MapPost("/publish-history/{version}/rollback-requests", async (
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.RequestPublishRollbackAsync(tenantId, version, request, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsWrite)
+            .WithName("WebsiteCmsServiceRequestPublishRollback")
+            .WithSummary("Records a provider-free Website CMS publish rollback request intent.");
+
         endpoints.MapGet("/assets/tenants/{tenantId:guid}/logos/{fileName}", async (
             Guid tenantId,
             string fileName,

@@ -58,7 +58,8 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
-            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead)
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead),
+            ("POST", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/rollback-requests", PermissionCodes.WebsiteCmsWrite)
         };
 
         foreach (var (method, route, permission) in expectedRoutes)
@@ -156,7 +157,8 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             { "UpsertPage", HttpMethod.Put, "/pages/home", HttpStatusCode.OK },
             { "PublishWebsite", HttpMethod.Post, "/publish", HttpStatusCode.OK },
             { "GetPublishHistory", HttpMethod.Get, "/publish-history", HttpStatusCode.OK },
-            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff", HttpStatusCode.OK }
+            { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff", HttpStatusCode.OK },
+            { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests", HttpStatusCode.OK }
         };
     }
 
@@ -269,6 +271,9 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             "UpsertPage" => JsonContent.Create(new UpsertWebsitePageRequest(
                 [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Clinic" })],
                 "draft")),
+            "RequestPublishRollback" => JsonContent.Create(new WebsitePublishRollbackRequest(
+                "clinic-admin-ui",
+                "rollback.requested.from.test")),
             _ => null
         };
     }
@@ -458,6 +463,14 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             string? correlationId,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
+        public Task<HttpResponseMessage> RequestPublishRollbackAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
     }
 
     private sealed class RecordingWebsiteCmsServiceClient : IWebsiteCmsServiceClient
@@ -610,6 +623,26 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                     [
                         new WebsitePublishDiffRow("version", "Version", "v0", version)
                     ])));
+        }
+
+        public Task<HttpResponseMessage> RequestPublishRollbackAsync(
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishRollbackResponse(
+                    Guid.NewGuid(),
+                    tenantId,
+                    version,
+                    "queued",
+                    request.RequestedBy,
+                    request.AuditReason,
+                    DateTimeOffset.UtcNow)));
         }
 
         private HttpResponseMessage Record(

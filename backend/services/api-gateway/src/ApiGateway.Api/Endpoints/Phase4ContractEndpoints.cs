@@ -661,6 +661,27 @@ public static class Phase4ContractEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsRead)
             .WithName("ApiGatewayPhase4GetPublishDiff")
             .WithSummary("Forwards Website CMS publish diff metadata requests to WebsiteCmsService.");
+
+        group.MapPost("/publish-history/{version}/rollback-requests", async (
+            Guid tenantId,
+            string version,
+            WebsitePublishRollbackRequest request,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.RequestPublishRollbackAsync(
+                    tenantId,
+                    version,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.WebsiteCmsWrite)
+            .WithName("ApiGatewayPhase4RequestPublishRollback")
+            .WithSummary("Forwards Website CMS rollback request intents to WebsiteCmsService.");
     }
 
     private static DomainResponse BuildDomain(Guid tenantId, Guid domainId, string? domainName = null, bool isPrimary = true)

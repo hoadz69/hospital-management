@@ -1,6 +1,7 @@
 import type {
   WebsitePublishDiff,
   WebsitePublishHistory,
+  WebsitePublishRollbackResponse,
   WebsitePublishResponse,
   WebsiteSettings,
   WebsiteSettingsUpdateRequest,
@@ -139,5 +140,17 @@ export function createMockWebsitePublishDiff(version: string): WebsitePublishDif
         after: "published"
       }
     ]
+  };
+}
+
+export function createMockWebsitePublishRollback(version: string): WebsitePublishRollbackResponse {
+  return {
+    requestId: `mock-rollback-${Date.now()}`,
+    tenantId: mockTenant.id,
+    sourceVersion: version,
+    status: "queued-mock",
+    requestedBy: "clinic-admin-ui",
+    auditReason: "rollback.requested.from.mock",
+    createdAt: new Date().toISOString()
   };
 }
