@@ -9,6 +9,8 @@ import type {
   CreatePatientRequest,
   CreateStaffRequest,
   Patient,
+  MarkTenantNotificationsReadRequest,
+  MarkTenantNotificationsReadResponse,
   PatientAppointmentActionAudit,
   PatientAppointmentActionListResponse,
   PatientAppointmentHistory,
@@ -39,6 +41,11 @@ import type {
   StaffMember,
   StaffRole,
   StaffStatus,
+  TenantNotificationInboxItem,
+  TenantNotificationInboxResponse,
+  TenantNotificationListQuery,
+  TenantNotificationTone,
+  TenantNotificationType,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
@@ -96,6 +103,11 @@ type BackendPatientPortalActionAudit = Partial<Record<keyof PatientPortalActionA
   createdAtUtc?: unknown;
 };
 
+type BackendTenantNotificationInboxItem = Partial<Record<keyof TenantNotificationInboxItem, unknown>> & {
+  createdAtUtc?: unknown;
+  readAtUtc?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -140,6 +152,8 @@ export type ClinicOperationsClient = {
     patientId: string,
     request: RegisterPatientPortalActionRequest
   ): Promise<PatientPortalActionAudit>;
+  listTenantNotifications(query?: TenantNotificationListQuery): Promise<TenantNotificationInboxResponse>;
+  markTenantNotificationsRead(request: MarkTenantNotificationsReadRequest): Promise<MarkTenantNotificationsReadResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -263,6 +277,18 @@ function toPatientStatus(value: unknown): PatientStatus {
   return status === "active" || status === "inactive" ? status : "active";
 }
 
+function toTenantNotificationType(value: unknown): TenantNotificationType {
+  const type = toString(value, "alert");
+  return type === "booking" || type === "payment" || type === "alert" ? type : "alert";
+}
+
+function toTenantNotificationTone(value: unknown): TenantNotificationTone {
+  const tone = toString(value, "info");
+  return tone === "success" || tone === "payment" || tone === "danger" || tone === "warning" || tone === "info"
+    ? tone
+    : "info";
+}
+
 function unwrapItems<T>(payload: ItemsEnvelope<T> | T[]): T[] {
   if (Array.isArray(payload)) {
     return payload;
@@ -295,6 +321,24 @@ function buildAppointmentQuery(query: AppointmentListQuery): string {
     if (query.to) {
       params.set("to", query.to);
     }
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function buildTenantNotificationQuery(query?: TenantNotificationListQuery): string {
+  const params = new URLSearchParams();
+  if (query?.type) {
+    params.set("type", query.type);
+  }
+
+  if (typeof query?.unreadOnly === "boolean") {
+    params.set("unreadOnly", String(query.unreadOnly));
+  }
+
+  if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
+    params.set("limit", String(Math.trunc(query.limit)));
   }
 
   const search = params.toString();
@@ -357,9 +401,10 @@ function adaptAppointment(raw: BackendAppointment): Appointment {
 }
 
 function adaptPatientAppointmentHistory(raw: BackendPatientAppointmentHistory): PatientAppointmentHistory {
+  const fallbackActions: PatientAppointmentAction[] = ["detail"];
   const actions = Array.isArray(raw.actions)
     ? raw.actions.map(toPatientAppointmentAction).filter((item): item is PatientAppointmentAction => item !== null)
-    : ["detail"];
+    : fallbackActions;
 
   return {
     id: toString(raw.id, "unknown-patient-appointment"),
@@ -373,7 +418,7 @@ function adaptPatientAppointmentHistory(raw: BackendPatientAppointmentHistory): 
     serviceName: toString(raw.serviceName, "Lich hen"),
     status: toString(raw.status, "Sap toi"),
     statusGroup: toPatientAppointmentStatusGroup(raw.statusGroup),
-    actions: actions.length > 0 ? actions : ["detail"],
+    actions: actions.length > 0 ? actions : fallbackActions,
     notes: toString(raw.notes, "")
   };
 }
@@ -448,6 +493,22 @@ function adaptPatientPortalActionAudit(raw: BackendPatientPortalActionAudit): Pa
     detail: toString(raw.detail, ""),
     auditReason: toString(raw.auditReason, ""),
     createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
+function adaptTenantNotification(raw: BackendTenantNotificationInboxItem): TenantNotificationInboxItem {
+  return {
+    id: toString(raw.id, "unknown-notification"),
+    tenantId: toString(raw.tenantId, ""),
+    title: toString(raw.title, "Notification"),
+    message: toString(raw.message, ""),
+    type: toTenantNotificationType(raw.type),
+    tone: toTenantNotificationTone(raw.tone),
+    icon: toString(raw.icon, "i"),
+    isRead: typeof raw.isRead === "boolean" ? raw.isRead : false,
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    readAtUtc: toNullableString(raw.readAtUtc),
+    source: toString(raw.source, "read-model")
   };
 }
 
@@ -715,6 +776,30 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptPatientPortalActionAudit(raw);
+    },
+
+    async listTenantNotifications(query) {
+      const raw = await http.request<TenantNotificationInboxResponse | ItemsEnvelope<BackendTenantNotificationInboxItem>>(
+        `/api/tenants/${tenantId()}/notifications${buildTenantNotificationQuery(query)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptTenantNotification);
+      return {
+        items,
+        total: unwrapTotal(raw, items.length),
+        unread: Array.isArray(raw)
+          ? items.filter((item) => !item.isRead).length
+          : toNumber((raw as { unread?: unknown }).unread, 0)
+      };
+    },
+
+    markTenantNotificationsRead(request) {
+      return http.request<MarkTenantNotificationsReadResponse>(
+        `/api/tenants/${tenantId()}/notifications/read`,
+        {
+          method: "PUT",
+          body: request
+        }
+      );
     },
 
     async createAppointment(request) {

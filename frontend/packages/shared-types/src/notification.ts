@@ -1,0 +1,39 @@
+export type TenantNotificationType = "booking" | "payment" | "alert";
+
+export type TenantNotificationTone = "success" | "payment" | "danger" | "warning" | "info";
+
+export type TenantNotificationInboxItem = {
+  id: string;
+  tenantId: string;
+  title: string;
+  message: string;
+  type: TenantNotificationType;
+  tone: TenantNotificationTone;
+  icon: string;
+  isRead: boolean;
+  createdAtUtc: string;
+  readAtUtc: string | null;
+  source: string;
+};
+
+export type TenantNotificationInboxResponse = {
+  items: TenantNotificationInboxItem[];
+  total: number;
+  unread: number;
+};
+
+export type TenantNotificationListQuery = {
+  type?: TenantNotificationType;
+  unreadOnly?: boolean;
+  limit?: number;
+};
+
+export type MarkTenantNotificationsReadRequest = {
+  notificationIds?: string[] | null;
+  auditReason: string;
+};
+
+export type MarkTenantNotificationsReadResponse = {
+  markedRead: number;
+  readAtUtc: string;
+};

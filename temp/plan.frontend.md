@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATIONS-API-WIRE-01 — Implemented with typecheck/build.**
+
+Goal:
+- Wire Clinic Admin Notifications inbox/read-state to the new Notification Service API while preserving local fallback when runtime env/API is unavailable.
+
+Scope:
+- `frontend/apps/clinic-admin/src/pages/NotificationsPage.vue`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/packages/shared-types/src/notification.ts`
+- No realtime sync, delivery provider, runtime migration/seed, browser smoke, row-level multi-select, or Figma change.
+
+Acceptance criteria:
+- Notifications page loads API rows in API mode and maps them into the existing inbox UI.
+- Mark all read calls Notification API in API mode and keeps local read-state fallback on missing runtime/API failure.
+- Shared FE API client exposes `listTenantNotifications` and `markTenantNotificationsRead`.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/recordNotificationAction/recordMarkAllRead/adaptPatientAppointmentHistory.
+git diff --check PASS with LF/CRLF warnings only.
+frontend npm run typecheck PASS.
+frontend npm run build PASS.
+Real API smoke skipped because Notification migration/runtime seed is not applied.
+```
+
+Current stopping point:
+- Source/typecheck/build complete. Runtime API smoke should run after Notification Service migration is applied and sample tenant notifications exist.
+
 **FE-PUB-PATIENT-APPOINTMENT-ACTIONS-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

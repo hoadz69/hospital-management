@@ -10,7 +10,11 @@ import type {
   CreateAppointmentRequest,
   CreatePatientRequest,
   CreateStaffRequest,
+  MarkTenantNotificationsReadRequest,
+  MarkTenantNotificationsReadResponse,
   Patient,
+  TenantNotificationInboxItem,
+  TenantNotificationListQuery,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
@@ -43,6 +47,8 @@ export type ClinicOperationsSource = "api" | "mock";
 export type ClinicOperationsResult<T> = {
   items: T;
   source: ClinicOperationsSource;
+  total?: number;
+  unread?: number;
 };
 
 export type ClinicOperationsClientOptions = {
@@ -70,6 +76,8 @@ export type ClinicOperationsClient = {
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
   updatePatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Promise<Patient>;
+  listNotifications(query?: TenantNotificationListQuery): Promise<ClinicOperationsResult<TenantNotificationInboxItem[]>>;
+  markNotificationsRead(request: MarkTenantNotificationsReadRequest): Promise<MarkTenantNotificationsReadResponse>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -114,6 +122,13 @@ async function withListFallback<T>(
 
     return { items: fallback(), source: "mock" };
   }
+}
+
+function createMockNotificationReadResponse(): MarkTenantNotificationsReadResponse {
+  return {
+    markedRead: 0,
+    readAtUtc: new Date().toISOString()
+  };
 }
 
 export function createClinicOperationsClient(options: ClinicOperationsClientOptions): ClinicOperationsClient {
@@ -331,6 +346,44 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         }
 
         return updateMockPatientMedicalBackground(patientId, request);
+      }
+    },
+
+    async listNotifications(query) {
+      if (!realClient) {
+        return { items: [], source: "mock", total: 0, unread: 0 };
+      }
+
+      try {
+        const response = await realClient.listTenantNotifications(query);
+        return {
+          items: response.items,
+          source: "api",
+          total: response.total,
+          unread: response.unread
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return { items: [], source: "mock", total: 0, unread: 0 };
+      }
+    },
+
+    async markNotificationsRead(request) {
+      if (!realClient) {
+        return createMockNotificationReadResponse();
+      }
+
+      try {
+        return await realClient.markTenantNotificationsRead(request);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockNotificationReadResponse();
       }
     }
   };

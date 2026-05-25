@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
   buildNotificationFilterCounts,
   buildNotificationFilters,
@@ -8,8 +8,11 @@ import {
   markNotificationItemsRead,
   type NotificationFilterValue,
   type NotificationInboxItem,
+  type NotificationInboxType,
   type NotificationInboxTone
 } from "../components/notificationsInboxModel";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import type { TenantNotificationInboxItem, TenantNotificationListQuery } from "@clinic-saas/shared-types";
 
 type NotificationActionDraft = {
   title: string;
@@ -21,10 +24,17 @@ const activeFilter = ref<NotificationFilterValue>("unread");
 const inboxItems = ref<NotificationInboxItem[]>(notificationsInboxItems.map((item) => ({ ...item })));
 const notificationActionStatus = ref("");
 const notificationActionDraft = ref<NotificationActionDraft | null>(null);
+const notificationSource = ref<ClinicOperationsSource>("mock");
+const notificationApiTotal = ref<number | null>(null);
+const notificationApiUnread = ref<number | null>(null);
 const notificationCounts = computed(() => buildNotificationFilterCounts(inboxItems.value));
 const notificationFilters = computed(() => buildNotificationFilters(notificationCounts.value));
-const unreadTotal = computed(() => notificationCounts.value.unread);
+const unreadTotal = computed(() => notificationApiUnread.value ?? notificationCounts.value.unread);
 const visibleItems = computed(() => filterNotificationItems(inboxItems.value, activeFilter.value));
+
+onMounted(() => {
+  void loadNotifications();
+});
 
 function notificationRowClass(item: NotificationInboxItem) {
   return {
@@ -41,7 +51,9 @@ function recordNotificationAction(title: string, detail: string) {
   notificationActionDraft.value = {
     title,
     detail,
-    backendScope: "Notification list, read-state persistence, realtime sync va audit trail van la backend/provider slice sau."
+    backendScope: notificationSource.value === "api"
+      ? "Notification list/read-state dang dung API; realtime sync va delivery provider van la slice sau."
+      : "Notification list, read-state persistence, realtime sync va audit trail van la backend/provider slice sau."
   };
   notificationActionStatus.value = `${title}: ${detail}`;
 }
@@ -50,12 +62,13 @@ function selectNotificationFilter(filter: NotificationFilterValue) {
   activeFilter.value = filter;
   const selected = notificationFilters.value.find((item) => item.value === filter);
   recordNotificationAction(
-    "Notification filter draft",
-    `${selected?.label ?? "Filter"}: da loc inbox local; notification-service list API chua duoc goi.`
+    notificationSource.value === "api" ? "Notification filter API" : "Notification filter draft",
+    `${selected?.label ?? "Filter"}: da loc inbox ${notificationSource.value === "api" ? "API-backed" : "local"}.`
   );
+  void loadNotifications(filter);
 }
 
-function recordMarkAllRead() {
+async function recordMarkAllRead() {
   if (unreadTotal.value === 0) {
     recordNotificationAction(
       "Mark read draft",
@@ -66,10 +79,90 @@ function recordMarkAllRead() {
 
   const previousUnreadTotal = unreadTotal.value;
   inboxItems.value = markNotificationItemsRead(inboxItems.value);
-  recordNotificationAction(
-    "Mark read draft",
-    `Da danh dau ${previousUnreadTotal} thong bao la da doc trong inbox hien tai; notification-service mark-read API chua duoc goi.`
-  );
+  if (notificationSource.value !== "api") {
+    recordNotificationAction(
+      "Mark read draft",
+      `Da danh dau ${previousUnreadTotal} thong bao la da doc trong inbox hien tai; notification-service mark-read API chua duoc goi.`
+    );
+    return;
+  }
+
+  try {
+    const response = await clinicOperationsClient.markNotificationsRead({
+      notificationIds: null,
+      auditReason: "Clinic Admin notifications mark all read"
+    });
+    notificationApiUnread.value = Math.max(0, unreadTotal.value - response.markedRead);
+    recordNotificationAction(
+      "Mark read API",
+      `Da dong bo ${response.markedRead} thong bao da doc qua Notification Service.`
+    );
+    await loadNotifications(activeFilter.value);
+  } catch {
+    recordNotificationAction(
+      "Mark read fallback",
+      `Chua dong bo duoc Notification Service; da giu local read-state cho ${previousUnreadTotal} thong bao.`
+    );
+  }
+}
+
+async function loadNotifications(filter: NotificationFilterValue = activeFilter.value) {
+  const result = await clinicOperationsClient.listNotifications(createNotificationQuery(filter));
+  if (result.source !== "api") {
+    notificationSource.value = "mock";
+    notificationApiTotal.value = null;
+    notificationApiUnread.value = null;
+    return;
+  }
+
+  notificationSource.value = "api";
+  notificationApiTotal.value = result.total ?? result.items.length;
+  notificationApiUnread.value = result.unread ?? result.items.filter((item) => !item.isRead).length;
+  inboxItems.value = result.items.map(toNotificationInboxItem);
+}
+
+function createNotificationQuery(filter: NotificationFilterValue): TenantNotificationListQuery {
+  if (filter === "unread") {
+    return { unreadOnly: true, limit: 50 };
+  }
+
+  if (filter === "booking" || filter === "payment" || filter === "alert") {
+    return { type: filter, limit: 50 };
+  }
+
+  return { limit: 50 };
+}
+
+function toNotificationInboxItem(item: TenantNotificationInboxItem): NotificationInboxItem {
+  return {
+    id: item.id,
+    title: item.title,
+    message: item.message,
+    timeAgo: formatNotificationTimeAgo(item.createdAtUtc),
+    type: item.type as NotificationInboxType,
+    unread: !item.isRead,
+    icon: item.icon,
+    tone: item.tone as NotificationInboxTone
+  };
+}
+
+function formatNotificationTimeAgo(value: string) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    return "Vua cap nhat";
+  }
+
+  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  if (minutes < 60) {
+    return `${Math.max(1, minutes)} phut truoc`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} gio truoc`;
+  }
+
+  return `${Math.floor(hours / 24)} ngay truoc`;
 }
 </script>
 
