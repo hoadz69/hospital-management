@@ -6,6 +6,30 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-OPERATIONS-LIST-UI-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Show existing Owner Billing operation-intent API results in the tenant billing detail UI instead of only showing a count.
+
+Scope:
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- No backend change, new provider side effect, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- `refreshOperationCount` keeps the operation count and stores the latest operation items from `listBillingOperations`.
+- Tenant billing summary renders up to four latest operation intents with operation label, target invoice/plan/id, status, and created time.
+- Mobile layout stacks operation rows without horizontal text overlap.
+
+Verify:
+```txt
+GitNexus impact LOW for refreshOperationCount.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and real API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later typecheck/build or browser/API smoke if owner asks for a verification sweep.
+
 **FE-OA-BILLING-REFUND-API-WIRE-01 — Implemented/no-test per owner override.**
 
 Goal:

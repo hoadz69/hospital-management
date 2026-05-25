@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
-import type { OwnerBillingOperationType, TenantPlanCode } from "@clinic-saas/shared-types";
+import type { OwnerBillingOperation, OwnerBillingOperationType, TenantPlanCode } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import {
@@ -23,6 +23,7 @@ const tenantBilling = ref<TenantBillingDetail>();
 const actionStatus = ref("Đang tải Billing Service read model và operation intents.");
 const actionLoading = ref<OwnerBillingOperationType | null>(null);
 const operationCount = ref<number | null>(null);
+const operations = ref<OwnerBillingOperation[]>([]);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
@@ -39,6 +40,15 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
+}
+
 function invoiceTone(status: TenantInvoiceStatus) {
   if (status === "Paid") {
     return "success";
@@ -49,6 +59,22 @@ function invoiceTone(status: TenantInvoiceStatus) {
   }
 
   return "warning";
+}
+
+function operationStatusTone(status: OwnerBillingOperation["status"]) {
+  if (status === "completed") {
+    return "success";
+  }
+
+  if (status === "failed" || status === "cancelled") {
+    return "danger";
+  }
+
+  if (status === "processing") {
+    return "warning";
+  }
+
+  return "info";
 }
 
 function isUuid(value: string | undefined) {
@@ -91,6 +117,7 @@ function actionPending(label: string) {
 
 async function refreshOperationCount() {
   const list = await ownerBillingClient.listBillingOperations(props.tenantId);
+  operations.value = list.items;
   operationCount.value = list.items.length;
 }
 
@@ -276,6 +303,16 @@ watch(() => props.tenantId, loadTenantBilling);
         <p v-if="operationCount !== null" class="operation-count">
           Operation intents queued/listed for this tenant: {{ operationCount }}
         </p>
+        <div v-if="operations.length > 0" class="operation-list" aria-label="Billing operation intents">
+          <article v-for="operation in operations.slice(0, 4)" :key="operation.operationId" class="operation-item">
+            <div>
+              <strong>{{ operationLabel(operation.operationType) }}</strong>
+              <span>{{ operation.invoiceId ?? operation.targetPlanCode ?? operation.operationId }}</span>
+            </div>
+            <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />
+            <time :datetime="operation.createdAtUtc">{{ formatDateTime(operation.createdAtUtc) }}</time>
+          </article>
+        </div>
       </AppCard>
 
       <AppCard class="billing-card" :padded="false">
@@ -501,6 +538,46 @@ a {
   font-weight: 800;
 }
 
+.operation-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.operation-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+}
+
+.operation-item div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.operation-item strong,
+.operation-item span,
+.operation-item time {
+  overflow-wrap: anywhere;
+}
+
+.operation-item strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.operation-item span,
+.operation-item time {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -632,6 +709,11 @@ a {
   .kpi-grid,
   .usage-grid {
     grid-template-columns: 1fr;
+  }
+
+  .operation-item {
+    grid-template-columns: 1fr;
+    align-items: flex-start;
   }
 }
 </style>
