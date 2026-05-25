@@ -11,9 +11,16 @@ import {
   type NotificationInboxTone
 } from "../components/notificationsInboxModel";
 
+type NotificationActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const activeFilter = ref<NotificationFilterValue>("unread");
 const inboxItems = ref<NotificationInboxItem[]>(notificationsInboxItems.map((item) => ({ ...item })));
 const notificationActionStatus = ref("");
+const notificationActionDraft = ref<NotificationActionDraft | null>(null);
 const notificationCounts = computed(() => buildNotificationFilterCounts(inboxItems.value));
 const notificationFilters = computed(() => buildNotificationFilters(notificationCounts.value));
 const unreadTotal = computed(() => notificationCounts.value.unread);
@@ -30,16 +37,39 @@ function iconClass(tone: NotificationInboxTone) {
   return `notification-icon notification-icon--${tone}`;
 }
 
+function recordNotificationAction(title: string, detail: string) {
+  notificationActionDraft.value = {
+    title,
+    detail,
+    backendScope: "Notification list, read-state persistence, realtime sync va audit trail van la backend/provider slice sau."
+  };
+  notificationActionStatus.value = `${title}: ${detail}`;
+}
+
+function selectNotificationFilter(filter: NotificationFilterValue) {
+  activeFilter.value = filter;
+  const selected = notificationFilters.value.find((item) => item.value === filter);
+  recordNotificationAction(
+    "Notification filter draft",
+    `${selected?.label ?? "Filter"}: da loc inbox local; notification-service list API chua duoc goi.`
+  );
+}
+
 function recordMarkAllRead() {
   if (unreadTotal.value === 0) {
-    notificationActionStatus.value = "Inbox hiện không còn thông báo chưa đọc.";
+    recordNotificationAction(
+      "Mark read draft",
+      "Inbox hien khong con thong bao chua doc; notification-service mark-read API chua duoc goi."
+    );
     return;
   }
 
   const previousUnreadTotal = unreadTotal.value;
   inboxItems.value = markNotificationItemsRead(inboxItems.value);
-  notificationActionStatus.value =
-    `Đã đánh dấu ${previousUnreadTotal} thông báo là đã đọc trong inbox hiện tại; persistence vẫn chờ notification-service mark-read API.`;
+  recordNotificationAction(
+    "Mark read draft",
+    `Da danh dau ${previousUnreadTotal} thong bao la da doc trong inbox hien tai; notification-service mark-read API chua duoc goi.`
+  );
 }
 </script>
 
@@ -54,7 +84,7 @@ function recordMarkAllRead() {
           :key="filter.value"
           type="button"
           :class="{ active: activeFilter === filter.value }"
-          @click="activeFilter = filter.value"
+          @click="selectNotificationFilter(filter.value)"
         >
           {{ filter.label }}
         </button>
@@ -70,6 +100,16 @@ function recordMarkAllRead() {
     <p v-if="notificationActionStatus" class="notification-action-status" role="status" aria-live="polite">
       {{ notificationActionStatus }}
     </p>
+    <section
+      v-if="notificationActionDraft"
+      class="notification-action-draft-card"
+      aria-labelledby="notification-action-draft-title"
+    >
+      <p>Local notification draft</p>
+      <h2 id="notification-action-draft-title">{{ notificationActionDraft.title }}</h2>
+      <span>{{ notificationActionDraft.detail }}</span>
+      <small>{{ notificationActionDraft.backendScope }}</small>
+    </section>
 
     <section class="notification-list" aria-label="Notifications inbox">
       <p v-if="visibleItems.length === 0" class="notification-empty-state">
@@ -179,6 +219,45 @@ function recordMarkAllRead() {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.notification-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-warning) 28%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-warning) 7%, var(--color-surface-elevated));
+}
+
+.notification-action-draft-card p,
+.notification-action-draft-card h2,
+.notification-action-draft-card span,
+.notification-action-draft-card small {
+  margin: 0;
+}
+
+.notification-action-draft-card p {
+  color: var(--color-status-warning);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.notification-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.notification-action-draft-card span,
+.notification-action-draft-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;

@@ -9,6 +9,11 @@ import {
 } from "../services/templateLibraryClient";
 
 type TemplateTab = "templates" | "custom" | "mine";
+type TemplateLibraryActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
 
 const specialties = ["Tất cả", "Nha khoa", "Mắt", "Da liễu", "Nhi", "Đa khoa"] as const;
 const layoutStyles = ["Modern", "Classic", "Minimal"] as const;
@@ -30,6 +35,7 @@ const templateLoading = ref(true);
 const templateError = ref("");
 const pendingApplyTemplate = ref<TemplateLibraryTemplate | null>(null);
 const lastApplySelection = ref<{ templateName: string; mode: TemplateApplyMode } | null>(null);
+const templateActionDraft = ref<TemplateLibraryActionDraft | null>(null);
 
 const templateSourceLabel = computed(() => (templateSource.value === "api" ? "API-backed" : "Mock fallback"));
 
@@ -76,31 +82,70 @@ const emptyTemplateMessage = computed(() => {
 
 function setSpecialty(specialty: (typeof specialties)[number]) {
   activeSpecialty.value = specialty;
+  templateActionDraft.value = {
+    title: "Specialty filter draft",
+    detail: `${specialty}: registry hien tai dang loc tai client voi ${visibleTemplates.value.length} ket qua.`,
+    backendScope:
+      "Template registry query, saved-template view va filter analytics van la backend/Website CMS provider slice sau."
+  };
 }
 
 function toggleLayoutStyle(style: TemplateLibraryTemplate["layoutStyle"]) {
   const next = new Set(activeLayoutStyles.value);
+  const enabled = !next.has(style);
   if (next.has(style)) {
     next.delete(style);
   } else {
     next.add(style);
   }
   activeLayoutStyles.value = next;
+  templateActionDraft.value = {
+    title: "Layout filter draft",
+    detail: `${style}: da ${enabled ? "bat" : "tat"} layout style trong UI local.`,
+    backendScope:
+      "Template registry server-side facet, saved filter preference va audit query van la backend/Website CMS slice sau."
+  };
 }
 
 function toggleColorTheme(theme: TemplateLibraryTemplate["colorTheme"]) {
   const next = new Set(activeColorThemes.value);
+  const enabled = !next.has(theme);
   if (next.has(theme)) {
     next.delete(theme);
   } else {
     next.add(theme);
   }
   activeColorThemes.value = next;
+  templateActionDraft.value = {
+    title: "Color theme filter draft",
+    detail: `${theme}: da ${enabled ? "bat" : "tat"} color theme trong UI local.`,
+    backendScope:
+      "Template registry theme facet, personalization persistence va analytics van la backend/Website CMS slice sau."
+  };
+}
+
+function setTemplateTab(tab: TemplateTab) {
+  activeTab.value = tab;
+  templateActionDraft.value = {
+    title: "Template library tab draft",
+    detail:
+      tab === "templates"
+        ? "Dang xem global template registry hien co."
+        : `${tabs.find((item) => item.id === tab)?.label ?? tab}: tab da chon local, chua co saved-template data source.`,
+    backendScope:
+      "Custom/My templates read-model, saved-template contract va builder draft linkage van la Website CMS/API slice sau."
+  };
 }
 
 function previewApply(template: TemplateLibraryTemplate) {
   pendingApplyTemplate.value = template;
   lastApplySelection.value = null;
+  templateActionDraft.value = {
+    title: "Template apply preview draft",
+    detail: `${template.name}: da mo apply-mode dialog local, chua goi mutation.`,
+    backendScope:
+      "Template apply mutation/runtime smoke can safe active-template cleanup/revert path truoc khi danh dau API-backed Done."
+  };
 }
 
 function closeApplyDialog() {
@@ -115,6 +160,12 @@ function confirmApplyMode(mode: TemplateApplyMode) {
   lastApplySelection.value = {
     templateName: pendingApplyTemplate.value.name,
     mode
+  };
+  templateActionDraft.value = {
+    title: "Template apply mode draft",
+    detail: `${pendingApplyTemplate.value.name}: da chon ${lastApplyModeLabel.value || mode} trong UI local.`,
+    backendScope:
+      "Website CMS template apply contract, atomic restore/rollback va audit persistence van la backend/provider slice sau."
   };
   pendingApplyTemplate.value = null;
 }
@@ -152,6 +203,7 @@ onMounted(loadTemplateRegistry);
           class="check-row"
           :class="{ 'check-row--active': activeSpecialty === specialty }"
           type="button"
+          :aria-pressed="activeSpecialty === specialty"
           @click="setSpecialty(specialty)"
         >
           <span class="check-box" aria-hidden="true">{{ activeSpecialty === specialty ? "✓" : "" }}</span>
@@ -167,6 +219,7 @@ onMounted(loadTemplateRegistry);
           class="check-row"
           :class="{ 'check-row--active': activeLayoutStyles.has(style) }"
           type="button"
+          :aria-pressed="activeLayoutStyles.has(style)"
           @click="toggleLayoutStyle(style)"
         >
           <span class="check-box" aria-hidden="true">{{ activeLayoutStyles.has(style) ? "✓" : "" }}</span>
@@ -182,6 +235,7 @@ onMounted(loadTemplateRegistry);
           class="check-row"
           :class="{ 'check-row--active': activeColorThemes.has(theme) }"
           type="button"
+          :aria-pressed="activeColorThemes.has(theme)"
           @click="toggleColorTheme(theme)"
         >
           <span class="check-box" aria-hidden="true">{{ activeColorThemes.has(theme) ? "✓" : "" }}</span>
@@ -200,7 +254,7 @@ onMounted(loadTemplateRegistry);
             :class="{ 'template-tab--active': activeTab === tab.id }"
             type="button"
             role="tab"
-            @click="activeTab = tab.id"
+            @click="setTemplateTab(tab.id)"
           >
             {{ tab.label }}
           </button>
@@ -228,6 +282,17 @@ onMounted(loadTemplateRegistry);
       <p v-else class="template-note" role="status" aria-live="polite">
         {{ templateSourceLabel }} template registry. Apply vẫn là handoff cho tới slice apply an toàn.
       </p>
+
+      <section
+        v-if="templateActionDraft"
+        class="template-action-draft-card"
+        aria-labelledby="template-action-draft-title"
+      >
+        <p>Local template draft</p>
+        <h2 id="template-action-draft-title">{{ templateActionDraft.title }}</h2>
+        <span>{{ templateActionDraft.detail }}</span>
+        <small>{{ templateActionDraft.backendScope }}</small>
+      </section>
 
       <div class="template-grid" aria-live="polite">
         <article
@@ -433,11 +498,47 @@ onMounted(loadTemplateRegistry);
 }
 
 .template-note,
-.empty-result {
+.empty-result,
+.template-action-draft-card {
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.template-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.template-action-draft-card p,
+.template-action-draft-card h2,
+.template-action-draft-card span,
+.template-action-draft-card small {
+  margin: 0;
+}
+
+.template-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.template-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.template-action-draft-card span,
+.template-action-draft-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 16px;

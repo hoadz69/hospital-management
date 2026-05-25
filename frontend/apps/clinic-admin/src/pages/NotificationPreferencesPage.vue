@@ -18,11 +18,19 @@ import {
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
 
+type NotificationPreferenceActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const preferenceDraft = ref(
   createNotificationPreferenceDraft(notificationPreferenceRows, quietHoursPreference, defaultDigestMode)
 );
 const preferenceStatus = ref("");
 const testProbe = ref<NotificationTestProbe | null>(null);
+const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
 function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
   preferenceDraft.value = toggleNotificationChannel(preferenceDraft.value, row.id, channel.value);
@@ -31,6 +39,12 @@ function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
     preferenceDraft.value.rows.find((item) => item.id === row.id) ?? row,
     channel.value
   );
+  preferenceActionDraft.value = {
+    label: "Local channel preference",
+    title: row.label,
+    detail: `${channel.label}: ${enabled ? "enabled" : "disabled"} trong draft UI hiện tại.`,
+    backendScope: "Notification preference API, audit trail và provider sync vẫn là backend slice sau."
+  };
   preferenceStatus.value =
     `${row.label} qua ${channel.label} đã ${enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
@@ -38,6 +52,12 @@ function recordMatrixAction(row: PreferenceRow, channel: PreferenceChannel) {
 function recordQuietHoursAction() {
   preferenceDraft.value = toggleQuietHours(preferenceDraft.value);
   testProbe.value = null;
+  preferenceActionDraft.value = {
+    label: "Local quiet-hours preference",
+    title: `${preferenceDraft.value.quietHours.start} - ${preferenceDraft.value.quietHours.end}`,
+    detail: preferenceDraft.value.quietHours.enabled ? "Quiet hours enabled trong draft UI." : "Quiet hours disabled trong draft UI.",
+    backendScope: "Notification preference API và delivery suppressor vẫn là backend/provider slice sau."
+  };
   preferenceStatus.value =
     `Quiet hours ${preferenceDraft.value.quietHours.start} - ${preferenceDraft.value.quietHours.end} đã ${
       preferenceDraft.value.quietHours.enabled ? "bật" : "tắt"
@@ -47,12 +67,26 @@ function recordQuietHoursAction() {
 function recordDigestAction(option: DigestOption) {
   preferenceDraft.value = selectDigestMode(preferenceDraft.value, option.value);
   testProbe.value = null;
+  preferenceActionDraft.value = {
+    label: "Local digest preference",
+    title: option.label,
+    detail: `Digest cadence ${option.value} đang được chọn trong draft UI.`,
+    backendScope: "Notification digest scheduler và preference persistence vẫn là backend slice sau."
+  };
   preferenceStatus.value =
     `Digest mode ${option.label} đã chọn trong UI hiện tại; persistence vẫn chờ notification-service preference API.`;
 }
 
 function recordProbeAction() {
   testProbe.value = createNotificationTestProbe(preferenceDraft.value, preferenceDraft.value.rows[0]?.id ?? "booking-created");
+  preferenceActionDraft.value = {
+    label: "Local notification probe",
+    title: testProbe.value.eventLabel,
+    detail: `${testProbe.value.channels.length} channel selected; digest ${testProbe.value.digestMode}; quiet hours ${
+      testProbe.value.quietHoursEnabled ? "on" : "off"
+    }.`,
+    backendScope: "In-app, Email, SMS và Zalo OA delivery provider chưa được gọi trong slice này."
+  };
   preferenceStatus.value =
     `${testProbe.value.eventLabel}: dựng test notification local qua ${testProbe.value.channels.length} channel; chưa phát In-app, Email, SMS hoặc Zalo OA.`;
 }
@@ -136,6 +170,13 @@ function recordProbeAction() {
     <p v-if="preferenceStatus" class="preference-status" role="status" aria-live="polite">
       {{ preferenceStatus }}
     </p>
+
+    <section v-if="preferenceActionDraft" class="preference-action-draft-card" aria-labelledby="preference-action-draft-title">
+      <p>{{ preferenceActionDraft.label }}</p>
+      <h3 id="preference-action-draft-title">{{ preferenceActionDraft.title }}</h3>
+      <span>{{ preferenceActionDraft.detail }}</span>
+      <small>{{ preferenceActionDraft.backendScope }}</small>
+    </section>
 
     <section v-if="testProbe" class="test-probe-card" aria-labelledby="test-probe-title">
       <p>Local test notification</p>
@@ -368,21 +409,34 @@ function recordProbeAction() {
   line-height: 18px;
 }
 
+.preference-action-draft-card,
 .test-probe-card {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
   padding: 14px 16px;
   background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
 }
 
+.preference-action-draft-card {
+  border-color: color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.preference-action-draft-card p,
+.preference-action-draft-card h3,
+.preference-action-draft-card span,
+.preference-action-draft-card small,
 .test-probe-card p,
 .test-probe-card h3,
 .test-probe-card span {
   margin: 0;
 }
 
+.preference-action-draft-card p,
+.preference-action-draft-card span,
+.preference-action-draft-card small,
 .test-probe-card p,
 .test-probe-card span {
   color: var(--color-text-secondary);
@@ -391,6 +445,15 @@ function recordProbeAction() {
   line-height: 18px;
 }
 
+.preference-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.preference-action-draft-card h3,
 .test-probe-card h3 {
   color: var(--color-text-primary);
   font-size: 14px;

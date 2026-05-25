@@ -35,9 +35,17 @@ import {
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
 
+type SystemSettingsActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
 const settingsActionStatus = ref("");
+const settingsActionDraft = ref<SystemSettingsActionDraft | null>(null);
 const analyticsTrackerDraft = ref(createAnalyticsTrackerDraft(analyticsTrackerFields));
 const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
 const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
@@ -56,18 +64,36 @@ function sectionClass(section: SystemSettingsSection) {
 
 function selectSection(section: SystemSettingsSection) {
   selectedSection.value = section.value;
+  settingsActionDraft.value = {
+    label: "Local settings section",
+    title: section.label,
+    detail: "Đã mở section local trong System Settings.",
+    backendScope: "Tenant settings section API và persistence vẫn là backend slice sau."
+  };
   settingsActionStatus.value =
     `UI-only: đang xem ${section.label}; tenant settings section API chưa wired trong slice này.`;
 }
 
 function updateClinicInfo(field: ClinicInfoField, value: string) {
   clinicInfoDraft.value = updateClinicInfoField(clinicInfoDraft.value, field.id, value);
+  settingsActionDraft.value = {
+    label: "Local clinic info draft",
+    title: field.label,
+    detail: `Giá trị hiện tại: ${value}.`,
+    backendScope: "Tenant info persistence, audit trail và publish sync vẫn là backend slice sau."
+  };
   settingsActionStatus.value =
     `${field.label} đã cập nhật trong UI hiện tại; tenant info persistence vẫn chờ tenant settings API.`;
 }
 
 function updateAnalyticsTracker(field: AnalyticsTrackerField, value: string) {
   analyticsTrackerDraft.value = updateAnalyticsTrackerField(analyticsTrackerDraft.value, field.id, value);
+  settingsActionDraft.value = {
+    label: "Local analytics draft",
+    title: field.label,
+    detail: `Tracking value hiện tại: ${value}.`,
+    backendScope: "Website CMS analytics API, script injection và publish validation vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${field.label} đã cập nhật trong UI hiện tại; analytics settings API và script injection vẫn là scope sau.`;
 }
@@ -75,6 +101,12 @@ function updateAnalyticsTracker(field: AnalyticsTrackerField, value: string) {
 function toggleAnalyticsFlag(field: AnalyticsTrackerField) {
   analyticsTrackerDraft.value = toggleAnalyticsTrackerFlag(analyticsTrackerDraft.value, field.id);
   const nextField = analyticsTrackerDraft.value.find((draftField) => draftField.id === field.id);
+  settingsActionDraft.value = {
+    label: "Local analytics flag",
+    title: field.label,
+    detail: nextField?.enabled ? "Flag enabled trong draft UI." : "Flag disabled trong draft UI.",
+    backendScope: "Website CMS analytics API và script publish validation vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${field.label} đã ${nextField?.enabled ? "bật" : "tắt"} trong UI hiện tại; publish validation thật vẫn chờ Website CMS analytics API.`;
 }
@@ -82,6 +114,12 @@ function toggleAnalyticsFlag(field: AnalyticsTrackerField) {
 function toggleHoliday(row: HolidayCalendarRow) {
   holidayCalendarDraft.value = toggleHolidayCalendarRow(holidayCalendarDraft.value, row.id);
   const nextRow = holidayCalendarDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionDraft.value = {
+    label: "Local holiday calendar draft",
+    title: row.label,
+    detail: nextRow?.enabled ? "Ngày này enabled trong draft calendar." : "Ngày này disabled trong draft calendar.",
+    backendScope: "Tenant holiday calendar API, staffing validation và audit persistence vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; tenant holiday calendar API vẫn là scope sau.`;
 }
@@ -89,6 +127,12 @@ function toggleHoliday(row: HolidayCalendarRow) {
 function toggleIntegration(row: IntegrationProviderRow) {
   integrationProviderDraft.value = toggleIntegrationProvider(integrationProviderDraft.value, row.id);
   const nextRow = integrationProviderDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionDraft.value = {
+    label: "Local integration provider draft",
+    title: row.label,
+    detail: nextRow?.enabled ? "Provider enabled trong draft UI." : "Provider disabled trong draft UI.",
+    backendScope: "Notification provider API, credential vault và delivery probe vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; notification provider API và credential vault vẫn là scope sau.`;
 }
@@ -96,6 +140,12 @@ function toggleIntegration(row: IntegrationProviderRow) {
 function togglePayment(row: PaymentProviderRow) {
   paymentProviderDraft.value = togglePaymentProvider(paymentProviderDraft.value, row.id);
   const nextRow = paymentProviderDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionDraft.value = {
+    label: "Local payment provider draft",
+    title: row.label,
+    detail: nextRow?.enabled ? "Provider enabled trong draft UI." : "Provider disabled trong draft UI.",
+    backendScope: "Billing provider API, webhook secret, refund và reconciliation persistence vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; billing provider API và webhook secret vẫn là scope sau.`;
 }
@@ -103,6 +153,12 @@ function togglePayment(row: PaymentProviderRow) {
 function toggleSecurityPolicy(row: SecurityPolicyRow) {
   securityPolicyDraft.value = toggleSecurityPolicyItem(securityPolicyDraft.value, row.id);
   const nextRow = securityPolicyDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionDraft.value = {
+    label: "Local security policy draft",
+    title: row.label,
+    detail: nextRow?.enabled ? "Policy enabled trong draft UI." : "Policy disabled trong draft UI.",
+    backendScope: "Identity/OIDC security API, enrollment và token revoke vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; Identity/OIDC security API vẫn là scope sau.`;
 }
@@ -110,6 +166,12 @@ function toggleSecurityPolicy(row: SecurityPolicyRow) {
 function toggleWorkingHours(row: WorkingHoursRow) {
   workingHoursDraft.value = toggleWorkingHoursRow(workingHoursDraft.value, row.id);
   const nextRow = workingHoursDraft.value.find((draftRow) => draftRow.id === row.id);
+  settingsActionDraft.value = {
+    label: "Local working-hours draft",
+    title: row.label,
+    detail: nextRow?.enabled ? "Khung giờ enabled trong draft UI." : "Khung giờ disabled trong draft UI.",
+    backendScope: "Tenant working-hours API, schedule conflict validation và audit persistence vẫn là scope sau."
+  };
   settingsActionStatus.value =
     `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ tenant working-hours API.`;
 }
@@ -310,6 +372,13 @@ function toggleWorkingHours(row: WorkingHoursRow) {
       <p v-if="settingsActionStatus" class="settings-action-status" role="status" aria-live="polite">
         {{ settingsActionStatus }}
       </p>
+
+      <section v-if="settingsActionDraft" class="settings-local-action-card" aria-labelledby="settings-local-action-title">
+        <p>{{ settingsActionDraft.label }}</p>
+        <h2 id="settings-local-action-title">{{ settingsActionDraft.title }}</h2>
+        <span>{{ settingsActionDraft.detail }}</span>
+        <small>{{ settingsActionDraft.backendScope }}</small>
+      </section>
     </div>
   </section>
 </template>
@@ -621,6 +690,45 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.settings-local-action-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.settings-local-action-card p,
+.settings-local-action-card h2,
+.settings-local-action-card span,
+.settings-local-action-card small {
+  margin: 0;
+}
+
+.settings-local-action-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.settings-local-action-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.settings-local-action-card span,
+.settings-local-action-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;

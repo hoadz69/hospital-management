@@ -262,6 +262,10 @@ function recordDomainAction(action: string, target?: string) {
   domainActionStatus.value = stateActionDraft.value.description;
 }
 
+function clearDomainActionDraft() {
+  stateActionDraft.value = null;
+}
+
 function createDomainSlugDraft(domain: DomainDnsSslState | null): DomainSlugDraft | null {
   if (!domain) {
     return null;
@@ -286,15 +290,18 @@ function openSlugDraft() {
 
 function openAddDomainForm() {
   addDomainOpen.value = true;
+  clearDomainActionDraft();
   domainActionStatus.value = "";
 }
 
 function cancelAddDomain() {
   addDomainOpen.value = false;
   newDomainName.value = "";
+  clearDomainActionDraft();
 }
 
 async function registerDomain() {
+  clearDomainActionDraft();
   const request = createRegisterDomainRequest();
   if (!request.domainName || !request.domainName.includes(".")) {
     domainActionStatus.value = "Vui lòng nhập domain hợp lệ, ví dụ clinic.example.vn.";
@@ -324,6 +331,7 @@ async function registerDomain() {
 
 async function retryDomain(domain: CustomDomain) {
   busyDomainId.value = domain.id;
+  clearDomainActionDraft();
   domainActionStatus.value = "";
   try {
     const updated = await domainSettingsClient.retryDns(domain.id);
@@ -338,6 +346,7 @@ async function retryDomain(domain: CustomDomain) {
 
 async function refreshSsl(domain: CustomDomain) {
   busyDomainId.value = domain.id;
+  clearDomainActionDraft();
   domainActionStatus.value = "";
   try {
     const updated = await domainSettingsClient.refreshSslStatus(domain.id);
@@ -352,6 +361,7 @@ async function refreshSsl(domain: CustomDomain) {
 
 async function requestSsl(domain: CustomDomain) {
   busyDomainId.value = domain.id;
+  clearDomainActionDraft();
   domainActionStatus.value = "";
   try {
     const updated = await domainSettingsClient.requestSsl(domain.id);
@@ -365,12 +375,24 @@ async function requestSsl(domain: CustomDomain) {
 }
 
 async function copyDnsRecord(record: DnsRecord) {
+  const target = `${record.type} ${record.host}`;
   try {
     await navigator.clipboard.writeText(record.value);
-    domainActionStatus.value = `Đã copy ${record.type} ${record.host} value vào clipboard.`;
+    stateActionDraft.value = {
+      action: "Copy DNS record",
+      target,
+      description:
+        `${target}: da copy value vao clipboard; day la thao tac local, chua goi DNS provider, ACME hay audit persistence.`
+    };
   } catch {
-    domainActionStatus.value = `Không copy được ${record.type} ${record.host}; vui lòng copy thủ công từ DNS record.`;
+    stateActionDraft.value = {
+      action: "Copy DNS record",
+      target,
+      description:
+        `${target}: khong copy duoc bang Clipboard API; vui long copy thu cong, chua goi DNS provider, ACME hay audit persistence.`
+    };
   }
+  domainActionStatus.value = stateActionDraft.value.description;
 }
 
 onMounted(loadDomainStates);

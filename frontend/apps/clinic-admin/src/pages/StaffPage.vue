@@ -19,6 +19,11 @@ import { doctorCreateRoutePath } from "../router";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
+type StaffScheduleActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
 
 const loading = ref(false);
 const errorMessage = ref("");
@@ -28,6 +33,7 @@ const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
 const oneOffDraft = ref(createOneOffScheduleDraft(oneOffScheduleRows));
 const staffActionStatus = ref("");
+const staffScheduleActionDraft = ref<StaffScheduleActionDraft | null>(null);
 const savingSchedule = ref(false);
 const router = useRouter();
 
@@ -96,12 +102,29 @@ function selectScheduleMode(mode: "weekly" | "one-off") {
     mode === "weekly"
       ? "Weekly schedule grid active: dùng staff read/list contract hiện có."
       : "One-off schedule draft local active; availability exception API vẫn là slice backend sau.";
+  staffScheduleActionDraft.value = {
+    title: mode === "weekly" ? "Weekly schedule view" : "One-off schedule draft",
+    detail:
+      mode === "weekly"
+        ? "Dang xem weekly schedule grid API-backed hien co; Save se dung Catalog staff schedule API."
+        : "Dang mo one-off schedule draft local; Save bi khoa de tranh ghi availability exception khi API chua co.",
+    backendScope:
+      mode === "weekly"
+        ? "Recurring staff schedule update da dung contract hien co; conflict resolution nang cao van la slice sau."
+        : "Availability exception API, conflict audit va notification fan-out van la backend/provider slice sau."
+  };
 }
 
 function selectOneOffSchedule(row: OneOffScheduleRow) {
   oneOffDraft.value = selectOneOffScheduleRow(oneOffDraft.value, row.id);
   staffActionStatus.value =
     `${row.dateLabel} ${row.timeWindow}: chọn ${row.label} trong draft local; chưa lưu availability exception.`;
+  staffScheduleActionDraft.value = {
+    title: "One-off availability draft",
+    detail: `${row.label}: ${row.dateLabel} ${row.timeWindow} da chon trong UI local voi trang thai ${row.statusLabel}.`,
+    backendScope:
+      "Catalog availability exception API, provider conflict check va audit persistence van la backend slice sau."
+  };
 }
 
 function blockClass(tone: DoctorScheduleBlockTone) {
@@ -150,6 +173,17 @@ onMounted(loadStaff);
       <p v-if="staffActionStatus" class="staff-action-status" role="status" aria-live="polite">
         {{ staffActionStatus }}
       </p>
+
+      <section
+        v-if="staffScheduleActionDraft"
+        class="staff-schedule-draft-card"
+        aria-labelledby="staff-schedule-draft-title"
+      >
+        <p>Local schedule draft</p>
+        <h2 id="staff-schedule-draft-title">{{ staffScheduleActionDraft.title }}</h2>
+        <span>{{ staffScheduleActionDraft.detail }}</span>
+        <small>{{ staffScheduleActionDraft.backendScope }}</small>
+      </section>
 
       <EmptyState
         v-if="doctorCards.length === 0"
@@ -310,6 +344,44 @@ onMounted(loadStaff);
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+}
+
+.staff-schedule-draft-card {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.staff-schedule-draft-card p,
+.staff-schedule-draft-card h2,
+.staff-schedule-draft-card span,
+.staff-schedule-draft-card small {
+  margin: 0;
+}
+
+.staff-schedule-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.staff-schedule-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.staff-schedule-draft-card span,
+.staff-schedule-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .header-actions,

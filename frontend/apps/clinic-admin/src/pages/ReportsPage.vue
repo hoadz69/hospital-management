@@ -13,15 +13,49 @@ import {
   type ReportsMetricTone
 } from "../components/reportsAnalyticsModel";
 
+type ReportsActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 const loading = ref(false);
 const errorMessage = ref("");
 const activeTab = ref<ReportsAnalyticsTabValue>("overview");
 const selectedRange = ref<ReportsAnalyticsRange["value"]>("month");
 const exportActionStatus = ref("");
+const reportsActionDraft = ref<ReportsActionDraft | null>(null);
 const metrics = buildReportsAnalyticsMetrics();
 
 function metricClass(tone: ReportsMetricTone) {
   return `metric-card metric-card--${tone}`;
+}
+
+function recordReportsAction(title: string, detail: string) {
+  reportsActionDraft.value = {
+    title,
+    detail,
+    backendScope: "Reporting query, aggregation, persisted export va audit trail van la backend/API slice sau."
+  };
+  exportActionStatus.value = `${title}: ${detail}`;
+}
+
+function selectReportsTab(tab: ReportsAnalyticsTabValue) {
+  activeTab.value = tab;
+  const selected = reportsAnalyticsTabs.find((item) => item.value === tab);
+  recordReportsAction(
+    "Reports tab draft",
+    `${selected?.label ?? "Reports"}: chuyen tab trong snapshot local; reporting query API theo tab chua duoc goi.`
+  );
+}
+
+function selectReportsRange(rangeValue: ReportsAnalyticsRange["value"]) {
+  selectedRange.value = rangeValue;
+  const selected = reportsAnalyticsRanges.find((item) => item.value === rangeValue);
+  recordReportsAction(
+    "Reports range draft",
+    `${selected?.label ?? "Range hien tai"}: chuyen range trong snapshot local; reporting aggregation API chua duoc goi.`
+  );
 }
 
 function recordExportAction() {
@@ -40,8 +74,10 @@ function recordExportAction() {
   anchor.download = fileName;
   anchor.click();
   URL.revokeObjectURL(url);
-  exportActionStatus.value =
-    `Đã tạo ${fileName} từ snapshot KPI hiện tại; reporting export API vẫn là slice backend sau.`;
+  recordReportsAction(
+    "Reports CSV export draft",
+    `Da tao ${fileName} tu snapshot KPI hien tai; reporting export API chua duoc goi.`
+  );
 }
 </script>
 
@@ -69,7 +105,7 @@ function recordExportAction() {
           :key="tab.value"
           type="button"
           :class="{ active: activeTab === tab.value }"
-          @click="activeTab = tab.value"
+          @click="selectReportsTab(tab.value)"
         >
           {{ tab.label }}
         </button>
@@ -82,7 +118,7 @@ function recordExportAction() {
             :key="range.value"
             type="button"
             :class="{ active: selectedRange === range.value }"
-            @click="selectedRange = range.value"
+            @click="selectReportsRange(range.value)"
           >
             {{ range.label }}
           </button>
@@ -93,6 +129,12 @@ function recordExportAction() {
       <p v-if="exportActionStatus" class="reports-action-status" role="status" aria-live="polite">
         {{ exportActionStatus }}
       </p>
+      <section v-if="reportsActionDraft" class="reports-action-draft-card" aria-labelledby="reports-action-draft-title">
+        <p>Local reports draft</p>
+        <h2 id="reports-action-draft-title">{{ reportsActionDraft.title }}</h2>
+        <span>{{ reportsActionDraft.detail }}</span>
+        <small>{{ reportsActionDraft.backendScope }}</small>
+      </section>
 
       <section class="metrics-grid" aria-label="Reports KPI">
         <article v-for="metric in metrics" :key="metric.label" :class="metricClass(metric.tone)">
@@ -185,6 +227,45 @@ function recordExportAction() {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.reports-action-draft-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 28%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 7%, var(--color-surface-elevated));
+}
+
+.reports-action-draft-card p,
+.reports-action-draft-card h2,
+.reports-action-draft-card span,
+.reports-action-draft-card small {
+  margin: 0;
+}
+
+.reports-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.reports-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.reports-action-draft-card span,
+.reports-action-draft-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;

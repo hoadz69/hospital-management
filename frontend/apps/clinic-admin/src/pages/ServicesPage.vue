@@ -14,6 +14,11 @@ import {
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 type EditorTab = "services" | "categories";
+type ServiceEditorActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
 
 const emptyDraft: UpsertServiceRequest = {
   name: "",
@@ -39,6 +44,7 @@ const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
 const formDraft = ref<UpsertServiceRequest>({ ...emptyDraft });
 const assignmentDraft = ref<Record<string, boolean>>({});
+const serviceEditorActionDraft = ref<ServiceEditorActionDraft | null>(null);
 
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const groupedServices = computed(() => groupServicesForPricingEditor(services.value));
@@ -74,6 +80,12 @@ const onlineBookingEnabled = computed({
   get: () => formDraft.value.status === "active",
   set: (enabled: boolean) => {
     formDraft.value.status = enabled ? "active" : "inactive";
+    serviceEditorActionDraft.value = {
+      title: "Online booking draft",
+      detail: `${formDraft.value.name || "Dich vu dang soan"}: da ${enabled ? "bat" : "tat"} online booking trong form local.`,
+      backendScope:
+        "Service publish audit, booking eligibility recalculation va public cache invalidation van la backend/provider slice sau."
+    };
   }
 });
 
@@ -110,6 +122,21 @@ function selectService(service: ClinicService) {
   resetDoctorAssignmentDraft();
 }
 
+function selectEditorTab(tab: EditorTab) {
+  activeTab.value = tab;
+  serviceEditorActionDraft.value = {
+    title: tab === "services" ? "Services editor draft" : "Categories overview draft",
+    detail:
+      tab === "services"
+        ? "Dang xem service editor voi create/update service API hien co."
+        : `${categorySummaries.value.length} category summary dang render tu snapshot local hien tai.`,
+    backendScope:
+      tab === "services"
+        ? "Pricing audit, public cache invalidation va rich-text/media provider van la backend/provider slice sau."
+        : "Category management API, ordering, SEO metadata va public filter analytics van la backend/provider slice sau."
+  };
+}
+
 function openCreate() {
   selectedServiceId.value = null;
   editingService.value = null;
@@ -118,12 +145,28 @@ function openCreate() {
   assignmentMessage.value = "";
   assignmentDraft.value = {};
   activeTab.value = "services";
+  serviceEditorActionDraft.value = {
+    title: "New service draft",
+    detail: "Da mo form tao dich vu moi trong UI local; chua luu cho den khi bam Luu dich vu.",
+    backendScope:
+      "Service create API hien co se chay khi submit; pricing audit, media/rich-text provider va public cache invalidation van la slice sau."
+  };
 }
 
 function resetDoctorAssignmentDraft() {
   assignmentDraft.value = Object.fromEntries(
     doctorAssignmentOptions.value.map((doctor) => [doctor.id, doctor.isAssigned])
   );
+}
+
+function recordDoctorAssignmentDraft(doctorName: string, assigned: boolean) {
+  const serviceName = (selectedService.value?.name ?? formDraft.value.name) || "Dich vu dang chon";
+  serviceEditorActionDraft.value = {
+    title: "Doctor assignment draft",
+    detail: `${doctorName}: da ${assigned ? "gan vao" : "go khoi"} ${serviceName} trong form local.`,
+    backendScope:
+      "Assigned-service conflict audit, booking eligibility recalculation va public cache invalidation van la backend/provider slice sau."
+  };
 }
 
 async function saveService() {
@@ -227,7 +270,7 @@ onMounted(loadServices);
         type="button"
         role="tab"
         :aria-selected="activeTab === 'services'"
-        @click="activeTab = 'services'"
+        @click="selectEditorTab('services')"
       >
         Services
       </button>
@@ -237,7 +280,7 @@ onMounted(loadServices);
         type="button"
         role="tab"
         :aria-selected="activeTab === 'categories'"
-        @click="activeTab = 'categories'"
+        @click="selectEditorTab('categories')"
       >
         Categories
       </button>
@@ -250,6 +293,17 @@ onMounted(loadServices);
     <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
 
     <template v-else>
+      <section
+        v-if="serviceEditorActionDraft"
+        class="service-editor-action-draft-card"
+        aria-labelledby="service-editor-action-draft-title"
+      >
+        <p>Local service draft</p>
+        <h2 id="service-editor-action-draft-title">{{ serviceEditorActionDraft.title }}</h2>
+        <span>{{ serviceEditorActionDraft.detail }}</span>
+        <small>{{ serviceEditorActionDraft.backendScope }}</small>
+      </section>
+
       <section v-if="activeTab === 'categories'" class="category-board" aria-label="Tong quan danh muc">
         <article v-for="category in categorySummaries" :key="category.label" class="category-card">
           <strong>{{ category.label }}</strong>
@@ -363,7 +417,12 @@ onMounted(loadServices);
                 class="doctor-assignment-row"
                 :class="{ 'doctor-assignment-row--selected': assignmentDraft[doctor.id] }"
               >
-                <input v-model="assignmentDraft[doctor.id]" type="checkbox" :disabled="savingAssignments" />
+                <input
+                  v-model="assignmentDraft[doctor.id]"
+                  type="checkbox"
+                  :disabled="savingAssignments"
+                  @change="recordDoctorAssignmentDraft(doctor.displayName, assignmentDraft[doctor.id] === true)"
+                />
                 <span class="doctor-assignment-meta">
                   <strong>{{ doctor.displayName }}</strong>
                   <small>{{ doctor.specialization || "Chua co chuyen khoa" }}</small>
@@ -458,6 +517,43 @@ onMounted(loadServices);
   border-radius: 999px;
   background: var(--color-brand-primary);
   content: "";
+}
+
+.service-editor-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.service-editor-action-draft-card p,
+.service-editor-action-draft-card h2,
+.service-editor-action-draft-card span,
+.service-editor-action-draft-card small {
+  margin: 0;
+}
+
+.service-editor-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.service-editor-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.service-editor-action-draft-card span,
+.service-editor-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .tabs-source {

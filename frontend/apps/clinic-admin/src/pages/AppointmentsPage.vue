@@ -32,6 +32,14 @@ const calendarMode = ref<AppointmentCalendarMode>("week");
 const filterDate = ref("2026-05-18");
 const appointments = ref<Appointment[]>([]);
 const selectedAppointmentId = ref<string | null>(null);
+type AppointmentCalendarActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const appointmentCalendarActionDraft = ref<AppointmentCalendarActionDraft | null>(null);
 const filters = ref<AppointmentCalendarFilter>({
   staffId: "all",
   serviceId: "all",
@@ -80,6 +88,14 @@ function buildUniqueOptions(
 function openDetail(appointment: Appointment) {
   selectedAppointmentId.value = appointment.id;
   drawerMessage.value = "";
+  appointmentCalendarActionDraft.value = {
+    label: "Local appointment detail",
+    title: appointment.patientName,
+    detail: `${appointment.date} ${appointment.startTime}-${appointment.endTime}: da mo drawer tu calendar snapshot.`,
+    backendScope: "Appointment detail read-model, audit timeline va cross-module workflow tracking van la backend/API scope sau."
+  };
+  calendarModeStatus.value =
+    `${appointment.patientName}: dang xem detail snapshot local; timeline/audit API van la slice backend sau.`;
 }
 
 function closeDetail() {
@@ -118,13 +134,36 @@ function cancelCreateAppointment() {
 async function selectCalendarMode(mode: AppointmentCalendarMode) {
   calendarMode.value = mode;
   calendarModeStatus.value = `${mode[0].toUpperCase() + mode.slice(1)} range active: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
+  appointmentCalendarActionDraft.value = {
+    label: "Local calendar range",
+    title: `${mode[0].toUpperCase() + mode.slice(1)} view draft`,
+    detail: `${appointmentRange.value.from} -> ${appointmentRange.value.to}: range reload intent da ghi nhan trong UI.`,
+    backendScope: "Appointment calendar range query, conflict window va audit-friendly filter API van la backend scope sau."
+  };
   await loadAppointments();
 }
 
 async function selectFilterDate() {
   createAppointmentForm.value.date = filterDate.value;
   calendarModeStatus.value = `Reload range: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
+  appointmentCalendarActionDraft.value = {
+    label: "Local calendar date",
+    title: `${filterDate.value} range draft`,
+    detail: `${appointmentRange.value.from} -> ${appointmentRange.value.to}: ngay trung tam da doi trong UI.`,
+    backendScope: "Appointment date-range API, timezone handling va provider availability reconciliation van la backend scope sau."
+  };
   await loadAppointments();
+}
+
+function recordAppointmentFilterAction(filterLabel: string) {
+  appointmentCalendarActionDraft.value = {
+    label: "Local appointment filter",
+    title: `${filterLabel} filter draft`,
+    detail: `Staff ${filters.value.staffId}, service ${filters.value.serviceId}, status ${filters.value.status}; ${filteredAppointments.value.length} appointments visible locally.`,
+    backendScope: "Appointment server-side filter, cursor pagination va calendar read-model persistence van la backend/API scope sau."
+  };
+  calendarModeStatus.value =
+    "Da cap nhat filter local cho appointment calendar; query/filter API co read-model van la backend slice sau.";
 }
 
 async function createAppointment() {
@@ -248,19 +287,34 @@ onMounted(loadAppointments);
         <StatusPill :label="dataSourceLabel" tone="info" />
         <AppButton label="+ Lich hen" @click="openCreateAppointmentForm" />
 
-        <select v-model="filters.staffId" class="filter-select" aria-label="Loc theo bac si">
+        <select
+          v-model="filters.staffId"
+          class="filter-select"
+          aria-label="Loc theo bac si"
+          @change="recordAppointmentFilterAction('Staff')"
+        >
           <option v-for="option in staffOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
 
-        <select v-model="filters.serviceId" class="filter-select" aria-label="Loc theo dich vu">
+        <select
+          v-model="filters.serviceId"
+          class="filter-select"
+          aria-label="Loc theo dich vu"
+          @change="recordAppointmentFilterAction('Service')"
+        >
           <option v-for="option in serviceOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
 
-        <select v-model="filters.status" class="filter-select" aria-label="Loc theo trang thai">
+        <select
+          v-model="filters.status"
+          class="filter-select"
+          aria-label="Loc theo trang thai"
+          @change="recordAppointmentFilterAction('Status')"
+        >
           <option v-for="option in statusOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
@@ -273,6 +327,17 @@ onMounted(loadAppointments);
       <p v-if="createAppointmentStatus" class="calendar-mode-status" role="status" aria-live="polite">
         {{ createAppointmentStatus }}
       </p>
+
+      <section
+        v-if="appointmentCalendarActionDraft"
+        class="appointment-calendar-draft-card"
+        aria-labelledby="appointment-calendar-draft-title"
+      >
+        <p>{{ appointmentCalendarActionDraft.label }}</p>
+        <h2 id="appointment-calendar-draft-title">{{ appointmentCalendarActionDraft.title }}</h2>
+        <span>{{ appointmentCalendarActionDraft.detail }}</span>
+        <small>{{ appointmentCalendarActionDraft.backendScope }}</small>
+      </section>
 
       <form
         v-if="showCreateAppointmentForm"
@@ -506,6 +571,42 @@ onMounted(loadAppointments);
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
+}
+
+.appointment-calendar-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.appointment-calendar-draft-card p,
+.appointment-calendar-draft-card h2,
+.appointment-calendar-draft-card span,
+.appointment-calendar-draft-card small {
+  margin: 0;
+}
+
+.appointment-calendar-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.appointment-calendar-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.appointment-calendar-draft-card span,
+.appointment-calendar-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
   line-height: 18px;
 }
 

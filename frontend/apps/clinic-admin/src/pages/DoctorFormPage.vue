@@ -28,6 +28,14 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const staff = ref<StaffMember[]>([]);
 const services = ref<ClinicService[]>([]);
 const draft = ref<DoctorFormDraft>(createDoctorFormDraft());
+type DoctorFormActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const doctorFormActionDraft = ref<DoctorFormActionDraft | null>(null);
 
 const staffId = computed(() => {
   const value = route.params.staffId;
@@ -136,6 +144,28 @@ async function updateDoctorProfile() {
 function goBackToStaff() {
   void router.push("/staff");
 }
+
+function recordServiceAssignmentDraft(serviceName: string) {
+  doctorFormActionDraft.value = {
+    label: "Local service assignment draft",
+    title: serviceName,
+    detail: `${assignedServiceCount.value} service đang được chọn trong doctor form local.`,
+    backendScope: "Catalog assigned-service conflict audit, booking eligibility recalculation và public cache invalidation vẫn là backend/provider scope sau."
+  };
+  saveStatus.value =
+    `${serviceName}: thay đổi service assignment local đã ghi nhận; save vẫn dùng Catalog staff schedule API hiện có.`;
+}
+
+function recordScheduleDraft(dayLabel: string) {
+  doctorFormActionDraft.value = {
+    label: "Local weekly schedule draft",
+    title: dayLabel,
+    detail: `${enabledScheduleDays.value} ngày đang bật trong weekly schedule local.`,
+    backendScope: "Availability exception API, conflict audit và notification fan-out vẫn là backend/provider scope sau."
+  };
+  saveStatus.value =
+    `${dayLabel}: thay đổi lịch local đã ghi nhận; save vẫn dùng Catalog staff schedule API hiện có.`;
+}
 </script>
 
 <template>
@@ -210,7 +240,12 @@ function goBackToStaff() {
                   class="service-option-row"
                   :class="{ 'service-option-row--selected': service.isAssigned }"
                 >
-                  <input v-model="draft.assignedServiceIds" type="checkbox" :value="service.id" />
+                  <input
+                    v-model="draft.assignedServiceIds"
+                    type="checkbox"
+                    :value="service.id"
+                    @change="recordServiceAssignmentDraft(service.name)"
+                  />
                   <span>
                     <strong>{{ service.name }}</strong>
                     <small>{{ service.category }}</small>
@@ -229,12 +264,33 @@ function goBackToStaff() {
 
           <div class="schedule-draft">
             <label v-for="day in draft.schedule" :key="day.dayOfWeek" class="schedule-row">
-              <input v-model="day.enabled" type="checkbox" />
+              <input v-model="day.enabled" type="checkbox" @change="recordScheduleDraft(day.label)" />
               <span class="day-label">{{ day.label }}</span>
-              <input v-model="day.startTime" :disabled="!day.enabled" type="time" />
-              <input v-model="day.endTime" :disabled="!day.enabled" type="time" />
+              <input
+                v-model="day.startTime"
+                :disabled="!day.enabled"
+                type="time"
+                @change="recordScheduleDraft(day.label)"
+              />
+              <input
+                v-model="day.endTime"
+                :disabled="!day.enabled"
+                type="time"
+                @change="recordScheduleDraft(day.label)"
+              />
             </label>
           </div>
+        </section>
+
+        <section
+          v-if="doctorFormActionDraft"
+          class="doctor-form-action-card"
+          aria-labelledby="doctor-form-action-title"
+        >
+          <p>{{ doctorFormActionDraft.label }}</p>
+          <h3 id="doctor-form-action-title">{{ doctorFormActionDraft.title }}</h3>
+          <span>{{ doctorFormActionDraft.detail }}</span>
+          <small>{{ doctorFormActionDraft.backendScope }}</small>
         </section>
 
         <section class="form-footer" aria-label="Doctor form actions">
@@ -303,7 +359,8 @@ function goBackToStaff() {
 }
 
 .doctor-form,
-.form-panel {
+.form-panel,
+.doctor-form-action-card {
   display: grid;
   gap: var(--space-4);
 }
@@ -314,6 +371,41 @@ function goBackToStaff() {
   padding: var(--space-4);
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
+}
+
+.doctor-form-action-card {
+  gap: 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.doctor-form-action-card p,
+.doctor-form-action-card h3,
+.doctor-form-action-card span,
+.doctor-form-action-card small {
+  margin: 0;
+}
+
+.doctor-form-action-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.doctor-form-action-card h3 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.doctor-form-action-card span,
+.doctor-form-action-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .form-grid {

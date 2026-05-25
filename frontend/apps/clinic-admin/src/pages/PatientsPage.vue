@@ -23,6 +23,14 @@ const activeDetailTab = ref("History");
 const patientActionStatus = ref("");
 const showCreatePatientForm = ref(false);
 const creatingPatient = ref(false);
+type PatientDirectoryActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const patientDirectoryActionDraft = ref<PatientDirectoryActionDraft | null>(null);
 const filters = ref<PatientDirectoryFilter>({
   query: "",
   status: "active",
@@ -42,6 +50,40 @@ const patientDetail = computed(() => (selectedPatient.value ? buildPatientDetail
 function selectPatient(patientId: string) {
   selectedPatientId.value = patientId;
   activeDetailTab.value = "History";
+  const patient = patients.value.find((item) => item.id === patientId);
+  patientDirectoryActionDraft.value = {
+    label: "Local patient selection",
+    title: patient?.fullName ?? patientId,
+    detail: "Da chon patient row trong directory local va reset detail tab ve History.",
+    backendScope: "Patient detail read-model, PII access audit va cross-module timeline van la backend/API scope sau."
+  };
+  patientActionStatus.value =
+    `${patient?.fullName ?? patientId}: dang xem detail snapshot local; PII audit/read-model API van la slice sau.`;
+}
+
+function selectPatientDetailTab(tab: string) {
+  activeDetailTab.value = tab;
+  patientDirectoryActionDraft.value = {
+    label: "Local patient detail tab",
+    title: `${tab} tab draft`,
+    detail: `${selectedPatient.value?.fullName ?? "Selected patient"}: tab intent da ghi nhan trong UI local.`,
+    backendScope: "Patient history, billing, document, PII audit va permission-gated detail sections van la backend/API scope sau."
+  };
+  patientActionStatus.value =
+    `${tab}: da ghi nhan tab local; detail section API/audit persistence van la backend slice sau.`;
+}
+
+function recordPatientFilterAction(filterLabel: string) {
+  selectedPatientId.value = filteredPatients.value[0]?.id ?? null;
+  activeDetailTab.value = "History";
+  patientDirectoryActionDraft.value = {
+    label: "Local patient filter",
+    title: `${filterLabel} filter draft`,
+    detail: `Query "${filters.value.query || "tat ca"}", status ${filters.value.status}, last visit ${filters.value.lastVisit}, tag ${filters.value.tag}.`,
+    backendScope: "Patient directory server-side search/filter, cursor pagination va audit-friendly query API van la backend scope sau."
+  };
+  patientActionStatus.value =
+    "Da cap nhat filter local cho Patient directory; search/filter API co cursor va audit van la backend slice sau.";
 }
 
 function buildEmptyCreatePatientForm(): CreatePatientRequest {
@@ -134,22 +176,38 @@ onMounted(loadPatients);
             type="search"
             placeholder="Tim ten / SDT / ma BN..."
             aria-label="Tim kiem benh nhan"
+            @input="recordPatientFilterAction('Search')"
           />
         </div>
 
-        <select v-model="filters.status" class="filter-select" aria-label="Loc theo trang thai">
+        <select
+          v-model="filters.status"
+          class="filter-select"
+          aria-label="Loc theo trang thai"
+          @change="recordPatientFilterAction('Status')"
+        >
           <option value="all">Status: Tat ca</option>
           <option value="active">Status: Active</option>
           <option value="inactive">Status: Archived</option>
         </select>
 
-        <select v-model="filters.lastVisit" class="filter-select" aria-label="Loc theo lan kham gan nhat">
+        <select
+          v-model="filters.lastVisit"
+          class="filter-select"
+          aria-label="Loc theo lan kham gan nhat"
+          @change="recordPatientFilterAction('Last visit')"
+        >
           <option v-for="option in patientLastVisitOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
 
-        <select v-model="filters.tag" class="filter-select" aria-label="Loc theo tag">
+        <select
+          v-model="filters.tag"
+          class="filter-select"
+          aria-label="Loc theo tag"
+          @change="recordPatientFilterAction('Tag')"
+        >
           <option v-for="option in patientTagOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
@@ -202,6 +260,17 @@ onMounted(loadPatients);
       <p v-if="patientActionStatus" class="patient-action-status" role="status" aria-live="polite">
         {{ patientActionStatus }}
       </p>
+
+      <section
+        v-if="patientDirectoryActionDraft"
+        class="patient-directory-draft-card"
+        aria-labelledby="patient-directory-draft-title"
+      >
+        <p>{{ patientDirectoryActionDraft.label }}</p>
+        <h2 id="patient-directory-draft-title">{{ patientDirectoryActionDraft.title }}</h2>
+        <span>{{ patientDirectoryActionDraft.detail }}</span>
+        <small>{{ patientDirectoryActionDraft.backendScope }}</small>
+      </section>
 
       <section class="patients-main-grid">
         <article class="patient-table-card" aria-labelledby="patients-table-title">
@@ -294,7 +363,7 @@ onMounted(loadPatients);
               type="button"
               role="tab"
               :aria-selected="activeDetailTab === tab"
-              @click="activeDetailTab = tab"
+              @click="selectPatientDetailTab(tab)"
             >
               {{ tab }}
             </button>
@@ -337,6 +406,7 @@ onMounted(loadPatients);
 
 .patient-filters,
 .create-patient-panel,
+.patient-directory-draft-card,
 .patient-table-card,
 .patient-detail-card {
   border: 1px solid var(--color-border-subtle);
@@ -402,6 +472,41 @@ onMounted(loadPatients);
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
+}
+
+.patient-directory-draft-card {
+  display: grid;
+  gap: 6px;
+  border-style: dashed;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.patient-directory-draft-card p,
+.patient-directory-draft-card h2,
+.patient-directory-draft-card span,
+.patient-directory-draft-card small {
+  margin: 0;
+}
+
+.patient-directory-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.patient-directory-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.patient-directory-draft-card span,
+.patient-directory-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
   line-height: 18px;
 }
 

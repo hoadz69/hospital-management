@@ -15,11 +15,22 @@ const router = useRouter();
 const loading = ref(false);
 const errorMessage = ref("");
 const quickActionStatus = ref("");
+const quickActionDraft = ref<{
+  title: string;
+  detail: string;
+  backendScope: string;
+} | null>(null);
 
 async function openQuickAction(action: DashboardQuickAction) {
   const targetRoute = getDashboardQuickActionRoute(action);
   await router.push(targetRoute);
   quickActionStatus.value = `Da mo ${action.label}.`;
+  quickActionDraft.value = {
+    title: action.label,
+    detail: `Da dieu huong toi ${targetRoute}; dashboard quick action chi tao intent local trong UI hien tai.`,
+    backendScope:
+      "Dashboard KPI/timeline read-model, quick-action audit va cross-module workflow tracking van la backend/API slice sau."
+  };
 }
 </script>
 
@@ -91,6 +102,12 @@ async function openQuickAction(action: DashboardQuickAction) {
         <p v-if="quickActionStatus" class="quick-action-status" role="status" aria-live="polite">
           {{ quickActionStatus }}
         </p>
+        <section v-if="quickActionDraft" class="quick-action-draft-card" aria-labelledby="quick-action-draft-title">
+          <p>Local quick action draft</p>
+          <h3 id="quick-action-draft-title">{{ quickActionDraft.title }}</h3>
+          <span>{{ quickActionDraft.detail }}</span>
+          <small>{{ quickActionDraft.backendScope }}</small>
+        </section>
       </section>
     </template>
   </section>
@@ -336,6 +353,44 @@ async function openQuickAction(action: DashboardQuickAction) {
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
+}
+
+.quick-action-draft-card {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.quick-action-draft-card p,
+.quick-action-draft-card h3,
+.quick-action-draft-card span,
+.quick-action-draft-card small {
+  margin: 0;
+}
+
+.quick-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.quick-action-draft-card h3 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.quick-action-draft-card span,
+.quick-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 @media (max-width: 1280px) {

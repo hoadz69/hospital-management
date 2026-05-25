@@ -27,6 +27,14 @@ const cmsPageOptions = [
   { id: "pricing", label: "Pricing", isSelected: false }
 ];
 const cmsPageKeySet = new Set(cmsPageOptions.map((page) => page.id));
+type WebsiteMenuActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const websiteMenuActionDraft = ref<WebsiteMenuActionDraft | null>(null);
 
 const visiblePages = computed(() => {
   const persistedPages = pages.value.filter((page) => cmsPageKeySet.has(page.pageKey));
@@ -66,6 +74,13 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
   );
 
   autosaveStatus.value = `Đã cập nhật visibility local cho ${rowId}: ${target}. Navigation API riêng vẫn là slice sau.`;
+  const row = navigationRows.value.find((item) => item.id === rowId);
+  websiteMenuActionDraft.value = {
+    label: "Local navigation visibility draft",
+    title: row?.label ?? rowId,
+    detail: `${rowId}: visibility đã đổi sang ${target} trong navigation tree local.`,
+    backendScope: "Website CMS navigation order/visibility API, nested menu persistence và publish diff/audit vẫn là backend/provider scope sau."
+  };
 }
 
 function resolvePrimarySection(page: WebsitePage): WebsitePageSection {
@@ -234,6 +249,17 @@ onMounted(loadPages);
       </header>
       <p class="autosave-status" role="status" aria-live="polite">{{ autosaveStatus }}</p>
 
+      <section
+        v-if="websiteMenuActionDraft"
+        class="menu-action-draft-card"
+        aria-labelledby="menu-action-draft-title"
+      >
+        <p>{{ websiteMenuActionDraft.label }}</p>
+        <h2 id="menu-action-draft-title">{{ websiteMenuActionDraft.title }}</h2>
+        <span>{{ websiteMenuActionDraft.detail }}</span>
+        <small>{{ websiteMenuActionDraft.backendScope }}</small>
+      </section>
+
       <section class="page-editor" aria-label="Website CMS page content">
         <label>
           <span>Tiêu đề section chính</span>
@@ -356,6 +382,42 @@ p,
 .autosave-status {
   color: var(--color-text-secondary);
   font-weight: 700;
+}
+
+.menu-action-draft-card {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+}
+
+.menu-action-draft-card p,
+.menu-action-draft-card h2,
+.menu-action-draft-card span,
+.menu-action-draft-card small {
+  margin: 0;
+}
+
+.menu-action-draft-card p {
+  color: var(--color-brand-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.menu-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.menu-action-draft-card span,
+.menu-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .page-list,

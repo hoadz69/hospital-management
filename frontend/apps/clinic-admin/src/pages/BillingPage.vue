@@ -19,6 +19,12 @@ import {
 } from "../components/paymentInvoicesModel";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
+type BillingLocalActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
 
 const activeTab = ref<"invoices" | "payments">("invoices");
 const selectedRange = ref<PaymentChartRange["value"]>("30d");
@@ -26,6 +32,7 @@ const billingActionStatus = ref("");
 const invoices = buildPaymentInvoiceRows();
 const selectedInvoice = ref<PaymentInvoiceRow | null>(null);
 const invoicePdfDraft = ref<PaymentInvoicePdfDraft | null>(null);
+const billingLocalActionDraft = ref<BillingLocalActionDraft | null>(null);
 const paymentDraft = ref(buildPaymentReconciliationDraft());
 const selectedRevenueChartBars = computed(() => buildRevenueChartBarsForRange(selectedRange.value));
 const selectedPayment = computed(
@@ -71,6 +78,18 @@ function recordInvoiceAction(invoice: PaymentInvoiceRow, action: "view" | "expor
 
 function selectBillingTab(tab: "invoices" | "payments") {
   activeTab.value = tab;
+  billingLocalActionDraft.value = {
+    label: tab === "invoices" ? "Local invoice workspace" : "Local payment workspace",
+    title: tab === "invoices" ? "Invoices" : "Payments reconciliation",
+    detail:
+      tab === "invoices"
+        ? "Đang xem invoice snapshot local theo Figma frame 123:251."
+        : "Đang xem payment reconciliation draft local với refund request state.",
+    backendScope:
+      tab === "invoices"
+        ? "Billing invoice API, PDF persistence và email delivery vẫn là backend/provider slice sau."
+        : "Billing payment ledger, refund API và reconciliation worker vẫn là backend/provider slice sau."
+  };
   billingActionStatus.value =
     tab === "invoices"
       ? "UI-only: xem Invoices theo Figma frame 123:251; dữ liệu vẫn là Figma local tới khi billing API sẵn sàng."
@@ -79,18 +98,36 @@ function selectBillingTab(tab: "invoices" | "payments") {
 
 function selectRevenueRange(range: PaymentChartRange["value"]) {
   selectedRange.value = range;
+  billingLocalActionDraft.value = {
+    label: "Local revenue range",
+    title: range,
+    detail: `Chart local đã đổi sang khoảng ${range}.`,
+    backendScope: "Billing analytics API với filter thật và read-model persistence vẫn là backend slice sau."
+  };
   billingActionStatus.value =
     `Đã đổi revenue range ${range} trong chart local; billing analytics API có filter thật vẫn là slice backend sau.`;
 }
 
 function selectPaymentRow(payment: PaymentReconciliationRow) {
   paymentDraft.value = selectPaymentReconciliationRow(paymentDraft.value, payment.id);
+  billingLocalActionDraft.value = {
+    label: "Local payment detail",
+    title: payment.id,
+    detail: `${payment.invoiceId} · ${payment.method} · ${payment.amount}.`,
+    backendScope: "Payment ledger detail API, settlement audit và provider reconciliation vẫn là backend slice sau."
+  };
   billingActionStatus.value =
     `${payment.id}: đang xem payment reconciliation local; chưa gọi payment ledger hoặc refund API.`;
 }
 
 function requestRefund(payment: PaymentReconciliationRow) {
   paymentDraft.value = recordPaymentRefundRequest(paymentDraft.value, payment.id);
+  billingLocalActionDraft.value = {
+    label: "Local refund request",
+    title: payment.id,
+    detail: `${payment.invoiceId}: refund request được ghi nhận trong draft local.`,
+    backendScope: "Refund API, payment provider reversal, webhook/audit persistence vẫn là backend/provider slice sau."
+  };
   billingActionStatus.value =
     `${payment.id}: đã ghi nhận refund request trong draft local; billing refund API vẫn là backend slice sau.`;
 }
@@ -277,6 +314,13 @@ function requestRefund(payment: PaymentReconciliationRow) {
     <p v-if="billingActionStatus" class="billing-action-status" role="status" aria-live="polite">
       {{ billingActionStatus }}
     </p>
+
+    <section v-if="billingLocalActionDraft" class="billing-local-action-card" aria-labelledby="billing-local-action-title">
+      <p>{{ billingLocalActionDraft.label }}</p>
+      <h2 id="billing-local-action-title">{{ billingLocalActionDraft.title }}</h2>
+      <span>{{ billingLocalActionDraft.detail }}</span>
+      <small>{{ billingLocalActionDraft.backendScope }}</small>
+    </section>
   </section>
 </template>
 
@@ -560,6 +604,45 @@ function requestRefund(payment: PaymentReconciliationRow) {
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.billing-local-action-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.billing-local-action-card p,
+.billing-local-action-card h2,
+.billing-local-action-card span,
+.billing-local-action-card small {
+  margin: 0;
+}
+
+.billing-local-action-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.billing-local-action-card h2 {
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.billing-local-action-card span,
+.billing-local-action-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;

@@ -22,6 +22,13 @@ type WebsiteModule = {
   enabled: boolean;
 };
 
+type WebsiteSettingsActionDraft = {
+  label: string;
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
 type PublishStep = {
   label: string;
   detail: string;
@@ -35,6 +42,7 @@ const pageMessage = ref<string | undefined>();
 const settings = ref<WebsiteSettings | null>(null);
 const sliders = ref<WebsiteSlider[]>([]);
 const publishResult = ref<WebsitePublishResponse | null>(null);
+const websiteSettingsActionDraft = ref<WebsiteSettingsActionDraft | null>(null);
 
 const modules = ref<WebsiteModule[]>([
   {
@@ -133,6 +141,14 @@ async function loadWebsiteSettings() {
 function toggleModule(target: WebsiteModule) {
   target.enabled = !target.enabled;
   saveState.value = "idle";
+  websiteSettingsActionDraft.value = {
+    label: "Local homepage module draft",
+    title: target.label,
+    detail: `${target.enabled ? "Bật" : "Tắt"} module "${target.label}" trong cấu hình local; chưa gọi Website CMS module-order API.`,
+    backendScope: "Homepage module order/visibility persistence, preview diff và publish audit vẫn là Website CMS backend/provider scope sau."
+  };
+  pageMessage.value =
+    `${target.label}: thay đổi module local đã ghi nhận; Website CMS module visibility/order API vẫn là slice sau.`;
 }
 
 function buildSettingsPayload() {
@@ -333,6 +349,17 @@ onMounted(loadWebsiteSettings);
       </div>
     </section>
 
+    <section
+      v-if="websiteSettingsActionDraft"
+      class="website-settings-action-card"
+      aria-labelledby="website-settings-action-title"
+    >
+      <p>{{ websiteSettingsActionDraft.label }}</p>
+      <h2 id="website-settings-action-title">{{ websiteSettingsActionDraft.title }}</h2>
+      <span>{{ websiteSettingsActionDraft.detail }}</span>
+      <small>{{ websiteSettingsActionDraft.backendScope }}</small>
+    </section>
+
     <section class="settings-panel modules-panel" aria-labelledby="modules-title">
       <div class="panel-heading">
         <div>
@@ -370,7 +397,8 @@ onMounted(loadWebsiteSettings);
 }
 
 .settings-hero,
-.settings-panel {
+.settings-panel,
+.website-settings-action-card {
   border: 1px solid #d9e2ec;
   border-radius: 8px;
   background: #ffffff;
@@ -443,6 +471,41 @@ onMounted(loadWebsiteSettings);
   display: grid;
   gap: 14px;
   padding: 18px;
+}
+
+.website-settings-action-card {
+  display: grid;
+  gap: 6px;
+  border-style: dashed;
+  padding: 14px 16px;
+  background: color-mix(in srgb, #0e7c86 6%, #ffffff);
+}
+
+.website-settings-action-card p,
+.website-settings-action-card h2,
+.website-settings-action-card span,
+.website-settings-action-card small {
+  margin: 0;
+}
+
+.website-settings-action-card p {
+  color: #0e7c86;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.website-settings-action-card h2 {
+  color: #102a43;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.website-settings-action-card span,
+.website-settings-action-card small {
+  color: #627d98;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .panel-heading {

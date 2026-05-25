@@ -34,6 +34,13 @@ const patient = computed(() => patients.value.find((item) => item.id === patient
 const draft = computed(() => (patient.value ? buildPatientProfileEditDraft(patient.value) : null));
 const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const patientSensitiveAuditReason = "Clinic Admin cập nhật field PII bệnh nhân từ màn hình hồ sơ.";
+type PatientProfileEditActionDraft = {
+  title: string;
+  detail: string;
+  backendScope: string;
+};
+
+const profileEditActionDraft = ref<PatientProfileEditActionDraft | null>(null);
 
 function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
   return {
@@ -170,6 +177,21 @@ function saveActiveSection() {
   void saveCoreProfile();
 }
 
+function selectProfileEditTab(tab: PatientProfileEditTab) {
+  activeTab.value = tab;
+  profileEditActionDraft.value = {
+    title: `${tab} edit draft`,
+    detail:
+      tab === "Thông tin"
+        ? "Dang chinh sua core patient profile qua Customer patient update API hien co."
+        : `${tab}: form nhay sang field nhay cam/PII va se gui audit reason khi bam Luu.`,
+    backendScope:
+      tab === "Thông tin"
+        ? "Patient profile history/versioning va audit read-model van la backend slice sau."
+        : "PII audit viewer, attachment evidence, insurer verification va granular permission policy van la backend/provider slice sau."
+  };
+}
+
 function recordCancelAction() {
   editStatus.value =
     "Hủy chỉnh sửa cục bộ và quay về danh sách bệnh nhân.";
@@ -251,7 +273,7 @@ watch(
             :aria-selected="activeTab === tab"
             class="edit-tab"
             :class="{ 'edit-tab--active': activeTab === tab }"
-            @click="activeTab = tab"
+            @click="selectProfileEditTab(tab)"
           >
             {{ tab }}
           </button>
@@ -368,6 +390,17 @@ watch(
         </div>
       </section>
 
+      <section
+        v-if="profileEditActionDraft"
+        class="profile-edit-action-draft-card"
+        aria-labelledby="profile-edit-action-draft-title"
+      >
+        <p>Local profile draft</p>
+        <h2 id="profile-edit-action-draft-title">{{ profileEditActionDraft.title }}</h2>
+        <span>{{ profileEditActionDraft.detail }}</span>
+        <small>{{ profileEditActionDraft.backendScope }}</small>
+      </section>
+
       <section class="pii-note" aria-label="PII audit note">
         <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
         <p>Thông tin bảo hiểm, liên hệ khẩn, tiền sử và dị ứng gửi kèm audit reason khi lưu qua Customer patient API.</p>
@@ -406,6 +439,7 @@ watch(
 
 .profile-edit-header,
 .profile-edit-card,
+.profile-edit-action-draft-card,
 .pii-note,
 .edit-status {
   min-width: 0;
@@ -472,6 +506,42 @@ watch(
   display: grid;
   gap: var(--space-4);
   padding: 20px 24px;
+}
+
+.profile-edit-action-draft-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-color: color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.profile-edit-action-draft-card p,
+.profile-edit-action-draft-card h2,
+.profile-edit-action-draft-card span,
+.profile-edit-action-draft-card small {
+  margin: 0;
+}
+
+.profile-edit-action-draft-card p {
+  color: var(--color-status-info);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.profile-edit-action-draft-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.profile-edit-action-draft-card span,
+.profile-edit-action-draft-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .edit-tabs {
@@ -613,6 +683,7 @@ watch(
 @media (max-width: 760px) {
   .profile-edit-header,
   .profile-edit-card,
+  .profile-edit-action-draft-card,
   .pii-note,
   .edit-status {
     border-radius: 10px;
