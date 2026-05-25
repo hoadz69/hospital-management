@@ -5,6 +5,37 @@ Ngày ghi: 2026-05-12
 Lane: Docs/Workflow
 Action: review-only audit, no file changes
 
+## Session Update - 2026-05-25 Plan Load Reduction
+
+Owner correction:
+- File này không phải artifact cần xóa. Nó là nơi gom audit/token-workflow để giảm tải `docs/current-task.*.md` và `temp/plan.*.md`.
+- Active plan/current-task chỉ nên giữ state ngắn, next, blocker, verify mới nhất. Phân tích dài, lý do pivot, candidate backlog và token root-cause để ở file audit này.
+
+Decision applied:
+- Khôi phục `temp/codex-token-workflow-audit.md`.
+- Rút `temp/plan.backend.md` về active slice ngắn cho `BE-NEXT-PROVIDER-PERSISTENCE-01`.
+- `docs/current-task.md`, `docs/current-task.backend.md`, `docs/current-task.frontend.md`, `temp/plan.frontend.md` chỉ giữ delta điều phối: pause FE-only local drafts, chuyển sang backend/API persistence.
+
+Why FE code appeared too much:
+- Các slice vừa rồi chủ yếu là FE local draft/handoff để UI không gãy khi thiếu API/provider.
+- Số local draft hiện đã đủ để chỉ ra backend gaps; tiếp tục thêm FE-only state sẽ tăng token và UI noise, không đóng hành vi sản phẩm.
+
+Backend/API candidate backlog to replace FE local drafts:
+
+| Priority | Candidate slice | Why first/blocked |
+|---:|---|---|
+| 1 | `BE-PATIENT-PORTAL-ACTIONS-01` | Public patient dashboard/appointments/lab/messages đã có FE draft; có thể làm provider-free với tenant/patient guard và PII audit. |
+| 2 | Notification preferences/read-state | FE đã có draft cho channel/quiet hours/digest/test; delivery provider để sau, persistence/audit có thể làm trước. |
+| 3 | Appointment detail/audit workflow | Có Booking range query verified; tiếp theo là detail/timeline/status audit/server filters. |
+| 4 | Website CMS diff/rollback/order | FE có publish history/slider/menu/module drafts; cần safe cleanup/rollback path trước runtime apply. |
+| 5 | Billing refund/payment ledger | Có Billing read model/operations nền; provider-free ledger/refund intent trước, Stripe/VNPay/webhook/PDF/email sau. |
+
+Active-file budget rule:
+- `docs/current-task.md`: tối đa dashboard 3 lane + 5 verify bullet mới nhất.
+- `docs/current-task.backend.md` / `frontend`: giữ active state hiện tại, blocker, next; không paste full history.
+- `temp/plan.backend.md` / `frontend`: giữ current active slice + rules + acceptance/verify ngắn; phân tích dài link về file audit này.
+- Khi plan cần lý do dài hoặc backlog nhiều lựa chọn, ghi vào `temp/codex-token-workflow-audit.md`, không nhồi vào active plan.
+
 ## Findings
 
 - Top nguyên nhân tốn token: `temp/plan.frontend.md`, `docs/current-task.frontend.md`, `temp/plan.backend.md`, `docs/current-task.backend.md` đang là append-only history, mỗi lượt đọc lane có thể kéo hàng nghìn dòng cũ.
