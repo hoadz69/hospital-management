@@ -60,6 +60,23 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
         audit_reason AS AuditReason,
         created_at_utc AS CreatedAtUtc
         """;
+    private const string PatientAppointmentRebookRequestSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        patient_id AS PatientId,
+        source_appointment_id AS SourceAppointmentId,
+        requested_date AS RequestedDate,
+        preferred_start_time AS PreferredStartTime,
+        preferred_end_time AS PreferredEndTime,
+        preferred_doctor_name AS PreferredDoctorName,
+        preferred_service_name AS PreferredServiceName,
+        note AS Note,
+        status AS Status,
+        slot_hold_expires_at_utc AS SlotHoldExpiresAtUtc,
+        audit_reason AS AuditReason,
+        created_at_utc AS CreatedAtUtc,
+        updated_at_utc AS UpdatedAtUtc
+        """;
 
     public DapperAppointmentRepository(IConfiguration configuration)
     {
@@ -184,6 +201,93 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
             $"""
             SELECT {PatientAppointmentActionSelectColumns}
             FROM booking.patient_appointment_actions
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
+    }
+
+    /// <summary>
+    /// Lưu yêu cầu rebook/giữ slot provider-free của bệnh nhân trên lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="entry">Yêu cầu đã được Application validate tenant/patient/appointment scope.</param>
+    /// <returns>Task hoàn thành khi insert xong.</returns>
+    public async Task InsertPatientAppointmentRebookRequestAsync(PatientAppointmentRebookRequestEntry entry)
+    {
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            INSERT INTO booking.patient_appointment_rebook_requests (
+                id,
+                tenant_id,
+                patient_id,
+                source_appointment_id,
+                requested_date,
+                preferred_start_time,
+                preferred_end_time,
+                preferred_doctor_name,
+                preferred_service_name,
+                note,
+                status,
+                slot_hold_expires_at_utc,
+                audit_reason,
+                created_at_utc,
+                updated_at_utc
+            )
+            VALUES (
+                @Id,
+                @TenantId,
+                @PatientId,
+                @SourceAppointmentId,
+                @RequestedDate,
+                @PreferredStartTime,
+                @PreferredEndTime,
+                @PreferredDoctorName,
+                @PreferredServiceName,
+                @Note,
+                @Status,
+                @SlotHoldExpiresAtUtc,
+                @AuditReason,
+                @CreatedAtUtc,
+                @UpdatedAtUtc
+            )
+            """,
+            new
+            {
+                entry.Id,
+                entry.TenantId,
+                entry.PatientId,
+                entry.SourceAppointmentId,
+                RequestedDate = entry.RequestedDate.HasValue ? ToDbDateParameter(entry.RequestedDate.Value) : (DateTime?)null,
+                PreferredStartTime = entry.PreferredStartTime.HasValue ? ToDbTimeParameter(entry.PreferredStartTime.Value) : (TimeSpan?)null,
+                PreferredEndTime = entry.PreferredEndTime.HasValue ? ToDbTimeParameter(entry.PreferredEndTime.Value) : (TimeSpan?)null,
+                entry.PreferredDoctorName,
+                entry.PreferredServiceName,
+                entry.Note,
+                entry.Status,
+                entry.SlotHoldExpiresAtUtc,
+                entry.AuditReason,
+                entry.CreatedAtUtc,
+                entry.UpdatedAtUtc
+            });
+    }
+
+    /// <summary>
+    /// Đọc yêu cầu rebook/giữ slot gần nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc yêu cầu rebook.</param>
+    /// <param name="limit">Số yêu cầu tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách yêu cầu rebook mới nhất.</returns>
+    public async Task<IReadOnlyList<PatientAppointmentRebookRequestEntry>> ListPatientAppointmentRebookRequestsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientAppointmentRebookRequestEntry>(
+            $"""
+            SELECT {PatientAppointmentRebookRequestSelectColumns}
+            FROM booking.patient_appointment_rebook_requests
             WHERE tenant_id = @TenantId AND patient_id = @PatientId
             ORDER BY created_at_utc DESC
             LIMIT @Limit

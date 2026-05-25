@@ -1,11 +1,12 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-05-22
+Ngay cap nhat: 2026-05-26
 
 File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
+- **BE-PATIENT-APPOINTMENT-REBOOK-REQUESTS-01**: Implemented/no-test per owner override. Booking Service now persists provider-free tenant/patient-scoped rebook/slot-hold requests via new migration `0004_create_patient_appointment_rebook_requests.sql`, Application handler/repository methods, Booking API routes `GET /patients/{patientId}/appointments/rebook-requests` and `POST /patients/{patientId}/appointments/{appointmentId}/rebook-requests`, and API Gateway forwards both. No actual appointment mutation, provider availability lock, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-NOTIFICATION-INBOX-READ-STATE-01**: Implemented/no-test per owner override. New Notification Service Clean Architecture shell now has provider-free tenant-scoped inbox list/read-state persistence with migration `0001_create_tenant_notifications.sql`, Application handler/repository port, Dapper repository, routes `GET /api/tenants/{tenantId}/notifications` and `PUT /api/tenants/{tenantId}/notifications/read`, and API Gateway forwards both through `NOTIFICATION_SERVICE_URL`. No realtime, email/SMS/Zalo delivery, seed data, FE wiring, or runtime migration apply in this slice.
 - **BE-PATIENT-APPOINTMENT-ACTIONS-01**: Implemented/no-test per owner override. Booking Service now has provider-free tenant/patient-scoped appointment action persistence for rating/rebook intents via new migration `0003_create_patient_appointment_actions.sql`, Application handler/repository methods, Booking API routes `GET /patients/{patientId}/appointments/actions` and `POST /patients/{patientId}/appointments/{appointmentId}/actions`, and API Gateway forwards both. No slot hold, actual rebook workflow, rating moderation, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-PATIENT-PORTAL-ACTION-AUDIT-01**: Done/Verified source/local + runtime-smoke. Customer Service now has provider-free tenant/patient-scoped patient portal action audit API at `POST /api/tenants/{tenantId}/patients/{patientId}/portal-actions`, migration `0006_create_patient_portal_action_audit_logs.sql`, Application handler/repository persistence, API Gateway forward route/client/tests, and runtime proof through Gateway + DB row + cleanup. This closes the first patient portal local-draft gap as audit persistence only; lab/message/read-model/PDF/realtime remain future slices.
@@ -123,8 +124,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Commit split Notification Service/Gateway slice per owner cadence; keep GitNexus metadata docs separate if changed by analyze.
-2. Continue follow-up: wire clinic-admin Notifications page to the new Notification API, or implement slot-hold/rebook workflow as a separate backend slice.
+1. Commit split Booking rebook-request backend/Gateway slice per owner cadence; keep GitNexus metadata docs separate if changed by analyze.
+2. Continue follow-up: wire patient appointment rebook UI to the new Booking rebook-request API, or seed/runtime-smoke patient portal backend migrations.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 5. Template apply mutation/runtime smoke should still wait for a safe active-template cleanup/revert path.

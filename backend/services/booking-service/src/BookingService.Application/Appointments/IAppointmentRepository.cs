@@ -59,6 +59,22 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<PatientAppointmentActionEntry>> ListPatientAppointmentActionsAsync(Guid tenantId, Guid patientId, int limit);
 
     /// <summary>
+    /// Lưu yêu cầu rebook/giữ slot provider-free của bệnh nhân cho một lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="entry">Yêu cầu đã được Application validate tenant/patient/appointment scope.</param>
+    /// <returns>Task hoàn thành khi yêu cầu được lưu.</returns>
+    Task InsertPatientAppointmentRebookRequestAsync(PatientAppointmentRebookRequestEntry entry);
+
+    /// <summary>
+    /// Đọc yêu cầu rebook/giữ slot gần nhất của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc yêu cầu rebook.</param>
+    /// <param name="limit">Số yêu cầu tối đa cần lấy.</param>
+    /// <returns>Danh sách yêu cầu rebook mới nhất trong đúng tenant/bệnh nhân.</returns>
+    Task<IReadOnlyList<PatientAppointmentRebookRequestEntry>> ListPatientAppointmentRebookRequestsAsync(Guid tenantId, Guid patientId, int limit);
+
+    /// <summary>
     /// Lay chi tiet mot lich hen theo ID va tenant.
     /// </summary>
     /// <param name="tenantId">ID tenant so huu.</param>
@@ -138,3 +154,38 @@ public sealed record PatientAppointmentActionEntry(
     string Detail,
     string AuditReason,
     DateTime CreatedAtUtc);
+
+/// <summary>
+/// Yêu cầu rebook/giữ slot provider-free của bệnh nhân, chưa tạo lịch hẹn mới hoặc khóa lịch vận hành.
+/// </summary>
+/// <param name="Id">ID yêu cầu dùng để truy vết workflow rebook.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn gốc.</param>
+/// <param name="PatientId">Bệnh nhân tạo yêu cầu rebook.</param>
+/// <param name="SourceAppointmentId">Lịch hẹn gốc mà bệnh nhân muốn đặt lại.</param>
+/// <param name="RequestedDate">Ngày mong muốn nếu bệnh nhân đã chọn.</param>
+/// <param name="PreferredStartTime">Giờ bắt đầu mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredEndTime">Giờ kết thúc mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredDoctorName">Tên bác sĩ mong muốn do UI gửi, nếu có.</param>
+/// <param name="PreferredServiceName">Tên dịch vụ mong muốn do UI gửi, nếu có.</param>
+/// <param name="Note">Ghi chú ngắn của bệnh nhân/CSKH cho yêu cầu rebook.</param>
+/// <param name="Status">Trạng thái workflow provider-free của yêu cầu rebook.</param>
+/// <param name="SlotHoldExpiresAtUtc">Thời điểm hết hạn giữ slot tạm nếu request có đủ ngày/giờ.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi yêu cầu gắn với dữ liệu bệnh nhân.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo yêu cầu theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thời điểm cập nhật yêu cầu theo UTC.</param>
+public sealed record PatientAppointmentRebookRequestEntry(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    Guid SourceAppointmentId,
+    DateOnly? RequestedDate,
+    TimeOnly? PreferredStartTime,
+    TimeOnly? PreferredEndTime,
+    string PreferredDoctorName,
+    string PreferredServiceName,
+    string Note,
+    string Status,
+    DateTime? SlotHoldExpiresAtUtc,
+    string AuditReason,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc);

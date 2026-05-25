@@ -48,7 +48,9 @@ public sealed class BookingEndpointTests
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/actions"),
-            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}/actions")
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}/actions"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/rebook-requests"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}/rebook-requests")
         };
 
         foreach (var (method, route) in expectedRoutes)

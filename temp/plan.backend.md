@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-PATIENT-APPOINTMENT-REBOOK-REQUESTS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist patient portal rebook/slot-hold requests in Booking Service instead of leaving rebook workflow as a local action intent only.
+
+Scope:
+- Booking Service Application/Infrastructure/API + API Gateway forward route/client.
+- Provider-free workflow request persistence only; no appointment mutation, provider availability lock, notification delivery, FE wiring, seed data, or runtime migration apply in this slice.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Migrations/0004_create_patient_appointment_rebook_requests.sql`
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Booking route `POST /api/tenants/{tenantId}/patients/{patientId}/appointments/{appointmentId}/rebook-requests` validates tenant/patient/appointment scope before persisting request.
+- Optional preferred time must include both start/end and a requested date; start must be before end.
+- Booking route `GET /api/tenants/{tenantId}/patients/{patientId}/appointments/rebook-requests?limit=...` returns latest requests for matching tenant/patient.
+- Gateway forwards list/register routes and preserves tenant/correlation headers.
+- SQL migration has Vietnamese comments, `tenant_id`, source appointment FK, workflow status/time/audit constraints, and indexes for tenant/patient, source appointment, and future worker expiry scan.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler/DapperAppointmentRepository/BookingEndpoints/BookingGatewayEndpoints/IBookingServiceClient/BookingServiceClient and MEDIUM for IAppointmentRepository due interface implementation/import blast radius.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration apply skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply and API smoke with real tenant/patient/appointment before marking Done under the default backend gate.
+
 **BE-NOTIFICATION-INBOX-READ-STATE-01 — Implemented/no-test per owner override.**
 
 Goal:

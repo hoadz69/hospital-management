@@ -139,6 +139,38 @@ public static class BookingGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayRegisterPatientAppointmentAction");
 
+        // Forward yêu cầu rebook/giữ slot provider-free; Gateway không tự tạo lịch hẹn hoặc khóa slot.
+        patientPortalGroup.MapGet("/rebook-requests", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientAppointmentRebookRequestsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientAppointmentRebookRequests");
+
+        // Forward ghi yêu cầu rebook/giữ slot trong đúng tenant/bệnh nhân/lịch hẹn gốc.
+        patientPortalGroup.MapPost("/{appointmentId:guid}/rebook-requests", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid appointmentId,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RegisterPatientAppointmentRebookRequestAsync(
+                tenantId,
+                patientId,
+                appointmentId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRegisterPatientAppointmentRebookRequest");
+
         return endpoints;
     }
 

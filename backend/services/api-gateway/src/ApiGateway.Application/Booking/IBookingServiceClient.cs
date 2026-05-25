@@ -51,6 +51,30 @@ public interface IBookingServiceClient
     /// <param name="cancellationToken">Token hủy request.</param>
     /// <returns>HttpResponseMessage từ BookingService.</returns>
     Task<HttpResponseMessage> RegisterPatientAppointmentActionAsync(Guid tenantId, Guid patientId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET danh sách yêu cầu rebook/giữ slot của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc yêu cầu rebook.</param>
+    /// <param name="limit">Số yêu cầu tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BookingService.</returns>
+    Task<HttpResponseMessage> ListPatientAppointmentRebookRequestsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST yêu cầu rebook/giữ slot của bệnh nhân trên một lịch hẹn.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu bệnh nhân và lịch hẹn.</param>
+    /// <param name="patientId">ID bệnh nhân tạo yêu cầu rebook.</param>
+    /// <param name="appointmentId">ID lịch hẹn gốc cần đặt lại.</param>
+    /// <param name="body">Body JSON gốc từ caller cần relay sang BookingService.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BookingService.</returns>
+    Task<HttpResponseMessage> RegisterPatientAppointmentRebookRequestAsync(Guid tenantId, Guid patientId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
     Task<HttpResponseMessage> CreateAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
     Task<HttpResponseMessage> UpdateAppointmentStatusAsync(Guid tenantId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

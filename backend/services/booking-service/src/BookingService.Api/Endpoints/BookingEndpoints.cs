@@ -127,6 +127,50 @@ public static class BookingEndpoints
                 return Results.BadRequest(new { error = error.Message });
             }
         });
+
+        // Đọc yêu cầu rebook/giữ slot provider-free; workflow đặt lịch thật thuộc slice sau.
+        patientPortalGroup.MapGet("/rebook-requests", async (Guid tenantId, Guid patientId, int? limit, BookingHandler handler) =>
+        {
+            var items = await handler.ListPatientAppointmentRebookRequestsAsync(tenantId, patientId, limit ?? 20);
+            return Results.Ok(new
+            {
+                items = items.Select(PatientAppointmentRebookRequestResponse.FromEntry).ToArray(),
+                total = items.Count
+            });
+        });
+
+        // Ghi yêu cầu rebook/giữ slot trong đúng tenant/bệnh nhân/lịch hẹn gốc.
+        patientPortalGroup.MapPost("/{appointmentId:guid}/rebook-requests", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid appointmentId,
+            RegisterPatientAppointmentRebookRequest request,
+            BookingHandler handler) =>
+        {
+            try
+            {
+                var item = await handler.RegisterPatientAppointmentRebookRequestAsync(
+                    tenantId,
+                    patientId,
+                    appointmentId,
+                    request.RequestedDate,
+                    request.PreferredStartTime,
+                    request.PreferredEndTime,
+                    request.PreferredDoctorName,
+                    request.PreferredServiceName,
+                    request.Note,
+                    request.AuditReason);
+                return item is null
+                    ? Results.NotFound()
+                    : Results.Accepted(
+                        $"/api/tenants/{tenantId}/patients/{patientId}/appointments/rebook-requests/{item.Id}",
+                        PatientAppointmentRebookRequestResponse.FromEntry(item));
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
     }
 
     private static ValueTask<object?> EnsureTenantRouteMatchesContextAsync(
@@ -314,4 +358,81 @@ public sealed record PatientAppointmentActionResponse(
         entry.Detail,
         entry.AuditReason,
         entry.CreatedAtUtc);
+}
+
+/// <summary>
+/// Request ghi nhận yêu cầu rebook/giữ slot provider-free của bệnh nhân.
+/// </summary>
+/// <param name="RequestedDate">Ngày mong muốn nếu bệnh nhân đã chọn.</param>
+/// <param name="PreferredStartTime">Giờ bắt đầu mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredEndTime">Giờ kết thúc mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredDoctorName">Tên bác sĩ mong muốn do UI gửi, nếu có.</param>
+/// <param name="PreferredServiceName">Tên dịch vụ mong muốn do UI gửi, nếu có.</param>
+/// <param name="Note">Ghi chú ngắn của bệnh nhân/CSKH.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi ghi workflow rebook.</param>
+public sealed record RegisterPatientAppointmentRebookRequest(
+    DateOnly? RequestedDate,
+    TimeOnly? PreferredStartTime,
+    TimeOnly? PreferredEndTime,
+    string? PreferredDoctorName,
+    string? PreferredServiceName,
+    string? Note,
+    string AuditReason);
+
+/// <summary>
+/// Response yêu cầu rebook/giữ slot provider-free đã được tenant/patient-scope.
+/// </summary>
+/// <param name="Id">ID yêu cầu đã lưu.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và lịch hẹn gốc.</param>
+/// <param name="PatientId">Bệnh nhân tạo yêu cầu rebook.</param>
+/// <param name="SourceAppointmentId">Lịch hẹn gốc mà bệnh nhân muốn đặt lại.</param>
+/// <param name="RequestedDate">Ngày mong muốn nếu bệnh nhân đã chọn.</param>
+/// <param name="PreferredStartTime">Giờ bắt đầu mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredEndTime">Giờ kết thúc mong muốn nếu bệnh nhân đã chọn slot.</param>
+/// <param name="PreferredDoctorName">Tên bác sĩ mong muốn do UI gửi, nếu có.</param>
+/// <param name="PreferredServiceName">Tên dịch vụ mong muốn do UI gửi, nếu có.</param>
+/// <param name="Note">Ghi chú ngắn của yêu cầu.</param>
+/// <param name="Status">Trạng thái workflow provider-free.</param>
+/// <param name="SlotHoldExpiresAtUtc">Thời điểm hết hạn giữ slot tạm nếu có đủ ngày/giờ.</param>
+/// <param name="AuditReason">Lý do audit đã lưu cùng workflow.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo yêu cầu theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thời điểm cập nhật yêu cầu theo UTC.</param>
+public sealed record PatientAppointmentRebookRequestResponse(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    Guid SourceAppointmentId,
+    DateOnly? RequestedDate,
+    TimeOnly? PreferredStartTime,
+    TimeOnly? PreferredEndTime,
+    string PreferredDoctorName,
+    string PreferredServiceName,
+    string Note,
+    string Status,
+    DateTime? SlotHoldExpiresAtUtc,
+    string AuditReason,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc)
+{
+    /// <summary>
+    /// Chuyển entry rebook nội bộ sang response contract trả qua HTTP.
+    /// </summary>
+    /// <param name="entry">Entry rebook đã đọc từ Application/Repository.</param>
+    /// <returns>Response contract tương ứng để serialize cho client.</returns>
+    public static PatientAppointmentRebookRequestResponse FromEntry(PatientAppointmentRebookRequestEntry entry) => new(
+        entry.Id,
+        entry.TenantId,
+        entry.PatientId,
+        entry.SourceAppointmentId,
+        entry.RequestedDate,
+        entry.PreferredStartTime,
+        entry.PreferredEndTime,
+        entry.PreferredDoctorName,
+        entry.PreferredServiceName,
+        entry.Note,
+        entry.Status,
+        entry.SlotHoldExpiresAtUtc,
+        entry.AuditReason,
+        entry.CreatedAtUtc,
+        entry.UpdatedAtUtc);
 }

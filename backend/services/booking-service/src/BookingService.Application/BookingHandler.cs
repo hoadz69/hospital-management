@@ -167,6 +167,95 @@ public sealed class BookingHandler
     }
 
     /// <summary>
+    /// Ghi yêu cầu rebook/giữ slot provider-free cho lịch hẹn patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân tạo yêu cầu rebook.</param>
+    /// <param name="appointmentId">Lịch hẹn gốc cần đặt lại.</param>
+    /// <param name="requestedDate">Ngày mong muốn nếu bệnh nhân đã chọn.</param>
+    /// <param name="preferredStartTime">Giờ bắt đầu mong muốn nếu bệnh nhân đã chọn slot.</param>
+    /// <param name="preferredEndTime">Giờ kết thúc mong muốn nếu bệnh nhân đã chọn slot.</param>
+    /// <param name="preferredDoctorName">Tên bác sĩ mong muốn do UI gửi, nếu có.</param>
+    /// <param name="preferredServiceName">Tên dịch vụ mong muốn do UI gửi, nếu có.</param>
+    /// <param name="note">Ghi chú ngắn của bệnh nhân/CSKH.</param>
+    /// <param name="auditReason">Lý do audit bắt buộc cho workflow rebook.</param>
+    /// <returns>Yêu cầu rebook đã lưu, hoặc null nếu lịch hẹn không thuộc đúng tenant/bệnh nhân.</returns>
+    public async Task<PatientAppointmentRebookRequestEntry?> RegisterPatientAppointmentRebookRequestAsync(
+        Guid tenantId,
+        Guid patientId,
+        Guid appointmentId,
+        DateOnly? requestedDate,
+        TimeOnly? preferredStartTime,
+        TimeOnly? preferredEndTime,
+        string? preferredDoctorName,
+        string? preferredServiceName,
+        string? note,
+        string auditReason)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (appointmentId == Guid.Empty)
+            throw new ArgumentException("Appointment id bat buoc.", nameof(appointmentId));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi ghi rebook request.", nameof(auditReason));
+        if (preferredStartTime.HasValue != preferredEndTime.HasValue)
+            throw new ArgumentException("Preferred start/end time phai duoc truyen cung nhau.", nameof(preferredStartTime));
+        if (preferredStartTime.HasValue && preferredStartTime.Value >= preferredEndTime!.Value)
+            throw new ArgumentException("Preferred start time phai nho hon end time.", nameof(preferredStartTime));
+        if (preferredStartTime.HasValue && requestedDate is null)
+            throw new ArgumentException("Requested date bat buoc khi chon preferred time.", nameof(requestedDate));
+
+        var appointment = await _repo.GetPatientAppointmentHistoryAsync(tenantId, patientId, appointmentId);
+        if (appointment is null)
+            return null;
+
+        var now = DateTime.UtcNow;
+        var hasSlotPreference = requestedDate.HasValue && preferredStartTime.HasValue && preferredEndTime.HasValue;
+        var entry = new PatientAppointmentRebookRequestEntry(
+            Guid.NewGuid(),
+            tenantId,
+            patientId,
+            appointmentId,
+            requestedDate,
+            preferredStartTime,
+            preferredEndTime,
+            preferredDoctorName?.Trim() ?? string.Empty,
+            preferredServiceName?.Trim() ?? string.Empty,
+            note?.Trim() ?? string.Empty,
+            "requested",
+            hasSlotPreference ? now.AddMinutes(15) : null,
+            auditReason.Trim(),
+            now,
+            now);
+
+        await _repo.InsertPatientAppointmentRebookRequestAsync(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Đọc yêu cầu rebook/giữ slot gần nhất của bệnh nhân trên patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc yêu cầu rebook.</param>
+    /// <param name="limit">Số yêu cầu tối đa client yêu cầu, được clamp trong biên an toàn.</param>
+    /// <returns>Danh sách yêu cầu rebook trong đúng tenant/bệnh nhân.</returns>
+    public Task<IReadOnlyList<PatientAppointmentRebookRequestEntry>> ListPatientAppointmentRebookRequestsAsync(
+        Guid tenantId,
+        Guid patientId,
+        int limit = 20)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var safeLimit = Math.Clamp(limit, 1, 50);
+        return _repo.ListPatientAppointmentRebookRequestsAsync(tenantId, patientId, safeLimit);
+    }
+
+    /// <summary>
     /// Lay chi tiet mot lich hen.
     /// </summary>
     /// <param name="tenantId">Tenant context bat buoc.</param>
