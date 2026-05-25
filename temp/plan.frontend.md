@@ -6,6 +6,34 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-OA-BILLING-REFUND-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Owner Admin tenant billing invoice refund actions to the provider-free Billing refund operation API while preserving the Owner-only security boundary.
+
+Scope:
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- No Clinic Admin Owner-role bypass, payment provider reversal, webhook handling, refund settlement ledger, runtime migration/seed, browser smoke, or Figma change.
+
+Acceptance criteria:
+- Shared owner billing operation type includes `refund`.
+- Owner billing API client exposes `requestRefund` and posts to `/api/owner/tenants/{tenantId}/billing/refund-requests`.
+- Tenant billing detail shows invoice-level `Refund` actions only for UUID-backed invoices and sends invoiceId, reason, and requestedBy.
+- Clinic Admin Billing refund remains local because the available backend route is Owner Super Admin only.
+
+Verify:
+```txt
+GitNexus impact LOW for createOwnerBillingClient/createAppOwnerBillingClient/requestBillingOperation/operationLabel; owner billing type aliases source-reviewed because GitNexus does not index them as targets.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and real API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source wired. Needs later real API smoke after Billing migration/runtime is applied and Owner Admin API env is available.
+
 **FE-CAD-NOTIFICATION-TEST-PROBE-API-WIRE-01 — Implemented with typecheck/build.**
 
 Goal:
@@ -1449,7 +1477,7 @@ Shared acceptance for local-draft cleanup:
 
 Frontend local-draft cleanup is paused:
 - Do not create additional FE-only local draft cards by default.
-- Notification Preferences API wiring is source/typecheck/build complete; next work should apply/seed/runtime-smoke Notification migration or continue another backend/API persistence slice before more FE wiring.
+- Owner Admin Billing refund API wiring is source-complete/no-test; next work should apply/seed/runtime-smoke Billing/Notification migration or continue another backend/API persistence slice before more FE wiring.
 - FE-only work is allowed only for visual/Figma correction, real UI bug, or owner-explicit UI cleanup.
 - If owner asks commit split, keep cleanup/docs separate from any later API-wiring code.
 

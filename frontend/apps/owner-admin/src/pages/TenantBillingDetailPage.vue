@@ -79,13 +79,14 @@ function operationLabel(type: OwnerBillingOperationType) {
   return {
     export: "Export invoice",
     reminder: "Send reminder",
+    refund: "Request refund",
     "plan-change": "Change plan",
     "suspension-review": "Suspend review"
   }[type];
 }
 
 function actionPending(label: string) {
-  actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/change-plan/suspend.`;
+  actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
 }
 
 async function refreshOperationCount() {
@@ -93,13 +94,13 @@ async function refreshOperationCount() {
   operationCount.value = list.items.length;
 }
 
-async function requestBillingOperation(type: OwnerBillingOperationType) {
+async function requestBillingOperation(type: OwnerBillingOperationType, selectedInvoiceId?: string) {
   if (!billing.value) {
     return;
   }
 
-  const invoiceId = findActionableInvoiceId();
-  if ((type === "export" || type === "reminder") && !invoiceId) {
+  const invoiceId = selectedInvoiceId ?? findActionableInvoiceId();
+  if ((type === "export" || type === "reminder" || type === "refund") && !invoiceId) {
     actionStatus.value = `${operationLabel(type)}: Billing Service cần invoiceId UUID từ read-model trước khi tạo operation intent.`;
     return;
   }
@@ -109,7 +110,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType) {
 
   try {
     const request = {
-      invoiceId: type === "export" || type === "reminder" ? invoiceId : undefined,
+      invoiceId: type === "export" || type === "reminder" || type === "refund" ? invoiceId : undefined,
       targetPlanCode: type === "plan-change" ? nextPlanCode(billing.value.planCode) : undefined,
       reason: `${operationLabel(type)} requested from Owner Admin billing detail`,
       requestedBy: requestedBy()
@@ -119,6 +120,8 @@ async function requestBillingOperation(type: OwnerBillingOperationType) {
         ? await ownerBillingClient.requestInvoiceExport(props.tenantId, request)
         : type === "reminder"
           ? await ownerBillingClient.requestPaymentReminder(props.tenantId, request)
+          : type === "refund"
+            ? await ownerBillingClient.requestRefund(props.tenantId, request)
           : type === "plan-change"
             ? await ownerBillingClient.requestPlanChange(props.tenantId, request)
             : await ownerBillingClient.requestSuspensionReview(props.tenantId, request);
@@ -313,7 +316,16 @@ watch(() => props.tenantId, loadTenantBilling);
               <span>{{ formatCurrency(invoice.amount) }}</span>
               <span>{{ formatDate(invoice.dueDate) }}</span>
               <StatusPill :label="invoice.status" :tone="invoiceTone(invoice.status)" />
-              <button type="button" @click="actionPending(`View invoice ${invoice.period}`)">View</button>
+              <div class="table-actions">
+                <button type="button" @click="actionPending(`View invoice ${invoice.period}`)">View</button>
+                <button
+                  type="button"
+                  :disabled="!isUuid(invoice.id) || actionLoading !== null"
+                  @click="requestBillingOperation('refund', invoice.id)"
+                >
+                  Refund
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -546,6 +558,17 @@ a {
 .table-row button {
   min-height: 32px;
   padding: 0 var(--space-3);
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.table-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .timeline-panel,

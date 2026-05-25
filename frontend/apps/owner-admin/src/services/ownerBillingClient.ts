@@ -11,6 +11,7 @@ export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
@@ -29,6 +30,9 @@ function createAppOwnerBillingClient(options: {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
       },
       async requestPaymentReminder() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
+      },
+      async requestRefund() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
       },
       async requestPlanChange() {
@@ -57,6 +61,9 @@ function createAppOwnerBillingClient(options: {
     },
     requestPaymentReminder(tenantId, request) {
       return realClient.requestPaymentReminder(tenantId, request);
+    },
+    requestRefund(tenantId, request) {
+      return realClient.requestRefund(tenantId, request);
     },
     requestPlanChange(tenantId, request) {
       return realClient.requestPlanChange(tenantId, request);

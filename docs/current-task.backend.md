@@ -128,8 +128,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Wire Clinic Admin Billing refund UI to the refund operation API, or seed/runtime-smoke Billing/Notification migrations.
-2. Continue next backend/API persistence slice only after current Billing code commit is clean.
+1. Seed/runtime-smoke Billing/Notification migrations, or continue the next backend/API persistence slice.
+2. Owner Admin Billing refund UI is wired to the Owner-only refund operation API; Clinic Admin Billing refund remains local unless a tenant-scoped backend contract is approved.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 5. Template apply mutation/runtime smoke should still wait for a safe active-template cleanup/revert path.

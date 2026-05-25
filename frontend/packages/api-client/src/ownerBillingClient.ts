@@ -65,6 +65,7 @@ export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
+  requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
@@ -199,6 +200,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     },
     requestPaymentReminder(tenantId, request) {
       return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/reminder-requests`, {
+        method: "POST",
+        body: request
+      });
+    },
+    requestRefund(tenantId, request) {
+      return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/refund-requests`, {
         method: "POST",
         body: request
       });
