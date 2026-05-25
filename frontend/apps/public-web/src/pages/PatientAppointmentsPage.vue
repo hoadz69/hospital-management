@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
+import type { PatientAppointmentHistory } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
@@ -38,23 +40,107 @@ const appointmentStatus = ref("");
 const appointmentActionDraft = ref<PatientAppointmentActionDraft | null>(null);
 const selectedAppointment = ref<PatientAppointmentRow | null>(null);
 const ratingDraft = ref<PatientAppointmentRatingDraft | null>(null);
+const appointmentRows = ref<PatientAppointmentRow[]>(patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] })));
+const appointmentSource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const visibleAppointments = computed(() => {
   if (activeFilter.value === "all") {
-    return patientAppointmentRows;
+    return appointmentRows.value;
   }
 
-  return patientAppointmentRows.filter((row) => row.statusGroup === activeFilter.value);
+  return appointmentRows.value.filter((row) => row.statusGroup === activeFilter.value);
 });
+
+const appointmentSourceLabel = computed(() => appointmentSource.value === "api" ? "API" : "local");
+
+onMounted(() => {
+  void loadPatientAppointments();
+});
+
+async function loadPatientAppointments() {
+  const context = createPatientAppointmentApiContext();
+  if (!context) {
+    appointmentSource.value = "local";
+    return;
+  }
+
+  try {
+    const response = await context.client.listPatientAppointments(context.patientId, 50);
+    appointmentRows.value = response.items.map(mapPatientAppointmentHistory);
+    appointmentSource.value = "api";
+    appointmentStatus.value = "Da tai lich hen tu Booking patient-history API.";
+  } catch {
+    appointmentSource.value = "local";
+    appointmentRows.value = patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] }));
+    appointmentStatus.value = "Chua tai duoc Booking patient-history API; dang dung snapshot local.";
+  }
+}
+
+function createPatientAppointmentApiContext() {
+  const session = readClinicAdminSession();
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
+  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
+
+  if (!baseUrl || !tenantId || !patientId) {
+    return null;
+  }
+
+  return {
+    patientId,
+    client: createClinicOperationsApiClient({
+      baseUrl,
+      tenantId,
+      headers: () => ({
+        "X-Clinic-Role": "clinic.admin",
+        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
+      })
+    })
+  };
+}
+
+function mapPatientAppointmentHistory(item: PatientAppointmentHistory): PatientAppointmentRow {
+  return {
+    id: item.id,
+    date: formatAppointmentDate(item.appointmentDate),
+    time: `${formatAppointmentTime(item.startTime)} - ${formatAppointmentTime(item.endTime)}`,
+    doctorName: item.doctorName,
+    doctorInitials: item.doctorInitials || buildInitials(item.doctorName),
+    service: item.serviceName,
+    status: item.status,
+    statusGroup: item.statusGroup,
+    actions: item.actions.length > 0 ? item.actions : ["detail"]
+  };
+}
+
+function formatAppointmentDate(value: string) {
+  const [year, month, day] = value.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : value;
+}
+
+function formatAppointmentTime(value: string) {
+  return value.slice(0, 5);
+}
+
+function buildInitials(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
 function selectFilter(filterId: PatientAppointmentFilterId) {
   activeFilter.value = filterId;
   appointmentActionDraft.value = {
-    label: "Local appointment filter",
+    label: appointmentSource.value === "api" ? "API appointment filter" : "Local appointment filter",
     title: patientAppointmentFilters.find((filter) => filter.id === filterId)?.label ?? filterId,
-    detail: `${visibleAppointments.value.length} lich hen dang hien thi trong snapshot local.`,
-    backendScope: "Booking patient-history filter/pagination API van la backend slice sau."
+    detail: `${visibleAppointments.value.length} lich hen dang hien thi tu ${appointmentSourceLabel.value}.`,
+    backendScope: appointmentSource.value === "api"
+      ? "Filter dang chay tren read-model da tai; server-side cursor/pagination van la slice sau."
+      : "Booking patient-history API can VITE_PATIENT_PORTAL_PATIENT_ID de chay real mode."
   };
   appointmentStatus.value = "";
 }
@@ -70,24 +156,26 @@ function showPendingStatus(action: PatientAppointmentAction, service: string) {
 }
 
 function selectAppointmentDetail(appointmentId: string) {
-  const appointment = findPatientAppointmentById(patientAppointmentRows, appointmentId);
+  const appointment = findPatientAppointmentById(appointmentRows.value, appointmentId);
   selectedAppointment.value = appointment;
   ratingDraft.value = null;
   appointmentActionDraft.value = appointment
     ? {
-        label: "Local appointment detail",
+        label: appointmentSource.value === "api" ? "API appointment detail" : "Local appointment detail",
         title: appointment.service,
         detail: `${appointment.date} ${appointment.time} · ${appointment.doctorName}.`,
-        backendScope: "Booking-service patient detail API va audit persistence van la backend slice sau."
+        backendScope: appointmentSource.value === "api"
+          ? "Chi tiet lay tu Booking patient-history read-model; rating/rebook persistence van la slice sau."
+          : "Booking-service patient detail API can patient id runtime de thay snapshot local."
       }
     : null;
   appointmentStatus.value = appointment
-    ? `Dang xem chi tiet local cho ${appointment.service}; booking-service patient detail API van la slice sau.`
-    : "Khong tim thay lich hen trong snapshot local.";
+    ? `Dang xem chi tiet ${appointmentSourceLabel.value} cho ${appointment.service}.`
+    : "Khong tim thay lich hen trong danh sach hien tai.";
 }
 
 function selectAppointmentRating(appointmentId: string) {
-  const draft = createPatientAppointmentRatingDraft(patientAppointmentRows, appointmentId);
+  const draft = createPatientAppointmentRatingDraft(appointmentRows.value, appointmentId);
   ratingDraft.value = draft;
   selectedAppointment.value = null;
   appointmentActionDraft.value = draft
@@ -95,7 +183,7 @@ function selectAppointmentRating(appointmentId: string) {
         label: "Local appointment rating",
         title: draft.service,
         detail: `${draft.doctorName} · default ${draft.score}/5.`,
-        backendScope: "Booking-service rating persistence, moderation va audit trail van la backend slice sau."
+        backendScope: "Booking-service rating persistence, moderation va audit trail van la slice sau."
       }
     : null;
   appointmentStatus.value = draft
@@ -178,7 +266,7 @@ function logoutFromPatientPortal() {
       <div class="appointments-heading">
         <div>
           <p>Patient Portal</p>
-          <h1 id="patient-appointments-title">Lich hen cua Mai Lan</h1>
+          <h1 id="patient-appointments-title">Lich hen cua ban</h1>
           <span>Theo doi lich sap toi va lich su kham gan day trong mot noi.</span>
         </div>
         <div class="appointment-count" aria-label="Tong lich hen">
@@ -236,9 +324,9 @@ function logoutFromPatientPortal() {
         </article>
       </section>
 
-      <aside v-if="selectedAppointment" class="appointment-detail-panel" aria-label="Chi tiet lich hen local">
+      <aside v-if="selectedAppointment" class="appointment-detail-panel" aria-label="Chi tiet lich hen">
         <div>
-          <p>Chi tiet local</p>
+          <p>Chi tiet {{ appointmentSourceLabel }}</p>
           <h2>{{ selectedAppointment.service }}</h2>
           <span>{{ selectedAppointment.doctorName }}</span>
         </div>
@@ -253,7 +341,13 @@ function logoutFromPatientPortal() {
           </div>
           <div>
             <dt>Pham vi</dt>
-            <dd>Snapshot patient portal; detail API va phan trang la backend slice sau.</dd>
+            <dd>
+              {{
+                appointmentSource === "api"
+                  ? "Booking patient-history read-model; rating va rebook persistence la slice sau."
+                  : "Snapshot patient portal; can patient id runtime de dung API."
+              }}
+            </dd>
           </div>
         </dl>
       </aside>

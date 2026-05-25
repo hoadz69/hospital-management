@@ -9,7 +9,11 @@ import type {
   CreatePatientRequest,
   CreateStaffRequest,
   Patient,
+  PatientAppointmentHistory,
+  PatientAppointmentHistoryListResponse,
   PatientGender,
+  PatientAppointmentAction,
+  PatientAppointmentStatusGroup,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
@@ -49,6 +53,13 @@ type BackendStaffMember = Partial<Record<keyof StaffMember, unknown>>;
 
 type BackendAppointment = Partial<Record<keyof Appointment, unknown>>;
 
+type BackendPatientAppointmentHistory = Partial<Record<keyof PatientAppointmentHistory, unknown>> & {
+  appointmentDate?: unknown;
+  startTime?: unknown;
+  endTime?: unknown;
+  serviceName?: unknown;
+};
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -75,6 +86,8 @@ export type ClinicOperationsClient = {
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(query: AppointmentListQuery): Promise<AppointmentListResponse>;
+  listPatientAppointments(patientId: string, limit?: number): Promise<PatientAppointmentHistoryListResponse>;
+  getPatientAppointment(patientId: string, appointmentId: string): Promise<PatientAppointmentHistory>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
@@ -162,6 +175,17 @@ function toBookingSource(value: unknown): BookingSource {
   return source === "online" || source === "phone" || source === "walk_in" || source === "referral"
     ? source
     : "online";
+}
+
+function toPatientAppointmentStatusGroup(value: unknown): PatientAppointmentStatusGroup {
+  const statusGroup = toString(value, "upcoming");
+  return statusGroup === "upcoming" || statusGroup === "done" || statusGroup === "cancelled"
+    ? statusGroup
+    : "upcoming";
+}
+
+function toPatientAppointmentAction(value: unknown): PatientAppointmentAction | null {
+  return value === "detail" || value === "rebook" || value === "rate" ? value : null;
 }
 
 function toPatientGender(value: unknown): PatientGender {
@@ -264,6 +288,28 @@ function adaptAppointment(raw: BackendAppointment): Appointment {
     notes: toString(raw.notes, ""),
     createdAt: toString(raw.createdAt, ""),
     updatedAt: toString(raw.updatedAt, "")
+  };
+}
+
+function adaptPatientAppointmentHistory(raw: BackendPatientAppointmentHistory): PatientAppointmentHistory {
+  const actions = Array.isArray(raw.actions)
+    ? raw.actions.map(toPatientAppointmentAction).filter((item): item is PatientAppointmentAction => item !== null)
+    : ["detail"];
+
+  return {
+    id: toString(raw.id, "unknown-patient-appointment"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    appointmentDate: toString(raw.appointmentDate, ""),
+    startTime: toString(raw.startTime, ""),
+    endTime: toString(raw.endTime, ""),
+    doctorName: toString(raw.doctorName, "Bac si phu trach"),
+    doctorInitials: toString(raw.doctorInitials, ""),
+    serviceName: toString(raw.serviceName, "Lich hen"),
+    status: toString(raw.status, "Sap toi"),
+    statusGroup: toPatientAppointmentStatusGroup(raw.statusGroup),
+    actions: actions.length > 0 ? actions : ["detail"],
+    notes: toString(raw.notes, "")
   };
 }
 
@@ -432,6 +478,22 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptAppointment);
       return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async listPatientAppointments(patientId, limit) {
+      const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
+      const raw = await http.request<ItemsEnvelope<BackendPatientAppointmentHistory>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/appointments/${query}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientAppointmentHistory);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async getPatientAppointment(patientId, appointmentId) {
+      const raw = await http.request<BackendPatientAppointmentHistory>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/appointments/${encodeURIComponent(appointmentId)}`
+      );
+      return adaptPatientAppointmentHistory(raw);
     },
 
     async createAppointment(request) {

@@ -6,6 +6,39 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-APPOINTMENTS-API-WIRE-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Public Patient Appointments to the new Booking patient-history API when runtime has a real patient id, while preserving local snapshot fallback.
+
+Scope:
+- Frontend public-web + shared FE API client/types only.
+- No rating persistence, rebook workflow, patient auth provider, server-side pagination UI, browser smoke, FE build, or BE test.
+
+Files touched:
+- `frontend/packages/shared-types/src/booking.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- `docs/current-task.md`
+- `docs/current-task.frontend.md`
+- `temp/plan.frontend.md`
+
+Acceptance criteria:
+- `clinicOperationsClient` exposes `listPatientAppointments(patientId, limit)` and `getPatientAppointment(patientId, appointmentId)` against `/api/tenants/{tenantId}/patients/{patientId}/appointments`.
+- Patient Appointments page loads API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` exist.
+- Missing API env or request failure keeps existing local snapshot behavior.
+- Detail/filter/rating actions keep current route/UI behavior; rating/rebook persistence remains future backend scope.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicOperationsApiClient/selectAppointmentDetail/findPatientAppointmentById/patientAppointmentRows.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE test/build skipped by owner instruction.
+```
+
+Current stopping point:
+- Source implemented. Needs later runtime smoke with real tenant + patient GUID and Booking migration applied before marking API wiring Done under the default full gate.
+
 **FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01 — Implemented/no-test per owner override.**
 
 Goal:
@@ -1164,10 +1197,11 @@ Shared acceptance for local-draft cleanup:
 
 ## Next Decision
 
-Pick the next low-blast-radius UI/API cleanup from current source, preferably one file:
-- Frontend local-draft cleanup is mostly provider/API persistence now; scan only if new status-only surfaces appear.
-- Backend/provider scope when env/contracts are ready: SMTP invite delivery, auth/OIDC/reset/OTP/register, ACME/DNS, billing providers, notification delivery, patient portal APIs.
-- If owner asks commit split, stage frontend UI local-draft batch separately from docs handoff.
+Frontend local-draft cleanup is paused:
+- Do not create additional FE-only local draft cards by default.
+- Wait for `BE-NEXT-PROVIDER-PERSISTENCE-01` to produce an approved backend/API contract, then wire the matching FE page to real persistence.
+- FE-only work is allowed only for visual/Figma correction, real UI bug, or owner-explicit UI cleanup.
+- If owner asks commit split, keep cleanup/docs separate from any later API-wiring code.
 
 ## Blockers / Caveats
 

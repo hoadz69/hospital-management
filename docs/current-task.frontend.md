@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-PUB-PATIENT-APPOINTMENTS-API-WIRE-01**: Implemented/no-test per owner override. Public Patient Appointments page now loads Booking patient-history API rows when `VITE_API_BASE_URL`, tenant context, and `VITE_PATIENT_PORTAL_PATIENT_ID` are available; it falls back to the existing local snapshot when runtime patient id/API env is missing. Shared FE API client/types include patient appointment history list/detail; rating persistence, rebook workflow, patient auth provider, and server-side pagination remain out of scope.
 - **FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01**: Implemented/no-test per owner override. Clinic Admin Services doctor assignment checkbox changes now record a local assignment draft while preserving existing assignment local state and `updateStaffSchedule` save path; assigned-service conflict audit, booking eligibility recalculation, public cache invalidation, and assignment audit persistence remain out of scope.
 - **FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01**: Implemented/no-test per owner override. Public Services nav `Bang gia` link now records a local services booking intent draft while preserving `/booking` navigation, service list load, local filters, insurance chips, topbar booking CTA, and service-detail link draft behavior; booking attribution, eligibility, pricing snapshot, and conversion audit remain out of scope.
 - **FE-PUB-SERVICE-DETAIL-PRICING-NAV-DRAFT-LOCAL-01**: Implemented/no-test per owner override. Public Service Detail nav `Bang gia` link now records a local booking intent draft while preserving existing `/booking` navigation and service/staff load; pricing click attribution, booking conversion audit, eligibility, and pricing snapshot persistence remain out of scope.
@@ -56,6 +57,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 ## Verify Snapshot
 
 ```txt
+FE-PUB-PATIENT-APPOINTMENTS-API-WIRE-01: GitNexus impact LOW for createClinicOperationsApiClient/selectAppointmentDetail/findPatientAppointmentById/patientAppointmentRows; PatientAppointmentsPage component symbol source review fallback used. Public Patient Appointments keeps local snapshot fallback and uses Booking patient-history API only when runtime patient id/tenant/API env exist. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
 FE-CAD-SERVICES-DOCTOR-ASSIGNMENT-DRAFT-LOCAL-01: GitNexus impact LOW for ServicesPage saveDoctorAssignments/selectService; recordDoctorAssignmentDraft source review fallback used because new handler is not indexed. Existing assignment local state, Save assignment button, updateStaffSchedule path, service create/update, and online-booking draft remain unchanged. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
 FE-PUB-SERVICES-PRICING-NAV-DRAFT-LOCAL-01: GitNexus impact LOW for ServicesPage toggleCategory proxy; pricing-nav branch on recordBookingIntent source review fallback used because handler/component symbols are not indexed. Existing /booking navigation, service list load, local filters, insurance chips, topbar booking CTA, and service-detail link draft remain unchanged. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
 FE-PUB-SERVICE-DETAIL-PRICING-NAV-DRAFT-LOCAL-01: GitNexus impact LOW for ServiceDetailPage bookingUrl proxy; pricing-nav branch on recordBookingIntent source review fallback used because handler/component symbols are not indexed. Existing /booking navigation, public service/staff load, topbar/hero/phone/related draft behavior remain unchanged. git diff --check PASS with LF/CRLF warnings only; FE/BE test/build skipped by owner instruction.
@@ -102,15 +104,16 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Blockers / Caveats
 
+- FE local-draft work is intentionally paused. The remaining gaps are mostly backend/provider/API persistence; adding more local cards does not close product behavior.
 - Runtime publish/register/template-apply smoke skipped until safe cleanup/rollback/delete path exists.
 - Provider/API persistence future scopes: Public Booking intent analytics/eligibility/slot hold/availability search/conflict audit/insurance verification/provider ranking, Doctor assigned-service conflict audit/booking eligibility/cache invalidation/availability exception/notification fan-out, Website CMS module order/visibility/navigation/nested menu/publish diff/audit, Appointment calendar server-side filters/conflict window/detail read-model/audit timeline/workflow tracking, Patient directory server-side search/filter cursor/detail read-model/PII audit/permission-gated sections, Public Home FAQ CMS persistence/analytics/search feedback, Services pricing audit/category management/rich-text media/public cache/booking eligibility, Dashboard KPI/timeline read-model/quick-action audit/workflow tracking, Auth OIDC provider/callback/refresh-token/tenant audit, Patient profile versioning/PII audit viewer/insurer verification/evidence attachments/granular permission policy, Staff availability exception/conflict audit/notification fan-out, Template custom/my-template read-model and apply rollback/audit, Reporting query/aggregation/export persistence, notification list/read-state persistence, Public search index/ranking/facets/article search, Public doctor profile detail analytics/audit, Public doctor directory deep filter/pagination, service insurance acceptance matrix, Website CMS diff/rollback/order/autoplay/media/typography, builder draft/version/publish worker/audit, DNS/ACME/edge/audit, tenant domain rename/DNS rewrite/SSL reissue, EMR/e-prescribe/audit/attachments, notification delivery/provider, billing payment/refund, tenant settings.
 - No push. No stage/commit unless owner asks.
 
 ## Next
 
-1. Frontend local-draft cleanup is now mostly provider/API persistence; scan only if new status-only surfaces appear.
-2. Switch to backend/provider scope when env/contracts are ready: Identity reset/OTP/register, patient portal APIs, billing/notification providers, ACME/DNS.
-3. If owner asks commit split, stage frontend UI local-draft batch separately from docs handoff.
+1. Do not add new FE local-draft surfaces unless owner explicitly asks for UI-only cleanup.
+2. Continue API wiring only where backend contract already exists: patient lab results/messages/dashboard action audit, then appointment detail/rating/rebook after backend persistence exists.
+3. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
 
 ## Archive Index
 

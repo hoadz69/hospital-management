@@ -44,6 +44,31 @@ export type AppointmentListQuery = string | {
   to?: string;
 };
 
+export type PatientAppointmentStatusGroup = "upcoming" | "done" | "cancelled";
+
+export type PatientAppointmentAction = "detail" | "rebook" | "rate";
+
+export type PatientAppointmentHistory = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  doctorName: string;
+  doctorInitials: string;
+  serviceName: string;
+  status: string;
+  statusGroup: PatientAppointmentStatusGroup;
+  actions: PatientAppointmentAction[];
+  notes: string;
+};
+
+export type PatientAppointmentHistoryListResponse = {
+  items: PatientAppointmentHistory[];
+  total: number;
+};
+
 export type CreateAppointmentRequest = {
   patientName: string;
   patientPhone: string;
