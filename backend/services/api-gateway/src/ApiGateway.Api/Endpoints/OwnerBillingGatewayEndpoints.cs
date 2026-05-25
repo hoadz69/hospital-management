@@ -68,6 +68,17 @@ public static class OwnerBillingGatewayEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GatewayCreateTenantBillingReminderRequest");
 
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/refund-requests", async (
+            string tenantId,
+            TenantBillingOperationRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) => await ForwardOperationAsync(tenantId, "refund", request, client, httpContext, ct))
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCreateTenantBillingRefundRequest");
+
         endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/plan-change-requests", async (
             string tenantId,
             TenantBillingOperationRequest request,

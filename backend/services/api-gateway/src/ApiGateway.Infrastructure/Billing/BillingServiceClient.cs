@@ -75,6 +75,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
         {
             "export" => "export-requests",
             "reminder" => "reminder-requests",
+            "refund" => "refund-requests",
             "plan-change" => "plan-change-requests",
             "suspension-review" => "suspension-requests",
             _ => throw new ArgumentOutOfRangeException(nameof(operationType), operationType, "Unsupported billing operation type.")

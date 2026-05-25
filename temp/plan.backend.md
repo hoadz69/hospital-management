@@ -6,6 +6,45 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-BIL-REFUND-OPERATION-REQUEST-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist Owner Admin refund requests as provider-free Billing operation intents instead of leaving refund actions as local UI drafts only.
+
+Scope:
+- Billing Service Application/API/migration + API Gateway forward route/client mapping.
+- Provider-free operation intent only; no payment provider reversal, webhook handling, settlement ledger, FE wiring, seed data, or runtime migration apply in this slice.
+
+Files touched:
+- `backend/shared/contracts/Billing/TenantBillingOperationContracts.cs`
+- `backend/services/billing-service/src/BillingService.Application/Billing/TenantBillingOperationHandler.cs`
+- `backend/services/billing-service/src/BillingService.Api/Endpoints/TenantBillingEndpoints.cs`
+- `backend/services/billing-service/src/BillingService.Infrastructure/Migrations/0002_create_billing_operation_requests.sql`
+- `backend/services/billing-service/src/BillingService.Infrastructure/Migrations/0003_allow_billing_refund_operation_requests.sql`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/OwnerBillingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Billing/IBillingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Billing/BillingServiceClient.cs`
+- `docs/current-task.md`
+- `docs/current-task.backend.md`
+- `temp/plan.backend.md`
+
+Acceptance criteria:
+- Billing route `POST /api/owner/tenants/{tenantId}/billing/refund-requests` creates operation type `refund`.
+- Refund request requires invoice id, requestedBy, and reason through the existing Billing operation validation path.
+- Gateway forwards the refund route and preserves Owner role/correlation headers through existing Billing client.
+- Migration updates operation type constraint for both fresh and already-applied Billing schemas.
+
+Verify:
+```txt
+GitNexus impact LOW for TenantBillingOperationHandler, TenantBillingEndpoints, OwnerBillingGatewayEndpoints, and BillingServiceClient; shared contract symbol was ambiguous but limited to billing operation record comments.
+git diff --check PASS with LF/CRLF warnings only.
+Backend build PASS with no warnings/errors.
+Tests/runtime migration smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source/build complete. Needs later runtime migration apply/API smoke and Clinic Admin Billing refund UI wiring before closing the visible UI gap end to end.
+
 **BE-NOTIFICATION-TEST-PROBE-INAPP-01 — Implemented/no-test per owner override.**
 
 Goal:

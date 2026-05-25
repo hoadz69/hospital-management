@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-BIL-REFUND-OPERATION-REQUEST-01**: Implemented/no-test per owner override. Billing Service now records provider-free refund operation intents via `POST /api/owner/tenants/{tenantId}/billing/refund-requests`; API Gateway forwards the same route and migration `0003_allow_billing_refund_operation_requests.sql` updates the operation type constraint for existing runtimes. No payment provider reversal, webhook handling, refund ledger settlement, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-NOTIFICATION-TEST-PROBE-INAPP-01**: Implemented/no-test per owner override. Notification test probes now materialize a provider-free in-app inbox row in `notification.tenant_notifications` when channel `in-app` is selected, inside the same transaction as probe/audit persistence. Email/SMS/Zalo provider delivery, realtime fan-out, seed data, and runtime migration smoke remain out of scope.
 - **BE-NOTIFICATION-TEST-PROBE-PERSISTENCE-01**: Implemented/no-test per owner override. Notification Service now persists tenant-scoped provider-free notification test probes via migration `0003_create_tenant_notification_test_probes.sql`, Application handler/repository method, route `POST /api/tenants/{tenantId}/notifications/test-probes`, and API Gateway forward route/client. Scope is test-probe/audit persistence only; no Email/SMS/Zalo delivery provider, worker dispatch, FE wiring, seed data, or runtime migration apply in this slice.
 - **BE-NOTIFICATION-PREFERENCES-PERSISTENCE-01**: Implemented/no-test per owner override. Notification Service now persists tenant-scoped notification preferences via migration `0002_create_tenant_notification_preferences.sql`, Application handler/repository methods, routes `GET/PUT /api/tenants/{tenantId}/notifications/preferences`, and API Gateway forwards both. Scope is preference/read-model persistence + audit only; no Email/SMS/Zalo delivery provider, digest scheduler, FE wiring, seed data, or runtime migration apply in this slice.
@@ -127,8 +128,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Wire Clinic Admin Notification Preferences test button to the new Notification test-probe API, or seed/runtime-smoke Notification migrations.
-2. Continue next backend/API persistence slice only after current Notification code commit is clean.
+1. Wire Clinic Admin Billing refund UI to the refund operation API, or seed/runtime-smoke Billing/Notification migrations.
+2. Continue next backend/API persistence slice only after current Billing code commit is clean.
 3. Keep sensitive-write endpoint comments close to PII/audit route blocks when editing Customer endpoints.
 4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 5. Template apply mutation/runtime smoke should still wait for a safe active-template cleanup/revert path.

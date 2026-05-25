@@ -18,7 +18,7 @@ public sealed record TenantBillingOperationRequest(
 /// </summary>
 /// <param name="OperationId">Dinh danh operation intent trong Billing Service.</param>
 /// <param name="TenantId">Tenant so huu operation intent.</param>
-/// <param name="OperationType">Loai operation: export, reminder, plan-change, suspension-review.</param>
+/// <param name="OperationType">Loai operation: export, reminder, refund, plan-change, suspension-review.</param>
 /// <param name="Status">Trang thai hien tai cua operation intent.</param>
 /// <param name="InvoiceId">Hoa don lien quan neu co.</param>
 /// <param name="TargetPlanCode">Ma goi dich den neu co.</param>

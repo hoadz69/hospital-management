@@ -9,7 +9,7 @@ create table if not exists billing.operation_requests (
     id uuid not null,
     -- Tenant so huu operation-intent.
     tenant_id uuid not null,
-    -- Loai thao tac: export, reminder, plan-change, suspension-review.
+    -- Loai thao tac: export, reminder, refund, plan-change, suspension-review.
     operation_type text not null,
     -- Trang thai hien tai cua operation, mac dinh queued de worker tuong lai xu ly.
     status text not null default 'queued',
@@ -28,7 +28,7 @@ create table if not exists billing.operation_requests (
     -- Thoi diem cap nhat operation gan nhat theo UTC.
     updated_at_utc timestamptz not null default now(),
     constraint pk_billing_operation_requests primary key (id),
-    constraint ck_billing_operation_requests_type check (operation_type in ('export', 'reminder', 'plan-change', 'suspension-review')),
+    constraint ck_billing_operation_requests_type check (operation_type in ('export', 'reminder', 'refund', 'plan-change', 'suspension-review')),
     constraint ck_billing_operation_requests_status check (status in ('queued', 'processing', 'completed', 'failed', 'cancelled')),
     constraint ck_billing_operation_requests_reason_not_blank check (length(btrim(reason)) > 0),
     constraint ck_billing_operation_requests_requested_by_not_blank check (length(btrim(requested_by)) > 0)
@@ -44,7 +44,7 @@ create index if not exists idx_billing_operation_requests_tenant_type_status
 
 comment on table billing.operation_requests is 'Operation-intent billing tenant-scoped do Owner Admin tao, chua thuc thi side effect ngoai Billing Service.';
 comment on column billing.operation_requests.tenant_id is 'Tenant so huu operation-intent billing.';
-comment on column billing.operation_requests.operation_type is 'Loai thao tac billing: export, reminder, plan-change, suspension-review.';
+comment on column billing.operation_requests.operation_type is 'Loai thao tac billing: export, reminder, refund, plan-change, suspension-review.';
 comment on column billing.operation_requests.status is 'Trang thai xu ly operation-intent.';
 comment on column billing.operation_requests.invoice_id is 'Hoa don lien quan neu co.';
 comment on column billing.operation_requests.target_plan_code is 'Ma goi dich den neu operation la doi goi.';

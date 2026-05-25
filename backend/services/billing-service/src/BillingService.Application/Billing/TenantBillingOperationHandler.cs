@@ -12,6 +12,7 @@ public sealed class TenantBillingOperationHandler
     private const string ReminderOperation = "reminder";
     private const string PlanChangeOperation = "plan-change";
     private const string SuspensionReviewOperation = "suspension-review";
+    private const string RefundOperation = "refund";
 
     private readonly ITenantBillingOperationRequestRepository _repository;
 
@@ -44,6 +45,17 @@ public sealed class TenantBillingOperationHandler
         CancellationToken cancellationToken)
     {
         return CreateAsync(tenantId, ReminderOperation, request, requireInvoice: true, requireTargetPlan: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tao refund operation intent cho mot invoice, chua goi payment provider reversal.
+    /// </summary>
+    public Task<Result<TenantBillingOperationResponse>> RequestRefundAsync(
+        Guid tenantId,
+        TenantBillingOperationRequest request,
+        CancellationToken cancellationToken)
+    {
+        return CreateAsync(tenantId, RefundOperation, request, requireInvoice: true, requireTargetPlan: false, cancellationToken);
     }
 
     /// <summary>

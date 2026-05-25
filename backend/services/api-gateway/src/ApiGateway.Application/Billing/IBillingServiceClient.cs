@@ -25,7 +25,7 @@ public interface IBillingServiceClient
     /// Forward POST billing operation-intent cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin tao operation.</param>
-    /// <param name="operationType">Loai operation: export, reminder, plan-change, suspension-review.</param>
+    /// <param name="operationType">Loai operation: export, reminder, refund, plan-change, suspension-review.</param>
     /// <param name="request">Payload operation-intent.</param>
     /// <param name="ownerRole">Role Owner tu request header.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
