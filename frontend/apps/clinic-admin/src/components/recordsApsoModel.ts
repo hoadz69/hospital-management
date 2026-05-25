@@ -15,6 +15,25 @@ export type RecordsApsoAttachment = {
   label: string;
 };
 
+export type RecordsVisitContext = typeof visitContext;
+
+export type RecordsEprescribeDraft = {
+  sourceSectionKey: "plan";
+  patient: string;
+  visitSummary: string;
+  medicationSummary: string;
+  attachmentCount: number;
+  statusMessage: string;
+};
+
+export type RecordsAttachmentPreviewDraft = {
+  attachmentId: string;
+  fileName: string;
+  patient: string;
+  visitSummary: string;
+  statusMessage: string;
+};
+
 const expandedBodyBySectionKey: Partial<Record<RecordsApsoSection["key"], string>> = {
   subjective:
     "Bệnh nhân ghi nhận đau đầu nhẹ vào buổi sáng, thỉnh thoảng hồi hộp khi làm việc căng thẳng. Không đau ngực, không khó thở khi gắng sức nhẹ.",
@@ -91,4 +110,45 @@ export function expandRecordsApsoSection(
         }
       : { ...section }
   );
+}
+
+export function createRecordsEprescribeDraft(
+  planSection: RecordsApsoSection | undefined,
+  attachments: readonly RecordsApsoAttachment[],
+  context: RecordsVisitContext
+): RecordsEprescribeDraft | null {
+  if (!planSection || planSection.key !== "plan") {
+    return null;
+  }
+
+  return {
+    sourceSectionKey: "plan",
+    patient: context.patient,
+    visitSummary: context.summary,
+    medicationSummary: planSection.body ?? planSection.helper,
+    attachmentCount: attachments.length,
+    statusMessage:
+      "Draft e-Prescribe local da duoc tao tu Plan; chua goi EMR/e-prescribe API, audit trail hay persistence."
+  };
+}
+
+export function createRecordsAttachmentPreviewDraft(
+  attachmentId: string,
+  attachments: readonly RecordsApsoAttachment[],
+  context: RecordsVisitContext
+): RecordsAttachmentPreviewDraft | null {
+  const attachment = attachments.find((item) => item.id === attachmentId);
+
+  if (!attachment) {
+    return null;
+  }
+
+  return {
+    attachmentId: attachment.id,
+    fileName: attachment.label,
+    patient: context.patient,
+    visitSummary: context.summary,
+    statusMessage:
+      `${attachment.label}: preview local da san sang; chua goi file download API, audit trail hay attachment persistence.`
+  };
 }

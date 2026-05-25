@@ -1,7 +1,13 @@
 import {
   buildRecordsApsoSections,
+  createRecordsAttachmentPreviewDraft,
+  createRecordsEprescribeDraft,
   createRecordsApsoDraft,
   expandRecordsApsoSection,
+  recordsApsoAttachments,
+  visitContext,
+  type RecordsAttachmentPreviewDraft,
+  type RecordsEprescribeDraft,
   type RecordsApsoSection
 } from "../components/recordsApsoModel";
 
@@ -9,9 +15,14 @@ const sourceSections = buildRecordsApsoSections();
 const draftSections = createRecordsApsoDraft(sourceSections);
 const expandedSubjective = expandRecordsApsoSection(draftSections, "subjective");
 const unknownExpanded = expandRecordsApsoSection(draftSections, "missing" as never);
+const planSection = draftSections.find((section) => section.key === "plan");
+const eprescribeDraft = createRecordsEprescribeDraft(planSection, recordsApsoAttachments, visitContext);
+const attachmentPreviewDraft = createRecordsAttachmentPreviewDraft("ecg", recordsApsoAttachments, visitContext);
 
 draftSections satisfies RecordsApsoSection[];
 expandedSubjective satisfies RecordsApsoSection[];
+eprescribeDraft satisfies RecordsEprescribeDraft | null;
+attachmentPreviewDraft satisfies RecordsAttachmentPreviewDraft | null;
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -34,4 +45,28 @@ assert(draftSubjective?.collapsed === true, "Expanding APSO section should not m
 assert(
   unknownExpanded.every((section, index) => section.collapsed === draftSections[index].collapsed),
   "Unknown APSO section key should keep collapsed state unchanged."
+);
+assert(eprescribeDraft !== null, "Plan section should create an e-Prescribe local draft.");
+assert(eprescribeDraft.sourceSectionKey === "plan", "e-Prescribe draft should point to the Plan section.");
+assert(eprescribeDraft.patient === visitContext.patient, "e-Prescribe draft should keep patient context.");
+assert(eprescribeDraft.attachmentCount === recordsApsoAttachments.length, "e-Prescribe draft should summarize attached evidence.");
+assert(
+  eprescribeDraft.statusMessage.includes("chua goi EMR/e-prescribe API"),
+  "e-Prescribe draft should keep backend handoff explicit."
+);
+assert(
+  createRecordsEprescribeDraft(undefined, recordsApsoAttachments, visitContext) === null,
+  "Missing plan section should not invent an e-Prescribe draft."
+);
+assert(attachmentPreviewDraft !== null, "Known APSO attachment should create a preview draft.");
+assert(attachmentPreviewDraft.attachmentId === "ecg", "Attachment preview draft should keep selected attachment id.");
+assert(attachmentPreviewDraft.fileName === "ECG_2026-05-10.pdf", "Attachment preview draft should expose the selected file name.");
+assert(attachmentPreviewDraft.patient === visitContext.patient, "Attachment preview draft should keep patient context.");
+assert(
+  attachmentPreviewDraft.statusMessage.includes("chua goi file download API"),
+  "Attachment preview draft should keep download/audit backend handoff explicit."
+);
+assert(
+  createRecordsAttachmentPreviewDraft("missing", recordsApsoAttachments, visitContext) === null,
+  "Unknown APSO attachment should not invent a preview draft."
 );

@@ -3,10 +3,14 @@ import { computed, ref } from "vue";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildRecordsApsoSections,
+  createRecordsAttachmentPreviewDraft,
+  createRecordsEprescribeDraft,
   createRecordsApsoDraft,
   expandRecordsApsoSection,
   recordsApsoAttachments,
   visitContext,
+  type RecordsAttachmentPreviewDraft,
+  type RecordsEprescribeDraft,
   type RecordsApsoSection,
   type RecordsApsoSectionTone
 } from "../components/recordsApsoModel";
@@ -17,6 +21,8 @@ const loading = ref(false);
 const errorMessage = ref("");
 const recordsActionStatus = ref("");
 const sections = ref(createRecordsApsoDraft(buildRecordsApsoSections()));
+const eprescribeDraft = ref<RecordsEprescribeDraft | null>(null);
+const attachmentPreviewDraft = ref<RecordsAttachmentPreviewDraft | null>(null);
 const primarySections = computed(() => sections.value.filter((section) => !section.collapsed));
 const collapsedSections = computed(() => sections.value.filter((section) => section.collapsed));
 
@@ -34,8 +40,10 @@ function statusTone(): PillTone {
 
 function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsApsoSection) {
   if (action === "prescribe") {
+    eprescribeDraft.value = createRecordsEprescribeDraft(section, recordsApsoAttachments, visitContext);
     recordsActionStatus.value =
-      "UI-only: e-Prescribe chờ EMR/e-prescribe contract và audit trail; chưa gọi persistence.";
+      eprescribeDraft.value?.statusMessage ??
+      "Khong tao duoc draft e-Prescribe vi thieu Plan section trong ho so APSO.";
     return;
   }
 
@@ -44,6 +52,13 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
   }
   recordsActionStatus.value =
     `Da mo ${section?.title ?? "section"} trong APSO draft local; EMR section detail/audit persistence van la backend slice sau.`;
+}
+
+function previewAttachment(attachmentId: string) {
+  attachmentPreviewDraft.value = createRecordsAttachmentPreviewDraft(attachmentId, recordsApsoAttachments, visitContext);
+  recordsActionStatus.value =
+    attachmentPreviewDraft.value?.statusMessage ??
+    "Khong tao duoc preview attachment vi file khong co trong APSO draft.";
 }
 </script>
 
@@ -78,15 +93,15 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
               <h2>{{ section.title }}</h2>
               <p>{{ section.helper }}</p>
             </div>
-            <AppButton v-if="section.key === 'plan'" label="e-Prescribe" @click="recordRecordsAction('prescribe')" />
+            <AppButton v-if="section.key === 'plan'" label="e-Prescribe" @click="recordRecordsAction('prescribe', section)" />
           </header>
 
           <p class="section-body">{{ section.body }}</p>
 
           <div v-if="section.key === 'plan'" class="attachment-row" aria-label="File dinh kem">
-            <span v-for="attachment in recordsApsoAttachments" :key="attachment.id">
+            <button v-for="attachment in recordsApsoAttachments" :key="attachment.id" type="button" @click="previewAttachment(attachment.id)">
               {{ attachment.label }}
-            </span>
+            </button>
           </div>
         </article>
       </section>
@@ -105,6 +120,21 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
       <p v-if="recordsActionStatus" class="records-action-status" role="status" aria-live="polite">
         {{ recordsActionStatus }}
       </p>
+
+      <section v-if="eprescribeDraft" class="eprescribe-draft-card" aria-labelledby="eprescribe-draft-title">
+        <p>Local prescription draft</p>
+        <h2 id="eprescribe-draft-title">e-Prescribe cho {{ eprescribeDraft.patient }}</h2>
+        <span>{{ eprescribeDraft.visitSummary }}</span>
+        <strong>{{ eprescribeDraft.medicationSummary }}</strong>
+        <small>{{ eprescribeDraft.attachmentCount }} file dinh kem; EMR/e-prescribe API va audit trail van la backend slice sau.</small>
+      </section>
+
+      <section v-if="attachmentPreviewDraft" class="attachment-preview-card" aria-labelledby="attachment-preview-title">
+        <p>Local attachment preview</p>
+        <h2 id="attachment-preview-title">{{ attachmentPreviewDraft.fileName }}</h2>
+        <span>{{ attachmentPreviewDraft.patient }} · {{ attachmentPreviewDraft.visitSummary }}</span>
+        <small>Preview local; file download API, audit trail va attachment persistence van la backend slice sau.</small>
+      </section>
     </template>
   </section>
 </template>
@@ -226,6 +256,70 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
   line-height: 18px;
 }
 
+.eprescribe-draft-card,
+.attachment-preview-card {
+  display: grid;
+  gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-status-success) 36%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--color-status-success) 8%, var(--color-surface-elevated));
+}
+
+.attachment-preview-card {
+  border-color: color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.eprescribe-draft-card p,
+.eprescribe-draft-card h2,
+.eprescribe-draft-card span,
+.eprescribe-draft-card strong,
+.eprescribe-draft-card small,
+.attachment-preview-card p,
+.attachment-preview-card h2,
+.attachment-preview-card span,
+.attachment-preview-card small {
+  margin: 0;
+}
+
+.eprescribe-draft-card p,
+.attachment-preview-card p {
+  color: var(--color-status-success);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.attachment-preview-card p {
+  color: var(--color-status-info);
+}
+
+.eprescribe-draft-card h2,
+.attachment-preview-card h2 {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 22px;
+}
+
+.eprescribe-draft-card span,
+.eprescribe-draft-card small,
+.attachment-preview-card span,
+.attachment-preview-card small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.eprescribe-draft-card strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 21px;
+}
+
 .section-marker {
   width: 28px;
   height: 28px;
@@ -268,12 +362,22 @@ function recordRecordsAction(action: "prescribe" | "expand", section?: RecordsAp
   padding-top: 6px;
 }
 
-.attachment-row span {
+.attachment-row button {
+  border: 0;
   border-radius: 6px;
+  padding: 0;
+  background: transparent;
   color: var(--color-brand-primary);
+  font: inherit;
   font-size: 11px;
   font-weight: 800;
   line-height: 15px;
+  cursor: pointer;
+}
+
+.attachment-row button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
+  outline-offset: 3px;
 }
 
 .collapsed-card {
