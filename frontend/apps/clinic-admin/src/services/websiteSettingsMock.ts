@@ -68,6 +68,53 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
           isEnabled: false
         }
       ],
+      navigationItems: [
+        {
+          itemKey: "home",
+          label: "Home",
+          order: 1,
+          level: 0,
+          showInNav: true,
+          showInFooter: false,
+          isHidden: false
+        },
+        {
+          itemKey: "services",
+          label: "Services",
+          order: 2,
+          level: 0,
+          showInNav: true,
+          showInFooter: false,
+          isHidden: false
+        },
+        {
+          itemKey: "doctors",
+          label: "Doctors",
+          order: 3,
+          level: 0,
+          showInNav: true,
+          showInFooter: false,
+          isHidden: false
+        },
+        {
+          itemKey: "blog",
+          label: "Blog",
+          order: 4,
+          level: 0,
+          showInNav: false,
+          showInFooter: true,
+          isHidden: false
+        },
+        {
+          itemKey: "privacy",
+          label: "Privacy policy",
+          order: 5,
+          level: 0,
+          showInNav: false,
+          showInFooter: false,
+          isHidden: true
+        }
+      ],
       updatedAt: new Date().toISOString()
     },
     sliders: [

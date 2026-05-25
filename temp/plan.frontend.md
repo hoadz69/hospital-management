@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-WCMS-NAVIGATION-SETTINGS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Wire Clinic Admin Website Builder Menu Content navigation visibility/order into the existing Website CMS settings save path.
+
+Scope:
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/WebsiteBuilderMenuContentPage.vue`
+- `frontend/apps/clinic-admin/src/components/brandLogoSettingsModel.ts`
+- Website settings/public mock/type-test fixtures.
+- No standalone navigation endpoint, browser smoke, Figma change, FE build/typecheck, or runtime seed/smoke.
+
+Acceptance criteria:
+- Shared FE settings type exposes `navigationItems`.
+- Builder Menu Content hydrates navigation rows from API/mock settings.
+- Visibility changes are saved as item key/label/order/level/nav/footer/hidden flags through settings save.
+- Brand/logo and Website Settings payloads preserve existing navigation settings.
+
+Verify:
+```txt
+GitNexus impact LOW for updateNavigationVisibility and settings contract symbols.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and browser/API smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof and publish diff/audit for navigation changes remain future slices.
+
 **FE-WCMS-HOMEPAGE-MODULE-SETTINGS-01 — Implemented/no-test per owner override.**
 
 Goal:

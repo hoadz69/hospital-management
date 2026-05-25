@@ -52,6 +52,35 @@ const mockWebsiteSettings: WebsiteSettings = {
       isEnabled: true
     }
   ],
+  navigationItems: [
+    {
+      itemKey: "home",
+      label: "Home",
+      order: 1,
+      level: 0,
+      showInNav: true,
+      showInFooter: false,
+      isHidden: false
+    },
+    {
+      itemKey: "services",
+      label: "Services",
+      order: 2,
+      level: 0,
+      showInNav: true,
+      showInFooter: false,
+      isHidden: false
+    },
+    {
+      itemKey: "doctors",
+      label: "Doctors",
+      order: 3,
+      level: 0,
+      showInNav: true,
+      showInFooter: false,
+      isHidden: false
+    }
+  ],
   updatedAt: now
 };
 

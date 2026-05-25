@@ -60,7 +60,8 @@ public sealed class WebsiteCmsOnboardingLogoMetadataClient : IOnboardingLogoMeta
             settings.SocialLinks,
             settings.SeoMeta,
             settings.CustomDomain,
-            settings.HomepageModules);
+            settings.HomepageModules,
+            settings.NavigationItems);
 
         using var putRequest = CreateRequest(HttpMethod.Put, settingsPath, item.TenantId);
         putRequest.Content = JsonContent.Create(request);

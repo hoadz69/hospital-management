@@ -187,7 +187,8 @@ function buildSettingsPayload() {
       ogImageUrl: null
     },
     customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName,
-    homepageModules: modules.value.map(toHomepageModulePayload)
+    homepageModules: modules.value.map(toHomepageModulePayload),
+    navigationItems: settings.value?.navigationItems ?? []
   };
 }
 

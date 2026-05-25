@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import type { WebsitePage, WebsitePageMutationRequest, WebsitePageSection } from "@clinic-saas/shared-types";
+import type {
+  WebsiteNavigationItem,
+  WebsitePage,
+  WebsitePageMutationRequest,
+  WebsitePageSection,
+  WebsiteSettings,
+  WebsiteSettingsUpdateRequest
+} from "@clinic-saas/shared-types";
 import { computed, onMounted, ref } from "vue";
 import {
   builderContentPages,
@@ -16,6 +23,7 @@ const navigationRows = ref<BuilderNavigationRow[]>(builderNavigationRows.map((ro
 const selectedPageId = ref(builderContentPages.find((page) => page.isSelected)?.id ?? builderContentPages[0]?.id ?? "home");
 const autosaveStatus = ref("Đang tải page content từ Website CMS...");
 const pages = ref<WebsitePage[]>([]);
+const settings = ref<WebsiteSettings | null>(null);
 const selectedPage = ref<WebsitePage | null>(null);
 const isLoadingPages = ref(false);
 const isSavingPage = ref(false);
@@ -73,13 +81,67 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
       : row
   );
 
-  autosaveStatus.value = `Đã cập nhật visibility local cho ${rowId}: ${target}. Navigation API riêng vẫn là slice sau.`;
+  autosaveStatus.value = `Đã cập nhật visibility draft cho ${rowId}: ${target}. Bấm lưu navigation để ghi Website CMS settings.`;
   const row = navigationRows.value.find((item) => item.id === rowId);
   websiteMenuActionDraft.value = {
-    label: "Local navigation visibility draft",
+    label: "Navigation visibility draft",
     title: row?.label ?? rowId,
-    detail: `${rowId}: visibility đã đổi sang ${target} trong navigation tree local.`,
-    backendScope: "Website CMS navigation order/visibility API, nested menu persistence và publish diff/audit vẫn là backend/provider scope sau."
+    detail: `${rowId}: visibility đã đổi sang ${target} trong navigation tree draft.`,
+    backendScope: "Website CMS settings API lưu navigation visibility/order; nested menu sâu và publish diff/audit vẫn là scope sau."
+  };
+}
+
+function normalizeNavigationRows(source: WebsiteNavigationItem[] | undefined): BuilderNavigationRow[] {
+  if (!source || source.length === 0) {
+    return builderNavigationRows.map((row) => ({ ...row }));
+  }
+
+  return source
+    .map((item) => ({
+      id: item.itemKey,
+      label: item.label,
+      level: item.level === 1 ? 1 as const : 0 as const,
+      visibility: {
+        nav: item.showInNav,
+        footer: item.showInFooter,
+        hidden: item.isHidden
+      }
+    }))
+    .sort((left, right) => {
+      const leftOrder = source.find((item) => item.itemKey === left.id)?.order ?? 0;
+      const rightOrder = source.find((item) => item.itemKey === right.id)?.order ?? 0;
+      return leftOrder - rightOrder;
+    });
+}
+
+function toNavigationItems(): WebsiteNavigationItem[] {
+  return navigationRows.value.map((row, index) => ({
+    itemKey: row.id,
+    label: row.label,
+    order: index + 1,
+    level: row.level,
+    showInNav: row.visibility.nav,
+    showInFooter: row.visibility.footer,
+    isHidden: row.visibility.hidden
+  }));
+}
+
+function buildSettingsPayload(): WebsiteSettingsUpdateRequest | null {
+  if (!settings.value) {
+    return null;
+  }
+
+  return {
+    themeKey: settings.value.themeKey,
+    logoUrl: settings.value.logoUrl,
+    faviconUrl: settings.value.faviconUrl,
+    brandColors: settings.value.brandColors,
+    contactInfo: settings.value.contactInfo,
+    socialLinks: settings.value.socialLinks,
+    seoMeta: settings.value.seoMeta,
+    customDomain: settings.value.customDomain,
+    homepageModules: settings.value.homepageModules,
+    navigationItems: toNavigationItems()
   };
 }
 
@@ -153,7 +215,13 @@ async function loadPages() {
   autosaveStatus.value = "Đang tải danh sách page từ Website CMS...";
 
   try {
-    pages.value = await websiteSettingsClient.listPages();
+    const [snapshot, cmsPages] = await Promise.all([
+      websiteSettingsClient.loadWebsiteSettings(),
+      websiteSettingsClient.listPages()
+    ]);
+    settings.value = snapshot.settings;
+    navigationRows.value = normalizeNavigationRows(snapshot.settings.navigationItems);
+    pages.value = cmsPages;
     const firstPage = pages.value[0]?.pageKey ?? selectedPageId.value;
     await loadPage(firstPage);
   } catch (error) {
@@ -164,6 +232,28 @@ async function loadPages() {
     }
   } finally {
     isLoadingPages.value = false;
+  }
+}
+
+async function saveNavigationSettings() {
+  const payload = buildSettingsPayload();
+  if (!payload) {
+    autosaveStatus.value = "Chưa tải được Website CMS settings; không thể lưu navigation.";
+    return;
+  }
+
+  isSavingPage.value = true;
+  autosaveStatus.value = "Đang lưu navigation visibility qua Website CMS settings...";
+
+  try {
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings(payload);
+    settings.value = snapshot.settings;
+    navigationRows.value = normalizeNavigationRows(snapshot.settings.navigationItems);
+    autosaveStatus.value = "Đã lưu navigation visibility/order qua Website CMS settings.";
+  } catch (error) {
+    autosaveStatus.value = error instanceof Error ? error.message : "Không lưu được navigation settings.";
+  } finally {
+    isSavingPage.value = false;
   }
 }
 
@@ -246,6 +336,9 @@ onMounted(loadPages);
           <span>{{ visibilityCounts.footer }} footer</span>
           <span>{{ visibilityCounts.hidden }} hidden</span>
         </div>
+        <button type="button" :disabled="isLoadingPages || isSavingPage" @click="saveNavigationSettings">
+          Lưu navigation
+        </button>
       </header>
       <p class="autosave-status" role="status" aria-live="polite">{{ autosaveStatus }}</p>
 

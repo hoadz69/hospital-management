@@ -19,6 +19,16 @@ export type WebsiteHomepageModule = {
   isEnabled: boolean;
 };
 
+export type WebsiteNavigationItem = {
+  itemKey: string;
+  label: string;
+  order: number;
+  level: number;
+  showInNav: boolean;
+  showInFooter: boolean;
+  isHidden: boolean;
+};
+
 export type WebsiteSettings = {
   tenantId: string;
   themeKey: string;
@@ -30,6 +40,7 @@ export type WebsiteSettings = {
   seoMeta: WebsiteSeoMeta;
   customDomain: string | null;
   homepageModules: WebsiteHomepageModule[];
+  navigationItems: WebsiteNavigationItem[];
   updatedAt: string;
 };
 
@@ -43,6 +54,7 @@ export type WebsiteSettingsUpdateRequest = {
   seoMeta: WebsiteSeoMeta;
   customDomain: string | null;
   homepageModules?: WebsiteHomepageModule[];
+  navigationItems?: WebsiteNavigationItem[];
 };
 
 export type WebsiteLogoAssetResponse = {

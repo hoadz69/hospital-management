@@ -48,14 +48,15 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         UpsertWebsiteSettingsRequest request,
         CancellationToken cancellationToken)
     {
-        var existingDocument = request.HomepageModules is null
+        var existingDocument = request.HomepageModules is null || request.NavigationItems is null
             ? await _settings.Find(item => item.TenantId == ToTenantKey(tenantId)).FirstOrDefaultAsync(cancellationToken)
             : null;
         var document = WebsiteSettingsDocument.FromRequest(
             tenantId,
             request,
             DateTime.UtcNow,
-            existingDocument?.HomepageModules);
+            existingDocument?.HomepageModules,
+            existingDocument?.NavigationItems);
         await _settings.ReplaceOneAsync(
             item => item.Id == document.Id,
             document,
@@ -462,6 +463,9 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         [BsonElement("homepage_modules")]
         public List<WebsiteHomepageModuleDocument> HomepageModules { get; set; } = [];
 
+        [BsonElement("navigation_items")]
+        public List<WebsiteNavigationItemDocument> NavigationItems { get; set; } = [];
+
         [BsonElement("updated_at_utc")]
         public DateTime UpdatedAtUtc { get; set; }
 
@@ -469,7 +473,8 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
             Guid tenantId,
             UpsertWebsiteSettingsRequest request,
             DateTime now,
-            IReadOnlyList<WebsiteHomepageModuleDocument>? existingHomepageModules = null)
+            IReadOnlyList<WebsiteHomepageModuleDocument>? existingHomepageModules = null,
+            IReadOnlyList<WebsiteNavigationItemDocument>? existingNavigationItems = null)
         {
             return new WebsiteSettingsDocument
             {
@@ -488,6 +493,12 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                     : request.HomepageModules
                         .OrderBy(module => module.Order)
                         .Select(WebsiteHomepageModuleDocument.FromContract)
+                        .ToList(),
+                NavigationItems = request.NavigationItems is null
+                    ? existingNavigationItems?.Select(WebsiteNavigationItemDocument.Copy).ToList() ?? []
+                    : request.NavigationItems
+                        .OrderBy(item => item.Order)
+                        .Select(WebsiteNavigationItemDocument.FromContract)
                         .ToList(),
                 UpdatedAtUtc = now
             };
@@ -509,6 +520,10 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 HomepageModules
                     .OrderBy(module => module.Order)
                     .Select(module => module.ToContract())
+                    .ToArray(),
+                NavigationItems
+                    .OrderBy(item => item.Order)
+                    .Select(item => item.ToContract())
                     .ToArray());
         }
     }
@@ -551,6 +566,63 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 Label = module.Label.Trim(),
                 Order = module.Order,
                 IsEnabled = module.IsEnabled
+            };
+        }
+    }
+
+    private sealed class WebsiteNavigationItemDocument
+    {
+        [BsonElement("item_key")]
+        public string ItemKey { get; set; } = string.Empty;
+
+        [BsonElement("label")]
+        public string Label { get; set; } = string.Empty;
+
+        [BsonElement("order")]
+        public int Order { get; set; }
+
+        [BsonElement("level")]
+        public int Level { get; set; }
+
+        [BsonElement("show_in_nav")]
+        public bool ShowInNav { get; set; }
+
+        [BsonElement("show_in_footer")]
+        public bool ShowInFooter { get; set; }
+
+        [BsonElement("is_hidden")]
+        public bool IsHidden { get; set; }
+
+        public WebsiteNavigationItem ToContract()
+        {
+            return new WebsiteNavigationItem(ItemKey, Label, Order, Level, ShowInNav, ShowInFooter, IsHidden);
+        }
+
+        public static WebsiteNavigationItemDocument Copy(WebsiteNavigationItemDocument item)
+        {
+            return new WebsiteNavigationItemDocument
+            {
+                ItemKey = item.ItemKey,
+                Label = item.Label,
+                Order = item.Order,
+                Level = item.Level,
+                ShowInNav = item.ShowInNav,
+                ShowInFooter = item.ShowInFooter,
+                IsHidden = item.IsHidden
+            };
+        }
+
+        public static WebsiteNavigationItemDocument FromContract(WebsiteNavigationItem item)
+        {
+            return new WebsiteNavigationItemDocument
+            {
+                ItemKey = item.ItemKey.Trim(),
+                Label = item.Label.Trim(),
+                Order = item.Order,
+                Level = item.Level,
+                ShowInNav = item.ShowInNav,
+                ShowInFooter = item.ShowInFooter,
+                IsHidden = item.IsHidden
             };
         }
     }

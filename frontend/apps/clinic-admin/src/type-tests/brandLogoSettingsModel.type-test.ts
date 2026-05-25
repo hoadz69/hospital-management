@@ -39,6 +39,17 @@ const settings: WebsiteSettings = {
       isEnabled: true
     }
   ],
+  navigationItems: [
+    {
+      itemKey: "home",
+      label: "Home",
+      order: 1,
+      level: 0,
+      showInNav: true,
+      showInFooter: false,
+      isHidden: false
+    }
+  ],
   updatedAt: "2026-05-22T00:00:00.000Z"
 };
 

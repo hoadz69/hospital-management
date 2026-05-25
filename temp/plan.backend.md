@@ -6,6 +6,38 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-NAVIGATION-SETTINGS-01 — Implemented/no-test per owner override.**
+
+Goal:
+- Persist navigation menu visibility/order as part of tenant-scoped Website CMS settings so Builder Menu Content visibility toggles can move beyond local handoff.
+
+Scope:
+- Website CMS shared settings contracts + handler validation + Mongo `website_settings` document.
+- Tenant logo metadata worker preserves navigation settings when it updates logo URL through the settings contract.
+- No standalone navigation endpoint, deep nested menu model, publish diff expansion, background worker, runtime Mongo smoke, build, or tests.
+
+Files touched:
+- `backend/shared/contracts/WebsiteCms/WebsiteCmsContracts.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Application/Website/WebsiteCmsHandler.cs`
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/tenant-service/src/TenantService.Infrastructure/Onboarding/WebsiteCmsOnboardingLogoMetadataClient.cs`
+
+Acceptance criteria:
+- Settings response can return ordered `NavigationItems`.
+- Settings update can persist item key/label/order/level/nav/footer/hidden flags.
+- Older clients that omit `NavigationItems` do not wipe existing navigation configuration.
+- Logo metadata worker forwards existing navigation settings when writing logo metadata.
+
+Verify:
+```txt
+GitNexus impact LOW for UpsertWebsiteSettingsRequest, WebsiteSettingsDocument, and navigation page handler.
+git diff --check PASS with LF/CRLF warnings only.
+Build/tests/runtime smoke skipped by owner instruction "khong can test".
+```
+
+Current stopping point:
+- Source-local implemented. Publish diff/audit rows and deeper nested menu persistence remain future slices.
+
 **BE-WCMS-HOMEPAGE-MODULE-SETTINGS-01 — Implemented/no-test per owner override.**
 
 Goal:

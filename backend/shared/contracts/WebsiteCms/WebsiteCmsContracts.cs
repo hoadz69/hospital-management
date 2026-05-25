@@ -12,6 +12,7 @@ namespace ClinicSaaS.Contracts.WebsiteCms;
 /// <param name="SeoMeta">Metadata SEO mặc định.</param>
 /// <param name="CustomDomain">Domain public đang chọn nếu có.</param>
 /// <param name="HomepageModules">Danh sách module trang chủ cần lưu thứ tự và trạng thái hiển thị.</param>
+/// <param name="NavigationItems">Danh sách menu navigation cần lưu thứ tự, cấp lồng và vị trí hiển thị.</param>
 public sealed record UpsertWebsiteSettingsRequest(
     string ThemeKey,
     string? LogoUrl,
@@ -21,7 +22,8 @@ public sealed record UpsertWebsiteSettingsRequest(
     IReadOnlyDictionary<string, string> SocialLinks,
     WebsiteSeoMeta SeoMeta,
     string? CustomDomain,
-    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null);
+    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null,
+    IReadOnlyList<WebsiteNavigationItem>? NavigationItems = null);
 
 /// <summary>
 /// Response settings website của một tenant.
@@ -37,6 +39,7 @@ public sealed record UpsertWebsiteSettingsRequest(
 /// <param name="CustomDomain">Domain public đang chọn nếu có.</param>
 /// <param name="UpdatedAtUtc">Thời điểm settings được cập nhật dummy.</param>
 /// <param name="HomepageModules">Danh sách module trang chủ theo thứ tự hiển thị đã lưu.</param>
+/// <param name="NavigationItems">Danh sách menu navigation theo thứ tự, cấp lồng và vị trí hiển thị đã lưu.</param>
 public sealed record WebsiteSettingsResponse(
     Guid TenantId,
     string ThemeKey,
@@ -48,7 +51,8 @@ public sealed record WebsiteSettingsResponse(
     WebsiteSeoMeta SeoMeta,
     string? CustomDomain,
     DateTimeOffset UpdatedAtUtc,
-    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null);
+    IReadOnlyList<WebsiteHomepageModule>? HomepageModules = null,
+    IReadOnlyList<WebsiteNavigationItem>? NavigationItems = null);
 
 /// <summary>
 /// Response sau khi Website CMS lưu file logo public của tenant.
@@ -101,6 +105,25 @@ public sealed record WebsiteHomepageModule(
     string Label,
     int Order,
     bool IsEnabled);
+
+/// <summary>
+/// Cấu hình một dòng navigation trong Website CMS settings.
+/// </summary>
+/// <param name="ItemKey">Khóa ổn định để UI và public website nhận diện menu item.</param>
+/// <param name="Label">Tên hiển thị của menu item.</param>
+/// <param name="Order">Thứ tự hiển thị trong navigation tree.</param>
+/// <param name="Level">Cấp lồng menu, 0 là cấp gốc.</param>
+/// <param name="ShowInNav">Cho biết item có hiển thị ở navigation chính không.</param>
+/// <param name="ShowInFooter">Cho biết item có hiển thị ở footer không.</param>
+/// <param name="IsHidden">Cho biết item có bị ẩn khỏi public surface không.</param>
+public sealed record WebsiteNavigationItem(
+    string ItemKey,
+    string Label,
+    int Order,
+    int Level,
+    bool ShowInNav,
+    bool ShowInFooter,
+    bool IsHidden);
 
 /// <summary>
 /// Request tạo hoặc cập nhật một slide homepage.

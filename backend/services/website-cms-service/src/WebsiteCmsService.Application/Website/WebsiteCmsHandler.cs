@@ -71,6 +71,15 @@ public sealed class WebsiteCmsHandler(
             return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("homepageModules", "Homepage modules require key, label and non-negative order."));
         }
 
+        if (request.NavigationItems?.Any(item =>
+            string.IsNullOrWhiteSpace(item.ItemKey)
+            || string.IsNullOrWhiteSpace(item.Label)
+            || item.Order < 0
+            || item.Level < 0) == true)
+        {
+            return Result<WebsiteSettingsResponse>.Failure(WebsiteCmsContractErrors.Validation("navigationItems", "Navigation items require key, label, non-negative order and level."));
+        }
+
         var response = await repository.UpsertSettingsAsync(tenantId, request, cancellationToken);
         return Result<WebsiteSettingsResponse>.Success(response);
     }
@@ -390,6 +399,14 @@ public sealed class WebsiteCmsHandler(
                 new WebsiteHomepageModule("services", "Dịch vụ nổi bật", 2, true),
                 new WebsiteHomepageModule("doctors", "Bác sĩ phụ trách", 3, true),
                 new WebsiteHomepageModule("articles", "Bài viết sức khỏe", 4, false)
+            ],
+            [
+                new WebsiteNavigationItem("home", "Home", 1, 0, true, false, false),
+                new WebsiteNavigationItem("services", "Services", 2, 0, true, false, false),
+                new WebsiteNavigationItem("doctors", "Doctors", 3, 0, true, false, false),
+                new WebsiteNavigationItem("about", "About", 4, 0, true, false, false),
+                new WebsiteNavigationItem("blog", "Blog", 5, 0, false, true, false),
+                new WebsiteNavigationItem("privacy", "Privacy policy", 6, 0, false, false, true)
             ]);
     }
 

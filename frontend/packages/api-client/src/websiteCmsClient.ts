@@ -11,6 +11,7 @@ import type {
   WebsitePublishRestoreResponse,
   WebsitePublishResponse,
   WebsiteHomepageModule,
+  WebsiteNavigationItem,
   WebsiteLogoAssetResponse,
   WebsitePage,
   WebsitePageList,
@@ -97,6 +98,7 @@ export type WebsiteCmsClient = {
 
 export type {
   WebsiteHomepageModule,
+  WebsiteNavigationItem,
   WebsiteLogoAssetResponse,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
@@ -187,6 +189,25 @@ function toHomepageModules(value: unknown): WebsiteHomepageModule[] {
     .sort((left, right) => left.order - right.order);
 }
 
+function toNavigationItems(value: unknown): WebsiteNavigationItem[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter(isRecord)
+    .map((item, index) => ({
+      itemKey: toString(item.itemKey, toString(item.ItemKey, `item-${index + 1}`)),
+      label: toString(item.label, toString(item.Label, `Item ${index + 1}`)),
+      order: toNumber(item.order, toNumber(item.Order, index + 1)),
+      level: toNumber(item.level, toNumber(item.Level)),
+      showInNav: toBoolean(item.showInNav, toBoolean(item.ShowInNav)),
+      showInFooter: toBoolean(item.showInFooter, toBoolean(item.ShowInFooter)),
+      isHidden: toBoolean(item.isHidden, toBoolean(item.IsHidden))
+    }))
+    .sort((left, right) => left.order - right.order);
+}
+
 function unwrapItems<T>(payload: ItemsEnvelope<T> | T[]): T[] {
   if (Array.isArray(payload)) {
     return payload;
@@ -220,6 +241,7 @@ function adaptSettings(raw: BackendWebsiteSettings): WebsiteSettings {
     },
     customDomain: toNullableString(raw.customDomain),
     homepageModules: toHomepageModules(raw.homepageModules),
+    navigationItems: toNavigationItems(raw.navigationItems),
     updatedAt: toString(raw.updatedAt, toString(raw.updatedAtUtc, ""))
   };
 }
