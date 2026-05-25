@@ -47,7 +47,9 @@ public sealed class CustomerEndpointTests
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/insurance"),
             ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/emergency-contact"),
-            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/medical-background")
+            ("PUT", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/medical-background"),
+            ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions"),
+            ("POST", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/portal-actions")
         };
 
         foreach (var (method, route) in expectedRoutes)
@@ -373,6 +375,72 @@ public sealed class CustomerEndpointTests
                 context.Operation == "medical-background.update"
                 && context.FieldKeys.Contains("allergy_drug")
                 && context.AuditReason == "Cap nhat tien su va di ung theo yeu cau benh nhan"));
+    }
+
+    [Fact]
+    public async Task RegisterPatientPortalActionRoute_ValidTenantHeader_PersistsAudit()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        fixture.PatientRepository.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Mai Lan",
+            Phone = "0901234567",
+            Status = "active"
+        });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients/{patientId}/portal-actions");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Correlation-Id", "corr-patient-portal");
+        request.Content = JsonContent.Create(new RegisterPatientPortalActionRequest(
+            "mark-read",
+            "lab-results",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            "Benh nhan xem ket qua"));
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<PatientPortalActionAuditResponse>();
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, body.PatientId);
+        Assert.Equal("mark-read", body.ActionType);
+        await fixture.PatientRepository.Received(1).InsertPatientPortalActionAuditAsync(Arg.Is<PatientPortalActionAuditEntry>(entry =>
+            entry.TenantId == tenantId
+            && entry.PatientId == patientId
+            && entry.ActionType == "mark-read"
+            && entry.Surface == "lab-results"
+            && entry.AuditReason == "Benh nhan xem ket qua"
+            && entry.CorrelationId == "corr-patient-portal"));
+    }
+
+    [Fact]
+    public async Task RegisterPatientPortalActionRoute_MissingAuditReason_ReturnsBadRequestWithoutAudit()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients/{patientId}/portal-actions");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Content = JsonContent.Create(new RegisterPatientPortalActionRequest(
+            "mark-read",
+            "lab-results",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            ""));
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.PatientRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await fixture.PatientRepository.DidNotReceive().InsertPatientPortalActionAuditAsync(
+            Arg.Any<PatientPortalActionAuditEntry>());
     }
 
     private static async Task<CustomerFixture> CreateFixtureAsync()

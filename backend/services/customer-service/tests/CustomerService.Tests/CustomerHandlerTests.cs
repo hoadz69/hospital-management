@@ -322,6 +322,90 @@ public class CustomerHandlerTests
     }
 
     [Fact]
+    public async Task RegisterPatientPortalAction_ValidInput_PersistsAuditForExistingPatient()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns(new PatientEntity
+        {
+            Id = patientId,
+            TenantId = tenantId,
+            FullName = "Mai Lan",
+            Phone = "0901234567",
+            Status = "active"
+        });
+
+        var result = await _handler.RegisterPatientPortalActionAsync(
+            tenantId,
+            patientId,
+            " mark-read ",
+            " lab-results ",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            "Benh nhan xem ket qua",
+            "patient-portal-user",
+            "corr-patient-portal");
+
+        Assert.NotNull(result);
+        Assert.Equal(tenantId, result.TenantId);
+        Assert.Equal(patientId, result.PatientId);
+        Assert.Equal("mark-read", result.ActionType);
+        Assert.Equal("lab-results", result.Surface);
+        await _repo.Received(1).InsertPatientPortalActionAuditAsync(Arg.Is<PatientPortalActionAuditEntry>(entry =>
+            entry.TenantId == tenantId
+            && entry.PatientId == patientId
+            && entry.ActionType == "mark-read"
+            && entry.Surface == "lab-results"
+            && entry.TargetId == "lab-cbc-20260510"
+            && entry.AuditReason == "Benh nhan xem ket qua"
+            && entry.ActorId == "patient-portal-user"
+            && entry.CorrelationId == "corr-patient-portal"));
+    }
+
+    [Fact]
+    public async Task RegisterPatientPortalAction_MissingPatient_ReturnsNullWithoutAudit()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        _repo.GetByIdAsync(tenantId, patientId).Returns((PatientEntity?)null);
+
+        var result = await _handler.RegisterPatientPortalActionAsync(
+            tenantId,
+            patientId,
+            "mark-read",
+            "lab-results",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            "Benh nhan xem ket qua",
+            "patient-portal-user",
+            "corr-patient-portal");
+
+        Assert.Null(result);
+        await _repo.DidNotReceive().InsertPatientPortalActionAuditAsync(Arg.Any<PatientPortalActionAuditEntry>());
+    }
+
+    [Fact]
+    public async Task RegisterPatientPortalAction_EmptyAuditReason_ThrowsWithoutRepository()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _handler.RegisterPatientPortalActionAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "mark-read",
+            "lab-results",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            "",
+            "patient-portal-user",
+            "corr-patient-portal"));
+
+        await _repo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await _repo.DidNotReceive().InsertPatientPortalActionAuditAsync(Arg.Any<PatientPortalActionAuditEntry>());
+    }
+
+    [Fact]
     public async Task UpdatePatientMedicalBackground_EmptyAuditReason_ThrowsWithoutUpdate()
     {
         var tenantId = Guid.NewGuid();

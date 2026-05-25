@@ -117,6 +117,25 @@ public sealed class CustomerServiceClientTests
         Assert.Equal("corr-medical", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
     }
 
+    [Fact]
+    public async Task RegisterPatientPortalActionAsync_ForwardsPostBody()
+    {
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+        await using var body = new MemoryStream("""{"actionType":"mark-read"}"""u8.ToArray());
+
+        using var response = await client.RegisterPatientPortalActionAsync(tenantId, patientId, body, "corr-patient-portal", CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal($"/api/tenants/{tenantId}/patients/{patientId}/portal-actions", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal("application/json", handler.Request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal(tenantId.ToString(), handler.Request.Headers.GetValues("X-Tenant-Id").Single());
+        Assert.Equal("corr-patient-portal", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
     private static CustomerServiceClient CreateClient(HttpMessageHandler handler)
     {
         var httpClient = new HttpClient(handler)

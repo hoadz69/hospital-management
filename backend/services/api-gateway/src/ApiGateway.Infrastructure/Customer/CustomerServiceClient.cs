@@ -75,6 +75,126 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc audit hành động patient portal của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit portal.</param>
+    /// <param name="limit">Số dòng audit tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListPatientPortalActionsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/portal-actions{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để ghi audit hành động patient portal.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân phát sinh hành động portal.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> RegisterPatientPortalActionAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients/{patientId}/portal-actions");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc danh sách kết quả xét nghiệm của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc kết quả xét nghiệm.</param>
+    /// <param name="limit">Số dòng kết quả tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListPatientLabResultsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/lab-results{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc chi tiết một kết quả xét nghiệm của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc kết quả xét nghiệm.</param>
+    /// <param name="labResultId">ID kết quả xét nghiệm cần đọc.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> GetPatientLabResultAsync(Guid tenantId, Guid patientId, Guid labResultId, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/lab-results/{labResultId}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi PUT sang Customer Service để đánh dấu một kết quả xét nghiệm đã đọc.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="labResultId">ID kết quả xét nghiệm cần đánh dấu đã đọc.</param>
+    /// <param name="body">Request body JSON chứa audit reason.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> MarkPatientLabResultReadAsync(Guid tenantId, Guid patientId, Guid labResultId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/patients/{patientId}/lab-results/{labResultId}/read");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc danh sách thread tin nhắn của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc thread tin nhắn.</param>
+    /// <param name="limit">Số thread tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListPatientMessageThreadsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/messages{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc chi tiết một thread tin nhắn của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc thread tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đọc.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> GetPatientMessageThreadAsync(Guid tenantId, Guid patientId, Guid threadId, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/messages/{threadId}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
     {
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());

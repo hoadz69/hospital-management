@@ -100,6 +100,42 @@ public class DapperPatientRepositoryTests
         Assert.Equal("Cap nhat PII benh nhan", connection.CapturedParameters["AuditReason"]);
     }
 
+    [Fact]
+    public async Task InsertPatientPortalActionAuditAsync_SendsTenantPatientAndActionParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        var auditId = Guid.NewGuid();
+        var createdAt = new DateTime(2026, 5, 25, 10, 30, 0, DateTimeKind.Utc);
+
+        await repository.InsertPatientPortalActionAuditAsync(new PatientPortalActionAuditEntry(
+            auditId,
+            tenantId,
+            patientId,
+            "mark-read",
+            "lab-results",
+            "lab-cbc-20260510",
+            "Cong thuc mau",
+            "Danh dau da doc tu patient portal",
+            "Benh nhan xem ket qua",
+            "patient-portal-user",
+            "corr-patient-portal",
+            createdAt));
+
+        Assert.Equal(auditId, connection.CapturedParameters["Id"]);
+        Assert.Equal(tenantId, connection.CapturedParameters["TenantId"]);
+        Assert.Equal(patientId, connection.CapturedParameters["PatientId"]);
+        Assert.Equal("mark-read", connection.CapturedParameters["ActionType"]);
+        Assert.Equal("lab-results", connection.CapturedParameters["Surface"]);
+        Assert.Equal("lab-cbc-20260510", connection.CapturedParameters["TargetId"]);
+        Assert.Equal("Benh nhan xem ket qua", connection.CapturedParameters["AuditReason"]);
+        Assert.Equal("patient-portal-user", connection.CapturedParameters["ActorId"]);
+        Assert.Equal("corr-patient-portal", connection.CapturedParameters["CorrelationId"]);
+        Assert.Equal(createdAt, connection.CapturedParameters["CreatedAtUtc"]);
+    }
+
     private static DapperPatientRepository CreateRepository(CapturingDbConnection connection)
     {
         var constructor = typeof(DapperPatientRepository).GetConstructor(

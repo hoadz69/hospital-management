@@ -40,6 +40,34 @@ public sealed class DapperPatientRepository : IPatientRepository
         created_at AS CreatedAt,
         updated_at AS UpdatedAt
         """;
+    private const string PatientLabResultSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        patient_id AS PatientId,
+        name AS Name,
+        result_date AS ResultDate,
+        ordering_doctor AS OrderingDoctor,
+        status AS Status,
+        unread AS Unread,
+        values_json::text AS ValuesJson,
+        notes AS Notes,
+        released_at_utc AS ReleasedAtUtc,
+        created_at_utc AS CreatedAtUtc,
+        updated_at_utc AS UpdatedAtUtc
+        """;
+    private const string PatientMessageThreadSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        patient_id AS PatientId,
+        doctor_name AS DoctorName,
+        specialty AS Specialty,
+        last_message AS LastMessage,
+        last_message_at_utc AS LastMessageAtUtc,
+        unread_count AS UnreadCount,
+        messages_json::text AS MessagesJson,
+        created_at_utc AS CreatedAtUtc,
+        updated_at_utc AS UpdatedAtUtc
+        """;
 
     public DapperPatientRepository(IConfiguration configuration, IPatientFieldProtector fieldProtector)
     {
@@ -171,6 +199,174 @@ public sealed class DapperPatientRepository : IPatientRepository
             ToDbWriteParameters(entity));
     }
 
+    /// <summary>
+    /// Lưu audit hành động patient portal vào bảng tenant-scoped của Customer Service.
+    /// </summary>
+    /// <param name="entry">Audit entry đã validate ở Application layer.</param>
+    /// <returns>Task hoàn tất khi câu lệnh INSERT đã chạy xong.</returns>
+    public async Task InsertPatientPortalActionAuditAsync(PatientPortalActionAuditEntry entry)
+    {
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            INSERT INTO customer.patient_portal_action_audit_logs
+                (id, tenant_id, patient_id, action_type, surface, target_id, target_label, detail, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @PatientId, @ActionType, @Surface, @TargetId, @TargetLabel, @Detail, @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            entry);
+    }
+
+    /// <summary>
+    /// Đọc các audit hành động patient portal mới nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu audit rows.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit.</param>
+    /// <param name="limit">Số dòng tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách audit rows mới nhất trước.</returns>
+    public async Task<IReadOnlyList<PatientPortalActionAuditEntry>> ListPatientPortalActionAuditsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientPortalActionAuditEntry>(
+            """
+            SELECT
+                id AS Id,
+                tenant_id AS TenantId,
+                patient_id AS PatientId,
+                action_type AS ActionType,
+                surface AS Surface,
+                target_id AS TargetId,
+                target_label AS TargetLabel,
+                detail AS Detail,
+                audit_reason AS AuditReason,
+                actor_id AS ActorId,
+                correlation_id AS CorrelationId,
+                created_at_utc AS CreatedAtUtc
+            FROM customer.patient_portal_action_audit_logs
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
+    }
+
+    /// <summary>
+    /// Đọc các kết quả xét nghiệm mới nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu kết quả xét nghiệm.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc kết quả xét nghiệm.</param>
+    /// <param name="limit">Số dòng tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách kết quả xét nghiệm mới nhất trước.</returns>
+    public async Task<IReadOnlyList<PatientLabResultEntry>> ListPatientLabResultsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientLabResultEntry>(
+            $"""
+            SELECT {PatientLabResultSelectColumns}
+            FROM customer.patient_lab_results
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY result_date DESC, released_at_utc DESC NULLS LAST, created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
+    }
+
+    /// <summary>
+    /// Đọc chi tiết một kết quả xét nghiệm theo tenant, bệnh nhân và ID kết quả.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu kết quả xét nghiệm.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc kết quả xét nghiệm.</param>
+    /// <param name="labResultId">ID kết quả xét nghiệm cần đọc.</param>
+    /// <returns>Kết quả xét nghiệm nếu tìm thấy trong đúng scope; ngược lại trả null.</returns>
+    public async Task<PatientLabResultEntry?> GetPatientLabResultAsync(Guid tenantId, Guid patientId, Guid labResultId)
+    {
+        using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<PatientLabResultEntry>(
+            $"""
+            SELECT {PatientLabResultSelectColumns}
+            FROM customer.patient_lab_results
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @LabResultId
+            """,
+            new { TenantId = tenantId, PatientId = patientId, LabResultId = labResultId });
+    }
+
+    /// <summary>
+    /// Đánh dấu kết quả xét nghiệm đã đọc và ghi audit portal trong cùng transaction.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu kết quả xét nghiệm.</param>
+    /// <param name="patientId">Bệnh nhân cần cập nhật trạng thái đọc.</param>
+    /// <param name="labResultId">ID kết quả xét nghiệm cần đánh dấu đã đọc.</param>
+    /// <param name="auditEntry">Audit entry đã chuẩn hóa ở Application layer.</param>
+    /// <returns>Kết quả xét nghiệm sau cập nhật nếu tìm thấy trong đúng scope; ngược lại trả null.</returns>
+    public async Task<PatientLabResultEntry?> MarkPatientLabResultReadAsync(Guid tenantId, Guid patientId, Guid labResultId, PatientPortalActionAuditEntry auditEntry)
+    {
+        using var db = CreateConnection();
+        db.Open();
+        using var transaction = db.BeginTransaction();
+
+        var updated = await db.QuerySingleOrDefaultAsync<PatientLabResultEntry>(
+            $"""
+            UPDATE customer.patient_lab_results
+            SET unread = false,
+                updated_at_utc = now()
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @LabResultId
+            RETURNING {PatientLabResultSelectColumns}
+            """,
+            new { TenantId = tenantId, PatientId = patientId, LabResultId = labResultId },
+            transaction);
+
+        if (updated is not null)
+        {
+            await InsertPatientPortalActionAuditAsync(db, transaction, auditEntry);
+        }
+
+        transaction.Commit();
+        return updated;
+    }
+
+    /// <summary>
+    /// Đọc các thread tin nhắn mới nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc thread tin nhắn.</param>
+    /// <param name="limit">Số thread tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách thread tin nhắn mới nhất trước.</returns>
+    public async Task<IReadOnlyList<PatientMessageThreadEntry>> ListPatientMessageThreadsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientMessageThreadEntry>(
+            $"""
+            SELECT {PatientMessageThreadSelectColumns}
+            FROM customer.patient_message_threads
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY last_message_at_utc DESC, updated_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
+    }
+
+    /// <summary>
+    /// Đọc chi tiết một thread tin nhắn theo tenant, bệnh nhân và ID thread.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu thread tin nhắn.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc thread tin nhắn.</param>
+    /// <param name="threadId">ID thread tin nhắn cần đọc.</param>
+    /// <returns>Thread tin nhắn nếu tìm thấy trong đúng scope; ngược lại trả null.</returns>
+    public async Task<PatientMessageThreadEntry?> GetPatientMessageThreadAsync(Guid tenantId, Guid patientId, Guid threadId)
+    {
+        using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<PatientMessageThreadEntry>(
+            $"""
+            SELECT {PatientMessageThreadSelectColumns}
+            FROM customer.patient_message_threads
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId AND id = @ThreadId
+            """,
+            new { TenantId = tenantId, PatientId = patientId, ThreadId = threadId });
+    }
+
     private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
     private static DateTime? ToDbDateParameter(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
@@ -200,6 +396,22 @@ public sealed class DapperPatientRepository : IPatientRepository
                 writeContext.CorrelationId,
                 CreatedAtUtc = DateTime.UtcNow
             },
+            transaction);
+    }
+
+    private Task InsertPatientPortalActionAuditAsync(
+        IDbConnection db,
+        IDbTransaction transaction,
+        PatientPortalActionAuditEntry entry)
+    {
+        return db.ExecuteAsync(
+            """
+            INSERT INTO customer.patient_portal_action_audit_logs
+                (id, tenant_id, patient_id, action_type, surface, target_id, target_label, detail, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @PatientId, @ActionType, @Surface, @TargetId, @TargetLabel, @Detail, @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            entry,
             transaction);
     }
 

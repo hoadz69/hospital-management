@@ -69,6 +69,7 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdatePatient");
 
+        // Forward thao tác ghi bảo hiểm nhạy cảm; Customer Service chịu trách nhiệm validate audit reason và mã hóa field.
         group.MapPut("/{patientId:guid}/insurance", async (
             Guid tenantId,
             Guid patientId,
@@ -80,6 +81,7 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdatePatientInsurance");
 
+        // Forward thao tác ghi liên hệ khẩn cấp nhạy cảm, giữ nguyên body để Customer Service audit theo field.
         group.MapPut("/{patientId:guid}/emergency-contact", async (
             Guid tenantId,
             Guid patientId,
@@ -91,6 +93,7 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdatePatientEmergencyContact");
 
+        // Forward thao tác ghi tiền sử bệnh/dị ứng nhạy cảm, không xử lý PII ở Gateway.
         group.MapPut("/{patientId:guid}/medical-background", async (
             Guid tenantId,
             Guid patientId,
@@ -101,6 +104,96 @@ public static class CustomerGatewayEndpoints
             using var response = await client.UpdatePatientMedicalBackgroundAsync(tenantId, patientId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdatePatientMedicalBackground");
+
+        // Forward read-model audit hành động patient portal theo tenant/bệnh nhân.
+        group.MapGet("/{patientId:guid}/portal-actions", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientPortalActionsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientPortalActions");
+
+        // Forward ghi audit hành động patient portal; Gateway chỉ relay và giữ correlation id.
+        group.MapPost("/{patientId:guid}/portal-actions", async (
+            Guid tenantId,
+            Guid patientId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RegisterPatientPortalActionAsync(tenantId, patientId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRegisterPatientPortalAction");
+
+        // Forward read-model kết quả xét nghiệm patient portal; Gateway không đọc DB hoặc xử lý PDF/notification.
+        group.MapGet("/{patientId:guid}/lab-results", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientLabResultsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientLabResults");
+
+        // Forward chi tiết kết quả xét nghiệm theo đúng tenant/bệnh nhân.
+        group.MapGet("/{patientId:guid}/lab-results/{labResultId:guid}", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid labResultId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetPatientLabResultAsync(tenantId, patientId, labResultId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetPatientLabResult");
+
+        // Forward đánh dấu kết quả xét nghiệm đã đọc; Customer Service cập nhật read-model và ghi audit.
+        group.MapPut("/{patientId:guid}/lab-results/{labResultId:guid}/read", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid labResultId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.MarkPatientLabResultReadAsync(tenantId, patientId, labResultId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayMarkPatientLabResultRead");
+
+        // Forward read-model thread tin nhắn patient portal; Gateway không xử lý realtime hoặc attachment provider.
+        group.MapGet("/{patientId:guid}/messages", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientMessageThreadsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientMessageThreads");
+
+        // Forward chi tiết thread tin nhắn theo đúng tenant/bệnh nhân.
+        group.MapGet("/{patientId:guid}/messages/{threadId:guid}", async (
+            Guid tenantId,
+            Guid patientId,
+            Guid threadId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetPatientMessageThreadAsync(tenantId, patientId, threadId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetPatientMessageThread");
 
         return endpoints;
     }
