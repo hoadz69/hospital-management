@@ -220,7 +220,10 @@ async function saveDoctorAssignments() {
 
         return clinicOperationsClient.updateStaffSchedule(
           member.id,
-          buildStaffServiceAssignmentRequest(member, serviceId, assignmentDraft.value[member.id] === true)
+          buildStaffServiceAssignmentRequest(member, serviceId, assignmentDraft.value[member.id] === true, {
+            auditReason: "clinic-admin.services.doctor_assignment_update",
+            requestedBy: "clinic-admin-ui"
+          })
         );
       })
     );

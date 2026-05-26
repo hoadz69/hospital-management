@@ -53,8 +53,8 @@ Skipped by instruction:
 - FE typecheck/build/browser smoke
 
 Commit plan:
-- After one source-local loop, stage only in-scope backend/docs/plan files.
-- Commit once with a backend/docs message.
+- Current backend slice is already committed at `0e641fc`.
+- Current one-loop commit is now the paired frontend staff schedule audit wiring plus handoff docs.
 - Do not push.
 
 ## Full Team Execution Queue
@@ -82,8 +82,8 @@ Commit plan:
 ## Current Stopping Point
 
 - Active plan cleanup completed on 2026-05-26.
-- `BE-CAT-STAFF-SCHEDULE-AUDIT-01` source-local implementation is complete.
-- Commit pending in the current owner-requested one-loop commit.
+- `BE-CAT-STAFF-SCHEDULE-AUDIT-01` source-local implementation was committed at `0e641fc`.
+- `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` is source-local and pending the current owner-requested one-loop commit.
 
 ## Archive Index
 

@@ -41,6 +41,8 @@ export type DoctorFormDraft = {
   schedule: DoctorFormScheduleDraft[];
 };
 
+type StaffScheduleAuditMetadata = Pick<UpdateStaffScheduleRequest, "auditReason" | "requestedBy">;
+
 const weekdays = [
   { dayOfWeek: 1, label: "T2" },
   { dayOfWeek: 2, label: "T3" },
@@ -95,7 +97,10 @@ export function createDoctorStaffUpdateRequest(draft: DoctorFormDraft): UpdateSt
   };
 }
 
-export function createDoctorStaffScheduleRequest(draft: DoctorFormDraft): UpdateStaffScheduleRequest {
+export function createDoctorStaffScheduleRequest(
+  draft: DoctorFormDraft,
+  audit?: StaffScheduleAuditMetadata
+): UpdateStaffScheduleRequest {
   return {
     schedule: draft.schedule.map((item) => ({
       dayOfWeek: item.dayOfWeek,
@@ -103,7 +108,9 @@ export function createDoctorStaffScheduleRequest(draft: DoctorFormDraft): Update
       endTime: item.enabled ? item.endTime : "",
       isAvailable: item.enabled
     })),
-    assignedServices: Array.from(new Set(draft.assignedServiceIds.filter(Boolean)))
+    assignedServices: Array.from(new Set(draft.assignedServiceIds.filter(Boolean))),
+    auditReason: audit?.auditReason,
+    requestedBy: audit?.requestedBy
   };
 }
 

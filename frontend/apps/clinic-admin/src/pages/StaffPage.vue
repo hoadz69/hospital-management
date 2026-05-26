@@ -84,7 +84,9 @@ async function saveSchedule() {
   try {
     const saved = await clinicOperationsClient.updateStaffSchedule(doctor.id, {
       schedule: doctor.schedule,
-      assignedServices: doctor.assignedServices
+      assignedServices: doctor.assignedServices,
+      auditReason: "clinic-admin.staff.schedule.weekly_save",
+      requestedBy: "clinic-admin-ui"
     });
     staff.value = staff.value.map((member) => member.id === saved.id ? saved : member);
     selectedDoctorId.value = saved.id;

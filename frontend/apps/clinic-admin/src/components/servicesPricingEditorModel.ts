@@ -83,7 +83,8 @@ export function getDoctorAssignmentOptions(staff: StaffMember[], serviceId: stri
 export function buildStaffServiceAssignmentRequest(
   member: StaffMember,
   serviceId: string,
-  isAssigned: boolean
+  isAssigned: boolean,
+  audit?: Pick<UpdateStaffScheduleRequest, "auditReason" | "requestedBy">
 ): UpdateStaffScheduleRequest {
   const assignedServices = new Set(member.assignedServices);
   if (isAssigned) {
@@ -94,7 +95,9 @@ export function buildStaffServiceAssignmentRequest(
 
   return {
     schedule: member.schedule.map((item) => ({ ...item })),
-    assignedServices: [...assignedServices]
+    assignedServices: [...assignedServices],
+    auditReason: audit?.auditReason,
+    requestedBy: audit?.requestedBy
   };
 }
 

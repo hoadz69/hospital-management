@@ -915,7 +915,9 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
               endTime: item.endTime,
               isAvailable: item.isAvailable
             })),
-            assignedServices: request.assignedServices
+            assignedServices: request.assignedServices,
+            auditReason: request.auditReason,
+            requestedBy: request.requestedBy
           }
         }
       );

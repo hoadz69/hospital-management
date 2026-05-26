@@ -75,6 +75,9 @@ export type CreateStaffRequest = Pick<StaffMember, "fullName" | "role" | "specia
 
 export type UpdateStaffRequest = Pick<StaffMember, "fullName" | "role" | "specialization" | "phone" | "email" | "status">;
 
-export type UpdateStaffScheduleRequest = Pick<StaffMember, "schedule" | "assignedServices">;
+export type UpdateStaffScheduleRequest = Pick<StaffMember, "schedule" | "assignedServices"> & {
+  auditReason?: string;
+  requestedBy?: string;
+};
 
 export type UpsertStaffRequest = Omit<StaffMember, "id" | "tenantId" | "createdAt" | "updatedAt">;

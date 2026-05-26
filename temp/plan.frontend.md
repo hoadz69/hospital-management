@@ -6,17 +6,46 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active frontend implementation slice.**
+**FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01 — Implemented/source-local/no-test.**
 
-Frontend local-draft cleanup đang tạm dừng. Chỉ làm FE khi có một trong các điều kiện:
-- backend/API contract đã tồn tại và cần wiring thật;
-- owner yêu cầu visual/Figma/UI bug cụ thể;
-- cần sửa lỗi source frontend rõ ràng trong phạm vi hẹp.
+Goal:
+- Gửi `auditReason/requestedBy` rõ ràng từ Clinic Admin khi lưu staff weekly schedule, doctor form schedule, và service-doctor assignment qua Catalog staff schedule API hiện có.
+
+Scope:
+- `frontend/packages/shared-types/src/catalog.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/StaffPage.vue`
+- `frontend/apps/clinic-admin/src/pages/DoctorFormPage.vue`
+- `frontend/apps/clinic-admin/src/pages/ServicesPage.vue`
+- `frontend/apps/clinic-admin/src/components/doctorFormModel.ts`
+- `frontend/apps/clinic-admin/src/components/servicesPricingEditorModel.ts`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+
+Acceptance:
+- `UpdateStaffScheduleRequest` giữ tương thích cũ và thêm optional `auditReason/requestedBy`.
+- Shared API client forward hai field mới đến route Catalog staff schedule hiện có.
+- Staff page, Doctor Form create/update, và Services doctor assignment save đều truyền audit metadata rõ ràng.
+- Mock fallback, tenant context ở client layer, và layout hiện tại không đổi.
+
+Verify:
+```txt
+GitNexus impact LOW for StaffPage.saveSchedule, createDoctorStaffScheduleRequest, buildStaffServiceAssignmentRequest, saveDoctorAssignments.
+GitNexus impact HIGH for shared createClinicOperationsApiClient was reviewed; change is additive request-body forwarding only.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all MEDIUM due shared FE client public patient flows plus expected clinic-admin schedule callers.
+```
+
+Skipped by instruction:
+- `npm run typecheck`
+- `npm run build`
+- browser smoke
+- runtime API smoke
+- FE/BE tests
 
 ## Current State
 
 - Public Patient Dashboard/Appointments đã đọc action audit history qua Customer/Booking contracts.
-- Clinic Admin Notification Preferences, Template Library apply, Owner Billing refund ledger, Patient profile-access audit, Appointments detail/status audit timeline đều đã có wiring source-local theo current-task.
+- Clinic Admin Staff schedule audit reason, Notification Preferences, Template Library apply, Owner Billing refund ledger, Patient profile-access audit, Appointments detail/status audit timeline đều đã có wiring source-local theo current-task.
 - Các slice FE gần nhất đều đang ở trạng thái source-local/no-test theo owner override.
 
 ## Frontend Rules For Current Goal
@@ -30,9 +59,9 @@ Frontend local-draft cleanup đang tạm dừng. Chỉ làm FE khi có một tro
 
 | Priority | Candidate | Trigger |
 |---:|---|---|
-| 1 | `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` | Sau khi backend staff schedule audit contract có optional `auditReason/requestedBy`. |
-| 2 | Runtime/UI smoke các wiring đã có | Chỉ khi owner bỏ no-test override và runtime seed/migration đã sẵn. |
-| 3 | Visual/Figma correction | Chỉ khi owner yêu cầu visual QA/Figma hoặc có lỗi UI cụ thể. |
+| 1 | Runtime/UI smoke các wiring đã có | Chỉ khi owner bỏ no-test override và runtime seed/migration đã sẵn. |
+| 2 | Visual/Figma correction | Chỉ khi owner yêu cầu visual QA/Figma hoặc có lỗi UI cụ thể. |
+| 3 | Next backend-contract wiring | Chỉ sau khi backend/API persistence slice mới hoàn tất. |
 
 ## Blockers / Caveats
 

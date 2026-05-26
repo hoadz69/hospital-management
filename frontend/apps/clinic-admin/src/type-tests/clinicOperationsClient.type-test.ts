@@ -105,7 +105,9 @@ async function assertClinicOperationsClient() {
       { dayOfWeek: 1, startTime: "08:00", endTime: "12:00", isAvailable: true },
       { dayOfWeek: 7, startTime: "", endTime: "", isAvailable: false }
     ],
-    assignedServices: [createdService.id]
+    assignedServices: [createdService.id],
+    auditReason: "clinic-admin.staff.schedule.weekly_save",
+    requestedBy: "clinic-admin-ui"
   };
   const scheduledStaff = await client.updateStaffSchedule(createdStaff.id, scheduleRequest);
 

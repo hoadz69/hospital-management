@@ -96,7 +96,13 @@ async function saveDoctorForm() {
   saveStatus.value = "";
   try {
     const created = await clinicOperationsClient.createStaff(createDoctorStaffRequest(draft.value));
-    const scheduled = await clinicOperationsClient.updateStaffSchedule(created.id, createDoctorStaffScheduleRequest(draft.value));
+    const scheduled = await clinicOperationsClient.updateStaffSchedule(
+      created.id,
+      createDoctorStaffScheduleRequest(draft.value, {
+        auditReason: "clinic-admin.doctor.create.schedule_save",
+        requestedBy: "clinic-admin-ui"
+      })
+    );
     saveStatus.value =
       `${dataSourceLabel.value}: Created doctor ${scheduled.fullName} and saved weekly schedule through Catalog staff APIs.`;
   } catch (error) {
@@ -116,7 +122,13 @@ async function updateDoctorProfile() {
   try {
     const activeDays = enabledScheduleDays.value;
     const updated = await clinicOperationsClient.updateStaff(staffId.value, createDoctorStaffUpdateRequest(draft.value));
-    const scheduled = await clinicOperationsClient.updateStaffSchedule(staffId.value, createDoctorStaffScheduleRequest(draft.value));
+    const scheduled = await clinicOperationsClient.updateStaffSchedule(
+      staffId.value,
+      createDoctorStaffScheduleRequest(draft.value, {
+        auditReason: "clinic-admin.doctor.update.schedule_save",
+        requestedBy: "clinic-admin-ui"
+      })
+    );
     staff.value = staff.value.map((member) => member.id === updated.id
       ? {
           ...member,

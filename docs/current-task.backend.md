@@ -153,8 +153,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Commit current no-test loop after staging only in-scope Catalog/docs/plan files; do not push.
-2. Next implementation candidate: `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` if owner wants paired FE audit reason wiring, still no FE build while override remains active.
+1. Current paired FE staff schedule audit wiring is source-local and pending one-loop commit; do not push.
+2. Next backend implementation candidate after FE commit: `BE-REPORTS-EXPORT-AUDIT-01`, still no FE/BE tests/build while override remains active.
 3. Runtime-smoke Billing refund ledger after migration 0004 apply and seeded invoice/refund data are prepared.
 4. Runtime-smoke Booking appointment create conflict guard + status audit after migration apply and seeded appointment/audit data are prepared.
 5. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
