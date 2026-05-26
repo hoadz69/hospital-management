@@ -6,6 +6,178 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-BIL-REFUND-LEDGER-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Turn Owner Admin refund operation-intent into a provider-free Billing refund ledger row that future payment/provider workers can process.
+
+Scope:
+- Shared billing refund ledger response contracts.
+- Billing Service refund operation write path now inserts `billing.refund_ledger` in the same DB transaction.
+- Billing Service read route `GET /api/owner/tenants/{tenantId}/billing/refund-ledger?limit=...`.
+- API Gateway forward-only route/client for the same path.
+- Migration `0004_create_billing_refund_ledger.sql`.
+- No FE wiring, payment provider reversal, webhook, settlement mutation, seed data, runtime migration apply, or FE/BE test/build in this slice.
+
+Acceptance criteria:
+- Refund operation still requires invoice id, reason, and requestedBy.
+- Refund operation insert and refund ledger insert share one transaction.
+- Ledger is tenant-owned, indexed by tenant/created time, tenant/status, and tenant/invoice.
+- Ledger captures requested amount from `billing.invoices` when that read model row exists and leaves it null otherwise.
+- Gateway forwards tenant id, optional limit, Owner role, and correlation id without DB access.
+
+Verify:
+```txt
+GitNexus impact LOW for TenantBillingOperationHandler, ITenantBillingOperationRequestRepository, DapperTenantBillingOperationRequestRepository, MapTenantBillingEndpoints, MapOwnerBillingGatewayEndpoints, IBillingServiceClient, and BillingServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE tests/build/runtime migration apply skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof later needs Billing migration 0004 applied and a seeded refund operation/invoice row.
+
+**BE-CAD-PATIENT-DETAIL-ACCESS-AUDIT-READ-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Let Clinic Admin see recent profile-access audit rows for the selected patient after access audit persistence is wired.
+
+Scope:
+- Customer Service Application read handler/repository port.
+- Dapper read from `customer.patient_profile_access_audit_logs`.
+- Customer endpoint `GET /api/tenants/{tenantId}/patients/{patientId}/profile-accesses?limit=...`.
+- API Gateway forward route/client.
+- No FE/BE tests, build, runtime migration apply, seeded API smoke, cross-patient export, or Owner audit console.
+
+Acceptance criteria:
+- Read path confirms the patient exists in the same tenant before returning audit rows.
+- Limit is clamped 1..50 in Application.
+- Query filters by tenant and patient, orders newest-first, and uses the index from migration 0009.
+- Gateway forwards tenant id, patient id, limit, and correlation id without DB access.
+
+Verify:
+```txt
+GitNexus impact LOW for Customer/Gateway backend symbols.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/runtime migration apply skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof later needs Customer migration 0009 and seeded profile-access audit rows.
+
+**BE-CAD-PATIENT-DETAIL-ACCESS-AUDIT-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Persist an explicit Clinic Admin profile-access audit when a patient detail pane is opened, without making `GET /patients/{patientId}` stateful.
+
+Scope:
+- Customer Service Application handler/repository port.
+- Dapper insert into new `customer.patient_profile_access_audit_logs`.
+- Customer endpoint `POST /api/tenants/{tenantId}/patients/{patientId}/profile-accesses`.
+- API Gateway forward route/client.
+- No FE/BE tests, build, runtime migration apply, seeded API smoke, or audit list read-model in this slice.
+
+Acceptance criteria:
+- Audit write validates tenant id, patient id, section, and non-empty audit reason.
+- Repository confirms patient exists in tenant before writing audit via Application flow.
+- Migration is tenant-owned, indexed by tenant/patient/created time, and uses Vietnamese SQL comments.
+- Gateway forwards body, tenant id, patient id, and correlation id without DB access.
+- Patient detail GET remains read-only.
+
+Verify:
+```txt
+GitNexus impact LOW for CustomerHandler, IPatientRepository, DapperPatientRepository, MapCustomerEndpoints, MapCustomerGatewayEndpoints, ICustomerServiceClient, and CustomerServiceClient.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/runtime migration apply skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof later needs Customer migration 0009 applied and a seeded patient detail read through Gateway.
+
+**BE-CAD-APPOINTMENTS-CONFLICT-GUARD-01 — Implemented/source-local.**
+
+Goal:
+- Prevent Clinic Admin from creating overlapping appointments for the same staff member in the same tenant/date.
+
+Scope:
+- Booking Service Application validation for `startTime < endTime`.
+- Booking Service repository conflict read against `booking.appointments`.
+- Booking Service create endpoint maps conflict validation to `400`.
+- Focused handler/endpoint/repository tests.
+- No schema migration, provider availability engine, FE change, runtime seeded smoke, or full backend gate.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingHandlerTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/DapperAppointmentRepositoryTests.cs`
+
+Acceptance criteria:
+- Create appointment rejects invalid time ranges before insert.
+- Create appointment rejects a same-tenant/same-staff/same-date overlap before insert.
+- Conflict query uses tenant id, staff id, date, start/end parameters and overlap predicate `start_time < @EndTime AND end_time > @StartTime`.
+- Cancelled/no-show appointments do not block a new slot.
+- Booking API returns `400` for create validation/conflict errors instead of leaking a `500`.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler, DapperAppointmentRepository, BookingEndpoints; MEDIUM for IAppointmentRepository because handler/endpoints/DI/tests import it directly.
+TDD RED confirmed missing HasStaffTimeConflictAsync repository contract.
+Focused BookingService.Tests PASS 35/35.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all CRITICAL because full worktree is dirty across previous Booking/Gateway/FE/docs slices plus AGENTS/CLAUDE metadata; expected scope for this slice is Booking create conflict guard only.
+Full backend build/test, FE typecheck/build, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local verified. Runtime smoke later should seed one active appointment, prove overlap `400`, prove adjacent slot `201`, and cleanup.
+
+**BE-CAD-APPOINTMENTS-STATUS-AUDIT-TIMELINE-READ-01 — Implemented/source-local.**
+
+Goal:
+- Let Clinic Admin read the appointment status audit timeline that is already written by `BE-CAD-APPOINTMENTS-STATUS-AUDIT-01`.
+
+Scope:
+- Booking Service Application limit clamp and repository read port.
+- Booking Service Dapper query against `booking.appointment_status_audit_logs`.
+- Booking Service read-only endpoint `GET /api/tenants/{tenantId}/appointments/{appointmentId}/status-audit`.
+- API Gateway forward-only route/client for the same path.
+- Focused handler/endpoint/repository/Gateway tests.
+- No FE appointment detail timeline UI, runtime migration apply, seeded audit data, or runtime API smoke.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingHandlerTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/DapperAppointmentRepositoryTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Booking endpoint returns audit rows for the route tenant and appointment.
+- Application rejects empty tenant/appointment ids and clamps `limit` to 1..50.
+- Dapper query filters by `tenant_id` and `appointment_id`, orders newest-first, and limits rows.
+- API Gateway forwards tenant id, appointment id, limit, and correlation id without relaxing tenant/Clinic Admin guard.
+
+Verify:
+```txt
+GitNexus impact LOW for BookingHandler, BookingEndpoints, DapperAppointmentRepository, BookingGatewayEndpoints, BookingServiceClient, and IBookingServiceClient; MEDIUM for IAppointmentRepository because repository/handler/tests import it directly.
+BookingService focused tests PASS 31/31.
+ApiGateway focused tests PASS 22/22.
+git diff --check PASS with LF/CRLF warnings only.
+Full backend build/test, FE typecheck/build, and runtime API smoke skipped by owner no-test instruction; no seeded appointment audit runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. FE appointment detail/status timeline wiring and runtime smoke remain future slices.
+
 **BE-CAD-APPOINTMENTS-STATUS-AUDIT-01 — Implemented/source-local.**
 
 Goal:

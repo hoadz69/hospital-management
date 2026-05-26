@@ -6,6 +6,212 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-TPL-TEMPLATE-APPLY-API-WIRE-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Turn Clinic Admin Template Library apply selection from local-only draft into API-backed template detail, active-template read, preview-diff, and apply calls to the existing Template Service/Gateway contracts.
+
+Scope:
+- `frontend/packages/shared-types/src/templates.ts`
+- `frontend/packages/api-client/src/templateRegistryClient.ts`
+- `frontend/apps/clinic-admin/src/services/templateLibraryClient.ts`
+- `frontend/apps/clinic-admin/src/pages/TemplateLibraryPage.vue`
+- No backend change, new test/type-test, FE typecheck/build, browser smoke, runtime migration apply, or runtime cleanup/revert smoke in this slice.
+
+Acceptance criteria:
+- Shared FE template types expose apply request/response and API apply mode union.
+- Shared FE template types expose template detail response.
+- Shared FE template types expose active-template response.
+- Shared FE template types expose preview-diff response.
+- Shared template registry client reads `GET /api/tenants/{tenantId}/template/registry/{templateKey}`.
+- Shared template registry client reads `GET /api/tenants/{tenantId}/template/active`.
+- Shared template registry client posts `POST /api/tenants/{tenantId}/template/preview-diff`.
+- Shared template registry client posts `POST /api/tenants/{tenantId}/template/apply`.
+- Clinic Admin template client marks API registry rows with the active template when the active route returns data, maps apply result to API/mock source, and keeps fallback when API env is unavailable.
+- Template Library dialog confirm maps UI `style/content` modes to API `style-only/content-only`, loads template detail and preview changed areas for the selected mode, marks the applied template in-page, and shows API-backed vs mock fallback status.
+
+Verify:
+```txt
+GitNexus impact LOW for createClinicTemplateRegistryClient, createTemplateLibraryClient, loadTemplateRegistry, confirmApplyMode, previewApply, and TemplateApplyModesDialog selectMode; TemplateSummary/TemplateApplyModesDialog component type impact source fallback because GitNexus did not index those type/component targets.
+git diff --check scoped PASS with LF/CRLF warnings only.
+FE/BE tests, typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof later needs Template Service/Gateway runtime with safe active-template cleanup/revert path before marking UI flow fully API-backed.
+
+**FE-OA-BILLING-REFUND-LEDGER-API-WIRE-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Show provider-free Billing refund ledger rows on Owner Admin tenant billing detail after backend exposes the ledger API.
+
+Scope:
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- No payment provider reversal, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, BE tests, runtime migration apply, or seeded API smoke.
+
+Acceptance criteria:
+- Shared owner billing types expose refund ledger row/list contracts.
+- Owner billing API client calls `GET /api/owner/tenants/{tenantId}/billing/refund-ledger?limit=...` and adapts nullable amount/provider reference safely.
+- Owner Admin billing detail loads refund ledger with operation intents and refreshes it after a refund request.
+- UI renders latest refund ledger rows with status, invoice, amount snapshot or pending amount, actor/reason, and provider reference when present.
+
+Verify:
+```txt
+GitNexus impact LOW for createOwnerBillingClient, createAppOwnerBillingClient, and requestBillingOperation; TenantBillingDetailPage component symbol not indexed so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE tests/build/browser/runtime smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime proof later needs Billing migration 0004 applied and seeded refund ledger data through Gateway.
+
+**FE-CAD-PATIENT-DETAIL-ACCESS-AUDIT-READ-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Show recent patient profile-access audit rows in the Clinic Admin Patients detail pane.
+
+Scope:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- No FE/BE tests, typecheck/build, browser smoke, Figma change, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE types/client expose profile-access audit list response.
+- App-level Clinic Admin client forwards `listPatientProfileAccesses` in API mode with empty mock fallback.
+- Patients detail pane loads latest audit rows after profile-access audit registration and renders source state.
+- Existing detail/list fallback behavior remains unchanged.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because public patient portal flows also import the client; change only adds a new method and does not change existing methods.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/browser/runtime smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI smoke later needs Customer migration 0009 and seeded profile-access audit rows.
+
+**FE-CAD-PATIENT-DETAIL-ACCESS-AUDIT-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Replace the Clinic Admin Patients detail “PII audit later” gap with a best-effort API-backed profile-access audit call after detail refresh.
+
+Scope:
+- `frontend/packages/shared-types/src/patient.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- No FE/BE tests, typecheck/build, browser smoke, Figma change, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE types/client expose profile-access audit request/response.
+- App-level Clinic Admin client forwards `registerPatientProfileAccess` in API mode and returns mock fallback when API is unavailable.
+- Patients page calls the audit method after selected patient detail refresh and keeps detail/list fallback behavior unchanged.
+- UI status distinguishes runtime audit persisted versus fallback.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because public patient portal flows also import the client; app-level/page changes are source-local.
+git diff --check PASS with LF/CRLF warnings only.
+Tests/build/browser/runtime smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI smoke later needs Customer migration 0009 and seeded patient data.
+
+**FE-CAD-PATIENTS-DETAIL-API-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Refresh Clinic Admin patient detail pane through the existing Customer patient detail API instead of relying only on the directory list snapshot.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/PatientsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- No backend change, Figma change, browser smoke, FE typecheck/build, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE operations client exposes `getPatient(patientId)`.
+- Clinic Admin operations client forwards the method in API mode and falls back to mock patient data when API is unavailable.
+- Patients directory refreshes selected detail from Customer API on row selection while preserving list/filter/create/update behavior.
+- Detail pane labels API-backed versus mock fallback source.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because public patient portal flows also use the client; change only adds a new patient detail method and does not change existing methods.
+GitNexus impact LOW for app-level createClinicOperationsClient and selectPatient.
+git diff --check scoped PASS with LF/CRLF warnings only.
+FE typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI smoke later should use seeded patient data through Gateway/Customer.
+
+**FE-CAD-APPOINTMENTS-DETAIL-API-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Refresh Clinic Admin appointment drawer details through the existing Booking detail API instead of relying only on the calendar list snapshot.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- `frontend/apps/clinic-admin/src/type-tests/clinicOperationsClient.type-test.ts`
+- No backend change, Figma change, browser smoke, FE typecheck/build, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE operations client exposes `getAppointment(appointmentId)`.
+- Clinic Admin operations client forwards the method in API mode and falls back to mock appointment data when API is unavailable.
+- Appointments drawer refreshes selected detail from the detail API while preserving list snapshot fallback.
+- Status audit timeline loading remains unchanged and can run alongside detail refresh.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because patient portal flows also use the client; change only adds a new appointment detail method and does not change existing method behavior.
+GitNexus impact LOW for openDetail and app client updateAppointmentStatus symbols.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI smoke later should use seeded appointment data through Gateway/Booking.
+
+**FE-CAD-APPOINTMENTS-STATUS-AUDIT-TIMELINE-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Surface the new Booking appointment status audit timeline in the Clinic Admin Appointments drawer without changing the approved calendar layout.
+
+Scope:
+- `frontend/packages/shared-types/src/booking.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- No Figma change, browser smoke, FE typecheck/build, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE types expose `AppointmentStatusAuditEntry` and list response.
+- Shared API client calls `GET /api/tenants/{tenantId}/appointments/{appointmentId}/status-audit?limit=...`.
+- Clinic Admin app client forwards the method in API mode and returns empty mock fallback when API is unavailable.
+- Appointments detail drawer loads audit rows on detail open and refreshes after status update.
+- Existing local status timeline, status update, list filters, and mock fallback behavior remain intact.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because patient portal flows also use the client; change only adds new appointment status-audit method/types and does not change existing method behavior.
+GitNexus impact LOW for updateAppointmentStatus/openDetail/loadAppointments touched page/client symbols.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction; runtime proof needs seeded appointment audit data.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI smoke later should use a migrated Booking runtime with at least one status audit row for the selected appointment.
+
 **FE-CAD-APPOINTMENTS-STATUS-AUDIT-WIRE-01 — Implemented/source-local.**
 
 Goal:
