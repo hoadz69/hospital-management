@@ -304,7 +304,8 @@ function adaptPublishHistoryItem(raw: BackendWebsitePublishHistoryItem): Website
     version: toString(raw.version, "draft"),
     status: toString(raw.status, "published"),
     publishedAt: toString(raw.publishedAt, toString(raw.publishedAtUtc, "")),
-    publishedBy: toNullableString(raw.publishedBy)
+    publishedBy: toNullableString(raw.publishedBy),
+    canRestore: toBoolean(raw.canRestore, toBoolean(raw.CanRestore))
   };
 }
 

@@ -6,55 +6,47 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-CAD-REPORTS-EXPORT-AUDIT-WIRE-01 - Implemented/source-local/no-test.**
+**FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-WIRE-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Clinic Admin Reports gọi Report export audit API trước khi tải CSV local, giữ nguyên layout Reports hiện tại và fallback local khi API/env không khả dụng.
+- Clinic Admin Publish History dùng `canRestore` từ Website CMS publish-history API để chỉ cho rollback những snapshot restorable, giữ fallback/mock và layout hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/reports.ts`
-- `frontend/packages/shared-types/src/index.ts`
-- `frontend/packages/api-client/src/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
+- `frontend/packages/shared-types/src/websiteCms.ts`
+- `frontend/packages/api-client/src/websiteCmsClient.ts`
+- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
+- `frontend/apps/clinic-admin/src/components/websiteBuilderContentModel.ts`
+- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
-- Không tạo dashboard aggregation API thật.
 - Không đổi layout/Figma.
-- Không tạo chart thật.
+- Không chạy restore runtime smoke/browser smoke.
+- Không tạo confirm modal hoặc restore cleanup tool.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-`Export CSV` tiếp tục tải `clinic-reports-{tab}-{range}.csv` từ snapshot KPI hiện có. Trước download, UI gọi `registerReportExportRequest` với tab/range/format/fileName/metricCount/auditReason/requestedBy. Nếu request thành công, status nói audit API-backed. Nếu API fail hoặc thiếu env, status nói local fallback nhưng download vẫn xảy ra.
+Publish History vẫn tải list/diff/export như hiện tại. Nút Rollback disabled khi row `canRestore=false`; status copy nói LIVE hoặc snapshot thiếu dữ liệu restore chỉ được xem diff/export.
 
 ### Slide 2 - API Client Boundary
 
-Tenant context nằm ở shared Clinic Operations API client. App-level client chỉ quyết định real/mock fallback. ReportsPage không tự đọc env và không hardcode tenant id.
+Shared Website CMS API adapter nhận `canRestore`/`CanRestore` từ backend và đưa vào `WebsitePublishHistoryItem`. App-level mock cũng có cùng field để fallback không lệch behavior.
 
-### Slide 3 - Types
+### Slide 3 - Frontend Acceptance
 
-Shared types thêm:
-- `ReportExportFormat = "csv"`
-- `ReportExportRequest`
-- `ReportExportResponse`
-- `ReportExportListResponse`
+- LIVE row không gọi `restorePublishSnapshot`.
+- Snapshot restorable vẫn gọi restore API như trước.
+- Mock fallback hiển thị cùng eligibility.
+- Không đổi layout/Figma.
 
-### Slide 4 - Frontend Acceptance
-
-- ReportsPage không còn báo “reporting export API chưa được gọi” khi real client ghi audit thành công.
-- Mock fallback vẫn cho phép local CSV trong dev/offline.
-- UI card hiện `API-backed reports export audit` hoặc `Local reports export fallback`.
-- Không thay metrics/charts/tabs/range layout.
-
-### Slide 5 - Verify Under No-Test Override
+### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for `recordExportAction` and shared client symbol before edit.
+- GitNexus impact for `adaptPublishHistoryItem`, `toHistoryRow`, and `selectHistoryAction` before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -65,10 +57,10 @@ Skipped:
 
 ## Current State
 
-- Staff schedule audit FE wiring committed at `1c51bcf`.
-- Reports export audit FE wiring is source-local in the current loop and pending one-loop commit with backend Report Service.
+- Reports export audit FE/BE loop committed at `b51dd81`.
+- WCMS restore eligibility FE wiring is source-local in the current loop and pending one-loop commit with backend contract.
 - FE local-draft cleanup remains paused.
-- Next FE work is allowed because backend contract slice is being implemented in the same loop.
+- Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 
 ## Frontend Rules For Current Goal
 

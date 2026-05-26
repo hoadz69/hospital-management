@@ -628,7 +628,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                 tenantId,
                 correlationId,
                 new WebsitePublishHistoryResponse([
-                    new WebsitePublishHistoryItem("v1", "published", DateTimeOffset.UtcNow, "clinic-admin")
+                    new WebsitePublishHistoryItem("v1", "published", DateTimeOffset.UtcNow, "clinic-admin", true)
                 ])));
         }
 

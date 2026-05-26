@@ -127,6 +127,7 @@ export type WebsitePublishHistoryItem = {
   status: string;
   publishedAt: string;
   publishedBy: string | null;
+  canRestore: boolean;
 };
 
 export type WebsitePublishHistory = {

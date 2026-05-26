@@ -26,6 +26,7 @@ export type BuilderPublishHistoryRow = {
   actor: string;
   summary: string;
   isLive: boolean;
+  canRestore: boolean;
 };
 
 export type BuilderPublishHistoryDiffRow = {
@@ -114,7 +115,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     publishedAt: "2026-05-10 14:32",
     actor: "Mai (Admin)",
     summary: "Cập nhật slider hero + thêm 2 dịch vụ mới",
-    isLive: true
+    isLive: true,
+    canRestore: false
   },
   {
     id: "v23",
@@ -122,7 +124,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     publishedAt: "2026-05-09 10:18",
     actor: "Mai (Admin)",
     summary: "Áp dụng template Dermatology Studio (Style Only)",
-    isLive: false
+    isLive: false,
+    canRestore: true
   },
   {
     id: "v22",
@@ -130,7 +133,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     publishedAt: "2026-05-07 16:45",
     actor: "Hoa (Editor)",
     summary: "Sửa text hero + đổi favicon",
-    isLive: false
+    isLive: false,
+    canRestore: true
   },
   {
     id: "v21",
@@ -138,7 +142,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     publishedAt: "2026-05-05 09:22",
     actor: "Mai (Admin)",
     summary: "Thêm bác sĩ Hà vào doctor list",
-    isLive: false
+    isLive: false,
+    canRestore: true
   },
   {
     id: "v20",
@@ -146,12 +151,13 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     publishedAt: "2026-05-03 11:10",
     actor: "Mai (Admin)",
     summary: "Thêm subdomain custom clinic-saigon.vn",
-    isLive: false
+    isLive: false,
+    canRestore: true
   }
 ] as const;
 
 export const builderPublishRetentionNote =
-  "Retention: 90 day rolling window. Rollback restore content + style trong cùng một atomic transaction khi Website CMS contract được mở.";
+  "Retention: 90 day rolling window. Rollback restore chỉ bật cho snapshot có dữ liệu restorable và không phải bản LIVE hiện tại.";
 
 const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHistoryDiffRow[]> = {
   live: [
@@ -237,14 +243,16 @@ export function getBuilderPublishHistoryActionMessage(
   action: BuilderPublishHistoryAction
 ) {
   if (action === "diff") {
-    return `Diff preview ${row.versionLabel}: side-by-side content/style snapshot, UI-only until Website CMS diff API exists.`;
+    return `Diff preview ${row.versionLabel}: side-by-side content/style snapshot từ Website CMS khi API khả dụng.`;
   }
 
   if (action === "rollback") {
-    return `Rollback ${row.versionLabel}: handoff only; real restore must be content + style trong một atomic transaction.`;
+    return row.canRestore
+      ? `Rollback ${row.versionLabel}: restore content + style trong một atomic transaction khi API khả dụng.`
+      : `Rollback ${row.versionLabel}: snapshot hiện tại hoặc thiếu dữ liệu restore nên chỉ xem diff.`;
   }
 
-  return `Export log ${row.versionLabel}: CSV đã được tạo từ publish history hiện đang load; audit export API vẫn là backend slice sau.`;
+  return `Export log ${row.versionLabel}: CSV đã được tạo từ publish history hiện đang load; audit export API ghi nhận khi runtime khả dụng.`;
 }
 
 function escapeCsvCell(value: string): string {

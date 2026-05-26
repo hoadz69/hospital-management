@@ -195,11 +195,12 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
             .ToListAsync(cancellationToken);
 
         return documents
-            .Select(document => new WebsitePublishHistoryItem(
+            .Select((document, index) => new WebsitePublishHistoryItem(
                 document.Version,
                 document.Status,
                 ToOffset(document.PublishedAtUtc),
-                document.PublishedBy))
+                document.PublishedBy,
+                index > 0 && HasRestorableSnapshot(document)))
             .ToArray();
     }
 

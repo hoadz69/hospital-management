@@ -234,11 +234,13 @@ public sealed record WebsitePublishResponse(
 /// <param name="Status">Trạng thái lần publish.</param>
 /// <param name="PublishedAtUtc">Thời điểm publish.</param>
 /// <param name="PublishedBy">Actor/user publish nếu có.</param>
+/// <param name="CanRestore">Cho biết snapshot này có được phép dùng làm nguồn restore hay không.</param>
 public sealed record WebsitePublishHistoryItem(
     string Version,
     string Status,
     DateTimeOffset PublishedAtUtc,
-    string? PublishedBy);
+    string? PublishedBy,
+    bool CanRestore);
 
 /// <summary>
 /// Response lịch sử publish website.

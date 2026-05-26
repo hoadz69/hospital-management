@@ -358,7 +358,7 @@ public sealed class WebsiteCmsHandlerTests
                 _history[tenantId] = tenantHistory;
             }
 
-            tenantHistory.Add(new WebsitePublishHistoryItem(response.Version, response.Status, response.PublishedAtUtc, "clinic-admin"));
+            tenantHistory.Add(new WebsitePublishHistoryItem(response.Version, response.Status, response.PublishedAtUtc, "clinic-admin", true));
             return Task.FromResult(response);
         }
 

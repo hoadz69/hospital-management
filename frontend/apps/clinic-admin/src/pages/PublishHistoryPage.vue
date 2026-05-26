@@ -88,7 +88,8 @@ function toHistoryRow(item: WebsitePublishHistoryItem, index: number): BuilderPu
     publishedAt: formatPublishedAt(item.publishedAt),
     actor: item.publishedBy ?? "Website CMS",
     summary: `Website CMS ${status} snapshot ${version}`,
-    isLive: index === 0 && status === "published"
+    isLive: index === 0 && status === "published",
+    canRestore: item.canRestore
   };
 }
 
@@ -186,6 +187,19 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
 
   let rollbackStatus: string | null = null;
   if (action === "rollback") {
+    if (!row.canRestore) {
+      historyActionDraft.value = {
+        action,
+        versionLabel: row.versionLabel,
+        publishedAt: row.publishedAt,
+        actor: row.actor,
+        diffRowCount: selectedDiffRows.value.length,
+        statusMessage: `${dataSourceLabel.value}: ${row.versionLabel} đang là bản LIVE hoặc không có snapshot restore an toàn; chỉ cho phép xem diff/export.`
+      };
+      actionStatus.value = historyActionDraft.value.statusMessage;
+      return;
+    }
+
     try {
       const restore = await websiteSettingsClient.restorePublishSnapshot(row.id, {
         requestedBy: "clinic-admin-ui",
@@ -220,7 +234,7 @@ onMounted(loadPublishHistory);
     <header class="publish-history-header">
       <div>
         <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
-        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Diff và rollback restore đều có API.</p>
+        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Rollback chỉ bật cho snapshot restorable.</p>
       </div>
       <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
         Export log
@@ -256,6 +270,7 @@ onMounted(loadPublishHistory);
           <button
             type="button"
             :aria-pressed="row.id === selectedHistoryRow.id && activeHistoryAction === 'rollback'"
+            :disabled="!row.canRestore"
             @click="selectHistoryAction(row.id, 'rollback')"
           >
             Rollback
@@ -295,7 +310,7 @@ onMounted(loadPublishHistory);
         <p>{{ historyActionDraft.action === "rollback" ? "Rollback request" : "Diff metadata" }}</p>
         <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
         <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
-        <small>{{ historyActionDraft.diffRowCount }} diff row; rollback restore dùng Website CMS API khi runtime khả dụng.</small>
+        <small>{{ historyActionDraft.diffRowCount }} diff row; rollback restore chỉ chạy khi snapshot được API đánh dấu restorable.</small>
       </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>

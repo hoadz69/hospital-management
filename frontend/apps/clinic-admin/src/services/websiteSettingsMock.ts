@@ -179,19 +179,22 @@ export function createMockWebsitePublishHistory(): WebsitePublishHistory {
         version: "LIVE",
         status: "published",
         publishedAt: "2026-05-10T14:32:00.000Z",
-        publishedBy: "Mai (Admin)"
+        publishedBy: "Mai (Admin)",
+        canRestore: false
       },
       {
         version: "v23",
         status: "published",
         publishedAt: "2026-05-09T10:18:00.000Z",
-        publishedBy: "Mai (Admin)"
+        publishedBy: "Mai (Admin)",
+        canRestore: true
       },
       {
         version: "v22",
         status: "published",
         publishedAt: "2026-05-07T16:45:00.000Z",
-        publishedBy: "Hoa (Editor)"
+        publishedBy: "Hoa (Editor)",
+        canRestore: true
       }
     ]
   };
