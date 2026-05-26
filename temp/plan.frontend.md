@@ -6,6 +6,34 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-APPOINTMENTS-ACTION-HISTORY-WIRE-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Show recent Booking appointment action audit rows on Public Patient Appointments after existing Booking/Gateway list/register contracts are available.
+
+Scope:
+- `frontend/apps/public-web/src/pages/PatientAppointmentsPage.vue`
+- Reuse existing shared FE `listPatientAppointmentActions` and `registerPatientAppointmentAction` methods.
+- No shared client/type change, backend change, FE typecheck/build, browser smoke, runtime migration apply, or seeded Booking runtime smoke in this slice.
+
+Acceptance criteria:
+- Patient Appointments loads recent appointment action audits on mount when API base URL, tenant id, and patient id exist.
+- UI renders up to 4 recent rating/rebook action rows.
+- Rating submit prepends the returned API action row.
+- Rebook click now records appointment-action audit in addition to existing rebook-request API path.
+- Missing env/API failure keeps existing local intent behavior.
+
+Verify:
+```txt
+GitNexus impact LOW for PatientAppointmentsPage showPendingStatus and syncPatientAppointmentAction.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all LOW with expected page-only FE scope plus unstaged GitNexus metadata.
+FE/BE tests, typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI proof later needs Booking migration/seeded patient appointment action data.
+
 **FE-PUB-PATIENT-DASHBOARD-ACTION-HISTORY-WIRE-01 — Implemented/source-local/no-test.**
 
 Goal:

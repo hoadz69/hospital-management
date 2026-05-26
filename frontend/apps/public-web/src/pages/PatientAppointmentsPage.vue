@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
-import type { PatientAppointmentHistory, RegisterPatientAppointmentRebookRequest } from "@clinic-saas/shared-types";
+import type {
+  PatientAppointmentActionAudit,
+  PatientAppointmentHistory,
+  RegisterPatientAppointmentRebookRequest
+} from "@clinic-saas/shared-types";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
@@ -42,6 +46,8 @@ const selectedAppointment = ref<PatientAppointmentRow | null>(null);
 const ratingDraft = ref<PatientAppointmentRatingDraft | null>(null);
 const appointmentRows = ref<PatientAppointmentRow[]>(patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] })));
 const appointmentSource = ref<"api" | "local">("local");
+const appointmentActionHistory = ref<PatientAppointmentActionAudit[]>([]);
+const appointmentActionHistorySource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const visibleAppointments = computed(() => {
@@ -56,6 +62,7 @@ const appointmentSourceLabel = computed(() => appointmentSource.value === "api" 
 
 onMounted(() => {
   void loadPatientAppointments();
+  void loadPatientAppointmentActions();
 });
 
 async function loadPatientAppointments() {
@@ -74,6 +81,24 @@ async function loadPatientAppointments() {
     appointmentSource.value = "local";
     appointmentRows.value = patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] }));
     appointmentStatus.value = "Chua tai duoc Booking patient-history API; dang dung snapshot local.";
+  }
+}
+
+async function loadPatientAppointmentActions() {
+  const context = createPatientAppointmentApiContext();
+  if (!context) {
+    appointmentActionHistory.value = [];
+    appointmentActionHistorySource.value = "local";
+    return;
+  }
+
+  try {
+    const response = await context.client.listPatientAppointmentActions(context.patientId, 4);
+    appointmentActionHistory.value = response.items;
+    appointmentActionHistorySource.value = "api";
+  } catch {
+    appointmentActionHistory.value = [];
+    appointmentActionHistorySource.value = "local";
   }
 }
 
@@ -235,6 +260,12 @@ function recordAppointmentRebookIntent(appointment: PatientAppointmentRow) {
       : "Booking rebook-request API can patient id runtime de dong bo rebook intent."
   };
   appointmentStatus.value = `${appointment.service}: da ghi nhan rebook intent local va se dong bo rebook API neu co env.`;
+  void syncPatientAppointmentAction(appointment.id, {
+    actionType: "rebook",
+    ratingScore: null,
+    detail: `${appointment.service} - ${appointment.doctorName}`,
+    auditReason: "Patient portal appointment rebook action"
+  }, appointment.service);
   void syncPatientAppointmentRebookRequest(appointment);
 }
 
@@ -254,7 +285,9 @@ async function syncPatientAppointmentAction(
   }
 
   try {
-    await context.client.registerPatientAppointmentAction(context.patientId, appointmentId, request);
+    const action = await context.client.registerPatientAppointmentAction(context.patientId, appointmentId, request);
+    appointmentActionHistory.value = [action, ...appointmentActionHistory.value.filter((item) => item.id !== action.id)].slice(0, 4);
+    appointmentActionHistorySource.value = "api";
     appointmentStatus.value = `${label}: da dong bo Booking appointment action API.`;
   } catch {
     appointmentStatus.value = `${label}: chua dong bo duoc Booking action API, da giu local intent.`;
@@ -488,6 +521,19 @@ function logoutFromPatientPortal() {
         <h2 id="appointment-action-draft-title">{{ appointmentActionDraft.title }}</h2>
         <span>{{ appointmentActionDraft.detail }}</span>
         <small>{{ appointmentActionDraft.backendScope }}</small>
+      </section>
+
+      <section v-if="appointmentActionHistory.length > 0" class="appointment-action-history-card" aria-labelledby="appointment-action-history-title">
+        <div>
+          <p>{{ appointmentActionHistorySource === "api" ? "API action history" : "Local action history" }}</p>
+          <h2 id="appointment-action-history-title">Tac vu gan day</h2>
+        </div>
+        <ul>
+          <li v-for="action in appointmentActionHistory" :key="action.id">
+            <strong>{{ action.actionType }}</strong>
+            <span>{{ action.detail }} · {{ action.createdAtUtc }}</span>
+          </li>
+        </ul>
       </section>
     </section>
   </main>
@@ -886,14 +932,27 @@ function logoutFromPatientPortal() {
   background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
 }
 
+.appointment-action-history-card {
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: var(--space-4);
+  background: var(--color-surface-elevated);
+}
+
 .appointment-action-draft-card p,
 .appointment-action-draft-card h2,
 .appointment-action-draft-card span,
-.appointment-action-draft-card small {
+.appointment-action-draft-card small,
+.appointment-action-history-card p,
+.appointment-action-history-card h2,
+.appointment-action-history-card ul {
   margin: 0;
 }
 
-.appointment-action-draft-card p {
+.appointment-action-draft-card p,
+.appointment-action-history-card p {
   color: var(--color-status-info);
   font-size: 11px;
   font-weight: 900;
@@ -901,7 +960,8 @@ function logoutFromPatientPortal() {
   text-transform: uppercase;
 }
 
-.appointment-action-draft-card h2 {
+.appointment-action-draft-card h2,
+.appointment-action-history-card h2 {
   color: var(--color-text-primary);
   font-size: 15px;
   font-weight: 900;
@@ -909,10 +969,37 @@ function logoutFromPatientPortal() {
 }
 
 .appointment-action-draft-card span,
-.appointment-action-draft-card small {
+.appointment-action-draft-card small,
+.appointment-action-history-card span {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
+}
+
+.appointment-action-history-card ul {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.appointment-action-history-card li {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-2);
+}
+
+.appointment-action-history-card li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.appointment-action-history-card strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 900;
   line-height: 18px;
 }
 
