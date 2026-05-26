@@ -30,6 +30,18 @@ public interface IReportExportRepository
         Guid tenantId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đọc một export request theo tenant scope để Clinic Admin xem chi tiết audit.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu export request.</param>
+    /// <param name="exportRequestId">ID export request cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Export request nếu tồn tại trong tenant; null nếu không tìm thấy.</returns>
+    Task<ReportExportResponse?> GetExportRequestAsync(
+        Guid tenantId,
+        Guid exportRequestId,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

@@ -40,6 +40,19 @@ public static class ReportExportEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("ListReportExportRequests");
 
+        // Đọc chi tiết một export audit row; route này không tạo file hoặc gọi provider export.
+        group.MapGet("/{exportRequestId:guid}", async (
+            Guid tenantId,
+            Guid exportRequestId,
+            ReportExportHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.GetExportRequestAsync(tenantId, exportRequestId, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("GetReportExportRequest");
+
         // Ghi nhận export request provider-free; UI vẫn tự tải CSV local trong slice hiện tại.
         group.MapPost("/", async (
             Guid tenantId,
@@ -66,6 +79,13 @@ public static class ReportExportEndpoints
     {
         return error.Code switch
         {
+            "reports.validation" => HttpResults.ValidationProblem(error.Details?.ToDictionary(
+                item => item.Key,
+                item => item.Value) ?? new Dictionary<string, string[]>
+            {
+                ["request"] = [error.Message]
+            }),
+            "reports.not_found" => HttpResults.NotFound(new { error = error.Code, message = error.Message }),
             "reports.audit_reason_required" => HttpResults.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["auditReason"] = [error.Message]

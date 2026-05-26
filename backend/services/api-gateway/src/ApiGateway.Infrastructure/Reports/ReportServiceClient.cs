@@ -32,6 +32,18 @@ public sealed class ReportServiceClient : IReportServiceClient
     }
 
     /// <inheritdoc />
+    public async Task<HttpResponseMessage> GetReportExportRequestAsync(
+        Guid tenantId,
+        Guid exportRequestId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/reports/export-requests/{exportRequestId}");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<HttpResponseMessage> RegisterReportExportRequestAsync(
         Guid tenantId,
         Stream body,

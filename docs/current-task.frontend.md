@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-WIRE-01**: Implemented/committed/no-test per owner override. Shared/app Clinic Operations clients expose report export audit detail reads; Clinic Admin Reports loads recent export audit rows, adds `Xem chi tiết`, renders inline file/report/metric/status/actor/reason/time/source fields, and preserves existing local CSV export plus mock/error fallback. No layout/Figma change, browser smoke, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-WIRE-01**: Implemented/committed/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox detail reads; Notification Preferences adds `Xem payload` for provider queue rows, loads selected row detail, renders formatted `providerPayloadJson` inline, and keeps retry/list behavior plus mock fallback intact. No provider worker, Email/SMS/Zalo delivery UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-RETRY-WIRE-01**: Implemented/committed/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox retry; Notification Preferences shows inline Retry for `failed` provider queue rows, sends reason/requestedBy, updates the row/list, refreshes queue after API success, and keeps local/mock fallback behavior intact. No provider worker, Email/SMS/Zalo delivery UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund provider outbox retry; Tenant Billing Detail shows retry action for `failed/cancelled` provider queue rows, sends reason/requestedBy, updates selected detail/list, refreshes queue after success, and keeps error fallback behavior intact. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
@@ -173,6 +174,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 1. FE local-draft cleanup remains paused.
 2. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
+3. Runtime/UI-smoke Reports export audit remains pending seeded runtime data and owner test/smoke approval.
 3. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger/provider queue, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
 4. FE typecheck/build remains skipped while owner no-test override is active.
 

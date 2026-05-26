@@ -42,6 +42,22 @@ public static class ReportGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListReportExportRequests");
 
+        // Forward export audit detail; Gateway không đọc Report DB.
+        group.MapGet("/{exportRequestId:guid}", async (
+            Guid tenantId,
+            Guid exportRequestId,
+            IReportServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetReportExportRequestAsync(
+                tenantId,
+                exportRequestId,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetReportExportRequest");
+
         // Forward export audit request; Report Service tự validate và persist tenant-scoped.
         group.MapPost("/", async (
             Guid tenantId,

@@ -266,6 +266,7 @@ export type ClinicOperationsClient = {
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
   listReportExportRequests(limit?: number): Promise<ReportExportListResponse>;
+  getReportExportRequest(exportRequestId: string): Promise<ReportExportResponse>;
   registerReportExportRequest(request: ReportExportRequest): Promise<ReportExportResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   getAppointment(appointmentId: string): Promise<Appointment>;
@@ -1264,6 +1265,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/reports/export-requests${buildLimitQuery(limit)}`
       );
       return adaptReportExportList(raw);
+    },
+
+    async getReportExportRequest(exportRequestId) {
+      const raw = await http.request<BackendReportExportResponse>(
+        `/api/tenants/${tenantId()}/reports/export-requests/${encodeURIComponent(exportRequestId)}`
+      );
+      return adaptReportExport(raw);
     },
 
     async registerReportExportRequest(request) {

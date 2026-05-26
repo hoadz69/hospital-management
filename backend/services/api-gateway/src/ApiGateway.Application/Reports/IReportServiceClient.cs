@@ -20,6 +20,20 @@ public interface IReportServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET chi tiết report export request của một tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu export audit.</param>
+    /// <param name="exportRequestId">ID export request cần đọc chi tiết.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Report Service.</returns>
+    Task<HttpResponseMessage> GetReportExportRequestAsync(
+        Guid tenantId,
+        Guid exportRequestId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward POST ghi nhận report export request theo tenant.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu export request.</param>

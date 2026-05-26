@@ -6,47 +6,47 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-WIRE-01 - Implemented/committed/no-test.**
+**FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Clinic Admin Notification Preferences cho phép xem safe provider payload của một delivery outbox row, giữ fallback/error state và layout hiện tại.
+- Clinic Admin Reports hiển thị recent report export audit rows và cho phép xem detail một export request, giữ fallback/error state và layout hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/shared-types/src/reports.ts`
 - `frontend/packages/api-client/src/clinicOperationsClient.ts`
 - `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không gọi Email/SMS/Zalo/in-app provider thật.
-- Không đổi notification preference/test-probe mutation behavior.
-- Không tạo drawer mới; render payload inline trong provider queue card hiện có.
+- Không tạo report export provider/PDF/XLSX thật.
+- Không đổi CSV download hiện có.
+- Không tạo drawer mới; render detail inline trong reports page hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Notification Preferences vẫn tải preference, test probe history và provider queue như hiện tại. Provider queue row có thêm `Xem payload`; click gọi API detail và render formatted payload JSON inline.
+Reports vẫn export CSV như hiện tại. Page tải recent export audit rows qua API khi khả dụng, row có `Xem chi tiết`; click gọi API detail và render audit fields inline.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `getTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống delivery outbox list.
+Shared Clinic Operations API adapter thêm `getReportExportRequest`; app-level client bọc API/error fallback giống report export list/register.
 
 ### Slide 3 - Frontend Acceptance
 
-- Detail API mode render được `providerPayloadJson` formatted.
-- Error state không phá provider queue list khi API/env không khả dụng.
-- Retry/list behavior hiện có không đổi.
+- Detail API mode render được report key/range/file/status/actor/reason/time.
+- Error state không phá metrics/charts/export CSV khi API/env không khả dụng.
+- CSV export behavior hiện có không đổi.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for Notification client/page symbols before edit.
+- GitNexus impact for Reports client/page symbols before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -66,6 +66,7 @@ Skipped:
 - Provider-free retry action for failed/cancelled provider outbox rows committed in latest loop.
 - Notification delivery outbox retry action committed in current loop.
 - Notification delivery outbox payload inspect committed in current loop.
+- Reports export audit detail inspect committed in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

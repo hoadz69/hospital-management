@@ -128,6 +128,40 @@ public sealed class ReportExportHandler
             new ReportExportListResponse(queryResult.Items, queryResult.Total));
     }
 
+    /// <summary>
+    /// Đọc chi tiết một report export audit row trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu export request.</param>
+    /// <param name="exportRequestId">ID export request cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Export request đã tenant-scope hoặc lỗi validation/not-found.</returns>
+    public async Task<Result<ReportExportResponse>> GetExportRequestAsync(
+        Guid tenantId,
+        Guid exportRequestId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (exportRequestId == Guid.Empty)
+        {
+            validationErrors["exportRequestId"] = ["Report export request id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<ReportExportResponse>.Failure(ReportErrors.Validation(validationErrors));
+        }
+
+        var exportRequest = await _repository.GetExportRequestAsync(tenantId, exportRequestId, cancellationToken);
+        return exportRequest is null
+            ? Result<ReportExportResponse>.Failure(ReportErrors.NotFound)
+            : Result<ReportExportResponse>.Success(exportRequest);
+    }
+
     private static string? Normalize(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
@@ -173,4 +207,21 @@ public static class ReportErrors
     public static Error InvalidFileName { get; } = new(
         "reports.invalid_file_name",
         "Report export file name must be a CSV file name.");
+
+    /// <summary>
+    /// Export request không tồn tại trong tenant hiện tại.
+    /// </summary>
+    public static Error NotFound { get; } = new(
+        "reports.not_found",
+        "Report export request was not found for this tenant.");
+
+    /// <summary>
+    /// Tạo lỗi validation có chi tiết field cho Report Service.
+    /// </summary>
+    /// <param name="details">Chi tiết lỗi theo từng field request.</param>
+    /// <returns>Lỗi validation chuẩn của Report Service.</returns>
+    public static Error Validation(IReadOnlyDictionary<string, string[]> details) => new(
+        "reports.validation",
+        "Report request is invalid.",
+        details);
 }

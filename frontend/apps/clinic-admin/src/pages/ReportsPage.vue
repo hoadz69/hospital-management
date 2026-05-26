@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { AppButton, StatePanel } from "@clinic-saas/ui";
+import type { ReportExportResponse } from "@clinic-saas/shared-types";
 import {
   buildReportsAnalyticsCsv,
   buildReportsAnalyticsExportFileName,
@@ -27,7 +28,15 @@ const activeTab = ref<ReportsAnalyticsTabValue>("overview");
 const selectedRange = ref<ReportsAnalyticsRange["value"]>("month");
 const exportActionStatus = ref("");
 const reportsActionDraft = ref<ReportsActionDraft | null>(null);
+const reportExportAuditRows = ref<ReportExportResponse[]>([]);
+const reportExportAuditSource = ref<"api" | "mock" | "local">("local");
+const selectedReportExportAudit = ref<ReportExportResponse | null>(null);
+const loadingReportExportAuditId = ref<string | null>(null);
 const metrics = buildReportsAnalyticsMetrics();
+
+onMounted(() => {
+  void loadReportExportAuditRows();
+});
 
 function metricClass(tone: ReportsMetricTone) {
   return `metric-card metric-card--${tone}`;
@@ -43,6 +52,21 @@ function recordReportsAction(title: string, detail: string, sourceLabel = "Local
       : "Reporting query, aggregation, persisted export va audit trail van la backend/API slice sau."
   };
   exportActionStatus.value = `${title}: ${detail}`;
+}
+
+async function loadReportExportAuditRows() {
+  try {
+    const response = await clinicOperationsClient.listReportExportRequests(5);
+    reportExportAuditRows.value = response.items;
+    reportExportAuditSource.value = response.source;
+    if (selectedReportExportAudit.value && !response.items.some((row) => row.id === selectedReportExportAudit.value?.id)) {
+      selectedReportExportAudit.value = null;
+    }
+  } catch {
+    reportExportAuditRows.value = [];
+    reportExportAuditSource.value = "local";
+    selectedReportExportAudit.value = null;
+  }
 }
 
 function selectReportsTab(tab: ReportsAnalyticsTabValue) {
@@ -90,6 +114,12 @@ async function recordExportAction() {
   URL.revokeObjectURL(url);
 
   if (auditResult.source === "api") {
+    reportExportAuditRows.value = [
+      auditResult.items,
+      ...reportExportAuditRows.value.filter((item) => item.id !== auditResult.items.id)
+    ].slice(0, 5);
+    reportExportAuditSource.value = "api";
+    await loadReportExportAuditRows();
     recordReportsAction(
       "Reports CSV export audited",
       `Da ghi audit ${auditResult.items.id} cho ${fileName}; CSV van duoc tao tu snapshot KPI hien tai.`,
@@ -102,6 +132,25 @@ async function recordExportAction() {
     "Reports CSV export fallback",
     `Da tao ${fileName} tu snapshot KPI hien tai; report export audit dang o local fallback.`
   );
+}
+
+async function viewReportExportAuditDetail(row: ReportExportResponse) {
+  loadingReportExportAuditId.value = row.id;
+  exportActionStatus.value = `${row.fileName}: dang tai chi tiet report export audit.`;
+
+  try {
+    const response = await clinicOperationsClient.getReportExportRequest(row.id);
+    selectedReportExportAudit.value = response.items;
+    reportExportAuditSource.value = response.source;
+    exportActionStatus.value =
+      response.source === "api"
+        ? `${response.items.fileName}: da tai chi tiet audit tu Report Service.`
+        : `${row.fileName}: chi tiet audit dang dung local fallback.`;
+  } catch {
+    exportActionStatus.value = `${row.fileName}: khong tai duoc chi tiet report export audit.`;
+  } finally {
+    loadingReportExportAuditId.value = null;
+  }
 }
 </script>
 
@@ -158,6 +207,63 @@ async function recordExportAction() {
         <h2 id="reports-action-draft-title">{{ reportsActionDraft.title }}</h2>
         <span>{{ reportsActionDraft.detail }}</span>
         <small>{{ reportsActionDraft.backendScope }}</small>
+      </section>
+
+      <section v-if="reportExportAuditRows.length > 0" class="reports-export-audit-card" aria-labelledby="reports-export-audit-title">
+        <div class="reports-export-audit-heading">
+          <p>{{ reportExportAuditSource === "api" ? "API export audit" : "Local export audit" }}</p>
+          <h2 id="reports-export-audit-title">Export audit gần nhất</h2>
+        </div>
+        <ul>
+          <li v-for="row in reportExportAuditRows" :key="row.id">
+            <div>
+              <strong>{{ row.fileName }}</strong>
+              <span>{{ row.status }} · {{ row.reportKey }} / {{ row.rangeKey }} · {{ row.createdAtUtc }}</span>
+            </div>
+            <button
+              type="button"
+              class="reports-export-detail-button"
+              :disabled="loadingReportExportAuditId === row.id"
+              @click="viewReportExportAuditDetail(row)"
+            >
+              {{ loadingReportExportAuditId === row.id ? "Đang tải" : "Xem chi tiết" }}
+            </button>
+            <dl v-if="selectedReportExportAudit?.id === row.id" class="reports-export-audit-detail">
+              <div>
+                <dt>File</dt>
+                <dd>{{ selectedReportExportAudit.fileName }}</dd>
+              </div>
+              <div>
+                <dt>Report</dt>
+                <dd>{{ selectedReportExportAudit.reportKey }} / {{ selectedReportExportAudit.rangeKey }}</dd>
+              </div>
+              <div>
+                <dt>Metric</dt>
+                <dd>{{ selectedReportExportAudit.metricCount }}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{{ selectedReportExportAudit.status }}</dd>
+              </div>
+              <div>
+                <dt>Actor</dt>
+                <dd>{{ selectedReportExportAudit.requestedBy ?? "unknown" }}</dd>
+              </div>
+              <div>
+                <dt>Reason</dt>
+                <dd>{{ selectedReportExportAudit.auditReason }}</dd>
+              </div>
+              <div>
+                <dt>Time</dt>
+                <dd>{{ selectedReportExportAudit.createdAtUtc }}</dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{{ selectedReportExportAudit.source }}</dd>
+              </div>
+            </dl>
+          </li>
+        </ul>
       </section>
 
       <section class="metrics-grid" aria-label="Reports KPI">
@@ -296,6 +402,122 @@ async function recordExportAction() {
   line-height: 18px;
 }
 
+.reports-export-audit-card {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--color-surface-elevated);
+}
+
+.reports-export-audit-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.reports-export-audit-card p,
+.reports-export-audit-card h2,
+.reports-export-audit-card ul,
+.reports-export-audit-detail,
+.reports-export-audit-detail dd {
+  margin: 0;
+}
+
+.reports-export-audit-card p,
+.reports-export-audit-card span,
+.reports-export-audit-detail dt,
+.reports-export-audit-detail dd {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.reports-export-audit-card p {
+  color: var(--color-status-info);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.reports-export-audit-card h2 {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.reports-export-audit-card ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.reports-export-audit-card li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.reports-export-audit-card li > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.reports-export-audit-card strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
+}
+
+.reports-export-detail-button {
+  min-height: 30px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.reports-export-detail-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.reports-export-audit-detail {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+}
+
+.reports-export-audit-detail dt {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.reports-export-audit-detail dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .metrics-grid {
   min-width: 0;
   display: grid;
@@ -427,6 +649,11 @@ async function recordExportAction() {
   }
 
   .metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reports-export-audit-card li,
+  .reports-export-audit-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 

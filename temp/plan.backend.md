@@ -6,43 +6,42 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01 - Implemented/committed/no-test.**
+**BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm detail/payload inspect cho notification delivery outbox để Clinic Admin xem safe `provider_payload_json` của một row provider-free.
+- Thêm detail read cho report export audit để Clinic Admin xem lại một export request provider-free theo `tenant_id + id`.
 
 Why now:
-- Clinic Admin đã có list và retry queue, nhưng chưa xem được payload an toàn mà worker/provider sau này sẽ xử lý.
-- Slice này vẫn là read-only/detail visibility; không claim/gửi provider thật.
+- Reports đã ghi nhận export audit khi tải CSV, nhưng UI chưa có detail inspect cho row audit đã lưu.
+- Slice này là read-only/audit visibility, không tạo file provider-side hay report aggregation thật.
 
 Out of scope:
-- Không tạo migration mới; dùng bảng `notification.tenant_notification_delivery_outbox` đã có.
-- Không claim/send Email/SMS/Zalo/in-app provider thật.
-- Không đổi test-probe/preference mutation behavior.
-- Không đổi retry behavior hoặc queue status.
-- Không chạy Notification runtime smoke/PostgreSQL migration apply.
+- Không tạo migration mới; dùng bảng `report.report_export_requests` đã có.
+- Không tạo PDF/XLSX/export provider thật.
+- Không đổi report aggregation/query engine hiện tại.
+- Không chạy Report runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - Backend Detail
 
-Notification Service thêm `GET /notifications/delivery-outbox/{outboxId}`, validate `tenantId/outboxId`, đọc row bằng `tenant_id + id`, và trả safe `provider_payload_json` dạng text trong response detail.
+Report Service thêm `GET /reports/export-requests/{exportRequestId}`, validate `tenantId/exportRequestId`, đọc row bằng `tenant_id + id`, và trả export audit response đã lưu.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route detail qua `INotificationServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
+API Gateway forward route detail qua `IReportServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE notification types/API adapter/app client expose detail read. Clinic Admin Notification Preferences hiển thị `Xem payload`, load detail theo `outboxId`, render JSON formatted inline và giữ fallback/error nhẹ.
+Shared FE report types/API adapter/app client expose detail read. Clinic Admin Reports tải recent export audit rows, hiển thị `Xem chi tiết`, render audit fields inline và giữ fallback/error nhẹ.
 
 ### Slide 4 - Acceptance
 
-- Detail chỉ đọc row tenant-scoped theo `outboxId`.
+- Detail chỉ đọc row tenant-scoped theo `exportRequestId`.
 - Gateway forward-only, không query DB trực tiếp.
-- FE hiển thị payload JSON an toàn nếu API trả về; lỗi nhẹ nếu detail API không khả dụng.
-- Notification preference/test-probe behavior hiện có không đổi.
+- FE hiển thị detail audit nếu API trả về; lỗi nhẹ nếu detail API không khả dụng.
+- Existing CSV export behavior hiện có không đổi.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -62,7 +61,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(notifications): inspect delivery outbox payload`
+- Commit message: `feat(reports): inspect export audit detail`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -106,6 +105,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01` committed in latest loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01` committed in current loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01` committed in current loop.
+- `BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01` committed in current loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

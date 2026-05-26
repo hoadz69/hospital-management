@@ -100,5 +100,24 @@ public sealed class DapperReportExportRepository : IReportExportRepository
         return new ReportExportQueryResult(items, total);
     }
 
+    /// <inheritdoc />
+    public async Task<ReportExportResponse?> GetExportRequestAsync(
+        Guid tenantId,
+        Guid exportRequestId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<ReportExportResponse>(new CommandDefinition(
+            $"""
+            SELECT {SelectColumns}
+            FROM report.report_export_requests
+            WHERE tenant_id = @TenantId
+              AND id = @ExportRequestId
+            LIMIT 1
+            """,
+            new { TenantId = tenantId, ExportRequestId = exportRequestId },
+            cancellationToken: cancellationToken));
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 }

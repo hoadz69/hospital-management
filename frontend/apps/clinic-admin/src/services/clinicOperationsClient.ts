@@ -115,6 +115,7 @@ export type ClinicOperationsClient = {
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
   listReportExportRequests(limit?: number): Promise<ClinicOperationsResult<ReportExportResponse[]>>;
+  getReportExportRequest(exportRequestId: string): Promise<ClinicOperationsResult<ReportExportResponse>>;
   registerReportExportRequest(request: ReportExportRequest): Promise<ClinicOperationsResult<ReportExportResponse>>;
 };
 
@@ -280,6 +281,23 @@ function createMockReportExportResponse(
     status: "local-fallback",
     requestedBy: request.requestedBy ?? null,
     auditReason: request.auditReason,
+    createdAtUtc: new Date().toISOString(),
+    source: "mock"
+  };
+}
+
+function createMockReportExportDetailResponse(exportRequestId: string, tenantId: string): ReportExportResponse {
+  return {
+    id: exportRequestId,
+    tenantId,
+    reportKey: "overview",
+    rangeKey: "month",
+    format: "csv",
+    fileName: "clinic-reports-local.csv",
+    metricCount: 0,
+    status: "local-fallback",
+    requestedBy: "clinic-admin",
+    auditReason: "clinic-admin.reports.export.local-detail",
     createdAtUtc: new Date().toISOString(),
     source: "mock"
   };
@@ -760,6 +778,31 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async getReportExportRequest(exportRequestId) {
+      if (!realClient) {
+        return {
+          items: createMockReportExportDetailResponse(exportRequestId, options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.getReportExportRequest(exportRequestId),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockReportExportDetailResponse(exportRequestId, options.tenantId),
+          source: "mock"
+        };
+      }
     },
 
     async registerReportExportRequest(request) {
