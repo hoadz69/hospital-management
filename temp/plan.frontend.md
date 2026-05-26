@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-WIRE-01 - Implemented/committed at `13e4faa`/no-test.**
+**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Owner Admin tenant Billing Detail hiển thị refund provider outbox provider-free gần nhất từ Billing Service read-model API, giữ fallback/error state và layout hiện tại.
+- Owner Admin tenant Billing Detail cho phép inspect payload JSON an toàn của từng refund provider outbox row từ Billing Service detail API, giữ fallback/error state và layout hiện tại.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -22,24 +22,24 @@ Out of scope:
 - Không đổi layout/Figma.
 - Không gọi payment provider thật.
 - Không đổi refund operation/refund ledger mutation behavior.
-- Không tạo provider queue detail drawer.
+- Không tạo provider queue detail drawer mới; dùng panel inline trong card hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail vẫn tải billing detail, operation intents và refund ledger như hiện tại. Panel `Provider queue` hiển thị tối đa 4 refund provider outbox row gồm invoice, attempt, ledger/operation id, status, provider reference/retry/error nếu có.
+Tenant Billing Detail vẫn tải billing detail, operation intents, refund ledger và provider queue như hiện tại. Mỗi provider queue row có nút `Xem payload`; click sẽ tải detail và render JSON payload provider-free trong card.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `listRefundProviderOutbox`; app-level client bọc API/error fallback giống refund ledger.
+Shared Owner Billing API adapter thêm `getRefundProviderOutboxDetail`; app-level client bọc API/error fallback giống refund ledger/provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Refund provider outbox API mode render được khi runtime trả `items`.
-- Error/empty state không phá UI khi API/env không khả dụng.
-- Sau refund request API success, panel refund ledger và provider queue refresh lại.
+- Detail API mode render được `providerPayloadJson` khi runtime trả row.
+- Error state không phá provider queue list khi API/env không khả dụng.
+- Sau provider queue refresh, detail đang chọn được clear nếu row không còn trong danh sách.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -61,7 +61,8 @@ Skipped:
 - WCMS restore eligibility FE wiring committed at `74a992a`.
 - WCMS publish audit history wiring committed at `0a58d81`.
 - Notification delivery outbox wiring committed at `08ae315`.
-- Refund provider outbox wiring committed at `13e4faa` with backend read-model.
+- Refund provider outbox wiring committed at `72cc3dc` with backend read-model.
+- Provider outbox detail payload inspect committed in latest loop on the same Billing Detail page.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

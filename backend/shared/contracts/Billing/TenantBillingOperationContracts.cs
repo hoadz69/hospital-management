@@ -118,3 +118,34 @@ public sealed record TenantBillingRefundProviderOutboxResponse(
 public sealed record TenantBillingRefundProviderOutboxListResponse(
     Guid TenantId,
     IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse> Items);
+
+/// <summary>
+/// Chi tiet outbox refund provider-free, gom payload JSON an toan de Owner Admin doi chieu worker sau nay.
+/// </summary>
+/// <param name="OutboxId">Dinh danh row outbox trong Billing Service.</param>
+/// <param name="TenantId">Tenant so huu refund provider outbox.</param>
+/// <param name="OperationId">Operation-intent refund tao ra outbox row.</param>
+/// <param name="RefundLedgerId">Refund ledger row duoc outbox tham chieu.</param>
+/// <param name="InvoiceId">Hoa don can refund theo read model Billing Service.</param>
+/// <param name="Status">Trang thai provider-free hien tai cua outbox.</param>
+/// <param name="ProviderReference">Ma tham chieu provider neu worker sau nay da xu ly.</param>
+/// <param name="AttemptCount">So lan worker da thu xu ly row nay.</param>
+/// <param name="NextAttemptAtUtc">Thoi diem retry tiep theo neu co.</param>
+/// <param name="LastError">Loi an toan gan nhat neu worker xu ly fail.</param>
+/// <param name="ProviderPayloadJson">Payload JSON an toan duoc queue cho worker, khong chua secret provider.</param>
+/// <param name="CreatedAtUtc">Thoi diem queue outbox theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thoi diem cap nhat outbox gan nhat theo UTC.</param>
+public sealed record TenantBillingRefundProviderOutboxDetailResponse(
+    Guid OutboxId,
+    Guid TenantId,
+    Guid OperationId,
+    Guid RefundLedgerId,
+    Guid InvoiceId,
+    string Status,
+    string? ProviderReference,
+    int AttemptCount,
+    DateTimeOffset? NextAttemptAtUtc,
+    string? LastError,
+    string ProviderPayloadJson,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc);

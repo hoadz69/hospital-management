@@ -50,6 +50,18 @@ public interface ITenantBillingOperationRequestRepository
         Guid tenantId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Doc chi tiet mot refund provider outbox trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu outbox can doc.</param>
+    /// <param name="outboxId">Dinh danh outbox can doc.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Chi tiet outbox neu ton tai trong tenant scope.</returns>
+    Task<TenantBillingRefundProviderOutboxDetailResponse?> GetRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

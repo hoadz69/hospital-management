@@ -93,6 +93,21 @@ public sealed class BillingServiceClient : IBillingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> GetBillingRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}");
+        AddForwardHeaders(request, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static void AddForwardHeaders(HttpRequestMessage request, string? ownerRole, string? correlationId)
     {
         if (!string.IsNullOrWhiteSpace(ownerRole))

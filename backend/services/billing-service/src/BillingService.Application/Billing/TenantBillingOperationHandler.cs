@@ -135,6 +135,37 @@ public sealed class TenantBillingOperationHandler
         return Result<TenantBillingRefundProviderOutboxListResponse>.Success(new TenantBillingRefundProviderOutboxListResponse(tenantId, rows));
     }
 
+    /// <summary>
+    /// Doc chi tiet refund provider outbox provider-free trong tenant scope.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundProviderOutboxDetailResponse>> GetRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(tenantError);
+        }
+
+        if (outboxId == Guid.Empty)
+        {
+            validationErrors["outboxId"] = ["Refund provider outbox id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(Validation(validationErrors));
+        }
+
+        var detail = await _repository.GetRefundProviderOutboxAsync(tenantId, outboxId, cancellationToken);
+        return detail is null
+            ? Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(NotFound("Refund provider outbox was not found for this tenant."))
+            : Result<TenantBillingRefundProviderOutboxDetailResponse>.Success(detail);
+    }
+
     private async Task<Result<TenantBillingOperationResponse>> CreateAsync(
         Guid tenantId,
         string operationType,
@@ -211,6 +242,11 @@ public sealed class TenantBillingOperationHandler
             "billing.validation",
             "Billing operation request is invalid.",
             details);
+    }
+
+    private static Error NotFound(string message)
+    {
+        return new Error("billing.not_found", message);
     }
 
     private static string? NormalizeOptional(string? value)

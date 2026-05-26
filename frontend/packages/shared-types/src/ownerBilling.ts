@@ -114,3 +114,7 @@ export type OwnerBillingRefundProviderOutboxList = {
   tenantId: string;
   items: OwnerBillingRefundProviderOutbox[];
 };
+
+export type OwnerBillingRefundProviderOutboxDetail = OwnerBillingRefundProviderOutbox & {
+  providerPayloadJson: string;
+};

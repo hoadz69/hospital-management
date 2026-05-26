@@ -200,6 +200,41 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         return rows.Select(row => row.ToResponse()).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<TenantBillingRefundProviderOutboxDetailResponse?> GetRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingRefundProviderOutboxDetailRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as OutboxId,
+                    tenant_id as TenantId,
+                    operation_request_id as OperationId,
+                    refund_ledger_id as RefundLedgerId,
+                    invoice_id as InvoiceId,
+                    status as Status,
+                    provider_reference as ProviderReference,
+                    attempt_count as AttemptCount,
+                    next_attempt_at_utc as NextAttemptAt,
+                    last_error as LastError,
+                    provider_payload_json::text as ProviderPayloadJson,
+                    created_at_utc as CreatedAt,
+                    updated_at_utc as UpdatedAt
+                from billing.refund_provider_outbox
+                where tenant_id = @TenantId
+                    and id = @OutboxId
+                limit 1
+                """,
+                new { TenantId = tenantId, OutboxId = outboxId },
+                cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
+    }
+
     private static async Task InsertRefundLedgerAsync(
         IDbConnection db,
         IDbTransaction transaction,
@@ -407,6 +442,40 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 AttemptCount,
                 ToUtcOffset(NextAttemptAt),
                 LastError,
+                ToUtcOffset(CreatedAt),
+                ToUtcOffset(UpdatedAt));
+        }
+    }
+
+    private sealed record TenantBillingRefundProviderOutboxDetailRow(
+        Guid OutboxId,
+        Guid TenantId,
+        Guid OperationId,
+        Guid RefundLedgerId,
+        Guid InvoiceId,
+        string Status,
+        string? ProviderReference,
+        int AttemptCount,
+        DateTime? NextAttemptAt,
+        string? LastError,
+        string ProviderPayloadJson,
+        DateTime CreatedAt,
+        DateTime UpdatedAt)
+    {
+        public TenantBillingRefundProviderOutboxDetailResponse ToResponse()
+        {
+            return new TenantBillingRefundProviderOutboxDetailResponse(
+                OutboxId,
+                TenantId,
+                OperationId,
+                RefundLedgerId,
+                InvoiceId,
+                Status,
+                ProviderReference,
+                AttemptCount,
+                ToUtcOffset(NextAttemptAt),
+                LastError,
+                ProviderPayloadJson,
                 ToUtcOffset(CreatedAt),
                 ToUtcOffset(UpdatedAt));
         }

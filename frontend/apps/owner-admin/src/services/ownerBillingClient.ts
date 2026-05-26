@@ -3,6 +3,7 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
+  OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundLedgerList,
   OwnerTenantBillingDetail
@@ -19,6 +20,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
+  getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
 };
 
 function createAppOwnerBillingClient(options: {
@@ -53,6 +55,9 @@ function createAppOwnerBillingClient(options: {
       },
       async listRefundProviderOutbox() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund provider outbox.");
+      },
+      async getRefundProviderOutboxDetail() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund provider outbox detail.");
       }
     };
   }
@@ -89,6 +94,9 @@ function createAppOwnerBillingClient(options: {
     },
     listRefundProviderOutbox(tenantId, limit) {
       return realClient.listRefundProviderOutbox(tenantId, limit);
+    },
+    getRefundProviderOutboxDetail(tenantId, outboxId) {
+      return realClient.getRefundProviderOutboxDetail(tenantId, outboxId);
     }
   };
 }

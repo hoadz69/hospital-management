@@ -4,6 +4,7 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationType,
   OwnerBillingRefundProviderOutbox,
+  OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundLedger,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
@@ -38,6 +39,9 @@ const refundLedgerError = ref<string | null>(null);
 const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
 const refundProviderOutboxLoading = ref(false);
 const refundProviderOutboxError = ref<string | null>(null);
+const selectedRefundProviderOutbox = ref<OwnerBillingRefundProviderOutboxDetail | null>(null);
+const selectedRefundProviderOutboxLoading = ref(false);
+const selectedRefundProviderOutboxError = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
@@ -76,6 +80,14 @@ function formatDateTime(value: string) {
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(value));
+}
+
+function formatProviderPayload(value: string) {
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
 }
 
 function invoiceTone(status: TenantInvoiceStatus) {
@@ -212,10 +224,31 @@ async function refreshRefundProviderOutbox() {
   try {
     const list = await ownerBillingClient.listRefundProviderOutbox(props.tenantId, 10);
     refundProviderOutbox.value = list.items;
+    if (
+      selectedRefundProviderOutbox.value &&
+      !list.items.some((entry) => entry.outboxId === selectedRefundProviderOutbox.value?.outboxId)
+    ) {
+      selectedRefundProviderOutbox.value = null;
+    }
   } catch (caught) {
     refundProviderOutboxError.value = caught instanceof Error ? caught.message : "Không tải được billing refund provider outbox.";
   } finally {
     refundProviderOutboxLoading.value = false;
+  }
+}
+
+async function inspectRefundProviderOutbox(outboxId: string) {
+  selectedRefundProviderOutboxLoading.value = true;
+  selectedRefundProviderOutboxError.value = null;
+
+  try {
+    selectedRefundProviderOutbox.value = await ownerBillingClient.getRefundProviderOutboxDetail(props.tenantId, outboxId);
+  } catch (caught) {
+    selectedRefundProviderOutboxError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được refund provider outbox detail.";
+  } finally {
+    selectedRefundProviderOutboxLoading.value = false;
   }
 }
 
@@ -485,10 +518,34 @@ watch(() => props.tenantId, loadTenantBilling);
               <small v-if="entry.providerReference">Provider: {{ entry.providerReference }}</small>
               <small v-if="entry.nextAttemptAtUtc">Next attempt: {{ formatDateTime(entry.nextAttemptAtUtc) }}</small>
               <small v-if="entry.lastError">Last error: {{ entry.lastError }}</small>
+              <button
+                type="button"
+                class="inline-action"
+                :disabled="selectedRefundProviderOutboxLoading"
+                @click="inspectRefundProviderOutbox(entry.outboxId)"
+              >
+                Xem payload
+              </button>
             </div>
             <StatusPill :label="entry.status" :tone="refundProviderOutboxTone(entry.status)" />
             <time :datetime="entry.createdAtUtc">{{ formatDateTime(entry.createdAtUtc) }}</time>
           </article>
+        </div>
+        <p v-if="selectedRefundProviderOutboxError" class="operation-error" role="status" aria-live="polite">
+          {{ selectedRefundProviderOutboxError }}
+        </p>
+        <div v-if="selectedRefundProviderOutbox" class="provider-detail" aria-label="Payload refund provider Billing">
+          <div class="provider-detail__header">
+            <div>
+              <strong>Payload provider</strong>
+              <span>{{ selectedRefundProviderOutbox.outboxId }}</span>
+            </div>
+            <StatusPill
+              :label="selectedRefundProviderOutbox.status"
+              :tone="refundProviderOutboxTone(selectedRefundProviderOutbox.status)"
+            />
+          </div>
+          <pre>{{ formatProviderPayload(selectedRefundProviderOutbox.providerPayloadJson) }}</pre>
         </div>
       </AppCard>
 
@@ -784,6 +841,76 @@ a {
 .operation-item small {
   font-weight: 700;
   line-height: 16px;
+}
+
+.inline-action {
+  width: fit-content;
+  min-height: 28px;
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
+  background: var(--color-surface-elevated);
+  color: var(--color-brand-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.inline-action:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.provider-detail {
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 28%, var(--color-border-subtle));
+  border-radius: var(--radius-input);
+  padding: var(--space-3);
+  background: var(--color-surface-elevated);
+}
+
+.provider-detail__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.provider-detail__header div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.provider-detail__header strong,
+.provider-detail__header span {
+  overflow-wrap: anywhere;
+}
+
+.provider-detail__header strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.provider-detail__header span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.provider-detail pre {
+  overflow-x: auto;
+  margin: 0;
+  border-radius: var(--radius-input);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .tabs {
