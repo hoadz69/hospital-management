@@ -233,9 +233,21 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
                 new WebsitePublishDiffRow("status", "Publish status", previous?.Status ?? "Chưa publish", target.Status),
                 new WebsitePublishDiffRow("published_at", "Published at", FormatPublishTime(previous), FormatPublishTime(target)),
                 new WebsitePublishDiffRow("published_by", "Published by", previous?.PublishedBy ?? "Chưa có actor", target.PublishedBy ?? "Website CMS"),
+                new WebsitePublishDiffRow("snapshot_inventory", "Snapshot inventory", FormatSnapshotInventory(previous), FormatSnapshotInventory(target)),
                 new WebsitePublishDiffRow("settings_snapshot", "Settings snapshot", FormatSettingsSnapshot(previous), FormatSettingsSnapshot(target)),
+                new WebsitePublishDiffRow("brand_assets_snapshot", "Brand assets", FormatBrandAssetsSnapshot(previous), FormatBrandAssetsSnapshot(target)),
+                new WebsitePublishDiffRow("seo_meta_snapshot", "SEO metadata", FormatSeoMetaSnapshot(previous), FormatSeoMetaSnapshot(target)),
+                new WebsitePublishDiffRow("brand_colors_snapshot", "Brand colors", FormatBrandColorsSnapshot(previous), FormatBrandColorsSnapshot(target)),
+                new WebsitePublishDiffRow("contact_info_snapshot", "Contact info", FormatContactInfoSnapshot(previous), FormatContactInfoSnapshot(target)),
+                new WebsitePublishDiffRow("social_links_snapshot", "Social links", FormatSocialLinksSnapshot(previous), FormatSocialLinksSnapshot(target)),
+                new WebsitePublishDiffRow("homepage_modules_snapshot", "Homepage modules", FormatHomepageModulesSnapshot(previous), FormatHomepageModulesSnapshot(target)),
+                new WebsitePublishDiffRow("navigation_items_snapshot", "Navigation items", FormatNavigationItemsSnapshot(previous), FormatNavigationItemsSnapshot(target)),
                 new WebsitePublishDiffRow("pages_snapshot", "Pages snapshot", FormatPagesSnapshot(previous), FormatPagesSnapshot(target)),
-                new WebsitePublishDiffRow("sliders_snapshot", "Sliders snapshot", FormatSlidersSnapshot(previous), FormatSlidersSnapshot(target))
+                new WebsitePublishDiffRow("page_sections_snapshot", "Page sections", FormatPageSectionsSnapshot(previous), FormatPageSectionsSnapshot(target)),
+                new WebsitePublishDiffRow("sliders_snapshot", "Sliders snapshot", FormatSlidersSnapshot(previous), FormatSlidersSnapshot(target)),
+                new WebsitePublishDiffRow("slider_media_snapshot", "Slider media", FormatSliderMediaSnapshot(previous), FormatSliderMediaSnapshot(target)),
+                new WebsitePublishDiffRow("slider_order_snapshot", "Slider order", FormatSliderOrderSnapshot(previous), FormatSliderOrderSnapshot(target)),
+                new WebsitePublishDiffRow("restore_eligibility_snapshot", "Restore eligibility", FormatRestoreEligibilitySnapshot(previous), FormatRestoreEligibilitySnapshot(target))
             ]);
     }
 
@@ -381,6 +393,17 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
             : $"{DateTime.SpecifyKind(document.PublishedAtUtc, DateTimeKind.Utc):yyyy-MM-dd HH:mm:ss} UTC";
     }
 
+    private static string FormatSnapshotInventory(WebsitePublishHistoryDocument? document)
+    {
+        if (document is null)
+        {
+            return "settings:0, pages:0, sliders:0";
+        }
+
+        var settingsCount = document.SettingsSnapshot is null ? 0 : 1;
+        return $"settings:{settingsCount}, pages:{document.PageSnapshots.Count}, sliders:{document.SliderSnapshots.Count}";
+    }
+
     private static string FormatSettingsSnapshot(WebsitePublishHistoryDocument? document)
     {
         var snapshot = document?.SettingsSnapshot;
@@ -392,6 +415,111 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         var logoState = string.IsNullOrWhiteSpace(snapshot.LogoUrl) ? "không logo" : "có logo";
         var domainState = string.IsNullOrWhiteSpace(snapshot.CustomDomain) ? "không custom domain" : snapshot.CustomDomain;
         return $"{snapshot.ThemeKey}; {logoState}; {domainState}";
+    }
+
+    private static string FormatBrandAssetsSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var snapshot = document?.SettingsSnapshot;
+        if (snapshot is null)
+        {
+            return "Chưa có brand asset snapshot";
+        }
+
+        var logoState = string.IsNullOrWhiteSpace(snapshot.LogoUrl) ? "logo:none" : "logo:set";
+        var faviconState = string.IsNullOrWhiteSpace(snapshot.FaviconUrl) ? "favicon:none" : "favicon:set";
+        var ogImageState = string.IsNullOrWhiteSpace(snapshot.SeoMeta.OgImageUrl) ? "og:none" : "og:set";
+        return $"{logoState}; {faviconState}; {ogImageState}";
+    }
+
+    private static string FormatSeoMetaSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var seoMeta = document?.SettingsSnapshot?.SeoMeta;
+        if (seoMeta is null)
+        {
+            return "Chưa có SEO snapshot";
+        }
+
+        var titleState = string.IsNullOrWhiteSpace(seoMeta.Title) ? "title:none" : $"title:{seoMeta.Title.Trim()}";
+        var descriptionState = string.IsNullOrWhiteSpace(seoMeta.Description) ? "description:none" : "description:set";
+        return $"{titleState}; {descriptionState}; keywords:{seoMeta.Keywords.Count}";
+    }
+
+    private static string FormatBrandColorsSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var colors = document?.SettingsSnapshot?.BrandColors ?? [];
+        if (colors.Count == 0)
+        {
+            return "0 color";
+        }
+
+        var colorKeys = colors
+            .Keys
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Take(5);
+        return $"{colors.Count} color ({string.Join(", ", colorKeys)})";
+    }
+
+    private static string FormatContactInfoSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var contact = document?.SettingsSnapshot?.ContactInfo;
+        if (contact is null)
+        {
+            return "Chưa có contact snapshot";
+        }
+
+        var fields = new[]
+        {
+            string.IsNullOrWhiteSpace(contact.Phone) ? null : "phone",
+            string.IsNullOrWhiteSpace(contact.Email) ? null : "email",
+            string.IsNullOrWhiteSpace(contact.Address) ? null : "address",
+            string.IsNullOrWhiteSpace(contact.MapUrl) ? null : "map"
+        }.Where(field => field is not null);
+        return string.Join(", ", fields) is { Length: > 0 } summary ? summary : "0 contact field";
+    }
+
+    private static string FormatSocialLinksSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var links = document?.SettingsSnapshot?.SocialLinks ?? [];
+        if (links.Count == 0)
+        {
+            return "0 social link";
+        }
+
+        var linkKeys = links
+            .Keys
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Take(5);
+        return $"{links.Count} social link ({string.Join(", ", linkKeys)})";
+    }
+
+    private static string FormatHomepageModulesSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var modules = document?.SettingsSnapshot?.HomepageModules ?? [];
+        if (modules.Count == 0)
+        {
+            return "0 module";
+        }
+
+        var enabledCount = modules.Count(module => module.IsEnabled);
+        var orderedKeys = modules
+            .OrderBy(module => module.Order)
+            .Take(5)
+            .Select(module => $"{module.ModuleKey}:{(module.IsEnabled ? "on" : "off")}");
+        return $"{enabledCount}/{modules.Count} module enabled ({string.Join(", ", orderedKeys)})";
+    }
+
+    private static string FormatNavigationItemsSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var items = document?.SettingsSnapshot?.NavigationItems ?? [];
+        if (items.Count == 0)
+        {
+            return "0 navigation item";
+        }
+
+        var navCount = items.Count(item => item.ShowInNav);
+        var footerCount = items.Count(item => item.ShowInFooter);
+        var hiddenCount = items.Count(item => item.IsHidden);
+        return $"{navCount} nav, {footerCount} footer, {hiddenCount} hidden of {items.Count} item";
     }
 
     private static string FormatPagesSnapshot(WebsitePublishHistoryDocument? document)
@@ -409,6 +537,26 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         return $"{pages.Count} page ({string.Join(", ", statuses)})";
     }
 
+    private static string FormatPageSectionsSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var pages = document?.PageSnapshots ?? [];
+        var sections = pages
+            .SelectMany(page => page.Sections)
+            .ToArray();
+        if (sections.Length == 0)
+        {
+            return "0 section";
+        }
+
+        var componentTypes = sections
+            .GroupBy(section => string.IsNullOrWhiteSpace(section.ComponentType) ? "unknown" : section.ComponentType.Trim())
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Take(5)
+            .Select(group => $"{group.Key}:{group.Count()}");
+        return $"{sections.Length} section across {pages.Count} page ({string.Join(", ", componentTypes)})";
+    }
+
     private static string FormatSlidersSnapshot(WebsitePublishHistoryDocument? document)
     {
         var sliders = document?.SliderSnapshots ?? [];
@@ -419,6 +567,47 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
 
         var enabledCount = sliders.Count(slider => slider.IsEnabled);
         return $"{enabledCount}/{sliders.Count} slider enabled";
+    }
+
+    private static string FormatSliderMediaSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var sliders = document?.SliderSnapshots ?? [];
+        if (sliders.Count == 0)
+        {
+            return "0 slider media";
+        }
+
+        var imageCount = sliders.Count(slider => !string.IsNullOrWhiteSpace(slider.ImageUrl));
+        var ctaCount = sliders.Count(slider =>
+            !string.IsNullOrWhiteSpace(slider.CtaText) || !string.IsNullOrWhiteSpace(slider.CtaUrl));
+        return $"{imageCount}/{sliders.Count} image set; {ctaCount}/{sliders.Count} CTA set";
+    }
+
+    private static string FormatSliderOrderSnapshot(WebsitePublishHistoryDocument? document)
+    {
+        var sliders = document?.SliderSnapshots ?? [];
+        if (sliders.Count == 0)
+        {
+            return "0 slider order";
+        }
+
+        var orderedSlides = sliders
+            .OrderBy(slider => slider.Order)
+            .Take(5)
+            .Select(slider => $"{slider.Order}:{slider.Title.Trim()}");
+        return string.Join(", ", orderedSlides);
+    }
+
+    private static string FormatRestoreEligibilitySnapshot(WebsitePublishHistoryDocument? document)
+    {
+        if (document is null)
+        {
+            return "not restorable: missing publish history";
+        }
+
+        return HasRestorableSnapshot(document)
+            ? $"restorable: settings:{(document.SettingsSnapshot is null ? 0 : 1)}, pages:{document.PageSnapshots.Count}, sliders:{document.SliderSnapshots.Count}"
+            : "not restorable: missing settings/pages/sliders snapshot";
     }
 
     private static bool HasRestorableSnapshot(WebsitePublishHistoryDocument document)

@@ -6,6 +6,163 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-WCMS-PUBLISH-DIFF-SETTINGS-ROWS-01 — Implemented/source-local.**
+
+Goal:
+- Surface persisted brand asset, SEO, brand color, contact, social link, homepage module, and navigation settings in Website CMS publish-history diff rows.
+
+Scope:
+- Website CMS Mongo repository diff formatting only.
+- Source guard test for diff row keys/formatter coverage.
+- No shared contract change, Mongo document/schema change, restore mutation, frontend change, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+
+Acceptance criteria:
+- Publish diff includes `brand_assets_snapshot` row from settings snapshot logo/favicon/OG state.
+- Publish diff includes `seo_meta_snapshot` row from settings snapshot SEO title/description/keyword state.
+- Publish diff includes `brand_colors_snapshot`, `contact_info_snapshot`, and `social_links_snapshot` rows from settings snapshot content.
+- Publish diff includes `homepage_modules_snapshot` row from settings snapshot modules.
+- Publish diff includes `navigation_items_snapshot` row from settings snapshot navigation items.
+- Existing settings/pages/sliders diff rows remain unchanged.
+
+Verify:
+```txt
+GitNexus impact MEDIUM for MongoWebsiteCmsRepository; HIGH for publish diff formatter path because it is reachable from Website CMS diff endpoint, but change is read-only formatting.
+RED confirmed missing settings diff row keys for brand assets, SEO, brand colors, contact, social links, homepage modules, and navigation.
+WebsiteCmsService.Tests PASS 73/73.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Runtime Mongo smoke skipped: no seeded publish snapshot runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Runtime proof remains grouped with later Website CMS publish snapshot/diff/restore smoke.
+
+**BE-WCMS-PUBLISH-DIFF-PAGE-SECTIONS-01 — Implemented/source-local.**
+
+Goal:
+- Surface page section composition in Website CMS publish-history diff rows.
+
+Scope:
+- Website CMS Mongo repository diff formatting only.
+- Extend the existing source guard test for diff row key/formatter coverage.
+- No shared contract change, Mongo document/schema change, restore mutation, frontend change, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+
+Acceptance criteria:
+- Publish diff includes `page_sections_snapshot` row from page snapshots.
+- Formatter summarizes section count across pages and top component types.
+- Existing settings/pages/sliders diff rows remain unchanged.
+
+Verify:
+```txt
+GitNexus impact HIGH for FormatPagesSnapshot and CRITICAL for WebsitePageDocument because page snapshots are reachable from publish/restore/upsert flows; change is read-only formatting and does not modify document/schema/restore logic.
+RED confirmed missing page section diff row key.
+WebsiteCmsService.Tests PASS 73/73.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Runtime Mongo smoke skipped: no seeded publish snapshot runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Runtime proof remains grouped with later Website CMS publish snapshot/diff/restore smoke.
+
+**BE-WCMS-PUBLISH-DIFF-SLIDER-DETAILS-01 — Implemented/source-local.**
+
+Goal:
+- Surface slider media/CTA coverage and persisted order in Website CMS publish-history diff rows.
+
+Scope:
+- Website CMS Mongo repository diff formatting only.
+- Extend the existing source guard test for diff row key/formatter coverage.
+- No shared contract change, Mongo document/schema change, restore mutation, frontend change, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+
+Acceptance criteria:
+- Publish diff includes `slider_media_snapshot` row from slider snapshots.
+- Publish diff includes `slider_order_snapshot` row from slider snapshots.
+- Existing settings/pages/sliders diff rows remain unchanged.
+
+Verify:
+```txt
+GitNexus impact HIGH for FormatSlidersSnapshot and CRITICAL for WebsiteSliderDocument because slider snapshots are reachable from publish/restore/upsert/delete flows; change is read-only formatting and does not modify document/schema/restore logic.
+RED confirmed missing slider media/order diff row keys.
+WebsiteCmsService.Tests PASS 73/73.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Runtime Mongo smoke skipped: no seeded publish snapshot runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Runtime proof remains grouped with later Website CMS publish snapshot/diff/restore smoke.
+
+**BE-WCMS-PUBLISH-DIFF-RESTORE-ELIGIBILITY-01 — Implemented/source-local.**
+
+Goal:
+- Surface restore eligibility in Website CMS publish-history diff rows.
+
+Scope:
+- Website CMS Mongo repository diff formatting only.
+- Extend the existing source guard test for diff row key/formatter coverage.
+- No shared contract change, Mongo document/schema change, restore mutation, frontend change, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+
+Acceptance criteria:
+- Publish diff includes `restore_eligibility_snapshot` row.
+- Row reports missing publish history, missing restorable snapshot, or counts of settings/pages/sliders available to restore.
+- Existing restore API behavior remains unchanged.
+
+Verify:
+```txt
+GitNexus impact HIGH for HasRestorableSnapshot because it is reachable from restore endpoint; change adds a read-only formatter row and does not change restore logic.
+RED confirmed missing restore eligibility diff row key.
+WebsiteCmsService.Tests PASS 73/73.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Runtime Mongo smoke skipped: no seeded publish snapshot runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Runtime proof remains grouped with later Website CMS publish snapshot/diff/restore smoke.
+
+**BE-WCMS-PUBLISH-DIFF-INVENTORY-01 — Implemented/source-local.**
+
+Goal:
+- Surface high-level snapshot inventory in Website CMS publish-history diff rows.
+
+Scope:
+- Website CMS Mongo repository diff formatting only.
+- Extend the existing source guard test for diff row key/formatter coverage.
+- No shared contract change, Mongo document/schema change, restore mutation, frontend change, or runtime smoke.
+
+Files touched:
+- `backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs`
+- `backend/services/website-cms-service/tests/WebsiteCmsService.Tests/WebsiteCmsEndpointMetadataTests.cs`
+
+Acceptance criteria:
+- Publish diff includes `snapshot_inventory` row.
+- Row summarizes settings/pages/sliders snapshot counts.
+- Existing restore API behavior remains unchanged.
+
+Verify:
+```txt
+RED confirmed missing snapshot inventory diff row key.
+WebsiteCmsService.Tests PASS 73/73.
+git diff --check scoped PASS with LF/CRLF warnings only.
+Runtime Mongo smoke skipped: no seeded publish snapshot runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Five Website CMS diff slices are ready for commit split after GitNexus detect.
+
 **BE-WCMS-NAVIGATION-SETTINGS-01 — Implemented/no-test per owner override.**
 
 Goal:

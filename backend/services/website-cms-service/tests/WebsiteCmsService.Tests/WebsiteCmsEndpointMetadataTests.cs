@@ -23,6 +23,38 @@ namespace WebsiteCmsService.Tests;
 public sealed class WebsiteCmsEndpointMetadataTests
 {
     [Fact]
+    public void MongoPublishDiff_IncludesHomepageModuleAndNavigationSnapshotRows()
+    {
+        var source = File.ReadAllText(FindRepoFile(
+            "backend/services/website-cms-service/src/WebsiteCmsService.Infrastructure/Persistence/MongoWebsiteCmsRepository.cs"));
+
+        Assert.Contains("\"homepage_modules_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"navigation_items_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"brand_assets_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"seo_meta_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"brand_colors_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"contact_info_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"social_links_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"page_sections_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"slider_media_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"slider_order_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"restore_eligibility_snapshot\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"snapshot_inventory\"", source, StringComparison.Ordinal);
+        Assert.Contains("FormatHomepageModulesSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatNavigationItemsSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatBrandAssetsSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatSeoMetaSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatBrandColorsSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatContactInfoSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatSocialLinksSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatPageSectionsSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatSliderMediaSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatSliderOrderSnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatRestoreEligibilitySnapshot", source, StringComparison.Ordinal);
+        Assert.Contains("FormatSnapshotInventory", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MapWebsiteCmsEndpoints_RegistersTenantScopedClinicAdminMetadata()
     {
         var builder = WebApplication.CreateBuilder();
@@ -282,6 +314,25 @@ public sealed class WebsiteCmsEndpointMetadataTests
         await app.StartAsync();
 
         return new ServiceFixture(app, app.GetTestClient());
+    }
+
+    private static string FindRepoFile(string relativePath)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidatePath = Path.Combine(
+                directory.FullName,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(candidatePath))
+            {
+                return candidatePath;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException($"Cannot find repository file '{relativePath}'.");
     }
 
     private sealed class InMemoryWebsiteCmsRepository : IWebsiteCmsRepository
