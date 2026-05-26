@@ -92,6 +92,22 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdateTenantNotificationPreferences");
 
+        // Forward test probe history để UI xem audit gần nhất; Gateway không đọc DB Notification.
+        group.MapGet("/test-probes", async (
+            Guid tenantId,
+            int? limit,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListTenantNotificationTestProbesAsync(
+                tenantId,
+                limit,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListTenantNotificationTestProbes");
+
         // Forward test probe provider-free; Notification Service ghi audit, Gateway không gọi provider delivery.
         group.MapPost("/test-probes", async (
             Guid tenantId,

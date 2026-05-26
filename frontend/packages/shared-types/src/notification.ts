@@ -99,3 +99,8 @@ export type TenantNotificationTestProbeResponse = {
   createdAtUtc: string;
   source: string;
 };
+
+export type TenantNotificationTestProbeListResponse = {
+  items: TenantNotificationTestProbeResponse[];
+  total: number;
+};

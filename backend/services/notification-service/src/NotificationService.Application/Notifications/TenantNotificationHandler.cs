@@ -272,6 +272,25 @@ public sealed class TenantNotificationHandler
         return Result<TenantNotificationTestProbeResponse>.Success(saved);
     }
 
+    /// <summary>
+    /// Đọc lịch sử test notification probe provider-free gần nhất của tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc probe history.</param>
+    /// <param name="limit">Số dòng tối đa client yêu cầu.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Kết quả danh sách probe đã tenant-scope.</returns>
+    public async Task<Result<TenantNotificationTestProbeListResponse>> ListTestProbesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var clampedLimit = Math.Clamp(limit, 1, 25);
+        var queryResult = await _repository.ListTestProbesAsync(tenantId, clampedLimit, cancellationToken);
+
+        return Result<TenantNotificationTestProbeListResponse>.Success(
+            new TenantNotificationTestProbeListResponse(queryResult.Items, queryResult.Total));
+    }
+
     private const string InvalidTypeSentinel = "__invalid_notification_type__";
 
     private static string? NormalizeType(string? type)

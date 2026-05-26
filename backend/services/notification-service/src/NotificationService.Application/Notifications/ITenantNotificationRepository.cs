@@ -96,6 +96,18 @@ public interface ITenantNotificationRepository
         string? actorId,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đọc các test notification probe gần nhất của một tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu probe.</param>
+    /// <param name="limit">Số dòng tối đa cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Danh sách probe và tổng số dòng khớp tenant.</returns>
+    Task<TenantNotificationTestProbeQueryResult> ListTestProbesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -119,3 +131,12 @@ public sealed record TenantNotificationPreferencesQueryResult(
     IReadOnlyList<TenantNotificationPreferenceItem> Items,
     TenantNotificationQuietHoursPreference QuietHours,
     string DigestMode);
+
+/// <summary>
+/// Kết quả đọc test notification probe từ repository.
+/// </summary>
+/// <param name="Items">Các probe đã map sang shared contract.</param>
+/// <param name="Total">Tổng số probe của tenant hiện tại.</param>
+public sealed record TenantNotificationTestProbeQueryResult(
+    IReadOnlyList<TenantNotificationTestProbeResponse> Items,
+    int Total);

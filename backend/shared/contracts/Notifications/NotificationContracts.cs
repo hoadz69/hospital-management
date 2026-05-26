@@ -163,3 +163,12 @@ public sealed record TenantNotificationTestProbeResponse(
     string Status,
     DateTimeOffset CreatedAtUtc,
     string Source);
+
+/// <summary>
+/// Response danh sách test notification probe gần nhất của một tenant.
+/// </summary>
+/// <param name="Items">Các probe provider-free đã ghi nhận theo tenant.</param>
+/// <param name="Total">Tổng số probe khớp query hiện tại.</param>
+public sealed record TenantNotificationTestProbeListResponse(
+    IReadOnlyList<TenantNotificationTestProbeResponse> Items,
+    int Total);

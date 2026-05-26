@@ -66,6 +66,20 @@ public interface INotificationServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET lịch sử test notification probe theo tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc probe history.</param>
+    /// <param name="limit">Số dòng tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
+    Task<HttpResponseMessage> ListTenantNotificationTestProbesAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward POST ghi nhận test notification probe theo tenant.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu probe.</param>

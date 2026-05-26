@@ -93,6 +93,19 @@ public static class TenantNotificationEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("UpdateTenantNotificationPreferences");
 
+        // Đọc lịch sử test probe provider-free để UI hiển thị audit trail gần nhất.
+        group.MapGet("/test-probes", async (
+            Guid tenantId,
+            int? limit,
+            TenantNotificationHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.ListTestProbesAsync(tenantId, limit ?? 5, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("ListTenantNotificationTestProbes");
+
         // Ghi nhận test notification provider-free; route này không gọi Email/SMS/Zalo trực tiếp.
         group.MapPost("/test-probes", async (
             Guid tenantId,

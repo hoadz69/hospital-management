@@ -352,6 +352,57 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         return probe;
     }
 
+    /// <inheritdoc />
+    public async Task<TenantNotificationTestProbeQueryResult> ListTestProbesAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        var command = new CommandDefinition(
+            """
+            SELECT id AS Id,
+                   tenant_id AS TenantId,
+                   event_id AS EventId,
+                   event_label AS EventLabel,
+                   channels AS Channels,
+                   digest_mode AS DigestMode,
+                   quiet_hours_enabled AS QuietHoursEnabled,
+                   status AS Status,
+                   created_at_utc AS CreatedAtUtc,
+                   'read-model' AS Source
+            FROM notification.tenant_notification_test_probes
+            WHERE tenant_id = @TenantId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit;
+
+            SELECT count(*)
+            FROM notification.tenant_notification_test_probes
+            WHERE tenant_id = @TenantId;
+            """,
+            new { TenantId = tenantId, Limit = limit },
+            cancellationToken: cancellationToken);
+
+        using var grid = await db.QueryMultipleAsync(command);
+        var rows = (await grid.ReadAsync<TenantNotificationTestProbeRow>()).AsList();
+        var total = await grid.ReadSingleAsync<int>();
+        var items = rows
+            .Select(row => new TenantNotificationTestProbeResponse(
+                row.Id,
+                row.TenantId,
+                row.EventId,
+                row.EventLabel,
+                row.Channels,
+                row.DigestMode,
+                row.QuietHoursEnabled,
+                row.Status,
+                row.CreatedAtUtc,
+                row.Source))
+            .ToArray();
+
+        return new TenantNotificationTestProbeQueryResult(items, total);
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 
     private static Task InsertReadAuditAsync(
@@ -455,5 +506,28 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         public string QuietHoursEnd { get; init; } = "07:00";
 
         public string DigestMode { get; init; } = "realtime";
+    }
+
+    private sealed class TenantNotificationTestProbeRow
+    {
+        public Guid Id { get; init; }
+
+        public Guid TenantId { get; init; }
+
+        public string EventId { get; init; } = string.Empty;
+
+        public string EventLabel { get; init; } = string.Empty;
+
+        public string[] Channels { get; init; } = [];
+
+        public string DigestMode { get; init; } = "realtime";
+
+        public bool QuietHoursEnabled { get; init; }
+
+        public string Status { get; init; } = "queued-provider-free";
+
+        public DateTimeOffset CreatedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
     }
 }

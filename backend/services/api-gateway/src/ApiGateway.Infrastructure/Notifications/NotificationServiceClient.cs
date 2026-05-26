@@ -79,6 +79,19 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     }
 
     /// <inheritdoc />
+    public async Task<HttpResponseMessage> ListTenantNotificationTestProbesAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/test-probes{query}");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<HttpResponseMessage> RegisterTenantNotificationTestProbeAsync(
         Guid tenantId,
         Stream body,
