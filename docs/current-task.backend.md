@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-BILLING-REFUND-PROVIDER-READY-01**: Implemented/source-local/no-test per owner override. Billing Service now adds provider-free `billing.refund_provider_outbox` migration and queues one refund provider outbox row in the same transaction as Owner Admin refund operation-intent and refund ledger, with safe JSON payload for a future payment-provider worker. No payment provider reversal, webhook, settlement mutation, worker, migration apply, runtime smoke, or FE/BE test/build in this slice.
 - **BE-NOTIFICATION-DELIVERY-OUTBOX-01**: Implemented/source-local/no-test per owner override. Notification Service now adds provider-free `notification.tenant_notification_delivery_outbox` migration and queues one delivery intent per selected test-probe channel in the same transaction as probe persistence/audit, while preserving existing in-app inbox materialization. No provider worker, Email/SMS/Zalo delivery, migration apply, runtime smoke, or FE/BE test/build in this slice.
 - **BE-REPORTS-EXPORT-AUDIT-01**: Implemented/source-local/no-test per owner override. Report Service now has Clean Architecture projects, shared report export contracts, migration `0001_create_report_export_requests.sql`, tenant-scoped Dapper persistence, `POST/GET /api/tenants/{tenantId}/reports/export-requests`, and API Gateway forward-only routes/config through `REPORT_SERVICE_URL` with localhost default. No report aggregation, PDF/XLSX provider, runtime migration apply, server smoke, or FE/BE test/build in this slice.
 - **BE-CAT-STAFF-SCHEDULE-AUDIT-01**: Implemented/source-local/no-test per owner override. Catalog Service now creates tenant-owned `catalog.staff_schedule_audit_logs` rows when Clinic Admin replaces staff schedule/service assignments; Application builds a safe audit entry with optional audit reason/requestedBy/correlation id, and Dapper writes schedule, assignments, staff timestamp, and audit row in one transaction. No FE wiring, notification fan-out, booking eligibility recalculation, public cache invalidation, migration apply, runtime smoke, or FE/BE test/build in this slice.
@@ -155,8 +156,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Current Notification delivery outbox loop is source-local and pending one-loop commit; do not push.
-2. Next backend implementation candidate after commit: `BE-BILLING-REFUND-PROVIDER-READY-01`, still no FE/BE tests/build while override remains active.
+1. Current Billing refund provider-ready loop is source-local and pending one-loop commit; do not push.
+2. Next backend implementation candidate after commit: `BE-WCMS-PUBLISH-RESTORE-RUNTIME-READY-01` docs/source prep, still no FE/BE tests/build while override remains active.
 3. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 4. Runtime-smoke Billing refund ledger and Booking appointment audit/conflict after migrations/seed are prepared.
 5. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.

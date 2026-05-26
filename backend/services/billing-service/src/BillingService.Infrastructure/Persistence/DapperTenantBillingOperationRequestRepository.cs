@@ -91,6 +91,7 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
             if (string.Equals(operation.OperationType, RefundOperation, StringComparison.Ordinal))
             {
                 await InsertRefundLedgerAsync(db, transaction, operation, operationId, cancellationToken);
+                await InsertRefundProviderOutboxAsync(db, transaction, operation, operationId, cancellationToken);
             }
 
             transaction.Commit();
@@ -211,6 +212,65 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                     operation.InvoiceId,
                     operation.RequestedBy,
                     operation.Reason
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+    }
+
+    private static async Task InsertRefundProviderOutboxAsync(
+        IDbConnection db,
+        IDbTransaction transaction,
+        TenantBillingOperationCreateModel operation,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        await db.ExecuteAsync(
+            new CommandDefinition(
+                """
+                insert into billing.refund_provider_outbox (
+                    id,
+                    tenant_id,
+                    operation_request_id,
+                    refund_ledger_id,
+                    invoice_id,
+                    provider_payload_json,
+                    status,
+                    created_at_utc,
+                    updated_at_utc
+                )
+                select
+                    @OutboxId,
+                    operation_request.tenant_id,
+                    operation_request.id,
+                    ledger.id,
+                    ledger.invoice_id,
+                    jsonb_build_object(
+                        'source', 'refund-operation-request',
+                        'operationId', operation_request.id,
+                        'refundLedgerId', ledger.id,
+                        'invoiceId', ledger.invoice_id,
+                        'requestedAmount', ledger.requested_amount,
+                        'requestedBy', operation_request.requested_by,
+                        'reason', operation_request.reason
+                    ),
+                    'queued-provider-free',
+                    operation_request.created_at_utc,
+                    operation_request.created_at_utc
+                from billing.operation_requests operation_request
+                join billing.refund_ledger ledger
+                    on ledger.operation_request_id = operation_request.id
+                    and ledger.tenant_id = operation_request.tenant_id
+                where operation_request.tenant_id = @TenantId
+                    and operation_request.id = @OperationId
+                    and operation_request.operation_type = @RefundOperation
+                on conflict (operation_request_id) do nothing
+                """,
+                new
+                {
+                    OutboxId = Guid.NewGuid(),
+                    operation.TenantId,
+                    OperationId = operationId,
+                    RefundOperation
                 },
                 transaction,
                 cancellationToken: cancellationToken));
