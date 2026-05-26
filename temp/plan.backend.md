@@ -6,42 +6,42 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01 - Implemented/source-local/no-test.**
+**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01 - Implemented/committed at `13e4faa`/no-test.**
 
 Goal:
-- Expose read-model delivery outbox provider-free gần nhất để Clinic Admin thấy các notification delivery intent đã queue sau test probe.
+- Expose read-model refund provider outbox provider-free gần nhất để Owner Admin thấy các refund intent đã queue cho payment provider worker sau này.
 
 Why now:
-- Notification Service đã queue `tenant_notification_delivery_outbox` trong transaction test probe, nhưng UI mới thấy probe history chứ chưa thấy provider queue.
-- Slice này tạo visibility read-only trước khi làm worker/provider thật.
+- Billing Service đã queue `billing.refund_provider_outbox` trong transaction refund operation request, nhưng Owner Admin mới thấy operation intents/refund ledger chứ chưa thấy provider queue.
+- Slice này tạo visibility read-only trước khi làm payment provider worker/webhook thật.
 
 Out of scope:
-- Không tạo migration mới; dùng bảng outbox đã có.
-- Không claim/send Email/SMS/Zalo/In-app provider.
-- Không đổi preference/test-probe mutation behavior.
-- Không chạy Notification runtime smoke/PostgreSQL migration apply.
+- Không tạo migration mới; dùng bảng `billing.refund_provider_outbox` đã có.
+- Không claim/send payment provider, không gọi Stripe/VNPay, không settlement/webhook.
+- Không đổi refund operation mutation behavior.
+- Không chạy Billing runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - Backend Read Model
 
-Notification Service thêm `GET /notifications/delivery-outbox`, handler clamp limit `1..25`, repository đọc `notification.tenant_notification_delivery_outbox` theo `tenant_id`, newest-first.
+Billing Service thêm `GET /billing/refund-provider-outbox`, handler clamp limit `1..50`, repository đọc `billing.refund_provider_outbox` theo `tenant_id`, newest-first.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route read-model qua `INotificationServiceClient`, giữ tenant guard/ClinicAdmin role/correlation header, không query DB.
+API Gateway forward route read-model qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE notification types/API adapter/app client expose delivery outbox list. Clinic Admin Notification Preferences tải queue gần nhất on mounted và refresh sau test probe API success.
+Shared FE owner billing types/API adapter/app client expose refund provider outbox list. Owner Admin Billing Detail tải queue gần nhất on mounted và refresh sau refund request API success.
 
 ### Slide 4 - Acceptance
 
-- Delivery outbox list trả dữ liệu tenant-scoped, newest-first, limit clamp.
-- Gateway forward-only, không query Mongo trực tiếp.
+- Refund provider outbox list trả dữ liệu tenant-scoped, newest-first, limit clamp.
+- Gateway forward-only, không query DB trực tiếp.
 - FE giữ fallback/mock khi runtime API không khả dụng.
-- Preference/test-probe mutation route hiện có không đổi.
+- Refund operation/refund ledger behavior hiện có không đổi.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -61,7 +61,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(notifications): surface delivery outbox queue`
+- Commit message: `feat(billing): surface refund provider queue`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -76,7 +76,8 @@ One loop commit after backend + frontend + docs handoff are source-local:
 | 4 | `BE-BILLING-REFUND-PROVIDER-READY-01` | Backend/API | Done source-local: queue refund provider outbox without calling payment provider. | GitNexus impact + `git diff --check`; no payment smoke. |
 | 5 | `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` | Backend + Frontend | Done/committed: publish-history marks restorable snapshots and FE blocks unsafe rollback. | GitNexus impact + `git diff --check`; no tests/build. |
 | 6 | `BE/FE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01` | Backend + Frontend | Done/committed: export/rollback audit read-model routes and UI panel. | GitNexus impact + `git diff --check`; no tests/build. |
-| 7 | `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01` | Backend + Frontend | Done source-local: delivery outbox read-model route and Notification Preferences queue panel. | GitNexus impact + `git diff --check`; no tests/build. |
+| 7 | `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01` | Backend + Frontend | Done/committed: delivery outbox read-model route and Notification Preferences queue panel. | GitNexus impact + `git diff --check`; no tests/build. |
+| 8 | `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01` | Backend + Frontend | Done source-local: refund provider outbox read-model route and Owner Billing provider queue panel. | GitNexus impact + `git diff --check`; no tests/build. |
 
 ## Implementation Rules
 
@@ -98,7 +99,9 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE-BILLING-REFUND-PROVIDER-READY-01` committed at `2cc49ef`.
 - `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` committed at `74a992a`.
 - `BE/FE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01` committed at `0a58d81`.
-- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01` is source-local in this loop and pending one-loop commit.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01` committed at `08ae315`.
+- `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01` committed at `13e4faa`.
+- Next active candidate: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index

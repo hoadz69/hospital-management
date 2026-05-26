@@ -38,6 +38,18 @@ public interface ITenantBillingOperationRequestRepository
         Guid tenantId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Doc refund provider outbox provider-free cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant can doc refund provider outbox.</param>
+    /// <param name="limit">So dong toi da can tra ve sau khi Application clamp.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Danh sach refund provider outbox moi nhat cua tenant.</returns>
+    Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

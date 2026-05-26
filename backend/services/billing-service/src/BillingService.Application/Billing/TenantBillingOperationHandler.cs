@@ -116,6 +116,25 @@ public sealed class TenantBillingOperationHandler
         return Result<TenantBillingRefundLedgerListResponse>.Success(new TenantBillingRefundLedgerListResponse(tenantId, rows));
     }
 
+    /// <summary>
+    /// Doc refund provider outbox provider-free cua mot tenant.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundProviderOutboxListResponse>> ListRefundProviderOutboxAsync(
+        Guid tenantId,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundProviderOutboxListResponse>.Failure(tenantError);
+        }
+
+        var rowLimit = Math.Clamp(limit.GetValueOrDefault(20), 1, 50);
+        var rows = await _repository.ListRefundProviderOutboxAsync(tenantId, rowLimit, cancellationToken);
+        return Result<TenantBillingRefundProviderOutboxListResponse>.Success(new TenantBillingRefundProviderOutboxListResponse(tenantId, rows));
+    }
+
     private async Task<Result<TenantBillingOperationResponse>> CreateAsync(
         Guid tenantId,
         string operationType,

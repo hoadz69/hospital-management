@@ -135,11 +135,13 @@ public sealed class OwnerBillingGatewayEndpointTests
         public int OperationInvocationCount { get; private set; }
         public int OperationListInvocationCount { get; private set; }
         public int RefundLedgerInvocationCount { get; private set; }
+        public int RefundProviderOutboxInvocationCount { get; private set; }
         public string? LastOwnerRole { get; private set; }
         public string? LastCorrelationId { get; private set; }
         public string? LastOperationType { get; private set; }
         public Guid? LastOperationListTenantId { get; private set; }
         public Guid? LastRefundLedgerTenantId { get; private set; }
+        public Guid? LastRefundProviderOutboxTenantId { get; private set; }
 
         public Task<HttpResponseMessage> GetTenantBillingAsync(
             Guid tenantId,
@@ -241,6 +243,40 @@ public sealed class OwnerBillingGatewayEndpointTests
                             "requested",
                             "owner@clinic.local",
                             "Review refund ledger",
+                            null,
+                            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+                            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero))
+                    ]))
+            });
+        }
+
+        public Task<HttpResponseMessage> ListBillingRefundProviderOutboxAsync(
+            Guid tenantId,
+            int? limit,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            RefundProviderOutboxInvocationCount++;
+            LastRefundProviderOutboxTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingRefundProviderOutboxListResponse(
+                    tenantId,
+                    [
+                        new TenantBillingRefundProviderOutboxResponse(
+                            Guid.NewGuid(),
+                            tenantId,
+                            Guid.NewGuid(),
+                            Guid.NewGuid(),
+                            Guid.NewGuid(),
+                            "queued-provider-free",
+                            null,
+                            0,
+                            null,
                             null,
                             new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
                             new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero))

@@ -112,6 +112,22 @@ public sealed class TenantBillingOperationHandlerTests
                     : [];
             return Task.FromResult(items);
         }
+
+        public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyCollection<TenantBillingRefundLedgerResponse>>([]);
+        }
+
+        public Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>>([]);
+        }
     }
 
     private static class BillingOperationFactory

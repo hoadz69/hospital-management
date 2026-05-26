@@ -80,3 +80,41 @@ public sealed record TenantBillingRefundLedgerResponse(
 public sealed record TenantBillingRefundLedgerListResponse(
     Guid TenantId,
     IReadOnlyCollection<TenantBillingRefundLedgerResponse> Items);
+
+/// <summary>
+/// Row outbox provider-free cho worker payment provider xu ly refund o slice sau.
+/// </summary>
+/// <param name="OutboxId">Dinh danh row outbox trong Billing Service.</param>
+/// <param name="TenantId">Tenant so huu refund provider outbox.</param>
+/// <param name="OperationId">Operation-intent refund tao ra outbox row.</param>
+/// <param name="RefundLedgerId">Refund ledger row duoc outbox tham chieu.</param>
+/// <param name="InvoiceId">Hoa don can refund theo read model Billing Service.</param>
+/// <param name="Status">Trang thai provider-free hien tai cua outbox.</param>
+/// <param name="ProviderReference">Ma tham chieu provider neu worker sau nay da xu ly.</param>
+/// <param name="AttemptCount">So lan worker da thu xu ly row nay.</param>
+/// <param name="NextAttemptAtUtc">Thoi diem retry tiep theo neu co.</param>
+/// <param name="LastError">Loi an toan gan nhat neu worker xu ly fail.</param>
+/// <param name="CreatedAtUtc">Thoi diem queue outbox theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thoi diem cap nhat outbox gan nhat theo UTC.</param>
+public sealed record TenantBillingRefundProviderOutboxResponse(
+    Guid OutboxId,
+    Guid TenantId,
+    Guid OperationId,
+    Guid RefundLedgerId,
+    Guid InvoiceId,
+    string Status,
+    string? ProviderReference,
+    int AttemptCount,
+    DateTimeOffset? NextAttemptAtUtc,
+    string? LastError,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Danh sach refund provider outbox cua mot tenant cho Owner Admin theo doi queue payment provider.
+/// </summary>
+/// <param name="TenantId">Tenant duoc truy van refund provider outbox.</param>
+/// <param name="Items">Cac row refund provider outbox moi nhat.</param>
+public sealed record TenantBillingRefundProviderOutboxListResponse(
+    Guid TenantId,
+    IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse> Items);

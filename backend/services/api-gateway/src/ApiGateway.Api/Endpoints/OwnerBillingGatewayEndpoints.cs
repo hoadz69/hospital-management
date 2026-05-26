@@ -155,6 +155,34 @@ public static class OwnerBillingGatewayEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GatewayListTenantBillingRefundLedger");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox", async (
+            string tenantId,
+            int? limit,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            using var response = await client.ListBillingRefundProviderOutboxAsync(
+                parsedTenantId,
+                limit,
+                GetOwnerRole(httpContext),
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, ct);
+        })
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayListTenantBillingRefundProviderOutbox");
+
         return endpoints;
     }
 

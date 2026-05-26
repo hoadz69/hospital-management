@@ -3,6 +3,7 @@ import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
 import type {
   OwnerBillingOperation,
   OwnerBillingOperationType,
+  OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundLedger,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
@@ -34,6 +35,9 @@ const operationError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
+const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
+const refundProviderOutboxLoading = ref(false);
+const refundProviderOutboxError = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
@@ -44,6 +48,11 @@ const latestOperations = computed(() =>
 );
 const latestRefundLedger = computed(() =>
   [...refundLedger.value]
+    .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
+    .slice(0, 4)
+);
+const latestRefundProviderOutbox = computed(() =>
+  [...refundProviderOutbox.value]
     .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
     .slice(0, 4)
 );
@@ -107,6 +116,22 @@ function refundStatusTone(status: OwnerBillingRefundLedger["status"]) {
   }
 
   if (status === "processing") {
+    return "warning";
+  }
+
+  return "info";
+}
+
+function refundProviderOutboxTone(status: OwnerBillingRefundProviderOutbox["status"]) {
+  if (status === "sent") {
+    return "success";
+  }
+
+  if (status === "failed" || status === "cancelled") {
+    return "danger";
+  }
+
+  if (status === "claimed") {
     return "warning";
   }
 
@@ -180,6 +205,20 @@ async function refreshRefundLedger() {
   }
 }
 
+async function refreshRefundProviderOutbox() {
+  refundProviderOutboxLoading.value = true;
+  refundProviderOutboxError.value = null;
+
+  try {
+    const list = await ownerBillingClient.listRefundProviderOutbox(props.tenantId, 10);
+    refundProviderOutbox.value = list.items;
+  } catch (caught) {
+    refundProviderOutboxError.value = caught instanceof Error ? caught.message : "Không tải được billing refund provider outbox.";
+  } finally {
+    refundProviderOutboxLoading.value = false;
+  }
+}
+
 async function requestBillingOperation(type: OwnerBillingOperationType, selectedInvoiceId?: string) {
   if (!billing.value) {
     return;
@@ -215,6 +254,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
     await refreshOperationCount();
     if (type === "refund") {
       await refreshRefundLedger();
+      await refreshRefundProviderOutbox();
     }
     actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
   } catch (caught) {
@@ -284,6 +324,7 @@ async function loadTenantBilling() {
     actionStatus.value = billingSourceMessage(billingDetail.source);
     await refreshOperationCount();
     await refreshRefundLedger();
+    await refreshRefundProviderOutbox();
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -413,6 +454,39 @@ watch(() => props.tenantId, loadTenantBilling);
               <small v-if="entry.providerReference">Provider: {{ entry.providerReference }}</small>
             </div>
             <StatusPill :label="entry.status" :tone="refundStatusTone(entry.status)" />
+            <time :datetime="entry.createdAtUtc">{{ formatDateTime(entry.createdAtUtc) }}</time>
+          </article>
+        </div>
+        <div class="operation-header">
+          <p class="operation-count">
+            Refund provider queue rows for this tenant: {{ latestRefundProviderOutbox.length }}
+          </p>
+          <AppButton
+            label="Refresh provider queue"
+            variant="secondary"
+            :loading="refundProviderOutboxLoading"
+            :disabled="refundProviderOutboxLoading"
+            @click="refreshRefundProviderOutbox"
+          />
+        </div>
+        <p v-if="refundProviderOutboxError" class="operation-error" role="status" aria-live="polite">
+          {{ refundProviderOutboxError }}
+        </p>
+        <div
+          v-if="latestRefundProviderOutbox.length > 0"
+          class="operation-list"
+          aria-label="Billing refund provider queue"
+        >
+          <article v-for="entry in latestRefundProviderOutbox" :key="entry.outboxId" class="operation-item">
+            <div>
+              <strong>Provider queue</strong>
+              <span>{{ entry.invoiceId }} · attempt {{ entry.attemptCount }}</span>
+              <small>Ledger {{ entry.refundLedgerId }} · operation {{ entry.operationId }}</small>
+              <small v-if="entry.providerReference">Provider: {{ entry.providerReference }}</small>
+              <small v-if="entry.nextAttemptAtUtc">Next attempt: {{ formatDateTime(entry.nextAttemptAtUtc) }}</small>
+              <small v-if="entry.lastError">Last error: {{ entry.lastError }}</small>
+            </div>
+            <StatusPill :label="entry.status" :tone="refundProviderOutboxTone(entry.status)" />
             <time :datetime="entry.createdAtUtc">{{ formatDateTime(entry.createdAtUtc) }}</time>
           </article>
         </div>

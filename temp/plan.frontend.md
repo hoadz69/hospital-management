@@ -6,47 +6,47 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-NOTIFICATION-DELIVERY-OUTBOX-WIRE-01 - Implemented/source-local/no-test.**
+**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-WIRE-01 - Implemented/committed at `13e4faa`/no-test.**
 
 Goal:
-- Clinic Admin Notification Preferences hiển thị delivery outbox provider-free gần nhất từ Notification Service read-model API, giữ fallback/mock và layout hiện tại.
+- Owner Admin tenant Billing Detail hiển thị refund provider outbox provider-free gần nhất từ Billing Service read-model API, giữ fallback/error state và layout hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/notification.ts`
-- `frontend/packages/api-client/src/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không gọi provider delivery thật.
-- Không đổi preference/test-probe mutation behavior.
-- Không tạo delivery detail drawer.
+- Không gọi payment provider thật.
+- Không đổi refund operation/refund ledger mutation behavior.
+- Không tạo provider queue detail drawer.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Notification Preferences vẫn tải preferences và test-probe history như hiện tại. Panel `Provider queue gần nhất` hiển thị tối đa 5 delivery intent gồm event, status, channel, digest và thời điểm.
+Tenant Billing Detail vẫn tải billing detail, operation intents và refund ledger như hiện tại. Panel `Provider queue` hiển thị tối đa 4 refund provider outbox row gồm invoice, attempt, ledger/operation id, status, provider reference/retry/error nếu có.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `listTenantNotificationDeliveryOutbox`; app-level client bọc API/mock fallback giống test-probe history.
+Shared Owner Billing API adapter thêm `listRefundProviderOutbox`; app-level client bọc API/error fallback giống refund ledger.
 
 ### Slide 3 - Frontend Acceptance
 
-- Delivery outbox API mode render được khi runtime trả `items`.
-- Mock fallback empty-state không phá UI khi API/env không khả dụng.
-- Sau test probe API success, panel delivery outbox refresh lại.
+- Refund provider outbox API mode render được khi runtime trả `items`.
+- Error/empty state không phá UI khi API/env không khả dụng.
+- Sau refund request API success, panel refund ledger và provider queue refresh lại.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for Website CMS client/page symbols before edit.
+- GitNexus impact for Owner Billing client/page symbols before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -60,7 +60,8 @@ Skipped:
 - Reports export audit FE/BE loop committed at `b51dd81`.
 - WCMS restore eligibility FE wiring committed at `74a992a`.
 - WCMS publish audit history wiring committed at `0a58d81`.
-- Notification delivery outbox wiring is source-local in the current loop and pending one-loop commit with backend read-model.
+- Notification delivery outbox wiring committed at `08ae315`.
+- Refund provider outbox wiring committed at `13e4faa` with backend read-model.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

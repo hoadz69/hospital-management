@@ -166,6 +166,40 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         return rows.Select(row => row.ToResponse()).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var rows = await db.QueryAsync<TenantBillingRefundProviderOutboxRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as OutboxId,
+                    tenant_id as TenantId,
+                    operation_request_id as OperationId,
+                    refund_ledger_id as RefundLedgerId,
+                    invoice_id as InvoiceId,
+                    status as Status,
+                    provider_reference as ProviderReference,
+                    attempt_count as AttemptCount,
+                    next_attempt_at_utc as NextAttemptAt,
+                    last_error as LastError,
+                    created_at_utc as CreatedAt,
+                    updated_at_utc as UpdatedAt
+                from billing.refund_provider_outbox
+                where tenant_id = @TenantId
+                order by created_at_utc desc
+                limit @Limit
+                """,
+                new { TenantId = tenantId, Limit = limit },
+                cancellationToken: cancellationToken));
+
+        return rows.Select(row => row.ToResponse()).ToList();
+    }
+
     private static async Task InsertRefundLedgerAsync(
         IDbConnection db,
         IDbTransaction transaction,
@@ -285,6 +319,11 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         return new DateTimeOffset(utcValue);
     }
 
+    private static DateTimeOffset? ToUtcOffset(DateTime? value)
+    {
+        return value is null ? null : ToUtcOffset(value.Value);
+    }
+
     private sealed record TenantBillingOperationRow(
         Guid OperationId,
         Guid TenantId,
@@ -336,6 +375,38 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 RequestedBy,
                 Reason,
                 ProviderReference,
+                ToUtcOffset(CreatedAt),
+                ToUtcOffset(UpdatedAt));
+        }
+    }
+
+    private sealed record TenantBillingRefundProviderOutboxRow(
+        Guid OutboxId,
+        Guid TenantId,
+        Guid OperationId,
+        Guid RefundLedgerId,
+        Guid InvoiceId,
+        string Status,
+        string? ProviderReference,
+        int AttemptCount,
+        DateTime? NextAttemptAt,
+        string? LastError,
+        DateTime CreatedAt,
+        DateTime UpdatedAt)
+    {
+        public TenantBillingRefundProviderOutboxResponse ToResponse()
+        {
+            return new TenantBillingRefundProviderOutboxResponse(
+                OutboxId,
+                TenantId,
+                OperationId,
+                RefundLedgerId,
+                InvoiceId,
+                Status,
+                ProviderReference,
+                AttemptCount,
+                ToUtcOffset(NextAttemptAt),
+                LastError,
                 ToUtcOffset(CreatedAt),
                 ToUtcOffset(UpdatedAt));
         }

@@ -217,6 +217,22 @@ public sealed class TenantBillingEndpointTests
             return Task.FromResult<IReadOnlyCollection<TenantBillingOperationResponse>>(
                 _items.Where(item => item.TenantId == tenantId).ToList());
         }
+
+        public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyCollection<TenantBillingRefundLedgerResponse>>([]);
+        }
+
+        public Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>>([]);
+        }
     }
 
     private static TenantBillingDetailResponse CreateBillingDetail(Guid tenantId)

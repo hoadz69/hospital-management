@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01**: Implemented/committed at `13e4faa`/no-test per owner override. Billing Service now exposes Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox`, clamps limit `1..50`, reads `billing.refund_provider_outbox` newest-first by tenant, and API Gateway forwards the route without DB access. Owner Admin Billing Detail reads and renders the provider queue panel and refreshes it after refund request success. No payment provider worker/send, webhook/settlement, migration apply, runtime smoke, FE/BE tests, or build in this slice.
 - **BE-NOTIFICATION-DELIVERY-OUTBOX-READ-01**: Implemented/source-local/no-test per owner override. Notification Service now exposes tenant-scoped `GET /api/tenants/{tenantId}/notifications/delivery-outbox`, clamps limit `1..25`, reads existing `notification.tenant_notification_delivery_outbox` newest-first by tenant, and API Gateway forwards the route without DB access. No provider delivery worker, Email/SMS/Zalo send, migration apply, runtime smoke, FE/BE tests, or build in this slice.
 - **BE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01**: Implemented/source-local/no-test per owner override. Website CMS now exposes tenant-scoped recent export audit list and rollback/restore audit list at `GET /publish-history/export-requests` and `GET /publish-history/rollback-requests`; handler validates tenant scope, clamps limit `1..25`, Mongo reads newest-first, and API Gateway forwards both routes without DB access. No runtime Website CMS smoke, Mongo transaction smoke, FE/BE tests, or build in this slice.
 - **BE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01**: Implemented/source-local/no-test per owner override. Website CMS publish-history response now includes `CanRestore`; Mongo marks only non-latest snapshots with restorable settings/pages/sliders as restore-enabled, so runtime/UI restore can avoid the current LIVE snapshot or empty snapshots. No restore runtime smoke, Mongo transaction smoke, FE/BE tests, or build in this slice.
@@ -159,8 +160,8 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Commit current Notification delivery outbox read BE/FE no-test loop; do not push.
-2. Next backend implementation candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
+1. Next backend implementation candidate: Billing provider worker prep or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
+2. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 3. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 4. Runtime-smoke Billing refund ledger, Booking appointment audit/conflict, and Website CMS restore after migrations/seed are prepared.
 5. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.

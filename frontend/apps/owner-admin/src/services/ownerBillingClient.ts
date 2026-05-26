@@ -3,6 +3,7 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
+  OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundLedgerList,
   OwnerTenantBillingDetail
 } from "@clinic-saas/shared-types";
@@ -17,6 +18,7 @@ export type OwnerBillingClient = {
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
+  listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
 };
 
 function createAppOwnerBillingClient(options: {
@@ -48,6 +50,9 @@ function createAppOwnerBillingClient(options: {
       },
       async listRefundLedger() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund ledger.");
+      },
+      async listRefundProviderOutbox() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund provider outbox.");
       }
     };
   }
@@ -81,6 +86,9 @@ function createAppOwnerBillingClient(options: {
     },
     listRefundLedger(tenantId, limit) {
       return realClient.listRefundLedger(tenantId, limit);
+    },
+    listRefundProviderOutbox(tenantId, limit) {
+      return realClient.listRefundProviderOutbox(tenantId, limit);
     }
   };
 }

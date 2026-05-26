@@ -94,3 +94,23 @@ export type OwnerBillingRefundLedgerList = {
   tenantId: string;
   items: OwnerBillingRefundLedger[];
 };
+
+export type OwnerBillingRefundProviderOutbox = {
+  outboxId: string;
+  tenantId: string;
+  operationId: string;
+  refundLedgerId: string;
+  invoiceId: string;
+  status: "queued-provider-free" | "claimed" | "sent" | "failed" | "cancelled" | string;
+  providerReference?: string;
+  attemptCount: number;
+  nextAttemptAtUtc?: string;
+  lastError?: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+};
+
+export type OwnerBillingRefundProviderOutboxList = {
+  tenantId: string;
+  items: OwnerBillingRefundProviderOutbox[];
+};

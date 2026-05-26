@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-WIRE-01**: Implemented/committed at `13e4faa`/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client now expose refund provider outbox reads; Tenant Billing Detail loads and renders latest provider queue rows with status/attempt/retry/error context and refreshes them after refund request success. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime migration apply, or seeded API smoke in this slice.
 - **FE-NOTIFICATION-DELIVERY-OUTBOX-WIRE-01**: Implemented/source-local/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client now expose Notification delivery outbox reads with mock empty fallback; Notification Preferences loads provider-free queue rows, renders a compact `Provider queue gần nhất` panel, and refreshes it after API test-probe success. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-WCMS-PUBLISH-AUDIT-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Website CMS types/API adapter and Clinic Admin Website Settings client now expose export/rollback audit list reads with mock fallback; Publish History loads both lists, merges/sorts them, and renders a compact `Recent audit` panel next to existing history actions. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Website CMS publish-history type/API adapter and Clinic Admin Publish History now consume `canRestore`; mock data and local model mark LIVE as non-restorable; Rollback is disabled for non-restorable snapshots and UI copy explains restore only runs for API-marked restorable snapshots. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
@@ -166,11 +167,10 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Commit current Notification delivery outbox BE/FE loop; do not push.
-2. FE local-draft cleanup remains paused.
-3. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
-4. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
-5. FE typecheck/build remains skipped while owner no-test override is active.
+1. FE local-draft cleanup remains paused.
+2. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
+3. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger/provider queue, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
+4. FE typecheck/build remains skipped while owner no-test override is active.
 
 ## Archive Index
 
