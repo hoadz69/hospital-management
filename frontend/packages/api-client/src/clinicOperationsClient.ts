@@ -397,6 +397,18 @@ function buildAppointmentQuery(query: AppointmentListQuery): string {
     if (query.to) {
       params.set("to", query.to);
     }
+
+    if (query.staffId && query.staffId !== "all") {
+      params.set("staffId", query.staffId);
+    }
+
+    if (query.serviceId && query.serviceId !== "all") {
+      params.set("serviceId", query.serviceId);
+    }
+
+    if (query.status && query.status !== "all") {
+      params.set("status", query.status);
+    }
   }
 
   const search = params.toString();

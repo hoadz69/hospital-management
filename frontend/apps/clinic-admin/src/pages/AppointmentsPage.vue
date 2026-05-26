@@ -155,15 +155,18 @@ async function selectFilterDate() {
   await loadAppointments();
 }
 
-function recordAppointmentFilterAction(filterLabel: string) {
+async function recordAppointmentFilterAction(filterLabel: string) {
   appointmentCalendarActionDraft.value = {
     label: "Local appointment filter",
     title: `${filterLabel} filter draft`,
     detail: `Staff ${filters.value.staffId}, service ${filters.value.serviceId}, status ${filters.value.status}; ${filteredAppointments.value.length} appointments visible locally.`,
-    backendScope: "Appointment server-side filter, cursor pagination va calendar read-model persistence van la backend/API scope sau."
+    backendScope: dataSource.value === "api"
+      ? "Appointment staff/service/status filter dang duoc gui len Booking API; cursor pagination va conflict window van la slice sau."
+      : "Appointment server-side filter, cursor pagination va calendar read-model persistence van la backend/API scope sau."
   };
   calendarModeStatus.value =
-    "Da cap nhat filter local cho appointment calendar; query/filter API co read-model van la backend slice sau.";
+    "Da cap nhat filter cho appointment calendar; Booking API se nhan staff/service/status khi API mode kha dung.";
+  await loadAppointments();
 }
 
 async function createAppointment() {
@@ -200,7 +203,10 @@ async function loadAppointments() {
   try {
     const result = await clinicOperationsClient.listAppointments({
       from: appointmentRange.value.from,
-      to: appointmentRange.value.to
+      to: appointmentRange.value.to,
+      staffId: filters.value.staffId,
+      serviceId: filters.value.serviceId,
+      status: filters.value.status
     });
     appointments.value = result.items;
     dataSource.value = result.source;

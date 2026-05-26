@@ -6,6 +6,34 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-APPOINTMENTS-SERVER-FILTER-API-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Wire Clinic Admin appointment calendar staff/service/status filters to the Booking list API now that backend/Gateway support exists.
+
+Scope:
+- `frontend/packages/shared-types/src/booking.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- No Figma change, browser smoke, FE typecheck/build, cursor pagination UI, conflict-window UI, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE appointment query accepts optional `staffId`, `serviceId`, and `status`.
+- FE API client encodes only non-`all` filter values into the appointment list query.
+- Clinic Admin Appointments reloads appointments after filter action and sends current filters in API mode.
+- Existing mock/local fallback and appointment create/status-update paths remain unchanged.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because patient portal flows also use the client; touched behavior is limited to appointment query construction.
+Backend/Gateway focused verify PASS: BookingService.Tests 25/25, ApiGateway.Tests 21/21.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and browser/runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime smoke later needs seeded appointments with staff/service/status variants.
+
 **FE-WCMS-NAVIGATION-SETTINGS-01 — Implemented/no-test per owner override.**
 
 Goal:

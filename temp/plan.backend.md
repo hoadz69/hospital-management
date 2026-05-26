@@ -6,6 +6,48 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-CAD-APPOINTMENTS-SERVER-FILTER-01 — Implemented/source-local.**
+
+Goal:
+- Move Clinic Admin appointment calendar staff/service/status filters from local-only state into the Booking appointment list API.
+
+Scope:
+- Booking Service appointment list handler/repository/API endpoint.
+- API Gateway Booking forward route/client/test stub.
+- Focused tests for filter forwarding, invalid status guard, and Dapper parameters.
+- No schema/index migration, cursor pagination, conflict-window read model, appointment detail/audit timeline, seed data, or runtime API smoke.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingHandlerTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/DapperAppointmentRepositoryTests.cs`
+- `backend/services/api-gateway/src/ApiGateway.Api/Endpoints/BookingGatewayEndpoints.cs`
+- `backend/services/api-gateway/src/ApiGateway.Application/Booking/IBookingServiceClient.cs`
+- `backend/services/api-gateway/src/ApiGateway.Infrastructure/Booking/BookingServiceClient.cs`
+- `backend/services/api-gateway/tests/ApiGateway.Tests/ClinicOperationsGatewayEndpointTests.cs`
+
+Acceptance criteria:
+- Booking list `GET /api/tenants/{tenantId}/appointments` accepts optional `staffId`, `serviceId`, and `status`.
+- Date and range list paths apply the filters inside tenant-scoped Dapper queries.
+- Unsupported status returns `400` before repository access.
+- API Gateway forwards the filter query params without relaxing tenant/Clinic Admin guards.
+
+Verify:
+```txt
+GitNexus impact LOW for Booking handler/repository/Gateway booking client symbols.
+BookingService focused tests PASS 25/25.
+ApiGateway focused tests PASS 21/21.
+git diff --check PASS with LF/CRLF warnings only.
+Full backend build/test, FE typecheck/build, and runtime API smoke skipped by owner no-test instruction; no seeded appointment runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Ready for commit split after GitNexus detect.
+
 **BE-WCMS-PUBLISH-DIFF-SETTINGS-ROWS-01 — Implemented/source-local.**
 
 Goal:

@@ -42,6 +42,9 @@ export type AppointmentListQuery = string | {
   date?: string;
   from?: string;
   to?: string;
+  staffId?: string;
+  serviceId?: string;
+  status?: AppointmentStatus | "all";
 };
 
 export type PatientAppointmentStatusGroup = "upcoming" | "done" | "cancelled";
