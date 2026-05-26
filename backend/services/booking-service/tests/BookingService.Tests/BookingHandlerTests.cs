@@ -171,11 +171,24 @@ public class BookingHandlerTests
         var existing = new AppointmentEntity { Id = aptId, TenantId = tenantId, Status = "confirmed" };
         _repo.GetByIdAsync(tenantId, aptId).Returns(existing);
 
-        var result = await _handler.UpdateStatusAsync(tenantId, aptId, "in_progress");
+        var result = await _handler.UpdateStatusAsync(
+            tenantId,
+            aptId,
+            "in_progress",
+            "clinic-admin.status-update",
+            "clinic-admin");
 
         Assert.NotNull(result);
         Assert.Equal("in_progress", result!.Status);
-        await _repo.Received(1).UpdateAsync(Arg.Any<AppointmentEntity>());
+        await _repo.Received(1).UpdateStatusAsync(
+            Arg.Is<AppointmentEntity>(entity => entity.Id == aptId && entity.Status == "in_progress"),
+            Arg.Is<AppointmentStatusAuditEntry>(entry =>
+                entry.TenantId == tenantId
+                && entry.AppointmentId == aptId
+                && entry.PreviousStatus == "confirmed"
+                && entry.NewStatus == "in_progress"
+                && entry.AuditReason == "clinic-admin.status-update"
+                && entry.RequestedBy == "clinic-admin"));
     }
 
     [Fact]
@@ -184,7 +197,12 @@ public class BookingHandlerTests
         var tenantId = Guid.NewGuid();
         _repo.GetByIdAsync(tenantId, Arg.Any<Guid>()).Returns((AppointmentEntity?)null);
 
-        var result = await _handler.UpdateStatusAsync(tenantId, Guid.NewGuid(), "cancelled");
+        var result = await _handler.UpdateStatusAsync(
+            tenantId,
+            Guid.NewGuid(),
+            "cancelled",
+            "clinic-admin.status-update",
+            "clinic-admin");
 
         Assert.Null(result);
     }
@@ -194,6 +212,14 @@ public class BookingHandlerTests
     {
         var tenantId = Guid.NewGuid();
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _handler.UpdateStatusAsync(tenantId, Guid.NewGuid(), ""));
+            () => _handler.UpdateStatusAsync(tenantId, Guid.NewGuid(), "", "clinic-admin.status-update"));
+    }
+
+    [Fact]
+    public async Task UpdateStatus_EmptyAuditReason_Throws()
+    {
+        var tenantId = Guid.NewGuid();
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.UpdateStatusAsync(tenantId, Guid.NewGuid(), "cancelled", " "));
     }
 }

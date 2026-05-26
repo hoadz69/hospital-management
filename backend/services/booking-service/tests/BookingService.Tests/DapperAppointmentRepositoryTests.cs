@@ -78,6 +78,34 @@ public class DapperAppointmentRepositoryTests
         Assert.Equal("confirmed", parameters["Status"]);
     }
 
+    [Fact]
+    public async Task UpdateStatusAsync_SendsAuditParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var appointment = CreateAppointment();
+        appointment.Status = "completed";
+        var audit = new AppointmentStatusAuditEntry(
+            Guid.NewGuid(),
+            appointment.TenantId,
+            appointment.Id,
+            "confirmed",
+            "completed",
+            "clinic-admin",
+            "clinic-admin.status-update",
+            DateTime.UtcNow);
+
+        await repository.UpdateStatusAsync(appointment, audit);
+
+        var parameters = connection.CapturedParameters;
+        Assert.Equal(audit.AppointmentId, parameters["AppointmentId"]);
+        Assert.Equal("confirmed", parameters["PreviousStatus"]);
+        Assert.Equal("completed", parameters["NewStatus"]);
+        Assert.Equal("clinic-admin", parameters["RequestedBy"]);
+        Assert.Equal("clinic-admin.status-update", parameters["AuditReason"]);
+        Assert.True(connection.TransactionCommitted);
+    }
+
     private static DapperAppointmentRepository CreateRepository(CapturingDbConnection connection)
     {
         var constructor = typeof(DapperAppointmentRepository).GetConstructor(
@@ -117,6 +145,8 @@ public class DapperAppointmentRepositoryTests
         public IReadOnlyDictionary<string, object?> CapturedParameters { get; private set; } =
             new Dictionary<string, object?>();
 
+        public bool TransactionCommitted { get; private set; }
+
         public override string? ConnectionString { get; set; } = string.Empty;
 
         public override string Database => "test";
@@ -136,7 +166,7 @@ public class DapperAppointmentRepositoryTests
         public override void Open() => _state = ConnectionState.Open;
 
         protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) =>
-            throw new NotSupportedException();
+            new CapturingDbTransaction(this, isolationLevel);
 
         protected override DbCommand CreateDbCommand() => new CapturingDbCommand(this);
 
@@ -147,6 +177,23 @@ public class DapperAppointmentRepositoryTests
                 .ToDictionary(
                     parameter => parameter.ParameterName.TrimStart('@'),
                     parameter => parameter.Value);
+        }
+
+        internal void MarkCommitted() => TransactionCommitted = true;
+    }
+
+    private sealed class CapturingDbTransaction(
+        CapturingDbConnection connection,
+        IsolationLevel isolationLevel) : DbTransaction
+    {
+        public override IsolationLevel IsolationLevel { get; } = isolationLevel;
+
+        protected override DbConnection DbConnection { get; } = connection;
+
+        public override void Commit() => connection.MarkCommitted();
+
+        public override void Rollback()
+        {
         }
     }
 

@@ -81,8 +81,20 @@ public static class BookingEndpoints
 
         group.MapPatch("/{appointmentId:guid}/status", async (Guid tenantId, Guid appointmentId, UpdateStatusRequest request, BookingHandler handler) =>
         {
-            var entity = await handler.UpdateStatusAsync(tenantId, appointmentId, request.Status);
-            return entity is null ? Results.NotFound() : Results.Ok(entity);
+            try
+            {
+                var entity = await handler.UpdateStatusAsync(
+                    tenantId,
+                    appointmentId,
+                    request.Status,
+                    request.AuditReason ?? string.Empty,
+                    request.RequestedBy);
+                return entity is null ? Results.NotFound() : Results.Ok(entity);
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
         });
 
         // Đọc lịch sử lịch hẹn patient portal từ read-model Booking; không ghi rating, rebook hay notification trong route này.
@@ -259,7 +271,7 @@ public sealed record CreateAppointmentRequest(
 /// Request body cap nhat trang thai lich hen.
 /// </summary>
 /// <param name="Status">Trang thai moi (confirmed, waiting, in_progress, completed, cancelled, no_show).</param>
-public sealed record UpdateStatusRequest(string Status);
+public sealed record UpdateStatusRequest(string Status, string? AuditReason = null, string? RequestedBy = null);
 
 /// <summary>
 /// Response lịch hẹn patient portal đã được tenant/patient-scope.

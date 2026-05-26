@@ -372,19 +372,42 @@ public sealed class BookingHandler
     /// <param name="appointmentId">ID lich hen can cap nhat.</param>
     /// <param name="newStatus">Trang thai moi (confirmed, waiting, in_progress, completed, cancelled, no_show).</param>
     /// <returns>Entity lich hen da cap nhat hoac null neu khong tim thay.</returns>
-    public async Task<AppointmentEntity?> UpdateStatusAsync(Guid tenantId, Guid appointmentId, string newStatus)
+    public async Task<AppointmentEntity?> UpdateStatusAsync(
+        Guid tenantId,
+        Guid appointmentId,
+        string newStatus,
+        string auditReason,
+        string? requestedBy = null)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
-        if (string.IsNullOrWhiteSpace(newStatus))
+        var normalizedStatus = string.IsNullOrWhiteSpace(newStatus)
+            ? null
+            : newStatus.Trim().ToLowerInvariant();
+        if (normalizedStatus is null)
             throw new ArgumentException("Trang thai moi bat buoc.", nameof(newStatus));
+        if (!AllowedAppointmentStatuses.Contains(normalizedStatus))
+            throw new ArgumentException("Trang thai lich hen khong hop le.", nameof(newStatus));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi cap nhat trang thai lich hen.", nameof(auditReason));
 
         var entity = await _repo.GetByIdAsync(tenantId, appointmentId);
         if (entity is null) return null;
 
-        entity.Status = newStatus;
-        entity.UpdatedAt = DateTime.UtcNow;
-        await _repo.UpdateAsync(entity);
+        var previousStatus = entity.Status;
+        var now = DateTime.UtcNow;
+        entity.Status = normalizedStatus;
+        entity.UpdatedAt = now;
+        var auditEntry = new AppointmentStatusAuditEntry(
+            Guid.NewGuid(),
+            tenantId,
+            appointmentId,
+            previousStatus,
+            normalizedStatus,
+            string.IsNullOrWhiteSpace(requestedBy) ? "clinic-admin" : requestedBy.Trim(),
+            auditReason.Trim(),
+            now);
+        await _repo.UpdateStatusAsync(entity, auditEntry);
         return entity;
     }
 }

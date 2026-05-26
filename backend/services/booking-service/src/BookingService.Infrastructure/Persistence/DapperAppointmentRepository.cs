@@ -375,6 +375,32 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
             entity);
     }
 
+    public async Task UpdateStatusAsync(AppointmentEntity entity, AppointmentStatusAuditEntry auditEntry)
+    {
+        entity.UpdatedAt = DateTime.UtcNow;
+        using var db = CreateConnection();
+        if (db.State != ConnectionState.Open)
+        {
+            db.Open();
+        }
+
+        using var tx = db.BeginTransaction();
+        await db.ExecuteAsync(
+            """UPDATE booking.appointments SET status = @Status, notes = @Notes, updated_at = @UpdatedAt WHERE tenant_id = @TenantId AND id = @Id""",
+            entity,
+            tx);
+        await db.ExecuteAsync(
+            """
+            INSERT INTO booking.appointment_status_audit_logs
+                (id, tenant_id, appointment_id, previous_status, new_status, requested_by, audit_reason, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @AppointmentId, @PreviousStatus, @NewStatus, @RequestedBy, @AuditReason, @CreatedAtUtc)
+            """,
+            auditEntry,
+            tx);
+        tx.Commit();
+    }
+
     private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
     private static TimeSpan ToDbTimeParameter(TimeOnly value) => value.ToTimeSpan();

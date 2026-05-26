@@ -95,6 +95,14 @@ public interface IAppointmentRepository
     /// <param name="entity">Entity lich hen voi du lieu moi.</param>
     /// <returns>Task hoan thanh khi update xong.</returns>
     Task UpdateAsync(AppointmentEntity entity);
+
+    /// <summary>
+    /// Cập nhật trạng thái lịch hẹn và ghi audit trong cùng transaction.
+    /// </summary>
+    /// <param name="entity">Lịch hẹn đã được Application kiểm tra tenant và gán trạng thái mới.</param>
+    /// <param name="auditEntry">Dòng audit bắt buộc mô tả trạng thái cũ/mới và lý do thao tác.</param>
+    /// <returns>Task hoàn thành khi update và audit đều được lưu.</returns>
+    Task UpdateStatusAsync(AppointmentEntity entity, AppointmentStatusAuditEntry auditEntry);
 }
 
 /// <summary>
@@ -197,3 +205,24 @@ public sealed record PatientAppointmentRebookRequestEntry(
 /// <param name="ServiceId">ID dịch vụ cần lọc, hoặc null nếu lấy mọi dịch vụ.</param>
 /// <param name="Status">Trạng thái lịch hẹn đã normalize, hoặc null nếu lấy mọi trạng thái.</param>
 public sealed record AppointmentListFilter(Guid? StaffId, Guid? ServiceId, string? Status);
+
+/// <summary>
+/// Dòng audit cho thao tác đổi trạng thái lịch hẹn Clinic Admin.
+/// </summary>
+/// <param name="Id">ID audit log duy nhất.</param>
+/// <param name="TenantId">Tenant sở hữu lịch hẹn.</param>
+/// <param name="AppointmentId">ID lịch hẹn được đổi trạng thái.</param>
+/// <param name="PreviousStatus">Trạng thái trước khi cập nhật.</param>
+/// <param name="NewStatus">Trạng thái mới sau khi cập nhật.</param>
+/// <param name="RequestedBy">Actor nghiệp vụ gửi yêu cầu, dùng cho audit an toàn.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc do caller cung cấp.</param>
+/// <param name="CreatedAtUtc">Thời điểm ghi audit theo UTC.</param>
+public sealed record AppointmentStatusAuditEntry(
+    Guid Id,
+    Guid TenantId,
+    Guid AppointmentId,
+    string PreviousStatus,
+    string NewStatus,
+    string RequestedBy,
+    string AuditReason,
+    DateTime CreatedAtUtc);

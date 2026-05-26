@@ -255,6 +255,29 @@ public sealed class BookingEndpointTests
             .ListByDateRangeAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>());
     }
 
+    [Fact]
+    public async Task BookingRoute_UpdateStatusMissingAuditReason_ReturnsBadRequestWithoutRepositoryUpdate()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var appointmentId = Guid.NewGuid();
+        fixture.AppointmentRepository.GetByIdAsync(tenantId, appointmentId).Returns(
+            new AppointmentEntity { Id = appointmentId, TenantId = tenantId, Status = "confirmed" });
+        using var request = new HttpRequestMessage(
+            HttpMethod.Patch,
+            $"/api/tenants/{tenantId}/appointments/{appointmentId}/status")
+        {
+            Content = JsonContent.Create(new { status = "completed" })
+        };
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive()
+            .UpdateStatusAsync(Arg.Any<AppointmentEntity>(), Arg.Any<AppointmentStatusAuditEntry>());
+    }
+
     private static async Task<BookingFixture> CreateFixtureAsync()
     {
         var builder = WebApplication.CreateBuilder();
