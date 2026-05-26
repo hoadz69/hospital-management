@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-NOTIFICATION-TEST-PROBE-HISTORY-READ-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Let Clinic Admin read recent provider-free notification test probe audit rows before real delivery providers exist.
+
+Scope:
+- Shared Notification test-probe list response contract.
+- Notification Service repository read from `notification.tenant_notification_test_probes`.
+- Notification Service route `GET /api/tenants/{tenantId}/notifications/test-probes?limit=...`.
+- API Gateway forward-only route/client for the same path.
+- No FE wiring, Email/SMS/Zalo provider delivery, worker dispatch, seed data, runtime migration apply, runtime smoke, or FE/BE test/build in this slice.
+
+Acceptance criteria:
+- Application clamps requested limit to 1..25.
+- Query filters by tenant, orders newest-first, returns provider-free probe rows, and includes total count.
+- Gateway forwards tenant id, optional limit, Clinic Admin role, and correlation id without DB access.
+- Existing test-probe POST behavior remains unchanged.
+
+Verify:
+```txt
+GitNexus detect-changes before code commit was CRITICAL because full worktree was dirty across Billing/Clinic Operations/Notification/Template/docs metadata.
+Staged commit scope included only Notification Service/Gateway/shared notification contract files.
+git diff --check PASS with LF/CRLF warnings only.
+FE/BE tests/build/runtime migration apply skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented and paired FE history wiring now exists. Runtime proof later needs Notification migration applied and seeded test probe rows.
+
 **BE-BIL-REFUND-LEDGER-01 — Implemented/source-local/no-test.**
 
 Goal:
