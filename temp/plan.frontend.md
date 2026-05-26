@@ -6,6 +6,34 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-PUB-PATIENT-DASHBOARD-ACTION-HISTORY-WIRE-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Show recent patient portal action audit rows on Public Patient Dashboard after the existing Customer/Gateway read contract is available.
+
+Scope:
+- `frontend/apps/public-web/src/pages/PatientDashboardPage.vue`
+- Reuse existing shared FE `listPatientPortalActions(patientId, limit)` client method.
+- No shared client/type change, backend change, FE typecheck/build, browser smoke, runtime migration apply, or seeded Patient Portal runtime smoke in this slice.
+
+Acceptance criteria:
+- Dashboard loads recent portal action audits on mount when API base URL, tenant id, and patient id exist.
+- Dashboard renders up to 4 recent API audit rows.
+- Newly recorded API action audit is prepended to the visible history.
+- Missing env/API failure keeps existing local intent behavior.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient reviewed but not touched.
+GitNexus impact LOW for PatientDashboardPage showPendingStatus.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all MEDIUM with expected page-only FE scope plus unstaged GitNexus metadata.
+FE/BE tests, typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI proof later needs Customer migration 0006 and seeded portal action audit rows.
+
 **FE-CAD-NOTIFICATION-TEST-PROBE-HISTORY-WIRE-01 — Implemented/source-local/no-test.**
 
 Goal:

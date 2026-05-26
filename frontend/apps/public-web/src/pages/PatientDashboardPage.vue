@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
-import type { RegisterPatientPortalActionRequest } from "@clinic-saas/shared-types";
-import { ref } from "vue";
+import type { PatientPortalActionAudit, RegisterPatientPortalActionRequest } from "@clinic-saas/shared-types";
+import { onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
@@ -27,7 +27,13 @@ type PatientDashboardActionDraft = {
 
 const dashboardStatus = ref("");
 const dashboardActionDraft = ref<PatientDashboardActionDraft | null>(null);
+const recentPortalActions = ref<PatientPortalActionAudit[]>([]);
+const recentPortalActionSource = ref<"api" | "local">("local");
 const router = useRouter();
+
+onMounted(() => {
+  void loadRecentPortalActions();
+});
 
 function showPendingStatus(context: string) {
   dashboardActionDraft.value = {
@@ -111,10 +117,30 @@ async function syncDashboardActionAudit(request: RegisterPatientPortalActionRequ
   }
 
   try {
-    await context.client.registerPatientPortalAction(context.patientId, request);
+    const action = await context.client.registerPatientPortalAction(context.patientId, request);
+    recentPortalActions.value = [action, ...recentPortalActions.value.filter((item) => item.id !== action.id)].slice(0, 4);
+    recentPortalActionSource.value = "api";
     dashboardStatus.value = `${label}: da ghi audit patient portal action qua API.`;
   } catch {
     dashboardStatus.value = `${label}: chua ghi duoc audit API, da giu local intent.`;
+  }
+}
+
+async function loadRecentPortalActions() {
+  const context = createPatientDashboardApiContext();
+  if (!context) {
+    recentPortalActions.value = [];
+    recentPortalActionSource.value = "local";
+    return;
+  }
+
+  try {
+    const response = await context.client.listPatientPortalActions(context.patientId, 4);
+    recentPortalActions.value = response.items;
+    recentPortalActionSource.value = "api";
+  } catch {
+    recentPortalActions.value = [];
+    recentPortalActionSource.value = "local";
   }
 }
 
@@ -330,6 +356,19 @@ function logoutFromPatientPortal() {
         <h2 id="dashboard-action-draft-title">{{ dashboardActionDraft.title }}</h2>
         <span>{{ dashboardActionDraft.detail }}</span>
         <small>{{ dashboardActionDraft.backendScope }}</small>
+      </section>
+
+      <section v-if="recentPortalActions.length > 0" class="portal-action-history-card" aria-labelledby="portal-action-history-title">
+        <div>
+          <p>{{ recentPortalActionSource === "api" ? "API audit history" : "Local audit history" }}</p>
+          <h2 id="portal-action-history-title">Hoat dong gan day</h2>
+        </div>
+        <ul>
+          <li v-for="action in recentPortalActions" :key="action.id">
+            <strong>{{ action.targetLabel }}</strong>
+            <span>{{ action.actionType }} · {{ action.surface }} · {{ action.createdAtUtc }}</span>
+          </li>
+        </ul>
       </section>
     </section>
   </main>
@@ -692,14 +731,27 @@ function logoutFromPatientPortal() {
   background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
 }
 
+.portal-action-history-card {
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  padding: var(--space-4);
+  background: var(--color-surface-elevated);
+}
+
 .dashboard-action-draft-card p,
 .dashboard-action-draft-card h2,
 .dashboard-action-draft-card span,
-.dashboard-action-draft-card small {
+.dashboard-action-draft-card small,
+.portal-action-history-card p,
+.portal-action-history-card h2,
+.portal-action-history-card ul {
   margin: 0;
 }
 
-.dashboard-action-draft-card p {
+.dashboard-action-draft-card p,
+.portal-action-history-card p {
   color: var(--color-status-info);
   font-size: 11px;
   font-weight: 900;
@@ -707,7 +759,8 @@ function logoutFromPatientPortal() {
   text-transform: uppercase;
 }
 
-.dashboard-action-draft-card h2 {
+.dashboard-action-draft-card h2,
+.portal-action-history-card h2 {
   color: var(--color-text-primary);
   font-size: 15px;
   font-weight: 900;
@@ -715,10 +768,37 @@ function logoutFromPatientPortal() {
 }
 
 .dashboard-action-draft-card span,
-.dashboard-action-draft-card small {
+.dashboard-action-draft-card small,
+.portal-action-history-card span {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
+}
+
+.portal-action-history-card ul {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.portal-action-history-card li {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: var(--space-2);
+}
+
+.portal-action-history-card li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.portal-action-history-card strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 900;
   line-height: 18px;
 }
 
