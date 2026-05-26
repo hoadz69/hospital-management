@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using System.Reflection;
+using BookingService.Application.Appointments;
 using BookingService.Domain.Entities;
 using BookingService.Infrastructure.Persistence;
 using Xunit;
@@ -55,6 +56,26 @@ public class DapperAppointmentRepositoryTests
         Assert.Equal(new DateTime(2026, 5, 12, 0, 0, 0), parameters["From"]);
         Assert.IsType<DateTime>(parameters["To"]);
         Assert.Equal(new DateTime(2026, 5, 18, 0, 0, 0), parameters["To"]);
+    }
+
+    [Fact]
+    public async Task ListByDateRangeAsync_WithFilters_SendsFilterParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var staffId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+
+        await repository.ListByDateRangeAsync(
+            Guid.NewGuid(),
+            new DateOnly(2026, 5, 12),
+            new DateOnly(2026, 5, 18),
+            new AppointmentListFilter(staffId, serviceId, "confirmed"));
+
+        var parameters = connection.CapturedParameters;
+        Assert.Equal(staffId, parameters["StaffId"]);
+        Assert.Equal(serviceId, parameters["ServiceId"]);
+        Assert.Equal("confirmed", parameters["Status"]);
     }
 
     private static DapperAppointmentRepository CreateRepository(CapturingDbConnection connection)

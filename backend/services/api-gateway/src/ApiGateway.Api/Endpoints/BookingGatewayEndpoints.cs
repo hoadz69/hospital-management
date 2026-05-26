@@ -35,6 +35,9 @@ public static class BookingGatewayEndpoints
             string? date,
             string? from,
             string? to,
+            string? staffId,
+            string? serviceId,
+            string? status,
             IBookingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -45,7 +48,16 @@ public static class BookingGatewayEndpoints
                 return rangeValidation;
             }
 
-            using var response = await client.ListAppointmentsAsync(tenantId, date, from, to, GetCorrelationId(httpContext), ct);
+            using var response = await client.ListAppointmentsAsync(
+                tenantId,
+                date,
+                from,
+                to,
+                staffId,
+                serviceId,
+                status,
+                GetCorrelationId(httpContext),
+                ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListAppointments");
 

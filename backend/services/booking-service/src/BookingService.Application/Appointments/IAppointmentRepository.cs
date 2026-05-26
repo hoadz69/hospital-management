@@ -13,7 +13,7 @@ public interface IAppointmentRepository
     /// <param name="tenantId">ID tenant so huu lich hen.</param>
     /// <param name="date">Ngay can lay lich hen.</param>
     /// <returns>Danh sach lich hen trong ngay.</returns>
-    Task<IReadOnlyList<AppointmentEntity>> ListByDateAsync(Guid tenantId, DateOnly date);
+    Task<IReadOnlyList<AppointmentEntity>> ListByDateAsync(Guid tenantId, DateOnly date, AppointmentListFilter? filter = null);
 
     /// <summary>
     /// Lay danh sach lich hen cua tenant trong khoang ngay inclusive.
@@ -22,7 +22,7 @@ public interface IAppointmentRepository
     /// <param name="from">Ngay bat dau khoang loc.</param>
     /// <param name="to">Ngay ket thuc khoang loc.</param>
     /// <returns>Danh sach lich hen trong khoang ngay.</returns>
-    Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to);
+    Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to, AppointmentListFilter? filter = null);
 
     /// <summary>
     /// Đọc lịch sử lịch hẹn patient portal của một bệnh nhân trong tenant.
@@ -189,3 +189,11 @@ public sealed record PatientAppointmentRebookRequestEntry(
     string AuditReason,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);
+
+/// <summary>
+/// Bộ lọc server-side cho danh sách lịch hẹn Clinic Admin.
+/// </summary>
+/// <param name="StaffId">ID nhân sự cần lọc, hoặc null nếu lấy mọi nhân sự.</param>
+/// <param name="ServiceId">ID dịch vụ cần lọc, hoặc null nếu lấy mọi dịch vụ.</param>
+/// <param name="Status">Trạng thái lịch hẹn đã normalize, hoặc null nếu lấy mọi trạng thái.</param>
+public sealed record AppointmentListFilter(Guid? StaffId, Guid? ServiceId, string? Status);

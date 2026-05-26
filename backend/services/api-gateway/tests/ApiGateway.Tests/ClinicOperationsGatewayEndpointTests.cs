@@ -137,7 +137,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         await using var fixture = await CreateGatewayFixtureAsync();
         var tenantId = Guid.NewGuid();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active&lastVisit=recent");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
 
         using var response = await fixture.Client.SendAsync(request);
@@ -167,7 +167,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     {
         await using var fixture = await CreateGatewayFixtureAsync();
         var tenantId = Guid.NewGuid();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/?query=nguyen&status=active&lastVisit=recent");
         request.Headers.Add("X-Tenant-Id", tenantId.ToString());
         request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
         request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer");
@@ -509,6 +509,33 @@ public sealed class ClinicOperationsGatewayEndpointTests
     }
 
     [Fact]
+    public async Task BookingRoute_FilterQuery_ForwardsFiltersToBookingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/appointments/?from=2026-05-12&to=2026-05-18&staffId={staffId}&serviceId={serviceId}&status=confirmed");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(1, fixture.BookingClient.InvocationCount);
+        Assert.Equal("2026-05-12", fixture.BookingClient.LastFrom);
+        Assert.Equal("2026-05-18", fixture.BookingClient.LastTo);
+        Assert.Equal(staffId.ToString(), fixture.BookingClient.LastStaffId);
+        Assert.Equal(serviceId.ToString(), fixture.BookingClient.LastServiceId);
+        Assert.Equal("confirmed", fixture.BookingClient.LastStatus);
+    }
+
+    [Fact]
     public async Task BookingRoute_InvalidRange_ReturnsBadRequestWithoutForwarding()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -627,14 +654,29 @@ public sealed class ClinicOperationsGatewayEndpointTests
         public string? LastDate { get; private set; }
         public string? LastFrom { get; private set; }
         public string? LastTo { get; private set; }
+        public string? LastStaffId { get; private set; }
+        public string? LastServiceId { get; private set; }
+        public string? LastStatus { get; private set; }
         public string? LastCorrelationId { get; private set; }
 
-        public Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken)
+        public Task<HttpResponseMessage> ListAppointmentsAsync(
+            Guid tenantId,
+            string? date,
+            string? from,
+            string? to,
+            string? staffId,
+            string? serviceId,
+            string? status,
+            string? correlationId,
+            CancellationToken cancellationToken)
         {
             InvocationCount++;
             LastDate = date;
             LastFrom = from;
             LastTo = to;
+            LastStaffId = staffId;
+            LastServiceId = serviceId;
+            LastStatus = status;
             LastCorrelationId = correlationId;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

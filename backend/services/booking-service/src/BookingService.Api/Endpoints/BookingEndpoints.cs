@@ -29,7 +29,15 @@ public static class BookingEndpoints
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
             .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
-        group.MapGet("/", async (Guid tenantId, DateOnly? date, DateOnly? from, DateOnly? to, BookingHandler handler) =>
+        group.MapGet("/", async (
+            Guid tenantId,
+            DateOnly? date,
+            DateOnly? from,
+            DateOnly? to,
+            Guid? staffId,
+            Guid? serviceId,
+            string? status,
+            BookingHandler handler) =>
         {
             if (from.HasValue != to.HasValue)
             {
@@ -41,10 +49,18 @@ public static class BookingEndpoints
                 return Results.BadRequest(new { error = "from phai nho hon hoac bang to." });
             }
 
-            var items = from.HasValue && to.HasValue
-                ? await handler.ListAppointmentsAsync(tenantId, from.Value, to.Value)
-                : await handler.ListAppointmentsAsync(tenantId, date ?? DateOnly.FromDateTime(DateTime.UtcNow));
-            return Results.Ok(new { items, total = items.Count });
+            try
+            {
+                var filter = new AppointmentListFilter(staffId, serviceId, status);
+                var items = from.HasValue && to.HasValue
+                    ? await handler.ListAppointmentsAsync(tenantId, from.Value, to.Value, filter)
+                    : await handler.ListAppointmentsAsync(tenantId, date ?? DateOnly.FromDateTime(DateTime.UtcNow), filter);
+                return Results.Ok(new { items, total = items.Count });
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
         });
 
         group.MapGet("/{appointmentId:guid}", async (Guid tenantId, Guid appointmentId, BookingHandler handler) =>

@@ -52,6 +52,59 @@ public class BookingHandlerTests
     }
 
     [Fact]
+    public async Task ListAppointments_ValidRangeWithFilters_ForwardsFilters()
+    {
+        var tenantId = Guid.NewGuid();
+        var from = new DateOnly(2026, 5, 12);
+        var to = new DateOnly(2026, 5, 18);
+        var staffId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var expected = new List<AppointmentEntity>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                PatientName = "Le Van C",
+                StaffId = staffId,
+                ServiceId = serviceId,
+                Status = "confirmed"
+            }
+        };
+        _repo.ListByDateRangeAsync(
+            tenantId,
+            from,
+            to,
+            Arg.Is<AppointmentListFilter>(filter =>
+                filter.StaffId == staffId
+                && filter.ServiceId == serviceId
+                && filter.Status == "confirmed"))
+            .Returns(expected);
+
+        var result = await _handler.ListAppointmentsAsync(
+            tenantId,
+            from,
+            to,
+            new AppointmentListFilter(staffId, serviceId, "confirmed"));
+
+        Assert.Single(result);
+        Assert.Equal("Le Van C", result[0].PatientName);
+    }
+
+    [Fact]
+    public async Task ListAppointments_InvalidStatusFilter_Throws()
+    {
+        var tenantId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.ListAppointmentsAsync(
+                tenantId,
+                new DateOnly(2026, 5, 12),
+                new DateOnly(2026, 5, 18),
+                new AppointmentListFilter(null, null, "archived")));
+    }
+
+    [Fact]
     public async Task ListAppointments_RangeEndBeforeStart_Throws()
     {
         var tenantId = Guid.NewGuid();

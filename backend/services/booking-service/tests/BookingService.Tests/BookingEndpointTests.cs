@@ -169,6 +169,78 @@ public sealed class BookingEndpointTests
     }
 
     [Fact]
+    public async Task BookingRoute_FilterQuery_ForwardsServerSideFilters()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var from = new DateOnly(2026, 5, 12);
+        var to = new DateOnly(2026, 5, 18);
+        var staffId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        fixture.AppointmentRepository.ListByDateRangeAsync(
+            tenantId,
+            from,
+            to,
+            Arg.Is<AppointmentListFilter>(filter =>
+                filter.StaffId == staffId
+                && filter.ServiceId == serviceId
+                && filter.Status == "confirmed"))
+            .Returns(
+            [
+                new AppointmentEntity
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    PatientName = "Le Van C",
+                    Date = to,
+                    Status = "confirmed",
+                    StaffId = staffId,
+                    ServiceId = serviceId
+                }
+            ]);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/appointments/?from=2026-05-12&to=2026-05-18&staffId={staffId}&serviceId={serviceId}&status=confirmed");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<AppointmentListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        await fixture.AppointmentRepository.Received(1).ListByDateRangeAsync(
+            tenantId,
+            from,
+            to,
+            Arg.Is<AppointmentListFilter>(filter =>
+                filter.StaffId == staffId
+                && filter.ServiceId == serviceId
+                && filter.Status == "confirmed"));
+    }
+
+    [Fact]
+    public async Task BookingRoute_InvalidStatusFilter_ReturnsBadRequestWithoutRepository()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/appointments/?from=2026-05-12&to=2026-05-18&status=archived");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive()
+            .ListByDateRangeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<DateOnly>(),
+                Arg.Any<DateOnly>(),
+                Arg.Any<AppointmentListFilter>());
+    }
+
+    [Fact]
     public async Task BookingRoute_InvalidRange_ReturnsBadRequestWithoutRepository()
     {
         await using var fixture = await CreateFixtureAsync();

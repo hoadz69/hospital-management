@@ -9,6 +9,16 @@ namespace BookingService.Application;
 /// </summary>
 public sealed class BookingHandler
 {
+    private static readonly HashSet<string> AllowedAppointmentStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "confirmed",
+        "waiting",
+        "in_progress",
+        "completed",
+        "cancelled",
+        "no_show"
+    };
+
     private readonly IAppointmentRepository _repo;
 
     public BookingHandler(IAppointmentRepository repo)
@@ -22,11 +32,14 @@ public sealed class BookingHandler
     /// <param name="tenantId">Tenant context bat buoc.</param>
     /// <param name="date">Ngay can lay lich hen.</param>
     /// <returns>Danh sach lich hen trong ngay.</returns>
-    public Task<IReadOnlyList<AppointmentEntity>> ListAppointmentsAsync(Guid tenantId, DateOnly date)
+    public Task<IReadOnlyList<AppointmentEntity>> ListAppointmentsAsync(
+        Guid tenantId,
+        DateOnly date,
+        AppointmentListFilter? filter = null)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
-        return _repo.ListByDateAsync(tenantId, date);
+        return _repo.ListByDateAsync(tenantId, date, NormalizeAppointmentListFilter(filter));
     }
 
     /// <summary>
@@ -36,14 +49,41 @@ public sealed class BookingHandler
     /// <param name="from">Ngay bat dau khoang loc.</param>
     /// <param name="to">Ngay ket thuc khoang loc.</param>
     /// <returns>Danh sach lich hen trong khoang ngay.</returns>
-    public Task<IReadOnlyList<AppointmentEntity>> ListAppointmentsAsync(Guid tenantId, DateOnly from, DateOnly to)
+    public Task<IReadOnlyList<AppointmentEntity>> ListAppointmentsAsync(
+        Guid tenantId,
+        DateOnly from,
+        DateOnly to,
+        AppointmentListFilter? filter = null)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
         if (from > to)
             throw new ArgumentException("Khoang ngay lich hen khong hop le.", nameof(from));
 
-        return _repo.ListByDateRangeAsync(tenantId, from, to);
+        return _repo.ListByDateRangeAsync(tenantId, from, to, NormalizeAppointmentListFilter(filter));
+    }
+
+    private static AppointmentListFilter? NormalizeAppointmentListFilter(AppointmentListFilter? filter)
+    {
+        if (filter is null)
+        {
+            return null;
+        }
+
+        var normalizedStatus = string.IsNullOrWhiteSpace(filter.Status)
+            ? null
+            : filter.Status.Trim().ToLowerInvariant();
+        if (normalizedStatus is not null && !AllowedAppointmentStatuses.Contains(normalizedStatus))
+        {
+            throw new ArgumentException("Trang thai lich hen khong hop le.", nameof(filter));
+        }
+
+        if (filter.StaffId is null && filter.ServiceId is null && normalizedStatus is null)
+        {
+            return null;
+        }
+
+        return filter with { Status = normalizedStatus };
     }
 
     /// <summary>

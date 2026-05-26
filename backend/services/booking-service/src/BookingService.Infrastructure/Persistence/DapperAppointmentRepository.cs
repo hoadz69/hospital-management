@@ -92,21 +92,57 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
 
     private IDbConnection CreateConnection() => _connectionFactory();
 
-    public async Task<IReadOnlyList<AppointmentEntity>> ListByDateAsync(Guid tenantId, DateOnly date)
+    public async Task<IReadOnlyList<AppointmentEntity>> ListByDateAsync(Guid tenantId, DateOnly date, AppointmentListFilter? filter = null)
     {
+        var safeFilter = filter ?? new AppointmentListFilter(null, null, null);
         using var db = CreateConnection();
         var result = await db.QueryAsync<AppointmentEntity>(
-            $"SELECT {AppointmentSelectColumns} FROM booking.appointments WHERE tenant_id = @TenantId AND date = @Date ORDER BY start_time",
-            new { TenantId = tenantId, Date = ToDbDateParameter(date) });
+            $"""
+            SELECT {AppointmentSelectColumns}
+            FROM booking.appointments
+            WHERE tenant_id = @TenantId
+              AND date = @Date
+              AND (@StaffId IS NULL OR staff_id = @StaffId)
+              AND (@ServiceId IS NULL OR service_id = @ServiceId)
+              AND (@Status IS NULL OR status = @Status)
+            ORDER BY start_time
+            """,
+            new
+            {
+                TenantId = tenantId,
+                Date = ToDbDateParameter(date),
+                safeFilter.StaffId,
+                safeFilter.ServiceId,
+                safeFilter.Status
+            });
         return result.AsList();
     }
 
-    public async Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to)
+    public async Task<IReadOnlyList<AppointmentEntity>> ListByDateRangeAsync(Guid tenantId, DateOnly from, DateOnly to, AppointmentListFilter? filter = null)
     {
+        var safeFilter = filter ?? new AppointmentListFilter(null, null, null);
         using var db = CreateConnection();
         var result = await db.QueryAsync<AppointmentEntity>(
-            $"SELECT {AppointmentSelectColumns} FROM booking.appointments WHERE tenant_id = @TenantId AND date >= @From AND date <= @To ORDER BY date, start_time",
-            new { TenantId = tenantId, From = ToDbDateParameter(from), To = ToDbDateParameter(to) });
+            $"""
+            SELECT {AppointmentSelectColumns}
+            FROM booking.appointments
+            WHERE tenant_id = @TenantId
+              AND date >= @From
+              AND date <= @To
+              AND (@StaffId IS NULL OR staff_id = @StaffId)
+              AND (@ServiceId IS NULL OR service_id = @ServiceId)
+              AND (@Status IS NULL OR status = @Status)
+            ORDER BY date, start_time
+            """,
+            new
+            {
+                TenantId = tenantId,
+                From = ToDbDateParameter(from),
+                To = ToDbDateParameter(to),
+                safeFilter.StaffId,
+                safeFilter.ServiceId,
+                safeFilter.Status
+            });
         return result.AsList();
     }
 

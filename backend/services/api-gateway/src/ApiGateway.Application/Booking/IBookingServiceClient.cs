@@ -5,7 +5,16 @@
 /// </summary>
 public interface IBookingServiceClient
 {
-    Task<HttpResponseMessage> ListAppointmentsAsync(Guid tenantId, string? date, string? from, string? to, string? correlationId, CancellationToken cancellationToken);
+    Task<HttpResponseMessage> ListAppointmentsAsync(
+        Guid tenantId,
+        string? date,
+        string? from,
+        string? to,
+        string? staffId,
+        string? serviceId,
+        string? status,
+        string? correlationId,
+        CancellationToken cancellationToken);
     Task<HttpResponseMessage> GetAppointmentAsync(Guid tenantId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken);
     /// <summary>
     /// Forward GET danh sách lịch hẹn patient portal của một bệnh nhân.
