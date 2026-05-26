@@ -108,6 +108,25 @@ public sealed class BillingServiceClient : IBillingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> RetryBillingRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        TenantBillingRefundProviderOutboxRetryRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}/retry")
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddForwardHeaders(message, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(message, cancellationToken);
+    }
+
     private static void AddForwardHeaders(HttpRequestMessage request, string? ownerRole, string? correlationId)
     {
         if (!string.IsNullOrWhiteSpace(ownerRole))

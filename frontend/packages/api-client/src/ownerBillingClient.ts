@@ -5,6 +5,7 @@ import type {
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
+  OwnerBillingRefundProviderOutboxRetryRequest,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
   OwnerBillingInvoiceStatus,
@@ -120,6 +121,11 @@ export type OwnerBillingClient = {
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
+  retryRefundProviderOutbox(
+    tenantId: string,
+    outboxId: string,
+    request: OwnerBillingRefundProviderOutboxRetryRequest
+  ): Promise<OwnerBillingRefundProviderOutboxDetail>;
 };
 
 function toString(value: unknown, fallback: string) {
@@ -390,6 +396,16 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     async getRefundProviderOutboxDetail(tenantId, outboxId) {
       const raw = await http.request<BackendBillingRefundProviderOutboxDetail>(
         `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox/${outboxId}`
+      );
+      return adaptRefundProviderOutboxDetail(raw, tenantId, outboxId);
+    },
+    async retryRefundProviderOutbox(tenantId, outboxId, request) {
+      const raw = await http.request<BackendBillingRefundProviderOutboxDetail>(
+        `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox/${outboxId}/retry`,
+        {
+          method: "POST",
+          body: request
+        }
       );
       return adaptRefundProviderOutboxDetail(raw, tenantId, outboxId);
     }

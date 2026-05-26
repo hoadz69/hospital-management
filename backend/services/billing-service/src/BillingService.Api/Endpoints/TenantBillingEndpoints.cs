@@ -215,6 +215,39 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GetTenantBillingRefundProviderOutbox");
 
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}/retry", async (
+            string tenantId,
+            string outboxId,
+            TenantBillingRefundProviderOutboxRetryRequest request,
+            TenantBillingOperationHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(outboxId, out var parsedOutboxId))
+            {
+                return HttpResults.Problem(
+                    detail: "Refund provider outbox id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid outbox id");
+            }
+
+            var result = await handler.RetryRefundProviderOutboxAsync(parsedTenantId, parsedOutboxId, request, ct);
+            return result.IsSuccess
+                ? HttpResults.Accepted($"/api/owner/tenants/{parsedTenantId}/billing/refund-provider-outbox/{parsedOutboxId}", result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("RetryTenantBillingRefundProviderOutbox");
+
         return endpoints;
     }
 

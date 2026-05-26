@@ -118,3 +118,8 @@ export type OwnerBillingRefundProviderOutboxList = {
 export type OwnerBillingRefundProviderOutboxDetail = OwnerBillingRefundProviderOutbox & {
   providerPayloadJson: string;
 };
+
+export type OwnerBillingRefundProviderOutboxRetryRequest = {
+  reason: string;
+  requestedBy: string;
+};

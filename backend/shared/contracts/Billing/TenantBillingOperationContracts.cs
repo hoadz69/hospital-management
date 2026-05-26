@@ -149,3 +149,12 @@ public sealed record TenantBillingRefundProviderOutboxDetailResponse(
     string ProviderPayloadJson,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Request provider-free de Owner Admin dua refund provider outbox loi ve queue retry.
+/// </summary>
+/// <param name="Reason">Ly do nghiep vu khi requeue refund provider outbox.</param>
+/// <param name="RequestedBy">Actor Owner Admin yeu cau retry.</param>
+public sealed record TenantBillingRefundProviderOutboxRetryRequest(
+    string Reason,
+    string RequestedBy);

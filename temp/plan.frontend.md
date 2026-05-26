@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-WIRE-01 - Implemented/committed/no-test.**
+**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Owner Admin tenant Billing Detail cho phép inspect payload JSON an toàn của từng refund provider outbox row từ Billing Service detail API, giữ fallback/error state và layout hiện tại.
+- Owner Admin tenant Billing Detail cho phép retry provider-free refund provider outbox row đang `failed/cancelled`, giữ fallback/error state và layout hiện tại.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -22,24 +22,24 @@ Out of scope:
 - Không đổi layout/Figma.
 - Không gọi payment provider thật.
 - Không đổi refund operation/refund ledger mutation behavior.
-- Không tạo provider queue detail drawer mới; dùng panel inline trong card hiện có.
+- Không tạo drawer mới; dùng action inline trong provider queue card hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail vẫn tải billing detail, operation intents, refund ledger và provider queue như hiện tại. Mỗi provider queue row có nút `Xem payload`; click sẽ tải detail và render JSON payload provider-free trong card.
+Tenant Billing Detail vẫn tải billing detail, operation intents, refund ledger và provider queue như hiện tại. Provider queue row `failed/cancelled` có thêm nút retry; click gọi API retry, cập nhật selected detail/list và refresh provider queue.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `getRefundProviderOutboxDetail`; app-level client bọc API/error fallback giống refund ledger/provider queue.
+Shared Owner Billing API adapter thêm `retryRefundProviderOutbox`; app-level client bọc API/error fallback giống refund ledger/provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Detail API mode render được `providerPayloadJson` khi runtime trả row.
-- Error state không phá provider queue list khi API/env không khả dụng.
-- Sau provider queue refresh, detail đang chọn được clear nếu row không còn trong danh sách.
+- Retry API mode render/cập nhật được returned row khi runtime accepted.
+- Error state không phá provider queue list/detail khi API/env không khả dụng.
+- Sau retry success, provider queue refresh lại để list trạng thái mới nhất.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -63,6 +63,7 @@ Skipped:
 - Notification delivery outbox wiring committed at `08ae315`.
 - Refund provider outbox wiring committed at `72cc3dc` with backend read-model.
 - Provider outbox detail payload inspect committed in latest loop on the same Billing Detail page.
+- Provider-free retry action for failed/cancelled provider outbox rows committed in latest loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

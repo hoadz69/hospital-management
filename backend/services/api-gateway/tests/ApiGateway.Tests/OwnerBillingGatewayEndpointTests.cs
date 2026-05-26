@@ -313,6 +313,37 @@ public sealed class OwnerBillingGatewayEndpointTests
                     new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero)))
             });
         }
+
+        public Task<HttpResponseMessage> RetryBillingRefundProviderOutboxAsync(
+            Guid tenantId,
+            Guid outboxId,
+            TenantBillingRefundProviderOutboxRetryRequest request,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastRefundProviderOutboxTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
+            {
+                Content = JsonContent.Create(new TenantBillingRefundProviderOutboxDetailResponse(
+                    outboxId,
+                    tenantId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    "queued-provider-free",
+                    null,
+                    1,
+                    null,
+                    null,
+                    """{"provider":"manual"}""",
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 5, 21, 10, 5, 0, TimeSpan.Zero)))
+            });
+        }
     }
 
     private sealed record ForwardedBillingResponse(Guid TenantId);

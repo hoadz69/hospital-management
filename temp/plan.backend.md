@@ -6,20 +6,20 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-01 - Implemented/committed/no-test.**
+**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01 - Implemented/committed/no-test.**
 
 Goal:
-- Expose detail read-model cho một refund provider outbox row để Owner Admin inspect payload provider-free đã queue cho worker sau này.
+- Thêm provider-free retry/requeue cho refund provider outbox failed/cancelled để Owner Admin đưa row lỗi về `queued-provider-free` trước khi có payment provider worker thật.
 
 Why now:
-- Owner Admin đã thấy danh sách provider queue, nhưng chưa có cách xem payload JSON an toàn của từng row để đối chiếu worker/provider failure sau này.
-- Slice này vẫn read-only/provider-free, chuẩn bị quan sát vận hành trước khi làm payment provider worker/webhook thật.
+- Owner Admin đã thấy queue và payload, nhưng nếu row bị failed/cancelled ở các slice worker sau thì cần thao tác retry an toàn trong tenant scope.
+- Slice này vẫn chưa gọi provider thật; chỉ chuẩn bị control plane cho worker/payment lifecycle sau này.
 
 Out of scope:
 - Không tạo migration mới; dùng bảng `billing.refund_provider_outbox` đã có.
 - Không claim/send payment provider, không gọi Stripe/VNPay, không settlement/webhook.
 - Không đổi refund operation mutation behavior.
-- Không render secret/provider credential; chỉ trả `provider_payload_json` đã queue bởi Billing Service.
+- Không retry `queued-provider-free`, `claimed`, hoặc `sent`.
 - Không chạy Billing runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
@@ -27,21 +27,21 @@ Out of scope:
 
 ### Slide 1 - Backend Read Model
 
-Billing Service thêm `GET /billing/refund-provider-outbox/{outboxId}`, validate `tenantId/outboxId`, repository đọc đúng `tenant_id + id` và trả payload JSON dạng text.
+Billing Service thêm `POST /billing/refund-provider-outbox/{outboxId}/retry`, validate `tenantId/outboxId/reason/requestedBy`, chỉ cho retry row `failed/cancelled`, update status về `queued-provider-free`, clear provider error/claim/completion fields và lưu retry reason/actor vào payload JSON.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route detail qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
+API Gateway forward route retry qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE owner billing types/API adapter/app client expose detail read. Owner Admin Billing Detail thêm nút `Xem payload` cho từng queue row và render JSON payload trong panel hiện có.
+Shared FE owner billing types/API adapter/app client expose retry mutation. Owner Admin Billing Detail hiển thị nút retry cho row `failed/cancelled`, cập nhật inline list/detail sau khi API accepted.
 
 ### Slide 4 - Acceptance
 
-- Refund provider outbox detail trả đúng row tenant-scoped theo `outboxId`.
+- Retry chỉ tác động row tenant-scoped theo `outboxId` và status retryable.
 - Gateway forward-only, không query DB trực tiếp.
-- FE hiển thị lỗi nhẹ nếu detail API không khả dụng, không phá list/panel hiện có.
+- FE hiển thị lỗi nhẹ nếu retry API không khả dụng, không phá list/panel hiện có.
 - Refund operation/refund ledger behavior hiện có không đổi.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -103,6 +103,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-READ-01` committed at `08ae315`.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01` committed at `72cc3dc`.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-01` committed in latest loop.
+- `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01` committed in latest loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

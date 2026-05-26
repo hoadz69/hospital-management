@@ -42,6 +42,7 @@ const refundProviderOutboxError = ref<string | null>(null);
 const selectedRefundProviderOutbox = ref<OwnerBillingRefundProviderOutboxDetail | null>(null);
 const selectedRefundProviderOutboxLoading = ref(false);
 const selectedRefundProviderOutboxError = ref<string | null>(null);
+const retryingRefundProviderOutboxId = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
@@ -150,6 +151,10 @@ function refundProviderOutboxTone(status: OwnerBillingRefundProviderOutbox["stat
   return "info";
 }
 
+function canRetryRefundProviderOutbox(status: OwnerBillingRefundProviderOutbox["status"]) {
+  return status === "failed" || status === "cancelled";
+}
+
 function isUuid(value: string | undefined) {
   return Boolean(value?.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i));
 }
@@ -249,6 +254,30 @@ async function inspectRefundProviderOutbox(outboxId: string) {
       : "Không tải được refund provider outbox detail.";
   } finally {
     selectedRefundProviderOutboxLoading.value = false;
+  }
+}
+
+async function retryRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbox) {
+  retryingRefundProviderOutboxId.value = entry.outboxId;
+  selectedRefundProviderOutboxError.value = null;
+
+  try {
+    const retried = await ownerBillingClient.retryRefundProviderOutbox(props.tenantId, entry.outboxId, {
+      reason: `Retry refund provider queue from Owner Admin billing detail for invoice ${entry.invoiceId}`,
+      requestedBy: requestedBy()
+    });
+    selectedRefundProviderOutbox.value = retried;
+    refundProviderOutbox.value = refundProviderOutbox.value.map((item) =>
+      item.outboxId === retried.outboxId ? retried : item
+    );
+    actionStatus.value = `Refund provider queue retry queued: ${retried.outboxId} · ${retried.status}.`;
+    await refreshRefundProviderOutbox();
+  } catch (caught) {
+    selectedRefundProviderOutboxError.value = caught instanceof Error
+      ? caught.message
+      : "Không retry được refund provider outbox.";
+  } finally {
+    retryingRefundProviderOutboxId.value = null;
   }
 }
 
@@ -525,6 +554,15 @@ watch(() => props.tenantId, loadTenantBilling);
                 @click="inspectRefundProviderOutbox(entry.outboxId)"
               >
                 Xem payload
+              </button>
+              <button
+                v-if="canRetryRefundProviderOutbox(entry.status)"
+                type="button"
+                class="inline-action"
+                :disabled="retryingRefundProviderOutboxId === entry.outboxId"
+                @click="retryRefundProviderOutbox(entry)"
+              >
+                Retry queue
               </button>
             </div>
             <StatusPill :label="entry.status" :tone="refundProviderOutboxTone(entry.status)" />

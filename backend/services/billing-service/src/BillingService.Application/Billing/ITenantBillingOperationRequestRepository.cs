@@ -62,6 +62,22 @@ public interface ITenantBillingOperationRequestRepository
         Guid tenantId,
         Guid outboxId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Dua mot refund provider outbox failed/cancelled ve queued-provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu outbox can retry.</param>
+    /// <param name="outboxId">Dinh danh outbox can retry.</param>
+    /// <param name="requestedBy">Actor Owner Admin yeu cau retry de luu vao payload audit provider-free.</param>
+    /// <param name="reason">Ly do retry de luu vao payload audit provider-free.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Chi tiet outbox sau khi retry neu update thanh cong.</returns>
+    Task<TenantBillingRefundProviderOutboxDetailResponse?> RetryRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
