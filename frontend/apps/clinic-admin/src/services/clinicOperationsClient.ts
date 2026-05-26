@@ -99,6 +99,7 @@ export type ClinicOperationsClient = {
   updateNotificationPreferences(
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
+  listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
   registerNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
@@ -584,6 +585,15 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
 
         return createMockNotificationPreferencesUpdateResponse(request);
       }
+    },
+
+    listNotificationTestProbes(limit) {
+      return withListFallback(
+        async (client) => (await client.listTenantNotificationTestProbes(limit)).items,
+        () => [],
+        realClient,
+        fallbackEnabled
+      );
     },
 
     async registerNotificationTestProbe(request) {

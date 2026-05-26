@@ -6,6 +6,35 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-NOTIFICATION-TEST-PROBE-HISTORY-WIRE-01 — Implemented/source-local/no-test.**
+
+Goal:
+- Show recent provider-free notification test probe history in Clinic Admin Notification Preferences after backend/Gateway exposes the list route.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- No backend change, new type-test, FE typecheck/build, browser smoke, runtime migration apply, or seeded Notification runtime smoke in this slice.
+
+Acceptance criteria:
+- Shared FE operations client exposes `listTenantNotificationTestProbes(limit?)`.
+- App-level Clinic Admin operations client forwards test-probe list in API mode and returns empty mock fallback when API is unavailable.
+- Notification Preferences loads latest probe rows on mount and renders source-aware recent probe history.
+- Recording an API-backed test probe prepends the returned row without changing provider delivery behavior.
+
+Verify:
+```txt
+GitNexus impact HIGH for shared createClinicOperationsApiClient because public patient portal flows also import the client; change only adds a new notification method and does not alter existing methods.
+NotificationPreferencesPage component symbol not indexed, so source review fallback used.
+git diff --check PASS with LF/CRLF warnings only.
+gitnexus detect-changes --scope all MEDIUM with expected FE notification scope plus unstaged GitNexus metadata.
+FE/BE tests, typecheck/build, browser smoke, and runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime/UI proof later needs Notification migration/test-probe seed through Gateway.
+
 **FE-TPL-TEMPLATE-APPLY-API-WIRE-01 — Implemented/source-local/no-test.**
 
 Goal:

@@ -18,6 +18,7 @@ import {
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import type { TenantNotificationTestProbeResponse } from "@clinic-saas/shared-types";
 
 type NotificationPreferenceActionDraft = {
   label: string;
@@ -33,10 +34,13 @@ const preferenceStatus = ref("");
 const preferenceSource = ref<ClinicOperationsSource | "local">("local");
 const preferenceSyncing = ref(false);
 const testProbe = ref<NotificationTestProbe | null>(null);
+const testProbeHistory = ref<TenantNotificationTestProbeResponse[]>([]);
+const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
 onMounted(() => {
   void loadNotificationPreferences();
+  void loadNotificationTestProbeHistory();
 });
 
 async function loadNotificationPreferences() {
@@ -66,6 +70,17 @@ async function loadNotificationPreferences() {
   } catch {
     preferenceSource.value = "local";
     preferenceStatus.value = "Notification preferences are using local fallback because API load failed.";
+  }
+}
+
+async function loadNotificationTestProbeHistory() {
+  try {
+    const response = await clinicOperationsClient.listNotificationTestProbes(5);
+    testProbeHistory.value = response.items;
+    testProbeHistorySource.value = response.source;
+  } catch {
+    testProbeHistory.value = [];
+    testProbeHistorySource.value = "local";
   }
 }
 
@@ -169,6 +184,10 @@ async function recordProbeAction() {
       response.source === "api"
         ? `${response.items.eventLabel}: test probe đã ghi qua Notification Service API; provider delivery chưa chạy.`
         : `${probe.eventLabel}: dựng test notification local qua ${probe.channels.length} channel; API runtime chưa khả dụng.`;
+    if (response.source === "api") {
+      testProbeHistory.value = [response.items, ...testProbeHistory.value.filter((item) => item.id !== response.items.id)].slice(0, 5);
+      testProbeHistorySource.value = "api";
+    }
   } catch {
     preferenceSource.value = "local";
     preferenceStatus.value =
@@ -276,6 +295,19 @@ async function recordProbeAction() {
         · Digest: {{ testProbe.digestMode }}
         · Quiet hours: {{ testProbe.quietHoursEnabled ? "on" : "off" }}
       </span>
+    </section>
+
+    <section v-if="testProbeHistory.length > 0" class="test-probe-history-card" aria-labelledby="test-probe-history-title">
+      <div class="history-card-heading">
+        <p>{{ testProbeHistorySource === "api" ? "API test probe history" : "Local test probe history" }}</p>
+        <h3 id="test-probe-history-title">Probe gần nhất</h3>
+      </div>
+      <ul>
+        <li v-for="probe in testProbeHistory" :key="probe.id">
+          <strong>{{ probe.eventLabel }}</strong>
+          <span>{{ probe.status }} · {{ probe.channels.join(", ") || "none" }} · {{ probe.createdAtUtc }}</span>
+        </li>
+      </ul>
     </section>
   </section>
 </template>
@@ -508,7 +540,8 @@ async function recordProbeAction() {
 }
 
 .preference-action-draft-card,
-.test-probe-card {
+.test-probe-card,
+.test-probe-history-card {
   display: grid;
   gap: 6px;
   border: 1px solid var(--color-border-subtle);
@@ -528,7 +561,10 @@ async function recordProbeAction() {
 .preference-action-draft-card small,
 .test-probe-card p,
 .test-probe-card h3,
-.test-probe-card span {
+.test-probe-card span,
+.test-probe-history-card p,
+.test-probe-history-card h3,
+.test-probe-history-card ul {
   margin: 0;
 }
 
@@ -536,7 +572,9 @@ async function recordProbeAction() {
 .preference-action-draft-card span,
 .preference-action-draft-card small,
 .test-probe-card p,
-.test-probe-card span {
+.test-probe-card span,
+.test-probe-history-card p,
+.test-probe-history-card span {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
@@ -552,11 +590,40 @@ async function recordProbeAction() {
 }
 
 .preference-action-draft-card h3,
-.test-probe-card h3 {
+.test-probe-card h3,
+.test-probe-history-card h3 {
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 900;
   line-height: 20px;
+}
+
+.test-probe-history-card {
+  gap: 12px;
+}
+
+.history-card-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.test-probe-history-card ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.test-probe-history-card li {
+  display: grid;
+  gap: 2px;
+}
+
+.test-probe-history-card strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 18px;
 }
 
 @media (max-width: 980px) {

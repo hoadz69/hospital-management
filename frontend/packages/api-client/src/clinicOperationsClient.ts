@@ -59,6 +59,7 @@ import type {
   TenantNotificationPreferenceItem,
   TenantNotificationPreferencesResponse,
   TenantNotificationQuietHoursPreference,
+  TenantNotificationTestProbeListResponse,
   TenantNotificationTestProbeResponse,
   TenantNotificationTone,
   TenantNotificationType,
@@ -160,6 +161,8 @@ type BackendTenantNotificationTestProbeResponse = Partial<Record<keyof TenantNot
   createdAtUtc?: unknown;
 };
 
+type BackendTenantNotificationTestProbeListResponse = ItemsEnvelope<BackendTenantNotificationTestProbeResponse>;
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -227,6 +230,7 @@ export type ClinicOperationsClient = {
   updateTenantNotificationPreferences(
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
+  listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
   registerTenantNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
@@ -749,6 +753,16 @@ function adaptNotificationTestProbe(raw: BackendTenantNotificationTestProbeRespo
   };
 }
 
+function adaptNotificationTestProbeList(
+  raw: BackendTenantNotificationTestProbeListResponse | BackendTenantNotificationTestProbeResponse[]
+): TenantNotificationTestProbeListResponse {
+  const items = unwrapItems(raw).filter(isRecord).map(adaptNotificationTestProbe);
+  return {
+    items,
+    total: unwrapTotal(raw, items.length)
+  };
+}
+
 function adaptPatient(raw: BackendPatient): Patient {
   return {
     id: toString(raw.id, "unknown-patient"),
@@ -1104,6 +1118,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
           body: request
         }
       );
+    },
+
+    async listTenantNotificationTestProbes(limit) {
+      const raw = await http.request<BackendTenantNotificationTestProbeListResponse | BackendTenantNotificationTestProbeResponse[]>(
+        `/api/tenants/${tenantId()}/notifications/test-probes${buildLimitQuery(limit)}`
+      );
+      return adaptNotificationTestProbeList(raw);
     },
 
     async registerTenantNotificationTestProbe(request) {
