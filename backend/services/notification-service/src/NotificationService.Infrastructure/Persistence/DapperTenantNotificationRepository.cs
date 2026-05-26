@@ -300,7 +300,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
 
         if (probe.Channels.Contains("in-app", StringComparer.OrdinalIgnoreCase))
         {
-            // Kênh in-app có thể materialize ngay vào inbox; các kênh provider vẫn chỉ ghi probe/audit.
+            // Kênh in-app materialize ngay vào inbox; mọi channel vẫn có outbox row provider-free để worker slice sau xử lý.
             await db.ExecuteAsync(new CommandDefinition(
                 """
                 INSERT INTO notification.tenant_notifications
@@ -319,6 +319,15 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 transaction,
                 cancellationToken: cancellationToken));
         }
+
+        await InsertDeliveryOutboxAsync(
+            db,
+            transaction,
+            tenantId,
+            probe,
+            actorId,
+            correlationId,
+            cancellationToken);
 
         await db.ExecuteAsync(new CommandDefinition(
             """
@@ -487,6 +496,61 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             },
             transaction,
             cancellationToken: cancellationToken));
+    }
+
+    private static async Task InsertDeliveryOutboxAsync(
+        IDbConnection db,
+        IDbTransaction transaction,
+        Guid tenantId,
+        TenantNotificationTestProbeResponse probe,
+        string? actorId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        foreach (var channel in probe.Channels)
+        {
+            var payloadJson = JsonSerializer.Serialize(new
+            {
+                probe.EventId,
+                probe.EventLabel,
+                channel,
+                probe.DigestMode,
+                probe.QuietHoursEnabled,
+                title = $"Test notification: {probe.EventLabel}",
+                message = $"Provider-free test probe queued for {channel}.",
+                source = "test-probe"
+            });
+
+            await db.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO notification.tenant_notification_delivery_outbox
+                    (id, tenant_id, source_type, source_id, event_id, event_label, channel,
+                     digest_mode, quiet_hours_enabled, provider_payload_json, status,
+                     actor_id, correlation_id, created_at_utc)
+                VALUES
+                    (@Id, @TenantId, 'test-probe', @SourceId, @EventId, @EventLabel, @Channel,
+                     @DigestMode, @QuietHoursEnabled, CAST(@ProviderPayloadJson AS jsonb), 'queued-provider-free',
+                     @ActorId, @CorrelationId, @CreatedAtUtc)
+                ON CONFLICT (tenant_id, source_type, source_id, channel) DO NOTHING
+                """,
+                new
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    SourceId = probe.Id,
+                    probe.EventId,
+                    probe.EventLabel,
+                    Channel = channel,
+                    probe.DigestMode,
+                    probe.QuietHoursEnabled,
+                    ProviderPayloadJson = payloadJson,
+                    ActorId = actorId,
+                    CorrelationId = correlationId,
+                    CreatedAtUtc = probe.CreatedAtUtc.UtcDateTime
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+        }
     }
 
     private sealed class TenantNotificationPreferenceRow
