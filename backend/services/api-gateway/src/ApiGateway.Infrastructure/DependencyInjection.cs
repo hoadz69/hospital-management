@@ -14,8 +14,10 @@ using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Application.Identity;
 using ApiGateway.Application.Notifications;
+using ApiGateway.Application.Reports;
 using ApiGateway.Infrastructure.Identity;
 using ApiGateway.Infrastructure.Notifications;
+using ApiGateway.Infrastructure.Reports;
 using ApiGateway.Infrastructure.Templates;
 using ApiGateway.Infrastructure.Tenants;
 using ApiGateway.Infrastructure.WebsiteCms;
@@ -153,6 +155,18 @@ public static class DependencyInjection
                 options.BaseUrlEnvironmentVariable,
                 "Notification Service",
                 "Services:NotificationService:BaseUrl");
+            httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
+        });
+
+        services.Configure<ReportServiceClientOptions>(configuration.GetSection(ReportServiceClientOptions.SectionName));
+        services.AddHttpClient<IReportServiceClient, ReportServiceClient>((serviceProvider, httpClient) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<ReportServiceClientOptions>>().Value;
+            var baseUrl = ResolveServiceBaseUrl(
+                options.BaseUrl,
+                options.BaseUrlEnvironmentVariable,
+                "Report Service",
+                "Services:ReportService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
 

@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-CAD-REPORTS-EXPORT-AUDIT-WIRE-01**: Implemented/source-local/no-test per owner override. Clinic Admin Reports `Export CSV` now calls `registerReportExportRequest` through shared/app Clinic Operations clients before downloading the existing local CSV snapshot; UI reports API-backed audit when available and keeps local fallback if env/API is unavailable. No layout/Figma change, chart aggregation, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Catalog schedule request type now carries optional `auditReason/requestedBy`; shared Clinic Operations client forwards both fields; Clinic Admin Staff weekly save, Doctor Form create/update schedule save, and Services doctor assignment save send explicit audit metadata to the existing Catalog staff schedule API while preserving mock fallback and current layout. No FE typecheck/build, browser smoke, backend change, runtime migration apply, or seeded Catalog API smoke in this slice.
 - **Plan cleanup 2026-05-26**: `temp/plan.frontend.md` is reduced to active frontend state only; long rationale/backlog now lives in `temp/codex-token-workflow-audit.md`. FE local-draft cleanup remains paused, and FE work should wait for backend contract, visual/Figma request, or real UI bug.
 - **FE-PUB-PATIENT-APPOINTMENTS-ACTION-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Public Patient Appointments now reads `GET /api/tenants/{tenantId}/patients/{patientId}/appointments/actions?limit=4` through existing shared Clinic Operations client, renders recent appointment action audit rows, prepends newly recorded API rating/rebook action rows, and sends rebook clicks to appointment-action API in addition to the rebook-request API. No FE typecheck/build, browser smoke, backend change, runtime migration apply, or seeded Booking API smoke in this slice.
@@ -162,10 +163,11 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. FE local-draft cleanup remains paused.
-2. No next FE slice is active; return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
-3. Runtime/UI-smoke Template Library apply, Billing refund ledger, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
-4. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; FE typecheck/build remains skipped while owner no-test override is active.
+1. Commit current Reports export audit FE/BE loop; do not push.
+2. FE local-draft cleanup remains paused.
+3. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
+4. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
+5. FE typecheck/build remains skipped while owner no-test override is active.
 
 ## Archive Index
 

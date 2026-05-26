@@ -34,6 +34,9 @@ import type {
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
   RegisterTenantNotificationTestProbeRequest,
+  ReportExportListResponse,
+  ReportExportRequest,
+  ReportExportResponse,
   RegisterPatientAppointmentActionRequest,
   RegisterPatientAppointmentRebookRequest,
   RegisterPatientProfileAccessRequest,
@@ -163,6 +166,12 @@ type BackendTenantNotificationTestProbeResponse = Partial<Record<keyof TenantNot
 
 type BackendTenantNotificationTestProbeListResponse = ItemsEnvelope<BackendTenantNotificationTestProbeResponse>;
 
+type BackendReportExportResponse = Partial<Record<keyof ReportExportResponse, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
+type BackendReportExportListResponse = ItemsEnvelope<BackendReportExportResponse>;
+
 type BackendPatient = Partial<Record<keyof Patient, unknown>> & {
   insuranceProvider?: unknown;
   insurancePolicyCode?: unknown;
@@ -234,6 +243,8 @@ export type ClinicOperationsClient = {
   registerTenantNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
+  listReportExportRequests(limit?: number): Promise<ReportExportListResponse>;
+  registerReportExportRequest(request: ReportExportRequest): Promise<ReportExportResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   getAppointment(appointmentId: string): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
@@ -763,6 +774,31 @@ function adaptNotificationTestProbeList(
   };
 }
 
+function adaptReportExport(raw: BackendReportExportResponse): ReportExportResponse {
+  return {
+    id: toString(raw.id, "unknown-report-export"),
+    tenantId: toString(raw.tenantId, ""),
+    reportKey: toString(raw.reportKey, "overview"),
+    rangeKey: toString(raw.rangeKey, "month"),
+    format: "csv",
+    fileName: toString(raw.fileName, "clinic-reports.csv"),
+    metricCount: toNumber(raw.metricCount),
+    status: toString(raw.status, "recorded-provider-free"),
+    requestedBy: toNullableString(raw.requestedBy),
+    auditReason: toString(raw.auditReason, ""),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    source: toString(raw.source, "read-model")
+  };
+}
+
+function adaptReportExportList(raw: BackendReportExportListResponse | BackendReportExportResponse[]): ReportExportListResponse {
+  const items = unwrapItems(raw).filter(isRecord).map(adaptReportExport);
+  return {
+    items,
+    total: unwrapTotal(raw, items.length)
+  };
+}
+
 function adaptPatient(raw: BackendPatient): Patient {
   return {
     id: toString(raw.id, "unknown-patient"),
@@ -1138,6 +1174,24 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptNotificationTestProbe(raw);
+    },
+
+    async listReportExportRequests(limit) {
+      const raw = await http.request<BackendReportExportListResponse | BackendReportExportResponse[]>(
+        `/api/tenants/${tenantId()}/reports/export-requests${buildLimitQuery(limit)}`
+      );
+      return adaptReportExportList(raw);
+    },
+
+    async registerReportExportRequest(request) {
+      const raw = await http.request<BackendReportExportResponse>(
+        `/api/tenants/${tenantId()}/reports/export-requests`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptReportExport(raw);
     },
 
     async createAppointment(request) {

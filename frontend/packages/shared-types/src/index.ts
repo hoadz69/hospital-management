@@ -9,3 +9,4 @@ export * from "./patient";
 export * from "./identity";
 export * from "./templates";
 export * from "./notification";
+export * from "./reports";

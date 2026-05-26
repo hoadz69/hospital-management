@@ -35,6 +35,7 @@ app.MapCatalogGatewayEndpoints();
 app.MapBookingGatewayEndpoints();
 app.MapCustomerGatewayEndpoints();
 app.MapNotificationGatewayEndpoints();
+app.MapReportGatewayEndpoints();
 app.MapOwnerBillingGatewayEndpoints();
 app.MapOwnerTenantOnboardingGatewayEndpoints();
 app.MapPublicIdentityGatewayEndpoints();

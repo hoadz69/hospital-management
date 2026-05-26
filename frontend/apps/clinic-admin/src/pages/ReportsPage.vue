@@ -12,8 +12,10 @@ import {
   type ReportsAnalyticsTabValue,
   type ReportsMetricTone
 } from "../components/reportsAnalyticsModel";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 
 type ReportsActionDraft = {
+  sourceLabel: string;
   title: string;
   detail: string;
   backendScope: string;
@@ -31,11 +33,14 @@ function metricClass(tone: ReportsMetricTone) {
   return `metric-card metric-card--${tone}`;
 }
 
-function recordReportsAction(title: string, detail: string) {
+function recordReportsAction(title: string, detail: string, sourceLabel = "Local reports draft") {
   reportsActionDraft.value = {
+    sourceLabel,
     title,
     detail,
-    backendScope: "Reporting query, aggregation, persisted export va audit trail van la backend/API slice sau."
+    backendScope: sourceLabel.includes("API")
+      ? "Report export audit da duoc ghi provider-free; aggregation/query/export provider van la backend slice sau."
+      : "Reporting query, aggregation, persisted export va audit trail van la backend/API slice sau."
   };
   exportActionStatus.value = `${title}: ${detail}`;
 }
@@ -58,7 +63,7 @@ function selectReportsRange(rangeValue: ReportsAnalyticsRange["value"]) {
   );
 }
 
-function recordExportAction() {
+async function recordExportAction() {
   const range = reportsAnalyticsRanges.find((item) => item.value === selectedRange.value);
   const tab = reportsAnalyticsTabs.find((item) => item.value === activeTab.value);
   const fileName = buildReportsAnalyticsExportFileName(activeTab.value, selectedRange.value);
@@ -67,6 +72,15 @@ function recordExportAction() {
     rangeLabel: range?.label ?? "current range",
     metrics
   });
+  const auditResult = await clinicOperationsClient.registerReportExportRequest({
+    reportKey: activeTab.value,
+    rangeKey: selectedRange.value,
+    format: "csv",
+    fileName,
+    metricCount: metrics.length,
+    requestedBy: "clinic-admin",
+    auditReason: `clinic-admin.reports.export.${activeTab.value}.${selectedRange.value}`
+  });
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -74,9 +88,19 @@ function recordExportAction() {
   anchor.download = fileName;
   anchor.click();
   URL.revokeObjectURL(url);
+
+  if (auditResult.source === "api") {
+    recordReportsAction(
+      "Reports CSV export audited",
+      `Da ghi audit ${auditResult.items.id} cho ${fileName}; CSV van duoc tao tu snapshot KPI hien tai.`,
+      "API-backed reports export audit"
+    );
+    return;
+  }
+
   recordReportsAction(
-    "Reports CSV export draft",
-    `Da tao ${fileName} tu snapshot KPI hien tai; reporting export API chua duoc goi.`
+    "Reports CSV export fallback",
+    `Da tao ${fileName} tu snapshot KPI hien tai; report export audit dang o local fallback.`
   );
 }
 </script>
@@ -130,7 +154,7 @@ function recordExportAction() {
         {{ exportActionStatus }}
       </p>
       <section v-if="reportsActionDraft" class="reports-action-draft-card" aria-labelledby="reports-action-draft-title">
-        <p>Local reports draft</p>
+        <p>{{ reportsActionDraft.sourceLabel }}</p>
         <h2 id="reports-action-draft-title">{{ reportsActionDraft.title }}</h2>
         <span>{{ reportsActionDraft.detail }}</span>
         <small>{{ reportsActionDraft.backendScope }}</small>

@@ -13,6 +13,8 @@ import type {
   CreateStaffRequest,
   MarkTenantNotificationsReadRequest,
   MarkTenantNotificationsReadResponse,
+  ReportExportRequest,
+  ReportExportResponse,
   RegisterTenantNotificationTestProbeRequest,
   Patient,
   PatientProfileAccessAudit,
@@ -103,6 +105,8 @@ export type ClinicOperationsClient = {
   registerNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
+  listReportExportRequests(limit?: number): Promise<ClinicOperationsResult<ReportExportResponse[]>>;
+  registerReportExportRequest(request: ReportExportRequest): Promise<ClinicOperationsResult<ReportExportResponse>>;
 };
 
 function hasBaseUrl(value: string | undefined) {
@@ -209,6 +213,26 @@ function createMockPatientProfileAccessResponse(
     detail: request.detail ?? "",
     auditReason: request.auditReason,
     createdAtUtc: new Date().toISOString()
+  };
+}
+
+function createMockReportExportResponse(
+  request: ReportExportRequest,
+  tenantId: string
+): ReportExportResponse {
+  return {
+    id: "local-report-export",
+    tenantId,
+    reportKey: request.reportKey,
+    rangeKey: request.rangeKey,
+    format: request.format,
+    fileName: request.fileName,
+    metricCount: request.metricCount,
+    status: "local-fallback",
+    requestedBy: request.requestedBy ?? null,
+    auditReason: request.auditReason,
+    createdAtUtc: new Date().toISOString(),
+    source: "mock"
   };
 }
 
@@ -616,6 +640,40 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
 
         return {
           items: createMockNotificationTestProbeResponse(request, options.tenantId),
+          source: "mock"
+        };
+      }
+    },
+
+    listReportExportRequests(limit) {
+      return withListFallback(
+        async (client) => (await client.listReportExportRequests(limit)).items,
+        () => [],
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    async registerReportExportRequest(request) {
+      if (!realClient) {
+        return {
+          items: createMockReportExportResponse(request, options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.registerReportExportRequest(request),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockReportExportResponse(request, options.tenantId),
           source: "mock"
         };
       }
