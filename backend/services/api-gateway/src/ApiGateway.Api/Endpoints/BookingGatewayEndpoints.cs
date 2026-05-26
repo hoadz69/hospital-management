@@ -93,6 +93,19 @@ public static class BookingGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayUpdateAppointmentStatus");
 
+        // Forward audit đổi trạng thái lịch hẹn; Gateway không đọc DB hoặc tự tổng hợp audit.
+        group.MapGet("/{appointmentId:guid}/status-audit", async (
+            Guid tenantId,
+            Guid appointmentId,
+            int? limit,
+            IBookingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListAppointmentStatusAuditAsync(tenantId, appointmentId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListAppointmentStatusAudit");
+
         // Forward lịch sử lịch hẹn patient portal; Gateway không đọc DB hoặc tự xử lý patient data.
         patientPortalGroup.MapGet("/", async (
             Guid tenantId,

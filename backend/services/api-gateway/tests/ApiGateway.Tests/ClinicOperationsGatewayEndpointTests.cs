@@ -52,6 +52,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
             ("GET", "/api/tenants/{tenantId:guid}/appointments/"),
             ("POST", "/api/tenants/{tenantId:guid}/appointments/"),
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
+            ("GET", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status-audit"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/{appointmentId:guid}"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/actions"),
@@ -536,6 +537,29 @@ public sealed class ClinicOperationsGatewayEndpointTests
     }
 
     [Fact]
+    public async Task BookingRoute_StatusAudit_ForwardsToBookingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var appointmentId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/appointments/{appointmentId}/status-audit?limit=7");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(1, fixture.BookingClient.InvocationCount);
+        Assert.Equal(appointmentId, fixture.BookingClient.LastAppointmentId);
+        Assert.Equal(7, fixture.BookingClient.LastLimit);
+    }
+
+    [Fact]
     public async Task BookingRoute_InvalidRange_ReturnsBadRequestWithoutForwarding()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -657,6 +681,8 @@ public sealed class ClinicOperationsGatewayEndpointTests
         public string? LastStaffId { get; private set; }
         public string? LastServiceId { get; private set; }
         public string? LastStatus { get; private set; }
+        public Guid? LastAppointmentId { get; private set; }
+        public int? LastLimit { get; private set; }
         public string? LastCorrelationId { get; private set; }
 
         public Task<HttpResponseMessage> ListAppointmentsAsync(
@@ -687,6 +713,19 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
         public Task<HttpResponseMessage> GetAppointmentAsync(Guid tenantId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");
+
+        public Task<HttpResponseMessage> ListAppointmentStatusAuditAsync(Guid tenantId, Guid appointmentId, int? limit, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastAppointmentId = appointmentId;
+            LastLimit = limit;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
 
         public Task<HttpResponseMessage> ListPatientAppointmentsAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
         {

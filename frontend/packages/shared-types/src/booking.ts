@@ -38,6 +38,22 @@ export type AppointmentListResponse = {
   total: number;
 };
 
+export type AppointmentStatusAuditEntry = {
+  id: string;
+  tenantId: string;
+  appointmentId: string;
+  previousStatus: AppointmentStatus;
+  newStatus: AppointmentStatus;
+  requestedBy: string;
+  auditReason: string;
+  createdAtUtc: string;
+};
+
+export type AppointmentStatusAuditListResponse = {
+  items: AppointmentStatusAuditEntry[];
+  total: number;
+};
+
 export type AppointmentListQuery = string | {
   date?: string;
   from?: string;

@@ -250,6 +250,55 @@ public sealed class DapperPatientRepository : IPatientRepository
     }
 
     /// <summary>
+    /// Lưu audit đọc hồ sơ PII của bệnh nhân vào bảng tenant-scoped.
+    /// </summary>
+    /// <param name="entry">Audit entry đã validate ở Application layer.</param>
+    /// <returns>Task hoàn tất khi câu lệnh INSERT đã chạy xong.</returns>
+    public async Task InsertPatientProfileAccessAuditAsync(PatientProfileAccessAuditEntry entry)
+    {
+        using var db = CreateConnection();
+        await db.ExecuteAsync(
+            """
+            INSERT INTO customer.patient_profile_access_audit_logs
+                (id, tenant_id, patient_id, section, detail, audit_reason, actor_id, correlation_id, created_at_utc)
+            VALUES
+                (@Id, @TenantId, @PatientId, @Section, @Detail, @AuditReason, @ActorId, @CorrelationId, @CreatedAtUtc)
+            """,
+            entry);
+    }
+
+    /// <summary>
+    /// Đọc các audit mở hồ sơ PII mới nhất theo tenant và bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu audit rows.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit.</param>
+    /// <param name="limit">Số dòng tối đa cần lấy từ PostgreSQL.</param>
+    /// <returns>Danh sách audit rows mới nhất trước.</returns>
+    public async Task<IReadOnlyList<PatientProfileAccessAuditEntry>> ListPatientProfileAccessAuditsAsync(Guid tenantId, Guid patientId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<PatientProfileAccessAuditEntry>(
+            """
+            SELECT
+                id AS Id,
+                tenant_id AS TenantId,
+                patient_id AS PatientId,
+                section AS Section,
+                detail AS Detail,
+                audit_reason AS AuditReason,
+                actor_id AS ActorId,
+                correlation_id AS CorrelationId,
+                created_at_utc AS CreatedAtUtc
+            FROM customer.patient_profile_access_audit_logs
+            WHERE tenant_id = @TenantId AND patient_id = @PatientId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, PatientId = patientId, Limit = limit });
+        return result.AsList();
+    }
+
+    /// <summary>
     /// Lưu audit hành động patient portal vào bảng tenant-scoped của Customer Service.
     /// </summary>
     /// <param name="entry">Audit entry đã validate ở Application layer.</param>

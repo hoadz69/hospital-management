@@ -79,6 +79,29 @@ public class DapperAppointmentRepositoryTests
     }
 
     [Fact]
+    public async Task HasStaffTimeConflictAsync_SendsTenantStaffDateAndTimeParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+
+        await repository.HasStaffTimeConflictAsync(
+            tenantId,
+            staffId,
+            new DateOnly(2026, 5, 18),
+            new TimeOnly(8, 45),
+            new TimeOnly(9, 15));
+
+        var parameters = connection.CapturedParameters;
+        Assert.Equal(tenantId, parameters["TenantId"]);
+        Assert.Equal(staffId, parameters["StaffId"]);
+        Assert.Equal(new DateTime(2026, 5, 18, 0, 0, 0), parameters["Date"]);
+        Assert.Equal(new TimeSpan(8, 45, 0), parameters["StartTime"]);
+        Assert.Equal(new TimeSpan(9, 15, 0), parameters["EndTime"]);
+    }
+
+    [Fact]
     public async Task UpdateStatusAsync_SendsAuditParameters()
     {
         var connection = new CapturingDbConnection();
@@ -104,6 +127,22 @@ public class DapperAppointmentRepositoryTests
         Assert.Equal("clinic-admin", parameters["RequestedBy"]);
         Assert.Equal("clinic-admin.status-update", parameters["AuditReason"]);
         Assert.True(connection.TransactionCommitted);
+    }
+
+    [Fact]
+    public async Task ListAppointmentStatusAuditAsync_SendsTenantAppointmentAndLimitParameters()
+    {
+        var connection = new CapturingDbConnection();
+        var repository = CreateRepository(connection);
+        var tenantId = Guid.NewGuid();
+        var appointmentId = Guid.NewGuid();
+
+        await repository.ListAppointmentStatusAuditAsync(tenantId, appointmentId, 25);
+
+        var parameters = connection.CapturedParameters;
+        Assert.Equal(tenantId, parameters["TenantId"]);
+        Assert.Equal(appointmentId, parameters["AppointmentId"]);
+        Assert.Equal(25, parameters["Limit"]);
     }
 
     private static DapperAppointmentRepository CreateRepository(CapturingDbConnection connection)
@@ -230,7 +269,7 @@ public class DapperAppointmentRepositoryTests
         public override object? ExecuteScalar()
         {
             connection.Capture(_parameters);
-            return null;
+            return false;
         }
 
         public override void Prepare()

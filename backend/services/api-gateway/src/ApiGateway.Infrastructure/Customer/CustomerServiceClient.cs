@@ -36,6 +36,41 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc audit mở hồ sơ PII của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit.</param>
+    /// <param name="limit">Số dòng audit tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListPatientProfileAccessesAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/patients/{patientId}/profile-accesses{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để ghi audit đọc hồ sơ PII của bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân có hồ sơ được đọc.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> RegisterPatientProfileAccessAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients/{patientId}/profile-accesses");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     public async Task<HttpResponseMessage> CreatePatientAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/patients");

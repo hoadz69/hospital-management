@@ -140,6 +140,36 @@ public class BookingHandlerTests
     }
 
     [Fact]
+    public async Task CreateAppointment_StaffTimeConflict_ThrowsWithoutInsert()
+    {
+        var tenantId = Guid.NewGuid();
+        var serviceId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var date = new DateOnly(2026, 5, 18);
+        var startTime = new TimeOnly(8, 45);
+        var endTime = new TimeOnly(9, 15);
+        _repo.HasStaffTimeConflictAsync(tenantId, staffId, date, startTime, endTime).Returns(true);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.CreateAppointmentAsync(
+                tenantId,
+                "Tran B",
+                "0901234567",
+                serviceId,
+                "Kham tong quat",
+                staffId,
+                "BS. Lan",
+                date,
+                startTime,
+                endTime,
+                "online",
+                "Tai kham"));
+
+        Assert.Contains("trung lich", error.Message);
+        await _repo.DidNotReceive().InsertAsync(Arg.Any<AppointmentEntity>());
+    }
+
+    [Fact]
     public async Task CreateAppointment_EmptyPatientName_Throws()
     {
         var tenantId = Guid.NewGuid();
@@ -161,6 +191,27 @@ public class BookingHandlerTests
                 Guid.Empty, "svc", Guid.NewGuid(), "staff",
                 DateOnly.FromDateTime(DateTime.UtcNow), new TimeOnly(8, 0), new TimeOnly(8, 30),
                 "online", ""));
+    }
+
+    [Fact]
+    public async Task CreateAppointment_StartTimeAfterEndTime_Throws()
+    {
+        var tenantId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _handler.CreateAppointmentAsync(
+                tenantId,
+                "Patient",
+                "0901234567",
+                Guid.NewGuid(),
+                "svc",
+                Guid.NewGuid(),
+                "staff",
+                DateOnly.FromDateTime(DateTime.UtcNow),
+                new TimeOnly(9, 0),
+                new TimeOnly(8, 30),
+                "online",
+                ""));
     }
 
     [Fact]
@@ -221,5 +272,31 @@ public class BookingHandlerTests
         var tenantId = Guid.NewGuid();
         await Assert.ThrowsAsync<ArgumentException>(
             () => _handler.UpdateStatusAsync(tenantId, Guid.NewGuid(), "cancelled", " "));
+    }
+
+    [Fact]
+    public async Task ListAppointmentStatusAudit_ValidInput_ClampsLimitAndReturnsItems()
+    {
+        var tenantId = Guid.NewGuid();
+        var appointmentId = Guid.NewGuid();
+        var expected = new List<AppointmentStatusAuditEntry>
+        {
+            new(
+                Guid.NewGuid(),
+                tenantId,
+                appointmentId,
+                "confirmed",
+                "completed",
+                "clinic-admin",
+                "clinic-admin.status-update",
+                DateTime.UtcNow)
+        };
+        _repo.ListAppointmentStatusAuditAsync(tenantId, appointmentId, 50).Returns(expected);
+
+        var result = await _handler.ListAppointmentStatusAuditAsync(tenantId, appointmentId, 200);
+
+        Assert.Single(result);
+        Assert.Equal("completed", result[0].NewStatus);
+        await _repo.Received(1).ListAppointmentStatusAuditAsync(tenantId, appointmentId, 50);
     }
 }

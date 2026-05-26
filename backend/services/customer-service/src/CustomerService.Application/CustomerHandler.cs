@@ -192,6 +192,79 @@ public sealed class CustomerHandler
     }
 
     /// <summary>
+    /// Ghi audit khi Clinic Admin mở hồ sơ PII của bệnh nhân sau khi xác nhận tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân có hồ sơ được đọc.</param>
+    /// <param name="section">Phần hồ sơ được mở trong UI.</param>
+    /// <param name="detail">Bối cảnh ngắn của thao tác đọc.</param>
+    /// <param name="auditReason">Lý do audit bắt buộc cho PII access.</param>
+    /// <param name="actorId">Actor hiện tại nếu request có user context.</param>
+    /// <param name="correlationId">Correlation id dùng để nối audit với request/log.</param>
+    /// <returns>Audit entry vừa ghi, hoặc null nếu bệnh nhân không tồn tại trong tenant.</returns>
+    public async Task<PatientProfileAccessAuditEntry?> RegisterPatientProfileAccessAsync(
+        Guid tenantId,
+        Guid patientId,
+        string section,
+        string? detail,
+        string auditReason,
+        string? actorId,
+        string? correlationId)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+        if (string.IsNullOrWhiteSpace(section))
+            throw new ArgumentException("Profile section bat buoc khi ghi PII access audit.", nameof(section));
+        if (string.IsNullOrWhiteSpace(auditReason))
+            throw new ArgumentException("Audit reason bat buoc khi ghi PII access.", nameof(auditReason));
+
+        var patient = await _repo.GetByIdAsync(tenantId, patientId);
+        if (patient is null)
+            return null;
+
+        var entry = new PatientProfileAccessAuditEntry(
+            Guid.NewGuid(),
+            tenantId,
+            patientId,
+            section.Trim(),
+            detail?.Trim() ?? string.Empty,
+            auditReason.Trim(),
+            string.IsNullOrWhiteSpace(actorId) ? null : actorId.Trim(),
+            string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Trim(),
+            DateTime.UtcNow);
+
+        await _repo.InsertPatientProfileAccessAuditAsync(entry);
+        return entry;
+    }
+
+    /// <summary>
+    /// Đọc các audit mở hồ sơ PII mới nhất của một bệnh nhân trong tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit profile-access.</param>
+    /// <param name="limit">Số dòng tối đa client yêu cầu, được clamp trong biên an toàn.</param>
+    /// <returns>Danh sách audit đã tenant-scope, hoặc null nếu bệnh nhân không tồn tại trong tenant.</returns>
+    public async Task<IReadOnlyList<PatientProfileAccessAuditEntry>?> ListPatientProfileAccessAuditsAsync(
+        Guid tenantId,
+        Guid patientId,
+        int limit = 20)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("Patient id bat buoc.", nameof(patientId));
+
+        var patient = await _repo.GetByIdAsync(tenantId, patientId);
+        if (patient is null)
+            return null;
+
+        var safeLimit = Math.Clamp(limit, 1, 50);
+        return await _repo.ListPatientProfileAccessAuditsAsync(tenantId, patientId, safeLimit);
+    }
+
+    /// <summary>
     /// Ghi audit cho hành động của bệnh nhân trên patient portal sau khi xác nhận bệnh nhân thuộc tenant.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>

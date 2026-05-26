@@ -9,6 +9,9 @@ namespace BookingService.Application;
 /// </summary>
 public sealed class BookingHandler
 {
+    private const int DefaultAuditLimit = 20;
+    private const int MaxAuditLimit = 50;
+
     private static readonly HashSet<string> AllowedAppointmentStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
         "confirmed",
@@ -340,6 +343,12 @@ public sealed class BookingHandler
             throw new ArgumentException("Dich vu bat buoc.", nameof(serviceId));
         if (staffId == Guid.Empty)
             throw new ArgumentException("Nhan su bat buoc.", nameof(staffId));
+        if (startTime >= endTime)
+            throw new ArgumentException("Gio bat dau phai nho hon gio ket thuc.", nameof(startTime));
+
+        var hasConflict = await _repo.HasStaffTimeConflictAsync(tenantId, staffId, date, startTime, endTime);
+        if (hasConflict)
+            throw new ArgumentException("Nhan su da co lich hen trung lich trong khung gio nay.", nameof(staffId));
 
         var entity = new AppointmentEntity
         {
@@ -409,5 +418,26 @@ public sealed class BookingHandler
             now);
         await _repo.UpdateStatusAsync(entity, auditEntry);
         return entity;
+    }
+
+    /// <summary>
+    /// Đọc audit timeline đổi trạng thái của một lịch hẹn Clinic Admin.
+    /// </summary>
+    /// <param name="tenantId">Tenant context bắt buộc.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc audit.</param>
+    /// <param name="limit">Số dòng tối đa caller yêu cầu; Application sẽ clamp để bảo vệ query.</param>
+    /// <returns>Danh sách audit đổi trạng thái mới nhất trước.</returns>
+    public Task<IReadOnlyList<AppointmentStatusAuditEntry>> ListAppointmentStatusAuditAsync(
+        Guid tenantId,
+        Guid appointmentId,
+        int? limit = null)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (appointmentId == Guid.Empty)
+            throw new ArgumentException("Lich hen bat buoc.", nameof(appointmentId));
+
+        var safeLimit = Math.Clamp(limit ?? DefaultAuditLimit, 1, MaxAuditLimit);
+        return _repo.ListAppointmentStatusAuditAsync(tenantId, appointmentId, safeLimit);
     }
 }

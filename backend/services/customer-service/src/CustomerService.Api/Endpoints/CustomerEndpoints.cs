@@ -60,6 +60,39 @@ public static class CustomerEndpoints
             return entity is null ? Results.NotFound() : Results.Ok(entity);
         });
 
+        // Đọc các audit mở hồ sơ PII mới nhất để Clinic Admin thấy lịch sử truy cập hồ sơ.
+        group.MapGet("/{patientId:guid}/profile-accesses", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
+        {
+            var entries = await handler.ListPatientProfileAccessAuditsAsync(tenantId, patientId, limit ?? 20);
+            return entries is null
+                ? Results.NotFound()
+                : Results.Ok(new
+                {
+                    items = entries.Select(PatientProfileAccessAuditResponse.FromEntry).ToArray(),
+                    total = entries.Count
+                });
+        });
+
+        // Ghi audit đọc hồ sơ PII của bệnh nhân; GET detail vẫn giữ read-only, audit là action tường minh.
+        group.MapPost("/{patientId:guid}/profile-accesses", async (Guid tenantId, Guid patientId, RegisterPatientProfileAccessRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.AuditReason))
+                return AuditReasonRequiredProblem();
+
+            var entry = await handler.RegisterPatientProfileAccessAsync(
+                tenantId,
+                patientId,
+                request.Section,
+                request.Detail,
+                request.AuditReason,
+                ResolveActorId(httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current),
+                httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault());
+
+            return entry is null
+                ? Results.NotFound()
+                : Results.Accepted($"/api/tenants/{tenantId}/patients/{patientId}/profile-accesses/{entry.Id}", PatientProfileAccessAuditResponse.FromEntry(entry));
+        });
+
         group.MapPost("/", async (Guid tenantId, CreatePatientRequest request, CustomerHandler handler) =>
         {
             var entity = await handler.CreatePatientAsync(
@@ -319,7 +352,7 @@ public static class CustomerEndpoints
     }
 
     private static IResult AuditReasonRequiredProblem() => Results.Problem(
-        detail: "Audit reason is required when writing sensitive patient fields.",
+        detail: "Audit reason is required for sensitive patient operations.",
         statusCode: StatusCodes.Status400BadRequest,
         title: "Audit reason required");
 }
@@ -342,6 +375,51 @@ public sealed record UpdatePatientEmergencyContactRequest(
 public sealed record UpdatePatientMedicalBackgroundRequest(
     string MedicalHistoryChronic, string MedicalHistorySurgeries, string MedicalHistoryFamily,
     string AllergyDrug, string AllergyFood, string AllergyEnvironmental, string AuditReason);
+
+/// <summary>
+/// Request ghi nhận một lần Clinic Admin đọc hồ sơ PII của bệnh nhân.
+/// </summary>
+/// <param name="Section">Phần hồ sơ được mở, ví dụ profile-summary hoặc medical-background.</param>
+/// <param name="Detail">Bối cảnh ngắn của thao tác đọc hồ sơ.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc khi đọc dữ liệu PII.</param>
+public sealed record RegisterPatientProfileAccessRequest(
+    string Section,
+    string? Detail,
+    string AuditReason);
+
+/// <summary>
+/// Response trả về một dòng audit đọc hồ sơ PII đã được tenant-scope.
+/// </summary>
+/// <param name="Id">ID dòng audit.</param>
+/// <param name="TenantId">Tenant sở hữu bệnh nhân và audit row.</param>
+/// <param name="PatientId">Bệnh nhân có hồ sơ được đọc.</param>
+/// <param name="Section">Phần hồ sơ được mở.</param>
+/// <param name="Detail">Bối cảnh ngắn của thao tác đọc.</param>
+/// <param name="AuditReason">Lý do audit được lưu cùng thao tác đọc.</param>
+/// <param name="CreatedAtUtc">Thời điểm tạo audit row theo UTC.</param>
+public sealed record PatientProfileAccessAuditResponse(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    string Section,
+    string Detail,
+    string AuditReason,
+    DateTime CreatedAtUtc)
+{
+    /// <summary>
+    /// Chuyển audit entry nội bộ sang response contract trả qua HTTP.
+    /// </summary>
+    /// <param name="entry">Audit entry đã đọc từ Application/Repository.</param>
+    /// <returns>Response contract tương ứng để serialize cho client.</returns>
+    public static PatientProfileAccessAuditResponse FromEntry(PatientProfileAccessAuditEntry entry) => new(
+        entry.Id,
+        entry.TenantId,
+        entry.PatientId,
+        entry.Section,
+        entry.Detail,
+        entry.AuditReason,
+        entry.CreatedAtUtc);
+}
 
 /// <summary>
 /// Request ghi nhận hành động của bệnh nhân trên patient portal vào audit persistence.

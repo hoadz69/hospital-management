@@ -16,6 +16,18 @@ public interface IBookingServiceClient
         string? correlationId,
         CancellationToken cancellationToken);
     Task<HttpResponseMessage> GetAppointmentAsync(Guid tenantId, Guid appointmentId, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET timeline audit đổi trạng thái của một lịch hẹn Clinic Admin.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc audit.</param>
+    /// <param name="limit">Số dòng audit tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BookingService.</returns>
+    Task<HttpResponseMessage> ListAppointmentStatusAuditAsync(Guid tenantId, Guid appointmentId, int? limit, string? correlationId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Forward GET danh sách lịch hẹn patient portal của một bệnh nhân.
     /// </summary>

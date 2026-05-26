@@ -34,6 +34,28 @@ public interface ICustomerServiceClient
     Task<HttpResponseMessage> GetPatientAsync(Guid tenantId, Guid patientId, string? correlationId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET read-model audit đọc hồ sơ PII của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID bệnh nhân cần đọc audit.</param>
+    /// <param name="limit">Số dòng audit tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> ListPatientProfileAccessesAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST ghi audit đọc hồ sơ PII của một bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID bệnh nhân có hồ sơ được đọc.</param>
+    /// <param name="body">Request body JSON stream.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> RegisterPatientProfileAccessAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward POST tao moi benh nhan.
     /// </summary>
     /// <param name="tenantId">ID tenant.</param>

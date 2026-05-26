@@ -51,6 +51,31 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayGetPatient");
 
+        // Forward read-model audit mở hồ sơ PII; Customer Service sở hữu persistence và tenant scope.
+        group.MapGet("/{patientId:guid}/profile-accesses", async (
+            Guid tenantId,
+            Guid patientId,
+            int? limit,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListPatientProfileAccessesAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListPatientProfileAccesses");
+
+        // Forward audit đọc hồ sơ PII; Gateway không ghi DB và không gắn side effect vào GET detail.
+        group.MapPost("/{patientId:guid}/profile-accesses", async (
+            Guid tenantId,
+            Guid patientId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RegisterPatientProfileAccessAsync(tenantId, patientId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRegisterPatientProfileAccess");
+
         group.MapPost("/", async (
             Guid tenantId,
             ICustomerServiceClient client,

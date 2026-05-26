@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { Appointment, AppointmentStatus, BookingSource, CreateAppointmentRequest } from "@clinic-saas/shared-types";
+import type {
+  Appointment,
+  AppointmentStatus,
+  AppointmentStatusAuditEntry,
+  CreateAppointmentRequest
+} from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   appointmentLegendItems,
@@ -28,6 +33,12 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const updatingAppointmentId = ref("");
 const creatingAppointment = ref(false);
 const showCreateAppointmentForm = ref(false);
+const detailLoading = ref(false);
+const detailSource = ref<ClinicOperationsSource>("mock");
+const statusAuditLoading = ref(false);
+const statusAuditMessage = ref("");
+const statusAuditSource = ref<ClinicOperationsSource>("mock");
+const statusAuditRows = ref<AppointmentStatusAuditEntry[]>([]);
 const calendarMode = ref<AppointmentCalendarMode>("week");
 const filterDate = ref("2026-05-18");
 const appointments = ref<Appointment[]>([]);
@@ -88,19 +99,28 @@ function buildUniqueOptions(
 function openDetail(appointment: Appointment) {
   selectedAppointmentId.value = appointment.id;
   drawerMessage.value = "";
+  statusAuditMessage.value = "";
+  statusAuditRows.value = [];
+  detailSource.value = dataSource.value;
   appointmentCalendarActionDraft.value = {
-    label: "Local appointment detail",
+    label: dataSource.value === "api" ? "API appointment detail" : "Local appointment detail",
     title: appointment.patientName,
     detail: `${appointment.date} ${appointment.startTime}-${appointment.endTime}: da mo drawer tu calendar snapshot.`,
-    backendScope: "Appointment detail read-model, audit timeline va cross-module workflow tracking van la backend/API scope sau."
+    backendScope: dataSource.value === "api"
+      ? "Appointment status audit timeline se doc tu Booking API neu co audit data runtime."
+      : "Appointment detail read-model, audit timeline va cross-module workflow tracking can runtime API/seed de dong bo."
   };
   calendarModeStatus.value =
-    `${appointment.patientName}: dang xem detail snapshot local; timeline/audit API van la slice backend sau.`;
+    `${appointment.patientName}: dang xem detail snapshot; status audit timeline se tai qua Booking API khi kha dung.`;
+  void loadAppointmentDetail(appointment.id);
+  void loadAppointmentStatusAudit(appointment.id);
 }
 
 function closeDetail() {
   selectedAppointmentId.value = null;
   drawerMessage.value = "";
+  statusAuditMessage.value = "";
+  statusAuditRows.value = [];
 }
 
 function buildEmptyCreateAppointmentForm(): CreateAppointmentRequest {
@@ -220,6 +240,65 @@ async function loadAppointments() {
   }
 }
 
+async function loadAppointmentDetail(appointmentId: string) {
+  detailLoading.value = true;
+
+  try {
+    const result = await clinicOperationsClient.getAppointment(appointmentId);
+    if (selectedAppointmentId.value !== appointmentId) {
+      return;
+    }
+
+    appointments.value = appointments.value.map((item) => (item.id === appointmentId ? result.items : item));
+    detailSource.value = result.source;
+    appointmentCalendarActionDraft.value = {
+      label: result.source === "api" ? "API appointment detail" : "Mock appointment detail",
+      title: result.items.patientName,
+      detail: `${result.items.date} ${result.items.startTime}-${result.items.endTime}: detail drawer da refresh tu ${result.source === "api" ? "Booking API" : "mock fallback"}.`,
+      backendScope: result.source === "api"
+        ? "Appointment detail read path dang dung Booking API; richer patient/insurance fields van can backend contract rieng."
+        : "Appointment detail read path can runtime API va seeded appointment de thoat mock fallback."
+    };
+  } catch (error) {
+    if (selectedAppointmentId.value === appointmentId) {
+      drawerMessage.value = error instanceof Error ? error.message : "Khong tai duoc chi tiet lich hen.";
+    }
+  } finally {
+    if (selectedAppointmentId.value === appointmentId) {
+      detailLoading.value = false;
+    }
+  }
+}
+
+async function loadAppointmentStatusAudit(appointmentId: string) {
+  statusAuditLoading.value = true;
+  statusAuditMessage.value = "";
+
+  try {
+    const result = await clinicOperationsClient.listAppointmentStatusAudit(appointmentId, 20);
+    if (selectedAppointmentId.value !== appointmentId) {
+      return;
+    }
+
+    statusAuditRows.value = result.items;
+    statusAuditSource.value = result.source;
+    statusAuditMessage.value = result.source === "api"
+      ? result.items.length > 0
+        ? "Da tai status audit tu Booking API."
+        : "Booking API chua co status audit row cho lich hen nay."
+      : "Dang dung mock fallback; status audit runtime chua kha dung.";
+  } catch (error) {
+    if (selectedAppointmentId.value === appointmentId) {
+      statusAuditRows.value = [];
+      statusAuditMessage.value = error instanceof Error ? error.message : "Khong tai duoc status audit.";
+    }
+  } finally {
+    if (selectedAppointmentId.value === appointmentId) {
+      statusAuditLoading.value = false;
+    }
+  }
+}
+
 async function updateStatus(appointment: Appointment, newStatus: AppointmentStatus) {
   const previousStatus = appointment.status;
   const previousUpdatedAt = appointment.updatedAt;
@@ -238,6 +317,7 @@ async function updateStatus(appointment: Appointment, newStatus: AppointmentStat
     appointments.value = appointments.value.map((item) => (item.id === saved.id ? saved : item));
     selectedAppointmentId.value = saved.id;
     drawerMessage.value = "Da cap nhat trang thai lich hen.";
+    await loadAppointmentStatusAudit(saved.id);
   } catch (error) {
     appointment.status = previousStatus;
     appointment.updatedAt = previousUpdatedAt;
@@ -245,6 +325,20 @@ async function updateStatus(appointment: Appointment, newStatus: AppointmentStat
   } finally {
     updatingAppointmentId.value = "";
   }
+}
+
+function formatStatusAuditTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value || "-";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
 }
 
 onMounted(loadAppointments);
@@ -457,6 +551,10 @@ onMounted(loadAppointments);
         </div>
 
         <span class="detail-status" :class="`detail-status--${detail.tone}`">{{ detail.statusLabel }}</span>
+        <p v-if="detailLoading" class="detail-loading-status">Dang refresh chi tiet lich hen...</p>
+        <p v-else class="detail-loading-status">
+          {{ detailSource === "api" ? "Detail API-backed" : "Detail mock fallback" }}
+        </p>
 
         <section class="detail-section" aria-label="Thong tin lich hen">
           <div v-for="section in detail.sections" :key="section.label" class="detail-row">
@@ -473,6 +571,25 @@ onMounted(loadAppointments);
             <time>{{ step.value }}</time>
           </div>
         </div>
+
+        <section class="status-audit-section" aria-label="Status audit">
+          <div class="status-audit-header">
+            <h3>Audit timeline</h3>
+            <StatusPill
+              :label="statusAuditSource === 'api' ? 'API-backed' : 'Mock fallback'"
+              :tone="statusAuditSource === 'api' ? 'success' : 'warning'"
+            />
+          </div>
+          <p v-if="statusAuditLoading" class="status-audit-message">Dang tai status audit...</p>
+          <p v-else-if="statusAuditMessage" class="status-audit-message">{{ statusAuditMessage }}</p>
+          <div v-if="statusAuditRows.length" class="status-audit-list">
+            <article v-for="row in statusAuditRows" :key="row.id" class="status-audit-row">
+              <span>{{ appointmentStatusLabel(row.previousStatus) }} -> {{ appointmentStatusLabel(row.newStatus) }}</span>
+              <strong>{{ row.auditReason || "Khong co ly do audit" }}</strong>
+              <small>{{ row.requestedBy }} · {{ formatStatusAuditTime(row.createdAtUtc) }}</small>
+            </article>
+          </div>
+        </section>
 
         <section class="internal-note" aria-label="Internal note">
           <strong>Internal note</strong>
@@ -862,6 +979,14 @@ onMounted(loadAppointments);
   font-weight: 800;
 }
 
+.detail-loading-status {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
 .detail-section,
 .internal-note {
   display: grid;
@@ -942,6 +1067,64 @@ onMounted(loadAppointments);
 
 .timeline-step time {
   font-size: 11px;
+}
+
+.status-audit-section {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--color-surface-elevated);
+}
+
+.status-audit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.status-audit-header h3,
+.status-audit-message,
+.status-audit-row span,
+.status-audit-row strong,
+.status-audit-row small {
+  margin: 0;
+}
+
+.status-audit-message {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.status-audit-list {
+  display: grid;
+  gap: 8px;
+}
+
+.status-audit-row {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid var(--color-brand-primary);
+  padding-left: 10px;
+}
+
+.status-audit-row span,
+.status-audit-row small {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.status-audit-row strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 .internal-note p {

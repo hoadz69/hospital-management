@@ -100,6 +100,27 @@ export type PatientPortalActionListResponse = {
   total: number;
 };
 
+export type RegisterPatientProfileAccessRequest = {
+  section: string;
+  detail?: string | null;
+  auditReason: string;
+};
+
+export type PatientProfileAccessAudit = {
+  id: string;
+  tenantId: string;
+  patientId: string;
+  section: string;
+  detail: string;
+  auditReason: string;
+  createdAtUtc: string;
+};
+
+export type PatientProfileAccessAuditListResponse = {
+  items: PatientProfileAccessAudit[];
+  total: number;
+};
+
 export type Patient = {
   id: string;
   tenantId: string;

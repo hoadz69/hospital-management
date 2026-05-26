@@ -14,6 +14,23 @@ public interface IPatientRepository
     Task UpdateInsuranceAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
     Task UpdateEmergencyContactAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
     Task UpdateMedicalBackgroundAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);
+
+    /// <summary>
+    /// Lưu audit đọc hồ sơ PII của bệnh nhân theo tenant.
+    /// </summary>
+    /// <param name="entry">Audit entry đã được Application validate và chuẩn hóa.</param>
+    /// <returns>Task hoàn tất khi audit row đã được ghi.</returns>
+    Task InsertPatientProfileAccessAuditAsync(PatientProfileAccessAuditEntry entry);
+
+    /// <summary>
+    /// Đọc các audit đọc hồ sơ PII mới nhất của một bệnh nhân trong tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu bệnh nhân và audit rows.</param>
+    /// <param name="patientId">Bệnh nhân cần đọc audit profile-access.</param>
+    /// <param name="limit">Số dòng tối đa cần trả về sau khi Application clamp.</param>
+    /// <returns>Danh sách audit rows theo thứ tự mới nhất trước.</returns>
+    Task<IReadOnlyList<PatientProfileAccessAuditEntry>> ListPatientProfileAccessAuditsAsync(Guid tenantId, Guid patientId, int limit);
+
     /// <summary>
     /// Lưu một dòng audit hành động patient portal vào persistence tenant-scoped.
     /// </summary>
@@ -126,6 +143,29 @@ public sealed record PatientPortalActionAuditEntry(
     string Surface,
     string TargetId,
     string TargetLabel,
+    string Detail,
+    string AuditReason,
+    string? ActorId,
+    string? CorrelationId,
+    DateTime CreatedAtUtc);
+
+/// <summary>
+/// Audit row ghi nhận Clinic Admin đọc hồ sơ PII của bệnh nhân.
+/// </summary>
+/// <param name="Id">ID audit row.</param>
+/// <param name="TenantId">Tenant sở hữu hồ sơ bệnh nhân.</param>
+/// <param name="PatientId">Bệnh nhân có hồ sơ được đọc.</param>
+/// <param name="Section">Phần hồ sơ được mở, ví dụ profile-summary hoặc medical-background.</param>
+/// <param name="Detail">Bối cảnh ngắn của thao tác đọc hồ sơ.</param>
+/// <param name="AuditReason">Lý do audit bắt buộc để truy vết PII access.</param>
+/// <param name="ActorId">Actor Clinic Admin nếu request có user context.</param>
+/// <param name="CorrelationId">Correlation id nối request với Gateway/log.</param>
+/// <param name="CreatedAtUtc">Thời điểm ghi audit theo UTC.</param>
+public sealed record PatientProfileAccessAuditEntry(
+    Guid Id,
+    Guid TenantId,
+    Guid PatientId,
+    string Section,
     string Detail,
     string AuditReason,
     string? ActorId,

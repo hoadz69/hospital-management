@@ -41,6 +41,23 @@ public sealed class BookingServiceClient : IBookingServiceClient
     }
 
     /// <summary>
+    /// Gửi GET sang Booking Service để đọc audit đổi trạng thái của lịch hẹn.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch hẹn.</param>
+    /// <param name="appointmentId">Lịch hẹn cần đọc audit.</param>
+    /// <param name="limit">Số dòng audit tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Booking Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListAppointmentStatusAuditAsync(Guid tenantId, Guid appointmentId, int? limit, string? correlationId, CancellationToken cancellationToken)
+    {
+        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/appointments/{appointmentId}/status-audit{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
     /// Gửi GET sang Booking Service để đọc lịch sử lịch hẹn patient portal của bệnh nhân.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu bệnh nhân và lịch hẹn.</param>

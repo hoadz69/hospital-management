@@ -90,6 +90,17 @@ public interface IAppointmentRepository
     Task InsertAsync(AppointmentEntity entity);
 
     /// <summary>
+    /// Kiểm tra một nhân sự đã có lịch hẹn active chồng lấn trong cùng tenant/ngày hay chưa.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="staffId">ID nhân sự cần kiểm tra lịch.</param>
+    /// <param name="date">Ngày hẹn cần kiểm tra.</param>
+    /// <param name="startTime">Giờ bắt đầu slot mới.</param>
+    /// <param name="endTime">Giờ kết thúc slot mới.</param>
+    /// <returns>True nếu có lịch active overlap; false nếu slot còn trống.</returns>
+    Task<bool> HasStaffTimeConflictAsync(Guid tenantId, Guid staffId, DateOnly date, TimeOnly startTime, TimeOnly endTime);
+
+    /// <summary>
     /// Cap nhat trang thai lich hen.
     /// </summary>
     /// <param name="entity">Entity lich hen voi du lieu moi.</param>
@@ -103,6 +114,15 @@ public interface IAppointmentRepository
     /// <param name="auditEntry">Dòng audit bắt buộc mô tả trạng thái cũ/mới và lý do thao tác.</param>
     /// <returns>Task hoàn thành khi update và audit đều được lưu.</returns>
     Task UpdateStatusAsync(AppointmentEntity entity, AppointmentStatusAuditEntry auditEntry);
+
+    /// <summary>
+    /// Đọc audit timeline đổi trạng thái của một lịch hẹn trong tenant.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu lịch hẹn.</param>
+    /// <param name="appointmentId">ID lịch hẹn cần đọc audit.</param>
+    /// <param name="limit">Số dòng audit tối đa cần trả về sau khi Application clamp.</param>
+    /// <returns>Danh sách audit mới nhất trước.</returns>
+    Task<IReadOnlyList<AppointmentStatusAuditEntry>> ListAppointmentStatusAuditAsync(Guid tenantId, Guid appointmentId, int limit);
 }
 
 /// <summary>

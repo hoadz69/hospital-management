@@ -71,12 +71,19 @@ public static class BookingEndpoints
 
         group.MapPost("/", async (Guid tenantId, CreateAppointmentRequest request, BookingHandler handler) =>
         {
-            var entity = await handler.CreateAppointmentAsync(
-                tenantId, request.PatientName, request.PatientPhone,
-                request.ServiceId, request.ServiceName, request.StaffId, request.StaffName,
-                request.Date, request.StartTime, request.EndTime,
-                request.Source, request.Notes);
-            return Results.Created($"/api/tenants/{tenantId}/appointments/{entity.Id}", entity);
+            try
+            {
+                var entity = await handler.CreateAppointmentAsync(
+                    tenantId, request.PatientName, request.PatientPhone,
+                    request.ServiceId, request.ServiceName, request.StaffId, request.StaffName,
+                    request.Date, request.StartTime, request.EndTime,
+                    request.Source, request.Notes);
+                return Results.Created($"/api/tenants/{tenantId}/appointments/{entity.Id}", entity);
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
         });
 
         group.MapPatch("/{appointmentId:guid}/status", async (Guid tenantId, Guid appointmentId, UpdateStatusRequest request, BookingHandler handler) =>
@@ -90,6 +97,20 @@ public static class BookingEndpoints
                     request.AuditReason ?? string.Empty,
                     request.RequestedBy);
                 return entity is null ? Results.NotFound() : Results.Ok(entity);
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        });
+
+        // Đọc timeline audit đổi trạng thái của một lịch hẹn trong đúng tenant Clinic Admin.
+        group.MapGet("/{appointmentId:guid}/status-audit", async (Guid tenantId, Guid appointmentId, int? limit, BookingHandler handler) =>
+        {
+            try
+            {
+                var items = await handler.ListAppointmentStatusAuditAsync(tenantId, appointmentId, limit);
+                return Results.Ok(new { items, total = items.Count });
             }
             catch (ArgumentException error)
             {

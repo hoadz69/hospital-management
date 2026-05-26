@@ -43,6 +43,7 @@ public sealed class BookingEndpointTests
         {
             ("GET", "/api/tenants/{tenantId:guid}/appointments/"),
             ("GET", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}"),
+            ("GET", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status-audit"),
             ("POST", "/api/tenants/{tenantId:guid}/appointments/"),
             ("PATCH", "/api/tenants/{tenantId:guid}/appointments/{appointmentId:guid}/status"),
             ("GET", "/api/tenants/{tenantId:guid}/patients/{patientId:guid}/appointments/"),
@@ -256,6 +257,39 @@ public sealed class BookingEndpointTests
     }
 
     [Fact]
+    public async Task BookingRoute_CreateAppointmentStaffConflict_ReturnsBadRequestWithoutInsert()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var date = new DateOnly(2026, 5, 18);
+        var startTime = new TimeOnly(8, 45);
+        var endTime = new TimeOnly(9, 15);
+        fixture.AppointmentRepository.HasStaffTimeConflictAsync(tenantId, staffId, date, startTime, endTime).Returns(true);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/appointments/")
+        {
+            Content = JsonContent.Create(new CreateAppointmentRequest(
+                "Tran B",
+                "0901234567",
+                Guid.NewGuid(),
+                "Kham tong quat",
+                staffId,
+                "BS. Lan",
+                date,
+                startTime,
+                endTime,
+                "online",
+                "Tai kham"))
+        };
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await fixture.AppointmentRepository.DidNotReceive().InsertAsync(Arg.Any<AppointmentEntity>());
+    }
+
+    [Fact]
     public async Task BookingRoute_UpdateStatusMissingAuditReason_ReturnsBadRequestWithoutRepositoryUpdate()
     {
         await using var fixture = await CreateFixtureAsync();
@@ -276,6 +310,39 @@ public sealed class BookingEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await fixture.AppointmentRepository.DidNotReceive()
             .UpdateStatusAsync(Arg.Any<AppointmentEntity>(), Arg.Any<AppointmentStatusAuditEntry>());
+    }
+
+    [Fact]
+    public async Task BookingRoute_StatusAudit_ReturnsTenantScopedAuditRows()
+    {
+        await using var fixture = await CreateFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var appointmentId = Guid.NewGuid();
+        fixture.AppointmentRepository.ListAppointmentStatusAuditAsync(tenantId, appointmentId, 50).Returns(
+        [
+            new AppointmentStatusAuditEntry(
+                Guid.NewGuid(),
+                tenantId,
+                appointmentId,
+                "confirmed",
+                "completed",
+                "clinic-admin",
+                "clinic-admin.status-update",
+                DateTime.UtcNow)
+        ]);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/appointments/{appointmentId}/status-audit?limit=200");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<AppointmentStatusAuditListResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Single(body.Items);
+        Assert.Equal("completed", body.Items[0].NewStatus);
+        await fixture.AppointmentRepository.Received(1).ListAppointmentStatusAuditAsync(tenantId, appointmentId, 50);
     }
 
     private static async Task<BookingFixture> CreateFixtureAsync()
@@ -300,6 +367,8 @@ public sealed class BookingEndpointTests
     }
 
     private sealed record AppointmentListResponse(IReadOnlyList<AppointmentEntity> Items, int Total);
+
+    private sealed record AppointmentStatusAuditListResponse(IReadOnlyList<AppointmentStatusAuditEntry> Items, int Total);
 
     private sealed record BookingFixture(
         WebApplication App,

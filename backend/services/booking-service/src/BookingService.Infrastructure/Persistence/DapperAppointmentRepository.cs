@@ -77,6 +77,16 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
         created_at_utc AS CreatedAtUtc,
         updated_at_utc AS UpdatedAtUtc
         """;
+    private const string AppointmentStatusAuditSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        appointment_id AS AppointmentId,
+        previous_status AS PreviousStatus,
+        new_status AS NewStatus,
+        requested_by AS RequestedBy,
+        audit_reason AS AuditReason,
+        created_at_utc AS CreatedAtUtc
+        """;
 
     public DapperAppointmentRepository(IConfiguration configuration)
     {
@@ -366,6 +376,41 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
             });
     }
 
+    /// <summary>
+    /// Kiểm tra overlap lịch active của một nhân sự trong cùng tenant/ngày.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch hẹn.</param>
+    /// <param name="staffId">Nhân sự cần kiểm tra slot.</param>
+    /// <param name="date">Ngày hẹn cần kiểm tra.</param>
+    /// <param name="startTime">Giờ bắt đầu slot mới.</param>
+    /// <param name="endTime">Giờ kết thúc slot mới.</param>
+    /// <returns>True nếu đã có lịch active overlap.</returns>
+    public async Task<bool> HasStaffTimeConflictAsync(Guid tenantId, Guid staffId, DateOnly date, TimeOnly startTime, TimeOnly endTime)
+    {
+        using var db = CreateConnection();
+        return await db.ExecuteScalarAsync<bool>(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM booking.appointments
+                WHERE tenant_id = @TenantId
+                  AND staff_id = @StaffId
+                  AND date = @Date
+                  AND status NOT IN ('cancelled', 'no_show')
+                  AND start_time < @EndTime
+                  AND end_time > @StartTime
+            )
+            """,
+            new
+            {
+                TenantId = tenantId,
+                StaffId = staffId,
+                Date = ToDbDateParameter(date),
+                StartTime = ToDbTimeParameter(startTime),
+                EndTime = ToDbTimeParameter(endTime)
+            });
+    }
+
     public async Task UpdateAsync(AppointmentEntity entity)
     {
         entity.UpdatedAt = DateTime.UtcNow;
@@ -399,6 +444,28 @@ public sealed class DapperAppointmentRepository : IAppointmentRepository
             auditEntry,
             tx);
         tx.Commit();
+    }
+
+    /// <summary>
+    /// Đọc audit đổi trạng thái mới nhất của một lịch hẹn trong đúng tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch hẹn.</param>
+    /// <param name="appointmentId">Lịch hẹn cần đọc audit.</param>
+    /// <param name="limit">Số dòng tối đa đã được Application clamp.</param>
+    /// <returns>Danh sách audit mới nhất trước.</returns>
+    public async Task<IReadOnlyList<AppointmentStatusAuditEntry>> ListAppointmentStatusAuditAsync(Guid tenantId, Guid appointmentId, int limit)
+    {
+        using var db = CreateConnection();
+        var result = await db.QueryAsync<AppointmentStatusAuditEntry>(
+            $"""
+            SELECT {AppointmentStatusAuditSelectColumns}
+            FROM booking.appointment_status_audit_logs
+            WHERE tenant_id = @TenantId AND appointment_id = @AppointmentId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit
+            """,
+            new { TenantId = tenantId, AppointmentId = appointmentId, Limit = limit });
+        return result.AsList();
     }
 
     private static DateTime ToDbDateParameter(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);

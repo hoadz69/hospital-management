@@ -6,6 +6,7 @@ import type {
   Appointment,
   AppointmentListQuery,
   AppointmentStatus,
+  AppointmentStatusAuditEntry,
   ClinicService,
   CreateAppointmentRequest,
   CreatePatientRequest,
@@ -14,7 +15,9 @@ import type {
   MarkTenantNotificationsReadResponse,
   RegisterTenantNotificationTestProbeRequest,
   Patient,
+  PatientProfileAccessAudit,
   PatientListQuery,
+  RegisterPatientProfileAccessRequest,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
@@ -74,10 +77,18 @@ export type ClinicOperationsClient = {
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(query: AppointmentListQuery): Promise<ClinicOperationsResult<Appointment[]>>;
+  listAppointmentStatusAudit(appointmentId: string, limit?: number): Promise<ClinicOperationsResult<AppointmentStatusAuditEntry[]>>;
+  getAppointment(appointmentId: string): Promise<ClinicOperationsResult<Appointment>>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus, auditReason?: string): Promise<Appointment>;
   listPatients(query?: PatientListQuery): Promise<ClinicOperationsResult<Patient[]>>;
+  getPatient(patientId: string): Promise<ClinicOperationsResult<Patient>>;
+  listPatientProfileAccesses(patientId: string, limit?: number): Promise<ClinicOperationsResult<PatientProfileAccessAudit[]>>;
+  registerPatientProfileAccess(
+    patientId: string,
+    request: RegisterPatientProfileAccessRequest
+  ): Promise<ClinicOperationsResult<PatientProfileAccessAudit>>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
@@ -181,6 +192,22 @@ function createMockNotificationTestProbeResponse(
     status: "local-fallback",
     createdAtUtc: new Date().toISOString(),
     source: "mock"
+  };
+}
+
+function createMockPatientProfileAccessResponse(
+  patientId: string,
+  request: RegisterPatientProfileAccessRequest,
+  tenantId: string
+): PatientProfileAccessAudit {
+  return {
+    id: `local-profile-access-${patientId}`,
+    tenantId,
+    patientId,
+    section: request.section,
+    detail: request.detail ?? "",
+    auditReason: request.auditReason,
+    createdAtUtc: new Date().toISOString()
   };
 }
 
@@ -297,6 +324,40 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       );
     },
 
+    listAppointmentStatusAudit(appointmentId, limit) {
+      return withListFallback(
+        async (client) => (await client.listAppointmentStatusAudit(appointmentId, limit)).items,
+        () => [],
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    async getAppointment(appointmentId) {
+      const fallback = () => {
+        const appointment = listMockAppointments({}).find((item) => item.id === appointmentId);
+        if (!appointment) {
+          throw new Error("Khong tim thay lich hen trong mock fallback.");
+        }
+
+        return appointment;
+      };
+
+      if (!realClient) {
+        return { items: fallback(), source: "mock" };
+      }
+
+      try {
+        return { items: await realClient.getAppointment(appointmentId), source: "api" };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return { items: fallback(), source: "mock" };
+      }
+    },
+
     async createAppointment(request) {
       if (!realClient) {
         throw new Error("Create appointment requires the real Clinic Operations API.");
@@ -328,6 +389,56 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async getPatient(patientId) {
+      const fallback = () => {
+        const patient = listMockPatients().find((item) => item.id === patientId);
+        if (!patient) {
+          throw new Error("Khong tim thay benh nhan trong mock fallback.");
+        }
+
+        return patient;
+      };
+
+      if (!realClient) {
+        return { items: fallback(), source: "mock" };
+      }
+
+      try {
+        return { items: await realClient.getPatient(patientId), source: "api" };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return { items: fallback(), source: "mock" };
+      }
+    },
+
+    listPatientProfileAccesses(patientId, limit) {
+      return withListFallback(
+        async (client) => (await client.listPatientProfileAccesses(patientId, limit)).items,
+        () => [],
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    async registerPatientProfileAccess(patientId, request) {
+      if (!realClient) {
+        return { items: createMockPatientProfileAccessResponse(patientId, request, options.tenantId), source: "mock" };
+      }
+
+      try {
+        return { items: await realClient.registerPatientProfileAccess(patientId, request), source: "api" };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return { items: createMockPatientProfileAccessResponse(patientId, request, options.tenantId), source: "mock" };
+      }
     },
 
     async createPatient(request) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { CreatePatientRequest, Patient, PatientStatus } from "@clinic-saas/shared-types";
+import type { CreatePatientRequest, Patient, PatientProfileAccessAudit, PatientStatus } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildPatientDetail,
@@ -21,6 +21,11 @@ const patients = ref<Patient[]>([]);
 const selectedPatientId = ref<string | null>(null);
 const activeDetailTab = ref("History");
 const patientActionStatus = ref("");
+const detailLoading = ref(false);
+const detailSource = ref<ClinicOperationsSource>("mock");
+const profileAccessAuditLoading = ref(false);
+const profileAccessAuditSource = ref<ClinicOperationsSource>("mock");
+const profileAccessAuditRows = ref<PatientProfileAccessAudit[]>([]);
 const showCreatePatientForm = ref(false);
 const creatingPatient = ref(false);
 type PatientDirectoryActionDraft = {
@@ -50,15 +55,21 @@ const patientDetail = computed(() => (selectedPatient.value ? buildPatientDetail
 function selectPatient(patientId: string) {
   selectedPatientId.value = patientId;
   activeDetailTab.value = "History";
+  detailSource.value = dataSource.value;
+  profileAccessAuditRows.value = [];
+  profileAccessAuditSource.value = dataSource.value;
   const patient = patients.value.find((item) => item.id === patientId);
   patientDirectoryActionDraft.value = {
-    label: "Local patient selection",
+    label: dataSource.value === "api" ? "API patient selection" : "Local patient selection",
     title: patient?.fullName ?? patientId,
     detail: "Da chon patient row trong directory local va reset detail tab ve History.",
-    backendScope: "Patient detail read-model, PII access audit va cross-module timeline van la backend/API scope sau."
+    backendScope: dataSource.value === "api"
+      ? "Patient detail se refresh tu Customer API; PII access audit va cross-module timeline van la scope sau."
+      : "Patient detail read-model, PII access audit va cross-module timeline can runtime API/seed de dong bo."
   };
   patientActionStatus.value =
-    `${patient?.fullName ?? patientId}: dang xem detail snapshot local; PII audit/read-model API van la slice sau.`;
+    `${patient?.fullName ?? patientId}: dang refresh detail qua Patient API khi kha dung.`;
+  void loadPatientDetail(patientId);
 }
 
 function selectPatientDetailTab(tab: string) {
@@ -144,12 +155,107 @@ async function loadPatients() {
     });
     patients.value = result.items;
     dataSource.value = result.source;
+    detailSource.value = result.source;
     selectedPatientId.value = filteredPatients.value[0]?.id ?? result.items[0]?.id ?? null;
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach benh nhan.";
   } finally {
     loading.value = false;
   }
+}
+
+async function loadPatientDetail(patientId: string) {
+  detailLoading.value = true;
+
+  try {
+    const result = await clinicOperationsClient.getPatient(patientId);
+    if (selectedPatientId.value !== patientId) {
+      return;
+    }
+
+    patients.value = patients.value.map((item) => (item.id === patientId ? result.items : item));
+    detailSource.value = result.source;
+    patientDirectoryActionDraft.value = {
+      label: result.source === "api" ? "API patient detail" : "Mock patient detail",
+      title: result.items.fullName,
+      detail: `Detail pane da refresh tu ${result.source === "api" ? "Customer API" : "mock fallback"}.`,
+      backendScope: result.source === "api"
+        ? "Patient detail read path dang dung Customer API; PII audit va section-level permission van la scope sau."
+        : "Patient detail read path can runtime API va seeded patient de thoat mock fallback."
+    };
+    patientActionStatus.value = result.source === "api"
+      ? `${result.items.fullName}: da tai detail tu Patient API.`
+      : `${result.items.fullName}: dang dung mock fallback cho detail.`;
+    await recordPatientProfileAccess(result.items);
+  } catch (error) {
+    if (selectedPatientId.value === patientId) {
+      patientActionStatus.value = error instanceof Error ? error.message : "Khong tai duoc chi tiet benh nhan.";
+    }
+  } finally {
+    if (selectedPatientId.value === patientId) {
+      detailLoading.value = false;
+    }
+  }
+}
+
+async function recordPatientProfileAccess(patient: Patient) {
+  try {
+    const audit = await clinicOperationsClient.registerPatientProfileAccess(patient.id, {
+      section: activeDetailTab.value || "profile-summary",
+      detail: `${patient.fullName}: detail pane opened from Clinic Admin Patients directory.`,
+      auditReason: "clinic-admin.patient.profile_access"
+    });
+
+    if (selectedPatientId.value !== patient.id) {
+      return;
+    }
+
+    patientActionStatus.value = audit.source === "api"
+      ? `${patient.fullName}: detail API-backed va PII access audit da ghi.`
+      : `${patient.fullName}: detail dang dung fallback; PII access audit chua ghi runtime.`;
+    await loadPatientProfileAccessAudits(patient.id);
+  } catch (error) {
+    if (selectedPatientId.value === patient.id) {
+      patientActionStatus.value = error instanceof Error ? error.message : "Khong ghi duoc audit doc ho so.";
+    }
+  }
+}
+
+async function loadPatientProfileAccessAudits(patientId: string) {
+  profileAccessAuditLoading.value = true;
+
+  try {
+    const result = await clinicOperationsClient.listPatientProfileAccesses(patientId, 5);
+    if (selectedPatientId.value !== patientId) {
+      return;
+    }
+
+    profileAccessAuditRows.value = result.items;
+    profileAccessAuditSource.value = result.source;
+  } catch {
+    if (selectedPatientId.value === patientId) {
+      profileAccessAuditRows.value = [];
+      profileAccessAuditSource.value = "mock";
+    }
+  } finally {
+    if (selectedPatientId.value === patientId) {
+      profileAccessAuditLoading.value = false;
+    }
+  }
+}
+
+function formatProfileAccessTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value || "-";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
 }
 
 onMounted(loadPatients);
@@ -340,6 +446,9 @@ onMounted(loadPatients);
             <div>
               <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
               <p>{{ patientDetail.summary }}</p>
+              <span class="detail-source-status">
+                {{ detailLoading ? "Dang refresh detail..." : detailSource === "api" ? "Detail API-backed" : "Detail mock fallback" }}
+              </span>
             </div>
             <RouterLink v-if="selectedPatient" class="detail-edit-link" :to="`/patients/${selectedPatient.id}/edit`">
               Edit profile
@@ -394,8 +503,21 @@ onMounted(loadPatients);
           </section>
 
           <section class="audit-box" aria-label="PII guard">
-            <strong>PII guard</strong>
-            <p>Che giua so dien thoai trong list; full PII can quyen xem ho so va audit log.</p>
+            <div class="audit-box-heading">
+              <strong>PII access audit</strong>
+              <span>{{ profileAccessAuditSource === "api" ? "API-backed" : "Mock fallback" }}</span>
+            </div>
+            <p v-if="profileAccessAuditLoading">Dang tai audit doc ho so...</p>
+            <p v-else-if="profileAccessAuditRows.length === 0">
+              Chua co audit runtime cho ho so nay; full PII van can quyen xem ho so.
+            </p>
+            <div v-else class="profile-access-list">
+              <article v-for="row in profileAccessAuditRows" :key="row.id" class="profile-access-row">
+                <strong>{{ row.section }}</strong>
+                <span>{{ row.auditReason }}</span>
+                <small>{{ formatProfileAccessTime(row.createdAtUtc) }}</small>
+              </article>
+            </div>
           </section>
         </aside>
       </section>
@@ -753,6 +875,15 @@ onMounted(loadPatients);
   gap: 12px;
 }
 
+.detail-source-status {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+}
+
 .detail-edit-link {
   min-height: 34px;
   display: inline-flex;
@@ -812,9 +943,38 @@ onMounted(loadPatients);
 }
 
 .history-panel h3,
-.audit-box strong {
+.audit-box strong,
+.profile-access-row strong {
   color: var(--color-text-primary);
   font-size: 13px;
+}
+
+.audit-box-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.audit-box-heading span,
+.profile-access-row span,
+.profile-access-row small {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+}
+
+.profile-access-list {
+  display: grid;
+  gap: 8px;
+}
+
+.profile-access-row {
+  display: grid;
+  gap: 3px;
+  border-left: 3px solid var(--color-brand-primary);
+  padding-left: 10px;
 }
 
 .history-row {

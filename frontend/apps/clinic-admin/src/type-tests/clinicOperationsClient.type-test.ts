@@ -28,6 +28,12 @@ async function assertClinicOperationsClient() {
   const staff = await client.listStaff();
   const appointments = await client.listAppointments("2026-05-18");
   const appointmentRange = await client.listAppointments({ from: "2026-05-12", to: "2026-05-18" });
+  const appointmentDetail = appointments.items[0]
+    ? await client.getAppointment(appointments.items[0].id)
+    : null;
+  const appointmentAudit = appointments.items[0]
+    ? await client.listAppointmentStatusAudit(appointments.items[0].id, 20)
+    : null;
   const patients = await client.listPatients();
   const patientUpdateRequest: UpdatePatientRequest = {
     fullName: "Nguyen Minh Anh",
@@ -107,6 +113,8 @@ async function assertClinicOperationsClient() {
   staff.items[0] satisfies StaffMember | undefined;
   appointments.items[0]?.status satisfies Appointment["status"] | undefined;
   appointmentRange.items[0]?.date satisfies string | undefined;
+  appointmentDetail?.items satisfies Appointment | null;
+  appointmentAudit?.items[0]?.auditReason satisfies string | undefined;
   patients.items[0] satisfies Patient | undefined;
   (await client.updatePatientInsurance("pat-001", patientInsuranceRequest)) satisfies Patient;
   (await client.updatePatientEmergencyContact("pat-001", patientEmergencyContactRequest)) satisfies Patient;

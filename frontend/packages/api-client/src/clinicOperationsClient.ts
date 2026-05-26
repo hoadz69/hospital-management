@@ -3,6 +3,8 @@ import type {
   AppointmentListQuery,
   AppointmentListResponse,
   AppointmentStatus,
+  AppointmentStatusAuditEntry,
+  AppointmentStatusAuditListResponse,
   BookingSource,
   ClinicService,
   CreateAppointmentRequest,
@@ -34,7 +36,10 @@ import type {
   RegisterTenantNotificationTestProbeRequest,
   RegisterPatientAppointmentActionRequest,
   RegisterPatientAppointmentRebookRequest,
+  RegisterPatientProfileAccessRequest,
   RegisterPatientPortalActionRequest,
+  PatientProfileAccessAudit,
+  PatientProfileAccessAuditListResponse,
   UpdatePatientEmergencyContactRequest,
   UpdatePatientInsuranceRequest,
   UpdatePatientMedicalBackgroundRequest,
@@ -86,6 +91,10 @@ type BackendStaffMember = Partial<Record<keyof StaffMember, unknown>>;
 
 type BackendAppointment = Partial<Record<keyof Appointment, unknown>>;
 
+type BackendAppointmentStatusAuditEntry = Partial<Record<keyof AppointmentStatusAuditEntry, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
 type BackendPatientAppointmentHistory = Partial<Record<keyof PatientAppointmentHistory, unknown>> & {
   appointmentDate?: unknown;
   startTime?: unknown;
@@ -122,6 +131,10 @@ type BackendPatientMessageThread = Partial<Record<keyof PatientMessageThread, un
 };
 
 type BackendPatientPortalActionAudit = Partial<Record<keyof PatientPortalActionAudit, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
+type BackendPatientProfileAccessAudit = Partial<Record<keyof PatientProfileAccessAudit, unknown>> & {
   createdAtUtc?: unknown;
 };
 
@@ -173,6 +186,7 @@ export type ClinicOperationsClient = {
   updateStaff(staffId: string, request: UpdateStaffRequest): Promise<StaffMember>;
   updateStaffSchedule(staffId: string, request: UpdateStaffScheduleRequest): Promise<StaffMember>;
   listAppointments(query: AppointmentListQuery): Promise<AppointmentListResponse>;
+  listAppointmentStatusAudit(appointmentId: string, limit?: number): Promise<AppointmentStatusAuditListResponse>;
   listPatientAppointments(patientId: string, limit?: number): Promise<PatientAppointmentHistoryListResponse>;
   getPatientAppointment(patientId: string, appointmentId: string): Promise<PatientAppointmentHistory>;
   listPatientAppointmentActions(patientId: string, limit?: number): Promise<PatientAppointmentActionListResponse>;
@@ -217,9 +231,13 @@ export type ClinicOperationsClient = {
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
+  getAppointment(appointmentId: string): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
   updateAppointmentStatus(appointmentId: string, status: AppointmentStatus, auditReason?: string): Promise<Appointment>;
   listPatients(query?: PatientListQuery): Promise<PatientListResponse>;
+  getPatient(patientId: string): Promise<Patient>;
+  listPatientProfileAccesses(patientId: string, limit?: number): Promise<PatientProfileAccessAuditListResponse>;
+  registerPatientProfileAccess(patientId: string, request: RegisterPatientProfileAccessRequest): Promise<PatientProfileAccessAudit>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
@@ -517,6 +535,19 @@ function adaptAppointment(raw: BackendAppointment): Appointment {
   };
 }
 
+function adaptAppointmentStatusAuditEntry(raw: BackendAppointmentStatusAuditEntry): AppointmentStatusAuditEntry {
+  return {
+    id: toString(raw.id, "unknown-appointment-status-audit"),
+    tenantId: toString(raw.tenantId, ""),
+    appointmentId: toString(raw.appointmentId, ""),
+    previousStatus: toAppointmentStatus(raw.previousStatus),
+    newStatus: toAppointmentStatus(raw.newStatus),
+    requestedBy: toString(raw.requestedBy, "clinic-admin"),
+    auditReason: toString(raw.auditReason, ""),
+    createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
 function adaptPatientAppointmentHistory(raw: BackendPatientAppointmentHistory): PatientAppointmentHistory {
   const fallbackActions: PatientAppointmentAction[] = ["detail"];
   const actions = Array.isArray(raw.actions)
@@ -627,6 +658,18 @@ function adaptPatientPortalActionAudit(raw: BackendPatientPortalActionAudit): Pa
     surface: toString(raw.surface, ""),
     targetId: toString(raw.targetId, ""),
     targetLabel: toString(raw.targetLabel, ""),
+    detail: toString(raw.detail, ""),
+    auditReason: toString(raw.auditReason, ""),
+    createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
+function adaptPatientProfileAccessAudit(raw: BackendPatientProfileAccessAudit): PatientProfileAccessAudit {
+  return {
+    id: toString(raw.id, "unknown-profile-access"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    section: toString(raw.section, ""),
     detail: toString(raw.detail, ""),
     auditReason: toString(raw.auditReason, ""),
     createdAtUtc: toString(raw.createdAtUtc, "")
@@ -873,6 +916,14 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return { items, total: unwrapTotal(raw, items.length) };
     },
 
+    async listAppointmentStatusAudit(appointmentId, limit) {
+      const raw = await http.request<ItemsEnvelope<BackendAppointmentStatusAuditEntry>>(
+        `/api/tenants/${tenantId()}/appointments/${encodeURIComponent(appointmentId)}/status-audit${buildLimitQuery(limit)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptAppointmentStatusAuditEntry);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
     async listPatientAppointments(patientId, limit) {
       const query = typeof limit === "number" && Number.isFinite(limit) ? `?limit=${Math.trunc(limit)}` : "";
       const raw = await http.request<ItemsEnvelope<BackendPatientAppointmentHistory>>(
@@ -1089,6 +1140,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return adaptAppointment(raw);
     },
 
+    async getAppointment(appointmentId) {
+      const raw = await http.request<BackendAppointment>(
+        `/api/tenants/${tenantId()}/appointments/${encodeURIComponent(appointmentId)}`
+      );
+      return adaptAppointment(raw);
+    },
+
     async createPatient(request) {
       const raw = await http.request<BackendPatient>(
         `/api/tenants/${tenantId()}/patients/`,
@@ -1128,6 +1186,36 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       );
       const items = unwrapItems(raw).filter(isRecord).map(adaptPatient);
       return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async getPatient(patientId) {
+      const raw = await http.request<BackendPatient>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}`
+      );
+      return adaptPatient(raw);
+    },
+
+    async listPatientProfileAccesses(patientId, limit) {
+      const raw = await http.request<ItemsEnvelope<BackendPatientProfileAccessAudit>>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/profile-accesses${buildLimitQuery(limit)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptPatientProfileAccessAudit);
+      return { items, total: unwrapTotal(raw, items.length) };
+    },
+
+    async registerPatientProfileAccess(patientId, request) {
+      const raw = await http.request<BackendPatientProfileAccessAudit>(
+        `/api/tenants/${tenantId()}/patients/${encodeURIComponent(patientId)}/profile-accesses`,
+        {
+          method: "POST",
+          body: {
+            section: request.section,
+            detail: request.detail,
+            auditReason: request.auditReason
+          }
+        }
+      );
+      return adaptPatientProfileAccessAudit(raw);
     },
 
     async updatePatient(patientId, request) {
