@@ -1,4 +1,5 @@
 using CatalogService.Application;
+using CatalogService.Domain.Entities;
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
@@ -109,11 +110,12 @@ public static class CatalogEndpoints
             Guid tenantId,
             Guid staffId,
             UpdateStaffScheduleRequest request,
-            CatalogHandler handler) =>
+            CatalogHandler handler,
+            HttpContext httpContext) =>
         {
             try
             {
-                var schedule = request.Schedule.Select(item => new CatalogService.Domain.Entities.StaffWorkScheduleEntity
+                var schedule = request.Schedule.Select(item => new StaffWorkScheduleEntity
                 {
                     DayOfWeek = item.DayOfWeek,
                     StartTime = item.StartTime,
@@ -124,7 +126,10 @@ public static class CatalogEndpoints
                     tenantId,
                     staffId,
                     schedule,
-                    request.AssignedServices);
+                    request.AssignedServices,
+                    request.AuditReason,
+                    ResolveRequestedBy(httpContext, request.RequestedBy),
+                    GetCorrelationId(httpContext));
                 return entity is null ? Results.NotFound() : Results.Ok(entity);
             }
             catch (ArgumentException ex)
@@ -183,6 +188,22 @@ public static class CatalogEndpoints
     {
         return string.Equals(role, RoleNames.ClinicAdmin, StringComparison.Ordinal)
             || string.Equals(role, "ClinicAdmin", StringComparison.Ordinal);
+    }
+
+    private static string? ResolveRequestedBy(HttpContext httpContext, string? requestedBy)
+    {
+        if (!string.IsNullOrWhiteSpace(requestedBy))
+        {
+            return requestedBy;
+        }
+
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        return userContext.UserId ?? userContext.Email;
+    }
+
+    private static string? GetCorrelationId(HttpContext httpContext)
+    {
+        return httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault();
     }
 }
 
@@ -243,9 +264,13 @@ public sealed record UpdateStaffRequest(
 /// </summary>
 /// <param name="Schedule">Danh sach lich lam viec theo thu trong tuan.</param>
 /// <param name="AssignedServices">Danh sach ID dich vu duoc gan cho nhan su.</param>
+/// <param name="AuditReason">Ly do audit tuy chon; neu bo trong Application dung fallback an toan.</param>
+/// <param name="RequestedBy">Actor yeu cau thay doi tuy chon; neu bo trong endpoint lay user context hien tai.</param>
 public sealed record UpdateStaffScheduleRequest(
     IReadOnlyList<StaffWorkScheduleRequest> Schedule,
-    IReadOnlyList<Guid> AssignedServices);
+    IReadOnlyList<Guid> AssignedServices,
+    string? AuditReason = null,
+    string? RequestedBy = null);
 
 /// <summary>
 /// Mot dong lich lam viec theo thu trong tuan cua nhan su.

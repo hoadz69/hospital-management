@@ -249,12 +249,18 @@ public sealed class CatalogHandler
     /// <param name="staffId">ID nhan su can cap nhat.</param>
     /// <param name="schedule">Danh sach lich lam viec theo thu trong tuan.</param>
     /// <param name="assignedServiceIds">Danh sach ID dich vu duoc gan cho nhan su.</param>
+    /// <param name="auditReason">Ly do audit neu client/gui layer cung cap.</param>
+    /// <param name="requestedBy">Actor yeu cau thay doi neu request co auth/user context.</param>
+    /// <param name="correlationId">Correlation id de noi audit voi request/log neu co.</param>
     /// <returns>Entity nhan su sau khi cap nhat, hoac null neu khong thuoc tenant.</returns>
     public async Task<StaffMemberEntity?> ReplaceStaffScheduleAsync(
         Guid tenantId,
         Guid staffId,
         IReadOnlyList<StaffWorkScheduleEntity> schedule,
-        IReadOnlyList<Guid> assignedServiceIds)
+        IReadOnlyList<Guid> assignedServiceIds,
+        string? auditReason = null,
+        string? requestedBy = null,
+        string? correlationId = null)
     {
         if (tenantId == Guid.Empty)
             throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
@@ -282,7 +288,21 @@ public sealed class CatalogHandler
             }
         }
 
-        await _staffRepo.ReplaceScheduleAsync(tenantId, staffId, normalizedSchedule, normalizedServiceIds);
+        var auditEntry = new StaffScheduleAuditEntry(
+            Guid.NewGuid(),
+            tenantId,
+            staffId,
+            "replace-schedule",
+            normalizedSchedule.Count,
+            normalizedServiceIds.Length,
+            string.IsNullOrWhiteSpace(requestedBy) ? "clinic-admin" : requestedBy.Trim(),
+            string.IsNullOrWhiteSpace(auditReason)
+                ? "Clinic Admin cap nhat lich lam viec va dich vu duoc gan cho nhan su."
+                : auditReason.Trim(),
+            string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Trim(),
+            DateTime.UtcNow);
+
+        await _staffRepo.ReplaceScheduleAsync(tenantId, staffId, normalizedSchedule, normalizedServiceIds, auditEntry);
         entity.Schedule = normalizedSchedule;
         entity.AssignedServices = normalizedServiceIds;
         entity.UpdatedAt = DateTime.UtcNow;

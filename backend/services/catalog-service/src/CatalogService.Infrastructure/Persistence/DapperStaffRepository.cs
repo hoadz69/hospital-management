@@ -69,7 +69,8 @@ public sealed class DapperStaffRepository : IStaffRepository
         Guid tenantId,
         Guid staffId,
         IReadOnlyList<StaffWorkScheduleEntity> schedule,
-        IReadOnlyList<Guid> assignedServiceIds)
+        IReadOnlyList<Guid> assignedServiceIds,
+        StaffScheduleAuditEntry? auditEntry = null)
     {
         await using var db = new NpgsqlConnection(_connectionString);
         await db.OpenAsync();
@@ -137,6 +138,21 @@ public sealed class DapperStaffRepository : IStaffRepository
             """,
             new { TenantId = tenantId, StaffId = staffId, Now = now },
             transaction);
+
+        if (auditEntry is not null)
+        {
+            await db.ExecuteAsync(
+                """
+                insert into catalog.staff_schedule_audit_logs
+                    (id, tenant_id, staff_id, action_type, schedule_day_count, assigned_service_count,
+                     requested_by, audit_reason, correlation_id, created_at_utc)
+                values
+                    (@Id, @TenantId, @StaffId, @ActionType, @ScheduleDayCount, @AssignedServiceCount,
+                     @RequestedBy, @AuditReason, @CorrelationId, @CreatedAtUtc)
+                """,
+                auditEntry,
+                transaction);
+        }
 
         await transaction.CommitAsync();
     }

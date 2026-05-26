@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **Plan cleanup 2026-05-26**: `temp/plan.frontend.md` is reduced to active frontend state only; long rationale/backlog now lives in `temp/codex-token-workflow-audit.md`. FE local-draft cleanup remains paused, and FE work should wait for backend contract, visual/Figma request, or real UI bug.
 - **FE-PUB-PATIENT-APPOINTMENTS-ACTION-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Public Patient Appointments now reads `GET /api/tenants/{tenantId}/patients/{patientId}/appointments/actions?limit=4` through existing shared Clinic Operations client, renders recent appointment action audit rows, prepends newly recorded API rating/rebook action rows, and sends rebook clicks to appointment-action API in addition to the rebook-request API. No FE typecheck/build, browser smoke, backend change, runtime migration apply, or seeded Booking API smoke in this slice.
 - **FE-PUB-PATIENT-DASHBOARD-ACTION-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Public Patient Dashboard now reads `GET /api/tenants/{tenantId}/patients/{patientId}/portal-actions?limit=4` through existing shared Clinic Operations client, renders recent portal action audit rows, and prepends newly recorded API action rows while keeping local fallback when env/API is unavailable. No FE typecheck/build, browser smoke, backend change, runtime migration apply, or seeded patient portal API smoke in this slice.
 - **FE-CAD-NOTIFICATION-TEST-PROBE-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Clinic Admin Notification Preferences now reads `GET /api/tenants/{tenantId}/notifications/test-probes?limit=...` through shared/app Clinic Operations clients, renders latest provider-free test-probe history rows, and prepends newly recorded API probes while keeping empty mock fallback when env/API is unavailable. No FE typecheck/build, browser smoke, backend change, runtime migration apply, or seeded Notification API smoke in this slice.
@@ -160,11 +161,10 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Runtime/UI-smoke Template Library apply after Template Service/Gateway runtime has safe active-template cleanup/revert data path.
-2. Runtime/UI-smoke Owner Admin billing refund ledger after Billing migration 0004 and seeded refund/invoice data are prepared.
-3. Runtime/UI-smoke Appointments detail + status audit timeline after Booking migration apply and seeded appointment/audit data are prepared.
-4. Runtime-smoke Website CMS publish history diff/restore when seeded runtime data is available.
-5. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; run frontend typecheck/build before marking Done unless owner no-test override remains active.
+1. FE local-draft cleanup remains paused.
+2. Next FE candidate is `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` only after backend staff schedule audit is committed or owner asks paired wiring.
+3. Runtime/UI-smoke Template Library apply, Billing refund ledger, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.
+4. FE work is allowed only for approved API wiring, visual/Figma correction, or real UI bug fix; FE typecheck/build remains skipped while owner no-test override is active.
 
 ## Archive Index
 

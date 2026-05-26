@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-CAT-STAFF-SCHEDULE-AUDIT-01**: Implemented/source-local/no-test per owner override. Catalog Service now creates tenant-owned `catalog.staff_schedule_audit_logs` rows when Clinic Admin replaces staff schedule/service assignments; Application builds a safe audit entry with optional audit reason/requestedBy/correlation id, and Dapper writes schedule, assignments, staff timestamp, and audit row in one transaction. No FE wiring, notification fan-out, booking eligibility recalculation, public cache invalidation, migration apply, runtime smoke, or FE/BE test/build in this slice.
 - **BE-NOTIFICATION-TEST-PROBE-HISTORY-READ-01**: Implemented/source-local/no-test per owner override. Notification Service now exposes tenant-scoped `GET /api/tenants/{tenantId}/notifications/test-probes?limit=...`, reads newest provider-free test probe rows from `notification.tenant_notification_test_probes`, clamps limit 1..25, and API Gateway forwards the same route without DB access. No FE wiring, Email/SMS/Zalo provider delivery, runtime migration apply, seed data, runtime smoke, or FE/BE test/build in this slice.
 - **BE-BIL-REFUND-LEDGER-01**: Implemented/source-local/no-test per owner override. Billing Service now creates `billing.refund_ledger` rows in the same transaction as Owner Admin refund operation-intents, exposes `GET /api/owner/tenants/{tenantId}/billing/refund-ledger?limit=...`, and API Gateway forwards the same route. No FE wiring, payment provider reversal, webhook, settlement mutation, seed data, runtime migration apply, or FE/BE test/build in this slice.
 - **BE-CAD-PATIENT-DETAIL-ACCESS-AUDIT-READ-01**: Implemented/source-local/no-test per owner override. Customer Service now exposes `GET /api/tenants/{tenantId}/patients/{patientId}/profile-accesses?limit=...`, validates patient tenant scope, clamps limit 1..50, reads newest profile-access audit rows, and API Gateway forwards the same route. No FE/BE tests, build, migration apply, seeded runtime smoke, or cross-patient audit export in this slice.
@@ -152,10 +153,10 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Runtime-smoke Billing refund ledger after migration 0004 apply and seeded invoice/refund data are prepared.
-2. Runtime-smoke Booking appointment create conflict guard + status audit after migration apply and seeded appointment/audit data are prepared.
-3. FE can run UI smoke for Clinic Admin appointment detail/status timeline after seeded Booking runtime data exists.
-4. Runtime-smoke Website CMS publish snapshot + diff + restore with seeded publish history when runtime data is available.
+1. Commit current no-test loop after staging only in-scope Catalog/docs/plan files; do not push.
+2. Next implementation candidate: `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` if owner wants paired FE audit reason wiring, still no FE build while override remains active.
+3. Runtime-smoke Billing refund ledger after migration 0004 apply and seeded invoice/refund data are prepared.
+4. Runtime-smoke Booking appointment create conflict guard + status audit after migration apply and seeded appointment/audit data are prepared.
 5. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 
 ## Archive Index

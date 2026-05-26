@@ -5,6 +5,49 @@ Ngày ghi: 2026-05-12
 Lane: Docs/Workflow
 Action: review-only audit, no file changes
 
+## Session Update - 2026-05-26 Active Plan Cleanup + Long No-Test Plan
+
+Owner correction:
+- Tiếp tục Full Team loop tới khi project xong, nhưng mỗi lượt phải đi theo plan rõ.
+- Không chạy FE/BE tests/build/smoke trong lượt này.
+- Dọn bloat trong `temp/plan.frontend.md` và `temp/plan.backend.md` bằng file audit này, sau đó giữ một plan dài đủ resume và làm một lượt rồi commit.
+
+Before cleanup snapshot:
+
+| File | Lines before | Problem |
+|---|---:|---|
+| `temp/plan.frontend.md` | 1711 | Chứa nhiều completed slice/source-local history, Recent No-Test Stack và backlog dài làm lane intake tốn token. |
+| `temp/plan.backend.md` | 2651 | Chứa nhiều completed runtime/source-local slice và verify history cũ, không còn phù hợp làm active plan hằng lượt. |
+| `temp/codex-token-workflow-audit.md` | 219 | Đúng vai trò gom audit/token-workflow nhưng chưa chứa snapshot cleanup 2026-05-26. |
+
+Cleanup decision:
+- `temp/plan.frontend.md` chỉ giữ active state frontend, allowed FE scope, blockers, next và link về audit.
+- `temp/plan.backend.md` giữ một long plan mới cho Full Team no-test loop, tập trung backlog backend/API/provider-free trước khi quay lại FE wiring.
+- History chi tiết của các slice đã Done/source-local vẫn tra ở `docs/archive/**`, `temp/archive/**`, lane current-task và git log; không copy lại vào active plan.
+- Không xóa guardrail: tenant isolation, no secret, no push, no stage/commit artifact, no runtime smoke khi thiếu env.
+
+Long plan direction written back to active backend plan:
+
+| Order | Slice | Why | Test policy |
+|---:|---|---|---|
+| 1 | `BE-CAT-STAFF-SCHEDULE-AUDIT-01` | Staff schedule/service assignment already mutates tenant-owned data; add provider-free audit row in the same transaction before provider notification fan-out. | No FE/BE test/build; run GitNexus impact, `git diff --check`, and `gitnexus detect-changes`. |
+| 2 | `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` | After backend contract exists, Clinic Admin can send explicit audit reason/requestedBy without changing UI layout. | No FE typecheck/build; source review + diff check only. |
+| 3 | `BE-REPORTS-EXPORT-AUDIT-01` | Reports export currently local; persist provider-free export request/audit before aggregation provider work. | No BE tests/build; source guard only. |
+| 4 | `BE-NOTIFICATION-DELIVERY-OUTBOX-01` | Notification preferences/test probe exist; add provider-free delivery outbox before SMTP/SMS/Zalo provider enablement. | No runtime provider smoke. |
+| 5 | `BE-BILLING-REFUND-PROVIDER-READY-01` | Refund ledger exists; next useful backend step is provider-readiness/outbox/settlement status without real payment provider. | No real payment call. |
+| 6 | `BE-WCMS-PUBLISH-RESTORE-RUNTIME-READY-01` | Snapshot/diff/restore source exists; prepare safe runtime cleanup/rollback notes before future smoke. | No runtime smoke unless owner removes no-test override. |
+
+Current no-test rule:
+- Do not run `dotnet test`, `dotnet build`, `npm run typecheck`, `npm run build`, browser smoke, or backend runtime smoke.
+- Allowed guards: `git status`, `git diff --stat`, `git diff --check`, `gitnexus impact`, `gitnexus detect-changes`, source grep/read.
+- If a slice touches DB/API contract, document skipped migration/runtime proof clearly.
+
+Commit policy for this owner update:
+- Owner explicitly asked "làm 1 lượt đi rồi hẵng commit", so after one completed source-local loop, stage only in-scope files and commit once.
+- Do not push.
+- Do not stage generated logs/screenshots/artifacts.
+- Existing GitNexus metadata changes in `AGENTS.md`/`CLAUDE.md` are reported separately unless they are intentionally included in the docs/workflow commit scope.
+
 ## Session Update - 2026-05-25 Plan Load Reduction
 
 Owner correction:
