@@ -1,6 +1,11 @@
 import {
   createClinicTemplateRegistryClient,
+  type ActiveTemplateResponse,
   type ClinicTemplateRegistryClient,
+  type TemplateApplyApiMode,
+  type TemplateApplyResponse,
+  type TemplateDiffResponse,
+  type TemplateDetail,
   type TemplateSummary
 } from "@clinic-saas/api-client";
 import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
@@ -12,17 +17,36 @@ export type TemplateLibraryTemplate = {
   id: string;
   name: string;
   specialty: string;
+  description?: string;
   layoutStyle: TemplateLayoutStyle;
   colorTheme: TemplateColorTheme;
   previewTone: string;
   applied: boolean;
   supportedModes: string[];
+  defaultModules?: string[];
+  themeTokens?: Record<string, string>;
 };
 
 export type TemplateLibrarySource = "api" | "mock";
 
 export type TemplateLibraryResult = {
   items: TemplateLibraryTemplate[];
+  source: TemplateLibrarySource;
+  activeTemplate?: ActiveTemplateResponse | null;
+};
+
+export type TemplateLibraryApplyResult = {
+  templateKey: string;
+  mode: TemplateApplyApiMode;
+  appliedAtUtc: string;
+  status: string;
+  source: TemplateLibrarySource;
+};
+
+export type TemplateLibraryDiffResult = {
+  templateKey: string;
+  mode: TemplateApplyApiMode;
+  changedAreas: string[];
   source: TemplateLibrarySource;
 };
 
@@ -36,6 +60,9 @@ export type TemplateLibraryClientOptions = {
 
 export type TemplateLibraryClient = {
   listTemplates(): Promise<TemplateLibraryResult>;
+  getTemplateDetail(templateKey: string): Promise<TemplateLibraryTemplate>;
+  previewTemplateDiff(templateKey: string, mode: TemplateApplyApiMode): Promise<TemplateLibraryDiffResult>;
+  applyTemplate(templateKey: string, mode: TemplateApplyApiMode): Promise<TemplateLibraryApplyResult>;
 };
 
 const mockTemplates: TemplateLibraryTemplate[] = [
@@ -109,6 +136,30 @@ function cloneMockTemplates(): TemplateLibraryTemplate[] {
   return mockTemplates.map((template) => ({ ...template, supportedModes: [...template.supportedModes] }));
 }
 
+function createMockApplyResult(templateKey: string, mode: TemplateApplyApiMode): TemplateLibraryApplyResult {
+  return {
+    templateKey,
+    mode,
+    appliedAtUtc: new Date().toISOString(),
+    status: "applied-local",
+    source: "mock"
+  };
+}
+
+function createMockDiffResult(templateKey: string, mode: TemplateApplyApiMode): TemplateLibraryDiffResult {
+  return {
+    templateKey,
+    mode,
+    changedAreas:
+      mode === "content-only"
+        ? ["homepage-content", "sample-services", "sample-doctors"]
+        : mode === "style-only"
+          ? ["theme-colors", "typography", "spacing"]
+          : ["homepage-layout", "theme-colors", "sample-content"],
+    source: "mock"
+  };
+}
+
 function inferLayoutStyle(template: TemplateSummary): TemplateLayoutStyle {
   const key = `${template.templateKey} ${template.name}`.toLocaleLowerCase("vi-VN");
   if (key.includes("classic") || key.includes("pediatric")) {
@@ -165,6 +216,48 @@ function toTemplateDefinition(template: TemplateSummary): TemplateLibraryTemplat
   };
 }
 
+function toTemplateDetailDefinition(template: TemplateDetail): TemplateLibraryTemplate {
+  return {
+    ...toTemplateDefinition(template),
+    description: template.description,
+    defaultModules: template.defaultModules,
+    themeTokens: template.themeTokens
+  };
+}
+
+function applyActiveTemplateState(
+  templates: TemplateLibraryTemplate[],
+  activeTemplate: ActiveTemplateResponse | null
+): TemplateLibraryTemplate[] {
+  if (!activeTemplate?.templateKey) {
+    return templates;
+  }
+
+  return templates.map((template) => ({
+    ...template,
+    applied: template.id === activeTemplate.templateKey
+  }));
+}
+
+function toApplyResult(response: TemplateApplyResponse): TemplateLibraryApplyResult {
+  return {
+    templateKey: response.templateKey,
+    mode: response.mode,
+    appliedAtUtc: response.appliedAtUtc,
+    status: response.status,
+    source: "api"
+  };
+}
+
+function toDiffResult(response: TemplateDiffResponse): TemplateLibraryDiffResult {
+  return {
+    templateKey: response.templateKey,
+    mode: response.mode,
+    changedAreas: response.changedAreas,
+    source: "api"
+  };
+}
+
 function createRealClient(options: TemplateLibraryClientOptions): ClinicTemplateRegistryClient | null {
   if (!hasConfiguredBaseUrl(options.baseUrl) || !options.tenantId.trim()) {
     return null;
@@ -185,8 +278,18 @@ export function createTemplateLibraryClient(options: TemplateLibraryClientOption
       listTemplates() {
         return Promise.resolve({
           items: cloneMockTemplates(),
-          source: "mock"
+          source: "mock",
+          activeTemplate: null
         });
+      },
+      applyTemplate(templateKey, mode) {
+        return Promise.resolve(createMockApplyResult(templateKey, mode));
+      },
+      previewTemplateDiff(templateKey, mode) {
+        return Promise.resolve(createMockDiffResult(templateKey, mode));
+      },
+      getTemplateDetail(templateKey) {
+        return Promise.resolve(cloneMockTemplates().find((template) => template.id === templateKey) ?? cloneMockTemplates()[0]!);
       }
     };
   }
@@ -198,15 +301,25 @@ export function createTemplateLibraryClient(options: TemplateLibraryClientOption
       if (!realClient) {
         return {
           items: cloneMockTemplates(),
-          source: "mock"
+          source: "mock",
+          activeTemplate: null
         };
       }
 
       try {
         const templates = await realClient.listTemplates();
+        let activeTemplate: ActiveTemplateResponse | null = null;
+        try {
+          activeTemplate = await realClient.getActiveTemplate();
+        } catch {
+          activeTemplate = null;
+        }
+        const items = applyActiveTemplateState(templates.map(toTemplateDefinition), activeTemplate);
+
         return {
-          items: templates.map(toTemplateDefinition),
-          source: "api"
+          items,
+          source: "api",
+          activeTemplate
         };
       } catch (error) {
         if (!fallbackEnabled) {
@@ -215,8 +328,65 @@ export function createTemplateLibraryClient(options: TemplateLibraryClientOption
 
         return {
           items: cloneMockTemplates(),
-          source: "mock"
+          source: "mock",
+          activeTemplate: null
         };
+      }
+    },
+    async applyTemplate(templateKey, mode) {
+      if (!realClient) {
+        return createMockApplyResult(templateKey, mode);
+      }
+
+      try {
+        const response = await realClient.applyTemplate({
+          templateKey,
+          mode,
+          requestedBy: "clinic-admin-ui"
+        });
+        return toApplyResult(response);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockApplyResult(templateKey, mode);
+      }
+    },
+    async getTemplateDetail(templateKey) {
+      if (!realClient) {
+        return cloneMockTemplates().find((template) => template.id === templateKey) ?? cloneMockTemplates()[0]!;
+      }
+
+      try {
+        const detail = await realClient.getTemplate(templateKey);
+        return toTemplateDetailDefinition(detail);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return cloneMockTemplates().find((template) => template.id === templateKey) ?? cloneMockTemplates()[0]!;
+      }
+    },
+    async previewTemplateDiff(templateKey, mode) {
+      if (!realClient) {
+        return createMockDiffResult(templateKey, mode);
+      }
+
+      try {
+        const response = await realClient.previewTemplateDiff({
+          templateKey,
+          mode,
+          requestedBy: "clinic-admin-ui"
+        });
+        return toDiffResult(response);
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return createMockDiffResult(templateKey, mode);
       }
     }
   };

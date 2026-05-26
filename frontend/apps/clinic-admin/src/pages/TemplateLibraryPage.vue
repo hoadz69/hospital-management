@@ -4,6 +4,8 @@ import TemplateApplyModesDialog from "../components/TemplateApplyModesDialog.vue
 import { templateApplyModes, type TemplateApplyMode } from "../components/templateApplyModesDialogModel";
 import {
   templateLibraryClient,
+  type TemplateLibraryApplyResult,
+  type TemplateLibraryDiffResult,
   type TemplateLibrarySource,
   type TemplateLibraryTemplate
 } from "../services/templateLibraryClient";
@@ -34,8 +36,18 @@ const templateSource = ref<TemplateLibrarySource>("mock");
 const templateLoading = ref(true);
 const templateError = ref("");
 const pendingApplyTemplate = ref<TemplateLibraryTemplate | null>(null);
-const lastApplySelection = ref<{ templateName: string; mode: TemplateApplyMode } | null>(null);
+const lastApplySelection = ref<{
+  templateName: string;
+  mode: TemplateApplyMode;
+  source: TemplateLibrarySource;
+  status: string;
+} | null>(null);
 const templateActionDraft = ref<TemplateLibraryActionDraft | null>(null);
+const applyingTemplateKey = ref("");
+const templateApplyError = ref("");
+const templateDiffAreas = ref<string[]>([]);
+const templateDiffSource = ref<TemplateLibrarySource>("mock");
+const templatePreviewDetail = ref<TemplateLibraryTemplate | null>(null);
 
 const templateSourceLabel = computed(() => (templateSource.value === "api" ? "API-backed" : "Mock fallback"));
 
@@ -66,6 +78,26 @@ const lastApplyModeLabel = computed(() => {
   }
 
   return templateApplyModes.find((mode) => mode.id === lastApplySelection.value?.mode)?.title ?? "Apply Style Only";
+});
+
+const lastApplySourceLabel = computed(() => {
+  if (!lastApplySelection.value) {
+    return "";
+  }
+
+  return lastApplySelection.value.source === "api" ? "API-backed" : "Mock fallback";
+});
+
+const templateThemeTokenPreview = computed(() => {
+  const tokens = templatePreviewDetail.value?.themeTokens;
+  if (!tokens) {
+    return "";
+  }
+
+  return Object.entries(tokens)
+    .slice(0, 3)
+    .map(([key, value]) => `${key} ${value}`)
+    .join(" · ");
 });
 
 const emptyTemplateMessage = computed(() => {
@@ -140,34 +172,124 @@ function setTemplateTab(tab: TemplateTab) {
 function previewApply(template: TemplateLibraryTemplate) {
   pendingApplyTemplate.value = template;
   lastApplySelection.value = null;
+  templateApplyError.value = "";
+  templateDiffAreas.value = [];
+  templateDiffSource.value = "mock";
+  templatePreviewDetail.value = null;
   templateActionDraft.value = {
     title: "Template apply preview draft",
     detail: `${template.name}: da mo apply-mode dialog local, chua goi mutation.`,
     backendScope:
       "Template apply mutation/runtime smoke can safe active-template cleanup/revert path truoc khi danh dau API-backed Done."
   };
+  void loadTemplateDetail(template);
 }
 
 function closeApplyDialog() {
   pendingApplyTemplate.value = null;
 }
 
-function confirmApplyMode(mode: TemplateApplyMode) {
-  if (!pendingApplyTemplate.value) {
+function toApiApplyMode(mode: TemplateApplyMode): TemplateLibraryApplyResult["mode"] {
+  return mode === "style" ? "style-only" : mode === "content" ? "content-only" : "full";
+}
+
+function markTemplateApplied(templateKey: string) {
+  templates.value = templates.value.map((template) => ({
+    ...template,
+    applied: template.id === templateKey
+  }));
+}
+
+async function loadTemplateDetail(template: TemplateLibraryTemplate) {
+  let detail: TemplateLibraryTemplate;
+  try {
+    detail = await templateLibraryClient.getTemplateDetail(template.id);
+  } catch {
     return;
   }
 
-  lastApplySelection.value = {
-    templateName: pendingApplyTemplate.value.name,
-    mode
+  if (pendingApplyTemplate.value?.id !== template.id) {
+    return;
+  }
+
+  const mergedDetail = {
+    ...template,
+    ...detail,
+    id: template.id,
+    applied: template.applied
   };
+  pendingApplyTemplate.value = mergedDetail;
+  templatePreviewDetail.value = mergedDetail;
   templateActionDraft.value = {
-    title: "Template apply mode draft",
-    detail: `${pendingApplyTemplate.value.name}: da chon ${lastApplyModeLabel.value || mode} trong UI local.`,
+    title: "Template detail preview",
+    detail: mergedDetail.description
+      ? `${mergedDetail.name}: ${mergedDetail.description}`
+      : `${mergedDetail.name}: detail API/mock da san sang cho apply preview.`,
     backendScope:
-      "Website CMS template apply contract, atomic restore/rollback va audit persistence van la backend/provider slice sau."
+      mergedDetail.defaultModules && mergedDetail.defaultModules.length > 0
+        ? `Modules: ${mergedDetail.defaultModules.slice(0, 4).join(", ")}.`
+        : "Template detail contract khong tra module mac dinh cho preview nay."
   };
-  pendingApplyTemplate.value = null;
+}
+
+async function loadTemplatePreviewDiff(template: TemplateLibraryTemplate, mode: TemplateApplyMode) {
+  let result: TemplateLibraryDiffResult;
+  try {
+    result = await templateLibraryClient.previewTemplateDiff(template.id, toApiApplyMode(mode));
+  } catch {
+    return;
+  }
+
+  if (pendingApplyTemplate.value?.id !== template.id) {
+    return;
+  }
+
+  templateDiffAreas.value = result.changedAreas;
+  templateDiffSource.value = result.source;
+}
+
+function handlePreviewModeChange(mode: TemplateApplyMode) {
+  const template = pendingApplyTemplate.value;
+  if (!template) {
+    return;
+  }
+
+  void loadTemplatePreviewDiff(template, mode);
+}
+
+async function confirmApplyMode(mode: TemplateApplyMode) {
+  const template = pendingApplyTemplate.value;
+  if (!template) {
+    return;
+  }
+
+  applyingTemplateKey.value = template.id;
+  templateApplyError.value = "";
+
+  try {
+    const result = await templateLibraryClient.applyTemplate(template.id, toApiApplyMode(mode));
+    markTemplateApplied(result.templateKey);
+    templateSource.value = result.source;
+    lastApplySelection.value = {
+      templateName: template.name,
+      mode,
+      source: result.source,
+      status: result.status
+    };
+    templateActionDraft.value = {
+      title: result.source === "api" ? "Template apply persisted" : "Template apply fallback",
+      detail: `${template.name}: ${result.mode} · ${result.status}.`,
+      backendScope:
+        result.source === "api"
+          ? "Template Service active-template da nhan apply request qua Gateway."
+          : "Khong co runtime API kha dung, UI chi cap nhat trang thai local."
+    };
+    pendingApplyTemplate.value = null;
+  } catch (error) {
+    templateApplyError.value = error instanceof Error ? error.message : "Không áp dụng được template.";
+  } finally {
+    applyingTemplateKey.value = "";
+  }
 }
 
 async function loadTemplateRegistry() {
@@ -275,12 +397,14 @@ onMounted(loadTemplateRegistry);
       <p v-else-if="templateError" class="template-note template-note--danger" role="alert">
         {{ templateError }}
       </p>
+      <p v-else-if="templateApplyError" class="template-note template-note--danger" role="alert">
+        {{ templateApplyError }}
+      </p>
       <p v-else-if="lastApplySelection" class="template-note" role="status" aria-live="polite">
-        Đã chọn {{ lastApplyModeLabel }} cho {{ lastApplySelection.templateName }}. Chưa ghi Website CMS cho đến khi có
-        template apply contract.
+        Đã áp dụng {{ lastApplyModeLabel }} cho {{ lastApplySelection.templateName }} qua {{ lastApplySourceLabel }}.
       </p>
       <p v-else class="template-note" role="status" aria-live="polite">
-        {{ templateSourceLabel }} template registry. Apply vẫn là handoff cho tới slice apply an toàn.
+        {{ templateSourceLabel }} template registry.
       </p>
 
       <section
@@ -291,6 +415,9 @@ onMounted(loadTemplateRegistry);
         <p>Local template draft</p>
         <h2 id="template-action-draft-title">{{ templateActionDraft.title }}</h2>
         <span>{{ templateActionDraft.detail }}</span>
+        <span v-if="templateThemeTokenPreview">
+          Theme tokens: {{ templateThemeTokenPreview }}
+        </span>
         <small>{{ templateActionDraft.backendScope }}</small>
       </section>
 
@@ -319,7 +446,14 @@ onMounted(loadTemplateRegistry);
             <span v-if="template.applied" class="applied-badge" aria-label="Template đang áp dụng">
               ✓ Đang áp dụng
             </span>
-            <button v-else type="button" @click="previewApply(template)">Apply →</button>
+            <button
+              v-else
+              type="button"
+              :disabled="applyingTemplateKey === template.id"
+              @click="previewApply(template)"
+            >
+              {{ applyingTemplateKey === template.id ? "Applying..." : "Apply →" }}
+            </button>
           </footer>
         </article>
 
@@ -333,8 +467,11 @@ onMounted(loadTemplateRegistry);
       :open="pendingApplyTemplate !== null"
       :template-name="pendingApplyTemplate?.name ?? ''"
       :supported-modes="pendingApplyTemplate?.supportedModes ?? []"
+      :preview-areas="templateDiffAreas"
+      :preview-source="templateDiffSource"
       @close="closeApplyDialog"
       @confirm="confirmApplyMode"
+      @mode-change="handlePreviewModeChange"
     />
   </section>
 </template>

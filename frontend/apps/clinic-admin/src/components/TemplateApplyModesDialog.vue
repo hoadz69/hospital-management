@@ -13,11 +13,14 @@ const props = defineProps<{
   open: boolean;
   templateName: string;
   supportedModes?: readonly string[];
+  previewAreas?: readonly string[];
+  previewSource?: "api" | "mock";
 }>();
 
 const emit = defineEmits<{
   close: [];
   confirm: [mode: TemplateApplyMode];
+  modeChange: [mode: TemplateApplyMode];
 }>();
 
 const panelRef = ref<HTMLElement | null>(null);
@@ -31,6 +34,16 @@ const selectedModeDefinition = computed(
 );
 
 const dialogTitle = computed(() => `Áp dụng template ${props.templateName}`);
+const diffAreas = computed(() =>
+  props.previewAreas && props.previewAreas.length > 0
+    ? props.previewAreas
+    : selectedMode.value === "content"
+      ? ["homepage-content", "sample-services", "sample-doctors"]
+      : selectedMode.value === "full"
+        ? ["homepage-layout", "theme-colors", "sample-content"]
+        : ["theme-colors", "typography", "spacing"]
+);
+const diffSourceLabel = computed(() => (props.previewSource === "api" ? "API-backed" : "Mock fallback"));
 
 const focusTrap = useFocusTrap(panelRef, {
   restoreFocus: true,
@@ -39,6 +52,7 @@ const focusTrap = useFocusTrap(panelRef, {
 
 function selectMode(mode: TemplateApplyMode): void {
   selectedMode.value = mode;
+  emit("modeChange", mode);
 }
 
 function confirmMode(): void {
@@ -60,6 +74,7 @@ watch(
 
     if (open) {
       selectedMode.value = getDefaultSupportedTemplateApplyMode(props.supportedModes);
+      emit("modeChange", selectedMode.value);
       await nextTick();
       focusTrap.activate();
     } else {
@@ -127,7 +142,7 @@ onBeforeUnmount(() => {
         </div>
 
         <section class="template-apply-dialog__diff" aria-labelledby="template-apply-diff-title">
-          <h3 id="template-apply-diff-title">Diff preview</h3>
+          <h3 id="template-apply-diff-title">Diff preview · {{ diffSourceLabel }}</h3>
           <div class="template-apply-dialog__diff-grid">
             <article class="template-apply-dialog__diff-card">
               <span>Trước (hiện tại)</span>
@@ -153,6 +168,9 @@ onBeforeUnmount(() => {
               </div>
             </article>
           </div>
+          <ul class="template-apply-dialog__diff-list" aria-label="Vùng thay đổi dự kiến">
+            <li v-for="area in diffAreas" :key="area">{{ area }}</li>
+          </ul>
         </section>
 
         <footer class="template-apply-dialog__footer">
@@ -371,6 +389,27 @@ onBeforeUnmount(() => {
 
 .template-apply-dialog__diff-card--after > span {
   background: var(--color-brand-primary);
+}
+
+.template-apply-dialog__diff-list {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-apply-dialog__diff-list li {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
 }
 
 .template-apply-dialog__mini {
