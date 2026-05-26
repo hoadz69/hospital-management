@@ -57,6 +57,7 @@ import type {
   StaffMember,
   StaffRole,
   StaffStatus,
+  TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationDeliveryOutboxListResponse,
   TenantNotificationInboxItem,
@@ -173,6 +174,12 @@ type BackendTenantNotificationDeliveryOutboxItem = Partial<Record<keyof TenantNo
   createdAtUtc?: unknown;
 };
 
+type BackendTenantNotificationDeliveryOutboxDetailResponse =
+  Partial<Record<keyof TenantNotificationDeliveryOutboxDetailResponse, unknown>> & {
+    createdAtUtc?: unknown;
+    providerPayloadJson?: unknown;
+  };
+
 type BackendTenantNotificationDeliveryOutboxListResponse = ItemsEnvelope<BackendTenantNotificationDeliveryOutboxItem>;
 
 type BackendReportExportResponse = Partial<Record<keyof ReportExportResponse, unknown>> & {
@@ -250,6 +257,7 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
   listTenantNotificationDeliveryOutbox(limit?: number): Promise<TenantNotificationDeliveryOutboxListResponse>;
+  getTenantNotificationDeliveryOutbox(outboxId: string): Promise<TenantNotificationDeliveryOutboxDetailResponse>;
   retryTenantNotificationDeliveryOutbox(
     outboxId: string,
     request: RetryTenantNotificationDeliveryOutboxRequest
@@ -805,6 +813,15 @@ function adaptNotificationDeliveryOutboxItem(raw: BackendTenantNotificationDeliv
   };
 }
 
+function adaptNotificationDeliveryOutboxDetail(
+  raw: BackendTenantNotificationDeliveryOutboxDetailResponse
+): TenantNotificationDeliveryOutboxDetailResponse {
+  return {
+    ...adaptNotificationDeliveryOutboxItem(raw),
+    providerPayloadJson: toString(raw.providerPayloadJson, "{}")
+  };
+}
+
 function adaptNotificationDeliveryOutboxList(
   raw: BackendTenantNotificationDeliveryOutboxListResponse | BackendTenantNotificationDeliveryOutboxItem[]
 ): TenantNotificationDeliveryOutboxListResponse {
@@ -1211,6 +1228,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildLimitQuery(limit)}`
       );
       return adaptNotificationDeliveryOutboxList(raw);
+    },
+
+    async getTenantNotificationDeliveryOutbox(outboxId) {
+      const raw = await http.request<BackendTenantNotificationDeliveryOutboxDetailResponse>(
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox/${encodeURIComponent(outboxId)}`
+      );
+      return adaptNotificationDeliveryOutboxDetail(raw);
     },
 
     async retryTenantNotificationDeliveryOutbox(outboxId, request) {

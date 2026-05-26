@@ -316,6 +316,40 @@ public sealed class TenantNotificationHandler
     }
 
     /// <summary>
+    /// Đọc chi tiết delivery outbox provider-free để Clinic Admin kiểm tra payload an toàn.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>
+    /// <param name="outboxId">ID delivery outbox cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Chi tiết delivery outbox hoặc lỗi validation/not-found.</returns>
+    public async Task<Result<TenantNotificationDeliveryOutboxDetailResponse>> GetDeliveryOutboxDetailAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (outboxId == Guid.Empty)
+        {
+            validationErrors["outboxId"] = ["Notification delivery outbox id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantNotificationDeliveryOutboxDetailResponse>.Failure(NotificationErrors.Validation(validationErrors));
+        }
+
+        var detail = await _repository.GetDeliveryOutboxDetailAsync(tenantId, outboxId, cancellationToken);
+        return detail is null
+            ? Result<TenantNotificationDeliveryOutboxDetailResponse>.Failure(NotificationErrors.NotFound)
+            : Result<TenantNotificationDeliveryOutboxDetailResponse>.Success(detail);
+    }
+
+    /// <summary>
     /// Đưa một delivery outbox provider-free bị lỗi về queue để worker/provider sau này thử lại.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>

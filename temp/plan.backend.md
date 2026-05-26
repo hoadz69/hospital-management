@@ -6,42 +6,42 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01 - Implemented/committed/no-test.**
+**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm provider-free retry/requeue cho notification delivery outbox `failed` để Clinic Admin đưa row lỗi về `queued-provider-free` trước khi có Email/SMS/Zalo provider worker thật.
+- Thêm detail/payload inspect cho notification delivery outbox để Clinic Admin xem safe `provider_payload_json` của một row provider-free.
 
 Why now:
-- Clinic Admin đã thấy delivery outbox queue, nhưng nếu worker/provider slice sau đánh dấu row `failed` thì cần thao tác retry an toàn trong tenant scope.
-- Slice này vẫn chưa gọi provider thật; chỉ chuẩn bị control plane cho notification delivery lifecycle sau này.
+- Clinic Admin đã có list và retry queue, nhưng chưa xem được payload an toàn mà worker/provider sau này sẽ xử lý.
+- Slice này vẫn là read-only/detail visibility; không claim/gửi provider thật.
 
 Out of scope:
 - Không tạo migration mới; dùng bảng `notification.tenant_notification_delivery_outbox` đã có.
 - Không claim/send Email/SMS/Zalo/in-app provider thật.
 - Không đổi test-probe/preference mutation behavior.
-- Không retry `queued-provider-free`, `claimed`, hoặc `sent`.
+- Không đổi retry behavior hoặc queue status.
 - Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Backend Retry
+### Slide 1 - Backend Detail
 
-Notification Service thêm `POST /notifications/delivery-outbox/{outboxId}/retry`, validate `tenantId/outboxId/reason/requestedBy`, chỉ cho retry row `failed`, update status về `queued-provider-free`, clear claim/completion/error fields và lưu retry reason/actor vào payload JSON.
+Notification Service thêm `GET /notifications/delivery-outbox/{outboxId}`, validate `tenantId/outboxId`, đọc row bằng `tenant_id + id`, và trả safe `provider_payload_json` dạng text trong response detail.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route retry qua `INotificationServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
+API Gateway forward route detail qua `INotificationServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE notification types/API adapter/app client expose retry mutation. Clinic Admin Notification Preferences hiển thị nút retry cho delivery outbox row `failed`, cập nhật inline queue sau khi API accepted.
+Shared FE notification types/API adapter/app client expose detail read. Clinic Admin Notification Preferences hiển thị `Xem payload`, load detail theo `outboxId`, render JSON formatted inline và giữ fallback/error nhẹ.
 
 ### Slide 4 - Acceptance
 
-- Retry chỉ tác động row tenant-scoped theo `outboxId` và status `failed`.
+- Detail chỉ đọc row tenant-scoped theo `outboxId`.
 - Gateway forward-only, không query DB trực tiếp.
-- FE hiển thị lỗi nhẹ nếu retry API không khả dụng, không phá list/panel hiện có.
+- FE hiển thị payload JSON an toàn nếu API trả về; lỗi nhẹ nếu detail API không khả dụng.
 - Notification preference/test-probe behavior hiện có không đổi.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -62,7 +62,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(notifications): retry delivery outbox queue`
+- Commit message: `feat(notifications): inspect delivery outbox payload`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -105,6 +105,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-01` committed in latest loop.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01` committed in latest loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01` committed in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01` committed in current loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

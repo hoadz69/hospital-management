@@ -19,6 +19,7 @@ import {
 } from "../components/notificationPreferencesModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 import type {
+  TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationTestProbeResponse
 } from "@clinic-saas/shared-types";
@@ -41,6 +42,8 @@ const testProbeHistory = ref<TenantNotificationTestProbeResponse[]>([]);
 const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
+const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
+const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
@@ -96,14 +99,45 @@ async function loadNotificationDeliveryOutbox() {
     const response = await clinicOperationsClient.listNotificationDeliveryOutbox(5);
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
+    if (selectedDeliveryOutboxDetail.value && !response.items.some((row) => row.id === selectedDeliveryOutboxDetail.value?.id)) {
+      selectedDeliveryOutboxDetail.value = null;
+    }
   } catch {
     deliveryOutboxRows.value = [];
     deliveryOutboxSource.value = "local";
+    selectedDeliveryOutboxDetail.value = null;
   }
 }
 
 function canRetryDeliveryOutbox(status: string) {
   return status === "failed";
+}
+
+function formatProviderPayload(payload: string) {
+  try {
+    return JSON.stringify(JSON.parse(payload), null, 2);
+  } catch {
+    return payload;
+  }
+}
+
+async function viewDeliveryOutboxPayload(row: TenantNotificationDeliveryOutboxItem) {
+  loadingDeliveryOutboxDetailId.value = row.id;
+  preferenceStatus.value = `${row.eventLabel}: đang tải provider payload cho ${row.channel}.`;
+
+  try {
+    const response = await clinicOperationsClient.getNotificationDeliveryOutbox(row.id);
+    selectedDeliveryOutboxDetail.value = response.items;
+    deliveryOutboxSource.value = response.source;
+    preferenceStatus.value =
+      response.source === "api"
+        ? `${response.items.eventLabel}: đã tải provider payload từ Notification Service.`
+        : `${row.eventLabel}: provider payload đang dùng local fallback.`;
+  } catch {
+    preferenceStatus.value = `${row.eventLabel}: không tải được provider payload.`;
+  } finally {
+    loadingDeliveryOutboxDetailId.value = null;
+  }
 }
 
 async function retryDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
@@ -372,15 +406,29 @@ async function recordProbeAction() {
             <strong>{{ row.eventLabel }}</strong>
             <span>{{ row.status }} · {{ row.channel }} · {{ row.digestMode }} · {{ row.createdAtUtc }}</span>
           </div>
-          <button
-            v-if="canRetryDeliveryOutbox(row.status)"
-            type="button"
-            class="queue-retry-button"
-            :disabled="retryingDeliveryOutboxId === row.id"
-            @click="retryDeliveryOutbox(row)"
-          >
-            Retry
-          </button>
+          <div class="delivery-outbox-actions">
+            <button
+              type="button"
+              class="queue-retry-button"
+              :disabled="loadingDeliveryOutboxDetailId === row.id"
+              @click="viewDeliveryOutboxPayload(row)"
+            >
+              {{ loadingDeliveryOutboxDetailId === row.id ? "Loading" : "Xem payload" }}
+            </button>
+            <button
+              v-if="canRetryDeliveryOutbox(row.status)"
+              type="button"
+              class="queue-retry-button"
+              :disabled="retryingDeliveryOutboxId === row.id"
+              @click="retryDeliveryOutbox(row)"
+            >
+              Retry
+            </button>
+          </div>
+          <pre
+            v-if="selectedDeliveryOutboxDetail?.id === row.id"
+            class="delivery-outbox-payload"
+          >{{ formatProviderPayload(selectedDeliveryOutboxDetail.providerPayloadJson) }}</pre>
         </li>
       </ul>
     </section>
@@ -695,9 +743,9 @@ async function recordProbeAction() {
 }
 
 .delivery-outbox-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 10px;
 }
 
@@ -705,6 +753,13 @@ async function recordProbeAction() {
   min-width: 0;
   display: grid;
   gap: 2px;
+}
+
+.delivery-outbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .test-probe-history-card strong {
@@ -730,6 +785,23 @@ async function recordProbeAction() {
 .queue-retry-button:disabled {
   cursor: wait;
   opacity: 0.62;
+}
+
+.delivery-outbox-payload {
+  grid-column: 1 / -1;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 980px) {

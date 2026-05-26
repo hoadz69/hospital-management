@@ -203,6 +203,37 @@ public sealed record TenantNotificationDeliveryOutboxItem(
     string Source);
 
 /// <summary>
+/// Chi tiết một delivery outbox provider-free kèm payload an toàn để Clinic Admin kiểm tra vận hành.
+/// </summary>
+/// <param name="Id">ID outbox row dùng để worker/provider slice sau claim và audit.</param>
+/// <param name="TenantId">Tenant sở hữu delivery intent.</param>
+/// <param name="SourceType">Nguồn tạo intent, hiện là test-probe.</param>
+/// <param name="SourceId">ID nghiệp vụ nguồn tạo outbox row.</param>
+/// <param name="EventId">Mã sự kiện notification cần delivery.</param>
+/// <param name="EventLabel">Nhãn sự kiện an toàn để hiển thị cho Clinic Admin.</param>
+/// <param name="Channel">Channel cần delivery như in-app, email, sms hoặc zalo-oa.</param>
+/// <param name="DigestMode">Digest mode đã ghi tại thời điểm queue.</param>
+/// <param name="QuietHoursEnabled">Cho biết quiet hours đang bật khi intent được tạo.</param>
+/// <param name="Status">Trạng thái delivery intent provider-free hiện tại.</param>
+/// <param name="CreatedAtUtc">Thời điểm queue intent theo UTC.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, hiện là read-model PostgreSQL.</param>
+/// <param name="ProviderPayloadJson">Payload JSON an toàn cho worker/provider, không chứa secret/token.</param>
+public sealed record TenantNotificationDeliveryOutboxDetailResponse(
+    Guid Id,
+    Guid TenantId,
+    string SourceType,
+    Guid SourceId,
+    string EventId,
+    string EventLabel,
+    string Channel,
+    string DigestMode,
+    bool QuietHoursEnabled,
+    string Status,
+    DateTimeOffset CreatedAtUtc,
+    string Source,
+    string ProviderPayloadJson);
+
+/// <summary>
 /// Request đưa một delivery outbox lỗi về queue provider-free để worker thử lại sau.
 /// </summary>
 /// <param name="RequestedBy">Actor thao tác retry để ghi vào payload audit an toàn.</param>

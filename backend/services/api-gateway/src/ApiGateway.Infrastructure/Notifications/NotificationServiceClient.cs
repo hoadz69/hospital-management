@@ -105,6 +105,18 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     }
 
     /// <inheritdoc />
+    public async Task<HttpResponseMessage> GetTenantNotificationDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/delivery-outbox/{outboxId}");
+        AddCorrelation(request, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<HttpResponseMessage> RetryTenantNotificationDeliveryOutboxAsync(
         Guid tenantId,
         Guid outboxId,

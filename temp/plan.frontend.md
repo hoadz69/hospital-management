@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-RETRY-WIRE-01 - Implemented/committed/no-test.**
+**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Clinic Admin Notification Preferences cho phép retry provider-free delivery outbox row đang `failed`, giữ fallback/error state và layout hiện tại.
+- Clinic Admin Notification Preferences cho phép xem safe provider payload của một delivery outbox row, giữ fallback/error state và layout hiện tại.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -22,31 +22,31 @@ Out of scope:
 - Không đổi layout/Figma.
 - Không gọi Email/SMS/Zalo/in-app provider thật.
 - Không đổi notification preference/test-probe mutation behavior.
-- Không tạo drawer mới; dùng action inline trong provider queue card hiện có.
+- Không tạo drawer mới; render payload inline trong provider queue card hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Notification Preferences vẫn tải preference, test probe history và provider queue như hiện tại. Provider queue row `failed` có thêm nút retry; click gọi API retry, cập nhật row trong list và refresh provider queue.
+Notification Preferences vẫn tải preference, test probe history và provider queue như hiện tại. Provider queue row có thêm `Xem payload`; click gọi API detail và render formatted payload JSON inline.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `retryTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống delivery outbox list.
+Shared Clinic Operations API adapter thêm `getTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống delivery outbox list.
 
 ### Slide 3 - Frontend Acceptance
 
-- Retry API mode render/cập nhật được returned row khi runtime accepted.
-- Error state không phá provider queue list/detail khi API/env không khả dụng.
-- Sau retry success, provider queue refresh lại để list trạng thái mới nhất.
+- Detail API mode render được `providerPayloadJson` formatted.
+- Error state không phá provider queue list khi API/env không khả dụng.
+- Retry/list behavior hiện có không đổi.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for Owner Billing client/page symbols before edit.
+- GitNexus impact for Notification client/page symbols before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -65,6 +65,7 @@ Skipped:
 - Provider outbox detail payload inspect committed in latest loop on the same Billing Detail page.
 - Provider-free retry action for failed/cancelled provider outbox rows committed in latest loop.
 - Notification delivery outbox retry action committed in current loop.
+- Notification delivery outbox payload inspect committed in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

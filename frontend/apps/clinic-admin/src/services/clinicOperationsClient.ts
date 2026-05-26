@@ -21,6 +21,7 @@ import type {
   PatientProfileAccessAudit,
   PatientListQuery,
   RegisterPatientProfileAccessRequest,
+  TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
@@ -105,6 +106,7 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
   listNotificationDeliveryOutbox(limit?: number): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
+  getNotificationDeliveryOutbox(outboxId: string): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxDetailResponse>>;
   retryNotificationDeliveryOutbox(
     outboxId: string,
     request: RetryTenantNotificationDeliveryOutboxRequest
@@ -224,6 +226,26 @@ function createMockNotificationDeliveryOutboxRetryResponse(
     status: "local-fallback",
     createdAtUtc: new Date().toISOString(),
     source: "mock"
+  };
+}
+
+function createMockNotificationDeliveryOutboxDetailResponse(
+  outboxId: string,
+  tenantId: string
+): TenantNotificationDeliveryOutboxDetailResponse {
+  return {
+    ...createMockNotificationDeliveryOutboxRetryResponse(outboxId, tenantId),
+    eventLabel: "Local delivery payload",
+    providerPayloadJson: JSON.stringify(
+      {
+        eventId: "system-alert",
+        channel: "in-app",
+        source: "mock",
+        message: "Provider payload fallback is local because Notification API is unavailable."
+      },
+      null,
+      2
+    )
   };
 }
 
@@ -654,6 +676,31 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async getNotificationDeliveryOutbox(outboxId) {
+      if (!realClient) {
+        return {
+          items: createMockNotificationDeliveryOutboxDetailResponse(outboxId, options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.getTenantNotificationDeliveryOutbox(outboxId),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockNotificationDeliveryOutboxDetailResponse(outboxId, options.tenantId),
+          source: "mock"
+        };
+      }
     },
 
     async retryNotificationDeliveryOutbox(outboxId, request) {

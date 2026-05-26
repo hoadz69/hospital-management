@@ -120,6 +120,10 @@ export type TenantNotificationDeliveryOutboxItem = {
   source: string;
 };
 
+export type TenantNotificationDeliveryOutboxDetailResponse = TenantNotificationDeliveryOutboxItem & {
+  providerPayloadJson: string;
+};
+
 export type RetryTenantNotificationDeliveryOutboxRequest = {
   requestedBy: string;
   reason: string;

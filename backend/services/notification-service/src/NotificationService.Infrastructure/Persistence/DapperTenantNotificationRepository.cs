@@ -43,6 +43,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         'read-model' AS Source
         """;
 
+    private static readonly string DeliveryOutboxDetailSelectColumns = $"""
+        {DeliveryOutboxSelectColumns},
+        provider_payload_json::text AS ProviderPayloadJson
+        """;
+
     private readonly string _connectionString;
 
     /// <summary>
@@ -465,6 +470,25 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
             $"""
             SELECT {DeliveryOutboxSelectColumns}
+            FROM notification.tenant_notification_delivery_outbox
+            WHERE tenant_id = @TenantId
+              AND id = @OutboxId
+            LIMIT 1
+            """,
+            new { TenantId = tenantId, OutboxId = outboxId },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxDetailResponse?> GetDeliveryOutboxDetailAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxDetailResponse>(new CommandDefinition(
+            $"""
+            SELECT {DeliveryOutboxDetailSelectColumns}
             FROM notification.tenant_notification_delivery_outbox
             WHERE tenant_id = @TenantId
               AND id = @OutboxId

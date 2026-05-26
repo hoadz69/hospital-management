@@ -124,6 +124,22 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListTenantNotificationDeliveryOutbox");
 
+        // Forward delivery outbox detail để UI xem payload an toàn; Gateway không đọc DB Notification.
+        group.MapGet("/delivery-outbox/{outboxId:guid}", async (
+            Guid tenantId,
+            Guid outboxId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetTenantNotificationDeliveryOutboxAsync(
+                tenantId,
+                outboxId,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetTenantNotificationDeliveryOutbox");
+
         // Forward retry delivery outbox; Gateway giữ tenant guard và không claim provider work.
         group.MapPost("/delivery-outbox/{outboxId:guid}/retry", async (
             Guid tenantId,
