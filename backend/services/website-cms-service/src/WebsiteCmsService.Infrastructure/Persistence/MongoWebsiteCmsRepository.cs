@@ -285,6 +285,21 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         return document.ToResponse();
     }
 
+    public async Task<IReadOnlyList<WebsitePublishRollbackResponse>> ListPublishRollbackRequestsAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var documents = await _publishRollbackRequests
+            .Find(document => document.TenantId == tenantKey)
+            .SortByDescending(document => document.CreatedAtUtc)
+            .Limit(limit)
+            .ToListAsync(cancellationToken);
+
+        return documents.Select(document => document.ToResponse()).ToArray();
+    }
+
     public async Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
         Guid tenantId,
         string version,
@@ -375,6 +390,21 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
 
         await _publishExportRequests.InsertOneAsync(document, cancellationToken: cancellationToken);
         return document.ToResponse();
+    }
+
+    public async Task<IReadOnlyList<WebsitePublishHistoryExportResponse>> ListPublishHistoryExportsAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var tenantKey = ToTenantKey(tenantId);
+        var documents = await _publishExportRequests
+            .Find(document => document.TenantId == tenantKey)
+            .SortByDescending(document => document.CreatedAtUtc)
+            .Limit(limit)
+            .ToListAsync(cancellationToken);
+
+        return documents.Select(document => document.ToResponse()).ToArray();
     }
 
     private static string ToTenantKey(Guid tenantId) => tenantId.ToString("D");

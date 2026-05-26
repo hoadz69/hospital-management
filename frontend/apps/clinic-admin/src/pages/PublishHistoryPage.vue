@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { WebsitePublishHistoryItem } from "@clinic-saas/shared-types";
+import type {
+  WebsitePublishHistoryExportResponse,
+  WebsitePublishHistoryItem,
+  WebsitePublishRollbackResponse
+} from "@clinic-saas/shared-types";
 import {
   buildBuilderPublishHistoryCsv,
   buildBuilderPublishHistoryExportFileName,
@@ -22,6 +26,14 @@ const loadingHistory = ref(false);
 const loadingError = ref("");
 const dataSource = ref<"api" | "mock">("mock");
 const diffRowsByVersion = ref<Record<string, BuilderPublishHistoryDiffRow[]>>({});
+const auditRows = ref<{
+  id: string;
+  label: string;
+  detail: string;
+  status: string;
+  createdAt: string;
+  sortKey: string;
+}[]>([]);
 const historyActionDraft = ref<{
   action: Exclude<BuilderPublishHistoryAction, "export">;
   versionLabel: string;
@@ -102,6 +114,45 @@ function toDiffRows(rows: Awaited<ReturnType<typeof websiteSettingsClient.getPub
   }));
 }
 
+function toExportAuditRow(item: WebsitePublishHistoryExportResponse) {
+  return {
+    id: `export-${item.requestId}`,
+    label: `Export ${item.format.toUpperCase()}`,
+    detail: `${item.itemCount} snapshot · ${item.requestedBy}`,
+    status: item.status,
+    createdAt: formatPublishedAt(item.createdAt),
+    sortKey: item.createdAt
+  };
+}
+
+function toRollbackAuditRow(item: WebsitePublishRollbackResponse) {
+  return {
+    id: `rollback-${item.requestId}`,
+    label: `Rollback ${item.sourceVersion}`,
+    detail: `${item.auditReason} · ${item.requestedBy}`,
+    status: item.status,
+    createdAt: formatPublishedAt(item.createdAt),
+    sortKey: item.createdAt
+  };
+}
+
+async function loadPublishAuditHistory() {
+  try {
+    const [exports, rollbacks] = await Promise.all([
+      websiteSettingsClient.listPublishHistoryExports(3),
+      websiteSettingsClient.listPublishRollbackRequests(3)
+    ]);
+    auditRows.value = [
+      ...exports.items.map(toExportAuditRow),
+      ...rollbacks.items.map(toRollbackAuditRow)
+    ]
+      .sort((left, right) => right.sortKey.localeCompare(left.sortKey))
+      .slice(0, 4);
+  } catch {
+    auditRows.value = [];
+  }
+}
+
 async function loadPublishHistory() {
   loadingHistory.value = true;
   loadingError.value = "";
@@ -126,6 +177,7 @@ async function loadPublishHistory() {
     selectedHistoryId.value = historyRows.value[0]?.id ?? "";
   } finally {
     loadingHistory.value = false;
+    await loadPublishAuditHistory();
   }
 }
 
@@ -311,6 +363,20 @@ onMounted(loadPublishHistory);
         <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
         <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
         <small>{{ historyActionDraft.diffRowCount }} diff row; rollback restore chỉ chạy khi snapshot được API đánh dấu restorable.</small>
+      </section>
+      <section class="history-audit-panel" aria-labelledby="history-audit-title">
+        <div class="history-audit-heading">
+          <p id="history-audit-title">Recent audit</p>
+          <span>{{ auditRows.length }} row</span>
+        </div>
+        <div v-if="auditRows.length > 0" class="history-audit-list">
+          <p v-for="item in auditRows" :key="item.id">
+            <strong>{{ item.label }}</strong>
+            <span>{{ item.status }} · {{ item.createdAt }}</span>
+            <small>{{ item.detail }}</small>
+          </p>
+        </div>
+        <small v-else>Chưa có export/rollback audit từ Website CMS runtime.</small>
       </section>
       <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>
@@ -551,6 +617,73 @@ h4 {
   border-radius: 8px;
   padding: 12px;
   background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+}
+
+.history-audit-panel {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--color-surface-muted);
+}
+
+.history-audit-heading,
+.history-audit-list p {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.history-audit-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-audit-heading p,
+.history-audit-heading span,
+.history-audit-list p,
+.history-audit-list strong,
+.history-audit-list span,
+.history-audit-list small,
+.history-audit-panel > small {
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.history-audit-heading p,
+.history-audit-list strong {
+  color: var(--color-text-primary);
+  font-weight: 900;
+}
+
+.history-audit-heading span,
+.history-audit-list span,
+.history-audit-list small,
+.history-audit-panel > small {
+  color: var(--color-text-muted);
+}
+
+.history-audit-list {
+  display: grid;
+  gap: 8px;
+}
+
+.history-audit-list p {
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.history-audit-list strong,
+.history-audit-list small {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.history-audit-list span {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .history-local-draft-card p,

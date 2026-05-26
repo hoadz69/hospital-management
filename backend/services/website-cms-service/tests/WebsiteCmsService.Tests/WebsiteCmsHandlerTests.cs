@@ -270,6 +270,8 @@ public sealed class WebsiteCmsHandlerTests
         private readonly Dictionary<Guid, Dictionary<Guid, SliderResponse>> _sliders = [];
         private readonly Dictionary<Guid, Dictionary<string, WebsitePageResponse>> _pages = [];
         private readonly Dictionary<Guid, List<WebsitePublishHistoryItem>> _history = [];
+        private readonly Dictionary<Guid, List<WebsitePublishRollbackResponse>> _rollbackRequests = [];
+        private readonly Dictionary<Guid, List<WebsitePublishHistoryExportResponse>> _exportRequests = [];
 
         public Task<WebsiteSettingsResponse?> GetSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
             => Task.FromResult(_settings.GetValueOrDefault(tenantId));
@@ -399,16 +401,36 @@ public sealed class WebsiteCmsHandlerTests
             var exists = _history.GetValueOrDefault(tenantId)?.Any(
                 item => string.Equals(item.Version, version, StringComparison.Ordinal)) == true;
 
-            return Task.FromResult<WebsitePublishRollbackResponse?>(exists
-                ? new WebsitePublishRollbackResponse(
+            if (!exists)
+            {
+                return Task.FromResult<WebsitePublishRollbackResponse?>(null);
+            }
+
+            var response = new WebsitePublishRollbackResponse(
                     Guid.NewGuid(),
                     tenantId,
                     version,
                     "queued",
                     request.RequestedBy,
                     request.AuditReason,
-                    DateTimeOffset.UtcNow)
-                : null);
+                    DateTimeOffset.UtcNow);
+            if (!_rollbackRequests.TryGetValue(tenantId, out var tenantRequests))
+            {
+                tenantRequests = [];
+                _rollbackRequests[tenantId] = tenantRequests;
+            }
+
+            tenantRequests.Insert(0, response);
+            return Task.FromResult<WebsitePublishRollbackResponse?>(response);
+        }
+
+        public Task<IReadOnlyList<WebsitePublishRollbackResponse>> ListPublishRollbackRequestsAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            var items = _rollbackRequests.GetValueOrDefault(tenantId)?.Take(limit).ToArray() ?? [];
+            return Task.FromResult<IReadOnlyList<WebsitePublishRollbackResponse>>(items);
         }
 
         public Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
@@ -440,7 +462,7 @@ public sealed class WebsiteCmsHandlerTests
             WebsitePublishHistoryExportRequest request,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(new WebsitePublishHistoryExportResponse(
+            var response = new WebsitePublishHistoryExportResponse(
                 Guid.NewGuid(),
                 tenantId,
                 "recorded",
@@ -448,7 +470,24 @@ public sealed class WebsiteCmsHandlerTests
                 _history.GetValueOrDefault(tenantId)?.Count ?? 0,
                 request.RequestedBy,
                 request.AuditReason,
-                DateTimeOffset.UtcNow));
+                DateTimeOffset.UtcNow);
+            if (!_exportRequests.TryGetValue(tenantId, out var tenantRequests))
+            {
+                tenantRequests = [];
+                _exportRequests[tenantId] = tenantRequests;
+            }
+
+            tenantRequests.Insert(0, response);
+            return Task.FromResult(response);
+        }
+
+        public Task<IReadOnlyList<WebsitePublishHistoryExportResponse>> ListPublishHistoryExportsAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            var items = _exportRequests.GetValueOrDefault(tenantId)?.Take(limit).ToArray() ?? [];
+            return Task.FromResult<IReadOnlyList<WebsitePublishHistoryExportResponse>>(items);
         }
     }
 }

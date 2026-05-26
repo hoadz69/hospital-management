@@ -58,7 +58,9 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/export-requests", PermissionCodes.WebsiteCmsRead),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/rollback-requests", PermissionCodes.WebsiteCmsRead),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/rollback-requests", PermissionCodes.WebsiteCmsWrite)
         };
 
@@ -473,6 +475,13 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
 
+        public Task<HttpResponseMessage> ListPublishHistoryExportsAsync(
+            Guid tenantId,
+            int? limit,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
         public Task<HttpResponseMessage> GetPublishDiffAsync(
             Guid tenantId,
             string version,
@@ -484,6 +493,13 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             Guid tenantId,
             string version,
             WebsitePublishRollbackRequest request,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
+
+        public Task<HttpResponseMessage> ListPublishRollbackRequestsAsync(
+            Guid tenantId,
+            int? limit,
             string? correlationId,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Website CMS Service client.");
@@ -652,6 +668,28 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                     DateTimeOffset.UtcNow)));
         }
 
+        public Task<HttpResponseMessage> ListPublishHistoryExportsAsync(
+            Guid tenantId,
+            int? limit,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishHistoryExportListResponse([
+                    new WebsitePublishHistoryExportResponse(
+                        Guid.NewGuid(),
+                        tenantId,
+                        "recorded",
+                        "csv",
+                        1,
+                        "clinic-admin",
+                        "export.audit.list",
+                        DateTimeOffset.UtcNow)
+                ])));
+        }
+
         public Task<HttpResponseMessage> GetPublishDiffAsync(
             Guid tenantId,
             string version,
@@ -687,6 +725,27 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
                     request.RequestedBy,
                     request.AuditReason,
                     DateTimeOffset.UtcNow)));
+        }
+
+        public Task<HttpResponseMessage> ListPublishRollbackRequestsAsync(
+            Guid tenantId,
+            int? limit,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Record(
+                tenantId,
+                correlationId,
+                new WebsitePublishRollbackHistoryResponse([
+                    new WebsitePublishRollbackResponse(
+                        Guid.NewGuid(),
+                        tenantId,
+                        "v1",
+                        "queued",
+                        "clinic-admin",
+                        "rollback.audit.list",
+                        DateTimeOffset.UtcNow)
+                ])));
         }
 
         public Task<HttpResponseMessage> RestorePublishSnapshotAsync(

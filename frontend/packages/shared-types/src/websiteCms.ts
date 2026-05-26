@@ -162,6 +162,10 @@ export type WebsitePublishRollbackResponse = {
   createdAt: string;
 };
 
+export type WebsitePublishRollbackHistory = {
+  items: WebsitePublishRollbackResponse[];
+};
+
 export type WebsitePublishRestoreRequest = {
   requestedBy: string;
   auditReason: string;
@@ -195,4 +199,8 @@ export type WebsitePublishHistoryExportResponse = {
   requestedBy: string;
   auditReason: string;
   createdAt: string;
+};
+
+export type WebsitePublishHistoryExportList = {
+  items: WebsitePublishHistoryExportResponse[];
 };

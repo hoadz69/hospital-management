@@ -6,39 +6,44 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01 - Implemented/source-local/no-test.**
+**BE/FE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Đánh dấu publish snapshot nào được phép restore để runtime/UI không rollback vào bản LIVE hiện tại hoặc snapshot thiếu dữ liệu restore.
+- Expose read-model audit gần nhất cho Website CMS publish-history export và rollback/restore để Clinic Admin thấy các thao tác đã ghi nhận sau khi export/rollback.
 
 Why now:
-- Website CMS restore API và FE rollback wiring đã có, nhưng runtime smoke/cleanup cần biết snapshot nào an toàn để restore.
-- `restore_eligibility_snapshot` đã có trong diff; publish-history list cần cùng tín hiệu ngắn để UI guard trước khi gọi restore.
+- Website CMS export/rollback/restore API đã ghi audit intent, nhưng UI chưa có read-model ngắn để xác nhận thao tác gần nhất.
+- Slice trước đã guard restore eligibility; bước này bổ sung visibility cho audit history mà không đổi mutation route.
 
 Out of scope:
 - Không đổi Mongo schema.
-- Không chạy restore runtime smoke/Mongo transaction smoke.
-- Không thêm rollback worker hoặc cleanup tool.
+- Không thêm rollback/export worker.
+- Không đổi restore/export mutation behavior.
+- Không chạy Website CMS runtime smoke/Mongo transaction smoke.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Backend Contract
+### Slide 1 - Backend Read Model
 
-`WebsitePublishHistoryItem` thêm `CanRestore`. Website CMS repository tính `CanRestore = index > 0 && HasRestorableSnapshot(document)` trên danh sách publish-history đã sort newest-first.
+Website CMS Service thêm `GET /publish-history/export-requests` và `GET /publish-history/rollback-requests`, trả list DTO tenant-scoped với limit clamp `1..25`.
 
-### Slide 2 - Frontend Guard
+### Slide 2 - Gateway Forwarding
 
-Shared FE type/API adapter/mock và Clinic Admin Publish History dùng `canRestore`; nút Rollback bị disabled nếu snapshot là LIVE hoặc backend đánh dấu không restorable.
+API Gateway forward hai route read-model qua `IWebsiteCmsServiceClient`, giữ role/permission WebsiteCmsRead và correlation header như các route Website CMS khác.
 
-### Slide 3 - Acceptance
+### Slide 3 - Frontend Panel
 
-- Publish-history list trả tín hiệu restore eligibility tenant-scoped.
-- LIVE/latest snapshot không được FE gọi restore.
-- Snapshot thiếu settings/pages/sliders snapshot không được FE gọi restore.
-- Restore API hiện có không đổi route/body.
+Shared FE type/API adapter/mock expose export/rollback history lists. Clinic Admin Publish History tải hai list này, merge/sort, và hiển thị panel `Recent audit` cạnh diff/restore status.
 
-### Slide 4 - Verify Plan Under Owner No-Test Override
+### Slide 4 - Acceptance
+
+- Export audit list và rollback/restore audit list trả dữ liệu tenant-scoped, newest-first, limit clamp.
+- Gateway forward-only, không query Mongo trực tiếp.
+- FE giữ fallback/mock khi runtime API không khả dụng.
+- Export/rollback/restore mutation route hiện có không đổi.
+
+### Slide 5 - Verify Plan Under Owner No-Test Override
 
 Run allowed checks only:
 - `git diff --check`
@@ -53,10 +58,10 @@ Skipped by instruction:
 - backend runtime smoke
 - FE typecheck/build/browser smoke
 
-### Slide 5 - Commit Plan
+### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(wcms): guard publish restore eligibility`
+- Commit message: `feat(wcms): surface publish audit history`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -69,7 +74,8 @@ One loop commit after backend + frontend + docs handoff are source-local:
 | 2 | `FE-CAD-REPORTS-EXPORT-AUDIT-WIRE-01` | Frontend/API wiring | Reports export calls audit API before local CSV, with fallback. | Source review + `git diff --check`; no FE build. |
 | 3 | `BE-NOTIFICATION-DELIVERY-OUTBOX-01` | Backend/API | Done source-local: record notification delivery outbox rows without real provider delivery. | GitNexus impact + `git diff --check`; no runtime provider smoke. |
 | 4 | `BE-BILLING-REFUND-PROVIDER-READY-01` | Backend/API | Done source-local: queue refund provider outbox without calling payment provider. | GitNexus impact + `git diff --check`; no payment smoke. |
-| 5 | `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` | Backend + Frontend | Done source-local: publish-history marks restorable snapshots and FE blocks unsafe rollback. | GitNexus impact + `git diff --check`; no tests/build. |
+| 5 | `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` | Backend + Frontend | Done/committed: publish-history marks restorable snapshots and FE blocks unsafe rollback. | GitNexus impact + `git diff --check`; no tests/build. |
+| 6 | `BE/FE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01` | Backend + Frontend | Done source-local: export/rollback audit read-model routes and UI panel. | GitNexus impact + `git diff --check`; no tests/build. |
 
 ## Implementation Rules
 
@@ -89,7 +95,8 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE-REPORTS-EXPORT-AUDIT-01` and paired FE wiring committed at `b51dd81`.
 - `BE-NOTIFICATION-DELIVERY-OUTBOX-01` committed at `0aeda2a`.
 - `BE-BILLING-REFUND-PROVIDER-READY-01` committed at `2cc49ef`.
-- `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` is source-local in this loop and pending one-loop commit.
+- `BE/FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-01` committed at `74a992a`.
+- `BE/FE-WCMS-PUBLISH-AUDIT-HISTORY-READ-01` is source-local in this loop and pending one-loop commit.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index

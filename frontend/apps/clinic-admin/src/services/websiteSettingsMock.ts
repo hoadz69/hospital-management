@@ -2,6 +2,8 @@ import type {
   WebsitePublishDiff,
   WebsitePublishHistory,
   WebsitePublishHistoryExportResponse,
+  WebsitePublishHistoryExportList,
+  WebsitePublishRollbackHistory,
   WebsitePublishRollbackResponse,
   WebsitePublishRestoreResponse,
   WebsitePublishResponse,
@@ -213,6 +215,24 @@ export function createMockWebsitePublishHistoryExport(itemCount: number): Websit
   };
 }
 
+export function createMockWebsitePublishHistoryExports(): WebsitePublishHistoryExportList {
+  return {
+    items: [
+      createMockWebsitePublishHistoryExport(createMockWebsitePublishHistory().items.length),
+      {
+        requestId: "mock-export-previous",
+        tenantId: mockTenant.id,
+        status: "recorded-mock",
+        format: "csv",
+        itemCount: 2,
+        requestedBy: "clinic-admin-ui",
+        auditReason: "publish-history.export.previous.mock",
+        createdAt: "2026-05-09T09:30:00.000Z"
+      }
+    ]
+  };
+}
+
 export function createMockWebsitePublishDiff(version: string): WebsitePublishDiff {
   return {
     version,
@@ -243,6 +263,23 @@ export function createMockWebsitePublishRollback(version: string): WebsitePublis
     requestedBy: "clinic-admin-ui",
     auditReason: "rollback.requested.from.mock",
     createdAt: new Date().toISOString()
+  };
+}
+
+export function createMockWebsitePublishRollbackHistory(): WebsitePublishRollbackHistory {
+  return {
+    items: [
+      createMockWebsitePublishRollback("v23"),
+      {
+        requestId: "mock-restore-v22",
+        tenantId: mockTenant.id,
+        sourceVersion: "v22",
+        status: "completed-mock",
+        requestedBy: "clinic-admin-ui",
+        auditReason: "restore.requested.from.mock",
+        createdAt: "2026-05-08T08:15:00.000Z"
+      }
+    ]
   };
 }
 

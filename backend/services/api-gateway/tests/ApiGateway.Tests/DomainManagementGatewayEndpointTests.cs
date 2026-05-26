@@ -233,8 +233,10 @@ public sealed class DomainManagementGatewayEndpointTests
         public Task<HttpResponseMessage> PublishWebsiteAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetPublishHistoryAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RecordPublishHistoryExportAsync(Guid tenantId, WebsitePublishHistoryExportRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListPublishHistoryExportsAsync(Guid tenantId, int? limit, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetPublishDiffAsync(Guid tenantId, string version, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RequestPublishRollbackAsync(Guid tenantId, string version, WebsitePublishRollbackRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> ListPublishRollbackRequestsAsync(Guid tenantId, int? limit, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RestorePublishSnapshotAsync(Guid tenantId, string version, WebsitePublishRestoreRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
     private sealed class RecordingDomainServiceClient : IDomainServiceClient

@@ -662,6 +662,25 @@ public static class Phase4ContractEndpoints
             .WithName("ApiGatewayPhase4RecordPublishHistoryExport")
             .WithSummary("Forwards Website CMS publish history export audit requests to WebsiteCmsService.");
 
+        group.MapGet("/publish-history/export-requests", async (
+            Guid tenantId,
+            int? limit,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.ListPublishHistoryExportsAsync(
+                    tenantId,
+                    limit,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("ApiGatewayPhase4ListPublishHistoryExports")
+            .WithSummary("Forwards Website CMS publish history export audit list requests to WebsiteCmsService.");
+
         group.MapGet("/publish-history/{version}/diff", async (
             Guid tenantId,
             string version,
@@ -701,6 +720,25 @@ public static class Phase4ContractEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("ApiGatewayPhase4RequestPublishRollback")
             .WithSummary("Forwards Website CMS rollback request intents to WebsiteCmsService.");
+
+        group.MapGet("/publish-history/rollback-requests", async (
+            Guid tenantId,
+            int? limit,
+            [FromServices] IWebsiteCmsServiceClient websiteCmsServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await websiteCmsServiceClient.ListPublishRollbackRequestsAsync(
+                    tenantId,
+                    limit,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("ApiGatewayPhase4ListPublishRollbackRequests")
+            .WithSummary("Forwards Website CMS rollback and restore audit list requests to WebsiteCmsService.");
 
         group.MapPost("/publish-history/{version}/restore", async (
             Guid tenantId,

@@ -85,7 +85,9 @@ public sealed class WebsiteCmsEndpointMetadataTests
             ("PUT", "/api/tenants/{tenantId:guid}/website/pages/{pageKey}", PermissionCodes.WebsiteCmsWrite),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish", PermissionCodes.WebsiteCmsWrite),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/export-requests", PermissionCodes.WebsiteCmsRead),
             ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/diff", PermissionCodes.WebsiteCmsRead),
+            ("GET", "/api/tenants/{tenantId:guid}/website/publish-history/rollback-requests", PermissionCodes.WebsiteCmsRead),
             ("POST", "/api/tenants/{tenantId:guid}/website/publish-history/{version}/rollback-requests", PermissionCodes.WebsiteCmsWrite)
         };
 
@@ -148,8 +150,10 @@ public sealed class WebsiteCmsEndpointMetadataTests
             { "PublishWebsite", HttpMethod.Post, "/publish" },
             { "GetPublishHistory", HttpMethod.Get, "/publish-history" },
             { "RecordPublishHistoryExport", HttpMethod.Post, "/publish-history/export-requests" },
+            { "ListPublishHistoryExports", HttpMethod.Get, "/publish-history/export-requests?limit=5" },
             { "GetPublishDiff", HttpMethod.Get, "/publish-history/v1/diff" },
             { "RequestPublishRollback", HttpMethod.Post, "/publish-history/v1/rollback-requests" },
+            { "ListPublishRollbackRequests", HttpMethod.Get, "/publish-history/rollback-requests?limit=5" },
             { "RestorePublishSnapshot", HttpMethod.Post, "/publish-history/v1/restore" }
         };
     }
@@ -406,6 +410,12 @@ public sealed class WebsiteCmsEndpointMetadataTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
 
+        public Task<IReadOnlyList<WebsitePublishRollbackResponse>> ListPublishRollbackRequestsAsync(
+            Guid tenantId,
+            int limit,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
         public Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
             Guid tenantId,
             string version,
@@ -416,6 +426,12 @@ public sealed class WebsiteCmsEndpointMetadataTests
         public Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
             Guid tenantId,
             WebsitePublishHistoryExportRequest request,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
+
+        public Task<IReadOnlyList<WebsitePublishHistoryExportResponse>> ListPublishHistoryExportsAsync(
+            Guid tenantId,
+            int limit,
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Endpoint metadata test only invokes settings read.");
     }

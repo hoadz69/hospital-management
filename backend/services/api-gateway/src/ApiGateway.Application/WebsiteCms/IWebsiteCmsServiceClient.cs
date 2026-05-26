@@ -37,12 +37,24 @@ public interface IWebsiteCmsServiceClient
         string? correlationId,
         CancellationToken cancellationToken);
 
+    Task<HttpResponseMessage> ListPublishHistoryExportsAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
     Task<HttpResponseMessage> GetPublishDiffAsync(Guid tenantId, string version, string? correlationId, CancellationToken cancellationToken);
 
     Task<HttpResponseMessage> RequestPublishRollbackAsync(
         Guid tenantId,
         string version,
         WebsitePublishRollbackRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    Task<HttpResponseMessage> ListPublishRollbackRequestsAsync(
+        Guid tenantId,
+        int? limit,
         string? correlationId,
         CancellationToken cancellationToken);
 

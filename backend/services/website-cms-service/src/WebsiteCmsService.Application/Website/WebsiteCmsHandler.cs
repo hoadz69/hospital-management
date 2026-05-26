@@ -293,6 +293,21 @@ public sealed class WebsiteCmsHandler(
             : Result<WebsitePublishRollbackResponse>.Success(response);
     }
 
+    public async Task<Result<WebsitePublishRollbackHistoryResponse>> ListPublishRollbackRequestsAsync(
+        Guid tenantId,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishRollbackHistoryResponse>.Failure(scopeError);
+        }
+
+        var items = await repository.ListPublishRollbackRequestsAsync(tenantId, ClampHistoryLimit(limit), cancellationToken);
+        return Result<WebsitePublishRollbackHistoryResponse>.Success(new WebsitePublishRollbackHistoryResponse(items));
+    }
+
     public async Task<Result<WebsitePublishRestoreResponse>> RestorePublishSnapshotAsync(
         Guid tenantId,
         string version,
@@ -364,6 +379,26 @@ public sealed class WebsiteCmsHandler(
 
         var response = await repository.RecordPublishHistoryExportAsync(tenantId, request, cancellationToken);
         return Result<WebsitePublishHistoryExportResponse>.Success(response);
+    }
+
+    public async Task<Result<WebsitePublishHistoryExportListResponse>> ListPublishHistoryExportsAsync(
+        Guid tenantId,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
+        var scopeError = ValidateTenantScope(tenantId);
+        if (scopeError is not null)
+        {
+            return Result<WebsitePublishHistoryExportListResponse>.Failure(scopeError);
+        }
+
+        var items = await repository.ListPublishHistoryExportsAsync(tenantId, ClampHistoryLimit(limit), cancellationToken);
+        return Result<WebsitePublishHistoryExportListResponse>.Success(new WebsitePublishHistoryExportListResponse(items));
+    }
+
+    private static int ClampHistoryLimit(int? limit)
+    {
+        return Math.Clamp(limit.GetValueOrDefault(5), 1, 25);
     }
 
     private Error? ValidateTenantScope(Guid tenantId)

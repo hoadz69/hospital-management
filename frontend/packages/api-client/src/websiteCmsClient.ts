@@ -1,10 +1,12 @@
 import type {
   WebsitePublishHistory,
   WebsitePublishHistoryExportRequest,
+  WebsitePublishHistoryExportList,
   WebsitePublishHistoryExportResponse,
   WebsitePublishHistoryItem,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
+  WebsitePublishRollbackHistory,
   WebsitePublishRollbackRequest,
   WebsitePublishRollbackResponse,
   WebsitePublishRestoreRequest,
@@ -59,6 +61,8 @@ type BackendWebsitePublishHistoryExportResponse = Partial<Record<keyof WebsitePu
   createdAtUtc?: unknown;
 };
 
+type BackendWebsitePublishHistoryExportList = Partial<Record<keyof WebsitePublishHistoryExportList, unknown>>;
+
 type BackendWebsitePublishDiff = Partial<Record<keyof WebsitePublishDiff, unknown>>;
 
 type BackendWebsitePublishDiffRow = Partial<Record<keyof WebsitePublishDiffRow, unknown>>;
@@ -66,6 +70,8 @@ type BackendWebsitePublishDiffRow = Partial<Record<keyof WebsitePublishDiffRow, 
 type BackendWebsitePublishRollbackResponse = Partial<Record<keyof WebsitePublishRollbackResponse, unknown>> & {
   createdAtUtc?: unknown;
 };
+
+type BackendWebsitePublishRollbackHistory = Partial<Record<keyof WebsitePublishRollbackHistory, unknown>>;
 
 type BackendWebsitePublishRestoreResponse = Partial<Record<keyof WebsitePublishRestoreResponse, unknown>> & {
   restoredAtUtc?: unknown;
@@ -91,8 +97,10 @@ export type WebsiteCmsClient = {
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
   recordPublishHistoryExport(payload: WebsitePublishHistoryExportRequest): Promise<WebsitePublishHistoryExportResponse>;
+  listPublishHistoryExports(limit?: number): Promise<WebsitePublishHistoryExportList>;
   getPublishDiff(version: string): Promise<WebsitePublishDiff>;
   requestPublishRollback(version: string, payload: WebsitePublishRollbackRequest): Promise<WebsitePublishRollbackResponse>;
+  listPublishRollbackRequests(limit?: number): Promise<WebsitePublishRollbackHistory>;
   restorePublishSnapshot(version: string, payload: WebsitePublishRestoreRequest): Promise<WebsitePublishRestoreResponse>;
 };
 
@@ -102,8 +110,10 @@ export type {
   WebsiteLogoAssetResponse,
   WebsitePublishDiff,
   WebsitePublishDiffRow,
+  WebsitePublishHistoryExportList,
   WebsitePublishHistoryExportRequest,
   WebsitePublishHistoryExportResponse,
+  WebsitePublishRollbackHistory,
   WebsitePublishRollbackRequest,
   WebsitePublishRollbackResponse,
   WebsitePublishRestoreRequest,
@@ -322,6 +332,11 @@ function adaptPublishHistoryExport(raw: BackendWebsitePublishHistoryExportRespon
   };
 }
 
+function adaptPublishHistoryExportList(raw: BackendWebsitePublishHistoryExportList): WebsitePublishHistoryExportList {
+  const items = Array.isArray(raw.items) ? raw.items.filter(isRecord).map(adaptPublishHistoryExport) : [];
+  return { items };
+}
+
 function adaptPublishDiffRow(raw: BackendWebsitePublishDiffRow): WebsitePublishDiffRow {
   return {
     key: toString(raw.key, "metadata"),
@@ -350,6 +365,11 @@ function adaptPublishRollback(raw: BackendWebsitePublishRollbackResponse): Websi
     auditReason: toString(raw.auditReason, ""),
     createdAt: toString(raw.createdAt, toString(raw.createdAtUtc, ""))
   };
+}
+
+function adaptPublishRollbackHistory(raw: BackendWebsitePublishRollbackHistory): WebsitePublishRollbackHistory {
+  const items = Array.isArray(raw.items) ? raw.items.filter(isRecord).map(adaptPublishRollback) : [];
+  return { items };
 }
 
 function adaptPublishRestore(raw: BackendWebsitePublishRestoreResponse): WebsitePublishRestoreResponse {
@@ -523,6 +543,13 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       return adaptPublishHistoryExport(raw);
     },
 
+    async listPublishHistoryExports(limit = 5) {
+      const raw = await http.request<BackendWebsitePublishHistoryExportList>(
+        `/api/tenants/${tenantId()}/website/publish-history/export-requests?limit=${encodeURIComponent(String(limit))}`
+      );
+      return adaptPublishHistoryExportList(raw);
+    },
+
     async getPublishDiff(version) {
       const raw = await http.request<BackendWebsitePublishDiff>(
         `/api/tenants/${tenantId()}/website/publish-history/${encodeURIComponent(version)}/diff`
@@ -539,6 +566,13 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
         }
       );
       return adaptPublishRollback(raw);
+    },
+
+    async listPublishRollbackRequests(limit = 5) {
+      const raw = await http.request<BackendWebsitePublishRollbackHistory>(
+        `/api/tenants/${tenantId()}/website/publish-history/rollback-requests?limit=${encodeURIComponent(String(limit))}`
+      );
+      return adaptPublishRollbackHistory(raw);
     },
 
     async restorePublishSnapshot(version, payload) {

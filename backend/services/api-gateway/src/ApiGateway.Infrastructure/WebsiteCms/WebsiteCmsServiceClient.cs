@@ -120,6 +120,18 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
             cancellationToken,
             JsonContent.Create(request));
 
+    public Task<HttpResponseMessage> ListPublishHistoryExportsAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/website/publish-history/export-requests?limit={limit.GetValueOrDefault(5)}",
+            tenantId,
+            correlationId,
+            cancellationToken);
+
     public Task<HttpResponseMessage> GetPublishDiffAsync(
         Guid tenantId,
         string version,
@@ -145,6 +157,18 @@ public sealed class WebsiteCmsServiceClient : IWebsiteCmsServiceClient
             correlationId,
             cancellationToken,
             JsonContent.Create(request));
+
+    public Task<HttpResponseMessage> ListPublishRollbackRequestsAsync(
+        Guid tenantId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/website/publish-history/rollback-requests?limit={limit.GetValueOrDefault(5)}",
+            tenantId,
+            correlationId,
+            cancellationToken);
 
     public Task<HttpResponseMessage> RestorePublishSnapshotAsync(
         Guid tenantId,

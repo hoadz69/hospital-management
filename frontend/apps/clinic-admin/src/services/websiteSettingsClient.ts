@@ -4,8 +4,10 @@ import {
   type WebsitePage,
   type WebsitePageMutationRequest,
   type WebsitePublishDiff,
+  type WebsitePublishHistoryExportList,
   type WebsitePublishHistoryExportRequest,
   type WebsitePublishHistoryExportResponse,
+  type WebsitePublishRollbackHistory,
   type WebsitePublishRollbackRequest,
   type WebsitePublishRollbackResponse,
   type WebsitePublishRestoreRequest,
@@ -21,7 +23,9 @@ import {
   createMockWebsitePublishDiff,
   createMockWebsitePublishHistory,
   createMockWebsitePublishHistoryExport,
+  createMockWebsitePublishHistoryExports,
   createMockWebsitePublishRollback,
+  createMockWebsitePublishRollbackHistory,
   createMockWebsitePublishRestore,
   createMockWebsitePublishResponse,
   createMockWebsiteSettingsSnapshot,
@@ -44,6 +48,14 @@ export type WebsitePublishDiffResult = WebsitePublishDiff & {
   source: "api" | "mock";
 };
 
+export type WebsitePublishHistoryExportListResult = WebsitePublishHistoryExportList & {
+  source: "api" | "mock";
+};
+
+export type WebsitePublishRollbackHistoryResult = WebsitePublishRollbackHistory & {
+  source: "api" | "mock";
+};
+
 export type ClinicWebsiteSettingsClient = {
   loadWebsiteSettings(): Promise<WebsiteSettingsSnapshot>;
   saveWebsiteSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettingsSnapshot>;
@@ -59,11 +71,13 @@ export type ClinicWebsiteSettingsClient = {
   recordPublishHistoryExport(
     payload: WebsitePublishHistoryExportRequest
   ): Promise<WebsitePublishHistoryExportResponse & { source: "api" | "mock" }>;
+  listPublishHistoryExports(limit?: number): Promise<WebsitePublishHistoryExportListResult>;
   getPublishDiff(version: string): Promise<WebsitePublishDiffResult>;
   requestPublishRollback(
     version: string,
     payload: WebsitePublishRollbackRequest
   ): Promise<WebsitePublishRollbackResponse & { source: "api" | "mock" }>;
+  listPublishRollbackRequests(limit?: number): Promise<WebsitePublishRollbackHistoryResult>;
   restorePublishSnapshot(
     version: string,
     payload: WebsitePublishRestoreRequest
@@ -232,6 +246,13 @@ export function createClinicWebsiteSettingsClient(
         });
       },
 
+      listPublishHistoryExports() {
+        return Promise.resolve({
+          ...createMockWebsitePublishHistoryExports(),
+          source: "mock" as const
+        });
+      },
+
       getPublishDiff(version) {
         return Promise.resolve({
           ...createMockWebsitePublishDiff(version),
@@ -242,6 +263,13 @@ export function createClinicWebsiteSettingsClient(
       requestPublishRollback(version) {
         return Promise.resolve({
           ...createMockWebsitePublishRollback(version),
+          source: "mock" as const
+        });
+      },
+
+      listPublishRollbackRequests() {
+        return Promise.resolve({
+          ...createMockWebsitePublishRollbackHistory(),
           source: "mock" as const
         });
       },
@@ -421,6 +449,31 @@ export function createClinicWebsiteSettingsClient(
       }
     },
 
+    async listPublishHistoryExports(limit = 5) {
+      if (!realClient) {
+        return {
+          ...createMockWebsitePublishHistoryExports(),
+          source: "mock" as const
+        };
+      }
+
+      try {
+        return {
+          ...(await realClient.listPublishHistoryExports(limit)),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          ...createMockWebsitePublishHistoryExports(),
+          source: "mock" as const
+        };
+      }
+    },
+
     async getPublishDiff(version) {
       if (!realClient) {
         return {
@@ -466,6 +519,31 @@ export function createClinicWebsiteSettingsClient(
 
         return {
           ...createMockWebsitePublishRollback(version),
+          source: "mock" as const
+        };
+      }
+    },
+
+    async listPublishRollbackRequests(limit = 5) {
+      if (!realClient) {
+        return {
+          ...createMockWebsitePublishRollbackHistory(),
+          source: "mock" as const
+        };
+      }
+
+      try {
+        return {
+          ...(await realClient.listPublishRollbackRequests(limit)),
+          source: "api" as const
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          ...createMockWebsitePublishRollbackHistory(),
           source: "mock" as const
         };
       }

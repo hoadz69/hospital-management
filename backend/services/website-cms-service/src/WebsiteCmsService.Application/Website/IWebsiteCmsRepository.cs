@@ -37,6 +37,11 @@ public interface IWebsiteCmsRepository
         WebsitePublishRollbackRequest request,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<WebsitePublishRollbackResponse>> ListPublishRollbackRequestsAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
+
     Task<WebsitePublishRestoreResponse?> RestorePublishSnapshotAsync(
         Guid tenantId,
         string version,
@@ -46,5 +51,10 @@ public interface IWebsiteCmsRepository
     Task<WebsitePublishHistoryExportResponse> RecordPublishHistoryExportAsync(
         Guid tenantId,
         WebsitePublishHistoryExportRequest request,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<WebsitePublishHistoryExportResponse>> ListPublishHistoryExportsAsync(
+        Guid tenantId,
+        int limit,
         CancellationToken cancellationToken);
 }

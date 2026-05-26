@@ -301,6 +301,12 @@ public sealed record WebsitePublishRollbackResponse(
     DateTimeOffset CreatedAtUtc);
 
 /// <summary>
+/// Response danh sách audit rollback/restore publish gần nhất của Website CMS.
+/// </summary>
+/// <param name="Items">Các rollback/restore request gần nhất trong tenant.</param>
+public sealed record WebsitePublishRollbackHistoryResponse(IReadOnlyList<WebsitePublishRollbackResponse> Items);
+
+/// <summary>
 /// Request restore nội dung Website CMS từ một publish snapshot đã lưu.
 /// </summary>
 /// <param name="RequestedBy">Người hoặc hệ thống yêu cầu restore để phục vụ audit.</param>
@@ -365,3 +371,9 @@ public sealed record WebsitePublishHistoryExportResponse(
     string RequestedBy,
     string AuditReason,
     DateTimeOffset CreatedAtUtc);
+
+/// <summary>
+/// Response danh sách audit export publish-history gần nhất của Website CMS.
+/// </summary>
+/// <param name="Items">Các export audit request gần nhất trong tenant.</param>
+public sealed record WebsitePublishHistoryExportListResponse(IReadOnlyList<WebsitePublishHistoryExportResponse> Items);

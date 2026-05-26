@@ -163,6 +163,15 @@ public static class WebsiteCmsEndpoints
             .WithName("WebsiteCmsServiceRecordPublishHistoryExport")
             .WithSummary("Records an audit intent for exporting Website CMS publish history.");
 
+        group.MapGet("/publish-history/export-requests", async (
+            Guid tenantId,
+            int? limit,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.ListPublishHistoryExportsAsync(tenantId, limit, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("WebsiteCmsServiceListPublishHistoryExports")
+            .WithSummary("Gets recent Website CMS publish history export audit rows.");
+
         group.MapGet("/publish-history/{version}/diff", async (
             Guid tenantId,
             string version,
@@ -181,6 +190,15 @@ public static class WebsiteCmsEndpoints
             .RequirePermission(PermissionCodes.WebsiteCmsWrite)
             .WithName("WebsiteCmsServiceRequestPublishRollback")
             .WithSummary("Records a provider-free Website CMS publish rollback request intent.");
+
+        group.MapGet("/publish-history/rollback-requests", async (
+            Guid tenantId,
+            int? limit,
+            WebsiteCmsHandler handler,
+            CancellationToken cancellationToken) => ToResult(await handler.ListPublishRollbackRequestsAsync(tenantId, limit, cancellationToken)))
+            .RequirePermission(PermissionCodes.WebsiteCmsRead)
+            .WithName("WebsiteCmsServiceListPublishRollbackRequests")
+            .WithSummary("Gets recent Website CMS rollback and restore audit rows.");
 
         group.MapPost("/publish-history/{version}/restore", async (
             Guid tenantId,
