@@ -6,40 +6,40 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-WCMS-PUBLISH-AUDIT-HISTORY-WIRE-01 - Implemented/source-local/no-test.**
+**FE-NOTIFICATION-DELIVERY-OUTBOX-WIRE-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Clinic Admin Publish History hiển thị export/rollback audit gần nhất từ Website CMS read-model API, giữ fallback/mock và layout hiện tại.
+- Clinic Admin Notification Preferences hiển thị delivery outbox provider-free gần nhất từ Notification Service read-model API, giữ fallback/mock và layout hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/websiteCms.ts`
-- `frontend/packages/api-client/src/websiteCmsClient.ts`
-- `frontend/apps/clinic-admin/src/services/websiteSettingsMock.ts`
-- `frontend/apps/clinic-admin/src/services/websiteSettingsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/PublishHistoryPage.vue`
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không đổi export/rollback/restore mutation behavior.
-- Không tạo confirm modal hoặc audit detail drawer.
+- Không gọi provider delivery thật.
+- Không đổi preference/test-probe mutation behavior.
+- Không tạo delivery detail drawer.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Publish History vẫn tải list/diff/export/rollback như hiện tại. Panel `Recent audit` hiển thị tối đa 4 dòng export/rollback mới nhất, gồm status, thời gian, actor/reason ngắn.
+Notification Preferences vẫn tải preferences và test-probe history như hiện tại. Panel `Provider queue gần nhất` hiển thị tối đa 5 delivery intent gồm event, status, channel, digest và thời điểm.
 
 ### Slide 2 - API Client Boundary
 
-Shared Website CMS API adapter thêm `listPublishHistoryExports` và `listPublishRollbackRequests`; app-level client bọc API/mock fallback giống các Website CMS actions khác.
+Shared Clinic Operations API adapter thêm `listTenantNotificationDeliveryOutbox`; app-level client bọc API/mock fallback giống test-probe history.
 
 ### Slide 3 - Frontend Acceptance
 
-- Export/rollback history API mode render được khi runtime trả `items`.
-- Mock fallback render cùng shape khi API/env không khả dụng.
-- Existing export/rollback/restore actions không đổi route/body.
+- Delivery outbox API mode render được khi runtime trả `items`.
+- Mock fallback empty-state không phá UI khi API/env không khả dụng.
+- Sau test probe API success, panel delivery outbox refresh lại.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -59,7 +59,8 @@ Skipped:
 
 - Reports export audit FE/BE loop committed at `b51dd81`.
 - WCMS restore eligibility FE wiring committed at `74a992a`.
-- WCMS publish audit history wiring is source-local in the current loop and pending one-loop commit with backend read-model.
+- WCMS publish audit history wiring committed at `0a58d81`.
+- Notification delivery outbox wiring is source-local in the current loop and pending one-loop commit with backend read-model.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

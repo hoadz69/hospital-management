@@ -108,6 +108,18 @@ public interface ITenantNotificationRepository
         Guid tenantId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đọc các delivery outbox row provider-free gần nhất của một tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery intent.</param>
+    /// <param name="limit">Số dòng tối đa cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
+    Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -139,4 +151,13 @@ public sealed record TenantNotificationPreferencesQueryResult(
 /// <param name="Total">Tổng số probe của tenant hiện tại.</param>
 public sealed record TenantNotificationTestProbeQueryResult(
     IReadOnlyList<TenantNotificationTestProbeResponse> Items,
+    int Total);
+
+/// <summary>
+/// Kết quả đọc delivery outbox từ repository.
+/// </summary>
+/// <param name="Items">Các delivery intent đã map sang shared contract.</param>
+/// <param name="Total">Tổng số delivery intent của tenant hiện tại.</param>
+public sealed record TenantNotificationDeliveryOutboxQueryResult(
+    IReadOnlyList<TenantNotificationDeliveryOutboxItem> Items,
     int Total);

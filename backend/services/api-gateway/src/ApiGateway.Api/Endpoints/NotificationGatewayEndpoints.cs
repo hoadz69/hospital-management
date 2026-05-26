@@ -108,6 +108,22 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListTenantNotificationTestProbes");
 
+        // Forward delivery outbox read-model; Gateway chỉ relay queue visibility, không claim provider work.
+        group.MapGet("/delivery-outbox", async (
+            Guid tenantId,
+            int? limit,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListTenantNotificationDeliveryOutboxAsync(
+                tenantId,
+                limit,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListTenantNotificationDeliveryOutbox");
+
         // Forward test probe provider-free; Notification Service ghi audit, Gateway không gọi provider delivery.
         group.MapPost("/test-probes", async (
             Guid tenantId,

@@ -172,3 +172,41 @@ public sealed record TenantNotificationTestProbeResponse(
 public sealed record TenantNotificationTestProbeListResponse(
     IReadOnlyList<TenantNotificationTestProbeResponse> Items,
     int Total);
+
+/// <summary>
+/// Một dòng delivery outbox provider-free đã được queue cho tenant notification.
+/// </summary>
+/// <param name="Id">ID outbox row dùng để worker/provider slice sau claim và audit.</param>
+/// <param name="TenantId">Tenant sở hữu delivery intent.</param>
+/// <param name="SourceType">Nguồn tạo intent, hiện là test-probe.</param>
+/// <param name="SourceId">ID nghiệp vụ nguồn tạo outbox row.</param>
+/// <param name="EventId">Mã sự kiện notification cần delivery.</param>
+/// <param name="EventLabel">Nhãn sự kiện an toàn để hiển thị cho Clinic Admin.</param>
+/// <param name="Channel">Channel cần delivery như in-app, email, sms hoặc zalo-oa.</param>
+/// <param name="DigestMode">Digest mode đã ghi tại thời điểm queue.</param>
+/// <param name="QuietHoursEnabled">Cho biết quiet hours đang bật khi intent được tạo.</param>
+/// <param name="Status">Trạng thái delivery intent provider-free hiện tại.</param>
+/// <param name="CreatedAtUtc">Thời điểm queue intent theo UTC.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, hiện là read-model PostgreSQL.</param>
+public sealed record TenantNotificationDeliveryOutboxItem(
+    Guid Id,
+    Guid TenantId,
+    string SourceType,
+    Guid SourceId,
+    string EventId,
+    string EventLabel,
+    string Channel,
+    string DigestMode,
+    bool QuietHoursEnabled,
+    string Status,
+    DateTimeOffset CreatedAtUtc,
+    string Source);
+
+/// <summary>
+/// Response danh sách delivery outbox gần nhất của một tenant.
+/// </summary>
+/// <param name="Items">Các delivery intent provider-free đã ghi nhận theo tenant.</param>
+/// <param name="Total">Tổng số delivery intent của tenant hiện tại.</param>
+public sealed record TenantNotificationDeliveryOutboxListResponse(
+    IReadOnlyList<TenantNotificationDeliveryOutboxItem> Items,
+    int Total);

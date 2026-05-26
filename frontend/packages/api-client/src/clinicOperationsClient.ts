@@ -56,6 +56,8 @@ import type {
   StaffMember,
   StaffRole,
   StaffStatus,
+  TenantNotificationDeliveryOutboxItem,
+  TenantNotificationDeliveryOutboxListResponse,
   TenantNotificationInboxItem,
   TenantNotificationInboxResponse,
   TenantNotificationListQuery,
@@ -166,6 +168,12 @@ type BackendTenantNotificationTestProbeResponse = Partial<Record<keyof TenantNot
 
 type BackendTenantNotificationTestProbeListResponse = ItemsEnvelope<BackendTenantNotificationTestProbeResponse>;
 
+type BackendTenantNotificationDeliveryOutboxItem = Partial<Record<keyof TenantNotificationDeliveryOutboxItem, unknown>> & {
+  createdAtUtc?: unknown;
+};
+
+type BackendTenantNotificationDeliveryOutboxListResponse = ItemsEnvelope<BackendTenantNotificationDeliveryOutboxItem>;
+
 type BackendReportExportResponse = Partial<Record<keyof ReportExportResponse, unknown>> & {
   createdAtUtc?: unknown;
 };
@@ -240,6 +248,7 @@ export type ClinicOperationsClient = {
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
+  listTenantNotificationDeliveryOutbox(limit?: number): Promise<TenantNotificationDeliveryOutboxListResponse>;
   registerTenantNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
@@ -774,6 +783,33 @@ function adaptNotificationTestProbeList(
   };
 }
 
+function adaptNotificationDeliveryOutboxItem(raw: BackendTenantNotificationDeliveryOutboxItem): TenantNotificationDeliveryOutboxItem {
+  return {
+    id: toString(raw.id, "unknown-notification-delivery-outbox"),
+    tenantId: toString(raw.tenantId, ""),
+    sourceType: toString(raw.sourceType, "test-probe"),
+    sourceId: toString(raw.sourceId, ""),
+    eventId: toString(raw.eventId, ""),
+    eventLabel: toString(raw.eventLabel, "Notification"),
+    channel: toNotificationPreferenceChannel(raw.channel) ?? "in-app",
+    digestMode: toNotificationDigestMode(raw.digestMode),
+    quietHoursEnabled: typeof raw.quietHoursEnabled === "boolean" ? raw.quietHoursEnabled : false,
+    status: toString(raw.status, "queued-provider-free"),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    source: toString(raw.source, "read-model")
+  };
+}
+
+function adaptNotificationDeliveryOutboxList(
+  raw: BackendTenantNotificationDeliveryOutboxListResponse | BackendTenantNotificationDeliveryOutboxItem[]
+): TenantNotificationDeliveryOutboxListResponse {
+  const items = unwrapItems(raw).filter(isRecord).map(adaptNotificationDeliveryOutboxItem);
+  return {
+    items,
+    total: unwrapTotal(raw, items.length)
+  };
+}
+
 function adaptReportExport(raw: BackendReportExportResponse): ReportExportResponse {
   return {
     id: toString(raw.id, "unknown-report-export"),
@@ -1163,6 +1199,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/notifications/test-probes${buildLimitQuery(limit)}`
       );
       return adaptNotificationTestProbeList(raw);
+    },
+
+    async listTenantNotificationDeliveryOutbox(limit) {
+      const raw = await http.request<BackendTenantNotificationDeliveryOutboxListResponse | BackendTenantNotificationDeliveryOutboxItem[]>(
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildLimitQuery(limit)}`
+      );
+      return adaptNotificationDeliveryOutboxList(raw);
     },
 
     async registerTenantNotificationTestProbe(request) {

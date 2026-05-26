@@ -18,7 +18,10 @@ import {
   type PreferenceRow
 } from "../components/notificationPreferencesModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
-import type { TenantNotificationTestProbeResponse } from "@clinic-saas/shared-types";
+import type {
+  TenantNotificationDeliveryOutboxItem,
+  TenantNotificationTestProbeResponse
+} from "@clinic-saas/shared-types";
 
 type NotificationPreferenceActionDraft = {
   label: string;
@@ -36,11 +39,14 @@ const preferenceSyncing = ref(false);
 const testProbe = ref<NotificationTestProbe | null>(null);
 const testProbeHistory = ref<TenantNotificationTestProbeResponse[]>([]);
 const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
+const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
+const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
 onMounted(() => {
   void loadNotificationPreferences();
   void loadNotificationTestProbeHistory();
+  void loadNotificationDeliveryOutbox();
 });
 
 async function loadNotificationPreferences() {
@@ -81,6 +87,17 @@ async function loadNotificationTestProbeHistory() {
   } catch {
     testProbeHistory.value = [];
     testProbeHistorySource.value = "local";
+  }
+}
+
+async function loadNotificationDeliveryOutbox() {
+  try {
+    const response = await clinicOperationsClient.listNotificationDeliveryOutbox(5);
+    deliveryOutboxRows.value = response.items;
+    deliveryOutboxSource.value = response.source;
+  } catch {
+    deliveryOutboxRows.value = [];
+    deliveryOutboxSource.value = "local";
   }
 }
 
@@ -187,6 +204,7 @@ async function recordProbeAction() {
     if (response.source === "api") {
       testProbeHistory.value = [response.items, ...testProbeHistory.value.filter((item) => item.id !== response.items.id)].slice(0, 5);
       testProbeHistorySource.value = "api";
+      await loadNotificationDeliveryOutbox();
     }
   } catch {
     preferenceSource.value = "local";
@@ -306,6 +324,19 @@ async function recordProbeAction() {
         <li v-for="probe in testProbeHistory" :key="probe.id">
           <strong>{{ probe.eventLabel }}</strong>
           <span>{{ probe.status }} · {{ probe.channels.join(", ") || "none" }} · {{ probe.createdAtUtc }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="deliveryOutboxRows.length > 0" class="test-probe-history-card" aria-labelledby="delivery-outbox-title">
+      <div class="history-card-heading">
+        <p>{{ deliveryOutboxSource === "api" ? "API delivery outbox" : "Local delivery outbox" }}</p>
+        <h3 id="delivery-outbox-title">Provider queue gần nhất</h3>
+      </div>
+      <ul>
+        <li v-for="row in deliveryOutboxRows" :key="row.id">
+          <strong>{{ row.eventLabel }}</strong>
+          <span>{{ row.status }} · {{ row.channel }} · {{ row.digestMode }} · {{ row.createdAtUtc }}</span>
         </li>
       </ul>
     </section>

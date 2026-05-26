@@ -106,6 +106,19 @@ public static class TenantNotificationEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("ListTenantNotificationTestProbes");
 
+        // Đọc delivery outbox provider-free để UI thấy queue chờ worker/provider xử lý.
+        group.MapGet("/delivery-outbox", async (
+            Guid tenantId,
+            int? limit,
+            TenantNotificationHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.ListDeliveryOutboxAsync(tenantId, limit ?? 5, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("ListTenantNotificationDeliveryOutbox");
+
         // Ghi nhận test notification provider-free; route này không gọi Email/SMS/Zalo trực tiếp.
         group.MapPost("/test-probes", async (
             Guid tenantId,

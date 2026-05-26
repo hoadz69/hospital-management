@@ -412,6 +412,45 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         return new TenantNotificationTestProbeQueryResult(items, total);
     }
 
+    /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        var command = new CommandDefinition(
+            """
+            SELECT id AS Id,
+                   tenant_id AS TenantId,
+                   source_type AS SourceType,
+                   source_id AS SourceId,
+                   event_id AS EventId,
+                   event_label AS EventLabel,
+                   channel AS Channel,
+                   digest_mode AS DigestMode,
+                   quiet_hours_enabled AS QuietHoursEnabled,
+                   status AS Status,
+                   created_at_utc AS CreatedAtUtc,
+                   'read-model' AS Source
+            FROM notification.tenant_notification_delivery_outbox
+            WHERE tenant_id = @TenantId
+            ORDER BY created_at_utc DESC
+            LIMIT @Limit;
+
+            SELECT count(*)
+            FROM notification.tenant_notification_delivery_outbox
+            WHERE tenant_id = @TenantId;
+            """,
+            new { TenantId = tenantId, Limit = limit },
+            cancellationToken: cancellationToken);
+
+        using var grid = await db.QueryMultipleAsync(command);
+        var items = (await grid.ReadAsync<TenantNotificationDeliveryOutboxItem>()).AsList();
+        var total = await grid.ReadSingleAsync<int>();
+        return new TenantNotificationDeliveryOutboxQueryResult(items, total);
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 
     private static Task InsertReadAuditAsync(

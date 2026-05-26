@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-NOTIFICATION-DELIVERY-OUTBOX-WIRE-01**: Implemented/source-local/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client now expose Notification delivery outbox reads with mock empty fallback; Notification Preferences loads provider-free queue rows, renders a compact `Provider queue gần nhất` panel, and refreshes it after API test-probe success. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-WCMS-PUBLISH-AUDIT-HISTORY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Website CMS types/API adapter and Clinic Admin Website Settings client now expose export/rollback audit list reads with mock fallback; Publish History loads both lists, merges/sorts them, and renders a compact `Recent audit` panel next to existing history actions. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-WCMS-PUBLISH-RESTORE-ELIGIBILITY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Website CMS publish-history type/API adapter and Clinic Admin Publish History now consume `canRestore`; mock data and local model mark LIVE as non-restorable; Rollback is disabled for non-restorable snapshots and UI copy explains restore only runs for API-marked restorable snapshots. No layout/Figma change, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
 - **FE-CAD-REPORTS-EXPORT-AUDIT-WIRE-01**: Implemented/source-local/no-test per owner override. Clinic Admin Reports `Export CSV` now calls `registerReportExportRequest` through shared/app Clinic Operations clients before downloading the existing local CSV snapshot; UI reports API-backed audit when available and keeps local fallback if env/API is unavailable. No layout/Figma change, chart aggregation, FE typecheck/build, browser smoke, backend runtime smoke, or FE/BE tests in this slice.
@@ -165,7 +166,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Commit current WCMS publish audit history BE/FE loop; do not push.
+1. Commit current Notification delivery outbox BE/FE loop; do not push.
 2. FE local-draft cleanup remains paused.
 3. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
 4. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.

@@ -20,6 +20,7 @@ import type {
   PatientProfileAccessAudit,
   PatientListQuery,
   RegisterPatientProfileAccessRequest,
+  TenantNotificationDeliveryOutboxItem,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
@@ -102,6 +103,7 @@ export type ClinicOperationsClient = {
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
+  listNotificationDeliveryOutbox(limit?: number): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
   registerNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
@@ -614,6 +616,15 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
     listNotificationTestProbes(limit) {
       return withListFallback(
         async (client) => (await client.listTenantNotificationTestProbes(limit)).items,
+        () => [],
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    listNotificationDeliveryOutbox(limit) {
+      return withListFallback(
+        async (client) => (await client.listTenantNotificationDeliveryOutbox(limit)).items,
         () => [],
         realClient,
         fallbackEnabled

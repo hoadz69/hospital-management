@@ -104,3 +104,23 @@ export type TenantNotificationTestProbeListResponse = {
   items: TenantNotificationTestProbeResponse[];
   total: number;
 };
+
+export type TenantNotificationDeliveryOutboxItem = {
+  id: string;
+  tenantId: string;
+  sourceType: string;
+  sourceId: string;
+  eventId: string;
+  eventLabel: string;
+  channel: NotificationPreferenceChannelValue;
+  digestMode: NotificationDigestModeValue;
+  quietHoursEnabled: boolean;
+  status: string;
+  createdAtUtc: string;
+  source: string;
+};
+
+export type TenantNotificationDeliveryOutboxListResponse = {
+  items: TenantNotificationDeliveryOutboxItem[];
+  total: number;
+};
