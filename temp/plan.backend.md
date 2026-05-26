@@ -6,6 +6,46 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**BE-CAD-APPOINTMENTS-STATUS-AUDIT-01 — Implemented/source-local.**
+
+Goal:
+- Make Clinic Admin appointment status updates auditable instead of a bare status mutation.
+
+Scope:
+- Booking Service Application validation and audit entry construction.
+- Booking Service Dapper repository transaction that updates appointment status and inserts audit row.
+- SQL migration for `booking.appointment_status_audit_logs`.
+- Focused handler/endpoint/repository tests.
+- No audit timeline read API, workflow state machine, notification fan-out, runtime migration apply, seed data, or runtime API smoke.
+
+Files touched:
+- `backend/services/booking-service/src/BookingService.Api/Endpoints/BookingEndpoints.cs`
+- `backend/services/booking-service/src/BookingService.Application/Appointments/IAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Application/BookingHandler.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Persistence/DapperAppointmentRepository.cs`
+- `backend/services/booking-service/src/BookingService.Infrastructure/Migrations/0005_create_appointment_status_audit_logs.sql`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingEndpointTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/BookingHandlerTests.cs`
+- `backend/services/booking-service/tests/BookingService.Tests/DapperAppointmentRepositoryTests.cs`
+
+Acceptance criteria:
+- `PATCH /api/tenants/{tenantId}/appointments/{appointmentId}/status` requires non-empty `auditReason`.
+- Unsupported appointment status returns `400`.
+- Repository writes appointment status update and audit insert in one transaction.
+- Audit table is tenant-owned and indexed by tenant/appointment/created time for a future timeline read API.
+
+Verify:
+```txt
+GitNexus impact LOW for Booking UpdateStatusAsync and Dapper UpdateAsync paths.
+TDD RED confirmed missing handler overload/audit entry/repository method.
+BookingService focused tests PASS 28/28.
+git diff --check PASS with LF/CRLF warnings only.
+Full backend build/test, runtime migration/API smoke skipped by owner no-test instruction; no seeded appointment runtime dataset prepared.
+```
+
+Current stopping point:
+- Source-local verified. Ready for commit split after GitNexus detect.
+
 **BE-CAD-APPOINTMENTS-SERVER-FILTER-01 — Implemented/source-local.**
 
 Goal:

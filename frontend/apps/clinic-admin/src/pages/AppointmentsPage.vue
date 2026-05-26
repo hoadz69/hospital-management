@@ -230,7 +230,11 @@ async function updateStatus(appointment: Appointment, newStatus: AppointmentStat
   errorMessage.value = "";
 
   try {
-    const saved = await clinicOperationsClient.updateAppointmentStatus(appointment.id, newStatus);
+    const saved = await clinicOperationsClient.updateAppointmentStatus(
+      appointment.id,
+      newStatus,
+      `Clinic Admin changed appointment status from ${previousStatus} to ${newStatus}`
+    );
     appointments.value = appointments.value.map((item) => (item.id === saved.id ? saved : item));
     selectedAppointmentId.value = saved.id;
     drawerMessage.value = "Da cap nhat trang thai lich hen.";

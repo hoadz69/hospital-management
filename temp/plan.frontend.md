@@ -6,6 +6,32 @@ File nay la active plan ngan. Khong append full history/log/diff vao day. Histor
 
 ## Current Active Slice
 
+**FE-CAD-APPOINTMENTS-STATUS-AUDIT-WIRE-01 — Implemented/source-local.**
+
+Goal:
+- Keep Clinic Admin appointment status update compatible with the new Booking audit requirement.
+
+Scope:
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/AppointmentsPage.vue`
+- No visual redesign, Figma change, browser smoke, FE typecheck/build, or runtime seeded API smoke.
+
+Acceptance criteria:
+- Shared FE API client posts `status`, `auditReason`, and `requestedBy` to Booking status endpoint.
+- App-level Clinic Admin client forwards the optional audit reason in API mode and keeps mock fallback unchanged.
+- Appointments page sends a deterministic status-change audit reason when Clinic Admin changes status.
+
+Verify:
+```txt
+Backend focused verify PASS: BookingService.Tests 28/28.
+git diff --check PASS with LF/CRLF warnings only.
+FE typecheck/build and browser/runtime API smoke skipped by owner no-test instruction.
+```
+
+Current stopping point:
+- Source-local implemented. Runtime smoke later needs migrated Booking DB plus seeded appointment.
+
 **FE-CAD-APPOINTMENTS-SERVER-FILTER-API-WIRE-01 — Implemented/source-local.**
 
 Goal:

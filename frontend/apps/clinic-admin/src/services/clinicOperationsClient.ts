@@ -76,7 +76,7 @@ export type ClinicOperationsClient = {
   listAppointments(query: AppointmentListQuery): Promise<ClinicOperationsResult<Appointment[]>>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
-  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
+  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus, auditReason?: string): Promise<Appointment>;
   listPatients(query?: PatientListQuery): Promise<ClinicOperationsResult<Patient[]>>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
@@ -305,13 +305,13 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       return realClient.createAppointment(request);
     },
 
-    async updateAppointmentStatus(appointmentId, status) {
+    async updateAppointmentStatus(appointmentId, status, auditReason) {
       if (!realClient) {
         return updateMockAppointmentStatus(appointmentId, status);
       }
 
       try {
-        return await realClient.updateAppointmentStatus(appointmentId, status);
+        return await realClient.updateAppointmentStatus(appointmentId, status, auditReason);
       } catch (error) {
         if (!fallbackEnabled) {
           throw error;

@@ -218,7 +218,7 @@ export type ClinicOperationsClient = {
   ): Promise<TenantNotificationTestProbeResponse>;
   createAppointment(request: CreateAppointmentRequest): Promise<Appointment>;
   createPatient(request: CreatePatientRequest): Promise<Patient>;
-  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus): Promise<Appointment>;
+  updateAppointmentStatus(appointmentId: string, status: AppointmentStatus, auditReason?: string): Promise<Appointment>;
   listPatients(query?: PatientListQuery): Promise<PatientListResponse>;
   updatePatient(patientId: string, request: UpdatePatientRequest): Promise<Patient>;
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
@@ -1107,12 +1107,16 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return adaptPatient(raw);
     },
 
-    async updateAppointmentStatus(appointmentId, status) {
+    async updateAppointmentStatus(appointmentId, status, auditReason) {
       const raw = await http.request<BackendAppointment>(
         `/api/tenants/${tenantId()}/appointments/${appointmentId}/status`,
         {
           method: "PATCH",
-          body: { status }
+          body: {
+            status,
+            auditReason: auditReason?.trim() || "clinic-admin.appointment.status_update",
+            requestedBy: "clinic-admin"
+          }
         }
       );
       return adaptAppointment(raw);
