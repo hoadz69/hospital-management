@@ -2,6 +2,8 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
+  OwnerBillingRefundLedger,
+  OwnerBillingRefundLedgerList,
   OwnerBillingInvoiceStatus,
   OwnerBillingPaymentStatus,
   OwnerTenantBillingDetail,
@@ -55,6 +57,25 @@ type BackendBillingUsageMetric = {
   unit?: unknown;
 };
 
+type BackendBillingRefundLedger = {
+  refundLedgerId?: unknown;
+  tenantId?: unknown;
+  operationId?: unknown;
+  invoiceId?: unknown;
+  requestedAmount?: unknown;
+  status?: unknown;
+  requestedBy?: unknown;
+  reason?: unknown;
+  providerReference?: unknown;
+  createdAtUtc?: unknown;
+  updatedAtUtc?: unknown;
+};
+
+type BackendBillingRefundLedgerList = {
+  tenantId?: unknown;
+  items?: BackendBillingRefundLedger[];
+};
+
 export type OwnerBillingClientOptions = {
   baseUrl: string;
   ownerRole: string;
@@ -69,6 +90,7 @@ export type OwnerBillingClient = {
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
 };
 
 function toString(value: unknown, fallback: string) {
@@ -184,6 +206,37 @@ function adaptTenantBillingDetail(raw: BackendTenantBillingDetail, requestedTena
   };
 }
 
+function adaptRefundLedgerList(
+  raw: BackendBillingRefundLedgerList,
+  requestedTenantId: string
+): OwnerBillingRefundLedgerList {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+  return {
+    tenantId,
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item, index): OwnerBillingRefundLedger => ({
+          refundLedgerId: toString(item.refundLedgerId, `${tenantId}-refund-ledger-${index + 1}`),
+          tenantId: toString(item.tenantId, tenantId),
+          operationId: toString(item.operationId, `${tenantId}-refund-operation-${index + 1}`),
+          invoiceId: toString(item.invoiceId, `${tenantId}-invoice-${index + 1}`),
+          requestedAmount:
+            item.requestedAmount === null || item.requestedAmount === undefined
+              ? undefined
+              : toNumber(item.requestedAmount),
+          status: toString(item.status, "requested"),
+          requestedBy: toString(item.requestedBy, "Owner Admin"),
+          reason: toString(item.reason, "Refund request"),
+          providerReference:
+            item.providerReference === null || item.providerReference === undefined
+              ? undefined
+              : toString(item.providerReference, ""),
+          createdAtUtc: toDateString(item.createdAtUtc, "2026-05-21T10:00:00.000Z"),
+          updatedAtUtc: toDateString(item.updatedAtUtc, "2026-05-21T10:00:00.000Z")
+        }))
+      : []
+  };
+}
+
 export function createOwnerBillingClient(options: OwnerBillingClientOptions): OwnerBillingClient {
   const http = createOwnerHttpClient(options);
 
@@ -224,6 +277,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     },
     listBillingOperations(tenantId) {
       return http.request<OwnerBillingOperationList>(`/api/owner/tenants/${tenantId}/billing/operation-requests`);
+    },
+    async listRefundLedger(tenantId, limit = 10) {
+      const raw = await http.request<BackendBillingRefundLedgerList>(
+        `/api/owner/tenants/${tenantId}/billing/refund-ledger?limit=${limit}`
+      );
+      return adaptRefundLedgerList(raw, tenantId);
     }
   };
 }

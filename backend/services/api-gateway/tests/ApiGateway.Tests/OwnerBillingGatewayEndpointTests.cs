@@ -134,10 +134,12 @@ public sealed class OwnerBillingGatewayEndpointTests
         public int InvocationCount { get; private set; }
         public int OperationInvocationCount { get; private set; }
         public int OperationListInvocationCount { get; private set; }
+        public int RefundLedgerInvocationCount { get; private set; }
         public string? LastOwnerRole { get; private set; }
         public string? LastCorrelationId { get; private set; }
         public string? LastOperationType { get; private set; }
         public Guid? LastOperationListTenantId { get; private set; }
+        public Guid? LastRefundLedgerTenantId { get; private set; }
 
         public Task<HttpResponseMessage> GetTenantBillingAsync(
             Guid tenantId,
@@ -208,6 +210,39 @@ public sealed class OwnerBillingGatewayEndpointTests
                             null,
                             "owner@clinic.local",
                             "Review reminder queue",
+                            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero))
+                    ]))
+            });
+        }
+
+        public Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
+            Guid tenantId,
+            int? limit,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            RefundLedgerInvocationCount++;
+            LastRefundLedgerTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingRefundLedgerListResponse(
+                    tenantId,
+                    [
+                        new TenantBillingRefundLedgerResponse(
+                            Guid.NewGuid(),
+                            tenantId,
+                            Guid.NewGuid(),
+                            Guid.NewGuid(),
+                            1200000m,
+                            "requested",
+                            "owner@clinic.local",
+                            "Review refund ledger",
+                            null,
+                            new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
                             new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero))
                     ]))
             });

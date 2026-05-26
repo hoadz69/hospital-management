@@ -75,3 +75,22 @@ export type OwnerBillingOperationList = {
   tenantId: string;
   items: OwnerBillingOperation[];
 };
+
+export type OwnerBillingRefundLedger = {
+  refundLedgerId: string;
+  tenantId: string;
+  operationId: string;
+  invoiceId: string;
+  requestedAmount?: number;
+  status: "requested" | "processing" | "settled" | "failed" | "cancelled" | string;
+  requestedBy: string;
+  reason: string;
+  providerReference?: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+};
+
+export type OwnerBillingRefundLedgerList = {
+  tenantId: string;
+  items: OwnerBillingRefundLedger[];
+};

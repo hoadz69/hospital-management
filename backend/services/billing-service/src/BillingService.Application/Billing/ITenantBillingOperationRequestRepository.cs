@@ -26,6 +26,18 @@ public interface ITenantBillingOperationRequestRepository
     Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
         Guid tenantId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Doc refund ledger provider-free cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant can doc refund ledger.</param>
+    /// <param name="limit">So dong toi da can tra ve sau khi Application clamp.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Danh sach refund ledger moi nhat cua tenant.</returns>
+    Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

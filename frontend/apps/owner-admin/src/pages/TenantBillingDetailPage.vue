@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
-import type { OwnerBillingOperation, OwnerBillingOperationType, TenantPlanCode } from "@clinic-saas/shared-types";
+import type {
+  OwnerBillingOperation,
+  OwnerBillingOperationType,
+  OwnerBillingRefundLedger,
+  TenantPlanCode
+} from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import {
@@ -26,11 +31,19 @@ const operationCount = ref<number | null>(null);
 const operations = ref<OwnerBillingOperation[]>([]);
 const operationLoading = ref(false);
 const operationError = ref<string | null>(null);
+const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
+const refundLedgerLoading = ref(false);
+const refundLedgerError = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
 const latestOperations = computed(() =>
   [...operations.value]
+    .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
+    .slice(0, 4)
+);
+const latestRefundLedger = computed(() =>
+  [...refundLedger.value]
     .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
     .slice(0, 4)
 );
@@ -70,6 +83,22 @@ function invoiceTone(status: TenantInvoiceStatus) {
 
 function operationStatusTone(status: OwnerBillingOperation["status"]) {
   if (status === "completed") {
+    return "success";
+  }
+
+  if (status === "failed" || status === "cancelled") {
+    return "danger";
+  }
+
+  if (status === "processing") {
+    return "warning";
+  }
+
+  return "info";
+}
+
+function refundStatusTone(status: OwnerBillingRefundLedger["status"]) {
+  if (status === "settled") {
     return "success";
   }
 
@@ -137,6 +166,20 @@ async function refreshOperationCount() {
   }
 }
 
+async function refreshRefundLedger() {
+  refundLedgerLoading.value = true;
+  refundLedgerError.value = null;
+
+  try {
+    const list = await ownerBillingClient.listRefundLedger(props.tenantId, 10);
+    refundLedger.value = list.items;
+  } catch (caught) {
+    refundLedgerError.value = caught instanceof Error ? caught.message : "Không tải được billing refund ledger.";
+  } finally {
+    refundLedgerLoading.value = false;
+  }
+}
+
 async function requestBillingOperation(type: OwnerBillingOperationType, selectedInvoiceId?: string) {
   if (!billing.value) {
     return;
@@ -170,6 +213,9 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
             : await ownerBillingClient.requestSuspensionReview(props.tenantId, request);
 
     await refreshOperationCount();
+    if (type === "refund") {
+      await refreshRefundLedger();
+    }
     actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
   } catch (caught) {
     actionStatus.value = caught instanceof Error ? caught.message : `Không tạo được ${operationLabel(type)} operation intent.`;
@@ -237,6 +283,7 @@ async function loadTenantBilling() {
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
     actionStatus.value = billingSourceMessage(billingDetail.source);
     await refreshOperationCount();
+    await refreshRefundLedger();
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -340,6 +387,33 @@ watch(() => props.tenantId, loadTenantBilling);
             </div>
             <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />
             <time :datetime="operation.createdAtUtc">{{ formatDateTime(operation.createdAtUtc) }}</time>
+          </article>
+        </div>
+        <div class="operation-header">
+          <p class="operation-count">
+            Refund ledger rows for this tenant: {{ latestRefundLedger.length }}
+          </p>
+          <AppButton
+            label="Refresh refunds"
+            variant="secondary"
+            :loading="refundLedgerLoading"
+            :disabled="refundLedgerLoading"
+            @click="refreshRefundLedger"
+          />
+        </div>
+        <p v-if="refundLedgerError" class="operation-error" role="status" aria-live="polite">
+          {{ refundLedgerError }}
+        </p>
+        <div v-if="latestRefundLedger.length > 0" class="operation-list" aria-label="Billing refund ledger">
+          <article v-for="entry in latestRefundLedger" :key="entry.refundLedgerId" class="operation-item">
+            <div>
+              <strong>Refund ledger</strong>
+              <span>{{ entry.invoiceId }} · {{ entry.requestedAmount === undefined ? "Amount pending" : formatCurrency(entry.requestedAmount) }}</span>
+              <small>{{ entry.requestedBy }} · {{ entry.reason }}</small>
+              <small v-if="entry.providerReference">Provider: {{ entry.providerReference }}</small>
+            </div>
+            <StatusPill :label="entry.status" :tone="refundStatusTone(entry.status)" />
+            <time :datetime="entry.createdAtUtc">{{ formatDateTime(entry.createdAtUtc) }}</time>
           </article>
         </div>
       </AppCard>

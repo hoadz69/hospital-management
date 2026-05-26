@@ -11,6 +11,8 @@ namespace BillingService.Infrastructure.Persistence;
 /// </summary>
 public sealed class DapperTenantBillingOperationRequestRepository : ITenantBillingOperationRequestRepository
 {
+    private const string RefundOperation = "refund";
+
     private readonly Func<IDbConnection> _connectionFactory;
 
     /// <summary>
@@ -33,53 +35,72 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
-        var row = await db.QuerySingleAsync<TenantBillingOperationRow>(
-            new CommandDefinition(
-                """
-                insert into billing.operation_requests (
-                    id,
-                    tenant_id,
-                    operation_type,
-                    status,
-                    invoice_id,
-                    target_plan_code,
-                    requested_by,
-                    reason
-                )
-                values (
-                    @OperationId,
-                    @TenantId,
-                    @OperationType,
-                    'queued',
-                    @InvoiceId,
-                    @TargetPlanCode,
-                    @RequestedBy,
-                    @Reason
-                )
-                returning
-                    id as OperationId,
-                    tenant_id as TenantId,
-                    operation_type as OperationType,
-                    status as Status,
-                    invoice_id as InvoiceId,
-                    target_plan_code as TargetPlanCode,
-                    requested_by as RequestedBy,
-                    reason as Reason,
-                    created_at_utc as CreatedAt
-                """,
-                new
-                {
-                    OperationId = Guid.NewGuid(),
-                    operation.TenantId,
-                    operation.OperationType,
-                    operation.InvoiceId,
-                    operation.TargetPlanCode,
-                    operation.RequestedBy,
-                    operation.Reason
-                },
-                cancellationToken: cancellationToken));
+        db.Open();
+        using var transaction = db.BeginTransaction();
 
-        return row.ToResponse();
+        try
+        {
+            var operationId = Guid.NewGuid();
+            var row = await db.QuerySingleAsync<TenantBillingOperationRow>(
+                new CommandDefinition(
+                    """
+                    insert into billing.operation_requests (
+                        id,
+                        tenant_id,
+                        operation_type,
+                        status,
+                        invoice_id,
+                        target_plan_code,
+                        requested_by,
+                        reason
+                    )
+                    values (
+                        @OperationId,
+                        @TenantId,
+                        @OperationType,
+                        'queued',
+                        @InvoiceId,
+                        @TargetPlanCode,
+                        @RequestedBy,
+                        @Reason
+                    )
+                    returning
+                        id as OperationId,
+                        tenant_id as TenantId,
+                        operation_type as OperationType,
+                        status as Status,
+                        invoice_id as InvoiceId,
+                        target_plan_code as TargetPlanCode,
+                        requested_by as RequestedBy,
+                        reason as Reason,
+                        created_at_utc as CreatedAt
+                    """,
+                    new
+                    {
+                        OperationId = operationId,
+                        operation.TenantId,
+                        operation.OperationType,
+                        operation.InvoiceId,
+                        operation.TargetPlanCode,
+                        operation.RequestedBy,
+                        operation.Reason
+                    },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
+            if (string.Equals(operation.OperationType, RefundOperation, StringComparison.Ordinal))
+            {
+                await InsertRefundLedgerAsync(db, transaction, operation, operationId, cancellationToken);
+            }
+
+            transaction.Commit();
+            return row.ToResponse();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -111,6 +132,99 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         return rows.Select(row => row.ToResponse()).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
+        Guid tenantId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var rows = await db.QueryAsync<TenantBillingRefundLedgerRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as RefundLedgerId,
+                    tenant_id as TenantId,
+                    operation_request_id as OperationId,
+                    invoice_id as InvoiceId,
+                    requested_amount as RequestedAmount,
+                    status as Status,
+                    requested_by as RequestedBy,
+                    reason as Reason,
+                    provider_reference as ProviderReference,
+                    created_at_utc as CreatedAt,
+                    updated_at_utc as UpdatedAt
+                from billing.refund_ledger
+                where tenant_id = @TenantId
+                order by created_at_utc desc
+                limit @Limit
+                """,
+                new { TenantId = tenantId, Limit = limit },
+                cancellationToken: cancellationToken));
+
+        return rows.Select(row => row.ToResponse()).ToList();
+    }
+
+    private static async Task InsertRefundLedgerAsync(
+        IDbConnection db,
+        IDbTransaction transaction,
+        TenantBillingOperationCreateModel operation,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        await db.ExecuteAsync(
+            new CommandDefinition(
+                """
+                insert into billing.refund_ledger (
+                    id,
+                    tenant_id,
+                    operation_request_id,
+                    invoice_id,
+                    requested_amount,
+                    status,
+                    requested_by,
+                    reason
+                )
+                values (
+                    @RefundLedgerId,
+                    @TenantId,
+                    @OperationId,
+                    @InvoiceId,
+                    (
+                        select amount
+                        from billing.invoices
+                        where tenant_id = @TenantId
+                            and id = @InvoiceId
+                        limit 1
+                    ),
+                    'requested',
+                    @RequestedBy,
+                    @Reason
+                )
+                on conflict (operation_request_id) do nothing
+                """,
+                new
+                {
+                    RefundLedgerId = Guid.NewGuid(),
+                    operation.TenantId,
+                    OperationId = operationId,
+                    operation.InvoiceId,
+                    operation.RequestedBy,
+                    operation.Reason
+                },
+                transaction,
+                cancellationToken: cancellationToken));
+    }
+
+    private static DateTimeOffset ToUtcOffset(DateTime value)
+    {
+        var utcValue = value.Kind == DateTimeKind.Utc
+            ? value
+            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+        return new DateTimeOffset(utcValue);
+    }
+
     private sealed record TenantBillingOperationRow(
         Guid OperationId,
         Guid TenantId,
@@ -124,10 +238,6 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     {
         public TenantBillingOperationResponse ToResponse()
         {
-            var utcValue = CreatedAt.Kind == DateTimeKind.Utc
-                ? CreatedAt
-                : DateTime.SpecifyKind(CreatedAt, DateTimeKind.Utc);
-
             return new TenantBillingOperationResponse(
                 OperationId,
                 TenantId,
@@ -137,7 +247,37 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 TargetPlanCode,
                 RequestedBy,
                 Reason,
-                new DateTimeOffset(utcValue));
+                ToUtcOffset(CreatedAt));
+        }
+    }
+
+    private sealed record TenantBillingRefundLedgerRow(
+        Guid RefundLedgerId,
+        Guid TenantId,
+        Guid OperationId,
+        Guid InvoiceId,
+        decimal? RequestedAmount,
+        string Status,
+        string RequestedBy,
+        string Reason,
+        string? ProviderReference,
+        DateTime CreatedAt,
+        DateTime UpdatedAt)
+    {
+        public TenantBillingRefundLedgerResponse ToResponse()
+        {
+            return new TenantBillingRefundLedgerResponse(
+                RefundLedgerId,
+                TenantId,
+                OperationId,
+                InvoiceId,
+                RequestedAmount,
+                Status,
+                RequestedBy,
+                Reason,
+                ProviderReference,
+                ToUtcOffset(CreatedAt),
+                ToUtcOffset(UpdatedAt));
         }
     }
 }

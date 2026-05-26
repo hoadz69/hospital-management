@@ -44,3 +44,39 @@ public sealed record TenantBillingOperationResponse(
 public sealed record TenantBillingOperationListResponse(
     Guid TenantId,
     IReadOnlyCollection<TenantBillingOperationResponse> Items);
+
+/// <summary>
+/// Row ledger refund provider-free cua mot tenant.
+/// </summary>
+/// <param name="RefundLedgerId">Dinh danh row ledger refund trong Billing Service.</param>
+/// <param name="TenantId">Tenant so huu refund ledger.</param>
+/// <param name="OperationId">Operation-intent refund tao ra row ledger nay.</param>
+/// <param name="InvoiceId">Hoa don duoc yeu cau refund.</param>
+/// <param name="RequestedAmount">So tien snapshot tu invoice neu read model co du lieu.</param>
+/// <param name="Status">Trang thai xu ly refund ledger.</param>
+/// <param name="RequestedBy">Actor Owner Admin tao refund request.</param>
+/// <param name="Reason">Ly do nghiep vu cua refund request.</param>
+/// <param name="ProviderReference">Ma tham chieu provider neu worker sau nay da xu ly.</param>
+/// <param name="CreatedAtUtc">Thoi diem tao ledger theo UTC.</param>
+/// <param name="UpdatedAtUtc">Thoi diem cap nhat ledger gan nhat theo UTC.</param>
+public sealed record TenantBillingRefundLedgerResponse(
+    Guid RefundLedgerId,
+    Guid TenantId,
+    Guid OperationId,
+    Guid InvoiceId,
+    decimal? RequestedAmount,
+    string Status,
+    string RequestedBy,
+    string Reason,
+    string? ProviderReference,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc);
+
+/// <summary>
+/// Danh sach refund ledger cua mot tenant cho Owner Admin theo doi.
+/// </summary>
+/// <param name="TenantId">Tenant duoc truy van refund ledger.</param>
+/// <param name="Items">Cac row refund ledger moi nhat.</param>
+public sealed record TenantBillingRefundLedgerListResponse(
+    Guid TenantId,
+    IReadOnlyCollection<TenantBillingRefundLedgerResponse> Items);
