@@ -28,6 +28,21 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         'read-model' AS Source
         """;
 
+    private const string DeliveryOutboxSelectColumns = """
+        id AS Id,
+        tenant_id AS TenantId,
+        source_type AS SourceType,
+        source_id AS SourceId,
+        event_id AS EventId,
+        event_label AS EventLabel,
+        channel AS Channel,
+        digest_mode AS DigestMode,
+        quiet_hours_enabled AS QuietHoursEnabled,
+        status AS Status,
+        created_at_utc AS CreatedAtUtc,
+        'read-model' AS Source
+        """;
+
     private readonly string _connectionString;
 
     /// <summary>
@@ -420,19 +435,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
     {
         await using var db = CreateConnection();
         var command = new CommandDefinition(
-            """
-            SELECT id AS Id,
-                   tenant_id AS TenantId,
-                   source_type AS SourceType,
-                   source_id AS SourceId,
-                   event_id AS EventId,
-                   event_label AS EventLabel,
-                   channel AS Channel,
-                   digest_mode AS DigestMode,
-                   quiet_hours_enabled AS QuietHoursEnabled,
-                   status AS Status,
-                   created_at_utc AS CreatedAtUtc,
-                   'read-model' AS Source
+            $"""
+            SELECT {DeliveryOutboxSelectColumns}
             FROM notification.tenant_notification_delivery_outbox
             WHERE tenant_id = @TenantId
             ORDER BY created_at_utc DESC
@@ -449,6 +453,55 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         var items = (await grid.ReadAsync<TenantNotificationDeliveryOutboxItem>()).AsList();
         var total = await grid.ReadSingleAsync<int>();
         return new TenantNotificationDeliveryOutboxQueryResult(items, total);
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxItem?> GetDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+            $"""
+            SELECT {DeliveryOutboxSelectColumns}
+            FROM notification.tenant_notification_delivery_outbox
+            WHERE tenant_id = @TenantId
+              AND id = @OutboxId
+            LIMIT 1
+            """,
+            new { TenantId = tenantId, OutboxId = outboxId },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxItem?> RetryDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+            $"""
+            UPDATE notification.tenant_notification_delivery_outbox
+            SET status = 'queued-provider-free',
+                claimed_at_utc = null,
+                completed_at_utc = null,
+                last_error = null,
+                provider_payload_json = provider_payload_json || jsonb_build_object(
+                    'retryRequestedBy', @RequestedBy,
+                    'retryReason', @Reason,
+                    'retryRequestedAtUtc', now()
+                )
+            WHERE tenant_id = @TenantId
+              AND id = @OutboxId
+              AND status = 'failed'
+            RETURNING {DeliveryOutboxSelectColumns}
+            """,
+            new { TenantId = tenantId, OutboxId = outboxId, RequestedBy = requestedBy, Reason = reason },
+            cancellationToken: cancellationToken));
     }
 
     private NpgsqlConnection CreateConnection() => new(_connectionString);

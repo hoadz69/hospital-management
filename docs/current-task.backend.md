@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01**: Implemented/committed/no-test per owner override. Notification Service adds tenant-scoped Clinic Admin `POST /api/tenants/{tenantId}/notifications/delivery-outbox/{outboxId}/retry`, validates tenant/outbox/reason/requestedBy, only requeues `failed` rows to `queued-provider-free`, clears claim/completion/error fields, and stores retry actor/reason in safe payload JSON; API Gateway forwards the route without DB access. No Email/SMS/Zalo/in-app provider send, worker claim, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01**: Implemented/committed/no-test per owner override. Billing Service adds Owner-only tenant-scoped `POST /api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}/retry`, validates tenant/outbox/reason/requestedBy, only requeues `failed/cancelled` rows to `queued-provider-free`, clears provider claim/error/completion fields, and stores retry actor/reason in safe payload JSON; API Gateway forwards the route without DB access. No payment provider worker/send, webhook/settlement, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-01**: Implemented/committed/no-test per owner override. Billing Service adds Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}`, validates tenant/outbox GUIDs, reads a single `billing.refund_provider_outbox` row by `tenant_id + id`, and returns safe queued `provider_payload_json`; API Gateway forwards the detail route without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01**: Implemented/committed at `72cc3dc`/no-test per owner override. Billing Service now exposes Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox`, clamps limit `1..50`, reads `billing.refund_provider_outbox` newest-first by tenant, and API Gateway forwards the route without DB access. Owner Admin Billing Detail reads and renders the provider queue panel and refreshes it after refund request success. No payment provider worker/send, webhook/settlement, migration apply, runtime smoke, FE/BE tests, or build in this slice.
@@ -162,7 +163,7 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Next backend implementation candidate: Billing provider worker prep or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
+1. Continue Billing provider worker prep or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
 2. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 3. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 4. Runtime-smoke Billing refund ledger, Booking appointment audit/conflict, and Website CMS restore after migrations/seed are prepared.

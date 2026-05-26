@@ -15,6 +15,7 @@ import type {
   MarkTenantNotificationsReadResponse,
   ReportExportRequest,
   ReportExportResponse,
+  RetryTenantNotificationDeliveryOutboxRequest,
   RegisterTenantNotificationTestProbeRequest,
   Patient,
   PatientProfileAccessAudit,
@@ -104,6 +105,10 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
   listNotificationDeliveryOutbox(limit?: number): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
+  retryNotificationDeliveryOutbox(
+    outboxId: string,
+    request: RetryTenantNotificationDeliveryOutboxRequest
+  ): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem>>;
   registerNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse>>;
@@ -196,6 +201,26 @@ function createMockNotificationTestProbeResponse(
     channels: [...request.channels],
     digestMode: request.digestMode,
     quietHoursEnabled: request.quietHoursEnabled,
+    status: "local-fallback",
+    createdAtUtc: new Date().toISOString(),
+    source: "mock"
+  };
+}
+
+function createMockNotificationDeliveryOutboxRetryResponse(
+  outboxId: string,
+  tenantId: string
+): TenantNotificationDeliveryOutboxItem {
+  return {
+    id: outboxId,
+    tenantId,
+    sourceType: "test-probe",
+    sourceId: "",
+    eventId: "system-alert",
+    eventLabel: "Local delivery retry",
+    channel: "in-app",
+    digestMode: "realtime",
+    quietHoursEnabled: false,
     status: "local-fallback",
     createdAtUtc: new Date().toISOString(),
     source: "mock"
@@ -629,6 +654,31 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async retryNotificationDeliveryOutbox(outboxId, request) {
+      if (!realClient) {
+        return {
+          items: createMockNotificationDeliveryOutboxRetryResponse(outboxId, options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.retryTenantNotificationDeliveryOutbox(outboxId, request),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockNotificationDeliveryOutboxRetryResponse(outboxId, options.tenantId),
+          source: "mock"
+        };
+      }
     },
 
     async registerNotificationTestProbe(request) {

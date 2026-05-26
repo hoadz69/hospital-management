@@ -6,22 +6,22 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-WIRE-01 - Implemented/committed/no-test.**
+**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-RETRY-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Owner Admin tenant Billing Detail cho phép retry provider-free refund provider outbox row đang `failed/cancelled`, giữ fallback/error state và layout hiện tại.
+- Clinic Admin Notification Preferences cho phép retry provider-free delivery outbox row đang `failed`, giữ fallback/error state và layout hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/ownerBilling.ts`
-- `frontend/packages/api-client/src/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không gọi payment provider thật.
-- Không đổi refund operation/refund ledger mutation behavior.
+- Không gọi Email/SMS/Zalo/in-app provider thật.
+- Không đổi notification preference/test-probe mutation behavior.
 - Không tạo drawer mới; dùng action inline trong provider queue card hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
@@ -29,11 +29,11 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail vẫn tải billing detail, operation intents, refund ledger và provider queue như hiện tại. Provider queue row `failed/cancelled` có thêm nút retry; click gọi API retry, cập nhật selected detail/list và refresh provider queue.
+Notification Preferences vẫn tải preference, test probe history và provider queue như hiện tại. Provider queue row `failed` có thêm nút retry; click gọi API retry, cập nhật row trong list và refresh provider queue.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `retryRefundProviderOutbox`; app-level client bọc API/error fallback giống refund ledger/provider queue.
+Shared Clinic Operations API adapter thêm `retryTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống delivery outbox list.
 
 ### Slide 3 - Frontend Acceptance
 
@@ -64,6 +64,7 @@ Skipped:
 - Refund provider outbox wiring committed at `72cc3dc` with backend read-model.
 - Provider outbox detail payload inspect committed in latest loop on the same Billing Detail page.
 - Provider-free retry action for failed/cancelled provider outbox rows committed in latest loop.
+- Notification delivery outbox retry action committed in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

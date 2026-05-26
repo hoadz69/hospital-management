@@ -119,6 +119,20 @@ public static class TenantNotificationEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("ListTenantNotificationDeliveryOutbox");
 
+        // Retry delivery outbox lỗi về queue provider-free; route này không claim hoặc gọi provider thật.
+        group.MapPost("/delivery-outbox/{outboxId:guid}/retry", async (
+            Guid tenantId,
+            Guid outboxId,
+            RetryTenantNotificationDeliveryOutboxRequest request,
+            TenantNotificationHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.RetryDeliveryOutboxAsync(tenantId, outboxId, request, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Accepted($"/api/tenants/{tenantId}/notifications/delivery-outbox", result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("RetryTenantNotificationDeliveryOutbox");
+
         // Ghi nhận test notification provider-free; route này không gọi Email/SMS/Zalo trực tiếp.
         group.MapPost("/test-probes", async (
             Guid tenantId,
@@ -145,6 +159,13 @@ public static class TenantNotificationEndpoints
     {
         return error.Code switch
         {
+            "notifications.validation" => HttpResults.ValidationProblem(error.Details?.ToDictionary(
+                item => item.Key,
+                item => item.Value) ?? new Dictionary<string, string[]>
+            {
+                ["request"] = [error.Message]
+            }),
+            "notifications.not_found" => HttpResults.NotFound(new { error = error.Code, message = error.Message }),
             "notifications.audit_reason_required" => HttpResults.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["auditReason"] = [error.Message]

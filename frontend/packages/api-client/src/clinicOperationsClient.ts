@@ -33,6 +33,7 @@ import type {
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
+  RetryTenantNotificationDeliveryOutboxRequest,
   RegisterTenantNotificationTestProbeRequest,
   ReportExportListResponse,
   ReportExportRequest,
@@ -249,6 +250,10 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
   listTenantNotificationDeliveryOutbox(limit?: number): Promise<TenantNotificationDeliveryOutboxListResponse>;
+  retryTenantNotificationDeliveryOutbox(
+    outboxId: string,
+    request: RetryTenantNotificationDeliveryOutboxRequest
+  ): Promise<TenantNotificationDeliveryOutboxItem>;
   registerTenantNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
   ): Promise<TenantNotificationTestProbeResponse>;
@@ -1206,6 +1211,17 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildLimitQuery(limit)}`
       );
       return adaptNotificationDeliveryOutboxList(raw);
+    },
+
+    async retryTenantNotificationDeliveryOutbox(outboxId, request) {
+      const raw = await http.request<BackendTenantNotificationDeliveryOutboxItem>(
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox/${encodeURIComponent(outboxId)}/retry`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptNotificationDeliveryOutboxItem(raw);
     },
 
     async registerTenantNotificationTestProbe(request) {

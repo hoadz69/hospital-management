@@ -94,6 +94,22 @@ public interface INotificationServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward POST retry một delivery outbox provider-free theo tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>
+    /// <param name="outboxId">ID delivery outbox cần retry.</param>
+    /// <param name="body">Request body cần relay sang Notification Service.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
+    Task<HttpResponseMessage> RetryTenantNotificationDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward POST ghi nhận test notification probe theo tenant.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu probe.</param>

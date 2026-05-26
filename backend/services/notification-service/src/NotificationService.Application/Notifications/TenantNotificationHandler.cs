@@ -42,6 +42,11 @@ public sealed class TenantNotificationHandler
         "daily-summary"
     };
 
+    private static readonly HashSet<string> RetryableDeliveryOutboxStatuses = new(StringComparer.Ordinal)
+    {
+        "failed"
+    };
+
     private readonly ITenantNotificationRepository _repository;
 
     /// <summary>
@@ -310,6 +315,79 @@ public sealed class TenantNotificationHandler
             new TenantNotificationDeliveryOutboxListResponse(queryResult.Items, queryResult.Total));
     }
 
+    /// <summary>
+    /// Đưa một delivery outbox provider-free bị lỗi về queue để worker/provider sau này thử lại.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>
+    /// <param name="outboxId">ID delivery outbox cần retry.</param>
+    /// <param name="request">Request retry từ API layer.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Delivery outbox sau khi retry hoặc lỗi validation/not-found.</returns>
+    public async Task<Result<TenantNotificationDeliveryOutboxItem>> RetryDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        RetryTenantNotificationDeliveryOutboxRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (outboxId == Guid.Empty)
+        {
+            validationErrors["outboxId"] = ["Notification delivery outbox id must be a non-empty GUID."];
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Notification delivery outbox retry request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for notification delivery outbox retry."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for notification delivery outbox retry."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.Validation(validationErrors));
+        }
+
+        var current = await _repository.GetDeliveryOutboxAsync(tenantId, outboxId, cancellationToken);
+        if (current is null)
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.NotFound);
+        }
+
+        if (!RetryableDeliveryOutboxStatuses.Contains(current.Status))
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["status"] = [$"Notification delivery outbox status '{current.Status}' cannot be retried."]
+                }));
+        }
+
+        var retried = await _repository.RetryDeliveryOutboxAsync(
+            tenantId,
+            outboxId,
+            request!.RequestedBy.Trim(),
+            request.Reason.Trim(),
+            cancellationToken);
+        return retried is null
+            ? Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.NotFound)
+            : Result<TenantNotificationDeliveryOutboxItem>.Success(retried);
+    }
+
     private const string InvalidTypeSentinel = "__invalid_notification_type__";
 
     private static string? NormalizeType(string? type)
@@ -456,4 +534,21 @@ public static class NotificationErrors
     public static Error InvalidQuietHours { get; } = new(
         "notifications.invalid_quiet_hours",
         "Quiet hours must use HH:mm values.");
+
+    /// <summary>
+    /// Delivery outbox không tồn tại trong tenant hiện tại.
+    /// </summary>
+    public static Error NotFound { get; } = new(
+        "notifications.not_found",
+        "Notification delivery outbox was not found for this tenant.");
+
+    /// <summary>
+    /// Tạo lỗi validation có chi tiết field cho Notification Service.
+    /// </summary>
+    /// <param name="details">Chi tiết lỗi theo từng field request.</param>
+    /// <returns>Lỗi validation chuẩn của Notification Service.</returns>
+    public static Error Validation(IReadOnlyDictionary<string, string[]> details) => new(
+        "notifications.validation",
+        "Notification request is invalid.",
+        details);
 }

@@ -6,43 +6,43 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01 - Implemented/committed/no-test.**
+**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm provider-free retry/requeue cho refund provider outbox failed/cancelled để Owner Admin đưa row lỗi về `queued-provider-free` trước khi có payment provider worker thật.
+- Thêm provider-free retry/requeue cho notification delivery outbox `failed` để Clinic Admin đưa row lỗi về `queued-provider-free` trước khi có Email/SMS/Zalo provider worker thật.
 
 Why now:
-- Owner Admin đã thấy queue và payload, nhưng nếu row bị failed/cancelled ở các slice worker sau thì cần thao tác retry an toàn trong tenant scope.
-- Slice này vẫn chưa gọi provider thật; chỉ chuẩn bị control plane cho worker/payment lifecycle sau này.
+- Clinic Admin đã thấy delivery outbox queue, nhưng nếu worker/provider slice sau đánh dấu row `failed` thì cần thao tác retry an toàn trong tenant scope.
+- Slice này vẫn chưa gọi provider thật; chỉ chuẩn bị control plane cho notification delivery lifecycle sau này.
 
 Out of scope:
-- Không tạo migration mới; dùng bảng `billing.refund_provider_outbox` đã có.
-- Không claim/send payment provider, không gọi Stripe/VNPay, không settlement/webhook.
-- Không đổi refund operation mutation behavior.
+- Không tạo migration mới; dùng bảng `notification.tenant_notification_delivery_outbox` đã có.
+- Không claim/send Email/SMS/Zalo/in-app provider thật.
+- Không đổi test-probe/preference mutation behavior.
 - Không retry `queued-provider-free`, `claimed`, hoặc `sent`.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
+- Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Backend Read Model
+### Slide 1 - Backend Retry
 
-Billing Service thêm `POST /billing/refund-provider-outbox/{outboxId}/retry`, validate `tenantId/outboxId/reason/requestedBy`, chỉ cho retry row `failed/cancelled`, update status về `queued-provider-free`, clear provider error/claim/completion fields và lưu retry reason/actor vào payload JSON.
+Notification Service thêm `POST /notifications/delivery-outbox/{outboxId}/retry`, validate `tenantId/outboxId/reason/requestedBy`, chỉ cho retry row `failed`, update status về `queued-provider-free`, clear claim/completion/error fields và lưu retry reason/actor vào payload JSON.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route retry qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
+API Gateway forward route retry qua `INotificationServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE owner billing types/API adapter/app client expose retry mutation. Owner Admin Billing Detail hiển thị nút retry cho row `failed/cancelled`, cập nhật inline list/detail sau khi API accepted.
+Shared FE notification types/API adapter/app client expose retry mutation. Clinic Admin Notification Preferences hiển thị nút retry cho delivery outbox row `failed`, cập nhật inline queue sau khi API accepted.
 
 ### Slide 4 - Acceptance
 
-- Retry chỉ tác động row tenant-scoped theo `outboxId` và status retryable.
+- Retry chỉ tác động row tenant-scoped theo `outboxId` và status `failed`.
 - Gateway forward-only, không query DB trực tiếp.
 - FE hiển thị lỗi nhẹ nếu retry API không khả dụng, không phá list/panel hiện có.
-- Refund operation/refund ledger behavior hiện có không đổi.
+- Notification preference/test-probe behavior hiện có không đổi.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -62,7 +62,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(billing): surface refund provider queue`
+- Commit message: `feat(notifications): retry delivery outbox queue`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -104,6 +104,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-READ-01` committed at `72cc3dc`.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-DETAIL-01` committed in latest loop.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-RETRY-01` committed in latest loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01` committed in current loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

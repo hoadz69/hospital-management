@@ -120,6 +120,34 @@ public interface ITenantNotificationRepository
         Guid tenantId,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đọc một delivery outbox row trong tenant scope để kiểm tra trạng thái trước khi retry.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery intent.</param>
+    /// <param name="outboxId">ID delivery outbox cần đọc.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Delivery intent nếu tồn tại trong tenant; null nếu không tìm thấy.</returns>
+    Task<TenantNotificationDeliveryOutboxItem?> GetDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đưa delivery outbox lỗi về queue provider-free và ghi metadata retry an toàn vào payload.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery intent.</param>
+    /// <param name="outboxId">ID delivery outbox cần retry.</param>
+    /// <param name="requestedBy">Actor thao tác retry đã validate.</param>
+    /// <param name="reason">Lý do retry đã validate.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Delivery intent sau khi retry, hoặc null nếu row/status không khớp.</returns>
+    Task<TenantNotificationDeliveryOutboxItem?> RetryDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

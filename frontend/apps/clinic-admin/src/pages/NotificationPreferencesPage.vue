@@ -41,6 +41,7 @@ const testProbeHistory = ref<TenantNotificationTestProbeResponse[]>([]);
 const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
+const retryingDeliveryOutboxId = ref<string | null>(null);
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
 onMounted(() => {
@@ -98,6 +99,38 @@ async function loadNotificationDeliveryOutbox() {
   } catch {
     deliveryOutboxRows.value = [];
     deliveryOutboxSource.value = "local";
+  }
+}
+
+function canRetryDeliveryOutbox(status: string) {
+  return status === "failed";
+}
+
+async function retryDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
+  retryingDeliveryOutboxId.value = row.id;
+  preferenceStatus.value = `${row.eventLabel}: đang gửi retry provider queue cho ${row.channel}.`;
+
+  try {
+    const response = await clinicOperationsClient.retryNotificationDeliveryOutbox(row.id, {
+      requestedBy: "clinic-admin",
+      reason: `notification.delivery-outbox.retry.${row.channel}`
+    });
+    deliveryOutboxSource.value = response.source;
+    deliveryOutboxRows.value = [
+      response.items,
+      ...deliveryOutboxRows.value.filter((item) => item.id !== response.items.id)
+    ].slice(0, 5);
+    preferenceStatus.value =
+      response.source === "api"
+        ? `${response.items.eventLabel}: provider queue đã được đưa về queued-provider-free.`
+        : `${row.eventLabel}: retry giữ ở local fallback vì API runtime chưa khả dụng.`;
+    if (response.source === "api") {
+      await loadNotificationDeliveryOutbox();
+    }
+  } catch {
+    preferenceStatus.value = `${row.eventLabel}: không retry được provider queue.`;
+  } finally {
+    retryingDeliveryOutboxId.value = null;
   }
 }
 
@@ -333,10 +366,21 @@ async function recordProbeAction() {
         <p>{{ deliveryOutboxSource === "api" ? "API delivery outbox" : "Local delivery outbox" }}</p>
         <h3 id="delivery-outbox-title">Provider queue gần nhất</h3>
       </div>
-      <ul>
+      <ul class="delivery-outbox-list">
         <li v-for="row in deliveryOutboxRows" :key="row.id">
-          <strong>{{ row.eventLabel }}</strong>
-          <span>{{ row.status }} · {{ row.channel }} · {{ row.digestMode }} · {{ row.createdAtUtc }}</span>
+          <div>
+            <strong>{{ row.eventLabel }}</strong>
+            <span>{{ row.status }} · {{ row.channel }} · {{ row.digestMode }} · {{ row.createdAtUtc }}</span>
+          </div>
+          <button
+            v-if="canRetryDeliveryOutbox(row.status)"
+            type="button"
+            class="queue-retry-button"
+            :disabled="retryingDeliveryOutboxId === row.id"
+            @click="retryDeliveryOutbox(row)"
+          >
+            Retry
+          </button>
         </li>
       </ul>
     </section>
@@ -650,11 +694,42 @@ async function recordProbeAction() {
   gap: 2px;
 }
 
+.delivery-outbox-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.delivery-outbox-list li > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
 .test-probe-history-card strong {
   color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 900;
   line-height: 18px;
+}
+
+.queue-retry-button {
+  min-height: 30px;
+  border: 1px solid color-mix(in srgb, var(--color-status-warning) 42%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.queue-retry-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
 }
 
 @media (max-width: 980px) {

@@ -203,6 +203,15 @@ public sealed record TenantNotificationDeliveryOutboxItem(
     string Source);
 
 /// <summary>
+/// Request đưa một delivery outbox lỗi về queue provider-free để worker thử lại sau.
+/// </summary>
+/// <param name="RequestedBy">Actor thao tác retry để ghi vào payload audit an toàn.</param>
+/// <param name="Reason">Lý do retry bắt buộc giúp vận hành truy vết quyết định.</param>
+public sealed record RetryTenantNotificationDeliveryOutboxRequest(
+    string RequestedBy,
+    string Reason);
+
+/// <summary>
 /// Response danh sách delivery outbox gần nhất của một tenant.
 /// </summary>
 /// <param name="Items">Các delivery intent provider-free đã ghi nhận theo tenant.</param>

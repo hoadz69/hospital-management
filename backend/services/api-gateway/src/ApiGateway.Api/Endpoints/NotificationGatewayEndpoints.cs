@@ -124,6 +124,23 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListTenantNotificationDeliveryOutbox");
 
+        // Forward retry delivery outbox; Gateway giữ tenant guard và không claim provider work.
+        group.MapPost("/delivery-outbox/{outboxId:guid}/retry", async (
+            Guid tenantId,
+            Guid outboxId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.RetryTenantNotificationDeliveryOutboxAsync(
+                tenantId,
+                outboxId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayRetryTenantNotificationDeliveryOutbox");
+
         // Forward test probe provider-free; Notification Service ghi audit, Gateway không gọi provider delivery.
         group.MapPost("/test-probes", async (
             Guid tenantId,
