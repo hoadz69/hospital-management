@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-PAYMENT-RECEIPT-DETAIL-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-INVOICE-DETAIL-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing payment receipt detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing invoice detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Payment Receipt Detail
+### Current Slice - Invoice Detail
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/payments/{paymentId}`.
-- Query boundary: `billing.payments` chỉ đọc bằng `tenant_id = @TenantId and id = @PaymentId`, không gọi provider/payment webhook.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}`.
+- Query boundary: `billing.invoices` chỉ đọc bằng `tenant_id = @TenantId and id = @InvoiceId`, không gọi provider/payment webhook.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail gọi payment detail API khi `payment.id` là UUID và render receipt detail inline.
+- FE: Owner Admin Tenant Billing Detail gọi invoice detail API khi `invoice.id` là UUID và render invoice detail inline.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`POST /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/retry` đưa non-refund `failed/cancelled` operation intent về `queued`.
+`GET /api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}` đọc chi tiết invoice provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository update `billing.operation_requests` với `tenant_id = @TenantId and id = @OperationId`, chỉ cho non-refund `failed/cancelled`; API Gateway chỉ forward.
+Billing repository đọc `billing.invoices` với `tenant_id = @TenantId and id = @InvoiceId`; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm `Retry intent` trên row non-refund `failed/cancelled`, cập nhật row/selected detail, clear metadata cũ và refresh operation list/summary.
+Owner Admin Billing Detail đổi nút invoice `View` từ placeholder sang API detail read, render invoice number/id/issued/due/amount/status/source inline.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner + tenant/operation GUID + reason/requestedBy, rejects refund operations, and only requeues matching tenant-owned failed/cancelled non-refund operation.
-- API Gateway route same path forwards body without DB access.
-- FE shared/app clients expose retry and Tenant Billing Detail renders retry action while preserving list/filter/summary/detail/metadata/refund ledger/provider queue behavior.
+- Billing Service route validates Owner + tenant/invoice GUID and only returns matching tenant-owned invoice row.
+- API Gateway route same path forwards headers/correlation without DB access.
+- FE shared/app clients expose invoice detail and Tenant Billing Detail renders detail while preserving summary/operation/payment/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): retry billing operation intents`
+- Commit message: `feat(billing): inspect billing invoices`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -130,6 +130,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-OPERATION-METADATA-01` committed at `9f5606c`.
 - `BE/FE-BILLING-OPERATION-RETRY-01` committed/no-test.
 - `BE/FE-BILLING-PAYMENT-RECEIPT-DETAIL-01` committed/no-test.
+- `BE/FE-BILLING-INVOICE-DETAIL-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

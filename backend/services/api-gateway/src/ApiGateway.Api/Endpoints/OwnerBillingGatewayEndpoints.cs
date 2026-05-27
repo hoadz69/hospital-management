@@ -46,6 +46,42 @@ public static class OwnerBillingGatewayEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GatewayGetTenantBillingDetail");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}", async (
+            string tenantId,
+            string invoiceId,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(invoiceId, out var parsedInvoiceId))
+            {
+                return HttpResults.Problem(
+                    detail: "Invoice id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid invoice id");
+            }
+
+            using var response = await client.GetTenantBillingInvoiceAsync(
+                parsedTenantId,
+                parsedInvoiceId,
+                GetOwnerRole(httpContext),
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, ct);
+        })
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayGetTenantBillingInvoice");
+
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/payments/{paymentId}", async (
             string tenantId,
             string paymentId,

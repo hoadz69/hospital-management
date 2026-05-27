@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-PAYMENT-RECEIPT-DETAIL-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-INVOICE-DETAIL-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -24,26 +24,26 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Payment Receipt Detail
+### Current Slice - Invoice Detail
 
-- Shared/app Owner Billing clients expose `getTenantBillingPaymentDetail`.
-- Tenant Billing Detail `Payment history` tab calls receipt detail API for UUID payment rows.
-- UI renders receipt reference, payment id, paid time, amount, method, status, and source inline.
-- Existing summary, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose `getTenantBillingInvoiceDetail`.
+- Tenant Billing Detail invoice `View` calls invoice detail API for UUID invoice rows.
+- UI renders invoice number/id, issued/due dates, amount, status, and source inline.
+- Existing summary, operation intent, payment receipt, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Retry intent` cho non-refund `failed/cancelled`; retry cập nhật row/selected detail, clear metadata cũ và refresh list/summary.
+Tenant Billing Detail giữ billing summary card hiện có. Invoice rows có `View` API-backed khi invoice id là UUID; detail hiển thị inline dưới invoice table.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm retry operation; app-level client chuyển request xuống API adapter giống cancel operation.
+Shared Owner Billing API adapter thêm invoice detail read; app-level client chuyển request xuống API adapter giống payment receipt detail.
 
 ### Slide 3 - Frontend Acceptance
 
-- Retry API mode cập nhật operation row/selected detail và refresh operation list/summary.
-- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, operation cancel, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Invoice detail API mode hiển thị invoice detail đúng tenant/invoice khi API trả về.
+- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, payment receipt, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -84,6 +84,7 @@ Skipped:
 - Billing operation intent metadata wiring committed at `9f5606c`.
 - Billing operation intent retry wiring committed/no-test.
 - Billing payment receipt detail wiring committed/no-test.
+- Billing invoice detail wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

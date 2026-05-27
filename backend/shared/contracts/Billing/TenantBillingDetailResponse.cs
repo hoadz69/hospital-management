@@ -45,6 +45,27 @@ public sealed record TenantBillingInvoiceResponse(
     string Status);
 
 /// <summary>
+/// Chi tiết hóa đơn read-only để Owner Admin đối chiếu từ billing read model.
+/// </summary>
+/// <param name="InvoiceId">Dinh danh hóa đơn trong Billing Service.</param>
+/// <param name="TenantId">Tenant sở hữu hóa đơn.</param>
+/// <param name="InvoiceNumber">Số hóa đơn hiển thị cho Owner Admin.</param>
+/// <param name="IssuedDate">Ngày phát hành hóa đơn.</param>
+/// <param name="DueDate">Ngày đến hạn thanh toán.</param>
+/// <param name="Amount">Tổng tiền trên hóa đơn.</param>
+/// <param name="Status">Trạng thái hóa đơn đã chuẩn hóa cho UI.</param>
+/// <param name="Source">Nguồn read-model trả về cho operator.</param>
+public sealed record TenantBillingInvoiceDetailResponse(
+    Guid InvoiceId,
+    Guid TenantId,
+    string InvoiceNumber,
+    DateOnly IssuedDate,
+    DateOnly DueDate,
+    decimal Amount,
+    string Status,
+    string Source);
+
+/// <summary>
 /// Dong thanh toan read-only gan voi tenant billing snapshot.
 /// </summary>
 /// <param name="PaymentId">Dinh danh thanh toan trong read model.</param>

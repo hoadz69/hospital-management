@@ -7,6 +7,7 @@ import type {
   OwnerBillingOperationRequest,
   OwnerBillingOperationRetryRequest,
   OwnerBillingOperationSummary,
+  OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxCancelRequest,
@@ -41,11 +42,13 @@ type BackendTenantBillingDetail = {
 
 type BackendBillingInvoice = {
   invoiceId?: unknown;
+  tenantId?: unknown;
   invoiceNumber?: unknown;
   issuedDate?: unknown;
   dueDate?: unknown;
   amount?: unknown;
   status?: unknown;
+  source?: unknown;
 };
 
 type BackendBillingPayment = {
@@ -178,6 +181,7 @@ export type OwnerBillingClientOptions = {
 
 export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -325,6 +329,23 @@ function adaptTenantBillingDetail(raw: BackendTenantBillingDetail, requestedTena
           };
         })
       : [],
+    source: toString(raw.source, "unknown")
+  };
+}
+
+function adaptInvoiceDetail(
+  raw: BackendBillingInvoice,
+  requestedTenantId: string,
+  requestedInvoiceId: string
+): OwnerBillingInvoiceDetail {
+  return {
+    invoiceId: toString(raw.invoiceId, requestedInvoiceId),
+    tenantId: toString(raw.tenantId, requestedTenantId),
+    invoiceNumber: toString(raw.invoiceNumber, `Invoice ${requestedInvoiceId}`),
+    issuedDate: toDateOnlyString(raw.issuedDate, "2026-06-01"),
+    dueDate: toDateOnlyString(raw.dueDate, "2026-06-30"),
+    amount: toNumber(raw.amount),
+    status: toInvoiceStatus(raw.status),
     source: toString(raw.source, "unknown")
   };
 }
@@ -579,6 +600,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     async getTenantBillingDetail(tenantId) {
       const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing`);
       return adaptTenantBillingDetail(raw, tenantId);
+    },
+    async getTenantBillingInvoiceDetail(tenantId, invoiceId) {
+      const raw = await http.request<BackendBillingInvoice>(
+        `/api/owner/tenants/${tenantId}/billing/invoices/${invoiceId}`
+      );
+      return adaptInvoiceDetail(raw, tenantId, invoiceId);
     },
     async getTenantBillingPaymentDetail(tenantId, paymentId) {
       const raw = await http.request<BackendBillingPaymentDetail>(

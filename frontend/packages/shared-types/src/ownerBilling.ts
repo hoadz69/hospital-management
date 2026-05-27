@@ -13,6 +13,17 @@ export type OwnerBillingInvoice = {
   status: OwnerBillingInvoiceStatus;
 };
 
+export type OwnerBillingInvoiceDetail = {
+  invoiceId: string;
+  tenantId: string;
+  invoiceNumber: string;
+  issuedDate: string;
+  dueDate: string;
+  amount: number;
+  status: OwnerBillingInvoiceStatus;
+  source: string;
+};
+
 export type OwnerBillingPayment = {
   id: string;
   date: string;

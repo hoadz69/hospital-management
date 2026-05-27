@@ -5,6 +5,7 @@ import type {
   OwnerBillingOperationMetadata,
   OwnerBillingOperationSummary,
   OwnerBillingOperationType,
+  OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
@@ -51,6 +52,9 @@ const selectedOperationMetadataLoading = ref(false);
 const selectedOperationMetadataError = ref<string | null>(null);
 const cancellingOperationId = ref<string | null>(null);
 const retryingOperationId = ref<string | null>(null);
+const selectedInvoiceDetail = ref<OwnerBillingInvoiceDetail | null>(null);
+const selectedInvoiceDetailLoading = ref(false);
+const selectedInvoiceDetailError = ref<string | null>(null);
 const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
@@ -221,6 +225,20 @@ function isUuid(value: string | undefined) {
 
 function findActionableInvoiceId() {
   return billing.value?.invoices.find((invoice) => isUuid(invoice.id))?.id;
+}
+
+async function inspectInvoiceDetail(invoiceId: string) {
+  selectedInvoiceDetailLoading.value = true;
+  selectedInvoiceDetailError.value = null;
+
+  try {
+    selectedInvoiceDetail.value = await ownerBillingClient.getTenantBillingInvoiceDetail(props.tenantId, invoiceId);
+    actionStatus.value = `Invoice detail loaded: ${selectedInvoiceDetail.value.invoiceNumber}.`;
+  } catch (caught) {
+    selectedInvoiceDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing invoice detail.";
+  } finally {
+    selectedInvoiceDetailLoading.value = false;
+  }
 }
 
 async function inspectPaymentReceipt(paymentId: string) {
@@ -686,6 +704,8 @@ async function loadTenantBilling() {
   loading.value = true;
   error.value = null;
   selectedOperation.value = null;
+  selectedInvoiceDetail.value = null;
+  selectedInvoiceDetailError.value = null;
   selectedPaymentDetail.value = null;
   selectedPaymentDetailError.value = null;
   clearSelectedOperationMetadata();
@@ -1137,7 +1157,13 @@ watch(() => props.tenantId, loadTenantBilling);
               <span>{{ formatDate(invoice.dueDate) }}</span>
               <StatusPill :label="invoice.status" :tone="invoiceTone(invoice.status)" />
               <div class="table-actions">
-                <button type="button" @click="actionPending(`View invoice ${invoice.period}`)">View</button>
+                <button
+                  type="button"
+                  :disabled="!isUuid(invoice.id) || selectedInvoiceDetailLoading"
+                  @click="inspectInvoiceDetail(invoice.id)"
+                >
+                  View
+                </button>
                 <button
                   type="button"
                   :disabled="!isUuid(invoice.id) || actionLoading !== null"
@@ -1147,6 +1173,34 @@ watch(() => props.tenantId, loadTenantBilling);
                 </button>
               </div>
             </div>
+          </div>
+          <p v-if="selectedInvoiceDetailError" class="operation-error" role="status" aria-live="polite">
+            {{ selectedInvoiceDetailError }}
+          </p>
+          <div v-if="selectedInvoiceDetail" class="provider-detail" aria-label="Billing invoice detail">
+            <div>
+              <strong>{{ selectedInvoiceDetail.invoiceNumber }}</strong>
+              <span>{{ selectedInvoiceDetail.invoiceId }}</span>
+            </div>
+            <StatusPill :label="selectedInvoiceDetail.status" :tone="invoiceTone(selectedInvoiceDetail.status)" />
+            <dl>
+              <div>
+                <dt>Issued</dt>
+                <dd>{{ formatDate(selectedInvoiceDetail.issuedDate) }}</dd>
+              </div>
+              <div>
+                <dt>Due</dt>
+                <dd>{{ formatDate(selectedInvoiceDetail.dueDate) }}</dd>
+              </div>
+              <div>
+                <dt>Amount</dt>
+                <dd>{{ formatCurrency(selectedInvoiceDetail.amount) }}</dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{{ selectedInvoiceDetail.source }}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 

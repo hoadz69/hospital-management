@@ -32,6 +32,28 @@ public sealed class BillingServiceClientTests
     }
 
     [Fact]
+    public async Task GetTenantBillingInvoiceAsync_ForwardsOwnerHeaderAndPath()
+    {
+        var tenantId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingInvoiceAsync(
+            tenantId,
+            invoiceId,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpMethod.Get, handler.Request!.Method);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}", handler.Request.RequestUri!.PathAndQuery);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, handler.Request.Headers.GetValues("X-Owner-Role").Single());
+        Assert.Equal("corr-billing", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    [Fact]
     public async Task CreateBillingOperationAsync_ForwardsBodyOwnerHeaderAndPath()
     {
         var tenantId = Guid.NewGuid();

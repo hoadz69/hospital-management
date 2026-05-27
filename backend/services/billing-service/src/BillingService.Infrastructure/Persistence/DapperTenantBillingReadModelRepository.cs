@@ -149,6 +149,42 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        if (db is NpgsqlConnection npgsqlConnection)
+        {
+            await npgsqlConnection.OpenAsync(cancellationToken);
+        }
+        else
+        {
+            db.Open();
+        }
+
+        return await db.QuerySingleOrDefaultAsync<TenantBillingInvoiceDetailResponse>(
+            new CommandDefinition(
+                """
+                select
+                    id as InvoiceId,
+                    tenant_id as TenantId,
+                    invoice_number as InvoiceNumber,
+                    issued_date as IssuedDate,
+                    due_date as DueDate,
+                    amount as Amount,
+                    status as Status,
+                    'read-model' as Source
+                from billing.invoices
+                where tenant_id = @TenantId
+                    and id = @InvoiceId
+                """,
+                new { TenantId = tenantId, InvoiceId = invoiceId },
+                cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<TenantBillingPaymentDetailResponse?> GetTenantPaymentAsync(
         Guid tenantId,
         Guid paymentId,

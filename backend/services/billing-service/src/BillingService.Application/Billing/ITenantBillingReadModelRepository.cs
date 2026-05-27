@@ -16,6 +16,18 @@ public interface ITenantBillingReadModelRepository
     Task<TenantBillingDetailResponse?> GetTenantBillingAsync(Guid tenantId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Tìm chi tiết hóa đơn của một tenant để Owner Admin xem read model provider-free.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hóa đơn cần đọc.</param>
+    /// <param name="invoiceId">Dinh danh hóa đơn cần đọc trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
+    /// <returns>Chi tiết hóa đơn nếu tồn tại trong tenant scope; null nếu không có row phù hợp.</returns>
+    Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Tìm chi tiết thanh toán của một tenant để Owner Admin xem receipt provider-free.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu thanh toán cần đọc.</param>

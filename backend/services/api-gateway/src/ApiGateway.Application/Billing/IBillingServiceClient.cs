@@ -22,6 +22,22 @@ public interface IBillingServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET chi tiết invoice billing read-only của một tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant mà Owner Admin đang xem invoice.</param>
+    /// <param name="invoiceId">Dinh danh invoice cần đọc trong tenant scope.</param>
+    /// <param name="ownerRole">Role Owner từ request header để Billing Service enforce cross-tenant scope.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> GetTenantBillingInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET chi tiết payment/receipt billing read-only của một tenant.
     /// </summary>
     /// <param name="tenantId">Tenant mà Owner Admin đang xem payment receipt.</param>

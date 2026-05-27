@@ -35,6 +35,42 @@ public sealed class TenantBillingReadModelHandlerTests
     }
 
     /// <summary>
+    /// Xác nhận chi tiết hóa đơn chỉ được đọc khi invoice nằm trong tenant scope.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantInvoiceAsync_RepositoryHasInvoice_ReturnsTenantScopedInvoice()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var invoiceId = Guid.Parse("aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb");
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
+
+        var result = await handler.GetTenantInvoiceAsync(tenantId, invoiceId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(invoiceId, result.Value!.InvoiceId);
+        Assert.Equal(tenantId, result.Value.TenantId);
+        Assert.Equal("INV-READMODEL-001", result.Value.InvoiceNumber);
+        Assert.Equal("read-model", result.Value.Source);
+    }
+
+    /// <summary>
+    /// Xác nhận invoice id rỗng bị chặn trước khi truy vấn repository.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantInvoiceAsync_EmptyInvoice_ReturnsValidation()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
+
+        var result = await handler.GetTenantInvoiceAsync(tenantId, Guid.Empty, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("billing.validation", result.Error.Code);
+        Assert.Contains("invoiceId", result.Error.Details!.Keys);
+    }
+
+    /// <summary>
     /// Xác nhận tenant hợp lệ nhưng chưa có read model trả lỗi not found rõ ràng.
     /// </summary>
     [Fact]
@@ -78,6 +114,25 @@ public sealed class TenantBillingReadModelHandlerTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+        }
+
+        public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
+            Guid tenantId,
+            Guid invoiceId,
+            CancellationToken cancellationToken)
+        {
+            var invoice = _response?.Invoices.FirstOrDefault(item => item.InvoiceId == invoiceId);
+            return Task.FromResult(invoice is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingInvoiceDetailResponse(
+                    invoice.InvoiceId,
+                    tenantId,
+                    invoice.InvoiceNumber,
+                    invoice.IssuedDate,
+                    invoice.DueDate,
+                    invoice.Amount,
+                    invoice.Status,
+                    _response.Source));
         }
 
         public Task<TenantBillingPaymentDetailResponse?> GetTenantPaymentAsync(

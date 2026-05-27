@@ -60,6 +60,56 @@ public sealed class TenantBillingReadModelHandler
     }
 
     /// <summary>
+    /// Đọc chi tiết invoice provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant đang được Owner Admin kiểm tra billing.</param>
+    /// <param name="invoiceId">Hóa đơn cần xem trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy request từ API boundary.</param>
+    /// <returns>Chi tiết hóa đơn hoặc lỗi validation/not-found rõ ràng.</returns>
+    public async Task<Result<TenantBillingInvoiceDetailResponse>> GetTenantInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (invoiceId == Guid.Empty)
+        {
+            validationErrors["invoiceId"] = ["Invoice id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            var error = new Error(
+                "billing.validation",
+                "Invoice detail request is invalid.",
+                validationErrors);
+            return Result<TenantBillingInvoiceDetailResponse>.Failure(error);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var response = await _repository.GetTenantInvoiceAsync(tenantId, invoiceId, cancellationToken);
+        if (response is null)
+        {
+            var error = new Error(
+                "billing.not_found",
+                "Billing invoice was not found for this tenant.",
+                new Dictionary<string, string[]>
+                {
+                    ["invoiceId"] = ["No billing invoice row exists for this tenant and invoice id."]
+                });
+            return Result<TenantBillingInvoiceDetailResponse>.Failure(error);
+        }
+
+        return Result<TenantBillingInvoiceDetailResponse>.Success(response);
+    }
+
+    /// <summary>
     /// Đọc chi tiết payment/receipt provider-free trong tenant scope.
     /// </summary>
     /// <param name="tenantId">Tenant đang được Owner Admin kiểm tra billing.</param>

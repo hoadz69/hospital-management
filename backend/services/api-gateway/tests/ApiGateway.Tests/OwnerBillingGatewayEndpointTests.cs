@@ -40,6 +40,30 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingInvoiceRoute_ValidOwnerRole_ForwardsToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-owner-billing");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingInvoiceDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(invoiceId, body.InvoiceId);
+        Assert.Equal(tenantId, fixture.BillingClient.LastInvoiceTenantId);
+        Assert.Equal(invoiceId, fixture.BillingClient.LastInvoiceId);
+        Assert.Equal(RoleNames.OwnerSuperAdmin, fixture.BillingClient.LastOwnerRole);
+        Assert.Equal("corr-owner-billing", fixture.BillingClient.LastCorrelationId);
+    }
+
+    [Fact]
     public async Task TenantBillingRoute_MissingOwnerRole_ReturnsForbiddenWithoutForwarding()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -139,6 +163,8 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastOwnerRole { get; private set; }
         public string? LastCorrelationId { get; private set; }
         public string? LastOperationType { get; private set; }
+        public Guid? LastInvoiceTenantId { get; private set; }
+        public Guid? LastInvoiceId { get; private set; }
         public Guid? LastOperationListTenantId { get; private set; }
         public Guid? LastRefundLedgerTenantId { get; private set; }
         public Guid? LastRefundProviderOutboxTenantId { get; private set; }
@@ -166,6 +192,8 @@ public sealed class OwnerBillingGatewayEndpointTests
             string? correlationId,
             CancellationToken cancellationToken)
         {
+            LastInvoiceTenantId = tenantId;
+            LastInvoiceId = invoiceId;
             LastOwnerRole = ownerRole;
             LastCorrelationId = correlationId;
 
@@ -179,6 +207,30 @@ public sealed class OwnerBillingGatewayEndpointTests
                     "bank_transfer",
                     "settled",
                     $"payment:{paymentId:N}",
+                    "read-model"))
+            });
+        }
+
+        public Task<HttpResponseMessage> GetTenantBillingInvoiceAsync(
+            Guid tenantId,
+            Guid invoiceId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingInvoiceDetailResponse(
+                    invoiceId,
+                    tenantId,
+                    "INV-OWNER-001",
+                    new DateOnly(2026, 5, 1),
+                    new DateOnly(2026, 5, 30),
+                    1200000m,
+                    "open",
                     "read-model"))
             });
         }

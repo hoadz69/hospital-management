@@ -42,6 +42,47 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingInvoice_ValidOwnerRole_ReturnsInvoiceDetail()
+    {
+        var tenantId = Guid.NewGuid();
+        var billing = CreateBillingDetail(tenantId);
+        var invoiceId = billing.Invoices[0].InvoiceId;
+        await using var fixture = await CreateFixtureAsync(billing);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingInvoiceDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(invoiceId, body.InvoiceId);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal("read-model", body.Source);
+    }
+
+    /// <summary>
+    /// Xác nhận invoice detail thiếu Owner role bị chặn trước khi trả dữ liệu billing.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingInvoice_MissingOwnerRole_ReturnsForbidden()
+    {
+        var tenantId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+
+        using var response = await fixture.Client.GetAsync(
+            $"/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    /// <summary>
     /// Xác nhận thiếu Owner role bị chặn trước khi trả dữ liệu billing cross-tenant.
     /// </summary>
     [Fact]
@@ -185,6 +226,25 @@ public sealed class TenantBillingEndpointTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+        }
+
+        public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
+            Guid tenantId,
+            Guid invoiceId,
+            CancellationToken cancellationToken)
+        {
+            var invoice = _response?.Invoices.FirstOrDefault(item => item.InvoiceId == invoiceId);
+            return Task.FromResult(invoice is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingInvoiceDetailResponse(
+                    invoice.InvoiceId,
+                    tenantId,
+                    invoice.InvoiceNumber,
+                    invoice.IssuedDate,
+                    invoice.DueDate,
+                    invoice.Amount,
+                    invoice.Status,
+                    _response.Source));
         }
 
         public Task<TenantBillingPaymentDetailResponse?> GetTenantPaymentAsync(

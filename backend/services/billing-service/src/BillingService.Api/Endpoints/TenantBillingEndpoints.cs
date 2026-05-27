@@ -52,6 +52,38 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GetTenantBillingDetail");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}", async (
+            string tenantId,
+            string invoiceId,
+            TenantBillingReadModelHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(invoiceId, out var parsedInvoiceId))
+            {
+                return HttpResults.Problem(
+                    detail: "Invoice id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid invoice id");
+            }
+
+            var result = await handler.GetTenantInvoiceAsync(parsedTenantId, parsedInvoiceId, ct);
+            return result.IsSuccess
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GetTenantBillingInvoice");
+
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/payments/{paymentId}", async (
             string tenantId,
             string paymentId,
