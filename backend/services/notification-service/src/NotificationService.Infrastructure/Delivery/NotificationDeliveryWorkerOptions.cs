@@ -21,7 +21,7 @@ public sealed class NotificationDeliveryWorkerOptions
     public const string SectionName = "NotificationDeliveryWorker";
 
     /// <summary>
-    /// Cho phép worker chạy vòng polling khi Email/SMS/Zalo provider thật đã được cấu hình.
+    /// Cho phép worker chạy vòng polling khi email provider thật đã được cấu hình; in-app dùng local materialization.
     /// </summary>
     public bool Enabled { get; init; }
 

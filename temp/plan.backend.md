@@ -6,42 +6,41 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-BILLING-REFUND-HTTP-PROVIDER-CONFIG-01 - Implemented/source-local/no-test.**
+**BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Thêm HTTP payment provider client/config source-only cho Billing refund worker để refund outbox có adapter thật nhưng vẫn fail-safe khi runtime chưa cấu hình.
+- Cho Notification delivery worker xử lý `in-app` outbox bằng local delivery success vì inbox row đã được materialize trong cùng transaction test-probe.
 
 Why now:
-- Billing refund provider outbox và worker prep đã có; bước tiếp theo nhỏ nhất là provider adapter có thể nối tới payment provider nội bộ/đối tác qua HTTP.
-- Slice này chỉ thêm Infrastructure HTTP adapter và options validation; không bật worker runtime và không gọi provider thật trong local loop.
+- Notification SMTP provider đã có cho email; nếu worker bật với queue chứa `in-app`, provider cũ sẽ đánh dấu unsupported dù in-app đã có inbox row.
+- Slice này chỉ thêm local in-app acceptance trong provider client; không thêm DB/API/FE/runtime side effect mới.
 
 Out of scope:
-- Không tạo webhook/settlement handler, provider credential thật, hoặc provider call runtime.
+- Không tạo SMS/Zalo provider client, credentials, webhook, hoặc provider send runtime.
 - Không đổi API/Gateway/FE.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
+- Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Provider Options
+### Slide 1 - Local In-App Handling
 
-`BillingRefundProviderWorkerOptions` thêm `Provider=HttpRefundApi`, refund endpoint URL, provider timeout, API-key header name/env settings, và fail-fast gate khi worker được bật mà provider config thiếu/placeholder.
+`SmtpNotificationDeliveryProviderClient` nhận channel `in-app` và trả success với provider reference `local-in-app:{outboxId}` vì `DapperTenantNotificationRepository.RegisterTestProbeAsync` đã materialize inbox row.
 
-### Slide 2 - HTTP Adapter
+### Slide 2 - Email Boundary
 
-Infrastructure thêm `HttpBillingRefundProviderClient`, parse safe provider payload JSON, gửi outbox/refund identifiers + payload tới endpoint cấu hình, và chỉ đọc API key từ env var.
+Channel `email` vẫn đi qua SMTP config gate và dựng `MailMessage`; không nới lỏng credential/SMTP validation.
 
 ### Slide 3 - Safe Failure Boundary
 
-HTTP non-success, payload JSON lỗi, hoặc thiếu provider config trả về `BillingRefundProviderResult.Failure` với mã lỗi an toàn; không ghi raw response/secret.
+SMS/Zalo channel vẫn trả unsupported failure an toàn cho đến khi có provider slice riêng; không ghi raw payload/secret.
 
 ### Slide 4 - Acceptance
 
-- Worker vẫn disabled mặc định khi không cấu hình.
-- `Provider=HttpRefundApi` đăng ký HTTP refund client thay placeholder.
-- Enabled worker chỉ pass config gate khi endpoint/header/timeout hợp lệ.
-- API key chỉ được lấy qua env var `CLINICSAAS_BILLING_REFUND_PROVIDER_API_KEY`.
-- Invalid payload hoặc HTTP non-success fail an toàn, không lộ raw provider data.
+- In-app outbox không bị đánh dấu provider failure khi SMTP provider được bật.
+- Provider reference cho in-app là safe local reference, không chứa PII/secret.
+- Email SMTP behavior không đổi.
+- SMS/Zalo vẫn out of scope.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -61,7 +60,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): add refund http provider`
+- Commit message: `feat(notifications): handle in-app delivery locally`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -113,7 +112,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-SMTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
 - `BE-BILLING-REFUND-HTTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
-- Next active candidate after commit: SMS/Zalo/in-app Notification provider, Billing webhook/settlement, or another provider-free audit/read-model slice.
+- `BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01` implemented source-local/no-test in current loop.
+- Next active candidate after commit: SMS/Zalo Notification provider, Billing webhook/settlement, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index

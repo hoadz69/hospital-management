@@ -7,7 +7,7 @@ using NotificationService.Application.Notifications;
 namespace NotificationService.Infrastructure.Delivery;
 
 /// <summary>
-/// SMTP provider gửi notification delivery cho channel email khi worker được bật bằng cấu hình runtime.
+/// SMTP provider gửi email và xác nhận local in-app delivery khi worker được bật bằng cấu hình runtime.
 /// </summary>
 public sealed class SmtpNotificationDeliveryProviderClient : INotificationDeliveryProviderClient
 {
@@ -27,6 +27,11 @@ public sealed class SmtpNotificationDeliveryProviderClient : INotificationDelive
         NotificationDeliveryWorkItem item,
         CancellationToken cancellationToken)
     {
+        if (string.Equals(item.Channel, "in-app", StringComparison.OrdinalIgnoreCase))
+        {
+            return NotificationDeliveryProviderResult.Success($"local-in-app:{item.OutboxId:N}");
+        }
+
         if (!string.Equals(item.Channel, "email", StringComparison.OrdinalIgnoreCase))
         {
             return NotificationDeliveryProviderResult.Failure(
