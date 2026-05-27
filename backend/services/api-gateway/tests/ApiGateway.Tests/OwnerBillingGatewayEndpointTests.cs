@@ -246,6 +246,27 @@ public sealed class OwnerBillingGatewayEndpointTests
             });
         }
 
+        public Task<HttpResponseMessage> GetBillingOperationMetadataAsync(
+            Guid tenantId,
+            Guid operationId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastOperationListTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingOperationMetadataResponse(
+                    operationId,
+                    tenantId,
+                    "{}",
+                    "test-stub"))
+            });
+        }
+
         public Task<HttpResponseMessage> CancelBillingOperationAsync(
             Guid tenantId,
             Guid operationId,

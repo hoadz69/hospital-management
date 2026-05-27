@@ -4,6 +4,7 @@ import type {
   OwnerBillingOperationCancelRequest,
   OwnerBillingOperationList,
   OwnerBillingOperationListQuery,
+  OwnerBillingOperationMetadata,
   OwnerBillingOperationRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutboxCancelRequest,
@@ -28,6 +29,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
+  getBillingOperationMetadata(tenantId: string, operationId: string): Promise<OwnerBillingOperationMetadata>;
   cancelBillingOperation(
     tenantId: string,
     operationId: string,
@@ -83,6 +85,9 @@ function createAppOwnerBillingClient(options: {
       },
       async getBillingOperationDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing operation detail.");
+      },
+      async getBillingOperationMetadata() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing operation metadata.");
       },
       async cancelBillingOperation() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before cancelling billing operation.");
@@ -146,6 +151,9 @@ function createAppOwnerBillingClient(options: {
     },
     getBillingOperationDetail(tenantId, operationId) {
       return realClient.getBillingOperationDetail(tenantId, operationId);
+    },
+    getBillingOperationMetadata(tenantId, operationId) {
+      return realClient.getBillingOperationMetadata(tenantId, operationId);
     },
     cancelBillingOperation(tenantId, operationId, request) {
       return realClient.cancelBillingOperation(tenantId, operationId, request);

@@ -132,6 +132,17 @@ public sealed class TenantBillingOperationHandlerTests
             return Task.FromResult(item);
         }
 
+        public Task<TenantBillingOperationMetadataResponse?> GetMetadataAsync(
+            Guid tenantId,
+            Guid operationId,
+            CancellationToken cancellationToken)
+        {
+            var item = _existingOperation?.TenantId == tenantId && _existingOperation.OperationId == operationId
+                ? new TenantBillingOperationMetadataResponse(operationId, tenantId, "{}", "test-stub")
+                : null;
+            return Task.FromResult(item);
+        }
+
         public Task<TenantBillingOperationResponse?> CancelOperationAsync(
             Guid tenantId,
             Guid operationId,

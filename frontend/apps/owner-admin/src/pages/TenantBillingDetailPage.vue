@@ -2,6 +2,7 @@
 import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
 import type {
   OwnerBillingOperation,
+  OwnerBillingOperationMetadata,
   OwnerBillingOperationSummary,
   OwnerBillingOperationType,
   OwnerBillingRefundProviderOutbox,
@@ -44,6 +45,9 @@ const operationTypeFilter = ref<OwnerBillingOperationType | "all">("all");
 const selectedOperation = ref<OwnerBillingOperation | null>(null);
 const selectedOperationLoading = ref(false);
 const selectedOperationError = ref<string | null>(null);
+const selectedOperationMetadata = ref<OwnerBillingOperationMetadata | null>(null);
+const selectedOperationMetadataLoading = ref(false);
+const selectedOperationMetadataError = ref<string | null>(null);
 const cancellingOperationId = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
@@ -197,6 +201,11 @@ function canCancelOperation(operation: OwnerBillingOperation) {
   return operation.operationType !== "refund" && (operation.status === "queued" || operation.status === "failed");
 }
 
+function clearSelectedOperationMetadata() {
+  selectedOperationMetadata.value = null;
+  selectedOperationMetadataError.value = null;
+}
+
 function isUuid(value: string | undefined) {
   return Boolean(value?.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i));
 }
@@ -270,6 +279,13 @@ async function refreshOperationCount() {
       !list.items.some((entry) => entry.operationId === selectedOperation.value?.operationId)
     ) {
       selectedOperation.value = null;
+      clearSelectedOperationMetadata();
+    }
+    if (
+      selectedOperationMetadata.value &&
+      !list.items.some((entry) => entry.operationId === selectedOperationMetadata.value?.operationId)
+    ) {
+      clearSelectedOperationMetadata();
     }
   } catch (caught) {
     operationError.value = caught instanceof Error ? caught.message : "Không tải được billing operation intents.";
@@ -303,6 +319,9 @@ async function refreshOperations() {
 async function inspectOperation(operationId: string) {
   selectedOperationLoading.value = true;
   selectedOperationError.value = null;
+  if (selectedOperationMetadata.value?.operationId !== operationId) {
+    clearSelectedOperationMetadata();
+  }
 
   try {
     selectedOperation.value = await ownerBillingClient.getBillingOperationDetail(props.tenantId, operationId);
@@ -312,6 +331,22 @@ async function inspectOperation(operationId: string) {
       : "Không tải được billing operation intent detail.";
   } finally {
     selectedOperationLoading.value = false;
+  }
+}
+
+async function inspectOperationMetadata(operationId: string) {
+  selectedOperationMetadataLoading.value = true;
+  selectedOperationMetadataError.value = null;
+  selectedOperationMetadata.value = null;
+
+  try {
+    selectedOperationMetadata.value = await ownerBillingClient.getBillingOperationMetadata(props.tenantId, operationId);
+  } catch (caught) {
+    selectedOperationMetadataError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing operation metadata.";
+  } finally {
+    selectedOperationMetadataLoading.value = false;
   }
 }
 
@@ -329,6 +364,9 @@ async function cancelOperation(operation: OwnerBillingOperation) {
     );
     if (selectedOperation.value?.operationId === cancelled.operationId) {
       selectedOperation.value = cancelled;
+    }
+    if (selectedOperationMetadata.value?.operationId === cancelled.operationId) {
+      clearSelectedOperationMetadata();
     }
     actionStatus.value = `${operationLabel(cancelled.operationType)} cancelled: ${cancelled.operationId}.`;
     await refreshOperations();
@@ -595,6 +633,8 @@ function panelId(tab: TenantBillingTab) {
 async function loadTenantBilling() {
   loading.value = true;
   error.value = null;
+  selectedOperation.value = null;
+  clearSelectedOperationMetadata();
 
   try {
     const [tenantResult, billingDetail] = await Promise.all([
@@ -757,6 +797,14 @@ watch(() => props.tenantId, loadTenantBilling);
                 Xem intent
               </button>
               <button
+                type="button"
+                class="inline-action"
+                :disabled="selectedOperationMetadataLoading"
+                @click="inspectOperationMetadata(operation.operationId)"
+              >
+                Xem metadata
+              </button>
+              <button
                 v-if="canCancelOperation(operation)"
                 type="button"
                 class="inline-action inline-action--danger"
@@ -772,6 +820,9 @@ watch(() => props.tenantId, loadTenantBilling);
         </div>
         <p v-if="selectedOperationError" class="operation-error" role="status" aria-live="polite">
           {{ selectedOperationError }}
+        </p>
+        <p v-if="selectedOperationMetadataError" class="operation-error" role="status" aria-live="polite">
+          {{ selectedOperationMetadataError }}
         </p>
         <div v-if="selectedOperation" class="provider-detail" aria-label="Billing operation intent detail">
           <div class="provider-detail__header">
@@ -795,6 +846,15 @@ watch(() => props.tenantId, loadTenantBilling);
             <span>Created</span>
             <strong>{{ formatDateTime(selectedOperation.createdAtUtc) }}</strong>
           </div>
+        </div>
+        <div v-if="selectedOperationMetadata" class="provider-detail" aria-label="Billing operation intent metadata">
+          <div class="provider-detail__header">
+            <div>
+              <strong>Operation metadata</strong>
+              <span>{{ selectedOperationMetadata.operationId }}</span>
+            </div>
+          </div>
+          <pre>{{ formatProviderPayload(selectedOperationMetadata.metadataJson) }}</pre>
         </div>
         <div class="operation-header">
           <p class="operation-count">

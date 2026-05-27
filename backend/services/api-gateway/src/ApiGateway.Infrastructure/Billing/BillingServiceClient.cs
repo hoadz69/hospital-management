@@ -97,6 +97,21 @@ public sealed class BillingServiceClient : IBillingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> GetBillingOperationMetadataAsync(
+        Guid tenantId,
+        Guid operationId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/metadata");
+        AddForwardHeaders(request, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     public async Task<HttpResponseMessage> CancelBillingOperationAsync(
         Guid tenantId,
         Guid operationId,

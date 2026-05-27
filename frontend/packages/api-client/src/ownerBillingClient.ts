@@ -3,6 +3,7 @@ import type {
   OwnerBillingOperationCancelRequest,
   OwnerBillingOperationList,
   OwnerBillingOperationListQuery,
+  OwnerBillingOperationMetadata,
   OwnerBillingOperationRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutbox,
@@ -95,6 +96,13 @@ type BackendBillingOperationSummary = {
   source?: unknown;
 };
 
+type BackendBillingOperationMetadata = {
+  operationId?: unknown;
+  tenantId?: unknown;
+  metadataJson?: unknown;
+  source?: unknown;
+};
+
 type BackendBillingRefundLedgerList = {
   tenantId?: unknown;
   items?: BackendBillingRefundLedger[];
@@ -170,6 +178,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
+  getBillingOperationMetadata(tenantId: string, operationId: string): Promise<OwnerBillingOperationMetadata>;
   cancelBillingOperation(
     tenantId: string,
     operationId: string,
@@ -362,6 +371,19 @@ function adaptOperationSummary(
       raw.latestCompletedAtUtc === null || raw.latestCompletedAtUtc === undefined
         ? undefined
         : toDateString(raw.latestCompletedAtUtc, "2026-05-21T10:00:00.000Z"),
+    source: toString(raw.source, "unknown")
+  };
+}
+
+function adaptOperationMetadata(
+  raw: BackendBillingOperationMetadata,
+  requestedTenantId: string,
+  requestedOperationId: string
+): OwnerBillingOperationMetadata {
+  return {
+    operationId: toString(raw.operationId, requestedOperationId),
+    tenantId: toString(raw.tenantId, requestedTenantId),
+    metadataJson: toString(raw.metadataJson, "{}"),
     source: toString(raw.source, "unknown")
   };
 }
@@ -584,6 +606,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       return http.request<OwnerBillingOperation>(
         `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}`
       );
+    },
+    async getBillingOperationMetadata(tenantId, operationId) {
+      const raw = await http.request<BackendBillingOperationMetadata>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}/metadata`
+      );
+      return adaptOperationMetadata(raw, tenantId, operationId);
     },
     cancelBillingOperation(tenantId, operationId, request) {
       return http.request<OwnerBillingOperation>(

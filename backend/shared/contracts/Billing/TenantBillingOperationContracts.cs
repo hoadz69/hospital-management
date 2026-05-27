@@ -55,6 +55,19 @@ public sealed record TenantBillingOperationCancelRequest(
     string RequestedBy);
 
 /// <summary>
+/// Metadata JSON an toan cua operation-intent billing trong tenant scope.
+/// </summary>
+/// <param name="OperationId">Dinh danh operation intent trong Billing Service.</param>
+/// <param name="TenantId">Tenant so huu operation intent.</param>
+/// <param name="MetadataJson">Metadata JSON provider-free/audit da luu, khong chua secret.</param>
+/// <param name="Source">Nguon read-model tra ve cho operator.</param>
+public sealed record TenantBillingOperationMetadataResponse(
+    Guid OperationId,
+    Guid TenantId,
+    string MetadataJson,
+    string Source);
+
+/// <summary>
 /// Summary operation-intent billing cua mot tenant theo trang thai xu ly.
 /// </summary>
 /// <param name="TenantId">Tenant duoc tong hop operation intents.</param>

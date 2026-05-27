@@ -187,6 +187,41 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Doc metadata JSON cua operation-intent billing trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu operation intent can doc metadata.</param>
+    /// <param name="operationId">Dinh danh operation intent can doc metadata.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Ket qua chua metadata JSON an toan neu operation intent ton tai trong tenant scope.</returns>
+    public async Task<Result<TenantBillingOperationMetadataResponse>> GetOperationMetadataAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationMetadataResponse>.Failure(tenantError);
+        }
+
+        if (operationId == Guid.Empty)
+        {
+            validationErrors["operationId"] = ["Operation id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationMetadataResponse>.Failure(Validation(validationErrors));
+        }
+
+        var metadata = await _repository.GetMetadataAsync(tenantId, operationId, cancellationToken);
+        return metadata is null
+            ? Result<TenantBillingOperationMetadataResponse>.Failure(NotFound("Billing operation intent metadata was not found for this tenant."))
+            : Result<TenantBillingOperationMetadataResponse>.Success(metadata);
+    }
+
+    /// <summary>
     /// Huy operation-intent billing non-refund khi operation chua duoc provider/worker xu ly.
     /// </summary>
     public async Task<Result<TenantBillingOperationResponse>> CancelOperationRequestAsync(

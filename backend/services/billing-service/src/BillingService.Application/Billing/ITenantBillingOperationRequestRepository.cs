@@ -46,6 +46,18 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Doc metadata JSON cua mot operation-intent trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu operation intent can doc metadata.</param>
+    /// <param name="operationId">Dinh danh operation intent can doc metadata.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Metadata operation intent neu ton tai trong tenant scope.</returns>
+    Task<TenantBillingOperationMetadataResponse?> GetMetadataAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Huy mot operation-intent non-refund queued/failed trong tenant scope.
     /// </summary>
     /// <param name="tenantId">Tenant so huu operation intent can huy.</param>

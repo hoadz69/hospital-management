@@ -87,6 +87,13 @@ export type OwnerBillingOperationCancelRequest = {
   requestedBy: string;
 };
 
+export type OwnerBillingOperationMetadata = {
+  operationId: string;
+  tenantId: string;
+  metadataJson: string;
+  source: string;
+};
+
 export type OwnerBillingOperationSummary = {
   tenantId: string;
   total: number;

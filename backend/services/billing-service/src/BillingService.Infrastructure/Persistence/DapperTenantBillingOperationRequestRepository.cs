@@ -177,6 +177,30 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingOperationMetadataResponse?> GetMetadataAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        return await db.QuerySingleOrDefaultAsync<TenantBillingOperationMetadataResponse>(
+            new CommandDefinition(
+                """
+                select
+                    id as OperationId,
+                    tenant_id as TenantId,
+                    coalesce(metadata_json::text, '{}'::text) as MetadataJson,
+                    'read-model' as Source
+                from billing.operation_requests
+                where tenant_id = @TenantId
+                    and id = @OperationId
+                limit 1
+                """,
+                new { TenantId = tenantId, OperationId = operationId },
+                cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<TenantBillingOperationResponse?> CancelOperationAsync(
         Guid tenantId,
         Guid operationId,

@@ -6,37 +6,38 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-CANCEL-01` committed/no-test.**
+**Current active: `BE/FE-BILLING-OPERATION-METADATA-01` source-local/no-test, pending allowed checks and one-loop commit.**
 
 Goal:
-- Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
+- Expose Owner-only tenant-scoped billing operation metadata read-model and pair Owner Admin FE metadata inspect.
 
 Why now:
-- Billing operation cancel vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing operation cancel/filter/summary/detail đã có; metadata JSON đang lưu audit/provider-free context nhưng chưa có inspect route/UI.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
-- Không tạo payment provider credential, webhook callback hoặc settlement mutation nếu chưa chọn slice đó.
+- Không tạo payment provider credential, webhook callback hoặc settlement mutation.
+- Không sửa Billing worker/provider behavior.
 
 ## Last Completed Slice Summary
 
 ### Slide 1 - Backend Contract
 
-`POST /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel` huy non-refund operation intent truoc provider/worker.
+`GET /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/metadata` đọc safe `metadata_json` của operation intent theo `tenant_id + id`.
 
 ### Slide 2 - Query Boundary
 
-Billing repository update `billing.operation_requests` với `tenant_id = @TenantId and id = @OperationId`, chi cho non-refund `queued/failed`; không query cross-service và Gateway chỉ forward.
+Billing repository chỉ đọc `billing.operation_requests` trong schema Billing, dùng query parameterized và `coalesce(metadata_json::text, '{}')`; API Gateway chỉ forward.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail gọi `cancelBillingOperation` cho row non-refund cancellable, render action trong summary card hiện có.
+Owner Admin Billing Detail thêm `Xem metadata` trên operation intent rows, render JSON audit context và clear metadata cũ khi đổi tenant/row hoặc sau cancel.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route `POST /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel` validates Owner + tenant/operation GUID + reason/requestedBy and rejects refund operation type.
-- API Gateway route same path forwards body without DB access.
-- FE shared/app clients expose cancel and Tenant Billing Detail renders cancel action with existing list/filter/summary/detail/refund ledger/provider queue behavior preserved.
+- Billing Service route validates Owner + tenant/operation GUID and returns metadata only for matching tenant-owned operation.
+- API Gateway route same path forwards without DB access.
+- FE shared/app clients expose metadata read and Tenant Billing Detail renders safe JSON while preserving list/filter/summary/detail/refund ledger/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -57,7 +58,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): cancel billing operation intents`
+- Commit message: `feat(billing): inspect billing operation metadata`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -119,6 +120,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-OPERATION-SUMMARY-01` committed/no-test.
 - `BE/FE-BILLING-OPERATION-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-OPERATION-CANCEL-01` committed/no-test.
+- `BE/FE-BILLING-OPERATION-METADATA-01` source-local/no-test, pending allowed checks and commit.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

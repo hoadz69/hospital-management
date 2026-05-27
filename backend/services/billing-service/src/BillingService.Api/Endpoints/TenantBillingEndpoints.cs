@@ -193,6 +193,38 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GetTenantBillingOperationRequest");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/metadata", async (
+            string tenantId,
+            string operationId,
+            TenantBillingOperationHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(operationId, out var parsedOperationId))
+            {
+                return HttpResults.Problem(
+                    detail: "Operation id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid operation id");
+            }
+
+            var result = await handler.GetOperationMetadataAsync(parsedTenantId, parsedOperationId, ct);
+            return result.IsSuccess
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GetTenantBillingOperationMetadata");
+
         endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel", async (
             string tenantId,
             string operationId,
