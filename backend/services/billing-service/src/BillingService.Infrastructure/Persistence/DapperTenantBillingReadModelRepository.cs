@@ -148,6 +148,54 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
             summary.Source);
     }
 
+    /// <inheritdoc />
+    public async Task<TenantBillingPaymentDetailResponse?> GetTenantPaymentAsync(
+        Guid tenantId,
+        Guid paymentId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        if (db is NpgsqlConnection npgsqlConnection)
+        {
+            await npgsqlConnection.OpenAsync(cancellationToken);
+        }
+        else
+        {
+            db.Open();
+        }
+
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingPaymentDetailRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as PaymentId,
+                    tenant_id as TenantId,
+                    paid_at_utc as PaidAt,
+                    amount as Amount,
+                    method as Method,
+                    status as Status,
+                    concat('payment:', replace(id::text, '-', '')) as ReceiptReference,
+                    'read-model' as Source
+                from billing.payments
+                where tenant_id = @TenantId
+                    and id = @PaymentId
+                """,
+                new { TenantId = tenantId, PaymentId = paymentId },
+                cancellationToken: cancellationToken));
+
+        return row is null
+            ? null
+            : new TenantBillingPaymentDetailResponse(
+                row.PaymentId,
+                row.TenantId,
+                ToUtcOffset(row.PaidAt),
+                row.Amount,
+                row.Method,
+                row.Status,
+                row.ReceiptReference,
+                row.Source);
+    }
+
     private static DateTimeOffset ToUtcOffset(DateTime value)
     {
         var utcValue = value.Kind == DateTimeKind.Utc
@@ -171,6 +219,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         decimal Amount,
         string Method,
         string Status);
+
+    private sealed record TenantBillingPaymentDetailRow(
+        Guid PaymentId,
+        Guid TenantId,
+        DateTime PaidAt,
+        decimal Amount,
+        string Method,
+        string Status,
+        string ReceiptReference,
+        string Source);
 
     private sealed record TenantBillingPlanChangeRow(
         DateTime ChangedAt,

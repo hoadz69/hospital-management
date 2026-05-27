@@ -5,6 +5,7 @@ import type {
   OwnerBillingOperationMetadata,
   OwnerBillingOperationSummary,
   OwnerBillingOperationType,
+  OwnerBillingPaymentDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxSummary,
@@ -50,6 +51,9 @@ const selectedOperationMetadataLoading = ref(false);
 const selectedOperationMetadataError = ref<string | null>(null);
 const cancellingOperationId = ref<string | null>(null);
 const retryingOperationId = ref<string | null>(null);
+const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
+const selectedPaymentDetailLoading = ref(false);
+const selectedPaymentDetailError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -217,6 +221,20 @@ function isUuid(value: string | undefined) {
 
 function findActionableInvoiceId() {
   return billing.value?.invoices.find((invoice) => isUuid(invoice.id))?.id;
+}
+
+async function inspectPaymentReceipt(paymentId: string) {
+  selectedPaymentDetailLoading.value = true;
+  selectedPaymentDetailError.value = null;
+
+  try {
+    selectedPaymentDetail.value = await ownerBillingClient.getTenantBillingPaymentDetail(props.tenantId, paymentId);
+    actionStatus.value = `Payment receipt loaded: ${selectedPaymentDetail.value.receiptReference}.`;
+  } catch (caught) {
+    selectedPaymentDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing payment receipt.";
+  } finally {
+    selectedPaymentDetailLoading.value = false;
+  }
 }
 
 function nextPlanCode(planCode: TenantPlanCode) {
@@ -668,6 +686,8 @@ async function loadTenantBilling() {
   loading.value = true;
   error.value = null;
   selectedOperation.value = null;
+  selectedPaymentDetail.value = null;
+  selectedPaymentDetailError.value = null;
   clearSelectedOperationMetadata();
 
   try {
@@ -1150,8 +1170,49 @@ watch(() => props.tenantId, loadTenantBilling);
               <span>{{ formatCurrency(payment.amount) }}</span>
               <span>{{ payment.method }}</span>
               <StatusPill :label="payment.status" :tone="payment.status === 'Succeeded' ? 'success' : 'warning'" />
-              <button type="button" @click="actionPending(`Receipt ${payment.receipt}`)">Receipt</button>
+              <button
+                type="button"
+                :disabled="!isUuid(payment.id) || selectedPaymentDetailLoading"
+                @click="inspectPaymentReceipt(payment.id)"
+              >
+                Receipt
+              </button>
             </div>
+          </div>
+          <p v-if="selectedPaymentDetailError" class="operation-error" role="status" aria-live="polite">
+            {{ selectedPaymentDetailError }}
+          </p>
+          <div v-if="selectedPaymentDetail" class="provider-detail" aria-label="Billing payment receipt detail">
+            <div>
+              <strong>Payment receipt</strong>
+              <span>{{ selectedPaymentDetail.receiptReference }}</span>
+            </div>
+            <StatusPill
+              :label="selectedPaymentDetail.status"
+              :tone="selectedPaymentDetail.status === 'Succeeded' ? 'success' : 'warning'"
+            />
+            <dl>
+              <div>
+                <dt>Payment</dt>
+                <dd>{{ selectedPaymentDetail.paymentId }}</dd>
+              </div>
+              <div>
+                <dt>Paid at</dt>
+                <dd>{{ formatDateTime(selectedPaymentDetail.paidAt) }}</dd>
+              </div>
+              <div>
+                <dt>Amount</dt>
+                <dd>{{ formatCurrency(selectedPaymentDetail.amount) }}</dd>
+              </div>
+              <div>
+                <dt>Method</dt>
+                <dd>{{ selectedPaymentDetail.method }}</dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{{ selectedPaymentDetail.source }}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 

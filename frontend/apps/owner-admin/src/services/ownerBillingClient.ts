@@ -8,6 +8,7 @@ import type {
   OwnerBillingOperationRequest,
   OwnerBillingOperationRetryRequest,
   OwnerBillingOperationSummary,
+  OwnerBillingPaymentDetail,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
@@ -22,6 +23,7 @@ import { ownerApiContext } from "./ownerApiContext";
 
 export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -67,6 +69,9 @@ function createAppOwnerBillingClient(options: {
     return {
       async getTenantBillingDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening tenant billing detail.");
+      },
+      async getTenantBillingPaymentDetail() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening billing payment receipt.");
       },
       async requestInvoiceExport() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
@@ -136,6 +141,9 @@ function createAppOwnerBillingClient(options: {
   return {
     getTenantBillingDetail(tenantId) {
       return realClient.getTenantBillingDetail(tenantId);
+    },
+    getTenantBillingPaymentDetail(tenantId, paymentId) {
+      return realClient.getTenantBillingPaymentDetail(tenantId, paymentId);
     },
     requestInvoiceExport(tenantId, request) {
       return realClient.requestInvoiceExport(tenantId, request);

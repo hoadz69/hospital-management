@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-RETRY-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-PAYMENT-RECEIPT-DETAIL-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -23,6 +23,14 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Payment Receipt Detail
+
+- Shared/app Owner Billing clients expose `getTenantBillingPaymentDetail`.
+- Tenant Billing Detail `Payment history` tab calls receipt detail API for UUID payment rows.
+- UI renders receipt reference, payment id, paid time, amount, method, status, and source inline.
+- Existing summary, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
@@ -75,6 +83,7 @@ Skipped:
 - Billing operation intent cancel wiring committed/no-test.
 - Billing operation intent metadata wiring committed at `9f5606c`.
 - Billing operation intent retry wiring committed/no-test.
+- Billing payment receipt detail wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

@@ -186,6 +186,25 @@ public sealed class TenantBillingEndpointTests
         {
             return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
         }
+
+        public Task<TenantBillingPaymentDetailResponse?> GetTenantPaymentAsync(
+            Guid tenantId,
+            Guid paymentId,
+            CancellationToken cancellationToken)
+        {
+            var payment = _response?.Payments.FirstOrDefault(item => item.PaymentId == paymentId);
+            return Task.FromResult(payment is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingPaymentDetailResponse(
+                    payment.PaymentId,
+                    tenantId,
+                    payment.PaidAt,
+                    payment.Amount,
+                    payment.Method,
+                    payment.Status,
+                    $"payment:{payment.PaymentId:N}",
+                    _response.Source));
+        }
     }
 
     private sealed class StubBillingOperationRequestRepository : ITenantBillingOperationRequestRepository

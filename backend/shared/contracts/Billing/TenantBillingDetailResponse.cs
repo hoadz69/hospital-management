@@ -60,6 +60,27 @@ public sealed record TenantBillingPaymentResponse(
     string Status);
 
 /// <summary>
+/// Chi tiết thanh toán read-only dùng như receipt provider-free cho Owner Admin.
+/// </summary>
+/// <param name="PaymentId">Dinh danh thanh toán trong Billing Service.</param>
+/// <param name="TenantId">Tenant sở hữu thanh toán.</param>
+/// <param name="PaidAt">Thời điểm ghi nhận thanh toán.</param>
+/// <param name="Amount">Số tiền đã thanh toán.</param>
+/// <param name="Method">Kênh/phương thức thanh toán.</param>
+/// <param name="Status">Trạng thái thanh toán đã chuẩn hóa cho UI.</param>
+/// <param name="ReceiptReference">Mã receipt an toàn để operator đối chiếu, không chứa secret provider.</param>
+/// <param name="Source">Nguồn read-model trả về cho operator.</param>
+public sealed record TenantBillingPaymentDetailResponse(
+    Guid PaymentId,
+    Guid TenantId,
+    DateTimeOffset PaidAt,
+    decimal Amount,
+    string Method,
+    string Status,
+    string ReceiptReference,
+    string Source);
+
+/// <summary>
 /// Dong lich su thay doi goi cua tenant trong read model billing.
 /// </summary>
 /// <param name="ChangedAt">Thoi diem thay doi goi.</param>

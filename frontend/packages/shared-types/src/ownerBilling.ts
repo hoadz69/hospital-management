@@ -22,6 +22,17 @@ export type OwnerBillingPayment = {
   receipt: string;
 };
 
+export type OwnerBillingPaymentDetail = {
+  paymentId: string;
+  tenantId: string;
+  paidAt: string;
+  amount: number;
+  method: string;
+  status: OwnerBillingPaymentStatus;
+  receiptReference: string;
+  source: string;
+};
+
 export type OwnerBillingPlanChange = {
   id: string;
   date: string;

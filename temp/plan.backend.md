@@ -6,19 +6,27 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-RETRY-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-PAYMENT-RECEIPT-DETAIL-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing operation retry vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing payment receipt detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
 - Không tạo payment provider credential, webhook callback hoặc settlement mutation nếu chưa chọn slice đó.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Payment Receipt Detail
+
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/payments/{paymentId}`.
+- Query boundary: `billing.payments` chỉ đọc bằng `tenant_id = @TenantId and id = @PaymentId`, không gọi provider/payment webhook.
+- Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
+- FE: Owner Admin Tenant Billing Detail gọi payment detail API khi `payment.id` là UUID và render receipt detail inline.
+- Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
@@ -121,6 +129,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-OPERATION-CANCEL-01` committed/no-test.
 - `BE/FE-BILLING-OPERATION-METADATA-01` committed at `9f5606c`.
 - `BE/FE-BILLING-OPERATION-RETRY-01` committed/no-test.
+- `BE/FE-BILLING-PAYMENT-RECEIPT-DETAIL-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

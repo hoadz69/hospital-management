@@ -58,4 +58,54 @@ public sealed class TenantBillingReadModelHandler
 
         return Result<TenantBillingDetailResponse>.Success(response);
     }
+
+    /// <summary>
+    /// Đọc chi tiết payment/receipt provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant đang được Owner Admin kiểm tra billing.</param>
+    /// <param name="paymentId">Thanh toán cần xem receipt trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy request từ API boundary.</param>
+    /// <returns>Chi tiết thanh toán hoặc lỗi validation/not-found rõ ràng.</returns>
+    public async Task<Result<TenantBillingPaymentDetailResponse>> GetTenantPaymentAsync(
+        Guid tenantId,
+        Guid paymentId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (paymentId == Guid.Empty)
+        {
+            validationErrors["paymentId"] = ["Payment id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            var error = new Error(
+                "billing.validation",
+                "Payment receipt request is invalid.",
+                validationErrors);
+            return Result<TenantBillingPaymentDetailResponse>.Failure(error);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var response = await _repository.GetTenantPaymentAsync(tenantId, paymentId, cancellationToken);
+        if (response is null)
+        {
+            var error = new Error(
+                "billing.not_found",
+                "Billing payment was not found for this tenant.",
+                new Dictionary<string, string[]>
+                {
+                    ["paymentId"] = ["No billing payment row exists for this tenant and payment id."]
+                });
+            return Result<TenantBillingPaymentDetailResponse>.Failure(error);
+        }
+
+        return Result<TenantBillingPaymentDetailResponse>.Success(response);
+    }
 }
