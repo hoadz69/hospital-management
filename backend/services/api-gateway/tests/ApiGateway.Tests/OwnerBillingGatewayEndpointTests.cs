@@ -621,6 +621,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public Task<HttpResponseMessage> ListBillingRefundProviderOutboxAsync(
             Guid tenantId,
             int? limit,
+            string? status,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)

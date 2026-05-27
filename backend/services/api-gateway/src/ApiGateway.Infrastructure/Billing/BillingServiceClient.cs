@@ -259,13 +259,25 @@ public sealed class BillingServiceClient : IBillingServiceClient
     public async Task<HttpResponseMessage> ListBillingRefundProviderOutboxAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var path = limit is null
+        var query = new List<string>();
+        if (limit is not null)
+        {
+            query.Add($"limit={limit.Value}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query.Add($"status={Uri.EscapeDataString(status)}");
+        }
+
+        var path = query.Count == 0
             ? $"/api/owner/tenants/{tenantId}/billing/refund-provider-outbox"
-            : $"/api/owner/tenants/{tenantId}/billing/refund-provider-outbox?limit={limit.Value}";
+            : $"/api/owner/tenants/{tenantId}/billing/refund-provider-outbox?{string.Join("&", query)}";
         var request = new HttpRequestMessage(HttpMethod.Get, path);
         AddForwardHeaders(request, ownerRole, correlationId);
 

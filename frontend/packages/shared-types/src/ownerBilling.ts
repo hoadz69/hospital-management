@@ -217,6 +217,11 @@ export type OwnerBillingRefundProviderOutboxList = {
   items: OwnerBillingRefundProviderOutbox[];
 };
 
+export type OwnerBillingRefundProviderOutboxListQuery = {
+  limit?: number;
+  status?: OwnerBillingRefundProviderOutbox["status"];
+};
+
 export type OwnerBillingRefundProviderOutboxSummary = {
   tenantId: string;
   total: number;

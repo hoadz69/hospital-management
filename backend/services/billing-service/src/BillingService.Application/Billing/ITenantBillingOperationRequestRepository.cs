@@ -140,11 +140,13 @@ public interface ITenantBillingOperationRequestRepository
     /// </summary>
     /// <param name="tenantId">Tenant can doc refund provider outbox.</param>
     /// <param name="limit">So dong toi da can tra ve sau khi Application clamp.</param>
+    /// <param name="status">Trang thai refund provider outbox da duoc Application validate, hoac null de doc tat ca.</param>
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>Danh sach refund provider outbox moi nhat cua tenant.</returns>
     Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
         Guid tenantId,
         int limit,
+        string? status,
         CancellationToken cancellationToken);
 
     /// <summary>

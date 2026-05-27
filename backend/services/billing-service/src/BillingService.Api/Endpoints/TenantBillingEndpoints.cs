@@ -502,6 +502,7 @@ public static class TenantBillingEndpoints
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox", async (
             string tenantId,
             int? limit,
+            string? status,
             TenantBillingOperationHandler handler,
             CancellationToken ct) =>
         {
@@ -513,7 +514,7 @@ public static class TenantBillingEndpoints
                     title: "Invalid tenant id");
             }
 
-            var result = await handler.ListRefundProviderOutboxAsync(parsedTenantId, limit, ct);
+            var result = await handler.ListRefundProviderOutboxAsync(parsedTenantId, limit, status, ct);
             return result.IsSuccess
                 ? HttpResults.Ok(result.Value)
                 : ToErrorResult(result.Error);

@@ -427,6 +427,7 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     public async Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
         Guid tenantId,
         int limit,
+        string? status,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -448,10 +449,11 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                     updated_at_utc as UpdatedAt
                 from billing.refund_provider_outbox
                 where tenant_id = @TenantId
+                    and (@Status is null or status = @Status)
                 order by created_at_utc desc
                 limit @Limit
                 """,
-                new { TenantId = tenantId, Limit = limit },
+                new { TenantId = tenantId, Limit = limit, Status = status },
                 cancellationToken: cancellationToken));
 
         return rows.Select(row => row.ToResponse()).ToList();

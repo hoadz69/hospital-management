@@ -14,6 +14,7 @@ import type {
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
+  OwnerBillingRefundProviderOutboxListQuery,
   OwnerBillingRefundProviderOutboxRetryRequest,
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
@@ -219,7 +220,10 @@ export type OwnerBillingClient = {
   listRefundLedger(tenantId: string, query?: OwnerBillingRefundLedgerListQuery): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
-  listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
+  listRefundProviderOutbox(
+    tenantId: string,
+    query?: OwnerBillingRefundProviderOutboxListQuery
+  ): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
   retryRefundProviderOutbox(
@@ -781,9 +785,14 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       );
       return adaptRefundLedgerDetail(raw, tenantId, refundLedgerId);
     },
-    async listRefundProviderOutbox(tenantId, limit = 10) {
+    async listRefundProviderOutbox(tenantId, query) {
+      const params = new URLSearchParams();
+      params.set("limit", String(query?.limit ?? 10));
+      if (query?.status) {
+        params.set("status", query.status);
+      }
       const raw = await http.request<BackendBillingRefundProviderOutboxList>(
-        `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox?limit=${limit}`
+        `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox?${params.toString()}`
       );
       return adaptRefundProviderOutboxList(raw, tenantId);
     },

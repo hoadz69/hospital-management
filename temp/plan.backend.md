@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-01` committed/no-test.**
 
 Goal:
-- Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
+- Filter Billing refund provider outbox rows by status for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Billing refund ledger list filter vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Refund ledger list already supports status filter; provider queue needs the same provider-free read-model filter to reduce operational noise before provider/webhook runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Refund Ledger List Filter
+### Current Slice - Refund Provider Outbox List Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/refund-ledger?limit=&status=`.
-- Query boundary: `billing.refund_ledger` chỉ đọc bằng `tenant_id = @TenantId` và optional whitelist `status`, không gọi provider/payment webhook.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox?limit=&status=`.
+- Query boundary: `billing.refund_provider_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional whitelist `status`, không gọi provider/payment webhook.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm status select cho refund ledger list.
+- FE: Owner Admin Tenant Billing Detail thêm status select cho refund provider queue list.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/refund-ledger?status=` lọc refund ledger provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox?status=` lọc refund provider outbox provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.refund_ledger` với `tenant_id = @TenantId` và optional status đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.refund_provider_outbox` với `tenant_id = @TenantId` và optional status đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select status cho refund ledger rows và refresh list API-backed.
+Owner Admin Billing Detail thêm select status cho provider queue rows và refresh list API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner + tenant GUID and rejects unsupported refund ledger status.
+- Billing Service route validates Owner + tenant GUID and rejects unsupported provider outbox status.
 - API Gateway forwards `limit/status` headers/correlation without DB access.
-- FE shared/app clients expose refund ledger query and Tenant Billing Detail filters ledger while preserving summary/detail/provider queue behavior.
+- FE shared/app clients expose refund provider outbox query and Tenant Billing Detail filters provider queue while preserving summary/detail/retry/cancel/refund ledger behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter refund ledger`
+- Commit message: `feat(billing): filter refund provider queue`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -134,6 +134,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PLAN-CHANGE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01` committed/no-test.
+- `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

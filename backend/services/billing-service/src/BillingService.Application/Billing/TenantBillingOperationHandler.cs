@@ -57,6 +57,14 @@ public sealed class TenantBillingOperationHandler
         "queued-provider-free",
         "failed"
     };
+    private static readonly HashSet<string> RefundProviderOutboxStatuses = new(StringComparer.Ordinal)
+    {
+        "queued-provider-free",
+        "claimed",
+        "failed",
+        "sent",
+        "cancelled"
+    };
 
     private readonly ITenantBillingOperationRequestRepository _repository;
 
@@ -494,6 +502,7 @@ public sealed class TenantBillingOperationHandler
     public async Task<Result<TenantBillingRefundProviderOutboxListResponse>> ListRefundProviderOutboxAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         CancellationToken cancellationToken)
     {
         var tenantError = ValidateTenantId(tenantId);
@@ -502,8 +511,16 @@ public sealed class TenantBillingOperationHandler
             return Result<TenantBillingRefundProviderOutboxListResponse>.Failure(tenantError);
         }
 
+        if (!string.IsNullOrWhiteSpace(status) && !RefundProviderOutboxStatuses.Contains(status))
+        {
+            return Result<TenantBillingRefundProviderOutboxListResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["status"] = [$"Refund provider outbox status '{status}' is not supported."]
+            }));
+        }
+
         var rowLimit = Math.Clamp(limit.GetValueOrDefault(20), 1, 50);
-        var rows = await _repository.ListRefundProviderOutboxAsync(tenantId, rowLimit, cancellationToken);
+        var rows = await _repository.ListRefundProviderOutboxAsync(tenantId, rowLimit, status, cancellationToken);
         return Result<TenantBillingRefundProviderOutboxListResponse>.Success(new TenantBillingRefundProviderOutboxListResponse(tenantId, rows));
     }
 

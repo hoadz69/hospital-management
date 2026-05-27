@@ -546,6 +546,7 @@ public static class OwnerBillingGatewayEndpoints
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox", async (
             string tenantId,
             int? limit,
+            string? status,
             IBillingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -561,6 +562,7 @@ public static class OwnerBillingGatewayEndpoints
             using var response = await client.ListBillingRefundProviderOutboxAsync(
                 parsedTenantId,
                 limit,
+                status,
                 GetOwnerRole(httpContext),
                 GetCorrelationId(httpContext),
                 ct);

@@ -79,6 +79,7 @@ const selectedRefundLedgerError = ref<string | null>(null);
 const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
 const refundProviderOutboxLoading = ref(false);
 const refundProviderOutboxError = ref<string | null>(null);
+const refundProviderOutboxStatusFilter = ref<OwnerBillingRefundProviderOutbox["status"] | "all">("all");
 const refundProviderOutboxSummary = ref<OwnerBillingRefundProviderOutboxSummary | null>(null);
 const refundProviderOutboxSummaryLoading = ref(false);
 const refundProviderOutboxSummaryError = ref<string | null>(null);
@@ -346,6 +347,14 @@ const refundLedgerStatusFilters: Array<{ label: string; value: OwnerBillingRefun
   { label: "Failed", value: "failed" },
   { label: "Cancelled", value: "cancelled" }
 ];
+const refundProviderOutboxStatusFilters: Array<{ label: string; value: OwnerBillingRefundProviderOutbox["status"] | "all" }> = [
+  { label: "All statuses", value: "all" },
+  { label: "Queued", value: "queued-provider-free" },
+  { label: "Claimed", value: "claimed" },
+  { label: "Failed", value: "failed" },
+  { label: "Sent", value: "sent" },
+  { label: "Cancelled", value: "cancelled" }
+];
 
 function actionPending(label: string) {
   actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
@@ -562,7 +571,10 @@ async function refreshRefundProviderOutbox() {
   refundProviderOutboxError.value = null;
 
   try {
-    const list = await ownerBillingClient.listRefundProviderOutbox(props.tenantId, 10);
+    const list = await ownerBillingClient.listRefundProviderOutbox(props.tenantId, {
+      limit: 10,
+      status: refundProviderOutboxStatusFilter.value === "all" ? undefined : refundProviderOutboxStatusFilter.value
+    });
     refundProviderOutbox.value = list.items;
     if (
       selectedRefundProviderOutbox.value &&
@@ -1093,13 +1105,23 @@ watch(() => props.tenantId, loadTenantBilling);
           <p class="operation-count">
             Refund provider queue backlog: {{ refundProviderBacklogCount }}
           </p>
-          <AppButton
-            label="Refresh provider queue"
-            variant="secondary"
-            :loading="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
-            :disabled="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
-            @click="refreshRefundProviderQueue"
-          />
+          <div class="operation-controls">
+            <label>
+              <span>Status</span>
+              <select v-model="refundProviderOutboxStatusFilter" @change="refreshRefundProviderOutbox">
+                <option v-for="filter in refundProviderOutboxStatusFilters" :key="filter.value" :value="filter.value">
+                  {{ filter.label }}
+                </option>
+              </select>
+            </label>
+            <AppButton
+              label="Refresh provider queue"
+              variant="secondary"
+              :loading="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
+              :disabled="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
+              @click="refreshRefundProviderQueue"
+            />
+          </div>
         </div>
         <div v-if="refundProviderOutboxSummary" class="queue-summary" aria-label="Billing refund provider queue summary">
           <span>Total {{ refundProviderOutboxSummary.total }}</span>

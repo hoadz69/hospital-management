@@ -258,6 +258,7 @@ public interface IBillingServiceClient
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem refund provider outbox.</param>
     /// <param name="limit">So dong toi da can doc, null de Billing Service dung mac dinh.</param>
+    /// <param name="status">Trang thai refund provider outbox can loc, null de Billing Service tra tat ca.</param>
     /// <param name="ownerRole">Role Owner tu request header.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
@@ -265,6 +266,7 @@ public interface IBillingServiceClient
     Task<HttpResponseMessage> ListBillingRefundProviderOutboxAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);
