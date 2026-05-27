@@ -6,40 +6,40 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-BILLING-REFUND-PROVIDER-WORKER-PREP-01 - Implemented/source-local/no-test.**
+**BE-NOTIFICATION-DELIVERY-WORKER-PREP-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Chuẩn bị worker Billing refund provider bằng claim/mark status provider-free, chưa gọi payment provider thật.
+- Chuẩn bị worker Notification delivery provider bằng claim/mark status provider-free, chưa gửi Email/SMS/Zalo/In-app provider thật.
 
 Why now:
-- Refund provider outbox đã có read/detail/retry/cancel; bước tiếp theo là worker skeleton để future payment provider client có boundary rõ.
+- Notification delivery outbox đã có read/detail/retry/cancel; bước tiếp theo là worker skeleton để future provider client có boundary rõ.
 - Slice này chỉ thêm port/processor/repository/hosted worker disabled-by-default, không thực thi provider side effect.
 
 Out of scope:
-- Không tạo real payment provider client, credentials, webhook, settlement mutation ngoài ledger status hiện có, hoặc provider call thật.
-- Không đổi Owner Admin FE.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
+- Không tạo real Email/SMS/Zalo/In-app provider client, credentials, webhook, hoặc provider send thật.
+- Không đổi Clinic Admin FE.
+- Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - Worker Boundary
 
-Application thêm `BillingRefundProviderProcessor`, work item/result contracts, provider client port và worker repository port riêng để không mở rộng interface operation hiện có.
+Application thêm `NotificationDeliveryProcessor`, work item/result contracts, provider client port và worker repository port riêng để không mở rộng interface notification hiện có.
 
 ### Slide 2 - Claim And Status
 
-Dapper worker repository claim một row `queued-provider-free` hoặc `claimed` quá lease, chuyển outbox sang `claimed`, ledger/operation sang `processing`, rồi có path `sent/settled/completed` hoặc `failed` với retry delay.
+Dapper worker repository claim một row `queued-provider-free` hoặc `claimed` quá lease, chuyển outbox sang `claimed`, rồi có path `sent` hoặc `failed` với provider payload metadata an toàn.
 
 ### Slide 3 - Runtime Guard
 
-Infrastructure đăng ký hosted worker nhưng mặc định disabled. Options validate không cho bật worker khi payment provider thật chưa được cấu hình trong slice sau.
+Infrastructure đăng ký hosted worker nhưng mặc định disabled. Options validate không cho bật worker khi notification provider thật chưa được cấu hình trong slice sau.
 
 ### Slide 4 - Acceptance
 
-- Không sửa `ITenantBillingOperationRequestRepository` do GitNexus impact HIGH; dùng port worker riêng.
+- Không sửa `ITenantNotificationRepository`; dùng port worker riêng.
 - Claim dùng `for update skip locked`, chỉ claim row đủ điều kiện queued/due hoặc lease expired.
-- Status updates chỉ chạm Billing-owned tables: `refund_provider_outbox`, `refund_ledger`, `operation_requests`.
+- Status updates chỉ chạm Notification-owned table `tenant_notification_delivery_outbox`.
 - Worker disabled by default và real provider remains out of scope.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -60,7 +60,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(billing): prep refund provider worker`
+- Commit message: `feat(notifications): prep delivery worker`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -108,7 +108,8 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01` committed in current loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-01` committed in current loop.
 - `BE-BILLING-REFUND-PROVIDER-WORKER-PREP-01` implemented source-local/no-test in current loop.
-- Next active candidate after commit: real Billing payment provider client/config, webhook/settlement, or another provider-free audit/read-model slice.
+- `BE-NOTIFICATION-DELIVERY-WORKER-PREP-01` implemented source-local/no-test in current loop.
+- Next active candidate after commit: real Notification/Billing provider client/config or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index

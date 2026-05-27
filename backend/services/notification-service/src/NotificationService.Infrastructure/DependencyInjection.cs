@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NotificationService.Application.Notifications;
+using NotificationService.Infrastructure.Delivery;
 using NotificationService.Infrastructure.Persistence;
 
 namespace NotificationService.Infrastructure;
@@ -26,6 +27,15 @@ public static class DependencyInjection
         var connectionString = ResolveNotificationDbConnectionString(configuration);
         services.AddScoped<ITenantNotificationRepository>(
             _ => new DapperTenantNotificationRepository(connectionString));
+        services.AddScoped<INotificationDeliveryOutboxWorkerRepository>(
+            _ => new DapperNotificationDeliveryOutboxWorkerRepository(connectionString));
+        services.AddScoped<INotificationDeliveryProviderClient, UnavailableNotificationDeliveryProviderClient>();
+        services.AddOptions<NotificationDeliveryWorkerOptions>()
+            .Bind(configuration.GetSection(NotificationDeliveryWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "NotificationDeliveryWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "NotificationDeliveryWorker ProcessingLease phai lon hon 0.")
+            .Validate(options => options.HasValidProviderConfiguration(), "NotificationDeliveryWorker chua the bat khi Email/SMS/Zalo provider that chua duoc cau hinh.");
+        services.AddHostedService<NotificationDeliveryWorker>();
         return services;
     }
 

@@ -16,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddNotificationServiceApplication(this IServiceCollection services)
     {
         services.AddScoped<TenantNotificationHandler>();
+        services.AddScoped<NotificationDeliveryProcessor>();
         return services;
     }
 }
