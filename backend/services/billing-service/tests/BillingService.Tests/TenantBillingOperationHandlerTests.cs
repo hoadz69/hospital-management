@@ -65,7 +65,7 @@ public sealed class TenantBillingOperationHandlerTests
         var operation = BillingOperationFactory.Create(tenantId, "export");
         var handler = new TenantBillingOperationHandler(new RecordingBillingOperationRequestRepository(operation));
 
-        var result = await handler.ListOperationRequestsAsync(tenantId, CancellationToken.None);
+        var result = await handler.ListOperationRequestsAsync(tenantId, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var item = Assert.Single(result.Value!.Items);
@@ -104,12 +104,20 @@ public sealed class TenantBillingOperationHandlerTests
 
         public Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
             Guid tenantId,
+            int limit,
+            string? status,
+            string? operationType,
             CancellationToken cancellationToken)
         {
             IReadOnlyCollection<TenantBillingOperationResponse> items =
                 _existingOperation?.TenantId == tenantId
                     ? [_existingOperation]
                     : [];
+            items = items
+                .Where(item => status is null || item.Status == status)
+                .Where(item => operationType is null || item.OperationType == operationType)
+                .Take(limit)
+                .ToList();
             return Task.FromResult(items);
         }
 

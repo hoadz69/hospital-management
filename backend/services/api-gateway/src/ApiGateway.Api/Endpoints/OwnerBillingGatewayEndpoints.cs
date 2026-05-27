@@ -103,6 +103,9 @@ public static class OwnerBillingGatewayEndpoints
 
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/operation-requests", async (
             string tenantId,
+            int? limit,
+            string? status,
+            string? operationType,
             IBillingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -117,6 +120,9 @@ public static class OwnerBillingGatewayEndpoints
 
             using var response = await client.ListBillingOperationsAsync(
                 parsedTenantId,
+                limit,
+                status,
+                operationType,
                 GetOwnerRole(httpContext),
                 GetCorrelationId(httpContext),
                 ct);

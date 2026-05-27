@@ -1,6 +1,7 @@
 import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
+  OwnerBillingOperationListQuery,
   OwnerBillingOperationRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutbox,
@@ -165,7 +166,7 @@ export type OwnerBillingClient = {
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
-  listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
@@ -550,8 +551,22 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         body: request
       });
     },
-    listBillingOperations(tenantId) {
-      return http.request<OwnerBillingOperationList>(`/api/owner/tenants/${tenantId}/billing/operation-requests`);
+    listBillingOperations(tenantId, query) {
+      const params = new URLSearchParams();
+      if (query?.limit !== undefined) {
+        params.set("limit", String(query.limit));
+      }
+      if (query?.status) {
+        params.set("status", query.status);
+      }
+      if (query?.operationType) {
+        params.set("operationType", query.operationType);
+      }
+      const search = params.toString();
+      const suffix = search.length > 0 ? `?${search}` : "";
+      return http.request<OwnerBillingOperationList>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests${suffix}`
+      );
     },
     async getBillingOperationSummary(tenantId) {
       const raw = await http.request<BackendBillingOperationSummary>(

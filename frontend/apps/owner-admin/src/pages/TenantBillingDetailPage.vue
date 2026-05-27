@@ -39,6 +39,8 @@ const operationError = ref<string | null>(null);
 const operationSummary = ref<OwnerBillingOperationSummary | null>(null);
 const operationSummaryLoading = ref(false);
 const operationSummaryError = ref<string | null>(null);
+const operationStatusFilter = ref<OwnerBillingOperation["status"] | "all">("all");
+const operationTypeFilter = ref<OwnerBillingOperationType | "all">("all");
 const selectedOperation = ref<OwnerBillingOperation | null>(null);
 const selectedOperationLoading = ref(false);
 const selectedOperationError = ref<string | null>(null);
@@ -224,6 +226,24 @@ function operationLabel(type: OwnerBillingOperationType) {
   }[type];
 }
 
+const operationStatusFilters: Array<{ label: string; value: OwnerBillingOperation["status"] | "all" }> = [
+  { label: "All status", value: "all" },
+  { label: "Queued", value: "queued" },
+  { label: "Processing", value: "processing" },
+  { label: "Completed", value: "completed" },
+  { label: "Failed", value: "failed" },
+  { label: "Cancelled", value: "cancelled" }
+];
+
+const operationTypeFilters: Array<{ label: string; value: OwnerBillingOperationType | "all" }> = [
+  { label: "All types", value: "all" },
+  { label: "Export invoice", value: "export" },
+  { label: "Send reminder", value: "reminder" },
+  { label: "Request refund", value: "refund" },
+  { label: "Change plan", value: "plan-change" },
+  { label: "Suspend review", value: "suspension-review" }
+];
+
 function actionPending(label: string) {
   actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
 }
@@ -233,7 +253,11 @@ async function refreshOperationCount() {
   operationError.value = null;
 
   try {
-    const list = await ownerBillingClient.listBillingOperations(props.tenantId);
+    const list = await ownerBillingClient.listBillingOperations(props.tenantId, {
+      limit: 10,
+      status: operationStatusFilter.value === "all" ? undefined : operationStatusFilter.value,
+      operationType: operationTypeFilter.value === "all" ? undefined : operationTypeFilter.value
+    });
     operations.value = list.items;
     operationCount.value = list.items.length;
     if (
@@ -638,13 +662,31 @@ watch(() => props.tenantId, loadTenantBilling);
             Operation intent backlog: {{ operationBacklogCount }}
             <span v-if="operationCount !== null"> · listed {{ operationCount }}</span>
           </p>
-          <AppButton
-            label="Refresh operations"
-            variant="secondary"
-            :loading="operationLoading || operationSummaryLoading"
-            :disabled="operationLoading || operationSummaryLoading"
-            @click="refreshOperations"
-          />
+          <div class="operation-controls">
+            <label>
+              <span>Status</span>
+              <select v-model="operationStatusFilter" @change="refreshOperations">
+                <option v-for="filter in operationStatusFilters" :key="filter.value" :value="filter.value">
+                  {{ filter.label }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>Type</span>
+              <select v-model="operationTypeFilter" @change="refreshOperations">
+                <option v-for="filter in operationTypeFilters" :key="filter.value" :value="filter.value">
+                  {{ filter.label }}
+                </option>
+              </select>
+            </label>
+            <AppButton
+              label="Refresh operations"
+              variant="secondary"
+              :loading="operationLoading || operationSummaryLoading"
+              :disabled="operationLoading || operationSummaryLoading"
+              @click="refreshOperations"
+            />
+          </div>
         </div>
         <div v-if="operationSummary" class="queue-summary" aria-label="Billing operation intent summary">
           <span>Total {{ operationSummary.total }}</span>
@@ -1123,6 +1165,34 @@ a {
   gap: var(--space-3);
 }
 
+.operation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.operation-controls label {
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.operation-controls select {
+  min-height: 30px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .operation-header :deep(.app-button) {
   min-height: 30px;
   padding: 0 var(--space-3);
@@ -1447,6 +1517,10 @@ a {
   .operation-header {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .operation-controls {
+    justify-content: flex-start;
   }
 }
 </style>

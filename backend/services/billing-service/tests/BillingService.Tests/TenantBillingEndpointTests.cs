@@ -212,10 +212,18 @@ public sealed class TenantBillingEndpointTests
 
         public Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
             Guid tenantId,
+            int limit,
+            string? status,
+            string? operationType,
             CancellationToken cancellationToken)
         {
             return Task.FromResult<IReadOnlyCollection<TenantBillingOperationResponse>>(
-                _items.Where(item => item.TenantId == tenantId).ToList());
+                _items
+                    .Where(item => item.TenantId == tenantId)
+                    .Where(item => status is null || item.Status == status)
+                    .Where(item => operationType is null || item.OperationType == operationType)
+                    .Take(limit)
+                    .ToList());
         }
 
         public Task<TenantBillingOperationResponse?> GetAsync(

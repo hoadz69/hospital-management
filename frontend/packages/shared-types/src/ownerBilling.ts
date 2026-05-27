@@ -76,6 +76,12 @@ export type OwnerBillingOperationList = {
   items: OwnerBillingOperation[];
 };
 
+export type OwnerBillingOperationListQuery = {
+  limit?: number;
+  status?: OwnerBillingOperation["status"];
+  operationType?: OwnerBillingOperationType;
+};
+
 export type OwnerBillingOperationSummary = {
   tenantId: string;
   total: number;

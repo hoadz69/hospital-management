@@ -18,13 +18,19 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Doc cac operation-intent cua mot tenant.
+    /// Doc cac operation-intent cua mot tenant theo filter da duoc Application validate.
     /// </summary>
     /// <param name="tenantId">Tenant can doc operation intents.</param>
+    /// <param name="limit">So dong toi da can tra ve sau khi Application clamp.</param>
+    /// <param name="status">Trang thai operation can loc, null neu doc moi trang thai.</param>
+    /// <param name="operationType">Loai operation can loc, null neu doc moi loai.</param>
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>Danh sach operation cua tenant.</returns>
     Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
         Guid tenantId,
+        int limit,
+        string? status,
+        string? operationType,
         CancellationToken cancellationToken);
 
     /// <summary>

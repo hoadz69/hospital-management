@@ -189,6 +189,9 @@ public sealed class OwnerBillingGatewayEndpointTests
 
         public Task<HttpResponseMessage> ListBillingOperationsAsync(
             Guid tenantId,
+            int? limit,
+            string? status,
+            string? operationType,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)

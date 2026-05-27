@@ -107,6 +107,9 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     /// <inheritdoc />
     public async Task<IReadOnlyCollection<TenantBillingOperationResponse>> ListAsync(
         Guid tenantId,
+        int limit,
+        string? status,
+        string? operationType,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -125,9 +128,18 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                     created_at_utc as CreatedAt
                 from billing.operation_requests
                 where tenant_id = @TenantId
+                    and (@Status is null or status = @Status)
+                    and (@OperationType is null or operation_type = @OperationType)
                 order by created_at_utc desc
+                limit @Limit
                 """,
-                new { TenantId = tenantId },
+                new
+                {
+                    TenantId = tenantId,
+                    Limit = limit,
+                    Status = status,
+                    OperationType = operationType
+                },
                 cancellationToken: cancellationToken));
 
         return rows.Select(row => row.ToResponse()).ToList();

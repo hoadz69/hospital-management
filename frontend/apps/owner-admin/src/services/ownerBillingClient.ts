@@ -2,6 +2,7 @@ import { createOwnerBillingClient, type OwnerBillingClient as RealOwnerBillingCl
 import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
+  OwnerBillingOperationListQuery,
   OwnerBillingOperationRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutboxCancelRequest,
@@ -23,7 +24,7 @@ export type OwnerBillingClient = {
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
-  listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
@@ -128,8 +129,8 @@ function createAppOwnerBillingClient(options: {
     requestSuspensionReview(tenantId, request) {
       return realClient.requestSuspensionReview(tenantId, request);
     },
-    listBillingOperations(tenantId) {
-      return realClient.listBillingOperations(tenantId);
+    listBillingOperations(tenantId, query) {
+      return realClient.listBillingOperations(tenantId, query);
     },
     getBillingOperationSummary(tenantId) {
       return realClient.getBillingOperationSummary(tenantId);

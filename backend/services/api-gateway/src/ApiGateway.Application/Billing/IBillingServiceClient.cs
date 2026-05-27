@@ -43,12 +43,18 @@ public interface IBillingServiceClient
     /// Forward GET danh sach billing operation-intent cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem operation.</param>
+    /// <param name="limit">So dong toi da can doc, null de Billing Service dung mac dinh.</param>
+    /// <param name="status">Trang thai operation can loc, null neu doc moi trang thai.</param>
+    /// <param name="operationType">Loai operation can loc, null neu doc moi loai.</param>
     /// <param name="ownerRole">Role Owner tu request header.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu BillingService.</returns>
     Task<HttpResponseMessage> ListBillingOperationsAsync(
         Guid tenantId,
+        int? limit,
+        string? status,
+        string? operationType,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);

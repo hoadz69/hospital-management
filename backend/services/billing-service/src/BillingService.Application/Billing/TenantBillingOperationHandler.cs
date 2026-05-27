@@ -13,6 +13,22 @@ public sealed class TenantBillingOperationHandler
     private const string PlanChangeOperation = "plan-change";
     private const string SuspensionReviewOperation = "suspension-review";
     private const string RefundOperation = "refund";
+    private static readonly HashSet<string> OperationTypes = new(StringComparer.Ordinal)
+    {
+        ExportOperation,
+        ReminderOperation,
+        RefundOperation,
+        PlanChangeOperation,
+        SuspensionReviewOperation
+    };
+    private static readonly HashSet<string> OperationStatuses = new(StringComparer.Ordinal)
+    {
+        "queued",
+        "processing",
+        "completed",
+        "failed",
+        "cancelled"
+    };
     private static readonly HashSet<string> RetryableRefundProviderOutboxStatuses = new(StringComparer.Ordinal)
     {
         "failed",
@@ -95,15 +111,42 @@ public sealed class TenantBillingOperationHandler
     /// </summary>
     public async Task<Result<TenantBillingOperationListResponse>> ListOperationRequestsAsync(
         Guid tenantId,
+        int? limit,
+        string? status,
+        string? operationType,
         CancellationToken cancellationToken)
     {
+        var validationErrors = new Dictionary<string, string[]>();
         var tenantError = ValidateTenantId(tenantId);
         if (tenantError is not null)
         {
             return Result<TenantBillingOperationListResponse>.Failure(tenantError);
         }
 
-        var rows = await _repository.ListAsync(tenantId, cancellationToken);
+        var normalizedStatus = NormalizeOptional(status);
+        var normalizedOperationType = NormalizeOptional(operationType);
+        if (normalizedStatus is not null && !OperationStatuses.Contains(normalizedStatus))
+        {
+            validationErrors["status"] = ["Unsupported billing operation status."];
+        }
+
+        if (normalizedOperationType is not null && !OperationTypes.Contains(normalizedOperationType))
+        {
+            validationErrors["operationType"] = ["Unsupported billing operation type."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationListResponse>.Failure(Validation(validationErrors));
+        }
+
+        var rowLimit = Math.Clamp(limit.GetValueOrDefault(20), 1, 50);
+        var rows = await _repository.ListAsync(
+            tenantId,
+            rowLimit,
+            normalizedStatus,
+            normalizedOperationType,
+            cancellationToken);
         return Result<TenantBillingOperationListResponse>.Success(new TenantBillingOperationListResponse(tenantId, rows));
     }
 

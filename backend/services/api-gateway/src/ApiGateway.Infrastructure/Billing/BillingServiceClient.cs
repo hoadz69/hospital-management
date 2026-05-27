@@ -51,11 +51,18 @@ public sealed class BillingServiceClient : IBillingServiceClient
 
     public async Task<HttpResponseMessage> ListBillingOperationsAsync(
         Guid tenantId,
+        int? limit,
+        string? status,
+        string? operationType,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing/operation-requests");
+        var path = $"/api/owner/tenants/{tenantId}/billing/operation-requests{BuildQueryString(
+            ("limit", limit?.ToString()),
+            ("status", status),
+            ("operationType", operationType))}";
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
         AddForwardHeaders(request, ownerRole, correlationId);
 
         return await _httpClient.SendAsync(request, cancellationToken);
@@ -224,6 +231,16 @@ public sealed class BillingServiceClient : IBillingServiceClient
             request.Headers.TryAddWithoutValidation("X-Owner-Role", ownerRole);
         if (!string.IsNullOrWhiteSpace(correlationId))
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+    }
+
+    private static string BuildQueryString(params (string Name, string? Value)[] values)
+    {
+        var query = values
+            .Where(item => !string.IsNullOrWhiteSpace(item.Value))
+            .Select(item => $"{Uri.EscapeDataString(item.Name)}={Uri.EscapeDataString(item.Value!)}")
+            .ToArray();
+
+        return query.Length == 0 ? string.Empty : $"?{string.Join("&", query)}";
     }
 
     private static string ToOperationPath(string operationType)
