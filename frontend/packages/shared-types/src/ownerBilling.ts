@@ -115,6 +115,19 @@ export type OwnerBillingRefundProviderOutboxList = {
   items: OwnerBillingRefundProviderOutbox[];
 };
 
+export type OwnerBillingRefundProviderOutboxSummary = {
+  tenantId: string;
+  total: number;
+  queuedProviderFree: number;
+  claimed: number;
+  failed: number;
+  sent: number;
+  cancelled: number;
+  oldestQueuedAtUtc?: string;
+  latestFailedAtUtc?: string;
+  source: string;
+};
+
 export type OwnerBillingRefundProviderOutboxDetail = OwnerBillingRefundProviderOutbox & {
   providerPayloadJson: string;
 };

@@ -5,6 +5,7 @@ import type {
   OwnerBillingOperationType,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
+  OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
@@ -39,6 +40,9 @@ const refundLedgerError = ref<string | null>(null);
 const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
 const refundProviderOutboxLoading = ref(false);
 const refundProviderOutboxError = ref<string | null>(null);
+const refundProviderOutboxSummary = ref<OwnerBillingRefundProviderOutboxSummary | null>(null);
+const refundProviderOutboxSummaryLoading = ref(false);
+const refundProviderOutboxSummaryError = ref<string | null>(null);
 const selectedRefundProviderOutbox = ref<OwnerBillingRefundProviderOutboxDetail | null>(null);
 const selectedRefundProviderOutboxLoading = ref(false);
 const selectedRefundProviderOutboxError = ref<string | null>(null);
@@ -62,6 +66,10 @@ const latestRefundProviderOutbox = computed(() =>
     .sort((left, right) => new Date(right.createdAtUtc).getTime() - new Date(left.createdAtUtc).getTime())
     .slice(0, 4)
 );
+const refundProviderBacklogCount = computed(() => {
+  const summary = refundProviderOutboxSummary.value;
+  return summary ? summary.queuedProviderFree + summary.claimed + summary.failed : latestRefundProviderOutbox.value.length;
+});
 
 function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US")}`;
@@ -247,6 +255,28 @@ async function refreshRefundProviderOutbox() {
   }
 }
 
+async function refreshRefundProviderOutboxSummary() {
+  refundProviderOutboxSummaryLoading.value = true;
+  refundProviderOutboxSummaryError.value = null;
+
+  try {
+    refundProviderOutboxSummary.value = await ownerBillingClient.getRefundProviderOutboxSummary(props.tenantId);
+  } catch (caught) {
+    refundProviderOutboxSummaryError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing refund provider outbox summary.";
+  } finally {
+    refundProviderOutboxSummaryLoading.value = false;
+  }
+}
+
+async function refreshRefundProviderQueue() {
+  await Promise.all([
+    refreshRefundProviderOutbox(),
+    refreshRefundProviderOutboxSummary()
+  ]);
+}
+
 async function inspectRefundProviderOutbox(outboxId: string) {
   selectedRefundProviderOutboxLoading.value = true;
   selectedRefundProviderOutboxError.value = null;
@@ -276,7 +306,7 @@ async function retryRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbox
       item.outboxId === retried.outboxId ? retried : item
     );
     actionStatus.value = `Refund provider queue retry queued: ${retried.outboxId} · ${retried.status}.`;
-    await refreshRefundProviderOutbox();
+    await refreshRefundProviderQueue();
   } catch (caught) {
     selectedRefundProviderOutboxError.value = caught instanceof Error
       ? caught.message
@@ -300,7 +330,7 @@ async function cancelRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbo
       item.outboxId === cancelled.outboxId ? cancelled : item
     );
     actionStatus.value = `Refund provider queue cancelled: ${cancelled.outboxId} · ${cancelled.status}.`;
-    await refreshRefundProviderOutbox();
+    await refreshRefundProviderQueue();
   } catch (caught) {
     selectedRefundProviderOutboxError.value = caught instanceof Error
       ? caught.message
@@ -345,7 +375,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
     await refreshOperationCount();
     if (type === "refund") {
       await refreshRefundLedger();
-      await refreshRefundProviderOutbox();
+      await refreshRefundProviderQueue();
     }
     actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
   } catch (caught) {
@@ -415,7 +445,7 @@ async function loadTenantBilling() {
     actionStatus.value = billingSourceMessage(billingDetail.source);
     await refreshOperationCount();
     await refreshRefundLedger();
-    await refreshRefundProviderOutbox();
+    await refreshRefundProviderQueue();
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
   } finally {
@@ -550,16 +580,33 @@ watch(() => props.tenantId, loadTenantBilling);
         </div>
         <div class="operation-header">
           <p class="operation-count">
-            Refund provider queue rows for this tenant: {{ latestRefundProviderOutbox.length }}
+            Refund provider queue backlog: {{ refundProviderBacklogCount }}
           </p>
           <AppButton
             label="Refresh provider queue"
             variant="secondary"
-            :loading="refundProviderOutboxLoading"
-            :disabled="refundProviderOutboxLoading"
-            @click="refreshRefundProviderOutbox"
+            :loading="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
+            :disabled="refundProviderOutboxLoading || refundProviderOutboxSummaryLoading"
+            @click="refreshRefundProviderQueue"
           />
         </div>
+        <div v-if="refundProviderOutboxSummary" class="queue-summary" aria-label="Billing refund provider queue summary">
+          <span>Total {{ refundProviderOutboxSummary.total }}</span>
+          <span>Queued {{ refundProviderOutboxSummary.queuedProviderFree }}</span>
+          <span>Claimed {{ refundProviderOutboxSummary.claimed }}</span>
+          <span>Failed {{ refundProviderOutboxSummary.failed }}</span>
+          <span>Sent {{ refundProviderOutboxSummary.sent }}</span>
+          <span>Cancelled {{ refundProviderOutboxSummary.cancelled }}</span>
+          <small v-if="refundProviderOutboxSummary.oldestQueuedAtUtc">
+            Oldest queued: {{ formatDateTime(refundProviderOutboxSummary.oldestQueuedAtUtc) }}
+          </small>
+          <small v-if="refundProviderOutboxSummary.latestFailedAtUtc">
+            Latest failed: {{ formatDateTime(refundProviderOutboxSummary.latestFailedAtUtc) }}
+          </small>
+        </div>
+        <p v-if="refundProviderOutboxSummaryError" class="operation-error" role="status" aria-live="polite">
+          {{ refundProviderOutboxSummaryError }}
+        </p>
         <p v-if="refundProviderOutboxError" class="operation-error" role="status" aria-live="polite">
           {{ refundProviderOutboxError }}
         </p>
@@ -875,6 +922,28 @@ a {
 .operation-list {
   display: grid;
   gap: var(--space-2);
+}
+
+.queue-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.queue-summary span,
+.queue-summary small {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 6px var(--space-3);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.queue-summary small {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 24%, var(--color-border-subtle));
+  color: var(--color-brand-primary);
 }
 
 .operation-item {

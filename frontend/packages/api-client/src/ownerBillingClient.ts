@@ -7,6 +7,7 @@ import type {
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundProviderOutboxRetryRequest,
+  OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
   OwnerBillingInvoiceStatus,
@@ -105,6 +106,19 @@ type BackendBillingRefundProviderOutboxList = {
   items?: BackendBillingRefundProviderOutbox[];
 };
 
+type BackendBillingRefundProviderOutboxSummary = {
+  tenantId?: unknown;
+  total?: unknown;
+  queuedProviderFree?: unknown;
+  claimed?: unknown;
+  failed?: unknown;
+  sent?: unknown;
+  cancelled?: unknown;
+  oldestQueuedAtUtc?: unknown;
+  latestFailedAtUtc?: unknown;
+  source?: unknown;
+};
+
 export type OwnerBillingClientOptions = {
   baseUrl: string;
   ownerRole: string;
@@ -121,6 +135,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
+  getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
   retryRefundProviderOutbox(
     tenantId: string,
@@ -313,6 +328,31 @@ function adaptRefundProviderOutboxList(
   };
 }
 
+function adaptRefundProviderOutboxSummary(
+  raw: BackendBillingRefundProviderOutboxSummary,
+  requestedTenantId: string
+): OwnerBillingRefundProviderOutboxSummary {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+  return {
+    tenantId,
+    total: toNumber(raw.total),
+    queuedProviderFree: toNumber(raw.queuedProviderFree),
+    claimed: toNumber(raw.claimed),
+    failed: toNumber(raw.failed),
+    sent: toNumber(raw.sent),
+    cancelled: toNumber(raw.cancelled),
+    oldestQueuedAtUtc:
+      raw.oldestQueuedAtUtc === null || raw.oldestQueuedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.oldestQueuedAtUtc, "2026-05-21T10:00:00.000Z"),
+    latestFailedAtUtc:
+      raw.latestFailedAtUtc === null || raw.latestFailedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.latestFailedAtUtc, "2026-05-21T10:00:00.000Z"),
+    source: toString(raw.source, "unknown")
+  };
+}
+
 function adaptRefundProviderOutboxDetail(
   raw: BackendBillingRefundProviderOutboxDetail,
   requestedTenantId: string,
@@ -398,6 +438,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox?limit=${limit}`
       );
       return adaptRefundProviderOutboxList(raw, tenantId);
+    },
+    async getRefundProviderOutboxSummary(tenantId) {
+      const raw = await http.request<BackendBillingRefundProviderOutboxSummary>(
+        `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox/summary`
+      );
+      return adaptRefundProviderOutboxSummary(raw, tenantId);
     },
     async getRefundProviderOutboxDetail(tenantId, outboxId) {
       const raw = await http.request<BackendBillingRefundProviderOutboxDetail>(

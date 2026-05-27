@@ -7,6 +7,7 @@ import type {
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundProviderOutboxRetryRequest,
+  OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedgerList,
   OwnerTenantBillingDetail
 } from "@clinic-saas/shared-types";
@@ -22,6 +23,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
+  getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
   retryRefundProviderOutbox(
     tenantId: string,
@@ -68,6 +70,9 @@ function createAppOwnerBillingClient(options: {
       async listRefundProviderOutbox() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund provider outbox.");
       },
+      async getRefundProviderOutboxSummary() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund provider outbox summary.");
+      },
       async getRefundProviderOutboxDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund provider outbox detail.");
       },
@@ -112,6 +117,9 @@ function createAppOwnerBillingClient(options: {
     },
     listRefundProviderOutbox(tenantId, limit) {
       return realClient.listRefundProviderOutbox(tenantId, limit);
+    },
+    getRefundProviderOutboxSummary(tenantId) {
+      return realClient.getRefundProviderOutboxSummary(tenantId);
     },
     getRefundProviderOutboxDetail(tenantId, outboxId) {
       return realClient.getRefundProviderOutboxDetail(tenantId, outboxId);

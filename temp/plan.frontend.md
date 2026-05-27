@@ -6,21 +6,21 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-WIRE-01 - Implemented/source-local/no-test.**
+**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Clinic Admin Notification Preferences hiển thị summary provider queue counts từ Notification Service/Gateway, giữ list/detail/retry/cancel behavior hiện tại.
+- Owner Admin Tenant Billing Detail hiển thị summary refund provider queue từ Billing Service/Gateway, giữ list/detail/retry/cancel behavior hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/notification.ts`
-- `frontend/packages/api-client/src/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma lớn; chỉ thêm summary card trong provider queue panel hiện có.
-- Không tạo Email/SMS/Zalo/In-app provider worker UI.
+- Không tạo payment provider worker/webhook/settlement UI.
 - Không tạo drawer mới; dùng inline provider queue actions hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
@@ -28,23 +28,23 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Notification Preferences giữ provider queue panel hiện có. Summary card hiển thị queued/claimed/failed/sent/cancelled và mốc oldest queued/latest failed nếu API trả về.
+Tenant Billing Detail giữ provider queue panel hiện có. Summary chips hiển thị total/queued/claimed/failed/sent/cancelled và mốc oldest queued/latest failed nếu API trả về.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `getTenantNotificationDeliveryOutboxSummary`; app-level client bọc API/error fallback giống list/detail provider queue.
+Shared Owner Billing API adapter thêm `getRefundProviderOutboxSummary`; app-level client bọc API/error fallback giống list/detail/retry/cancel provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Summary API mode render counts và refresh sau test-probe/retry/cancel API success.
-- Mock fallback không phá Notification Preferences, provider payload inspect, retry hoặc cancel behavior.
+- Summary API mode render counts và refresh sau list/retry/cancel/refund request API success.
+- Error fallback không phá Tenant Billing Detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for Notification client/page symbols before edit.
+- GitNexus impact for Owner Billing client/page symbols before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -68,6 +68,7 @@ Skipped:
 - Billing refund provider outbox cancel action committed in current loop.
 - Notification delivery outbox cancel action committed in current loop.
 - Notification delivery outbox summary wiring implemented source-local/no-test in current loop.
+- Billing refund provider outbox summary wiring implemented/committed/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 
