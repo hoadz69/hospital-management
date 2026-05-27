@@ -31,7 +31,21 @@ public static class DependencyInjection
             _ => new DapperTenantBillingOperationRequestRepository(connectionString));
         services.AddScoped<IBillingRefundProviderOutboxWorkerRepository>(
             _ => new DapperBillingRefundProviderOutboxWorkerRepository(connectionString));
-        services.AddScoped<IBillingRefundProviderClient, UnavailableBillingRefundProviderClient>();
+        if (IsHttpRefundApiProvider(configuration))
+        {
+            services.AddHttpClient<IBillingRefundProviderClient, HttpBillingRefundProviderClient>((serviceProvider, httpClient) =>
+            {
+                var options = serviceProvider
+                    .GetRequiredService<Microsoft.Extensions.Options.IOptions<BillingRefundProviderWorkerOptions>>()
+                    .Value;
+                httpClient.Timeout = options.ProviderTimeout;
+            });
+        }
+        else
+        {
+            services.AddScoped<IBillingRefundProviderClient, UnavailableBillingRefundProviderClient>();
+        }
+
         services.AddOptions<BillingRefundProviderWorkerOptions>()
             .Bind(configuration.GetSection(BillingRefundProviderWorkerOptions.SectionName))
             .Validate(options => options.PollDelay > TimeSpan.Zero, "BillingRefundProviderWorker PollDelay phai lon hon 0.")
@@ -59,5 +73,11 @@ public static class DependencyInjection
         }
 
         return connectionString;
+    }
+
+    private static bool IsHttpRefundApiProvider(IConfiguration configuration)
+    {
+        var provider = configuration[$"{BillingRefundProviderWorkerOptions.SectionName}:Provider"];
+        return string.Equals(provider, BillingRefundProviderWorkerOptions.HttpRefundApiProvider, StringComparison.OrdinalIgnoreCase);
     }
 }
