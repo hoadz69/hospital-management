@@ -158,4 +158,54 @@ public sealed class TenantBillingReadModelHandler
 
         return Result<TenantBillingPaymentDetailResponse>.Success(response);
     }
+
+    /// <summary>
+    /// Đọc chi tiết lịch sử đổi gói provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant đang được Owner Admin kiểm tra billing.</param>
+    /// <param name="planChangeId">Lịch sử đổi gói cần xem trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy request từ API boundary.</param>
+    /// <returns>Chi tiết đổi gói hoặc lỗi validation/not-found rõ ràng.</returns>
+    public async Task<Result<TenantBillingPlanChangeDetailResponse>> GetTenantPlanChangeAsync(
+        Guid tenantId,
+        Guid planChangeId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (planChangeId == Guid.Empty)
+        {
+            validationErrors["planChangeId"] = ["Plan change id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            var error = new Error(
+                "billing.validation",
+                "Plan change detail request is invalid.",
+                validationErrors);
+            return Result<TenantBillingPlanChangeDetailResponse>.Failure(error);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var response = await _repository.GetTenantPlanChangeAsync(tenantId, planChangeId, cancellationToken);
+        if (response is null)
+        {
+            var error = new Error(
+                "billing.not_found",
+                "Billing plan change was not found for this tenant.",
+                new Dictionary<string, string[]>
+                {
+                    ["planChangeId"] = ["No billing plan change row exists for this tenant and plan change id."]
+                });
+            return Result<TenantBillingPlanChangeDetailResponse>.Failure(error);
+        }
+
+        return Result<TenantBillingPlanChangeDetailResponse>.Success(response);
+    }
 }

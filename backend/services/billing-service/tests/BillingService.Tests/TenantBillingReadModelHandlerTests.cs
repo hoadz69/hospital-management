@@ -71,6 +71,27 @@ public sealed class TenantBillingReadModelHandlerTests
     }
 
     /// <summary>
+    /// Xác nhận chi tiết đổi gói chỉ được đọc khi row nằm trong tenant scope.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantPlanChangeAsync_RepositoryHasPlanChange_ReturnsTenantScopedPlanChange()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var planChangeId = Guid.Parse("eeeeeeee-1111-4222-8333-ffffffffffff");
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
+
+        var result = await handler.GetTenantPlanChangeAsync(tenantId, planChangeId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(planChangeId, result.Value!.PlanChangeId);
+        Assert.Equal(tenantId, result.Value.TenantId);
+        Assert.Equal("growth", result.Value.FromPlanCode);
+        Assert.Equal("enterprise", result.Value.ToPlanCode);
+        Assert.Equal("read-model", result.Value.Source);
+    }
+
+    /// <summary>
     /// Xác nhận tenant hợp lệ nhưng chưa có read model trả lỗi not found rõ ràng.
     /// </summary>
     [Fact]
@@ -153,6 +174,24 @@ public sealed class TenantBillingReadModelHandlerTests
                     $"payment:{payment.PaymentId:N}",
                     _response.Source));
         }
+
+        public Task<TenantBillingPlanChangeDetailResponse?> GetTenantPlanChangeAsync(
+            Guid tenantId,
+            Guid planChangeId,
+            CancellationToken cancellationToken)
+        {
+            var planChange = _response?.PlanChanges.FirstOrDefault(item => item.PlanChangeId == planChangeId);
+            return Task.FromResult(planChange is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingPlanChangeDetailResponse(
+                    planChange.PlanChangeId,
+                    tenantId,
+                    planChange.ChangedAt,
+                    planChange.FromPlanCode,
+                    planChange.ToPlanCode,
+                    planChange.Reason,
+                    _response.Source));
+        }
     }
 
     private static class TenantBillingReadModelFactory
@@ -185,6 +224,7 @@ public sealed class TenantBillingReadModelHandlerTests
                 ],
                 [
                     new TenantBillingPlanChangeResponse(
+                        Guid.Parse("eeeeeeee-1111-4222-8333-ffffffffffff"),
                         new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero),
                         "growth",
                         "enterprise",

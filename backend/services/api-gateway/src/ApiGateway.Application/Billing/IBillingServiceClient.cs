@@ -54,6 +54,22 @@ public interface IBillingServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET chi tiết lịch sử đổi gói billing read-only của một tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant mà Owner Admin đang xem lịch sử đổi gói.</param>
+    /// <param name="planChangeId">Dinh danh row đổi gói cần đọc trong tenant scope.</param>
+    /// <param name="ownerRole">Role Owner từ request header để Billing Service enforce cross-tenant scope.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> GetTenantBillingPlanChangeAsync(
+        Guid tenantId,
+        Guid planChangeId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward POST billing operation-intent cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin tao operation.</param>

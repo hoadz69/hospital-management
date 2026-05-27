@@ -104,15 +104,36 @@ public sealed record TenantBillingPaymentDetailResponse(
 /// <summary>
 /// Dong lich su thay doi goi cua tenant trong read model billing.
 /// </summary>
+/// <param name="PlanChangeId">Dinh danh row thay doi goi trong Billing Service.</param>
 /// <param name="ChangedAt">Thoi diem thay doi goi.</param>
 /// <param name="FromPlanCode">Ma goi truoc do, null neu la lan gan dau.</param>
 /// <param name="ToPlanCode">Ma goi sau khi thay doi.</param>
 /// <param name="Reason">Ly do nghiep vu hoac nguon thao tac thay doi goi.</param>
 public sealed record TenantBillingPlanChangeResponse(
+    Guid PlanChangeId,
     DateTimeOffset ChangedAt,
     string? FromPlanCode,
     string ToPlanCode,
     string Reason);
+
+/// <summary>
+/// Chi tiết lịch sử đổi gói read-only để Owner Admin đối chiếu từ billing read model.
+/// </summary>
+/// <param name="PlanChangeId">Dinh danh row thay đổi gói trong Billing Service.</param>
+/// <param name="TenantId">Tenant sở hữu lịch sử đổi gói.</param>
+/// <param name="ChangedAt">Thời điểm đổi gói theo UTC.</param>
+/// <param name="FromPlanCode">Mã gói trước đó, null nếu là lần đầu.</param>
+/// <param name="ToPlanCode">Mã gói sau khi đổi.</param>
+/// <param name="Reason">Lý do nghiệp vụ hoặc nguồn thao tác đổi gói.</param>
+/// <param name="Source">Nguồn read-model trả về cho operator.</param>
+public sealed record TenantBillingPlanChangeDetailResponse(
+    Guid PlanChangeId,
+    Guid TenantId,
+    DateTimeOffset ChangedAt,
+    string? FromPlanCode,
+    string ToPlanCode,
+    string Reason,
+    string Source);
 
 /// <summary>
 /// Dong usage read-only cua tenant de Owner Admin doi chieu voi goi billing.

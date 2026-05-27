@@ -49,7 +49,7 @@ public sealed class TenantBillingEndpointTests
     {
         var tenantId = Guid.NewGuid();
         var billing = CreateBillingDetail(tenantId);
-        var invoiceId = billing.Invoices[0].InvoiceId;
+        var invoiceId = billing.Invoices.First().InvoiceId;
         await using var fixture = await CreateFixtureAsync(billing);
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
@@ -80,6 +80,31 @@ public sealed class TenantBillingEndpointTests
             $"/api/owner/tenants/{tenantId}/billing/invoices/{invoiceId}");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    /// <summary>
+    /// Xác nhận Owner Super Admin đọc được chi tiết đổi gói trong đúng tenant.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingPlanChange_ValidOwnerRole_ReturnsPlanChangeDetail()
+    {
+        var tenantId = Guid.NewGuid();
+        var billing = CreateBillingDetail(tenantId);
+        var planChangeId = billing.PlanChanges.First().PlanChangeId;
+        await using var fixture = await CreateFixtureAsync(billing);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/plan-changes/{planChangeId}");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingPlanChangeDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(planChangeId, body.PlanChangeId);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal("read-model", body.Source);
     }
 
     /// <summary>
@@ -263,6 +288,24 @@ public sealed class TenantBillingEndpointTests
                     payment.Method,
                     payment.Status,
                     $"payment:{payment.PaymentId:N}",
+                    _response.Source));
+        }
+
+        public Task<TenantBillingPlanChangeDetailResponse?> GetTenantPlanChangeAsync(
+            Guid tenantId,
+            Guid planChangeId,
+            CancellationToken cancellationToken)
+        {
+            var planChange = _response?.PlanChanges.FirstOrDefault(item => item.PlanChangeId == planChangeId);
+            return Task.FromResult(planChange is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingPlanChangeDetailResponse(
+                    planChange.PlanChangeId,
+                    tenantId,
+                    planChange.ChangedAt,
+                    planChange.FromPlanCode,
+                    planChange.ToPlanCode,
+                    planChange.Reason,
                     _response.Source));
         }
     }
@@ -485,6 +528,7 @@ public sealed class TenantBillingEndpointTests
             ],
             [
                 new TenantBillingPlanChangeResponse(
+                    Guid.Parse("eeeeeeee-1111-4222-8333-ffffffffffff"),
                     new DateTimeOffset(2026, 4, 1, 9, 0, 0, TimeSpan.Zero),
                     "starter",
                     "growth",

@@ -38,4 +38,16 @@ public interface ITenantBillingReadModelRepository
         Guid tenantId,
         Guid paymentId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tìm chi tiết lịch sử đổi gói của một tenant để Owner Admin xem read model provider-free.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu lịch sử đổi gói cần đọc.</param>
+    /// <param name="planChangeId">Dinh danh row lịch sử đổi gói cần đọc trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
+    /// <returns>Chi tiết đổi gói nếu tồn tại trong tenant scope; null nếu không có row phù hợp.</returns>
+    Task<TenantBillingPlanChangeDetailResponse?> GetTenantPlanChangeAsync(
+        Guid tenantId,
+        Guid planChangeId,
+        CancellationToken cancellationToken);
 }

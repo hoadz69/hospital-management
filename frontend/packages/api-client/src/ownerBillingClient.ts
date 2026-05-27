@@ -9,6 +9,7 @@ import type {
   OwnerBillingOperationSummary,
   OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
+  OwnerBillingPlanChangeDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
@@ -66,10 +67,13 @@ type BackendBillingPaymentDetail = BackendBillingPayment & {
 };
 
 type BackendBillingPlanChange = {
+  planChangeId?: unknown;
+  tenantId?: unknown;
   changedAt?: unknown;
   fromPlanCode?: unknown;
   toPlanCode?: unknown;
   reason?: unknown;
+  source?: unknown;
 };
 
 type BackendBillingUsageMetric = {
@@ -183,6 +187,10 @@ export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
   getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
+  getTenantBillingPlanChangeDetail(
+    tenantId: string,
+    planChangeId: string
+  ): Promise<OwnerBillingPlanChangeDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -308,7 +316,7 @@ function adaptTenantBillingDetail(raw: BackendTenantBillingDetail, requestedTena
       : [],
     planChanges: Array.isArray(raw.planChanges)
       ? raw.planChanges.map((change, index) => ({
-          id: `${tenantId}-plan-change-${index + 1}`,
+          id: toString(change.planChangeId, `${tenantId}-plan-change-${index + 1}`),
           date: toDateString(change.changedAt, "2026-04-01T09:00:00.000Z"),
           fromPlan: toString(change.fromPlanCode, "Initial"),
           toPlan: toString(change.toPlanCode, toString(raw.planCode, "starter")),
@@ -363,6 +371,23 @@ function adaptPaymentDetail(
     method: toString(raw.method, "unknown"),
     status: toPaymentStatus(raw.status),
     receiptReference: toString(raw.receiptReference, `payment:${requestedPaymentId.replace(/-/g, "")}`),
+    source: toString(raw.source, "unknown")
+  };
+}
+
+function adaptPlanChangeDetail(
+  raw: BackendBillingPlanChange,
+  requestedTenantId: string,
+  requestedPlanChangeId: string
+): OwnerBillingPlanChangeDetail {
+  const fromPlanCode = toString(raw.fromPlanCode, "");
+  return {
+    planChangeId: toString(raw.planChangeId, requestedPlanChangeId),
+    tenantId: toString(raw.tenantId, requestedTenantId),
+    changedAt: toDateString(raw.changedAt, "2026-04-01T09:00:00.000Z"),
+    fromPlanCode: fromPlanCode === "" ? undefined : fromPlanCode,
+    toPlanCode: toString(raw.toPlanCode, "starter"),
+    reason: toString(raw.reason, "Billing Service"),
     source: toString(raw.source, "unknown")
   };
 }
@@ -612,6 +637,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         `/api/owner/tenants/${tenantId}/billing/payments/${paymentId}`
       );
       return adaptPaymentDetail(raw, tenantId, paymentId);
+    },
+    async getTenantBillingPlanChangeDetail(tenantId, planChangeId) {
+      const raw = await http.request<BackendBillingPlanChange>(
+        `/api/owner/tenants/${tenantId}/billing/plan-changes/${planChangeId}`
+      );
+      return adaptPlanChangeDetail(raw, tenantId, planChangeId);
     },
     requestInvoiceExport(tenantId, request) {
       return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/export-requests`, {

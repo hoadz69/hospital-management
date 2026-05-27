@@ -7,6 +7,7 @@ import type {
   OwnerBillingOperationType,
   OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
+  OwnerBillingPlanChangeDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxSummary,
@@ -58,6 +59,9 @@ const selectedInvoiceDetailError = ref<string | null>(null);
 const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
+const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
+const selectedPlanChangeDetailLoading = ref(false);
+const selectedPlanChangeDetailError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -252,6 +256,23 @@ async function inspectPaymentReceipt(paymentId: string) {
     selectedPaymentDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing payment receipt.";
   } finally {
     selectedPaymentDetailLoading.value = false;
+  }
+}
+
+async function inspectPlanChangeDetail(planChangeId: string) {
+  selectedPlanChangeDetailLoading.value = true;
+  selectedPlanChangeDetailError.value = null;
+
+  try {
+    selectedPlanChangeDetail.value = await ownerBillingClient.getTenantBillingPlanChangeDetail(
+      props.tenantId,
+      planChangeId
+    );
+    actionStatus.value = `Plan change detail loaded: ${selectedPlanChangeDetail.value.toPlanCode}.`;
+  } catch (caught) {
+    selectedPlanChangeDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing plan change detail.";
+  } finally {
+    selectedPlanChangeDetailLoading.value = false;
   }
 }
 
@@ -708,6 +729,8 @@ async function loadTenantBilling() {
   selectedInvoiceDetailError.value = null;
   selectedPaymentDetail.value = null;
   selectedPaymentDetailError.value = null;
+  selectedPlanChangeDetail.value = null;
+  selectedPlanChangeDetailError.value = null;
   clearSelectedOperationMetadata();
 
   try {
@@ -1281,7 +1304,37 @@ watch(() => props.tenantId, loadTenantBilling);
             <span>{{ formatDate(change.date) }}</span>
             <strong>{{ change.fromPlan }} -> {{ change.toPlan }}</strong>
             <p>{{ change.actor }}</p>
+            <button
+              type="button"
+              :disabled="!isUuid(change.id) || selectedPlanChangeDetailLoading"
+              @click="inspectPlanChangeDetail(change.id)"
+            >
+              View detail
+            </button>
           </article>
+          <p v-if="selectedPlanChangeDetailError" class="operation-error" role="status" aria-live="polite">
+            {{ selectedPlanChangeDetailError }}
+          </p>
+          <div v-if="selectedPlanChangeDetail" class="provider-detail" aria-label="Billing plan change detail">
+            <div>
+              <strong>{{ selectedPlanChangeDetail.fromPlanCode || 'Initial' }} -> {{ selectedPlanChangeDetail.toPlanCode }}</strong>
+              <span>{{ selectedPlanChangeDetail.planChangeId }}</span>
+            </div>
+            <dl>
+              <div>
+                <dt>Changed</dt>
+                <dd>{{ formatDateTime(selectedPlanChangeDetail.changedAt) }}</dd>
+              </div>
+              <div>
+                <dt>Reason</dt>
+                <dd>{{ selectedPlanChangeDetail.reason }}</dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{{ selectedPlanChangeDetail.source }}</dd>
+              </div>
+            </dl>
+          </div>
           <AppButton
             label="Change plan"
             variant="secondary"

@@ -10,6 +10,7 @@ import type {
   OwnerBillingOperationSummary,
   OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
+  OwnerBillingPlanChangeDetail,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
@@ -26,6 +27,7 @@ export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
   getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
+  getTenantBillingPlanChangeDetail(tenantId: string, planChangeId: string): Promise<OwnerBillingPlanChangeDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -77,6 +79,9 @@ function createAppOwnerBillingClient(options: {
       },
       async getTenantBillingPaymentDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening billing payment receipt.");
+      },
+      async getTenantBillingPlanChangeDetail() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening billing plan change detail.");
       },
       async requestInvoiceExport() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
@@ -152,6 +157,9 @@ function createAppOwnerBillingClient(options: {
     },
     getTenantBillingPaymentDetail(tenantId, paymentId) {
       return realClient.getTenantBillingPaymentDetail(tenantId, paymentId);
+    },
+    getTenantBillingPlanChangeDetail(tenantId, planChangeId) {
+      return realClient.getTenantBillingPlanChangeDetail(tenantId, planChangeId);
     },
     requestInvoiceExport(tenantId, request) {
       return realClient.requestInvoiceExport(tenantId, request);

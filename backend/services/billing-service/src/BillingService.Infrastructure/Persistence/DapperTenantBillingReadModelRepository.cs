@@ -99,6 +99,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
             new CommandDefinition(
                 """
                 select
+                    id as PlanChangeId,
                     changed_at_utc as ChangedAt,
                     from_plan_code as FromPlanCode,
                     to_plan_code as ToPlanCode,
@@ -140,6 +141,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 row.Method,
                 row.Status)).ToList(),
             planChangeRows.Select(row => new TenantBillingPlanChangeResponse(
+                row.PlanChangeId,
                 ToUtcOffset(row.ChangedAt),
                 row.FromPlanCode,
                 row.ToPlanCode,
@@ -232,6 +234,52 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 row.Source);
     }
 
+    /// <inheritdoc />
+    public async Task<TenantBillingPlanChangeDetailResponse?> GetTenantPlanChangeAsync(
+        Guid tenantId,
+        Guid planChangeId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        if (db is NpgsqlConnection npgsqlConnection)
+        {
+            await npgsqlConnection.OpenAsync(cancellationToken);
+        }
+        else
+        {
+            db.Open();
+        }
+
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingPlanChangeDetailRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as PlanChangeId,
+                    tenant_id as TenantId,
+                    changed_at_utc as ChangedAt,
+                    from_plan_code as FromPlanCode,
+                    to_plan_code as ToPlanCode,
+                    reason as Reason,
+                    'read-model' as Source
+                from billing.plan_changes
+                where tenant_id = @TenantId
+                    and id = @PlanChangeId
+                """,
+                new { TenantId = tenantId, PlanChangeId = planChangeId },
+                cancellationToken: cancellationToken));
+
+        return row is null
+            ? null
+            : new TenantBillingPlanChangeDetailResponse(
+                row.PlanChangeId,
+                row.TenantId,
+                ToUtcOffset(row.ChangedAt),
+                row.FromPlanCode,
+                row.ToPlanCode,
+                row.Reason,
+                row.Source);
+    }
+
     private static DateTimeOffset ToUtcOffset(DateTime value)
     {
         var utcValue = value.Kind == DateTimeKind.Utc
@@ -267,8 +315,18 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         string Source);
 
     private sealed record TenantBillingPlanChangeRow(
+        Guid PlanChangeId,
         DateTime ChangedAt,
         string? FromPlanCode,
         string ToPlanCode,
         string Reason);
+
+    private sealed record TenantBillingPlanChangeDetailRow(
+        Guid PlanChangeId,
+        Guid TenantId,
+        DateTime ChangedAt,
+        string? FromPlanCode,
+        string ToPlanCode,
+        string Reason,
+        string Source);
 }

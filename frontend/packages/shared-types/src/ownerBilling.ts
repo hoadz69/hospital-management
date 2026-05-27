@@ -52,6 +52,16 @@ export type OwnerBillingPlanChange = {
   actor: string;
 };
 
+export type OwnerBillingPlanChangeDetail = {
+  planChangeId: string;
+  tenantId: string;
+  changedAt: string;
+  fromPlanCode?: string;
+  toPlanCode: string;
+  reason: string;
+  source: string;
+};
+
 export type OwnerBillingUsageMetric = {
   label: string;
   value: string;
