@@ -63,9 +63,20 @@ export type OwnerBillingPlanChangeDetail = {
 };
 
 export type OwnerBillingUsageMetric = {
+  id: string;
   label: string;
   value: string;
   helper: string;
+};
+
+export type OwnerBillingUsageDetail = {
+  usageId: string;
+  tenantId: string;
+  metric: string;
+  used: number;
+  limit?: number;
+  unit: string;
+  source: string;
 };
 
 export type OwnerTenantBillingDetail = {

@@ -13,6 +13,7 @@ import type {
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerSummary,
+  OwnerBillingUsageDetail,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
@@ -62,6 +63,9 @@ const selectedPaymentDetailError = ref<string | null>(null);
 const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
+const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
+const selectedUsageDetailLoading = ref(false);
+const selectedUsageDetailError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -273,6 +277,20 @@ async function inspectPlanChangeDetail(planChangeId: string) {
     selectedPlanChangeDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing plan change detail.";
   } finally {
     selectedPlanChangeDetailLoading.value = false;
+  }
+}
+
+async function inspectUsageDetail(usageId: string) {
+  selectedUsageDetailLoading.value = true;
+  selectedUsageDetailError.value = null;
+
+  try {
+    selectedUsageDetail.value = await ownerBillingClient.getTenantBillingUsageDetail(props.tenantId, usageId);
+    actionStatus.value = `Usage detail loaded: ${selectedUsageDetail.value.metric}.`;
+  } catch (caught) {
+    selectedUsageDetailError.value = caught instanceof Error ? caught.message : "Không tải được billing usage detail.";
+  } finally {
+    selectedUsageDetailLoading.value = false;
   }
 }
 
@@ -731,6 +749,8 @@ async function loadTenantBilling() {
   selectedPaymentDetailError.value = null;
   selectedPlanChangeDetail.value = null;
   selectedPlanChangeDetailError.value = null;
+  selectedUsageDetail.value = null;
+  selectedUsageDetailError.value = null;
   clearSelectedOperationMetadata();
 
   try {
@@ -1355,7 +1375,43 @@ watch(() => props.tenantId, loadTenantBilling);
             <span>{{ metric.label }}</span>
             <strong>{{ metric.value }}</strong>
             <p>{{ metric.helper }}</p>
+            <button
+              type="button"
+              :disabled="!isUuid(metric.id) || selectedUsageDetailLoading"
+              @click="inspectUsageDetail(metric.id)"
+            >
+              View detail
+            </button>
           </article>
+          <p v-if="selectedUsageDetailError" class="operation-error" role="status" aria-live="polite">
+            {{ selectedUsageDetailError }}
+          </p>
+          <div v-if="selectedUsageDetail" class="provider-detail" aria-label="Billing usage detail">
+            <div>
+              <strong>{{ selectedUsageDetail.metric }}</strong>
+              <span>{{ selectedUsageDetail.usageId }}</span>
+            </div>
+            <dl>
+              <div>
+                <dt>Used</dt>
+                <dd>{{ selectedUsageDetail.used.toLocaleString("en-US") }} {{ selectedUsageDetail.unit }}</dd>
+              </div>
+              <div>
+                <dt>Limit</dt>
+                <dd>
+                  {{
+                    selectedUsageDetail.limit === undefined
+                      ? "Unlimited"
+                      : `${selectedUsageDetail.limit.toLocaleString("en-US")} ${selectedUsageDetail.unit}`
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{{ selectedUsageDetail.source }}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </AppCard>
 

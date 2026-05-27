@@ -21,6 +21,7 @@ import type {
   OwnerBillingRefundLedgerSummary,
   OwnerBillingInvoiceStatus,
   OwnerBillingPaymentStatus,
+  OwnerBillingUsageDetail,
   OwnerTenantBillingDetail,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
@@ -77,10 +78,13 @@ type BackendBillingPlanChange = {
 };
 
 type BackendBillingUsageMetric = {
+  usageId?: unknown;
+  tenantId?: unknown;
   metric?: unknown;
   used?: unknown;
   limit?: unknown;
   unit?: unknown;
+  source?: unknown;
 };
 
 type BackendBillingRefundLedger = {
@@ -191,6 +195,7 @@ export type OwnerBillingClient = {
     tenantId: string,
     planChangeId: string
   ): Promise<OwnerBillingPlanChangeDetail>;
+  getTenantBillingUsageDetail(tenantId: string, usageId: string): Promise<OwnerBillingUsageDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -331,6 +336,7 @@ function adaptTenantBillingDetail(raw: BackendTenantBillingDetail, requestedTena
             : undefined;
           const unit = toString(metric.unit, "");
           return {
+            id: toString(metric.usageId, `${tenantId}-usage-${index + 1}`),
             label: toString(metric.metric, `Usage ${index + 1}`),
             value: `${used.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`,
             helper: limit === undefined ? "Không có giới hạn gói" : `Giới hạn ${limit.toLocaleString("en-US")} ${unit}`.trim()
@@ -388,6 +394,25 @@ function adaptPlanChangeDetail(
     fromPlanCode: fromPlanCode === "" ? undefined : fromPlanCode,
     toPlanCode: toString(raw.toPlanCode, "starter"),
     reason: toString(raw.reason, "Billing Service"),
+    source: toString(raw.source, "unknown")
+  };
+}
+
+function adaptUsageDetail(
+  raw: BackendBillingUsageMetric,
+  requestedTenantId: string,
+  requestedUsageId: string
+): OwnerBillingUsageDetail {
+  const limit = typeof raw.limit === "number" || typeof raw.limit === "string"
+    ? toNumber(raw.limit)
+    : undefined;
+  return {
+    usageId: toString(raw.usageId, requestedUsageId),
+    tenantId: toString(raw.tenantId, requestedTenantId),
+    metric: toString(raw.metric, "usage"),
+    used: toNumber(raw.used),
+    limit,
+    unit: toString(raw.unit, ""),
     source: toString(raw.source, "unknown")
   };
 }
@@ -643,6 +668,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         `/api/owner/tenants/${tenantId}/billing/plan-changes/${planChangeId}`
       );
       return adaptPlanChangeDetail(raw, tenantId, planChangeId);
+    },
+    async getTenantBillingUsageDetail(tenantId, usageId) {
+      const raw = await http.request<BackendBillingUsageMetric>(
+        `/api/owner/tenants/${tenantId}/billing/usage/${usageId}`
+      );
+      return adaptUsageDetail(raw, tenantId, usageId);
     },
     requestInvoiceExport(tenantId, request) {
       return http.request<OwnerBillingOperation>(`/api/owner/tenants/${tenantId}/billing/export-requests`, {

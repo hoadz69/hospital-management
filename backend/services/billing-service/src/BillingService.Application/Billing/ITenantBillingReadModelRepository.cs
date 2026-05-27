@@ -50,4 +50,16 @@ public interface ITenantBillingReadModelRepository
         Guid tenantId,
         Guid planChangeId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tìm chi tiết usage snapshot của một tenant để Owner Admin xem read model provider-free.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu usage snapshot cần đọc.</param>
+    /// <param name="usageId">Dinh danh usage snapshot cần đọc trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
+    /// <returns>Chi tiết usage nếu tồn tại trong tenant scope; null nếu không có row phù hợp.</returns>
+    Task<TenantBillingUsageDetailResponse?> GetTenantUsageAsync(
+        Guid tenantId,
+        Guid usageId,
+        CancellationToken cancellationToken);
 }

@@ -35,6 +35,7 @@ export type TenantBillingPlanChange = {
 };
 
 export type TenantBillingUsageMetric = {
+  id: string;
   label: string;
   value: string;
   helper: string;
@@ -150,21 +151,25 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
     ],
     usage: [
       {
+        id: `${tenant.id}-usage-api-calls`,
         label: "API calls",
         value: tenant.planCode === "premium" ? "1.2M" : "320K",
         helper: "Tính theo usage metering contract"
       },
       {
+        id: `${tenant.id}-usage-storage`,
         label: "Storage",
         value: tenant.planCode === "starter" ? "18 GB" : "86 GB",
         helper: "Bao gồm media website và hồ sơ đính kèm"
       },
       {
+        id: `${tenant.id}-usage-bandwidth`,
         label: "Bandwidth",
         value: tenant.planCode === "premium" ? "920 GB" : "210 GB",
         helper: "Public website + API egress"
       },
       {
+        id: `${tenant.id}-usage-modules`,
         label: "Enabled modules",
         value: `${tenant.moduleCodes.length}`,
         helper: tenant.moduleCodes.join(", ")

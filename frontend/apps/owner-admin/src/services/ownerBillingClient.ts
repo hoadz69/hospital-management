@@ -19,6 +19,7 @@ import type {
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
   OwnerBillingRefundLedgerSummary,
+  OwnerBillingUsageDetail,
   OwnerTenantBillingDetail
 } from "@clinic-saas/shared-types";
 import { ownerApiContext } from "./ownerApiContext";
@@ -28,6 +29,7 @@ export type OwnerBillingClient = {
   getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
   getTenantBillingPlanChangeDetail(tenantId: string, planChangeId: string): Promise<OwnerBillingPlanChangeDetail>;
+  getTenantBillingUsageDetail(tenantId: string, usageId: string): Promise<OwnerBillingUsageDetail>;
   requestInvoiceExport(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestPaymentReminder(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestRefund(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
@@ -82,6 +84,9 @@ function createAppOwnerBillingClient(options: {
       },
       async getTenantBillingPlanChangeDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening billing plan change detail.");
+      },
+      async getTenantBillingUsageDetail() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before opening billing usage detail.");
       },
       async requestInvoiceExport() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before creating billing operations.");
@@ -160,6 +165,9 @@ function createAppOwnerBillingClient(options: {
     },
     getTenantBillingPlanChangeDetail(tenantId, planChangeId) {
       return realClient.getTenantBillingPlanChangeDetail(tenantId, planChangeId);
+    },
+    getTenantBillingUsageDetail(tenantId, usageId) {
+      return realClient.getTenantBillingUsageDetail(tenantId, usageId);
     },
     requestInvoiceExport(tenantId, request) {
       return realClient.requestInvoiceExport(tenantId, request);

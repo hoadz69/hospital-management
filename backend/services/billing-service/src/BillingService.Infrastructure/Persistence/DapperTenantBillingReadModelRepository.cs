@@ -115,6 +115,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
             new CommandDefinition(
                 """
                 select
+                    id as UsageId,
                     metric as Metric,
                     used_value as Used,
                     limit_value as Limit,
@@ -278,6 +279,41 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 row.ToPlanCode,
                 row.Reason,
                 row.Source);
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantBillingUsageDetailResponse?> GetTenantUsageAsync(
+        Guid tenantId,
+        Guid usageId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        if (db is NpgsqlConnection npgsqlConnection)
+        {
+            await npgsqlConnection.OpenAsync(cancellationToken);
+        }
+        else
+        {
+            db.Open();
+        }
+
+        return await db.QuerySingleOrDefaultAsync<TenantBillingUsageDetailResponse>(
+            new CommandDefinition(
+                """
+                select
+                    id as UsageId,
+                    tenant_id as TenantId,
+                    metric as Metric,
+                    used_value as Used,
+                    limit_value as Limit,
+                    unit as Unit,
+                    'read-model' as Source
+                from billing.usage_snapshots
+                where tenant_id = @TenantId
+                    and id = @UsageId
+                """,
+                new { TenantId = tenantId, UsageId = usageId },
+                cancellationToken: cancellationToken));
     }
 
     private static DateTimeOffset ToUtcOffset(DateTime value)

@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-PLAN-CHANGE-DETAIL-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-USAGE-DETAIL-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -24,26 +24,26 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Plan Change Detail
+### Current Slice - Usage Detail
 
-- Shared/app Owner Billing clients expose `getTenantBillingPlanChangeDetail`.
-- Tenant Billing Detail plan-change `View detail` calls detail API for UUID plan-change rows.
-- UI renders changed time/from/to/reason/source inline.
-- Existing summary, operation intent, invoice detail, payment receipt, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose `getTenantBillingUsageDetail`.
+- Tenant Billing Detail usage `View detail` calls detail API for UUID usage rows.
+- UI renders used/limit/unit/source inline.
+- Existing summary, operation intent, invoice detail, payment receipt, plan-change detail, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Plan-change rows có `View detail` API-backed khi plan-change id là UUID; detail hiển thị inline dưới timeline.
+Tenant Billing Detail giữ billing summary card hiện có. Usage cards có `View detail` API-backed khi usage id là UUID; detail hiển thị inline dưới usage grid.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm plan-change detail read; app-level client chuyển request xuống API adapter giống invoice/payment detail.
+Shared Owner Billing API adapter thêm usage detail read; app-level client chuyển request xuống API adapter giống invoice/payment/plan-change detail.
 
 ### Slide 3 - Frontend Acceptance
 
-- Plan-change detail API mode hiển thị detail đúng tenant/plan-change khi API trả về.
-- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, invoice/payment detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Usage detail API mode hiển thị detail đúng tenant/usage khi API trả về.
+- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, invoice/payment/plan-change detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -86,6 +86,7 @@ Skipped:
 - Billing payment receipt detail wiring committed/no-test.
 - Billing invoice detail wiring committed/no-test.
 - Billing plan change detail wiring committed/no-test.
+- Billing usage detail wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

@@ -138,12 +138,33 @@ public sealed record TenantBillingPlanChangeDetailResponse(
 /// <summary>
 /// Dong usage read-only cua tenant de Owner Admin doi chieu voi goi billing.
 /// </summary>
+/// <param name="UsageId">Dinh danh row usage trong Billing Service.</param>
 /// <param name="Metric">Ten chi so su dung.</param>
 /// <param name="Used">Gia tri da su dung.</param>
 /// <param name="Limit">Gioi han cua goi neu co.</param>
 /// <param name="Unit">Don vi hien thi cua chi so.</param>
 public sealed record TenantBillingUsageResponse(
+    Guid UsageId,
     string Metric,
     decimal Used,
     decimal? Limit,
     string Unit);
+
+/// <summary>
+/// Chi tiết usage read-only để Owner Admin đối chiếu usage với giới hạn gói.
+/// </summary>
+/// <param name="UsageId">Dinh danh row usage trong Billing Service.</param>
+/// <param name="TenantId">Tenant sở hữu usage snapshot.</param>
+/// <param name="Metric">Tên chỉ số usage.</param>
+/// <param name="Used">Giá trị đã sử dụng.</param>
+/// <param name="Limit">Giới hạn của gói, null nếu không giới hạn.</param>
+/// <param name="Unit">Đơn vị hiển thị của chỉ số.</param>
+/// <param name="Source">Nguồn read-model trả về cho operator.</param>
+public sealed record TenantBillingUsageDetailResponse(
+    Guid UsageId,
+    Guid TenantId,
+    string Metric,
+    decimal Used,
+    decimal? Limit,
+    string Unit,
+    string Source);

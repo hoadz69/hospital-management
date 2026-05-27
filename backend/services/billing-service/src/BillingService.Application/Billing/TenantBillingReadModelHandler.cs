@@ -208,4 +208,54 @@ public sealed class TenantBillingReadModelHandler
 
         return Result<TenantBillingPlanChangeDetailResponse>.Success(response);
     }
+
+    /// <summary>
+    /// Đọc chi tiết usage snapshot provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant đang được Owner Admin kiểm tra billing.</param>
+    /// <param name="usageId">Usage snapshot cần xem trong tenant scope.</param>
+    /// <param name="cancellationToken">Token hủy request từ API boundary.</param>
+    /// <returns>Chi tiết usage hoặc lỗi validation/not-found rõ ràng.</returns>
+    public async Task<Result<TenantBillingUsageDetailResponse>> GetTenantUsageAsync(
+        Guid tenantId,
+        Guid usageId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (usageId == Guid.Empty)
+        {
+            validationErrors["usageId"] = ["Usage id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            var error = new Error(
+                "billing.validation",
+                "Usage detail request is invalid.",
+                validationErrors);
+            return Result<TenantBillingUsageDetailResponse>.Failure(error);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var response = await _repository.GetTenantUsageAsync(tenantId, usageId, cancellationToken);
+        if (response is null)
+        {
+            var error = new Error(
+                "billing.not_found",
+                "Billing usage snapshot was not found for this tenant.",
+                new Dictionary<string, string[]>
+                {
+                    ["usageId"] = ["No billing usage snapshot row exists for this tenant and usage id."]
+                });
+            return Result<TenantBillingUsageDetailResponse>.Failure(error);
+        }
+
+        return Result<TenantBillingUsageDetailResponse>.Success(response);
+    }
 }

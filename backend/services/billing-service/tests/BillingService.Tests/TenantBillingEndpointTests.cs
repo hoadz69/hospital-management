@@ -108,6 +108,31 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận Owner Super Admin đọc được chi tiết usage trong đúng tenant.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingUsage_ValidOwnerRole_ReturnsUsageDetail()
+    {
+        var tenantId = Guid.NewGuid();
+        var billing = CreateBillingDetail(tenantId);
+        var usageId = billing.Usage.First().UsageId;
+        await using var fixture = await CreateFixtureAsync(billing);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing/usage/{usageId}");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingUsageDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(usageId, body.UsageId);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal("read-model", body.Source);
+    }
+
+    /// <summary>
     /// Xác nhận thiếu Owner role bị chặn trước khi trả dữ liệu billing cross-tenant.
     /// </summary>
     [Fact]
@@ -306,6 +331,24 @@ public sealed class TenantBillingEndpointTests
                     planChange.FromPlanCode,
                     planChange.ToPlanCode,
                     planChange.Reason,
+                    _response.Source));
+        }
+
+        public Task<TenantBillingUsageDetailResponse?> GetTenantUsageAsync(
+            Guid tenantId,
+            Guid usageId,
+            CancellationToken cancellationToken)
+        {
+            var usage = _response?.Usage.FirstOrDefault(item => item.UsageId == usageId);
+            return Task.FromResult(usage is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingUsageDetailResponse(
+                    usage.UsageId,
+                    tenantId,
+                    usage.Metric,
+                    usage.Used,
+                    usage.Limit,
+                    usage.Unit,
                     _response.Source));
         }
     }
@@ -535,7 +578,12 @@ public sealed class TenantBillingEndpointTests
                     "manual_upgrade")
             ],
             [
-                new TenantBillingUsageResponse("active_staff", 12, 30, "users")
+                new TenantBillingUsageResponse(
+                    Guid.Parse("99999999-1111-4222-8333-aaaaaaaaaaaa"),
+                    "active_staff",
+                    12,
+                    30,
+                    "users")
             ],
             "read-model");
     }

@@ -92,6 +92,26 @@ public sealed class TenantBillingReadModelHandlerTests
     }
 
     /// <summary>
+    /// Xác nhận chi tiết usage chỉ được đọc khi snapshot nằm trong tenant scope.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantUsageAsync_RepositoryHasUsage_ReturnsTenantScopedUsage()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var usageId = Guid.Parse("99999999-1111-4222-8333-aaaaaaaaaaaa");
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
+
+        var result = await handler.GetTenantUsageAsync(tenantId, usageId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(usageId, result.Value!.UsageId);
+        Assert.Equal(tenantId, result.Value.TenantId);
+        Assert.Equal("active_staff", result.Value.Metric);
+        Assert.Equal("read-model", result.Value.Source);
+    }
+
+    /// <summary>
     /// Xác nhận tenant hợp lệ nhưng chưa có read model trả lỗi not found rõ ràng.
     /// </summary>
     [Fact]
@@ -192,6 +212,24 @@ public sealed class TenantBillingReadModelHandlerTests
                     planChange.Reason,
                     _response.Source));
         }
+
+        public Task<TenantBillingUsageDetailResponse?> GetTenantUsageAsync(
+            Guid tenantId,
+            Guid usageId,
+            CancellationToken cancellationToken)
+        {
+            var usage = _response?.Usage.FirstOrDefault(item => item.UsageId == usageId);
+            return Task.FromResult(usage is null || _response?.TenantId != tenantId
+                ? null
+                : new TenantBillingUsageDetailResponse(
+                    usage.UsageId,
+                    tenantId,
+                    usage.Metric,
+                    usage.Used,
+                    usage.Limit,
+                    usage.Unit,
+                    _response.Source));
+        }
     }
 
     private static class TenantBillingReadModelFactory
@@ -231,7 +269,12 @@ public sealed class TenantBillingReadModelHandlerTests
                         "manual_upgrade")
                 ],
                 [
-                    new TenantBillingUsageResponse("active_staff", 26, 100, "users")
+                    new TenantBillingUsageResponse(
+                        Guid.Parse("99999999-1111-4222-8333-aaaaaaaaaaaa"),
+                        "active_staff",
+                        26,
+                        100,
+                        "users")
                 ],
                 source);
         }

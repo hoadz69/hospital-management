@@ -148,6 +148,38 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GetTenantBillingPlanChange");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/usage/{usageId}", async (
+            string tenantId,
+            string usageId,
+            TenantBillingReadModelHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(usageId, out var parsedUsageId))
+            {
+                return HttpResults.Problem(
+                    detail: "Usage id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid usage id");
+            }
+
+            var result = await handler.GetTenantUsageAsync(parsedTenantId, parsedUsageId, ct);
+            return result.IsSuccess
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GetTenantBillingUsage");
+
         endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/export-requests", async (
             string tenantId,
             TenantBillingOperationRequest request,

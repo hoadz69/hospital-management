@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-PLAN-CHANGE-DETAIL-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing plan change detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing usage detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Plan Change Detail
+### Current Slice - Usage Detail
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/plan-changes/{planChangeId}`.
-- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId and id = @PlanChangeId`, không gọi provider/payment webhook.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/usage/{usageId}`.
+- Query boundary: `billing.usage_snapshots` chỉ đọc bằng `tenant_id = @TenantId and id = @UsageId`, không gọi provider/payment webhook.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail dùng `planChangeId` thật từ read model và render plan-change detail inline.
+- FE: Owner Admin Tenant Billing Detail dùng `usageId` thật từ read model và render usage detail inline.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/plan-changes/{planChangeId}` đọc chi tiết lịch sử đổi gói provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing/usage/{usageId}` đọc chi tiết usage snapshot provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId and id = @PlanChangeId`; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.usage_snapshots` với `tenant_id = @TenantId and id = @UsageId`; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm `View detail` cho plan-change row UUID, render changed time/from/to/reason/source inline.
+Owner Admin Billing Detail thêm `View detail` cho usage row UUID, render used/limit/unit/source inline.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner + tenant/plan-change GUID and only returns matching tenant-owned plan-change row.
+- Billing Service route validates Owner + tenant/usage GUID and only returns matching tenant-owned usage row.
 - API Gateway route same path forwards headers/correlation without DB access.
-- FE shared/app clients expose plan-change detail and Tenant Billing Detail renders detail while preserving summary/operation/invoice/payment/refund/provider queue behavior.
+- FE shared/app clients expose usage detail and Tenant Billing Detail renders detail while preserving summary/operation/invoice/payment/plan-change/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): inspect billing plan changes`
+- Commit message: `feat(billing): inspect billing usage`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -132,6 +132,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PAYMENT-RECEIPT-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-INVOICE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-PLAN-CHANGE-DETAIL-01` committed/no-test.
+- `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
