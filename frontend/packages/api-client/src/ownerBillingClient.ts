@@ -5,6 +5,7 @@ import type {
   OwnerBillingOperationListQuery,
   OwnerBillingOperationMetadata,
   OwnerBillingOperationRequest,
+  OwnerBillingOperationRetryRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxCancelRequest,
@@ -183,6 +184,11 @@ export type OwnerBillingClient = {
     tenantId: string,
     operationId: string,
     request: OwnerBillingOperationCancelRequest
+  ): Promise<OwnerBillingOperation>;
+  retryBillingOperation(
+    tenantId: string,
+    operationId: string,
+    request: OwnerBillingOperationRetryRequest
   ): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
@@ -616,6 +622,15 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     cancelBillingOperation(tenantId, operationId, request) {
       return http.request<OwnerBillingOperation>(
         `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}/cancel`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+    },
+    retryBillingOperation(tenantId, operationId, request) {
+      return http.request<OwnerBillingOperation>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}/retry`,
         {
           method: "POST",
           body: request

@@ -6,6 +6,7 @@ import type {
   OwnerBillingOperationListQuery,
   OwnerBillingOperationMetadata,
   OwnerBillingOperationRequest,
+  OwnerBillingOperationRetryRequest,
   OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
@@ -34,6 +35,11 @@ export type OwnerBillingClient = {
     tenantId: string,
     operationId: string,
     request: OwnerBillingOperationCancelRequest
+  ): Promise<OwnerBillingOperation>;
+  retryBillingOperation(
+    tenantId: string,
+    operationId: string,
+    request: OwnerBillingOperationRetryRequest
   ): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
@@ -91,6 +97,9 @@ function createAppOwnerBillingClient(options: {
       },
       async cancelBillingOperation() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before cancelling billing operation.");
+      },
+      async retryBillingOperation() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before retrying billing operation.");
       },
       async listRefundLedger() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund ledger.");
@@ -157,6 +166,9 @@ function createAppOwnerBillingClient(options: {
     },
     cancelBillingOperation(tenantId, operationId, request) {
       return realClient.cancelBillingOperation(tenantId, operationId, request);
+    },
+    retryBillingOperation(tenantId, operationId, request) {
+      return realClient.retryBillingOperation(tenantId, operationId, request);
     },
     listRefundLedger(tenantId, limit) {
       return realClient.listRefundLedger(tenantId, limit);

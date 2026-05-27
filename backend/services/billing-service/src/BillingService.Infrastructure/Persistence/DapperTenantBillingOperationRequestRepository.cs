@@ -249,6 +249,54 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingOperationResponse?> RetryOperationAsync(
+        Guid tenantId,
+        Guid operationId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingOperationRow>(
+            new CommandDefinition(
+                """
+                update billing.operation_requests
+                set
+                    status = 'queued',
+                    metadata_json = metadata_json || jsonb_build_object(
+                        'retryRequestedBy', @RequestedBy,
+                        'retryReason', @Reason,
+                        'retryRequestedAtUtc', now()
+                    ),
+                    updated_at_utc = now()
+                where tenant_id = @TenantId
+                    and id = @OperationId
+                    and operation_type <> 'refund'
+                    and status in ('failed', 'cancelled')
+                returning
+                    id as OperationId,
+                    tenant_id as TenantId,
+                    operation_type as OperationType,
+                    status as Status,
+                    invoice_id as InvoiceId,
+                    target_plan_code as TargetPlanCode,
+                    requested_by as RequestedBy,
+                    reason as Reason,
+                    created_at_utc as CreatedAt
+                """,
+                new
+                {
+                    TenantId = tenantId,
+                    OperationId = operationId,
+                    RequestedBy = requestedBy,
+                    Reason = reason
+                },
+                cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
+    }
+
+    /// <inheritdoc />
     public async Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
         Guid tenantId,
         CancellationToken cancellationToken)

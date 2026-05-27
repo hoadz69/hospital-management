@@ -156,6 +156,19 @@ public sealed class TenantBillingOperationHandlerTests
             return Task.FromResult(item);
         }
 
+        public Task<TenantBillingOperationResponse?> RetryOperationAsync(
+            Guid tenantId,
+            Guid operationId,
+            string requestedBy,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            var item = _existingOperation?.TenantId == tenantId && _existingOperation.OperationId == operationId
+                ? _existingOperation with { Status = "queued" }
+                : null;
+            return Task.FromResult(item);
+        }
+
         public Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
             Guid tenantId,
             CancellationToken cancellationToken)

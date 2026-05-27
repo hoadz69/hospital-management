@@ -258,6 +258,39 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("CancelTenantBillingOperationRequest");
 
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/retry", async (
+            string tenantId,
+            string operationId,
+            TenantBillingOperationRetryRequest request,
+            TenantBillingOperationHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(operationId, out var parsedOperationId))
+            {
+                return HttpResults.Problem(
+                    detail: "Operation id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid operation id");
+            }
+
+            var result = await handler.RetryOperationRequestAsync(parsedTenantId, parsedOperationId, request, ct);
+            return result.IsSuccess
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("RetryTenantBillingOperationRequest");
+
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-ledger", async (
             string tenantId,
             int? limit,

@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active: `FE-OA-BILLING-OPERATION-METADATA-WIRE-01` source-local/no-test, pending allowed checks and one-loop commit.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-RETRY-WIRE-01` committed/no-test.**
 
 Goal:
-- Wire paired backend operation metadata read-model into Owner Admin Billing Detail.
+- Pause FE unless a backend contract, visual request, or UI bug needs wiring.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -26,16 +26,16 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Xem metadata`; JSON audit context render trong panel detail và metadata cũ được clear khi đổi tenant/row hoặc sau cancel.
+Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Retry intent` cho non-refund `failed/cancelled`; retry cập nhật row/selected detail, clear metadata cũ và refresh list/summary.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm metadata read; app-level client chuyển request xuống API adapter giống operation detail read.
+Shared Owner Billing API adapter thêm retry operation; app-level client chuyển request xuống API adapter giống cancel operation.
 
 ### Slide 3 - Frontend Acceptance
 
-- Metadata API mode hiển thị safe JSON audit context theo operation intent được chọn.
-- Error fallback không phá Tenant Billing Detail, operation list/detail, operation cancel, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Retry API mode cập nhật operation row/selected detail và refresh operation list/summary.
+- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, operation cancel, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -73,7 +73,8 @@ Skipped:
 - Billing operation intent summary wiring committed/no-test.
 - Billing operation intent list filter wiring committed/no-test.
 - Billing operation intent cancel wiring committed/no-test.
-- Billing operation intent metadata wiring source-local/no-test, pending allowed checks and commit.
+- Billing operation intent metadata wiring committed at `9f5606c`.
+- Billing operation intent retry wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

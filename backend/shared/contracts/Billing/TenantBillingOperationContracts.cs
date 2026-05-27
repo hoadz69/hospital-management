@@ -55,6 +55,15 @@ public sealed record TenantBillingOperationCancelRequest(
     string RequestedBy);
 
 /// <summary>
+/// Request dua operation-intent billing non-refund ve queue retry.
+/// </summary>
+/// <param name="Reason">Ly do retry operation intent de luu audit.</param>
+/// <param name="RequestedBy">Actor Owner Admin yeu cau retry operation intent.</param>
+public sealed record TenantBillingOperationRetryRequest(
+    string Reason,
+    string RequestedBy);
+
+/// <summary>
 /// Metadata JSON an toan cua operation-intent billing trong tenant scope.
 /// </summary>
 /// <param name="OperationId">Dinh danh operation intent trong Billing Service.</param>

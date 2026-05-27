@@ -49,6 +49,7 @@ const selectedOperationMetadata = ref<OwnerBillingOperationMetadata | null>(null
 const selectedOperationMetadataLoading = ref(false);
 const selectedOperationMetadataError = ref<string | null>(null);
 const cancellingOperationId = ref<string | null>(null);
+const retryingOperationId = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -199,6 +200,10 @@ function canCancelRefundProviderOutbox(status: OwnerBillingRefundProviderOutbox[
 
 function canCancelOperation(operation: OwnerBillingOperation) {
   return operation.operationType !== "refund" && (operation.status === "queued" || operation.status === "failed");
+}
+
+function canRetryOperation(operation: OwnerBillingOperation) {
+  return operation.operationType !== "refund" && (operation.status === "failed" || operation.status === "cancelled");
 }
 
 function clearSelectedOperationMetadata() {
@@ -376,6 +381,35 @@ async function cancelOperation(operation: OwnerBillingOperation) {
       : "Không cancel được billing operation intent.";
   } finally {
     cancellingOperationId.value = null;
+  }
+}
+
+async function retryOperation(operation: OwnerBillingOperation) {
+  retryingOperationId.value = operation.operationId;
+  selectedOperationError.value = null;
+
+  try {
+    const retried = await ownerBillingClient.retryBillingOperation(props.tenantId, operation.operationId, {
+      reason: `Retry ${operation.operationType} operation from Owner Admin billing detail`,
+      requestedBy: requestedBy()
+    });
+    operations.value = operations.value.map((item) =>
+      item.operationId === retried.operationId ? retried : item
+    );
+    if (selectedOperation.value?.operationId === retried.operationId) {
+      selectedOperation.value = retried;
+    }
+    if (selectedOperationMetadata.value?.operationId === retried.operationId) {
+      clearSelectedOperationMetadata();
+    }
+    actionStatus.value = `${operationLabel(retried.operationType)} requeued: ${retried.operationId}.`;
+    await refreshOperations();
+  } catch (caught) {
+    selectedOperationError.value = caught instanceof Error
+      ? caught.message
+      : "Không retry được billing operation intent.";
+  } finally {
+    retryingOperationId.value = null;
   }
 }
 
@@ -812,6 +846,15 @@ watch(() => props.tenantId, loadTenantBilling);
                 @click="cancelOperation(operation)"
               >
                 Cancel intent
+              </button>
+              <button
+                v-if="canRetryOperation(operation)"
+                type="button"
+                class="inline-action"
+                :disabled="retryingOperationId === operation.operationId"
+                @click="retryOperation(operation)"
+              >
+                Retry intent
               </button>
             </div>
             <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />

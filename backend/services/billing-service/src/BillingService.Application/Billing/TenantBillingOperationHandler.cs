@@ -34,6 +34,11 @@ public sealed class TenantBillingOperationHandler
         "queued",
         "failed"
     };
+    private static readonly HashSet<string> RetryableOperationStatuses = new(StringComparer.Ordinal)
+    {
+        "failed",
+        "cancelled"
+    };
     private static readonly HashSet<string> RetryableRefundProviderOutboxStatuses = new(StringComparer.Ordinal)
     {
         "failed",
@@ -295,6 +300,87 @@ public sealed class TenantBillingOperationHandler
         return cancelled is null
             ? Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."))
             : Result<TenantBillingOperationResponse>.Success(cancelled);
+    }
+
+    /// <summary>
+    /// Dua operation-intent billing non-refund failed/cancelled ve queue provider-free.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu operation intent can retry.</param>
+    /// <param name="operationId">Dinh danh operation intent can retry.</param>
+    /// <param name="request">Payload ly do va actor retry operation intent.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Ket qua chua operation intent sau khi dua ve queued.</returns>
+    public async Task<Result<TenantBillingOperationResponse>> RetryOperationRequestAsync(
+        Guid tenantId,
+        Guid operationId,
+        TenantBillingOperationRetryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(tenantError);
+        }
+
+        if (operationId == Guid.Empty)
+        {
+            validationErrors["operationId"] = ["Operation id must be a non-empty GUID."];
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Retry operation request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for billing operation retry."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for billing operation retry."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(validationErrors));
+        }
+
+        var current = await _repository.GetAsync(tenantId, operationId, cancellationToken);
+        if (current is null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."));
+        }
+
+        if (string.Equals(current.OperationType, RefundOperation, StringComparison.Ordinal))
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["operationType"] = ["Refund operations must be retried through refund provider outbox workflow."]
+            }));
+        }
+
+        if (!RetryableOperationStatuses.Contains(current.Status))
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["status"] = [$"Billing operation status '{current.Status}' cannot be retried."]
+            }));
+        }
+
+        var retried = await _repository.RetryOperationAsync(
+            tenantId,
+            operationId,
+            request!.RequestedBy.Trim(),
+            request.Reason.Trim(),
+            cancellationToken);
+        return retried is null
+            ? Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."))
+            : Result<TenantBillingOperationResponse>.Success(retried);
     }
 
     /// <summary>
