@@ -201,6 +201,33 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingRefundProviderOutboxSummaryResponse> GetRefundProviderOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        return await db.QuerySingleAsync<TenantBillingRefundProviderOutboxSummaryResponse>(
+            new CommandDefinition(
+                """
+                select
+                    @TenantId as TenantId,
+                    count(*)::int as Total,
+                    count(*) filter (where status = 'queued-provider-free')::int as QueuedProviderFree,
+                    count(*) filter (where status = 'claimed')::int as Claimed,
+                    count(*) filter (where status = 'failed')::int as Failed,
+                    count(*) filter (where status = 'sent')::int as Sent,
+                    count(*) filter (where status = 'cancelled')::int as Cancelled,
+                    min(created_at_utc) filter (where status = 'queued-provider-free') as OldestQueuedAtUtc,
+                    max(completed_at_utc) filter (where status = 'failed') as LatestFailedAtUtc,
+                    'read-model' as Source
+                from billing.refund_provider_outbox
+                where tenant_id = @TenantId
+                """,
+                new { TenantId = tenantId },
+                cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<TenantBillingRefundProviderOutboxDetailResponse?> GetRefundProviderOutboxAsync(
         Guid tenantId,
         Guid outboxId,

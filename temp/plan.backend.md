@@ -6,41 +6,41 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01 - Implemented/source-local/no-test.**
+**BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01 - Implemented/committed/no-test.**
 
 Goal:
-- Cho Notification delivery worker xử lý `in-app` outbox bằng local delivery success vì inbox row đã được materialize trong cùng transaction test-probe.
+- Thêm read-model summary cho Billing refund provider outbox để Owner Admin/API Gateway có thể xem backlog worker theo trạng thái mà không truy cập DB từ Gateway.
 
 Why now:
-- Notification SMTP provider đã có cho email; nếu worker bật với queue chứa `in-app`, provider cũ sẽ đánh dấu unsupported dù in-app đã có inbox row.
-- Slice này chỉ thêm local in-app acceptance trong provider client; không thêm DB/API/FE/runtime side effect mới.
+- Refund provider outbox đã có list/detail/retry/cancel và worker/provider config; summary giúp operator nhìn backlog nhanh trước khi bật provider runtime.
+- Slice này chỉ đọc bảng Billing-owned `billing.refund_provider_outbox`, không thêm write side effect, migration, provider call hoặc FE layout.
 
 Out of scope:
-- Không tạo SMS/Zalo provider client, credentials, webhook, hoặc provider send runtime.
-- Không đổi API/Gateway/FE.
-- Không chạy Notification runtime smoke/PostgreSQL migration apply.
+- Không wire FE Owner Billing summary trong slice backend này.
+- Không bật payment provider worker, webhook/settlement, credential, hoặc provider send runtime.
+- Không chạy Billing runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Local In-App Handling
+### Slide 1 - Billing Summary Contract
 
-`SmtpNotificationDeliveryProviderClient` nhận channel `in-app` và trả success với provider reference `local-in-app:{outboxId}` vì `DapperTenantNotificationRepository.RegisterTestProbeAsync` đã materialize inbox row.
+`TenantBillingRefundProviderOutboxSummaryResponse` trả `total`, các count theo status worker, `oldestQueuedAtUtc`, `latestFailedAtUtc`, và `source` cho read-model operator.
 
-### Slide 2 - Email Boundary
+### Slide 2 - Billing Service Read Boundary
 
-Channel `email` vẫn đi qua SMTP config gate và dựng `MailMessage`; không nới lỏng credential/SMTP validation.
+`TenantBillingOperationHandler.GetRefundProviderOutboxSummaryAsync` validate tenant id và gọi repository; Dapper query chỉ đọc trong `billing.refund_provider_outbox` với filter `tenant_id = @TenantId`.
 
-### Slide 3 - Safe Failure Boundary
+### Slide 3 - API Gateway Boundary
 
-SMS/Zalo channel vẫn trả unsupported failure an toàn cho đến khi có provider slice riêng; không ghi raw payload/secret.
+API Gateway thêm route Owner-only và forward qua `IBillingServiceClient`/`BillingServiceClient`; Gateway không đọc DB và vẫn forward owner role/correlation id.
 
 ### Slide 4 - Acceptance
 
-- In-app outbox không bị đánh dấu provider failure khi SMTP provider được bật.
-- Provider reference cho in-app là safe local reference, không chứa PII/secret.
-- Email SMTP behavior không đổi.
-- SMS/Zalo vẫn out of scope.
+- Owner-only summary endpoint tồn tại ở Billing Service và Gateway.
+- Summary chỉ đọc dữ liệu tenant-scoped của Billing Service.
+- Count status gồm total/queued/claimed/failed/sent/cancelled.
+- Test stubs compile-compatible ở source level; không chạy test/build theo owner override.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -60,7 +60,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(notifications): handle in-app delivery locally`
+- Commit message: `feat(billing): summarize refund provider outbox`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -113,6 +113,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE-NOTIFICATION-DELIVERY-SMTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
 - `BE-BILLING-REFUND-HTTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01` implemented source-local/no-test in current loop.
+- `BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
 - Next active candidate after commit: SMS/Zalo Notification provider, Billing webhook/settlement, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

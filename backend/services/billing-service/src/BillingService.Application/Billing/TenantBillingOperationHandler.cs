@@ -146,6 +146,23 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Tong hop refund provider outbox provider-free cua mot tenant theo trang thai worker.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundProviderOutboxSummaryResponse>> GetRefundProviderOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundProviderOutboxSummaryResponse>.Failure(tenantError);
+        }
+
+        var summary = await _repository.GetRefundProviderOutboxSummaryAsync(tenantId, cancellationToken);
+        return Result<TenantBillingRefundProviderOutboxSummaryResponse>.Success(summary);
+    }
+
+    /// <summary>
     /// Doc chi tiet refund provider outbox provider-free trong tenant scope.
     /// </summary>
     public async Task<Result<TenantBillingRefundProviderOutboxDetailResponse>> GetRefundProviderOutboxAsync(

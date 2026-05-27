@@ -52,6 +52,16 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Tong hop refund provider outbox cua mot tenant theo status de Owner Admin nhin backlog worker.
+    /// </summary>
+    /// <param name="tenantId">Tenant can tong hop refund provider outbox.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Summary queue theo tenant va status.</returns>
+    Task<TenantBillingRefundProviderOutboxSummaryResponse> GetRefundProviderOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Doc chi tiet mot refund provider outbox trong tenant scope.
     /// </summary>
     /// <param name="tenantId">Tenant so huu outbox can doc.</param>

@@ -234,6 +234,23 @@ public sealed class TenantBillingEndpointTests
             return Task.FromResult<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>>([]);
         }
 
+        public Task<TenantBillingRefundProviderOutboxSummaryResponse> GetRefundProviderOutboxSummaryAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new TenantBillingRefundProviderOutboxSummaryResponse(
+                tenantId,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                null,
+                null,
+                "test-stub"));
+        }
+
         public Task<TenantBillingRefundProviderOutboxDetailResponse?> GetRefundProviderOutboxAsync(
             Guid tenantId,
             Guid outboxId,

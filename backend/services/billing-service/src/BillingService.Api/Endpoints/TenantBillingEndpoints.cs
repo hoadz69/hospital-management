@@ -183,6 +183,29 @@ public static class TenantBillingEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("ListTenantBillingRefundProviderOutbox");
 
+        endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox/summary", async (
+            string tenantId,
+            TenantBillingOperationHandler handler,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            var result = await handler.GetRefundProviderOutboxSummaryAsync(parsedTenantId, ct);
+            return result.IsSuccess
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        })
+            .WithTags("Billing")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GetTenantBillingRefundProviderOutboxSummary");
+
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}", async (
             string tenantId,
             string outboxId,

@@ -120,6 +120,31 @@ public sealed record TenantBillingRefundProviderOutboxListResponse(
     IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse> Items);
 
 /// <summary>
+/// Summary van hanh refund provider outbox cua mot tenant theo trang thai worker.
+/// </summary>
+/// <param name="TenantId">Tenant duoc tong hop refund provider outbox.</param>
+/// <param name="Total">Tong so row refund provider outbox cua tenant.</param>
+/// <param name="QueuedProviderFree">So row dang cho worker/provider claim.</param>
+/// <param name="Claimed">So row dang duoc worker claim xu ly.</param>
+/// <param name="Failed">So row provider/client da xu ly loi.</param>
+/// <param name="Sent">So row provider da chap nhan refund.</param>
+/// <param name="Cancelled">So row da bi Owner Admin huy truoc provider send.</param>
+/// <param name="OldestQueuedAtUtc">Thoi diem queued cu nhat con cho xu ly, null neu khong co backlog.</param>
+/// <param name="LatestFailedAtUtc">Thoi diem failed gan nhat, null neu chua co failure.</param>
+/// <param name="Source">Nguon du lieu read-model tra ve cho UI/operator.</param>
+public sealed record TenantBillingRefundProviderOutboxSummaryResponse(
+    Guid TenantId,
+    int Total,
+    int QueuedProviderFree,
+    int Claimed,
+    int Failed,
+    int Sent,
+    int Cancelled,
+    DateTimeOffset? OldestQueuedAtUtc,
+    DateTimeOffset? LatestFailedAtUtc,
+    string Source);
+
+/// <summary>
 /// Chi tiet outbox refund provider-free, gom payload JSON an toan de Owner Admin doi chieu worker sau nay.
 /// </summary>
 /// <param name="OutboxId">Dinh danh row outbox trong Billing Service.</param>
