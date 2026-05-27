@@ -17,6 +17,7 @@ public static class DependencyInjection
     {
         services.AddScoped<TenantBillingReadModelHandler>();
         services.AddScoped<TenantBillingOperationHandler>();
+        services.AddScoped<BillingRefundProviderProcessor>();
         return services;
     }
 }

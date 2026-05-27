@@ -1,4 +1,5 @@
 using BillingService.Application.Billing;
+using BillingService.Infrastructure.Billing;
 using BillingService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,16 @@ public static class DependencyInjection
             _ => new DapperTenantBillingReadModelRepository(connectionString));
         services.AddScoped<ITenantBillingOperationRequestRepository>(
             _ => new DapperTenantBillingOperationRequestRepository(connectionString));
+        services.AddScoped<IBillingRefundProviderOutboxWorkerRepository>(
+            _ => new DapperBillingRefundProviderOutboxWorkerRepository(connectionString));
+        services.AddScoped<IBillingRefundProviderClient, UnavailableBillingRefundProviderClient>();
+        services.AddOptions<BillingRefundProviderWorkerOptions>()
+            .Bind(configuration.GetSection(BillingRefundProviderWorkerOptions.SectionName))
+            .Validate(options => options.PollDelay > TimeSpan.Zero, "BillingRefundProviderWorker PollDelay phai lon hon 0.")
+            .Validate(options => options.ProcessingLease > TimeSpan.Zero, "BillingRefundProviderWorker ProcessingLease phai lon hon 0.")
+            .Validate(options => options.RetryDelay > TimeSpan.Zero, "BillingRefundProviderWorker RetryDelay phai lon hon 0.")
+            .Validate(options => options.HasValidProviderConfiguration(), "BillingRefundProviderWorker chua the bat khi payment provider that chua duoc cau hinh.");
+        services.AddHostedService<BillingRefundProviderWorker>();
         return services;
     }
 
