@@ -108,6 +108,37 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Doc chi tiet operation-intent billing trong tenant scope.
+    /// </summary>
+    public async Task<Result<TenantBillingOperationResponse>> GetOperationRequestAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(tenantError);
+        }
+
+        if (operationId == Guid.Empty)
+        {
+            validationErrors["operationId"] = ["Operation id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(validationErrors));
+        }
+
+        var detail = await _repository.GetAsync(tenantId, operationId, cancellationToken);
+        return detail is null
+            ? Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."))
+            : Result<TenantBillingOperationResponse>.Success(detail);
+    }
+
+    /// <summary>
     /// Doc refund ledger provider-free cua mot tenant.
     /// </summary>
     public async Task<Result<TenantBillingRefundLedgerListResponse>> ListRefundLedgerAsync(

@@ -218,6 +218,15 @@ public sealed class TenantBillingEndpointTests
                 _items.Where(item => item.TenantId == tenantId).ToList());
         }
 
+        public Task<TenantBillingOperationResponse?> GetAsync(
+            Guid tenantId,
+            Guid operationId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(_items.SingleOrDefault(item =>
+                item.TenantId == tenantId && item.OperationId == operationId));
+        }
+
         public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
             Guid tenantId,
             int limit,

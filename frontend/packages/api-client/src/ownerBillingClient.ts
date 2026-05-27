@@ -151,6 +151,7 @@ export type OwnerBillingClient = {
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
@@ -506,6 +507,11 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     },
     listBillingOperations(tenantId) {
       return http.request<OwnerBillingOperationList>(`/api/owner/tenants/${tenantId}/billing/operation-requests`);
+    },
+    getBillingOperationDetail(tenantId, operationId) {
+      return http.request<OwnerBillingOperation>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}`
+      );
     },
     async listRefundLedger(tenantId, limit = 10) {
       const raw = await http.request<BackendBillingRefundLedgerList>(

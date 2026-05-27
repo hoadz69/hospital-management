@@ -113,6 +113,17 @@ public sealed class TenantBillingOperationHandlerTests
             return Task.FromResult(items);
         }
 
+        public Task<TenantBillingOperationResponse?> GetAsync(
+            Guid tenantId,
+            Guid operationId,
+            CancellationToken cancellationToken)
+        {
+            var item = _existingOperation?.TenantId == tenantId && _existingOperation.OperationId == operationId
+                ? _existingOperation
+                : null;
+            return Task.FromResult(item);
+        }
+
         public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
             Guid tenantId,
             int limit,

@@ -35,6 +35,9 @@ const operationCount = ref<number | null>(null);
 const operations = ref<OwnerBillingOperation[]>([]);
 const operationLoading = ref(false);
 const operationError = ref<string | null>(null);
+const selectedOperation = ref<OwnerBillingOperation | null>(null);
+const selectedOperationLoading = ref(false);
+const selectedOperationError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -225,10 +228,31 @@ async function refreshOperationCount() {
     const list = await ownerBillingClient.listBillingOperations(props.tenantId);
     operations.value = list.items;
     operationCount.value = list.items.length;
+    if (
+      selectedOperation.value &&
+      !list.items.some((entry) => entry.operationId === selectedOperation.value?.operationId)
+    ) {
+      selectedOperation.value = null;
+    }
   } catch (caught) {
     operationError.value = caught instanceof Error ? caught.message : "Không tải được billing operation intents.";
   } finally {
     operationLoading.value = false;
+  }
+}
+
+async function inspectOperation(operationId: string) {
+  selectedOperationLoading.value = true;
+  selectedOperationError.value = null;
+
+  try {
+    selectedOperation.value = await ownerBillingClient.getBillingOperationDetail(props.tenantId, operationId);
+  } catch (caught) {
+    selectedOperationError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing operation intent detail.";
+  } finally {
+    selectedOperationLoading.value = false;
   }
 }
 
@@ -600,10 +624,44 @@ watch(() => props.tenantId, loadTenantBilling);
               <strong>{{ operationLabel(operation.operationType) }}</strong>
               <span>{{ operation.invoiceId ?? operation.targetPlanCode ?? operation.operationId }}</span>
               <small>{{ operation.requestedBy }} · {{ operation.reason }}</small>
+              <button
+                type="button"
+                class="inline-action"
+                :disabled="selectedOperationLoading"
+                @click="inspectOperation(operation.operationId)"
+              >
+                Xem intent
+              </button>
             </div>
             <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />
             <time :datetime="operation.createdAtUtc">{{ formatDateTime(operation.createdAtUtc) }}</time>
           </article>
+        </div>
+        <p v-if="selectedOperationError" class="operation-error" role="status" aria-live="polite">
+          {{ selectedOperationError }}
+        </p>
+        <div v-if="selectedOperation" class="provider-detail" aria-label="Billing operation intent detail">
+          <div class="provider-detail__header">
+            <div>
+              <strong>Operation intent detail</strong>
+              <span>{{ selectedOperation.operationId }}</span>
+            </div>
+            <StatusPill :label="selectedOperation.status" :tone="operationStatusTone(selectedOperation.status)" />
+          </div>
+          <div class="detail-grid">
+            <span>Type</span>
+            <strong>{{ operationLabel(selectedOperation.operationType) }}</strong>
+            <span v-if="selectedOperation.invoiceId">Invoice</span>
+            <strong v-if="selectedOperation.invoiceId">{{ selectedOperation.invoiceId }}</strong>
+            <span v-if="selectedOperation.targetPlanCode">Target plan</span>
+            <strong v-if="selectedOperation.targetPlanCode">{{ selectedOperation.targetPlanCode }}</strong>
+            <span>Requested by</span>
+            <strong>{{ selectedOperation.requestedBy }}</strong>
+            <span>Reason</span>
+            <strong>{{ selectedOperation.reason }}</strong>
+            <span>Created</span>
+            <strong>{{ formatDateTime(selectedOperation.createdAtUtc) }}</strong>
+          </div>
         </div>
         <div class="operation-header">
           <p class="operation-count">

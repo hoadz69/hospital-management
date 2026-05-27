@@ -28,6 +28,18 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Doc mot operation-intent billing trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu operation intent can doc.</param>
+    /// <param name="operationId">Dinh danh operation intent can doc.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Operation intent neu ton tai trong tenant scope.</returns>
+    Task<TenantBillingOperationResponse?> GetAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Doc refund ledger provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant can doc refund ledger.</param>

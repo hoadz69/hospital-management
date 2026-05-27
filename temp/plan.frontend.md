@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-LEDGER-DETAIL-WIRE-01 - Implemented/source-local/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-DETAIL-WIRE-01` committed/no-test.**
 
 Goal:
-- Owner Admin Tenant Billing Detail inspect chi tiết một refund ledger row từ Billing Service/Gateway, giữ ledger list/summary và provider queue behavior hiện tại.
+- Pause FE unless a backend contract, visual request, or UI bug needs wiring.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -19,25 +19,23 @@ Scope:
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
-- Không đổi layout/Figma lớn; chỉ thêm inline selected ledger detail trong billing summary card hiện có.
-- Không tạo payment provider worker/webhook/settlement UI.
-- Không tạo drawer mới; giữ inline refund ledger/provider queue actions hiện có.
-- Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
+- Không tạo thêm FE-only local draft cards mặc định.
+- Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
-## Long Plan Slides
+## Last Completed Slice Summary
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Refund ledger rows có `Xem ledger` để tải detail theo tenant/refundLedgerId và render invoice/operation/amount/actor/reason/provider metadata inline.
+Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Xem intent` để tải detail theo tenant/operationId và render type/status/invoice/target-plan/actor/reason/time inline.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `getRefundLedgerDetail`; app-level client bọc API/error fallback giống list refund ledger/provider queue.
+Shared Owner Billing API adapter thêm `getBillingOperationDetail`; app-level client bọc API/error fallback giống list operations/refund ledger/provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Detail API mode render selected ledger metadata.
-- Error fallback không phá Tenant Billing Detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Detail API mode render selected operation metadata.
+- Error fallback không phá Tenant Billing Detail, operation list, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -70,7 +68,8 @@ Skipped:
 - Notification delivery outbox summary wiring implemented source-local/no-test in current loop.
 - Billing refund provider outbox summary wiring implemented/committed/no-test in current loop.
 - Billing refund ledger summary wiring committed at `d61b35b`.
-- Billing refund ledger detail wiring implemented source-local/no-test in current loop.
+- Billing refund ledger detail wiring committed at `1db72cb`.
+- Billing operation intent detail wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

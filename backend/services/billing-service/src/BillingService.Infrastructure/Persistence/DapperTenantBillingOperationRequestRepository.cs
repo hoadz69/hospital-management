@@ -134,6 +134,37 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingOperationResponse?> GetAsync(
+        Guid tenantId,
+        Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingOperationRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as OperationId,
+                    tenant_id as TenantId,
+                    operation_type as OperationType,
+                    status as Status,
+                    invoice_id as InvoiceId,
+                    target_plan_code as TargetPlanCode,
+                    requested_by as RequestedBy,
+                    reason as Reason,
+                    created_at_utc as CreatedAt
+                from billing.operation_requests
+                where tenant_id = @TenantId
+                    and id = @OperationId
+                limit 1
+                """,
+                new { TenantId = tenantId, OperationId = operationId },
+                cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
         Guid tenantId,
         int limit,

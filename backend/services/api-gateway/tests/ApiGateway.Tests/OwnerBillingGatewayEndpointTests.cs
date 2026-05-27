@@ -217,6 +217,32 @@ public sealed class OwnerBillingGatewayEndpointTests
             });
         }
 
+        public Task<HttpResponseMessage> GetBillingOperationAsync(
+            Guid tenantId,
+            Guid operationId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastOperationListTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingOperationResponse(
+                    operationId,
+                    tenantId,
+                    "reminder",
+                    "queued",
+                    Guid.NewGuid(),
+                    null,
+                    "owner@clinic.local",
+                    "Review reminder queue",
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero)))
+            });
+        }
+
         public Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
             Guid tenantId,
             int? limit,

@@ -6,40 +6,37 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-BILLING-REFUND-LEDGER-DETAIL-01 - Implemented/source-local/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-DETAIL-01` committed/no-test.**
 
 Goal:
-- Thêm detail refund ledger cho Owner Admin inspect một row refund provider-free từ Billing Service/Gateway, và wire vào Tenant Billing Detail hiện có.
+- Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing refund ledger list/summary và provider queue đã có; detail ledger là provider-free read-model nhỏ giúp Owner Admin đối chiếu invoice/operation/actor/reason/provider reference trước khi làm webhook/settlement/provider thật.
-- Slice không tạo payment provider, webhook ingest, settlement mutation mới hoặc migration.
+- Billing operation detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
-- Không tạo provider account, credential thật, webhook callback, payment provider send hoặc settlement mutation mới.
-- Không đổi Figma/layout lớn; chỉ thêm summary chips trong billing summary card hiện có.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
-- Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
+- Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
+- Không tạo payment provider credential, webhook callback hoặc settlement mutation nếu chưa chọn slice đó.
 
-## Long Plan Slides
+## Last Completed Slice Summary
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/refund-ledger/{refundLedgerId}` trả lại `TenantBillingRefundLedgerResponse` cho đúng tenant scope.
+`GET /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}` trả lại `TenantBillingOperationResponse` cho đúng tenant scope.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc từ `billing.refund_ledger` với `tenant_id = @TenantId and id = @RefundLedgerId`; không query cross-service và Gateway chỉ forward.
+Billing repository đọc từ `billing.operation_requests` với `tenant_id = @TenantId and id = @OperationId`; không query cross-service và Gateway chỉ forward.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail gọi `getRefundLedgerDetail` khi user chọn `Xem ledger`, render inline detail trong summary card hiện có.
+Owner Admin Billing Detail gọi `getBillingOperationDetail` khi user chọn `Xem intent`, render inline detail trong summary card hiện có.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/refund-ledger/{refundLedgerId}` validates Owner + tenant/refund ledger GUID and returns tenant-scoped detail or 404.
+- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}` validates Owner + tenant/operation GUID and returns tenant-scoped detail or 404.
 - API Gateway route same path forwards without DB access.
-- FE shared/app clients expose detail and Tenant Billing Detail renders selected ledger detail with existing refund ledger/provider queue behavior preserved.
+- FE shared/app clients expose detail and Tenant Billing Detail renders selected operation detail with existing operation list/refund ledger/provider queue behavior preserved.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -60,7 +57,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): summarize refund ledger`
+- Commit message: `feat(billing): inspect billing operation detail`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -117,7 +114,8 @@ One loop commit after backend + docs handoff are source-local:
 - `FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01` implemented/committed/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-SMS-ZALO-HTTP-PROVIDER-CONFIG-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01` committed at `d61b35b`.
-- `BE/FE-BILLING-REFUND-LEDGER-DETAIL-01` implemented source-local/no-test in current loop.
+- `BE/FE-BILLING-REFUND-LEDGER-DETAIL-01` committed at `1db72cb`.
+- `BE/FE-BILLING-OPERATION-DETAIL-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
