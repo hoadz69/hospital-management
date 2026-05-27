@@ -132,6 +132,19 @@ public sealed class TenantBillingOperationHandlerTests
             return Task.FromResult(item);
         }
 
+        public Task<TenantBillingOperationResponse?> CancelOperationAsync(
+            Guid tenantId,
+            Guid operationId,
+            string requestedBy,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            var item = _existingOperation?.TenantId == tenantId && _existingOperation.OperationId == operationId
+                ? _existingOperation with { Status = "cancelled" }
+                : null;
+            return Task.FromResult(item);
+        }
+
         public Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
             Guid tenantId,
             CancellationToken cancellationToken)

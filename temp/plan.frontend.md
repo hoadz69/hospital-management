@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-LIST-FILTER-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-CANCEL-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -26,15 +26,15 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Operation intent list có status/type filters gọi API query params; operation summary/detail vẫn giữ backlog chips và `Xem intent`.
+Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Cancel intent` cho non-refund `queued/failed`; operation list filters, summary/detail vẫn giữ nguyên.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `OwnerBillingOperationListQuery`; app-level client chuyển query xuống API adapter giống refund ledger/provider queue.
+Shared Owner Billing API adapter thêm cancel operation; app-level client chuyển request xuống API adapter giống refund provider queue cancel.
 
 ### Slide 3 - Frontend Acceptance
 
-- Filter API mode render operation rows theo status/type đã chọn.
+- Cancel API mode cập nhật operation row/selected detail và refresh operation list/summary.
 - Error fallback không phá Tenant Billing Detail, operation list/detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
@@ -72,6 +72,7 @@ Skipped:
 - Billing operation intent detail wiring committed/no-test.
 - Billing operation intent summary wiring committed/no-test.
 - Billing operation intent list filter wiring committed/no-test.
+- Billing operation intent cancel wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

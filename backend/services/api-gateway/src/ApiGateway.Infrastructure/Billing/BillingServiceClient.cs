@@ -97,6 +97,25 @@ public sealed class BillingServiceClient : IBillingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> CancelBillingOperationAsync(
+        Guid tenantId,
+        Guid operationId,
+        TenantBillingOperationCancelRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel")
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddForwardHeaders(message, ownerRole, correlationId);
+
+        return await _httpClient.SendAsync(message, cancellationToken);
+    }
+
     public async Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
         Guid tenantId,
         int? limit,

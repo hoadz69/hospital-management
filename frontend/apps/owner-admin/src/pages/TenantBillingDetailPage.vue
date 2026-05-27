@@ -44,6 +44,7 @@ const operationTypeFilter = ref<OwnerBillingOperationType | "all">("all");
 const selectedOperation = ref<OwnerBillingOperation | null>(null);
 const selectedOperationLoading = ref(false);
 const selectedOperationError = ref<string | null>(null);
+const cancellingOperationId = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -192,6 +193,10 @@ function canCancelRefundProviderOutbox(status: OwnerBillingRefundProviderOutbox[
   return status === "queued-provider-free" || status === "failed";
 }
 
+function canCancelOperation(operation: OwnerBillingOperation) {
+  return operation.operationType !== "refund" && (operation.status === "queued" || operation.status === "failed");
+}
+
 function isUuid(value: string | undefined) {
   return Boolean(value?.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i));
 }
@@ -307,6 +312,32 @@ async function inspectOperation(operationId: string) {
       : "Không tải được billing operation intent detail.";
   } finally {
     selectedOperationLoading.value = false;
+  }
+}
+
+async function cancelOperation(operation: OwnerBillingOperation) {
+  cancellingOperationId.value = operation.operationId;
+  selectedOperationError.value = null;
+
+  try {
+    const cancelled = await ownerBillingClient.cancelBillingOperation(props.tenantId, operation.operationId, {
+      reason: `Cancel ${operation.operationType} operation from Owner Admin billing detail`,
+      requestedBy: requestedBy()
+    });
+    operations.value = operations.value.map((item) =>
+      item.operationId === cancelled.operationId ? cancelled : item
+    );
+    if (selectedOperation.value?.operationId === cancelled.operationId) {
+      selectedOperation.value = cancelled;
+    }
+    actionStatus.value = `${operationLabel(cancelled.operationType)} cancelled: ${cancelled.operationId}.`;
+    await refreshOperations();
+  } catch (caught) {
+    selectedOperationError.value = caught instanceof Error
+      ? caught.message
+      : "Không cancel được billing operation intent.";
+  } finally {
+    cancellingOperationId.value = null;
   }
 }
 
@@ -724,6 +755,15 @@ watch(() => props.tenantId, loadTenantBilling);
                 @click="inspectOperation(operation.operationId)"
               >
                 Xem intent
+              </button>
+              <button
+                v-if="canCancelOperation(operation)"
+                type="button"
+                class="inline-action inline-action--danger"
+                :disabled="cancellingOperationId === operation.operationId"
+                @click="cancelOperation(operation)"
+              >
+                Cancel intent
               </button>
             </div>
             <StatusPill :label="operation.status" :tone="operationStatusTone(operation.status)" />

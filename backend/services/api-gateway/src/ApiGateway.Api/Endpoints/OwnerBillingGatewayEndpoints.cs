@@ -195,6 +195,44 @@ public static class OwnerBillingGatewayEndpoints
             .AddEndpointFilter(RequireOwnerSuperAdminAsync)
             .WithName("GatewayGetTenantBillingOperationRequest");
 
+        endpoints.MapPost("/api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel", async (
+            string tenantId,
+            string operationId,
+            TenantBillingOperationCancelRequest request,
+            IBillingServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(tenantId, out var parsedTenantId))
+            {
+                return HttpResults.Problem(
+                    detail: "Tenant id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid tenant id");
+            }
+
+            if (!Guid.TryParse(operationId, out var parsedOperationId))
+            {
+                return HttpResults.Problem(
+                    detail: "Operation id must be a valid GUID.",
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid operation id");
+            }
+
+            using var response = await client.CancelBillingOperationAsync(
+                parsedTenantId,
+                parsedOperationId,
+                request,
+                GetOwnerRole(httpContext),
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, ct);
+        })
+            .WithTags("OwnerBilling")
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync)
+            .WithName("GatewayCancelTenantBillingOperationRequest");
+
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing/refund-ledger", async (
             string tenantId,
             int? limit,

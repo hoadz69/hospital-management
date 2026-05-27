@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-LIST-FILTER-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-CANCEL-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing operation list filter vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing operation cancel vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -22,21 +22,21 @@ Out of scope:
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/operation-requests` nhận `limit/status/operationType` và trả lại list operation intent đúng tenant scope.
+`POST /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel` huy non-refund operation intent truoc provider/worker.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc từ `billing.operation_requests` với `tenant_id = @TenantId`, optional status/type filters và limit đã clamp; không query cross-service và Gateway chỉ forward.
+Billing repository update `billing.operation_requests` với `tenant_id = @TenantId and id = @OperationId`, chi cho non-refund `queued/failed`; không query cross-service và Gateway chỉ forward.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail gọi `listBillingOperations` với query từ status/type selects, render list đã lọc trong summary card hiện có.
+Owner Admin Billing Detail gọi `cancelBillingOperation` cho row non-refund cancellable, render action trong summary card hiện có.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/operation-requests` validates Owner + tenant GUID + status/type whitelist and returns tenant-scoped filtered operation list.
-- API Gateway route same path forwards query params without DB access.
-- FE shared/app clients expose query object and Tenant Billing Detail renders compact filters with existing summary/detail/refund ledger/provider queue behavior preserved.
+- Billing Service route `POST /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}/cancel` validates Owner + tenant/operation GUID + reason/requestedBy and rejects refund operation type.
+- API Gateway route same path forwards body without DB access.
+- FE shared/app clients expose cancel and Tenant Billing Detail renders cancel action with existing list/filter/summary/detail/refund ledger/provider queue behavior preserved.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -57,7 +57,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter billing operation intents`
+- Commit message: `feat(billing): cancel billing operation intents`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -118,6 +118,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-OPERATION-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-OPERATION-SUMMARY-01` committed/no-test.
 - `BE/FE-BILLING-OPERATION-LIST-FILTER-01` committed/no-test.
+- `BE/FE-BILLING-OPERATION-CANCEL-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

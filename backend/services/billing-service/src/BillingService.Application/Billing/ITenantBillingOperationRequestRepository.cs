@@ -46,6 +46,22 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Huy mot operation-intent non-refund queued/failed trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu operation intent can huy.</param>
+    /// <param name="operationId">Dinh danh operation intent can huy.</param>
+    /// <param name="requestedBy">Actor Owner Admin yeu cau huy de luu vao metadata audit.</param>
+    /// <param name="reason">Ly do huy de luu vao metadata audit.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Operation intent sau khi huy neu update thanh cong.</returns>
+    Task<TenantBillingOperationResponse?> CancelOperationAsync(
+        Guid tenantId,
+        Guid operationId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Tong hop operation-intent billing cua mot tenant theo status.
     /// </summary>
     /// <param name="tenantId">Tenant can tong hop operation intents.</param>

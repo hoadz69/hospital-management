@@ -46,6 +46,15 @@ public sealed record TenantBillingOperationListResponse(
     IReadOnlyCollection<TenantBillingOperationResponse> Items);
 
 /// <summary>
+/// Request huy operation-intent billing provider-free truoc khi worker xu ly.
+/// </summary>
+/// <param name="Reason">Ly do huy operation intent de luu audit.</param>
+/// <param name="RequestedBy">Actor Owner Admin yeu cau huy operation intent.</param>
+public sealed record TenantBillingOperationCancelRequest(
+    string Reason,
+    string RequestedBy);
+
+/// <summary>
 /// Summary operation-intent billing cua mot tenant theo trang thai xu ly.
 /// </summary>
 /// <param name="TenantId">Tenant duoc tong hop operation intents.</param>

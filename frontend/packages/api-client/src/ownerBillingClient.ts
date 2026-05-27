@@ -1,5 +1,6 @@
 import type {
   OwnerBillingOperation,
+  OwnerBillingOperationCancelRequest,
   OwnerBillingOperationList,
   OwnerBillingOperationListQuery,
   OwnerBillingOperationRequest,
@@ -169,6 +170,11 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
+  cancelBillingOperation(
+    tenantId: string,
+    operationId: string,
+    request: OwnerBillingOperationCancelRequest
+  ): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
@@ -577,6 +583,15 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     getBillingOperationDetail(tenantId, operationId) {
       return http.request<OwnerBillingOperation>(
         `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}`
+      );
+    },
+    cancelBillingOperation(tenantId, operationId, request) {
+      return http.request<OwnerBillingOperation>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests/${operationId}/cancel`,
+        {
+          method: "POST",
+          body: request
+        }
       );
     },
     async listRefundLedger(tenantId, limit = 10) {

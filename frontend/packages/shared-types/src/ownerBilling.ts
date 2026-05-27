@@ -82,6 +82,11 @@ export type OwnerBillingOperationListQuery = {
   operationType?: OwnerBillingOperationType;
 };
 
+export type OwnerBillingOperationCancelRequest = {
+  reason: string;
+  requestedBy: string;
+};
+
 export type OwnerBillingOperationSummary = {
   tenantId: string;
   total: number;

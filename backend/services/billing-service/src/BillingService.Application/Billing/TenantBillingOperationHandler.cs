@@ -29,6 +29,11 @@ public sealed class TenantBillingOperationHandler
         "failed",
         "cancelled"
     };
+    private static readonly HashSet<string> CancellableOperationStatuses = new(StringComparer.Ordinal)
+    {
+        "queued",
+        "failed"
+    };
     private static readonly HashSet<string> RetryableRefundProviderOutboxStatuses = new(StringComparer.Ordinal)
     {
         "failed",
@@ -179,6 +184,82 @@ public sealed class TenantBillingOperationHandler
         return detail is null
             ? Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."))
             : Result<TenantBillingOperationResponse>.Success(detail);
+    }
+
+    /// <summary>
+    /// Huy operation-intent billing non-refund khi operation chua duoc provider/worker xu ly.
+    /// </summary>
+    public async Task<Result<TenantBillingOperationResponse>> CancelOperationRequestAsync(
+        Guid tenantId,
+        Guid operationId,
+        TenantBillingOperationCancelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(tenantError);
+        }
+
+        if (operationId == Guid.Empty)
+        {
+            validationErrors["operationId"] = ["Operation id must be a non-empty GUID."];
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Cancel operation request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for billing operation cancel."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for billing operation cancel."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(validationErrors));
+        }
+
+        var current = await _repository.GetAsync(tenantId, operationId, cancellationToken);
+        if (current is null)
+        {
+            return Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."));
+        }
+
+        if (string.Equals(current.OperationType, RefundOperation, StringComparison.Ordinal))
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["operationType"] = ["Refund operations must be cancelled through refund provider outbox workflow."]
+            }));
+        }
+
+        if (!CancellableOperationStatuses.Contains(current.Status))
+        {
+            return Result<TenantBillingOperationResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["status"] = [$"Billing operation status '{current.Status}' cannot be cancelled."]
+            }));
+        }
+
+        var cancelled = await _repository.CancelOperationAsync(
+            tenantId,
+            operationId,
+            request!.RequestedBy.Trim(),
+            request.Reason.Trim(),
+            cancellationToken);
+        return cancelled is null
+            ? Result<TenantBillingOperationResponse>.Failure(NotFound("Billing operation intent was not found for this tenant."))
+            : Result<TenantBillingOperationResponse>.Success(cancelled);
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 import { createOwnerBillingClient, type OwnerBillingClient as RealOwnerBillingClient } from "@clinic-saas/api-client";
 import type {
   OwnerBillingOperation,
+  OwnerBillingOperationCancelRequest,
   OwnerBillingOperationList,
   OwnerBillingOperationListQuery,
   OwnerBillingOperationRequest,
@@ -27,6 +28,11 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string, query?: OwnerBillingOperationListQuery): Promise<OwnerBillingOperationList>;
   getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
+  cancelBillingOperation(
+    tenantId: string,
+    operationId: string,
+    request: OwnerBillingOperationCancelRequest
+  ): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
@@ -77,6 +83,9 @@ function createAppOwnerBillingClient(options: {
       },
       async getBillingOperationDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing operation detail.");
+      },
+      async cancelBillingOperation() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before cancelling billing operation.");
       },
       async listRefundLedger() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund ledger.");
@@ -137,6 +146,9 @@ function createAppOwnerBillingClient(options: {
     },
     getBillingOperationDetail(tenantId, operationId) {
       return realClient.getBillingOperationDetail(tenantId, operationId);
+    },
+    cancelBillingOperation(tenantId, operationId, request) {
+      return realClient.cancelBillingOperation(tenantId, operationId, request);
     },
     listRefundLedger(tenantId, limit) {
       return realClient.listRefundLedger(tenantId, limit);

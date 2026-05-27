@@ -90,6 +90,24 @@ public interface IBillingServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward POST huy billing operation-intent non-refund cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin dang thao tac operation.</param>
+    /// <param name="operationId">Dinh danh operation intent can huy trong tenant scope.</param>
+    /// <param name="request">Payload ly do va actor huy operation intent.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> CancelBillingOperationAsync(
+        Guid tenantId,
+        Guid operationId,
+        TenantBillingOperationCancelRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET refund ledger provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem refund ledger.</param>
