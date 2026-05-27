@@ -285,6 +285,56 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         return row?.ToResponse();
     }
 
+    /// <inheritdoc />
+    public async Task<TenantBillingRefundProviderOutboxDetailResponse?> CancelRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingRefundProviderOutboxDetailRow>(
+            new CommandDefinition(
+                """
+                update billing.refund_provider_outbox
+                set
+                    status = 'cancelled',
+                    provider_reference = null,
+                    next_attempt_at_utc = null,
+                    claimed_at_utc = null,
+                    completed_at_utc = now(),
+                    last_error = null,
+                    provider_payload_json = provider_payload_json || jsonb_build_object(
+                        'cancelRequestedBy', @RequestedBy,
+                        'cancelReason', @Reason,
+                        'cancelRequestedAtUtc', now()
+                    ),
+                    updated_at_utc = now()
+                where tenant_id = @TenantId
+                    and id = @OutboxId
+                    and status in ('queued-provider-free', 'failed')
+                returning
+                    id as OutboxId,
+                    tenant_id as TenantId,
+                    operation_request_id as OperationId,
+                    refund_ledger_id as RefundLedgerId,
+                    invoice_id as InvoiceId,
+                    status as Status,
+                    provider_reference as ProviderReference,
+                    attempt_count as AttemptCount,
+                    next_attempt_at_utc as NextAttemptAt,
+                    last_error as LastError,
+                    provider_payload_json::text as ProviderPayloadJson,
+                    created_at_utc as CreatedAt,
+                    updated_at_utc as UpdatedAt
+                """,
+                new { TenantId = tenantId, OutboxId = outboxId, RequestedBy = requestedBy, Reason = reason },
+                cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
+    }
+
     private static async Task InsertRefundLedgerAsync(
         IDbConnection db,
         IDbTransaction transaction,

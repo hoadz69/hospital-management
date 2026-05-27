@@ -78,6 +78,22 @@ public interface ITenantBillingOperationRequestRepository
         string requestedBy,
         string reason,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Huy mot refund provider outbox queued/failed trong tenant scope truoc khi worker provider xu ly.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu outbox can huy.</param>
+    /// <param name="outboxId">Dinh danh outbox can huy.</param>
+    /// <param name="requestedBy">Actor Owner Admin yeu cau huy de luu vao payload audit provider-free.</param>
+    /// <param name="reason">Ly do huy de luu vao payload audit provider-free.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Chi tiet outbox sau khi huy neu update thanh cong.</returns>
+    Task<TenantBillingRefundProviderOutboxDetailResponse?> CancelRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

@@ -43,6 +43,7 @@ const selectedRefundProviderOutbox = ref<OwnerBillingRefundProviderOutboxDetail 
 const selectedRefundProviderOutboxLoading = ref(false);
 const selectedRefundProviderOutboxError = ref<string | null>(null);
 const retryingRefundProviderOutboxId = ref<string | null>(null);
+const cancellingRefundProviderOutboxId = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
@@ -153,6 +154,10 @@ function refundProviderOutboxTone(status: OwnerBillingRefundProviderOutbox["stat
 
 function canRetryRefundProviderOutbox(status: OwnerBillingRefundProviderOutbox["status"]) {
   return status === "failed" || status === "cancelled";
+}
+
+function canCancelRefundProviderOutbox(status: OwnerBillingRefundProviderOutbox["status"]) {
+  return status === "queued-provider-free" || status === "failed";
 }
 
 function isUuid(value: string | undefined) {
@@ -278,6 +283,30 @@ async function retryRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbox
       : "Không retry được refund provider outbox.";
   } finally {
     retryingRefundProviderOutboxId.value = null;
+  }
+}
+
+async function cancelRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbox) {
+  cancellingRefundProviderOutboxId.value = entry.outboxId;
+  selectedRefundProviderOutboxError.value = null;
+
+  try {
+    const cancelled = await ownerBillingClient.cancelRefundProviderOutbox(props.tenantId, entry.outboxId, {
+      reason: `Cancel refund provider queue from Owner Admin billing detail for invoice ${entry.invoiceId}`,
+      requestedBy: requestedBy()
+    });
+    selectedRefundProviderOutbox.value = cancelled;
+    refundProviderOutbox.value = refundProviderOutbox.value.map((item) =>
+      item.outboxId === cancelled.outboxId ? cancelled : item
+    );
+    actionStatus.value = `Refund provider queue cancelled: ${cancelled.outboxId} · ${cancelled.status}.`;
+    await refreshRefundProviderOutbox();
+  } catch (caught) {
+    selectedRefundProviderOutboxError.value = caught instanceof Error
+      ? caught.message
+      : "Không cancel được refund provider outbox.";
+  } finally {
+    cancellingRefundProviderOutboxId.value = null;
   }
 }
 
@@ -563,6 +592,15 @@ watch(() => props.tenantId, loadTenantBilling);
                 @click="retryRefundProviderOutbox(entry)"
               >
                 Retry queue
+              </button>
+              <button
+                v-if="canCancelRefundProviderOutbox(entry.status)"
+                type="button"
+                class="inline-action inline-action--danger"
+                :disabled="cancellingRefundProviderOutboxId === entry.outboxId"
+                @click="cancelRefundProviderOutbox(entry)"
+              >
+                Cancel queue
               </button>
             </div>
             <StatusPill :label="entry.status" :tone="refundProviderOutboxTone(entry.status)" />
@@ -898,6 +936,11 @@ a {
 .inline-action:disabled {
   cursor: wait;
   opacity: 0.62;
+}
+
+.inline-action--danger {
+  border-color: color-mix(in srgb, var(--color-status-danger) 38%, var(--color-border-subtle));
+  color: var(--color-status-danger);
 }
 
 .provider-detail {

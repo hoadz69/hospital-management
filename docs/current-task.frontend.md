@@ -1,11 +1,12 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-26
+Ngay cap nhat: 2026-05-27
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund provider outbox cancel; Tenant Billing Detail shows `Cancel queue` for `queued-provider-free/failed` provider queue rows, sends reason/requestedBy, updates selected detail/list, refreshes queue after success, and keeps retry/detail/list behavior intact. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-WIRE-01**: Implemented/committed/no-test per owner override. Shared/app Clinic Operations clients expose report export audit detail reads; Clinic Admin Reports loads recent export audit rows, adds `Xem chi tiết`, renders inline file/report/metric/status/actor/reason/time/source fields, and preserves existing local CSV export plus mock/error fallback. No layout/Figma change, browser smoke, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-WIRE-01**: Implemented/committed/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox detail reads; Notification Preferences adds `Xem payload` for provider queue rows, loads selected row detail, renders formatted `providerPayloadJson` inline, and keeps retry/list behavior plus mock fallback intact. No provider worker, Email/SMS/Zalo delivery UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-RETRY-WIRE-01**: Implemented/committed/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox retry; Notification Preferences shows inline Retry for `failed` provider queue rows, sends reason/requestedBy, updates the row/list, refreshes queue after API success, and keeps local/mock fallback behavior intact. No provider worker, Email/SMS/Zalo delivery UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.

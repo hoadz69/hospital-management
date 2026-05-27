@@ -1,45 +1,44 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-05-26
+Ngày cập nhật: 2026-05-27
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
-**FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-WIRE-01 - Implemented/committed/no-test.**
+**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Clinic Admin Reports hiển thị recent report export audit rows và cho phép xem detail một export request, giữ fallback/error state và layout hiện tại.
+- Owner Admin Tenant Billing Detail cho phép hủy refund provider queue rows chưa gửi provider, giữ list/detail/retry behavior hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/reports.ts`
-- `frontend/packages/api-client/src/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
-- `frontend/apps/clinic-admin/src/pages/ReportsPage.vue`
+- `frontend/packages/shared-types/src/ownerBilling.ts`
+- `frontend/packages/api-client/src/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
+- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không tạo report export provider/PDF/XLSX thật.
-- Không đổi CSV download hiện có.
-- Không tạo drawer mới; render detail inline trong reports page hiện có.
+- Không tạo payment provider worker/webhook/settlement UI.
+- Không tạo drawer mới; dùng inline provider queue actions hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Reports vẫn export CSV như hiện tại. Page tải recent export audit rows qua API khi khả dụng, row có `Xem chi tiết`; click gọi API detail và render audit fields inline.
+Tenant Billing Detail giữ provider queue panel hiện có. Row `queued-provider-free/failed` có `Cancel queue`; click gọi API cancel, cập nhật selected detail/list và status message.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `getReportExportRequest`; app-level client bọc API/error fallback giống report export list/register.
+Shared Owner Billing API adapter thêm `cancelRefundProviderOutbox`; app-level client bọc API/error fallback giống retry/detail provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Detail API mode render được report key/range/file/status/actor/reason/time.
-- Error state không phá metrics/charts/export CSV khi API/env không khả dụng.
-- CSV export behavior hiện có không đổi.
+- Cancel API mode gửi reason/requestedBy và cập nhật selected detail/list.
+- Chỉ render action cho `queued-provider-free/failed`.
+- Error state không phá Billing detail, provider payload inspect hoặc retry behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -67,6 +66,7 @@ Skipped:
 - Notification delivery outbox retry action committed in current loop.
 - Notification delivery outbox payload inspect committed in current loop.
 - Reports export audit detail inspect committed in current loop.
+- Billing refund provider outbox cancel action committed in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

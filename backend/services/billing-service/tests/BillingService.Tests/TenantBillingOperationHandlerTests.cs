@@ -146,6 +146,16 @@ public sealed class TenantBillingOperationHandlerTests
         {
             return Task.FromResult<TenantBillingRefundProviderOutboxDetailResponse?>(null);
         }
+
+        public Task<TenantBillingRefundProviderOutboxDetailResponse?> CancelRefundProviderOutboxAsync(
+            Guid tenantId,
+            Guid outboxId,
+            string requestedBy,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<TenantBillingRefundProviderOutboxDetailResponse?>(null);
+        }
     }
 
     private static class BillingOperationFactory

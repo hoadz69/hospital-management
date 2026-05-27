@@ -1,11 +1,12 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-05-26
+Ngay cap nhat: 2026-05-27
 
 File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
+- **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01**: Implemented/committed/no-test per owner override. Billing Service adds Owner-only tenant-scoped `POST /api/owner/tenants/{tenantId}/billing/refund-provider-outbox/{outboxId}/cancel`, validates tenant/outbox/reason/requestedBy, only cancels `queued-provider-free/failed` rows before provider send, clears claim/retry/provider fields, stamps cancel actor/reason in safe payload JSON, and API Gateway forwards the route without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01**: Implemented/committed/no-test per owner override. Report Service adds tenant-scoped Clinic Admin `GET /api/tenants/{tenantId}/reports/export-requests/{exportRequestId}`, validates tenant/export request GUIDs, reads one `report.report_export_requests` row by `tenant_id + id`, and returns the stored export audit response; API Gateway forwards the route without DB access. Clinic Admin FE wiring is paired in frontend dashboard. No report provider/PDF/XLSX export, aggregation change, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01**: Implemented/committed/no-test per owner override. Notification Service adds tenant-scoped Clinic Admin `GET /api/tenants/{tenantId}/notifications/delivery-outbox/{outboxId}`, validates tenant/outbox GUIDs, reads one `notification.tenant_notification_delivery_outbox` row by `tenant_id + id`, and returns safe `provider_payload_json` text for operations inspection; API Gateway forwards the route without DB access. No Email/SMS/Zalo/in-app provider send, worker claim, runtime smoke, FE/BE tests, or build in this slice.
 - **BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01**: Implemented/committed/no-test per owner override. Notification Service adds tenant-scoped Clinic Admin `POST /api/tenants/{tenantId}/notifications/delivery-outbox/{outboxId}/retry`, validates tenant/outbox/reason/requestedBy, only requeues `failed` rows to `queued-provider-free`, clears claim/completion/error fields, and stores retry actor/reason in safe payload JSON; API Gateway forwards the route without DB access. No Email/SMS/Zalo/in-app provider send, worker claim, runtime smoke, FE/BE tests, or build in this slice.

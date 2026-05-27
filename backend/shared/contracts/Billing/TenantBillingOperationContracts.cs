@@ -158,3 +158,12 @@ public sealed record TenantBillingRefundProviderOutboxDetailResponse(
 public sealed record TenantBillingRefundProviderOutboxRetryRequest(
     string Reason,
     string RequestedBy);
+
+/// <summary>
+/// Request provider-free de Owner Admin huy mot refund provider outbox chua gui sang payment provider.
+/// </summary>
+/// <param name="Reason">Ly do nghiep vu khi huy refund provider outbox.</param>
+/// <param name="RequestedBy">Actor Owner Admin yeu cau huy queue.</param>
+public sealed record TenantBillingRefundProviderOutboxCancelRequest(
+    string Reason,
+    string RequestedBy);

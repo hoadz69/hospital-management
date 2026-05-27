@@ -18,6 +18,11 @@ public sealed class TenantBillingOperationHandler
         "failed",
         "cancelled"
     };
+    private static readonly HashSet<string> CancellableRefundProviderOutboxStatuses = new(StringComparer.Ordinal)
+    {
+        "queued-provider-free",
+        "failed"
+    };
 
     private readonly ITenantBillingOperationRequestRepository _repository;
 
@@ -237,6 +242,74 @@ public sealed class TenantBillingOperationHandler
         return retried is null
             ? Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(NotFound("Refund provider outbox was not found for this tenant."))
             : Result<TenantBillingRefundProviderOutboxDetailResponse>.Success(retried);
+    }
+
+    /// <summary>
+    /// Huy refund provider outbox chua gui provider de worker sau nay khong claim row nay.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundProviderOutboxDetailResponse>> CancelRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        TenantBillingRefundProviderOutboxCancelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(tenantError);
+        }
+
+        if (outboxId == Guid.Empty)
+        {
+            validationErrors["outboxId"] = ["Refund provider outbox id must be a non-empty GUID."];
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Refund provider outbox cancel request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for refund provider outbox cancel."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for refund provider outbox cancel."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(Validation(validationErrors));
+        }
+
+        var current = await _repository.GetRefundProviderOutboxAsync(tenantId, outboxId, cancellationToken);
+        if (current is null)
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(NotFound("Refund provider outbox was not found for this tenant."));
+        }
+
+        if (!CancellableRefundProviderOutboxStatuses.Contains(current.Status))
+        {
+            return Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(Validation(new Dictionary<string, string[]>
+            {
+                ["status"] = [$"Refund provider outbox status '{current.Status}' cannot be cancelled."]
+            }));
+        }
+
+        var cancelled = await _repository.CancelRefundProviderOutboxAsync(
+            tenantId,
+            outboxId,
+            request!.RequestedBy.Trim(),
+            request.Reason.Trim(),
+            cancellationToken);
+        return cancelled is null
+            ? Result<TenantBillingRefundProviderOutboxDetailResponse>.Failure(NotFound("Refund provider outbox was not found for this tenant."))
+            : Result<TenantBillingRefundProviderOutboxDetailResponse>.Success(cancelled);
     }
 
     private async Task<Result<TenantBillingOperationResponse>> CreateAsync(

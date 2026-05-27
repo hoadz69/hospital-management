@@ -251,6 +251,16 @@ public sealed class TenantBillingEndpointTests
         {
             return Task.FromResult<TenantBillingRefundProviderOutboxDetailResponse?>(null);
         }
+
+        public Task<TenantBillingRefundProviderOutboxDetailResponse?> CancelRefundProviderOutboxAsync(
+            Guid tenantId,
+            Guid outboxId,
+            string requestedBy,
+            string reason,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<TenantBillingRefundProviderOutboxDetailResponse?>(null);
+        }
     }
 
     private static TenantBillingDetailResponse CreateBillingDetail(Guid tenantId)

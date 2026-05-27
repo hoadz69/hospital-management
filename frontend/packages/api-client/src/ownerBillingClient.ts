@@ -3,6 +3,7 @@ import type {
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
   OwnerBillingRefundProviderOutbox,
+  OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundProviderOutboxRetryRequest,
@@ -125,6 +126,11 @@ export type OwnerBillingClient = {
     tenantId: string,
     outboxId: string,
     request: OwnerBillingRefundProviderOutboxRetryRequest
+  ): Promise<OwnerBillingRefundProviderOutboxDetail>;
+  cancelRefundProviderOutbox(
+    tenantId: string,
+    outboxId: string,
+    request: OwnerBillingRefundProviderOutboxCancelRequest
   ): Promise<OwnerBillingRefundProviderOutboxDetail>;
 };
 
@@ -402,6 +408,16 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     async retryRefundProviderOutbox(tenantId, outboxId, request) {
       const raw = await http.request<BackendBillingRefundProviderOutboxDetail>(
         `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox/${outboxId}/retry`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptRefundProviderOutboxDetail(raw, tenantId, outboxId);
+    },
+    async cancelRefundProviderOutbox(tenantId, outboxId, request) {
+      const raw = await http.request<BackendBillingRefundProviderOutboxDetail>(
+        `/api/owner/tenants/${tenantId}/billing/refund-provider-outbox/${outboxId}/cancel`,
         {
           method: "POST",
           body: request

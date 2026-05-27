@@ -123,3 +123,8 @@ export type OwnerBillingRefundProviderOutboxRetryRequest = {
   reason: string;
   requestedBy: string;
 };
+
+export type OwnerBillingRefundProviderOutboxCancelRequest = {
+  reason: string;
+  requestedBy: string;
+};

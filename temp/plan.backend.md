@@ -1,47 +1,47 @@
 # Kế Hoạch Backend/DevOps - Full Team No-Test Long Plan
 
-Ngày cập nhật: 2026-05-26
+Ngày cập nhật: 2026-05-27
 
 File này là active long plan cho vòng Full Team hiện tại. Lịch sử dài, lý do cleanup token và backlog cũ nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01 - Implemented/committed/no-test.**
+**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm detail read cho report export audit để Clinic Admin xem lại một export request provider-free theo `tenant_id + id`.
+- Thêm thao tác provider-free để Owner Admin hủy một refund provider outbox trước khi payment provider worker claim/send.
 
 Why now:
-- Reports đã ghi nhận export audit khi tải CSV, nhưng UI chưa có detail inspect cho row audit đã lưu.
-- Slice này là read-only/audit visibility, không tạo file provider-side hay report aggregation thật.
+- Refund provider outbox đã có read/detail/retry và schema đã hỗ trợ status `cancelled`, nhưng UI/backend chưa có cancel action cho queue chưa gửi provider.
+- Slice này là vận hành provider-free, không gọi payment provider thật.
 
 Out of scope:
-- Không tạo migration mới; dùng bảng `report.report_export_requests` đã có.
-- Không tạo PDF/XLSX/export provider thật.
-- Không đổi report aggregation/query engine hiện tại.
-- Không chạy Report runtime smoke/PostgreSQL migration apply.
+- Không tạo migration mới; dùng bảng `billing.refund_provider_outbox` đã có.
+- Không tạo payment provider worker, webhook, settlement mutation hoặc provider send thật.
+- Không cancel row `claimed/sent/cancelled`; chỉ cho `queued-provider-free/failed`.
+- Không chạy Billing runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Backend Detail
+### Slide 1 - Backend Cancel
 
-Report Service thêm `GET /reports/export-requests/{exportRequestId}`, validate `tenantId/exportRequestId`, đọc row bằng `tenant_id + id`, và trả export audit response đã lưu.
+Billing Service thêm `POST /refund-provider-outbox/{outboxId}/cancel`, validate `tenantId/outboxId/reason/requestedBy`, chỉ chuyển `queued-provider-free/failed` sang `cancelled`.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route detail qua `IReportServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
+API Gateway forward route cancel qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE report types/API adapter/app client expose detail read. Clinic Admin Reports tải recent export audit rows, hiển thị `Xem chi tiết`, render audit fields inline và giữ fallback/error nhẹ.
+Shared FE Owner Billing types/API adapter/app client expose cancel action. Owner Admin Billing Detail hiển thị `Cancel queue` cho row hợp lệ, cập nhật selected detail/list và giữ retry/detail behavior.
 
 ### Slide 4 - Acceptance
 
-- Detail chỉ đọc row tenant-scoped theo `exportRequestId`.
+- Cancel chỉ update row tenant-scoped theo `tenant_id + outboxId`.
+- Chỉ `queued-provider-free/failed` được chuyển sang `cancelled`.
 - Gateway forward-only, không query DB trực tiếp.
-- FE hiển thị detail audit nếu API trả về; lỗi nhẹ nếu detail API không khả dụng.
-- Existing CSV export behavior hiện có không đổi.
+- FE hiển thị action `Cancel queue`, cập nhật detail/list và giữ retry/detail behavior hiện có.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -106,6 +106,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-RETRY-01` committed in current loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01` committed in current loop.
 - `BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01` committed in current loop.
+- `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01` committed in current loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

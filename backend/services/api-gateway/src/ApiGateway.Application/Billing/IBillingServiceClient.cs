@@ -118,4 +118,22 @@ public interface IBillingServiceClient
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST cancel provider-free cho mot refund provider outbox trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin dang thao tac refund provider outbox.</param>
+    /// <param name="outboxId">Dinh danh outbox can huy.</param>
+    /// <param name="request">Ly do va actor huy queue do Owner Admin gui len.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> CancelBillingRefundProviderOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        TenantBillingRefundProviderOutboxCancelRequest request,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }
