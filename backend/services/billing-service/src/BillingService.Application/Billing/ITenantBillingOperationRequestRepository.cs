@@ -40,6 +40,16 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Tong hop refund ledger cua mot tenant theo status de Owner Admin nhin settlement backlog.
+    /// </summary>
+    /// <param name="tenantId">Tenant can tong hop refund ledger.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Summary refund ledger theo tenant va status.</returns>
+    Task<TenantBillingRefundLedgerSummaryResponse> GetRefundLedgerSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Doc refund provider outbox provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant can doc refund provider outbox.</param>

@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01**: Implemented/source-local/no-test per owner override. Billing Service adds Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/refund-ledger/summary`, aggregating total/requested/processing/settled/failed/cancelled counts plus requested/settled/failed amount totals and oldest/latest timestamps from Billing-owned `billing.refund_ledger`; API Gateway forwards the summary route without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE-NOTIFICATION-DELIVERY-SMS-ZALO-HTTP-PROVIDER-CONFIG-01**: Implemented/committed/no-test per owner override. Notification Service Infrastructure can now select `NotificationDeliveryWorker:Provider=SmsHttpApi` or `ZaloHttpApi`, registers `HttpNotificationDeliveryProviderClient`, validates enabled-worker SMS/Zalo endpoint/header/timeout without storing API keys in repo, reads API keys only from `CLINICSAAS_NOTIFICATION_DELIVERY_SMS_API_KEY` or `CLINICSAAS_NOTIFICATION_DELIVERY_ZALO_API_KEY`, sends sanitized outbox/work item data plus provider payload JSON to the configured endpoint, and stores a safe provider reference from response or fallback. Worker remains disabled by default. No SMS/Zalo runtime send, provider account setup, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01**: Implemented/committed/no-test per owner override. Billing Service adds Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox/summary`, aggregating total/queued/claimed/failed/sent/cancelled plus oldest queued and latest failed timestamps from Billing-owned `billing.refund_provider_outbox`; API Gateway forwards the summary route without DB access; shared backend contract includes `TenantBillingRefundProviderOutboxSummaryResponse`; existing test stubs were updated for source compatibility. No FE wiring, payment provider worker/send, webhook/settlement, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01**: Implemented/committed/no-test per owner override. Notification Service SMTP delivery provider now treats `in-app` outbox rows as local delivery already materialized by test-probe persistence and returns a safe `local-in-app:{outboxId}` provider reference, so enabling SMTP for email does not mark local in-app outbox rows as provider failures. Email remains SMTP-config-gated; SMS/Zalo remain unsupported/out of scope. No runtime provider send, runtime smoke, migration apply, FE/BE tests, or build in this slice.
@@ -175,11 +176,10 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Continue Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
+1. Commit `BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01` after GitNexus detect, then continue Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
 2. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
-3. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
-4. Runtime-smoke Billing refund ledger, Booking appointment audit/conflict, and Website CMS restore after migrations/seed are prepared.
-5. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
+3. Runtime-smoke Billing refund ledger, Booking appointment audit/conflict, and Website CMS restore after migrations/seed are prepared.
+4. Provider-gated work remains separate: SMTP invite delivery runtime, production OIDC/refresh-token, ACME/DNS, billing payment provider/webhook/PDF/email.
 
 ## Archive Index
 

@@ -7,6 +7,7 @@ import type {
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
+  OwnerBillingRefundLedgerSummary,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
@@ -37,6 +38,9 @@ const operationError = ref<string | null>(null);
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
+const refundLedgerSummary = ref<OwnerBillingRefundLedgerSummary | null>(null);
+const refundLedgerSummaryLoading = ref(false);
+const refundLedgerSummaryError = ref<string | null>(null);
 const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
 const refundProviderOutboxLoading = ref(false);
 const refundProviderOutboxError = ref<string | null>(null);
@@ -69,6 +73,10 @@ const latestRefundProviderOutbox = computed(() =>
 const refundProviderBacklogCount = computed(() => {
   const summary = refundProviderOutboxSummary.value;
   return summary ? summary.queuedProviderFree + summary.claimed + summary.failed : latestRefundProviderOutbox.value.length;
+});
+const refundLedgerBacklogCount = computed(() => {
+  const summary = refundLedgerSummary.value;
+  return summary ? summary.requested + summary.processing + summary.failed : latestRefundLedger.value.length;
 });
 
 function formatCurrency(value: number) {
@@ -235,6 +243,28 @@ async function refreshRefundLedger() {
   }
 }
 
+async function refreshRefundLedgerSummary() {
+  refundLedgerSummaryLoading.value = true;
+  refundLedgerSummaryError.value = null;
+
+  try {
+    refundLedgerSummary.value = await ownerBillingClient.getRefundLedgerSummary(props.tenantId);
+  } catch (caught) {
+    refundLedgerSummaryError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing refund ledger summary.";
+  } finally {
+    refundLedgerSummaryLoading.value = false;
+  }
+}
+
+async function refreshRefunds() {
+  await Promise.all([
+    refreshRefundLedger(),
+    refreshRefundLedgerSummary()
+  ]);
+}
+
 async function refreshRefundProviderOutbox() {
   refundProviderOutboxLoading.value = true;
   refundProviderOutboxError.value = null;
@@ -374,7 +404,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
 
     await refreshOperationCount();
     if (type === "refund") {
-      await refreshRefundLedger();
+      await refreshRefunds();
       await refreshRefundProviderQueue();
     }
     actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
@@ -444,7 +474,7 @@ async function loadTenantBilling() {
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
     actionStatus.value = billingSourceMessage(billingDetail.source);
     await refreshOperationCount();
-    await refreshRefundLedger();
+    await refreshRefunds();
     await refreshRefundProviderQueue();
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : "Không tải được billing detail của tenant.";
@@ -553,16 +583,38 @@ watch(() => props.tenantId, loadTenantBilling);
         </div>
         <div class="operation-header">
           <p class="operation-count">
-            Refund ledger rows for this tenant: {{ latestRefundLedger.length }}
+            Refund ledger backlog: {{ refundLedgerBacklogCount }}
           </p>
           <AppButton
             label="Refresh refunds"
             variant="secondary"
-            :loading="refundLedgerLoading"
-            :disabled="refundLedgerLoading"
-            @click="refreshRefundLedger"
+            :loading="refundLedgerLoading || refundLedgerSummaryLoading"
+            :disabled="refundLedgerLoading || refundLedgerSummaryLoading"
+            @click="refreshRefunds"
           />
         </div>
+        <div v-if="refundLedgerSummary" class="queue-summary" aria-label="Billing refund ledger summary">
+          <span>Total {{ refundLedgerSummary.total }}</span>
+          <span>Requested {{ refundLedgerSummary.requested }}</span>
+          <span>Processing {{ refundLedgerSummary.processing }}</span>
+          <span>Settled {{ refundLedgerSummary.settled }}</span>
+          <span>Failed {{ refundLedgerSummary.failed }}</span>
+          <span>Cancelled {{ refundLedgerSummary.cancelled }}</span>
+          <small>Requested amount: {{ formatCurrency(refundLedgerSummary.requestedAmountTotal) }}</small>
+          <small>Settled amount: {{ formatCurrency(refundLedgerSummary.settledAmountTotal) }}</small>
+          <small v-if="refundLedgerSummary.oldestRequestedAtUtc">
+            Oldest requested: {{ formatDateTime(refundLedgerSummary.oldestRequestedAtUtc) }}
+          </small>
+          <small v-if="refundLedgerSummary.latestFailedAtUtc">
+            Latest failed: {{ formatDateTime(refundLedgerSummary.latestFailedAtUtc) }}
+          </small>
+          <small v-if="refundLedgerSummary.latestSettledAtUtc">
+            Latest settled: {{ formatDateTime(refundLedgerSummary.latestSettledAtUtc) }}
+          </small>
+        </div>
+        <p v-if="refundLedgerSummaryError" class="operation-error" role="status" aria-live="polite">
+          {{ refundLedgerSummaryError }}
+        </p>
         <p v-if="refundLedgerError" class="operation-error" role="status" aria-live="polite">
           {{ refundLedgerError }}
         </p>

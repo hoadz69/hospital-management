@@ -9,6 +9,7 @@ import type {
   OwnerBillingRefundProviderOutboxRetryRequest,
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedgerList,
+  OwnerBillingRefundLedgerSummary,
   OwnerTenantBillingDetail
 } from "@clinic-saas/shared-types";
 import { ownerApiContext } from "./ownerApiContext";
@@ -22,6 +23,7 @@ export type OwnerBillingClient = {
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
+  getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
@@ -66,6 +68,9 @@ function createAppOwnerBillingClient(options: {
       },
       async listRefundLedger() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund ledger.");
+      },
+      async getRefundLedgerSummary() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund ledger summary.");
       },
       async listRefundProviderOutbox() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund provider outbox.");
@@ -114,6 +119,9 @@ function createAppOwnerBillingClient(options: {
     },
     listRefundLedger(tenantId, limit) {
       return realClient.listRefundLedger(tenantId, limit);
+    },
+    getRefundLedgerSummary(tenantId) {
+      return realClient.getRefundLedgerSummary(tenantId);
     },
     listRefundProviderOutbox(tenantId, limit) {
       return realClient.listRefundProviderOutbox(tenantId, limit);

@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01 - Implemented/committed/no-test.**
+**FE-OA-BILLING-REFUND-LEDGER-SUMMARY-WIRE-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Owner Admin Tenant Billing Detail hiển thị summary refund provider queue từ Billing Service/Gateway, giữ list/detail/retry/cancel behavior hiện tại.
+- Owner Admin Tenant Billing Detail hiển thị summary refund ledger từ Billing Service/Gateway, giữ ledger list và provider queue behavior hiện tại.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -19,25 +19,25 @@ Scope:
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
-- Không đổi layout/Figma lớn; chỉ thêm summary card trong provider queue panel hiện có.
+- Không đổi layout/Figma lớn; chỉ thêm summary chips trong billing summary card hiện có.
 - Không tạo payment provider worker/webhook/settlement UI.
-- Không tạo drawer mới; dùng inline provider queue actions hiện có.
+- Không tạo drawer mới; giữ inline refund ledger/provider queue actions hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ provider queue panel hiện có. Summary chips hiển thị total/queued/claimed/failed/sent/cancelled và mốc oldest queued/latest failed nếu API trả về.
+Tenant Billing Detail giữ billing summary card hiện có. Refund ledger summary chips hiển thị total/requested/processing/settled/failed/cancelled, amount totals và mốc oldest/latest nếu API trả về.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `getRefundProviderOutboxSummary`; app-level client bọc API/error fallback giống list/detail/retry/cancel provider queue.
+Shared Owner Billing API adapter thêm `getRefundLedgerSummary`; app-level client bọc API/error fallback giống list refund ledger/provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Summary API mode render counts và refresh sau list/retry/cancel/refund request API success.
-- Error fallback không phá Tenant Billing Detail, provider payload inspect, retry hoặc cancel behavior.
+- Summary API mode render counts/amounts và refresh sau list/refund request API success.
+- Error fallback không phá Tenant Billing Detail, refund ledger list, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -69,6 +69,7 @@ Skipped:
 - Notification delivery outbox cancel action committed in current loop.
 - Notification delivery outbox summary wiring implemented source-local/no-test in current loop.
 - Billing refund provider outbox summary wiring implemented/committed/no-test in current loop.
+- Billing refund ledger summary wiring implemented source-local/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

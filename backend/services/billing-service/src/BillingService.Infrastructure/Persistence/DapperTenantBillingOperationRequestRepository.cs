@@ -167,6 +167,37 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingRefundLedgerSummaryResponse> GetRefundLedgerSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        return await db.QuerySingleAsync<TenantBillingRefundLedgerSummaryResponse>(
+            new CommandDefinition(
+                """
+                select
+                    @TenantId as TenantId,
+                    count(*)::int as Total,
+                    count(*) filter (where status = 'requested')::int as Requested,
+                    count(*) filter (where status = 'processing')::int as Processing,
+                    count(*) filter (where status = 'settled')::int as Settled,
+                    count(*) filter (where status = 'failed')::int as Failed,
+                    count(*) filter (where status = 'cancelled')::int as Cancelled,
+                    coalesce(sum(requested_amount), 0)::numeric as RequestedAmountTotal,
+                    coalesce(sum(requested_amount) filter (where status = 'settled'), 0)::numeric as SettledAmountTotal,
+                    coalesce(sum(requested_amount) filter (where status = 'failed'), 0)::numeric as FailedAmountTotal,
+                    min(created_at_utc) filter (where status = 'requested') as OldestRequestedAtUtc,
+                    max(updated_at_utc) filter (where status = 'failed') as LatestFailedAtUtc,
+                    max(updated_at_utc) filter (where status = 'settled') as LatestSettledAtUtc,
+                    'read-model' as Source
+                from billing.refund_ledger
+                where tenant_id = @TenantId
+                """,
+                new { TenantId = tenantId },
+                cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
         Guid tenantId,
         int limit,

@@ -82,6 +82,39 @@ public sealed record TenantBillingRefundLedgerListResponse(
     IReadOnlyCollection<TenantBillingRefundLedgerResponse> Items);
 
 /// <summary>
+/// Summary refund ledger cua mot tenant theo trang thai settlement provider-free.
+/// </summary>
+/// <param name="TenantId">Tenant duoc tong hop refund ledger.</param>
+/// <param name="Total">Tong so row refund ledger cua tenant.</param>
+/// <param name="Requested">So row moi ghi nhan va chua duoc worker claim.</param>
+/// <param name="Processing">So row dang duoc worker/provider xu ly.</param>
+/// <param name="Settled">So row da co provider reference va hoan tat settlement.</param>
+/// <param name="Failed">So row provider/client xu ly loi.</param>
+/// <param name="Cancelled">So row da bi huy neu workflow sau nay ho tro cancel ledger.</param>
+/// <param name="RequestedAmountTotal">Tong requested amount co snapshot trong refund ledger.</param>
+/// <param name="SettledAmountTotal">Tong requested amount cua cac row da settled.</param>
+/// <param name="FailedAmountTotal">Tong requested amount cua cac row failed.</param>
+/// <param name="OldestRequestedAtUtc">Thoi diem refund requested cu nhat con cho xu ly, null neu khong co backlog.</param>
+/// <param name="LatestFailedAtUtc">Thoi diem failed gan nhat, null neu chua co failure.</param>
+/// <param name="LatestSettledAtUtc">Thoi diem settled gan nhat, null neu chua co settlement.</param>
+/// <param name="Source">Nguon du lieu read-model tra ve cho UI/operator.</param>
+public sealed record TenantBillingRefundLedgerSummaryResponse(
+    Guid TenantId,
+    int Total,
+    int Requested,
+    int Processing,
+    int Settled,
+    int Failed,
+    int Cancelled,
+    decimal RequestedAmountTotal,
+    decimal SettledAmountTotal,
+    decimal FailedAmountTotal,
+    DateTimeOffset? OldestRequestedAtUtc,
+    DateTimeOffset? LatestFailedAtUtc,
+    DateTimeOffset? LatestSettledAtUtc,
+    string Source);
+
+/// <summary>
 /// Row outbox provider-free cho worker payment provider xu ly refund o slice sau.
 /// </summary>
 /// <param name="OutboxId">Dinh danh row outbox trong Billing Service.</param>

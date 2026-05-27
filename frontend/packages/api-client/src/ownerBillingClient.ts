@@ -10,6 +10,7 @@ import type {
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
+  OwnerBillingRefundLedgerSummary,
   OwnerBillingInvoiceStatus,
   OwnerBillingPaymentStatus,
   OwnerTenantBillingDetail,
@@ -82,6 +83,23 @@ type BackendBillingRefundLedgerList = {
   items?: BackendBillingRefundLedger[];
 };
 
+type BackendBillingRefundLedgerSummary = {
+  tenantId?: unknown;
+  total?: unknown;
+  requested?: unknown;
+  processing?: unknown;
+  settled?: unknown;
+  failed?: unknown;
+  cancelled?: unknown;
+  requestedAmountTotal?: unknown;
+  settledAmountTotal?: unknown;
+  failedAmountTotal?: unknown;
+  oldestRequestedAtUtc?: unknown;
+  latestFailedAtUtc?: unknown;
+  latestSettledAtUtc?: unknown;
+  source?: unknown;
+};
+
 type BackendBillingRefundProviderOutbox = {
   outboxId?: unknown;
   tenantId?: unknown;
@@ -134,6 +152,7 @@ export type OwnerBillingClient = {
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
+  getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
@@ -293,6 +312,38 @@ function adaptRefundLedgerList(
   };
 }
 
+function adaptRefundLedgerSummary(
+  raw: BackendBillingRefundLedgerSummary,
+  requestedTenantId: string
+): OwnerBillingRefundLedgerSummary {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+  return {
+    tenantId,
+    total: toNumber(raw.total),
+    requested: toNumber(raw.requested),
+    processing: toNumber(raw.processing),
+    settled: toNumber(raw.settled),
+    failed: toNumber(raw.failed),
+    cancelled: toNumber(raw.cancelled),
+    requestedAmountTotal: toNumber(raw.requestedAmountTotal),
+    settledAmountTotal: toNumber(raw.settledAmountTotal),
+    failedAmountTotal: toNumber(raw.failedAmountTotal),
+    oldestRequestedAtUtc:
+      raw.oldestRequestedAtUtc === null || raw.oldestRequestedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.oldestRequestedAtUtc, "2026-05-21T10:00:00.000Z"),
+    latestFailedAtUtc:
+      raw.latestFailedAtUtc === null || raw.latestFailedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.latestFailedAtUtc, "2026-05-21T10:00:00.000Z"),
+    latestSettledAtUtc:
+      raw.latestSettledAtUtc === null || raw.latestSettledAtUtc === undefined
+        ? undefined
+        : toDateString(raw.latestSettledAtUtc, "2026-05-21T10:00:00.000Z"),
+    source: toString(raw.source, "unknown")
+  };
+}
+
 function adaptRefundProviderOutboxList(
   raw: BackendBillingRefundProviderOutboxList,
   requestedTenantId: string
@@ -432,6 +483,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         `/api/owner/tenants/${tenantId}/billing/refund-ledger?limit=${limit}`
       );
       return adaptRefundLedgerList(raw, tenantId);
+    },
+    async getRefundLedgerSummary(tenantId) {
+      const raw = await http.request<BackendBillingRefundLedgerSummary>(
+        `/api/owner/tenants/${tenantId}/billing/refund-ledger/summary`
+      );
+      return adaptRefundLedgerSummary(raw, tenantId);
     },
     async listRefundProviderOutbox(tenantId, limit = 10) {
       const raw = await http.request<BackendBillingRefundProviderOutboxList>(

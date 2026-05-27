@@ -127,6 +127,23 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Tong hop refund ledger provider-free cua mot tenant theo trang thai settlement.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundLedgerSummaryResponse>> GetRefundLedgerSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundLedgerSummaryResponse>.Failure(tenantError);
+        }
+
+        var summary = await _repository.GetRefundLedgerSummaryAsync(tenantId, cancellationToken);
+        return Result<TenantBillingRefundLedgerSummaryResponse>.Success(summary);
+    }
+
+    /// <summary>
     /// Doc refund provider outbox provider-free cua mot tenant.
     /// </summary>
     public async Task<Result<TenantBillingRefundProviderOutboxListResponse>> ListRefundProviderOutboxAsync(

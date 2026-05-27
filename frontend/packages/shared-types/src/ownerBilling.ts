@@ -95,6 +95,23 @@ export type OwnerBillingRefundLedgerList = {
   items: OwnerBillingRefundLedger[];
 };
 
+export type OwnerBillingRefundLedgerSummary = {
+  tenantId: string;
+  total: number;
+  requested: number;
+  processing: number;
+  settled: number;
+  failed: number;
+  cancelled: number;
+  requestedAmountTotal: number;
+  settledAmountTotal: number;
+  failedAmountTotal: number;
+  oldestRequestedAtUtc?: string;
+  latestFailedAtUtc?: string;
+  latestSettledAtUtc?: string;
+  source: string;
+};
+
 export type OwnerBillingRefundProviderOutbox = {
   outboxId: string;
   tenantId: string;
