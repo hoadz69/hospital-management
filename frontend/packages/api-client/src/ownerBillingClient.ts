@@ -153,6 +153,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
+  getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
@@ -309,6 +310,34 @@ function adaptRefundLedgerList(
           updatedAtUtc: toDateString(item.updatedAtUtc, "2026-05-21T10:00:00.000Z")
         }))
       : []
+  };
+}
+
+function adaptRefundLedgerDetail(
+  raw: BackendBillingRefundLedger,
+  requestedTenantId: string,
+  requestedRefundLedgerId: string
+): OwnerBillingRefundLedger {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+
+  return {
+    refundLedgerId: toString(raw.refundLedgerId, requestedRefundLedgerId),
+    tenantId,
+    operationId: toString(raw.operationId, `${tenantId}-refund-operation`),
+    invoiceId: toString(raw.invoiceId, `${tenantId}-invoice`),
+    requestedAmount:
+      raw.requestedAmount === null || raw.requestedAmount === undefined
+        ? undefined
+        : toNumber(raw.requestedAmount),
+    status: toString(raw.status, "requested"),
+    requestedBy: toString(raw.requestedBy, "Owner Admin"),
+    reason: toString(raw.reason, "Refund request"),
+    providerReference:
+      raw.providerReference === null || raw.providerReference === undefined
+        ? undefined
+        : toString(raw.providerReference, ""),
+    createdAtUtc: toDateString(raw.createdAtUtc, "2026-05-21T10:00:00.000Z"),
+    updatedAtUtc: toDateString(raw.updatedAtUtc, "2026-05-21T10:00:00.000Z")
   };
 }
 
@@ -489,6 +518,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         `/api/owner/tenants/${tenantId}/billing/refund-ledger/summary`
       );
       return adaptRefundLedgerSummary(raw, tenantId);
+    },
+    async getRefundLedgerDetail(tenantId, refundLedgerId) {
+      const raw = await http.request<BackendBillingRefundLedger>(
+        `/api/owner/tenants/${tenantId}/billing/refund-ledger/${refundLedgerId}`
+      );
+      return adaptRefundLedgerDetail(raw, tenantId, refundLedgerId);
     },
     async listRefundProviderOutbox(tenantId, limit = 10) {
       const raw = await http.request<BackendBillingRefundProviderOutboxList>(

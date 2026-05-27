@@ -50,6 +50,18 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Doc mot refund ledger provider-free trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant so huu refund ledger can doc.</param>
+    /// <param name="refundLedgerId">Dinh danh row refund ledger can doc.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Refund ledger neu ton tai trong tenant scope.</returns>
+    Task<TenantBillingRefundLedgerResponse?> GetRefundLedgerAsync(
+        Guid tenantId,
+        Guid refundLedgerId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Doc refund provider outbox provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant can doc refund provider outbox.</param>

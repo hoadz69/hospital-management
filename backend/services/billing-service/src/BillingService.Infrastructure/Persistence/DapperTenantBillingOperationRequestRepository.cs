@@ -198,6 +198,39 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
     }
 
     /// <inheritdoc />
+    public async Task<TenantBillingRefundLedgerResponse?> GetRefundLedgerAsync(
+        Guid tenantId,
+        Guid refundLedgerId,
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantBillingRefundLedgerRow>(
+            new CommandDefinition(
+                """
+                select
+                    id as RefundLedgerId,
+                    tenant_id as TenantId,
+                    operation_request_id as OperationId,
+                    invoice_id as InvoiceId,
+                    requested_amount as RequestedAmount,
+                    status as Status,
+                    requested_by as RequestedBy,
+                    reason as Reason,
+                    provider_reference as ProviderReference,
+                    created_at_utc as CreatedAt,
+                    updated_at_utc as UpdatedAt
+                from billing.refund_ledger
+                where tenant_id = @TenantId
+                    and id = @RefundLedgerId
+                limit 1
+                """,
+                new { TenantId = tenantId, RefundLedgerId = refundLedgerId },
+                cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
         Guid tenantId,
         int limit,

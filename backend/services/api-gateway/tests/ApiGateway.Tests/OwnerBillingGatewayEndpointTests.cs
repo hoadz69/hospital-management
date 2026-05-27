@@ -280,6 +280,34 @@ public sealed class OwnerBillingGatewayEndpointTests
             });
         }
 
+        public Task<HttpResponseMessage> GetBillingRefundLedgerAsync(
+            Guid tenantId,
+            Guid refundLedgerId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastRefundLedgerTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingRefundLedgerResponse(
+                    refundLedgerId,
+                    tenantId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    1200000m,
+                    "requested",
+                    "owner@clinic.local",
+                    "Review refund ledger",
+                    null,
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero)))
+            });
+        }
+
         public Task<HttpResponseMessage> ListBillingRefundProviderOutboxAsync(
             Guid tenantId,
             int? limit,

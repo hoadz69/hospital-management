@@ -6,6 +6,7 @@ File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active p
 
 ## Active State
 
+- **FE-OA-BILLING-REFUND-LEDGER-DETAIL-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Owner Billing API adapter and Owner Admin app client expose refund ledger detail; Tenant Billing Detail adds inline `Xem ledger`, loads the selected tenant-scoped refund ledger row, and renders invoice/operation/amount/actor/reason/provider metadata while preserving ledger list/summary and provider queue behavior. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-REFUND-LEDGER-SUMMARY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund ledger summary; Tenant Billing Detail refreshes summary with refund ledger list/refund request, renders total/requested/processing/settled/failed/cancelled plus amount and oldest/latest metadata in the existing billing summary card, and preserves ledger list/provider queue behavior. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund provider outbox summary; Tenant Billing Detail refreshes summary with provider queue list/retry/cancel/refund request, renders total/queued/claimed/failed/sent/cancelled plus oldest queued/latest failed chips in the existing provider queue panel, and preserves list/detail/retry/cancel behavior. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-WIRE-01**: Implemented/source-local/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox summary; Notification Preferences loads and renders provider queue counts for queued/claimed/failed/sent/cancelled plus oldest queued/latest failed metadata with mock fallback, while preserving list/detail/retry/cancel behavior. No layout/Figma change beyond existing provider queue panel, browser smoke, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
@@ -177,7 +178,7 @@ FE-CAD-RECORDS-ATTACHMENT-PREVIEW-LOCAL-01: previous full frontend typecheck/bui
 
 ## Next
 
-1. Commit current Billing refund ledger summary wiring with backend batch after GitNexus detect.
+1. Commit current Billing refund ledger detail wiring with backend batch after GitNexus detect.
 2. FE local-draft cleanup remains paused.
 3. Return to backend/API persistence unless owner asks visual/UI bug or a newly completed backend contract needs wiring.
 4. Runtime/UI-smoke Reports export audit, Template Library apply, Billing refund ledger/provider queue, Appointments detail/audit, and Website CMS restore remain pending seeded runtime data and owner test/smoke approval.

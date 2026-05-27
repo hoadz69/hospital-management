@@ -144,6 +144,37 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Doc chi tiet refund ledger provider-free trong tenant scope.
+    /// </summary>
+    public async Task<Result<TenantBillingRefundLedgerResponse>> GetRefundLedgerAsync(
+        Guid tenantId,
+        Guid refundLedgerId,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingRefundLedgerResponse>.Failure(tenantError);
+        }
+
+        if (refundLedgerId == Guid.Empty)
+        {
+            validationErrors["refundLedgerId"] = ["Refund ledger id must be a non-empty GUID."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingRefundLedgerResponse>.Failure(Validation(validationErrors));
+        }
+
+        var detail = await _repository.GetRefundLedgerAsync(tenantId, refundLedgerId, cancellationToken);
+        return detail is null
+            ? Result<TenantBillingRefundLedgerResponse>.Failure(NotFound("Refund ledger was not found for this tenant."))
+            : Result<TenantBillingRefundLedgerResponse>.Success(detail);
+    }
+
+    /// <summary>
     /// Doc refund provider outbox provider-free cua mot tenant.
     /// </summary>
     public async Task<Result<TenantBillingRefundProviderOutboxListResponse>> ListRefundProviderOutboxAsync(

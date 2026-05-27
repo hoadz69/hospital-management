@@ -142,6 +142,14 @@ public sealed class TenantBillingOperationHandlerTests
                 "test-stub"));
         }
 
+        public Task<TenantBillingRefundLedgerResponse?> GetRefundLedgerAsync(
+            Guid tenantId,
+            Guid refundLedgerId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<TenantBillingRefundLedgerResponse?>(null);
+        }
+
         public Task<IReadOnlyCollection<TenantBillingRefundProviderOutboxResponse>> ListRefundProviderOutboxAsync(
             Guid tenantId,
             int limit,

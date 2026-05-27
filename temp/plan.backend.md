@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01 - Implemented/source-local/no-test.**
+**BE/FE-BILLING-REFUND-LEDGER-DETAIL-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Thêm summary refund ledger cho Owner Admin nhìn backlog/settlement refund từ Billing Service/Gateway, và wire vào Tenant Billing Detail hiện có.
+- Thêm detail refund ledger cho Owner Admin inspect một row refund provider-free từ Billing Service/Gateway, và wire vào Tenant Billing Detail hiện có.
 
 Why now:
-- Billing refund ledger/list và provider queue đã có; summary ledger là provider-free read-model nhỏ giúp Owner Admin thấy requested/processing/settled/failed trước khi làm webhook/settlement/provider thật.
+- Billing refund ledger list/summary và provider queue đã có; detail ledger là provider-free read-model nhỏ giúp Owner Admin đối chiếu invoice/operation/actor/reason/provider reference trước khi làm webhook/settlement/provider thật.
 - Slice không tạo payment provider, webhook ingest, settlement mutation mới hoặc migration.
 
 Out of scope:
@@ -25,21 +25,21 @@ Out of scope:
 
 ### Slide 1 - Backend Contract
 
-`TenantBillingRefundLedgerSummaryResponse` trả total/requested/processing/settled/failed/cancelled, amount totals, oldest requested, latest failed, latest settled, và source.
+`GET /api/owner/tenants/{tenantId}/billing/refund-ledger/{refundLedgerId}` trả lại `TenantBillingRefundLedgerResponse` cho đúng tenant scope.
 
 ### Slide 2 - Query Boundary
 
-Billing repository aggregate từ `billing.refund_ledger` với `tenant_id = @TenantId`; không query cross-service và Gateway chỉ forward.
+Billing repository đọc từ `billing.refund_ledger` với `tenant_id = @TenantId and id = @RefundLedgerId`; không query cross-service và Gateway chỉ forward.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail gọi `getRefundLedgerSummary`, refresh cùng ledger list/refund request, render chips trong summary card hiện có.
+Owner Admin Billing Detail gọi `getRefundLedgerDetail` khi user chọn `Xem ledger`, render inline detail trong summary card hiện có.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/refund-ledger/summary` validates Owner + tenant GUID and returns tenant-scoped aggregate.
+- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/refund-ledger/{refundLedgerId}` validates Owner + tenant/refund ledger GUID and returns tenant-scoped detail or 404.
 - API Gateway route same path forwards without DB access.
-- FE shared/app clients expose summary and Tenant Billing Detail renders summary with existing refund ledger/provider queue behavior preserved.
+- FE shared/app clients expose detail and Tenant Billing Detail renders selected ledger detail with existing refund ledger/provider queue behavior preserved.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -116,7 +116,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
 - `FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01` implemented/committed/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-SMS-ZALO-HTTP-PROVIDER-CONFIG-01` implemented/committed/no-test in current loop.
-- `BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01` implemented source-local/no-test in current loop.
+- `BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01` committed at `d61b35b`.
+- `BE/FE-BILLING-REFUND-LEDGER-DETAIL-01` implemented source-local/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

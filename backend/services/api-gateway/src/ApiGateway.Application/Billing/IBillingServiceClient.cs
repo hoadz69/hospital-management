@@ -84,6 +84,22 @@ public interface IBillingServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET chi tiet refund ledger provider-free cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin dang xem refund ledger.</param>
+    /// <param name="refundLedgerId">Dinh danh refund ledger can doc trong tenant scope.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> GetBillingRefundLedgerAsync(
+        Guid tenantId,
+        Guid refundLedgerId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET refund provider outbox provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem refund provider outbox.</param>

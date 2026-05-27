@@ -8,6 +8,7 @@ import type {
   OwnerBillingRefundProviderOutboxList,
   OwnerBillingRefundProviderOutboxRetryRequest,
   OwnerBillingRefundProviderOutboxSummary,
+  OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
   OwnerBillingRefundLedgerSummary,
   OwnerTenantBillingDetail
@@ -24,6 +25,7 @@ export type OwnerBillingClient = {
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
+  getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
   getRefundProviderOutboxSummary(tenantId: string): Promise<OwnerBillingRefundProviderOutboxSummary>;
   getRefundProviderOutboxDetail(tenantId: string, outboxId: string): Promise<OwnerBillingRefundProviderOutboxDetail>;
@@ -71,6 +73,9 @@ function createAppOwnerBillingClient(options: {
       },
       async getRefundLedgerSummary() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund ledger summary.");
+      },
+      async getRefundLedgerDetail() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing refund ledger detail.");
       },
       async listRefundProviderOutbox() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing refund provider outbox.");
@@ -122,6 +127,9 @@ function createAppOwnerBillingClient(options: {
     },
     getRefundLedgerSummary(tenantId) {
       return realClient.getRefundLedgerSummary(tenantId);
+    },
+    getRefundLedgerDetail(tenantId, refundLedgerId) {
+      return realClient.getRefundLedgerDetail(tenantId, refundLedgerId);
     },
     listRefundProviderOutbox(tenantId, limit) {
       return realClient.listRefundProviderOutbox(tenantId, limit);

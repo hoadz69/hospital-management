@@ -41,6 +41,9 @@ const refundLedgerError = ref<string | null>(null);
 const refundLedgerSummary = ref<OwnerBillingRefundLedgerSummary | null>(null);
 const refundLedgerSummaryLoading = ref(false);
 const refundLedgerSummaryError = ref<string | null>(null);
+const selectedRefundLedger = ref<OwnerBillingRefundLedger | null>(null);
+const selectedRefundLedgerLoading = ref(false);
+const selectedRefundLedgerError = ref<string | null>(null);
 const refundProviderOutbox = ref<OwnerBillingRefundProviderOutbox[]>([]);
 const refundProviderOutboxLoading = ref(false);
 const refundProviderOutboxError = ref<string | null>(null);
@@ -236,6 +239,12 @@ async function refreshRefundLedger() {
   try {
     const list = await ownerBillingClient.listRefundLedger(props.tenantId, 10);
     refundLedger.value = list.items;
+    if (
+      selectedRefundLedger.value &&
+      !list.items.some((entry) => entry.refundLedgerId === selectedRefundLedger.value?.refundLedgerId)
+    ) {
+      selectedRefundLedger.value = null;
+    }
   } catch (caught) {
     refundLedgerError.value = caught instanceof Error ? caught.message : "Không tải được billing refund ledger.";
   } finally {
@@ -263,6 +272,21 @@ async function refreshRefunds() {
     refreshRefundLedger(),
     refreshRefundLedgerSummary()
   ]);
+}
+
+async function inspectRefundLedger(refundLedgerId: string) {
+  selectedRefundLedgerLoading.value = true;
+  selectedRefundLedgerError.value = null;
+
+  try {
+    selectedRefundLedger.value = await ownerBillingClient.getRefundLedgerDetail(props.tenantId, refundLedgerId);
+  } catch (caught) {
+    selectedRefundLedgerError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing refund ledger detail.";
+  } finally {
+    selectedRefundLedgerLoading.value = false;
+  }
 }
 
 async function refreshRefundProviderOutbox() {
@@ -625,10 +649,46 @@ watch(() => props.tenantId, loadTenantBilling);
               <span>{{ entry.invoiceId }} · {{ entry.requestedAmount === undefined ? "Amount pending" : formatCurrency(entry.requestedAmount) }}</span>
               <small>{{ entry.requestedBy }} · {{ entry.reason }}</small>
               <small v-if="entry.providerReference">Provider: {{ entry.providerReference }}</small>
+              <button
+                type="button"
+                class="inline-action"
+                :disabled="selectedRefundLedgerLoading"
+                @click="inspectRefundLedger(entry.refundLedgerId)"
+              >
+                Xem ledger
+              </button>
             </div>
             <StatusPill :label="entry.status" :tone="refundStatusTone(entry.status)" />
             <time :datetime="entry.createdAtUtc">{{ formatDateTime(entry.createdAtUtc) }}</time>
           </article>
+        </div>
+        <p v-if="selectedRefundLedgerError" class="operation-error" role="status" aria-live="polite">
+          {{ selectedRefundLedgerError }}
+        </p>
+        <div v-if="selectedRefundLedger" class="provider-detail" aria-label="Chi tiet refund ledger Billing">
+          <div class="provider-detail__header">
+            <div>
+              <strong>Refund ledger detail</strong>
+              <span>{{ selectedRefundLedger.refundLedgerId }}</span>
+            </div>
+            <StatusPill :label="selectedRefundLedger.status" :tone="refundStatusTone(selectedRefundLedger.status)" />
+          </div>
+          <div class="detail-grid">
+            <span>Invoice</span>
+            <strong>{{ selectedRefundLedger.invoiceId }}</strong>
+            <span>Operation</span>
+            <strong>{{ selectedRefundLedger.operationId }}</strong>
+            <span>Amount</span>
+            <strong>{{ selectedRefundLedger.requestedAmount === undefined ? "Amount pending" : formatCurrency(selectedRefundLedger.requestedAmount) }}</strong>
+            <span>Requested by</span>
+            <strong>{{ selectedRefundLedger.requestedBy }}</strong>
+            <span>Reason</span>
+            <strong>{{ selectedRefundLedger.reason }}</strong>
+            <span>Updated</span>
+            <strong>{{ formatDateTime(selectedRefundLedger.updatedAtUtc) }}</strong>
+            <span v-if="selectedRefundLedger.providerReference">Provider</span>
+            <strong v-if="selectedRefundLedger.providerReference">{{ selectedRefundLedger.providerReference }}</strong>
+          </div>
         </div>
         <div class="operation-header">
           <p class="operation-count">
@@ -1113,6 +1173,28 @@ a {
   line-height: 18px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+
+.detail-grid span,
+.detail-grid strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.detail-grid span {
+  color: var(--color-text-muted);
+  font-weight: 850;
+}
+
+.detail-grid strong {
+  color: var(--color-text-primary);
+  font-weight: 800;
 }
 
 .tabs {
