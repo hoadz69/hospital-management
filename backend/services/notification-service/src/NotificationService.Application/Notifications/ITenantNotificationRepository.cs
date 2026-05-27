@@ -122,6 +122,16 @@ public interface ITenantNotificationRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Đọc summary vận hành của delivery outbox trong tenant scope.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Summary số lượng theo trạng thái và mốc backlog/lỗi gần nhất.</returns>
+    Task<TenantNotificationDeliveryOutboxSummaryResponse> GetDeliveryOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Đọc một delivery outbox row trong tenant scope để kiểm tra trạng thái trước khi retry.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu delivery intent.</param>

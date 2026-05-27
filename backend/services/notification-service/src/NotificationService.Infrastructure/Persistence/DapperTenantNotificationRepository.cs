@@ -461,6 +461,32 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
     }
 
     /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxSummaryResponse> GetDeliveryOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleAsync<TenantNotificationDeliveryOutboxSummaryResponse>(new CommandDefinition(
+            """
+            SELECT
+                @TenantId AS TenantId,
+                count(*)::int AS Total,
+                count(*) FILTER (WHERE status = 'queued-provider-free')::int AS QueuedProviderFree,
+                count(*) FILTER (WHERE status = 'claimed')::int AS Claimed,
+                count(*) FILTER (WHERE status = 'failed')::int AS Failed,
+                count(*) FILTER (WHERE status = 'sent')::int AS Sent,
+                count(*) FILTER (WHERE status = 'cancelled')::int AS Cancelled,
+                min(created_at_utc) FILTER (WHERE status = 'queued-provider-free') AS OldestQueuedAtUtc,
+                max(completed_at_utc) FILTER (WHERE status = 'failed') AS LastFailedAtUtc,
+                'read-model' AS Source
+            FROM notification.tenant_notification_delivery_outbox
+            WHERE tenant_id = @TenantId
+            """,
+            new { TenantId = tenantId },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<TenantNotificationDeliveryOutboxItem?> GetDeliveryOutboxAsync(
         Guid tenantId,
         Guid outboxId,

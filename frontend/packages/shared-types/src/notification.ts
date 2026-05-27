@@ -138,3 +138,16 @@ export type TenantNotificationDeliveryOutboxListResponse = {
   items: TenantNotificationDeliveryOutboxItem[];
   total: number;
 };
+
+export type TenantNotificationDeliveryOutboxSummaryResponse = {
+  tenantId: string;
+  total: number;
+  queuedProviderFree: number;
+  claimed: number;
+  failed: number;
+  sent: number;
+  cancelled: number;
+  oldestQueuedAtUtc: string | null;
+  lastFailedAtUtc: string | null;
+  source: string;
+};

@@ -61,6 +61,7 @@ import type {
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationDeliveryOutboxListResponse,
+  TenantNotificationDeliveryOutboxSummaryResponse,
   TenantNotificationInboxItem,
   TenantNotificationInboxResponse,
   TenantNotificationListQuery,
@@ -183,6 +184,12 @@ type BackendTenantNotificationDeliveryOutboxDetailResponse =
 
 type BackendTenantNotificationDeliveryOutboxListResponse = ItemsEnvelope<BackendTenantNotificationDeliveryOutboxItem>;
 
+type BackendTenantNotificationDeliveryOutboxSummaryResponse =
+  Partial<Record<keyof TenantNotificationDeliveryOutboxSummaryResponse, unknown>> & {
+    oldestQueuedAtUtc?: unknown;
+    lastFailedAtUtc?: unknown;
+  };
+
 type BackendReportExportResponse = Partial<Record<keyof ReportExportResponse, unknown>> & {
   createdAtUtc?: unknown;
 };
@@ -258,6 +265,7 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
   listTenantNotificationDeliveryOutbox(limit?: number): Promise<TenantNotificationDeliveryOutboxListResponse>;
+  getTenantNotificationDeliveryOutboxSummary(): Promise<TenantNotificationDeliveryOutboxSummaryResponse>;
   getTenantNotificationDeliveryOutbox(outboxId: string): Promise<TenantNotificationDeliveryOutboxDetailResponse>;
   retryTenantNotificationDeliveryOutbox(
     outboxId: string,
@@ -838,6 +846,23 @@ function adaptNotificationDeliveryOutboxList(
   };
 }
 
+function adaptNotificationDeliveryOutboxSummary(
+  raw: BackendTenantNotificationDeliveryOutboxSummaryResponse
+): TenantNotificationDeliveryOutboxSummaryResponse {
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    total: toNumber(raw.total),
+    queuedProviderFree: toNumber(raw.queuedProviderFree),
+    claimed: toNumber(raw.claimed),
+    failed: toNumber(raw.failed),
+    sent: toNumber(raw.sent),
+    cancelled: toNumber(raw.cancelled),
+    oldestQueuedAtUtc: toNullableString(raw.oldestQueuedAtUtc),
+    lastFailedAtUtc: toNullableString(raw.lastFailedAtUtc),
+    source: toString(raw.source, "read-model")
+  };
+}
+
 function adaptReportExport(raw: BackendReportExportResponse): ReportExportResponse {
   return {
     id: toString(raw.id, "unknown-report-export"),
@@ -1234,6 +1259,13 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildLimitQuery(limit)}`
       );
       return adaptNotificationDeliveryOutboxList(raw);
+    },
+
+    async getTenantNotificationDeliveryOutboxSummary() {
+      const raw = await http.request<BackendTenantNotificationDeliveryOutboxSummaryResponse>(
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox/summary`
+      );
+      return adaptNotificationDeliveryOutboxSummary(raw);
     },
 
     async getTenantNotificationDeliveryOutbox(outboxId) {

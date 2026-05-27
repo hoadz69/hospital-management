@@ -119,6 +119,18 @@ public static class TenantNotificationEndpoints
                 : ToErrorResult(result.Error);
         }).WithName("ListTenantNotificationDeliveryOutbox");
 
+        // Đọc summary queue provider-free để UI theo dõi backlog worker; route này không claim hoặc gọi provider.
+        group.MapGet("/delivery-outbox/summary", async (
+            Guid tenantId,
+            TenantNotificationHandler handler,
+            CancellationToken ct) =>
+        {
+            var result = await handler.GetDeliveryOutboxSummaryAsync(tenantId, ct);
+            return result.IsSuccess && result.Value is not null
+                ? HttpResults.Ok(result.Value)
+                : ToErrorResult(result.Error);
+        }).WithName("GetTenantNotificationDeliveryOutboxSummary");
+
         // Đọc payload provider an toàn của một delivery outbox; route này chỉ read-model và không claim provider work.
         group.MapGet("/delivery-outbox/{outboxId:guid}", async (
             Guid tenantId,

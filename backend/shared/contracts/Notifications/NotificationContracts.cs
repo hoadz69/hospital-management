@@ -259,3 +259,28 @@ public sealed record CancelTenantNotificationDeliveryOutboxRequest(
 public sealed record TenantNotificationDeliveryOutboxListResponse(
     IReadOnlyList<TenantNotificationDeliveryOutboxItem> Items,
     int Total);
+
+/// <summary>
+/// Summary vận hành của delivery outbox provider-free trong phạm vi một tenant.
+/// </summary>
+/// <param name="TenantId">Tenant sở hữu các delivery intent được tổng hợp.</param>
+/// <param name="Total">Tổng số delivery intent của tenant.</param>
+/// <param name="QueuedProviderFree">Số row đang chờ provider worker claim.</param>
+/// <param name="Claimed">Số row đang được worker claim hoặc còn trong lease xử lý.</param>
+/// <param name="Failed">Số row provider worker đã đánh dấu thất bại và có thể retry/hủy theo rule.</param>
+/// <param name="Sent">Số row đã được provider worker đánh dấu gửi thành công.</param>
+/// <param name="Cancelled">Số row đã bị Clinic Admin hủy trước khi gửi provider.</param>
+/// <param name="OldestQueuedAtUtc">Thời điểm queued-provider-free cũ nhất, giúp vận hành nhận diện backlog.</param>
+/// <param name="LastFailedAtUtc">Thời điểm failed mới nhất, giúp vận hành nhận diện lỗi provider gần nhất.</param>
+/// <param name="Source">Nguồn dữ liệu trả về, hiện là read-model PostgreSQL.</param>
+public sealed record TenantNotificationDeliveryOutboxSummaryResponse(
+    Guid TenantId,
+    int Total,
+    int QueuedProviderFree,
+    int Claimed,
+    int Failed,
+    int Sent,
+    int Cancelled,
+    DateTimeOffset? OldestQueuedAtUtc,
+    DateTimeOffset? LastFailedAtUtc,
+    string Source);

@@ -6,41 +6,42 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-NOTIFICATION-DELIVERY-WORKER-PREP-01 - Implemented/source-local/no-test.**
+**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Chuẩn bị worker Notification delivery provider bằng claim/mark status provider-free, chưa gửi Email/SMS/Zalo/In-app provider thật.
+- Thêm summary read-model cho Notification delivery provider queue để Clinic Admin thấy backlog worker theo trạng thái mà không gọi provider thật.
 
 Why now:
-- Notification delivery outbox đã có read/detail/retry/cancel; bước tiếp theo là worker skeleton để future provider client có boundary rõ.
-- Slice này chỉ thêm port/processor/repository/hosted worker disabled-by-default, không thực thi provider side effect.
+- Notification delivery outbox đã có list/detail/retry/cancel và worker-prep; summary giúp vận hành nhận diện queued/claimed/failed/sent/cancelled trước khi bật provider thật.
+- Slice này chỉ đọc bảng outbox hiện có và forward qua Gateway; không tạo provider side effect hoặc migration mới.
 
 Out of scope:
 - Không tạo real Email/SMS/Zalo/In-app provider client, credentials, webhook, hoặc provider send thật.
-- Không đổi Clinic Admin FE.
+- Không đổi Figma/layout lớn; chỉ thêm summary card vào panel provider queue hiện có.
 - Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Worker Boundary
+### Slide 1 - Backend Read Model
 
-Application thêm `NotificationDeliveryProcessor`, work item/result contracts, provider client port và worker repository port riêng để không mở rộng interface notification hiện có.
+Application thêm summary use case trên `TenantNotificationHandler`; Infrastructure đọc `notification.tenant_notification_delivery_outbox` bằng tenant filter và aggregate status counts.
 
-### Slide 2 - Claim And Status
+### Slide 2 - Gateway Boundary
 
-Dapper worker repository claim một row `queued-provider-free` hoặc `claimed` quá lease, chuyển outbox sang `claimed`, rồi có path `sent` hoặc `failed` với provider payload metadata an toàn.
+API Gateway forward-only route `/delivery-outbox/summary`, không đọc DB và vẫn giữ tenant/Clinic Admin guard.
 
-### Slide 3 - Runtime Guard
+### Slide 3 - Frontend Wiring
 
-Infrastructure đăng ký hosted worker nhưng mặc định disabled. Options validate không cho bật worker khi notification provider thật chưa được cấu hình trong slice sau.
+Shared FE types/API adapter và Clinic Admin operations client expose summary; Notification Preferences render compact counts với mock fallback, không phá list/detail/retry/cancel.
 
 ### Slide 4 - Acceptance
 
-- Không sửa `ITenantNotificationRepository`; dùng port worker riêng.
-- Claim dùng `for update skip locked`, chỉ claim row đủ điều kiện queued/due hoặc lease expired.
-- Status updates chỉ chạm Notification-owned table `tenant_notification_delivery_outbox`.
-- Worker disabled by default và real provider remains out of scope.
+- Summary query luôn filter `tenant_id`.
+- Counts gồm total, queued-provider-free, claimed, failed, sent, cancelled.
+- Gateway forward-only, không đọc DB Notification.
+- FE hiển thị summary và refresh sau test-probe/retry/cancel API success.
+- Real provider remains out of scope.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -60,7 +61,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(notifications): prep delivery worker`
+- Commit message: `feat(notifications): summarize delivery queue`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -109,6 +110,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-01` committed in current loop.
 - `BE-BILLING-REFUND-PROVIDER-WORKER-PREP-01` implemented source-local/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-WORKER-PREP-01` implemented source-local/no-test in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
 - Next active candidate after commit: real Notification/Billing provider client/config or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

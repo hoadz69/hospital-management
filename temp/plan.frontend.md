@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-WIRE-01 - Implemented/committed/no-test.**
+**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-WIRE-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Clinic Admin Notification Preferences cho phép hủy notification delivery provider queue rows chưa gửi provider, giữ list/detail/retry behavior hiện tại.
+- Clinic Admin Notification Preferences hiển thị summary provider queue counts từ Notification Service/Gateway, giữ list/detail/retry/cancel behavior hiện tại.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -19,7 +19,7 @@ Scope:
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
-- Không đổi layout/Figma.
+- Không đổi layout/Figma lớn; chỉ thêm summary card trong provider queue panel hiện có.
 - Không tạo Email/SMS/Zalo/In-app provider worker UI.
 - Không tạo drawer mới; dùng inline provider queue actions hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
@@ -28,17 +28,16 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Notification Preferences giữ provider queue panel hiện có. Row `queued-provider-free/failed` có `Cancel queue`; click gọi API cancel, cập nhật selected detail/list và status message.
+Notification Preferences giữ provider queue panel hiện có. Summary card hiển thị queued/claimed/failed/sent/cancelled và mốc oldest queued/latest failed nếu API trả về.
 
 ### Slide 2 - API Client Boundary
 
-Shared Clinic Operations API adapter thêm `cancelTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống retry/detail provider queue.
+Shared Clinic Operations API adapter thêm `getTenantNotificationDeliveryOutboxSummary`; app-level client bọc API/error fallback giống list/detail provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Cancel API mode gửi reason/requestedBy và cập nhật selected detail/list.
-- Chỉ render action cho `queued-provider-free/failed`.
-- Error state không phá Notification Preferences, provider payload inspect hoặc retry behavior.
+- Summary API mode render counts và refresh sau test-probe/retry/cancel API success.
+- Mock fallback không phá Notification Preferences, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -68,6 +67,7 @@ Skipped:
 - Reports export audit detail inspect committed in current loop.
 - Billing refund provider outbox cancel action committed in current loop.
 - Notification delivery outbox cancel action committed in current loop.
+- Notification delivery outbox summary wiring implemented source-local/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

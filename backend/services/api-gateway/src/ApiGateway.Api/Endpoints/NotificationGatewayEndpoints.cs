@@ -124,6 +124,20 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayListTenantNotificationDeliveryOutbox");
 
+        // Forward summary queue provider-free; Gateway chỉ giữ tenant guard và không đọc DB Notification.
+        group.MapGet("/delivery-outbox/summary", async (
+            Guid tenantId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetTenantNotificationDeliveryOutboxSummaryAsync(
+                tenantId,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetTenantNotificationDeliveryOutboxSummary");
+
         // Forward delivery outbox detail để UI xem payload an toàn; Gateway không đọc DB Notification.
         group.MapGet("/delivery-outbox/{outboxId:guid}", async (
             Guid tenantId,

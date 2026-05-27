@@ -322,6 +322,29 @@ public sealed class TenantNotificationHandler
     }
 
     /// <summary>
+    /// Đọc summary delivery outbox provider-free để Clinic Admin theo dõi backlog worker.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc summary delivery outbox.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Summary trạng thái delivery outbox đã tenant-scope.</returns>
+    public async Task<Result<TenantNotificationDeliveryOutboxSummaryResponse>> GetDeliveryOutboxSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        if (tenantId == Guid.Empty)
+        {
+            return Result<TenantNotificationDeliveryOutboxSummaryResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["tenantId"] = ["Tenant id must be a non-empty GUID."]
+                }));
+        }
+
+        var summary = await _repository.GetDeliveryOutboxSummaryAsync(tenantId, cancellationToken);
+        return Result<TenantNotificationDeliveryOutboxSummaryResponse>.Success(summary);
+    }
+
+    /// <summary>
     /// Đọc chi tiết delivery outbox provider-free để Clinic Admin kiểm tra payload an toàn.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>

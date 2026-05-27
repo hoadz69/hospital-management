@@ -94,6 +94,18 @@ public interface INotificationServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET summary delivery outbox provider-free theo tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant cần đọc summary delivery outbox.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
+    Task<HttpResponseMessage> GetTenantNotificationDeliveryOutboxSummaryAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET chi tiết delivery outbox provider-free theo tenant.
     /// </summary>
     /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>

@@ -21,6 +21,7 @@ import { clinicOperationsClient, type ClinicOperationsSource } from "../services
 import type {
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
+  TenantNotificationDeliveryOutboxSummaryResponse,
   TenantNotificationTestProbeResponse
 } from "@clinic-saas/shared-types";
 
@@ -41,6 +42,7 @@ const testProbe = ref<NotificationTestProbe | null>(null);
 const testProbeHistory = ref<TenantNotificationTestProbeResponse[]>([]);
 const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
+const deliveryOutboxSummary = ref<TenantNotificationDeliveryOutboxSummaryResponse | null>(null);
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
@@ -52,6 +54,7 @@ onMounted(() => {
   void loadNotificationPreferences();
   void loadNotificationTestProbeHistory();
   void loadNotificationDeliveryOutbox();
+  void loadNotificationDeliveryOutboxSummary();
 });
 
 async function loadNotificationPreferences() {
@@ -110,6 +113,16 @@ async function loadNotificationDeliveryOutbox() {
   }
 }
 
+async function loadNotificationDeliveryOutboxSummary() {
+  try {
+    const response = await clinicOperationsClient.getNotificationDeliveryOutboxSummary();
+    deliveryOutboxSummary.value = response.items;
+    deliveryOutboxSource.value = response.source;
+  } catch {
+    deliveryOutboxSummary.value = null;
+  }
+}
+
 function canRetryDeliveryOutbox(status: string) {
   return status === "failed";
 }
@@ -164,7 +177,7 @@ async function retryDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
         ? `${response.items.eventLabel}: provider queue đã được đưa về queued-provider-free.`
         : `${row.eventLabel}: retry giữ ở local fallback vì API runtime chưa khả dụng.`;
     if (response.source === "api") {
-      await loadNotificationDeliveryOutbox();
+      await Promise.all([loadNotificationDeliveryOutbox(), loadNotificationDeliveryOutboxSummary()]);
     }
   } catch {
     preferenceStatus.value = `${row.eventLabel}: không retry được provider queue.`;
@@ -199,7 +212,7 @@ async function cancelDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
         ? `${response.items.eventLabel}: provider queue đã hủy trước khi worker claim.`
         : `${row.eventLabel}: cancel giữ ở local fallback vì API runtime chưa khả dụng.`;
     if (response.source === "api") {
-      await loadNotificationDeliveryOutbox();
+      await Promise.all([loadNotificationDeliveryOutbox(), loadNotificationDeliveryOutboxSummary()]);
     }
   } catch {
     preferenceStatus.value = `${row.eventLabel}: không hủy được provider queue.`;
@@ -311,7 +324,7 @@ async function recordProbeAction() {
     if (response.source === "api") {
       testProbeHistory.value = [response.items, ...testProbeHistory.value.filter((item) => item.id !== response.items.id)].slice(0, 5);
       testProbeHistorySource.value = "api";
-      await loadNotificationDeliveryOutbox();
+      await Promise.all([loadNotificationDeliveryOutbox(), loadNotificationDeliveryOutboxSummary()]);
     }
   } catch {
     preferenceSource.value = "local";
@@ -433,6 +446,25 @@ async function recordProbeAction() {
           <span>{{ probe.status }} · {{ probe.channels.join(", ") || "none" }} · {{ probe.createdAtUtc }}</span>
         </li>
       </ul>
+    </section>
+
+    <section v-if="deliveryOutboxSummary" class="delivery-summary-card" aria-labelledby="delivery-summary-title">
+      <div class="history-card-heading">
+        <p>{{ deliveryOutboxSource === "api" ? "API delivery summary" : "Local delivery summary" }}</p>
+        <h3 id="delivery-summary-title">Tổng quan provider queue</h3>
+      </div>
+      <div class="delivery-summary-grid">
+        <span><strong>{{ deliveryOutboxSummary.queuedProviderFree }}</strong>Queued</span>
+        <span><strong>{{ deliveryOutboxSummary.claimed }}</strong>Claimed</span>
+        <span><strong>{{ deliveryOutboxSummary.failed }}</strong>Failed</span>
+        <span><strong>{{ deliveryOutboxSummary.sent }}</strong>Sent</span>
+        <span><strong>{{ deliveryOutboxSummary.cancelled }}</strong>Cancelled</span>
+      </div>
+      <small>
+        Total {{ deliveryOutboxSummary.total }}
+        <template v-if="deliveryOutboxSummary.oldestQueuedAtUtc"> · Oldest queued {{ deliveryOutboxSummary.oldestQueuedAtUtc }}</template>
+        <template v-if="deliveryOutboxSummary.lastFailedAtUtc"> · Last failed {{ deliveryOutboxSummary.lastFailedAtUtc }}</template>
+      </small>
     </section>
 
     <section v-if="deliveryOutboxRows.length > 0" class="test-probe-history-card" aria-labelledby="delivery-outbox-title">
@@ -713,7 +745,8 @@ async function recordProbeAction() {
 
 .preference-action-draft-card,
 .test-probe-card,
-.test-probe-history-card {
+.test-probe-history-card,
+.delivery-summary-card {
   display: grid;
   gap: 6px;
   border: 1px solid var(--color-border-subtle);
@@ -736,7 +769,10 @@ async function recordProbeAction() {
 .test-probe-card span,
 .test-probe-history-card p,
 .test-probe-history-card h3,
-.test-probe-history-card ul {
+.test-probe-history-card ul,
+.delivery-summary-card p,
+.delivery-summary-card h3,
+.delivery-summary-card small {
   margin: 0;
 }
 
@@ -746,7 +782,8 @@ async function recordProbeAction() {
 .test-probe-card p,
 .test-probe-card span,
 .test-probe-history-card p,
-.test-probe-history-card span {
+.test-probe-history-card span,
+.delivery-summary-card small {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 700;
@@ -763,7 +800,8 @@ async function recordProbeAction() {
 
 .preference-action-draft-card h3,
 .test-probe-card h3,
-.test-probe-history-card h3 {
+.test-probe-history-card h3,
+.delivery-summary-card h3 {
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 900;
@@ -772,6 +810,38 @@ async function recordProbeAction() {
 
 .test-probe-history-card {
   gap: 12px;
+}
+
+.delivery-summary-card {
+  gap: 12px;
+}
+
+.delivery-summary-grid {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.delivery-summary-grid span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
+}
+
+.delivery-summary-grid strong {
+  color: var(--color-text-primary);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 24px;
 }
 
 .history-card-heading {
@@ -885,6 +955,10 @@ async function recordProbeAction() {
     grid-template-columns: minmax(180px, 1fr) repeat(4, minmax(68px, 1fr));
     gap: 8px;
     padding: 12px;
+  }
+
+  .delivery-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

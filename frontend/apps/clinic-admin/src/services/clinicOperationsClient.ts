@@ -24,6 +24,7 @@ import type {
   RegisterPatientProfileAccessRequest,
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
+  TenantNotificationDeliveryOutboxSummaryResponse,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
@@ -107,6 +108,7 @@ export type ClinicOperationsClient = {
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
   listNotificationDeliveryOutbox(limit?: number): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
+  getNotificationDeliveryOutboxSummary(): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxSummaryResponse>>;
   getNotificationDeliveryOutbox(outboxId: string): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxDetailResponse>>;
   retryNotificationDeliveryOutbox(
     outboxId: string,
@@ -252,6 +254,21 @@ function createMockNotificationDeliveryOutboxDetailResponse(
       null,
       2
     )
+  };
+}
+
+function createMockNotificationDeliveryOutboxSummaryResponse(tenantId: string): TenantNotificationDeliveryOutboxSummaryResponse {
+  return {
+    tenantId,
+    total: 0,
+    queuedProviderFree: 0,
+    claimed: 0,
+    failed: 0,
+    sent: 0,
+    cancelled: 0,
+    oldestQueuedAtUtc: null,
+    lastFailedAtUtc: null,
+    source: "mock"
   };
 }
 
@@ -699,6 +716,31 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
         realClient,
         fallbackEnabled
       );
+    },
+
+    async getNotificationDeliveryOutboxSummary() {
+      if (!realClient) {
+        return {
+          items: createMockNotificationDeliveryOutboxSummaryResponse(options.tenantId),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.getTenantNotificationDeliveryOutboxSummary(),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: createMockNotificationDeliveryOutboxSummaryResponse(options.tenantId),
+          source: "mock"
+        };
+      }
     },
 
     async getNotificationDeliveryOutbox(outboxId) {
