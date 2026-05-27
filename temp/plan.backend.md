@@ -6,41 +6,41 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01 - Implemented/committed/no-test.**
+**BE-NOTIFICATION-DELIVERY-SMS-ZALO-HTTP-PROVIDER-CONFIG-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm read-model summary cho Billing refund provider outbox để Owner Admin/API Gateway có thể xem backlog worker theo trạng thái mà không truy cập DB từ Gateway.
+- Thêm HTTP provider config/client cho Notification delivery worker xử lý `sms` hoặc `zalo-oa` khi operator cung cấp endpoint/API key qua runtime env.
 
 Why now:
-- Refund provider outbox đã có list/detail/retry/cancel và worker/provider config; summary giúp operator nhìn backlog nhanh trước khi bật provider runtime.
-- Slice này chỉ đọc bảng Billing-owned `billing.refund_provider_outbox`, không thêm write side effect, migration, provider call hoặc FE layout.
+- Notification worker đã có outbox, SMTP email provider và in-app local success; SMS/Zalo vẫn là gap provider chính trong backend Next.
+- Slice này chỉ thêm provider client/config chọn bằng `NotificationDeliveryWorker:Provider=SmsHttpApi|ZaloHttpApi`; worker vẫn disabled mặc định và không chạy provider runtime.
 
 Out of scope:
-- Không wire FE Owner Billing summary trong slice backend này.
-- Không bật payment provider worker, webhook/settlement, credential, hoặc provider send runtime.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
+- Không tạo provider account, credential thật, webhook callback hoặc delivery receipt ingest.
+- Không bật worker runtime, không gửi SMS/Zalo thật, không đổi API/Gateway/FE.
+- Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Billing Summary Contract
+### Slide 1 - Provider Selection
 
-`TenantBillingRefundProviderOutboxSummaryResponse` trả `total`, các count theo status worker, `oldestQueuedAtUtc`, `latestFailedAtUtc`, và `source` cho read-model operator.
+`AddNotificationServiceInfrastructure` chọn `SmtpNotificationDeliveryProviderClient`, `HttpNotificationDeliveryProviderClient`, hoặc unavailable provider theo `NotificationDeliveryWorker:Provider`.
 
-### Slide 2 - Billing Service Read Boundary
+### Slide 2 - SMS/Zalo Config Boundary
 
-`TenantBillingOperationHandler.GetRefundProviderOutboxSummaryAsync` validate tenant id và gọi repository; Dapper query chỉ đọc trong `billing.refund_provider_outbox` với filter `tenant_id = @TenantId`.
+`NotificationDeliveryWorkerOptions` chỉ cho enabled worker chạy với endpoint HTTP tuyệt đối, timeout dương, header name hợp lệ, và API key đọc từ env riêng cho SMS/Zalo.
 
-### Slide 3 - API Gateway Boundary
+### Slide 3 - Safe Provider Payload
 
-API Gateway thêm route Owner-only và forward qua `IBillingServiceClient`/`BillingServiceClient`; Gateway không đọc DB và vẫn forward owner role/correlation id.
+HTTP provider gửi metadata outbox/work item + `providerPayload` JSON đã queue sẵn; response provider reference chỉ đọc các field an toàn như `providerReference/messageId/id/reference`.
 
 ### Slide 4 - Acceptance
 
-- Owner-only summary endpoint tồn tại ở Billing Service và Gateway.
-- Summary chỉ đọc dữ liệu tenant-scoped của Billing Service.
-- Count status gồm total/queued/claimed/failed/sent/cancelled.
-- Test stubs compile-compatible ở source level; không chạy test/build theo owner override.
+- Provider `SmsHttpApi` chỉ xử lý `sms`; provider `ZaloHttpApi` chỉ xử lý `zalo-oa`.
+- `in-app` vẫn trả local success để không đánh dấu local inbox delivery là provider failure.
+- Email vẫn thuộc SMTP provider slice; channel ngoài provider trả failure an toàn.
+- Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -60,7 +60,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): summarize refund provider outbox`
+- Commit message: `feat(notifications): add sms zalo http delivery provider`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -114,7 +114,9 @@ One loop commit after backend + docs handoff are source-local:
 - `BE-BILLING-REFUND-HTTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-INAPP-PROVIDER-01` implemented source-local/no-test in current loop.
 - `BE-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
-- Next active candidate after commit: SMS/Zalo Notification provider, Billing webhook/settlement, or another provider-free audit/read-model slice.
+- `FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-SUMMARY-WIRE-01` implemented/committed/no-test in current loop.
+- `BE-NOTIFICATION-DELIVERY-SMS-ZALO-HTTP-PROVIDER-CONFIG-01` implemented/committed/no-test in current loop.
+- Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index

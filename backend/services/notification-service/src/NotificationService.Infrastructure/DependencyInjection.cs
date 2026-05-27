@@ -33,6 +33,16 @@ public static class DependencyInjection
         {
             services.AddScoped<INotificationDeliveryProviderClient, SmtpNotificationDeliveryProviderClient>();
         }
+        else if (IsHttpNotificationDeliveryProvider(configuration))
+        {
+            services.AddHttpClient<INotificationDeliveryProviderClient, HttpNotificationDeliveryProviderClient>((serviceProvider, httpClient) =>
+            {
+                var options = serviceProvider
+                    .GetRequiredService<Microsoft.Extensions.Options.IOptions<NotificationDeliveryWorkerOptions>>()
+                    .Value;
+                httpClient.Timeout = options.ProviderTimeout;
+            });
+        }
         else
         {
             services.AddScoped<INotificationDeliveryProviderClient, UnavailableNotificationDeliveryProviderClient>();
@@ -70,5 +80,12 @@ public static class DependencyInjection
     {
         var provider = configuration[$"{NotificationDeliveryWorkerOptions.SectionName}:Provider"];
         return string.Equals(provider, NotificationDeliveryWorkerOptions.SmtpProvider, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsHttpNotificationDeliveryProvider(IConfiguration configuration)
+    {
+        var provider = configuration[$"{NotificationDeliveryWorkerOptions.SectionName}:Provider"];
+        return string.Equals(provider, NotificationDeliveryWorkerOptions.SmsHttpProvider, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(provider, NotificationDeliveryWorkerOptions.ZaloHttpProvider, StringComparison.OrdinalIgnoreCase);
     }
 }
