@@ -6,38 +6,38 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01 - Implemented/committed/no-test.**
+**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-01 - Implemented/committed/no-test.**
 
 Goal:
-- Thêm thao tác provider-free để Owner Admin hủy một refund provider outbox trước khi payment provider worker claim/send.
+- Thêm thao tác provider-free để Clinic Admin hủy một notification delivery outbox trước khi Email/SMS/Zalo/In-app provider worker claim/send.
 
 Why now:
-- Refund provider outbox đã có read/detail/retry và schema đã hỗ trợ status `cancelled`, nhưng UI/backend chưa có cancel action cho queue chưa gửi provider.
-- Slice này là vận hành provider-free, không gọi payment provider thật.
+- Notification delivery outbox đã có read/detail/retry nhưng chưa có cancel action cho queue chưa gửi provider.
+- Slice này là vận hành provider-free, không gọi provider delivery thật.
 
 Out of scope:
-- Không tạo migration mới; dùng bảng `billing.refund_provider_outbox` đã có.
-- Không tạo payment provider worker, webhook, settlement mutation hoặc provider send thật.
+- Không tạo Email/SMS/Zalo/In-app provider worker, webhook hoặc provider send thật.
 - Không cancel row `claimed/sent/cancelled`; chỉ cho `queued-provider-free/failed`.
-- Không chạy Billing runtime smoke/PostgreSQL migration apply.
+- Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
 ### Slide 1 - Backend Cancel
 
-Billing Service thêm `POST /refund-provider-outbox/{outboxId}/cancel`, validate `tenantId/outboxId/reason/requestedBy`, chỉ chuyển `queued-provider-free/failed` sang `cancelled`.
+Notification Service thêm `POST /delivery-outbox/{outboxId}/cancel`, validate `tenantId/outboxId/reason/requestedBy`, chỉ chuyển `queued-provider-free/failed` sang `cancelled`.
 
 ### Slide 2 - Gateway Forwarding
 
-API Gateway forward route cancel qua `IBillingServiceClient`, giữ Owner Super Admin guard/correlation header, không query DB.
+API Gateway forward route cancel qua `INotificationServiceClient`, giữ Clinic Admin tenant guard/correlation header, không query DB.
 
 ### Slide 3 - Frontend Panel
 
-Shared FE Owner Billing types/API adapter/app client expose cancel action. Owner Admin Billing Detail hiển thị `Cancel queue` cho row hợp lệ, cập nhật selected detail/list và giữ retry/detail behavior.
+Shared FE notification types/API adapter/app client expose cancel action. Clinic Admin Notification Preferences hiển thị `Cancel queue` cho row hợp lệ, cập nhật selected detail/list và giữ retry/detail behavior.
 
 ### Slide 4 - Acceptance
 
+- Migration cho phép status `cancelled` trên `notification.tenant_notification_delivery_outbox`.
 - Cancel chỉ update row tenant-scoped theo `tenant_id + outboxId`.
 - Chỉ `queued-provider-free/failed` được chuyển sang `cancelled`.
 - Gateway forward-only, không query DB trực tiếp.
@@ -61,7 +61,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(reports): inspect export audit detail`
+- Commit message: `feat(notifications): cancel delivery outbox queue`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -107,6 +107,7 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DETAIL-01` committed in current loop.
 - `BE/FE-CAD-REPORTS-EXPORT-AUDIT-DETAIL-01` committed in current loop.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-01` committed in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-01` committed in current loop.
 - Next active candidate after commit: Billing provider worker prep or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

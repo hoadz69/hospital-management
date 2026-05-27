@@ -528,6 +528,36 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             cancellationToken: cancellationToken));
     }
 
+    /// <inheritdoc />
+    public async Task<TenantNotificationDeliveryOutboxItem?> CancelDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        await using var db = CreateConnection();
+        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+            $"""
+            UPDATE notification.tenant_notification_delivery_outbox
+            SET status = 'cancelled',
+                claimed_at_utc = null,
+                completed_at_utc = now(),
+                last_error = null,
+                provider_payload_json = provider_payload_json || jsonb_build_object(
+                    'cancelRequestedBy', @RequestedBy,
+                    'cancelReason', @Reason,
+                    'cancelRequestedAtUtc', now()
+                )
+            WHERE tenant_id = @TenantId
+              AND id = @OutboxId
+              AND status in ('queued-provider-free', 'failed')
+            RETURNING {DeliveryOutboxSelectColumns}
+            """,
+            new { TenantId = tenantId, OutboxId = outboxId, RequestedBy = requestedBy, Reason = reason },
+            cancellationToken: cancellationToken));
+    }
+
     private NpgsqlConnection CreateConnection() => new(_connectionString);
 
     private static Task InsertReadAuditAsync(

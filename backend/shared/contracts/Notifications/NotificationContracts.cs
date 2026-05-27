@@ -243,6 +243,15 @@ public sealed record RetryTenantNotificationDeliveryOutboxRequest(
     string Reason);
 
 /// <summary>
+/// Request hủy một delivery outbox chưa gửi provider trong phạm vi tenant.
+/// </summary>
+/// <param name="RequestedBy">Actor thao tác hủy để ghi vào payload audit an toàn.</param>
+/// <param name="Reason">Lý do hủy bắt buộc giúp vận hành truy vết quyết định.</param>
+public sealed record CancelTenantNotificationDeliveryOutboxRequest(
+    string RequestedBy,
+    string Reason);
+
+/// <summary>
 /// Response danh sách delivery outbox gần nhất của một tenant.
 /// </summary>
 /// <param name="Items">Các delivery intent provider-free đã ghi nhận theo tenant.</param>

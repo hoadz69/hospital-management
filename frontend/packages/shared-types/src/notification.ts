@@ -129,6 +129,11 @@ export type RetryTenantNotificationDeliveryOutboxRequest = {
   reason: string;
 };
 
+export type CancelTenantNotificationDeliveryOutboxRequest = {
+  requestedBy: string;
+  reason: string;
+};
+
 export type TenantNotificationDeliveryOutboxListResponse = {
   items: TenantNotificationDeliveryOutboxItem[];
   total: number;

@@ -6,21 +6,21 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-CANCEL-WIRE-01 - Implemented/committed/no-test.**
+**FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-CANCEL-WIRE-01 - Implemented/committed/no-test.**
 
 Goal:
-- Owner Admin Tenant Billing Detail cho phép hủy refund provider queue rows chưa gửi provider, giữ list/detail/retry behavior hiện tại.
+- Clinic Admin Notification Preferences cho phép hủy notification delivery provider queue rows chưa gửi provider, giữ list/detail/retry behavior hiện tại.
 
 Scope:
-- `frontend/packages/shared-types/src/ownerBilling.ts`
-- `frontend/packages/api-client/src/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
 - Không đổi layout/Figma.
-- Không tạo payment provider worker/webhook/settlement UI.
+- Không tạo Email/SMS/Zalo/In-app provider worker UI.
 - Không tạo drawer mới; dùng inline provider queue actions hiện có.
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke theo owner no-test instruction.
 
@@ -28,24 +28,24 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ provider queue panel hiện có. Row `queued-provider-free/failed` có `Cancel queue`; click gọi API cancel, cập nhật selected detail/list và status message.
+Notification Preferences giữ provider queue panel hiện có. Row `queued-provider-free/failed` có `Cancel queue`; click gọi API cancel, cập nhật selected detail/list và status message.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `cancelRefundProviderOutbox`; app-level client bọc API/error fallback giống retry/detail provider queue.
+Shared Clinic Operations API adapter thêm `cancelTenantNotificationDeliveryOutbox`; app-level client bọc API/error fallback giống retry/detail provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
 - Cancel API mode gửi reason/requestedBy và cập nhật selected detail/list.
 - Chỉ render action cho `queued-provider-free/failed`.
-- Error state không phá Billing detail, provider payload inspect hoặc retry behavior.
+- Error state không phá Notification Preferences, provider payload inspect hoặc retry behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
 
 Run allowed:
 - `git diff --check`
-- GitNexus impact for Reports client/page symbols before edit.
+- GitNexus impact for Notification client/page symbols before edit.
 - GitNexus detect before commit.
 
 Skipped:
@@ -67,6 +67,7 @@ Skipped:
 - Notification delivery outbox payload inspect committed in current loop.
 - Reports export audit detail inspect committed in current loop.
 - Billing refund provider outbox cancel action committed in current loop.
+- Notification delivery outbox cancel action committed in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 
@@ -80,7 +81,7 @@ Skipped:
 ## Blockers / Caveats
 
 - FE typecheck/build/browser smoke đang bị skip theo owner no-test instruction.
-- Runtime smoke cần Report Service migration/runtime env, đang skip trong loop này.
+- Runtime smoke cần Notification Service migration/runtime env, đang skip trong loop này.
 - Không push. Owner đã yêu cầu commit sau một lượt Full Team.
 
 ## Archive Index

@@ -160,6 +160,22 @@ public interface ITenantNotificationRepository
         string requestedBy,
         string reason,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Hủy delivery outbox queued/failed trước khi provider worker claim và ghi metadata hủy an toàn vào payload.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery intent.</param>
+    /// <param name="outboxId">ID delivery outbox cần hủy.</param>
+    /// <param name="requestedBy">Actor thao tác hủy đã validate.</param>
+    /// <param name="reason">Lý do hủy đã validate.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Delivery intent sau khi hủy, hoặc null nếu row/status không khớp.</returns>
+    Task<TenantNotificationDeliveryOutboxItem?> CancelDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        string requestedBy,
+        string reason,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

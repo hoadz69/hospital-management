@@ -47,6 +47,12 @@ public sealed class TenantNotificationHandler
         "failed"
     };
 
+    private static readonly HashSet<string> CancellableDeliveryOutboxStatuses = new(StringComparer.Ordinal)
+    {
+        "queued-provider-free",
+        "failed"
+    };
+
     private readonly ITenantNotificationRepository _repository;
 
     /// <summary>
@@ -420,6 +426,79 @@ public sealed class TenantNotificationHandler
         return retried is null
             ? Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.NotFound)
             : Result<TenantNotificationDeliveryOutboxItem>.Success(retried);
+    }
+
+    /// <summary>
+    /// Hủy một delivery outbox provider-free trước khi worker/provider thật xử lý.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu delivery outbox.</param>
+    /// <param name="outboxId">ID delivery outbox cần hủy.</param>
+    /// <param name="request">Request hủy từ API layer.</param>
+    /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
+    /// <returns>Delivery outbox sau khi hủy hoặc lỗi validation/not-found.</returns>
+    public async Task<Result<TenantNotificationDeliveryOutboxItem>> CancelDeliveryOutboxAsync(
+        Guid tenantId,
+        Guid outboxId,
+        CancelTenantNotificationDeliveryOutboxRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (tenantId == Guid.Empty)
+        {
+            validationErrors["tenantId"] = ["Tenant id must be a non-empty GUID."];
+        }
+
+        if (outboxId == Guid.Empty)
+        {
+            validationErrors["outboxId"] = ["Notification delivery outbox id must be a non-empty GUID."];
+        }
+
+        if (request is null)
+        {
+            validationErrors["request"] = ["Notification delivery outbox cancel request is required."];
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.Reason))
+            {
+                validationErrors["reason"] = ["Reason is required for notification delivery outbox cancel."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.RequestedBy))
+            {
+                validationErrors["requestedBy"] = ["RequestedBy is required for notification delivery outbox cancel."];
+            }
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.Validation(validationErrors));
+        }
+
+        var current = await _repository.GetDeliveryOutboxAsync(tenantId, outboxId, cancellationToken);
+        if (current is null)
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.NotFound);
+        }
+
+        if (!CancellableDeliveryOutboxStatuses.Contains(current.Status))
+        {
+            return Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["status"] = [$"Notification delivery outbox status '{current.Status}' cannot be cancelled."]
+                }));
+        }
+
+        var cancelled = await _repository.CancelDeliveryOutboxAsync(
+            tenantId,
+            outboxId,
+            request!.RequestedBy.Trim(),
+            request.Reason.Trim(),
+            cancellationToken);
+        return cancelled is null
+            ? Result<TenantNotificationDeliveryOutboxItem>.Failure(NotificationErrors.NotFound)
+            : Result<TenantNotificationDeliveryOutboxItem>.Success(cancelled);
     }
 
     private const string InvalidTypeSentinel = "__invalid_notification_type__";

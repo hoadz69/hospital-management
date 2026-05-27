@@ -157,6 +157,23 @@ public static class NotificationGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayRetryTenantNotificationDeliveryOutbox");
 
+        // Forward cancel delivery outbox; Gateway giữ tenant guard và không claim provider work.
+        group.MapPost("/delivery-outbox/{outboxId:guid}/cancel", async (
+            Guid tenantId,
+            Guid outboxId,
+            INotificationServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.CancelTenantNotificationDeliveryOutboxAsync(
+                tenantId,
+                outboxId,
+                httpContext.Request.Body,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayCancelTenantNotificationDeliveryOutbox");
+
         // Forward test probe provider-free; Notification Service ghi audit, Gateway không gọi provider delivery.
         group.MapPost("/test-probes", async (
             Guid tenantId,

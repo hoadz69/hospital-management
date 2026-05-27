@@ -6,6 +6,7 @@ import type {
   AppointmentStatusAuditEntry,
   AppointmentStatusAuditListResponse,
   BookingSource,
+  CancelTenantNotificationDeliveryOutboxRequest,
   ClinicService,
   CreateAppointmentRequest,
   CreatePatientRequest,
@@ -261,6 +262,10 @@ export type ClinicOperationsClient = {
   retryTenantNotificationDeliveryOutbox(
     outboxId: string,
     request: RetryTenantNotificationDeliveryOutboxRequest
+  ): Promise<TenantNotificationDeliveryOutboxItem>;
+  cancelTenantNotificationDeliveryOutbox(
+    outboxId: string,
+    request: CancelTenantNotificationDeliveryOutboxRequest
   ): Promise<TenantNotificationDeliveryOutboxItem>;
   registerTenantNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
@@ -1241,6 +1246,17 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
     async retryTenantNotificationDeliveryOutbox(outboxId, request) {
       const raw = await http.request<BackendTenantNotificationDeliveryOutboxItem>(
         `/api/tenants/${tenantId()}/notifications/delivery-outbox/${encodeURIComponent(outboxId)}/retry`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptNotificationDeliveryOutboxItem(raw);
+    },
+
+    async cancelTenantNotificationDeliveryOutbox(outboxId, request) {
+      const raw = await http.request<BackendTenantNotificationDeliveryOutboxItem>(
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox/${encodeURIComponent(outboxId)}/cancel`,
         {
           method: "POST",
           body: request

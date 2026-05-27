@@ -7,6 +7,7 @@ import type {
   AppointmentListQuery,
   AppointmentStatus,
   AppointmentStatusAuditEntry,
+  CancelTenantNotificationDeliveryOutboxRequest,
   ClinicService,
   CreateAppointmentRequest,
   CreatePatientRequest,
@@ -110,6 +111,10 @@ export type ClinicOperationsClient = {
   retryNotificationDeliveryOutbox(
     outboxId: string,
     request: RetryTenantNotificationDeliveryOutboxRequest
+  ): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem>>;
+  cancelNotificationDeliveryOutbox(
+    outboxId: string,
+    request: CancelTenantNotificationDeliveryOutboxRequest
   ): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem>>;
   registerNotificationTestProbe(
     request: RegisterTenantNotificationTestProbeRequest
@@ -741,6 +746,37 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
 
         return {
           items: createMockNotificationDeliveryOutboxRetryResponse(outboxId, options.tenantId),
+          source: "mock"
+        };
+      }
+    },
+
+    async cancelNotificationDeliveryOutbox(outboxId, request) {
+      const fallback = () => ({
+        ...createMockNotificationDeliveryOutboxRetryResponse(outboxId, options.tenantId),
+        eventLabel: "Local delivery cancel",
+        status: "local-fallback"
+      });
+
+      if (!realClient) {
+        return {
+          items: fallback(),
+          source: "mock"
+        };
+      }
+
+      try {
+        return {
+          items: await realClient.cancelTenantNotificationDeliveryOutbox(outboxId, request),
+          source: "api"
+        };
+      } catch (error) {
+        if (!fallbackEnabled) {
+          throw error;
+        }
+
+        return {
+          items: fallback(),
           source: "mock"
         };
       }

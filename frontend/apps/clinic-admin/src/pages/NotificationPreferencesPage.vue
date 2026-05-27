@@ -45,6 +45,7 @@ const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
+const cancellingDeliveryOutboxId = ref<string | null>(null);
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
 
 onMounted(() => {
@@ -113,6 +114,10 @@ function canRetryDeliveryOutbox(status: string) {
   return status === "failed";
 }
 
+function canCancelDeliveryOutbox(status: string) {
+  return status === "queued-provider-free" || status === "failed";
+}
+
 function formatProviderPayload(payload: string) {
   try {
     return JSON.stringify(JSON.parse(payload), null, 2);
@@ -165,6 +170,41 @@ async function retryDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
     preferenceStatus.value = `${row.eventLabel}: không retry được provider queue.`;
   } finally {
     retryingDeliveryOutboxId.value = null;
+  }
+}
+
+async function cancelDeliveryOutbox(row: TenantNotificationDeliveryOutboxItem) {
+  cancellingDeliveryOutboxId.value = row.id;
+  preferenceStatus.value = `${row.eventLabel}: đang hủy provider queue cho ${row.channel}.`;
+
+  try {
+    const response = await clinicOperationsClient.cancelNotificationDeliveryOutbox(row.id, {
+      requestedBy: "clinic-admin",
+      reason: `notification.delivery-outbox.cancel.${row.channel}`
+    });
+    deliveryOutboxSource.value = response.source;
+    deliveryOutboxRows.value = [
+      response.items,
+      ...deliveryOutboxRows.value.filter((item) => item.id !== response.items.id)
+    ].slice(0, 5);
+    if (selectedDeliveryOutboxDetail.value?.id === response.items.id) {
+      selectedDeliveryOutboxDetail.value = {
+        ...selectedDeliveryOutboxDetail.value,
+        status: response.items.status
+      };
+    }
+
+    preferenceStatus.value =
+      response.source === "api"
+        ? `${response.items.eventLabel}: provider queue đã hủy trước khi worker claim.`
+        : `${row.eventLabel}: cancel giữ ở local fallback vì API runtime chưa khả dụng.`;
+    if (response.source === "api") {
+      await loadNotificationDeliveryOutbox();
+    }
+  } catch {
+    preferenceStatus.value = `${row.eventLabel}: không hủy được provider queue.`;
+  } finally {
+    cancellingDeliveryOutboxId.value = null;
   }
 }
 
@@ -423,6 +463,15 @@ async function recordProbeAction() {
               @click="retryDeliveryOutbox(row)"
             >
               Retry
+            </button>
+            <button
+              v-if="canCancelDeliveryOutbox(row.status)"
+              type="button"
+              class="queue-cancel-button"
+              :disabled="cancellingDeliveryOutboxId === row.id"
+              @click="cancelDeliveryOutbox(row)"
+            >
+              {{ cancellingDeliveryOutboxId === row.id ? "Cancelling" : "Cancel queue" }}
             </button>
           </div>
           <pre
@@ -782,7 +831,25 @@ async function recordProbeAction() {
   cursor: pointer;
 }
 
+.queue-cancel-button {
+  min-height: 30px;
+  border: 1px solid color-mix(in srgb, var(--color-status-danger) 38%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--color-status-danger) 8%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
 .queue-retry-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.queue-cancel-button:disabled {
   cursor: wait;
   opacity: 0.62;
 }
