@@ -210,6 +210,7 @@ public interface IBillingServiceClient
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem refund ledger.</param>
     /// <param name="limit">So dong toi da can doc, null de Billing Service dung mac dinh.</param>
+    /// <param name="status">Trang thai refund ledger can loc, null neu doc moi trang thai.</param>
     /// <param name="ownerRole">Role Owner tu request header.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
@@ -217,6 +218,7 @@ public interface IBillingServiceClient
     Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);

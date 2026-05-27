@@ -18,6 +18,7 @@ import type {
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
+  OwnerBillingRefundLedgerListQuery,
   OwnerBillingRefundLedgerSummary,
   OwnerBillingUsageDetail,
   OwnerTenantBillingDetail
@@ -49,7 +50,7 @@ export type OwnerBillingClient = {
     operationId: string,
     request: OwnerBillingOperationRetryRequest
   ): Promise<OwnerBillingOperation>;
-  listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
+  listRefundLedger(tenantId: string, query?: OwnerBillingRefundLedgerListQuery): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
@@ -202,8 +203,8 @@ function createAppOwnerBillingClient(options: {
     retryBillingOperation(tenantId, operationId, request) {
       return realClient.retryBillingOperation(tenantId, operationId, request);
     },
-    listRefundLedger(tenantId, limit) {
-      return realClient.listRefundLedger(tenantId, limit);
+    listRefundLedger(tenantId, query) {
+      return realClient.listRefundLedger(tenantId, query);
     },
     getRefundLedgerSummary(tenantId) {
       return realClient.getRefundLedgerSummary(tenantId);

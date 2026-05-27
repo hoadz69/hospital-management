@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-USAGE-DETAIL-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-REFUND-LEDGER-LIST-FILTER-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -24,26 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Usage Detail
+### Current Slice - Refund Ledger List Filter
 
-- Shared/app Owner Billing clients expose `getTenantBillingUsageDetail`.
-- Tenant Billing Detail usage `View detail` calls detail API for UUID usage rows.
-- UI renders used/limit/unit/source inline.
-- Existing summary, operation intent, invoice detail, payment receipt, plan-change detail, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose refund ledger list query `limit/status`.
+- Tenant Billing Detail refund ledger panel adds a status select and refreshes list API-backed.
+- Existing refund ledger summary/detail, operation intent, invoice detail, payment receipt, plan-change detail, usage detail, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Usage cards có `View detail` API-backed khi usage id là UUID; detail hiển thị inline dưới usage grid.
+Tenant Billing Detail giữ billing summary card hiện có. Refund ledger panel có status select cạnh refresh button.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm usage detail read; app-level client chuyển request xuống API adapter giống invoice/payment/plan-change detail.
+Shared Owner Billing API adapter chuyển `limit/status` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Usage detail API mode hiển thị detail đúng tenant/usage khi API trả về.
-- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, invoice/payment/plan-change detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Refund ledger filter API mode hiển thị danh sách đúng tenant/status khi API trả về.
+- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, invoice/payment/plan-change/usage detail, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -87,6 +86,7 @@ Skipped:
 - Billing invoice detail wiring committed/no-test.
 - Billing plan change detail wiring committed/no-test.
 - Billing usage detail wiring committed/no-test.
+- Billing refund ledger status filter wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

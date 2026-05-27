@@ -44,6 +44,14 @@ public sealed class TenantBillingOperationHandler
         "failed",
         "cancelled"
     };
+    private static readonly HashSet<string> RefundLedgerStatuses = new(StringComparer.Ordinal)
+    {
+        "requested",
+        "processing",
+        "settled",
+        "failed",
+        "cancelled"
+    };
     private static readonly HashSet<string> CancellableRefundProviderOutboxStatuses = new(StringComparer.Ordinal)
     {
         "queued-provider-free",
@@ -406,16 +414,29 @@ public sealed class TenantBillingOperationHandler
     public async Task<Result<TenantBillingRefundLedgerListResponse>> ListRefundLedgerAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         CancellationToken cancellationToken)
     {
+        var validationErrors = new Dictionary<string, string[]>();
         var tenantError = ValidateTenantId(tenantId);
         if (tenantError is not null)
         {
             return Result<TenantBillingRefundLedgerListResponse>.Failure(tenantError);
         }
 
+        var normalizedStatus = NormalizeOptional(status);
+        if (normalizedStatus is not null && !RefundLedgerStatuses.Contains(normalizedStatus))
+        {
+            validationErrors["status"] = ["Unsupported billing refund ledger status."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result<TenantBillingRefundLedgerListResponse>.Failure(Validation(validationErrors));
+        }
+
         var rowLimit = Math.Clamp(limit.GetValueOrDefault(20), 1, 50);
-        var rows = await _repository.ListRefundLedgerAsync(tenantId, rowLimit, cancellationToken);
+        var rows = await _repository.ListRefundLedgerAsync(tenantId, rowLimit, normalizedStatus, cancellationToken);
         return Result<TenantBillingRefundLedgerListResponse>.Success(new TenantBillingRefundLedgerListResponse(tenantId, rows));
     }
 

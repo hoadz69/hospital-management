@@ -213,13 +213,14 @@ public sealed class BillingServiceClient : IBillingServiceClient
     public async Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var path = limit is null
-            ? $"/api/owner/tenants/{tenantId}/billing/refund-ledger"
-            : $"/api/owner/tenants/{tenantId}/billing/refund-ledger?limit={limit.Value}";
+        var path = $"/api/owner/tenants/{tenantId}/billing/refund-ledger{BuildQueryString(
+            ("limit", limit?.ToString()),
+            ("status", status))}";
         var request = new HttpRequestMessage(HttpMethod.Get, path);
         AddForwardHeaders(request, ownerRole, correlationId);
 

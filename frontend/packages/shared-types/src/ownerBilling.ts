@@ -175,6 +175,11 @@ export type OwnerBillingRefundLedgerList = {
   items: OwnerBillingRefundLedger[];
 };
 
+export type OwnerBillingRefundLedgerListQuery = {
+  limit?: number;
+  status?: OwnerBillingRefundLedger["status"];
+};
+
 export type OwnerBillingRefundLedgerSummary = {
   tenantId: string;
   total: number;

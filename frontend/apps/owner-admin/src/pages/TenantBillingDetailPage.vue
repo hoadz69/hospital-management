@@ -72,6 +72,7 @@ const refundLedgerError = ref<string | null>(null);
 const refundLedgerSummary = ref<OwnerBillingRefundLedgerSummary | null>(null);
 const refundLedgerSummaryLoading = ref(false);
 const refundLedgerSummaryError = ref<string | null>(null);
+const refundLedgerStatusFilter = ref<OwnerBillingRefundLedger["status"] | "all">("all");
 const selectedRefundLedger = ref<OwnerBillingRefundLedger | null>(null);
 const selectedRefundLedgerLoading = ref(false);
 const selectedRefundLedgerError = ref<string | null>(null);
@@ -337,6 +338,14 @@ const operationTypeFilters: Array<{ label: string; value: OwnerBillingOperationT
   { label: "Change plan", value: "plan-change" },
   { label: "Suspend review", value: "suspension-review" }
 ];
+const refundLedgerStatusFilters: Array<{ label: string; value: OwnerBillingRefundLedger["status"] | "all" }> = [
+  { label: "All statuses", value: "all" },
+  { label: "Requested", value: "requested" },
+  { label: "Processing", value: "processing" },
+  { label: "Settled", value: "settled" },
+  { label: "Failed", value: "failed" },
+  { label: "Cancelled", value: "cancelled" }
+];
 
 function actionPending(label: string) {
   actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
@@ -493,7 +502,10 @@ async function refreshRefundLedger() {
   refundLedgerError.value = null;
 
   try {
-    const list = await ownerBillingClient.listRefundLedger(props.tenantId, 10);
+    const list = await ownerBillingClient.listRefundLedger(props.tenantId, {
+      limit: 10,
+      status: refundLedgerStatusFilter.value === "all" ? undefined : refundLedgerStatusFilter.value
+    });
     refundLedger.value = list.items;
     if (
       selectedRefundLedger.value &&
@@ -986,13 +998,23 @@ watch(() => props.tenantId, loadTenantBilling);
           <p class="operation-count">
             Refund ledger backlog: {{ refundLedgerBacklogCount }}
           </p>
-          <AppButton
-            label="Refresh refunds"
-            variant="secondary"
-            :loading="refundLedgerLoading || refundLedgerSummaryLoading"
-            :disabled="refundLedgerLoading || refundLedgerSummaryLoading"
-            @click="refreshRefunds"
-          />
+          <div class="operation-controls">
+            <label>
+              <span>Status</span>
+              <select v-model="refundLedgerStatusFilter" @change="refreshRefundLedger">
+                <option v-for="filter in refundLedgerStatusFilters" :key="filter.value" :value="filter.value">
+                  {{ filter.label }}
+                </option>
+              </select>
+            </label>
+            <AppButton
+              label="Refresh refunds"
+              variant="secondary"
+              :loading="refundLedgerLoading || refundLedgerSummaryLoading"
+              :disabled="refundLedgerLoading || refundLedgerSummaryLoading"
+              @click="refreshRefunds"
+            />
+          </div>
         </div>
         <div v-if="refundLedgerSummary" class="queue-summary" aria-label="Billing refund ledger summary">
           <span>Total {{ refundLedgerSummary.total }}</span>

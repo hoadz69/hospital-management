@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing usage detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing refund ledger list filter vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Usage Detail
+### Current Slice - Refund Ledger List Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/usage/{usageId}`.
-- Query boundary: `billing.usage_snapshots` chỉ đọc bằng `tenant_id = @TenantId and id = @UsageId`, không gọi provider/payment webhook.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/refund-ledger?limit=&status=`.
+- Query boundary: `billing.refund_ledger` chỉ đọc bằng `tenant_id = @TenantId` và optional whitelist `status`, không gọi provider/payment webhook.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail dùng `usageId` thật từ read model và render usage detail inline.
+- FE: Owner Admin Tenant Billing Detail thêm status select cho refund ledger list.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/usage/{usageId}` đọc chi tiết usage snapshot provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing/refund-ledger?status=` lọc refund ledger provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.usage_snapshots` với `tenant_id = @TenantId and id = @UsageId`; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.refund_ledger` với `tenant_id = @TenantId` và optional status đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm `View detail` cho usage row UUID, render used/limit/unit/source inline.
+Owner Admin Billing Detail thêm select status cho refund ledger rows và refresh list API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner + tenant/usage GUID and only returns matching tenant-owned usage row.
-- API Gateway route same path forwards headers/correlation without DB access.
-- FE shared/app clients expose usage detail and Tenant Billing Detail renders detail while preserving summary/operation/invoice/payment/plan-change/refund/provider queue behavior.
+- Billing Service route validates Owner + tenant GUID and rejects unsupported refund ledger status.
+- API Gateway forwards `limit/status` headers/correlation without DB access.
+- FE shared/app clients expose refund ledger query and Tenant Billing Detail filters ledger while preserving summary/detail/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): inspect billing usage`
+- Commit message: `feat(billing): filter refund ledger`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -133,6 +133,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-INVOICE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-PLAN-CHANGE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.
+- `BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

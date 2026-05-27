@@ -18,6 +18,7 @@ import type {
   OwnerBillingRefundProviderOutboxSummary,
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerList,
+  OwnerBillingRefundLedgerListQuery,
   OwnerBillingRefundLedgerSummary,
   OwnerBillingInvoiceStatus,
   OwnerBillingPaymentStatus,
@@ -215,7 +216,7 @@ export type OwnerBillingClient = {
     operationId: string,
     request: OwnerBillingOperationRetryRequest
   ): Promise<OwnerBillingOperation>;
-  listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
+  listRefundLedger(tenantId: string, query?: OwnerBillingRefundLedgerListQuery): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
   getRefundLedgerDetail(tenantId: string, refundLedgerId: string): Promise<OwnerBillingRefundLedger>;
   listRefundProviderOutbox(tenantId: string, limit?: number): Promise<OwnerBillingRefundProviderOutboxList>;
@@ -757,9 +758,14 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
         }
       );
     },
-    async listRefundLedger(tenantId, limit = 10) {
+    async listRefundLedger(tenantId, query) {
+      const params = new URLSearchParams();
+      params.set("limit", String(query?.limit ?? 10));
+      if (query?.status) {
+        params.set("status", query.status);
+      }
       const raw = await http.request<BackendBillingRefundLedgerList>(
-        `/api/owner/tenants/${tenantId}/billing/refund-ledger?limit=${limit}`
+        `/api/owner/tenants/${tenantId}/billing/refund-ledger?${params.toString()}`
       );
       return adaptRefundLedgerList(raw, tenantId);
     },

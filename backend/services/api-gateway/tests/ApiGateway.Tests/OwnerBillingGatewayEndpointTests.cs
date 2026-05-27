@@ -529,6 +529,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
             Guid tenantId,
             int? limit,
+            string? status,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)
