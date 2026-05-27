@@ -29,7 +29,15 @@ public static class DependencyInjection
             _ => new DapperTenantNotificationRepository(connectionString));
         services.AddScoped<INotificationDeliveryOutboxWorkerRepository>(
             _ => new DapperNotificationDeliveryOutboxWorkerRepository(connectionString));
-        services.AddScoped<INotificationDeliveryProviderClient, UnavailableNotificationDeliveryProviderClient>();
+        if (IsSmtpDeliveryProvider(configuration))
+        {
+            services.AddScoped<INotificationDeliveryProviderClient, SmtpNotificationDeliveryProviderClient>();
+        }
+        else
+        {
+            services.AddScoped<INotificationDeliveryProviderClient, UnavailableNotificationDeliveryProviderClient>();
+        }
+
         services.AddOptions<NotificationDeliveryWorkerOptions>()
             .Bind(configuration.GetSection(NotificationDeliveryWorkerOptions.SectionName))
             .Validate(options => options.PollDelay > TimeSpan.Zero, "NotificationDeliveryWorker PollDelay phai lon hon 0.")
@@ -56,5 +64,11 @@ public static class DependencyInjection
         }
 
         return connectionString;
+    }
+
+    private static bool IsSmtpDeliveryProvider(IConfiguration configuration)
+    {
+        var provider = configuration[$"{NotificationDeliveryWorkerOptions.SectionName}:Provider"];
+        return string.Equals(provider, NotificationDeliveryWorkerOptions.SmtpProvider, StringComparison.OrdinalIgnoreCase);
     }
 }

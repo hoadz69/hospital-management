@@ -6,6 +6,7 @@ File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet pl
 
 ## Active State
 
+- **BE-NOTIFICATION-DELIVERY-SMTP-PROVIDER-CONFIG-01**: Implemented/source-local/no-test per owner override. Notification Service Infrastructure now selects `SmtpNotificationDeliveryProviderClient` when `NotificationDeliveryWorker:Provider=Smtp`, validates worker-enabled SMTP host/from/port, reads SMTP password only from `CLINICSAAS_NOTIFICATION_DELIVERY_SMTP_PASSWORD`, sends only channel `email`, and returns sanitized failures for unsupported channels, missing recipient, invalid payload, or missing provider config. Worker remains disabled by default. No SMTP runtime send, SMS/Zalo/in-app provider, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01**: Implemented/source-local/no-test per owner override. Notification Service adds tenant-scoped Clinic Admin `GET /api/tenants/{tenantId}/notifications/delivery-outbox/summary`, aggregating total/queued/claimed/failed/sent/cancelled plus oldest queued and latest failed timestamps from Notification-owned outbox rows; API Gateway forwards the route without DB access. Clinic Admin FE wiring is paired in frontend dashboard. No provider send, worker claim, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE-NOTIFICATION-DELIVERY-WORKER-PREP-01**: Implemented/source-local/no-test per owner override. Notification Service adds Application delivery worker contracts/processor, a disabled-by-default hosted worker, provider-unconfigured guard, and Dapper claim/sent/failed transitions for `notification.tenant_notification_delivery_outbox`. Existing Clinic Admin delivery outbox list/detail/retry/cancel APIs are unchanged. No Email/SMS/Zalo/In-app provider real client, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE-BILLING-REFUND-PROVIDER-WORKER-PREP-01**: Implemented/source-local/no-test per owner override. Billing Service adds Application worker contracts/processor for refund provider outbox, a disabled-by-default hosted worker, provider-unconfigured guard, and Dapper claim/sent/failed transitions that keep updates inside Billing-owned `refund_provider_outbox`, `refund_ledger`, and `operation_requests`. Existing Owner Billing read/detail/retry/cancel APIs are unchanged. No payment provider real client, webhook/settlement, runtime smoke, migration apply, FE/BE tests, or build in this slice.
@@ -170,7 +171,7 @@ ACME staging gate recheck 2026-05-22: prepare env dry-run FAIL because account e
 
 ## Next
 
-1. Continue real Notification/Billing provider client/config or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
+1. Continue SMS/Zalo/in-app Notification provider, Billing payment provider client/config, or another provider-free audit/read-model slice, still no FE/BE tests/build while override remains active.
 2. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 3. Runtime-smoke Report export audit after Report Service migration/env/runtime are prepared.
 4. Runtime-smoke Billing refund ledger, Booking appointment audit/conflict, and Website CMS restore after migrations/seed are prepared.

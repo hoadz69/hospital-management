@@ -6,42 +6,42 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01 - Implemented/source-local/no-test.**
+**BE-NOTIFICATION-DELIVERY-SMTP-PROVIDER-CONFIG-01 - Implemented/source-local/no-test.**
 
 Goal:
-- Thêm summary read-model cho Notification delivery provider queue để Clinic Admin thấy backlog worker theo trạng thái mà không gọi provider thật.
+- Thêm SMTP provider client/config source-only cho Notification delivery worker để kênh `email` có adapter thật nhưng vẫn fail-safe khi runtime chưa cấu hình.
 
 Why now:
-- Notification delivery outbox đã có list/detail/retry/cancel và worker-prep; summary giúp vận hành nhận diện queued/claimed/failed/sent/cancelled trước khi bật provider thật.
-- Slice này chỉ đọc bảng outbox hiện có và forward qua Gateway; không tạo provider side effect hoặc migration mới.
+- Notification delivery outbox và worker prep đã có; bước tiếp theo nhỏ nhất là provider adapter cho email trước khi xử lý SMS/Zalo/in-app.
+- Slice này chỉ thêm Infrastructure SMTP adapter và options validation; không bật worker runtime và không gửi provider thật trong local loop.
 
 Out of scope:
-- Không tạo real Email/SMS/Zalo/In-app provider client, credentials, webhook, hoặc provider send thật.
-- Không đổi Figma/layout lớn; chỉ thêm summary card vào panel provider queue hiện có.
+- Không tạo SMS/Zalo/In-app provider client, credentials, webhook, hoặc provider send runtime.
+- Không đổi API/Gateway/FE.
 - Không chạy Notification runtime smoke/PostgreSQL migration apply.
 - Không chạy `dotnet test`, `dotnet build`, FE typecheck/build, browser smoke, runtime API smoke theo owner no-test instruction.
 
 ## Long Plan Slides
 
-### Slide 1 - Backend Read Model
+### Slide 1 - Provider Options
 
-Application thêm summary use case trên `TenantNotificationHandler`; Infrastructure đọc `notification.tenant_notification_delivery_outbox` bằng tenant filter và aggregate status counts.
+`NotificationDeliveryWorkerOptions` thêm `Provider=Smtp`, SMTP host/port/from/username/password-env settings, và fail-fast gate khi worker được bật mà provider config thiếu/placeholder.
 
-### Slide 2 - Gateway Boundary
+### Slide 2 - SMTP Adapter
 
-API Gateway forward-only route `/delivery-outbox/summary`, không đọc DB và vẫn giữ tenant/Clinic Admin guard.
+Infrastructure thêm `SmtpNotificationDeliveryProviderClient` cho channel `email`, parse safe provider payload JSON, yêu cầu recipient email trong payload, gửi bằng `System.Net.Mail`, và chỉ đọc password từ env var.
 
-### Slide 3 - Frontend Wiring
+### Slide 3 - Safe Failure Boundary
 
-Shared FE types/API adapter và Clinic Admin operations client expose summary; Notification Preferences render compact counts với mock fallback, không phá list/detail/retry/cancel.
+Unsupported channels, thiếu recipient, payload JSON lỗi, hoặc thiếu SMTP config trả về `NotificationDeliveryProviderResult.Failure` với mã lỗi an toàn; không ghi raw payload/secret.
 
 ### Slide 4 - Acceptance
 
-- Summary query luôn filter `tenant_id`.
-- Counts gồm total, queued-provider-free, claimed, failed, sent, cancelled.
-- Gateway forward-only, không đọc DB Notification.
-- FE hiển thị summary và refresh sau test-probe/retry/cancel API success.
-- Real provider remains out of scope.
+- Worker vẫn disabled mặc định khi không cấu hình.
+- `Provider=Smtp` đăng ký SMTP client thay placeholder.
+- Enabled worker chỉ pass config gate khi SMTP host/from/port hợp lệ.
+- SMTP password chỉ được lấy qua env var `CLINICSAAS_NOTIFICATION_DELIVERY_SMTP_PASSWORD`.
+- Non-email channel và invalid payload fail an toàn, không gọi provider ngoài scope.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
 
@@ -60,8 +60,8 @@ Skipped by instruction:
 
 ### Slide 6 - Commit Plan
 
-One loop commit after backend + frontend + docs handoff are source-local:
-- Commit message: `feat(notifications): summarize delivery queue`
+One loop commit after backend + docs handoff are source-local:
+- Commit message: `feat(notifications): add smtp delivery provider`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -111,7 +111,8 @@ One loop commit after backend + frontend + docs handoff are source-local:
 - `BE-BILLING-REFUND-PROVIDER-WORKER-PREP-01` implemented source-local/no-test in current loop.
 - `BE-NOTIFICATION-DELIVERY-WORKER-PREP-01` implemented source-local/no-test in current loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SUMMARY-01` implemented source-local/no-test in current loop.
-- Next active candidate after commit: real Notification/Billing provider client/config or another provider-free audit/read-model slice.
+- `BE-NOTIFICATION-DELIVERY-SMTP-PROVIDER-CONFIG-01` implemented source-local/no-test in current loop.
+- Next active candidate after commit: SMS/Zalo/in-app Notification provider, Billing payment provider client/config, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 
 ## Archive Index
