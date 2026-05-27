@@ -54,6 +54,20 @@ public interface IBillingServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward GET summary billing operation-intent cua mot tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant ma Owner Admin dang xem operation summary.</param>
+    /// <param name="ownerRole">Role Owner tu request header.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>HttpResponseMessage tu BillingService.</returns>
+    Task<HttpResponseMessage> GetBillingOperationSummaryAsync(
+        Guid tenantId,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward GET chi tiet billing operation-intent cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem operation.</param>

@@ -139,6 +139,23 @@ public sealed class TenantBillingOperationHandler
     }
 
     /// <summary>
+    /// Tong hop operation-intent billing cua mot tenant theo trang thai.
+    /// </summary>
+    public async Task<Result<TenantBillingOperationSummaryResponse>> GetOperationSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        var tenantError = ValidateTenantId(tenantId);
+        if (tenantError is not null)
+        {
+            return Result<TenantBillingOperationSummaryResponse>.Failure(tenantError);
+        }
+
+        var summary = await _repository.GetSummaryAsync(tenantId, cancellationToken);
+        return Result<TenantBillingOperationSummaryResponse>.Success(summary);
+    }
+
+    /// <summary>
     /// Doc refund ledger provider-free cua mot tenant.
     /// </summary>
     public async Task<Result<TenantBillingRefundLedgerListResponse>> ListRefundLedgerAsync(

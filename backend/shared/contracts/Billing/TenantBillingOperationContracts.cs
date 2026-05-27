@@ -46,6 +46,33 @@ public sealed record TenantBillingOperationListResponse(
     IReadOnlyCollection<TenantBillingOperationResponse> Items);
 
 /// <summary>
+/// Summary operation-intent billing cua mot tenant theo trang thai xu ly.
+/// </summary>
+/// <param name="TenantId">Tenant duoc tong hop operation intents.</param>
+/// <param name="Total">Tong so operation intent cua tenant.</param>
+/// <param name="Queued">So operation intent dang cho xu ly.</param>
+/// <param name="Processing">So operation intent dang duoc worker/provider xu ly.</param>
+/// <param name="Completed">So operation intent da hoan tat.</param>
+/// <param name="Failed">So operation intent xu ly loi.</param>
+/// <param name="Cancelled">So operation intent da bi huy.</param>
+/// <param name="OldestQueuedAtUtc">Thoi diem queued cu nhat con cho xu ly, null neu khong co backlog.</param>
+/// <param name="LatestFailedAtUtc">Thoi diem failed gan nhat, null neu chua co failure.</param>
+/// <param name="LatestCompletedAtUtc">Thoi diem completed gan nhat, null neu chua co operation hoan tat.</param>
+/// <param name="Source">Nguon du lieu read-model tra ve cho UI/operator.</param>
+public sealed record TenantBillingOperationSummaryResponse(
+    Guid TenantId,
+    int Total,
+    int Queued,
+    int Processing,
+    int Completed,
+    int Failed,
+    int Cancelled,
+    DateTimeOffset? OldestQueuedAtUtc,
+    DateTimeOffset? LatestFailedAtUtc,
+    DateTimeOffset? LatestCompletedAtUtc,
+    string Source);
+
+/// <summary>
 /// Row ledger refund provider-free cua mot tenant.
 /// </summary>
 /// <param name="RefundLedgerId">Dinh danh row ledger refund trong Billing Service.</param>

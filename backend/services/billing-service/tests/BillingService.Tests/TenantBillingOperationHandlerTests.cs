@@ -124,6 +124,25 @@ public sealed class TenantBillingOperationHandlerTests
             return Task.FromResult(item);
         }
 
+        public Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            var matches = _existingOperation?.TenantId == tenantId ? 1 : 0;
+            return Task.FromResult(new TenantBillingOperationSummaryResponse(
+                tenantId,
+                matches,
+                matches,
+                0,
+                0,
+                0,
+                0,
+                matches == 1 ? _existingOperation!.CreatedAtUtc : null,
+                null,
+                null,
+                "test-stub"));
+        }
+
         public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
             Guid tenantId,
             int limit,

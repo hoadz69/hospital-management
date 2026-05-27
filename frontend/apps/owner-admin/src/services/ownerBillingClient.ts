@@ -3,6 +3,7 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
+  OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
   OwnerBillingRefundProviderOutboxList,
@@ -23,6 +24,7 @@ export type OwnerBillingClient = {
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
@@ -68,6 +70,9 @@ function createAppOwnerBillingClient(options: {
       },
       async listBillingOperations() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before listing billing operations.");
+      },
+      async getBillingOperationSummary() {
+        throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing operation summary.");
       },
       async getBillingOperationDetail() {
         throw new Error("Owner billing API baseUrl is required. Set VITE_API_BASE_URL before reading billing operation detail.");
@@ -125,6 +130,9 @@ function createAppOwnerBillingClient(options: {
     },
     listBillingOperations(tenantId) {
       return realClient.listBillingOperations(tenantId);
+    },
+    getBillingOperationSummary(tenantId) {
+      return realClient.getBillingOperationSummary(tenantId);
     },
     getBillingOperationDetail(tenantId, operationId) {
       return realClient.getBillingOperationDetail(tenantId, operationId);

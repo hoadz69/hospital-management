@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-DETAIL-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-OPERATION-SUMMARY-01` committed/no-test.**
 
 Goal:
 - Chọn slice backend kế tiếp: Billing webhook/settlement, notification provider runtime config/smoke khi owner cho phép tests, hoặc một provider-free audit/read-model slice nhỏ khác.
 
 Why now:
-- Billing operation detail vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
+- Billing operation summary vừa hoàn tất và đã commit; plan này đang ở điểm dừng sạch cho lựa chọn slice tiếp theo.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -22,21 +22,21 @@ Out of scope:
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}` trả lại `TenantBillingOperationResponse` cho đúng tenant scope.
+`GET /api/owner/tenants/{tenantId}/billing/operation-requests/summary` trả lại `TenantBillingOperationSummaryResponse` cho đúng tenant scope.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc từ `billing.operation_requests` với `tenant_id = @TenantId and id = @OperationId`; không query cross-service và Gateway chỉ forward.
+Billing repository aggregate từ `billing.operation_requests` với `tenant_id = @TenantId`; không query cross-service và Gateway chỉ forward.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail gọi `getBillingOperationDetail` khi user chọn `Xem intent`, render inline detail trong summary card hiện có.
+Owner Admin Billing Detail gọi `getBillingOperationSummary` cùng operation list, render backlog/summary chips trong summary card hiện có.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/operation-requests/{operationId}` validates Owner + tenant/operation GUID and returns tenant-scoped detail or 404.
+- Billing Service route `GET /api/owner/tenants/{tenantId}/billing/operation-requests/summary` validates Owner + tenant GUID and returns tenant-scoped operation summary.
 - API Gateway route same path forwards without DB access.
-- FE shared/app clients expose detail and Tenant Billing Detail renders selected operation detail with existing operation list/refund ledger/provider queue behavior preserved.
+- FE shared/app clients expose summary and Tenant Billing Detail renders backlog chips with existing operation list/detail/refund ledger/provider queue behavior preserved.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -57,7 +57,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): inspect billing operation detail`
+- Commit message: `feat(billing): summarize billing operation intents`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -116,6 +116,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-REFUND-LEDGER-SUMMARY-01` committed at `d61b35b`.
 - `BE/FE-BILLING-REFUND-LEDGER-DETAIL-01` committed at `1db72cb`.
 - `BE/FE-BILLING-OPERATION-DETAIL-01` committed/no-test.
+- `BE/FE-BILLING-OPERATION-SUMMARY-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

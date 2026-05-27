@@ -2,6 +2,7 @@ import type {
   OwnerBillingOperation,
   OwnerBillingOperationList,
   OwnerBillingOperationRequest,
+  OwnerBillingOperationSummary,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxCancelRequest,
   OwnerBillingRefundProviderOutboxDetail,
@@ -78,6 +79,20 @@ type BackendBillingRefundLedger = {
   updatedAtUtc?: unknown;
 };
 
+type BackendBillingOperationSummary = {
+  tenantId?: unknown;
+  total?: unknown;
+  queued?: unknown;
+  processing?: unknown;
+  completed?: unknown;
+  failed?: unknown;
+  cancelled?: unknown;
+  oldestQueuedAtUtc?: unknown;
+  latestFailedAtUtc?: unknown;
+  latestCompletedAtUtc?: unknown;
+  source?: unknown;
+};
+
 type BackendBillingRefundLedgerList = {
   tenantId?: unknown;
   items?: BackendBillingRefundLedger[];
@@ -151,6 +166,7 @@ export type OwnerBillingClient = {
   requestPlanChange(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   requestSuspensionReview(tenantId: string, request: OwnerBillingOperationRequest): Promise<OwnerBillingOperation>;
   listBillingOperations(tenantId: string): Promise<OwnerBillingOperationList>;
+  getBillingOperationSummary(tenantId: string): Promise<OwnerBillingOperationSummary>;
   getBillingOperationDetail(tenantId: string, operationId: string): Promise<OwnerBillingOperation>;
   listRefundLedger(tenantId: string, limit?: number): Promise<OwnerBillingRefundLedgerList>;
   getRefundLedgerSummary(tenantId: string): Promise<OwnerBillingRefundLedgerSummary>;
@@ -311,6 +327,35 @@ function adaptRefundLedgerList(
           updatedAtUtc: toDateString(item.updatedAtUtc, "2026-05-21T10:00:00.000Z")
         }))
       : []
+  };
+}
+
+function adaptOperationSummary(
+  raw: BackendBillingOperationSummary,
+  requestedTenantId: string
+): OwnerBillingOperationSummary {
+  const tenantId = toString(raw.tenantId, requestedTenantId);
+  return {
+    tenantId,
+    total: toNumber(raw.total),
+    queued: toNumber(raw.queued),
+    processing: toNumber(raw.processing),
+    completed: toNumber(raw.completed),
+    failed: toNumber(raw.failed),
+    cancelled: toNumber(raw.cancelled),
+    oldestQueuedAtUtc:
+      raw.oldestQueuedAtUtc === null || raw.oldestQueuedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.oldestQueuedAtUtc, "2026-05-21T10:00:00.000Z"),
+    latestFailedAtUtc:
+      raw.latestFailedAtUtc === null || raw.latestFailedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.latestFailedAtUtc, "2026-05-21T10:00:00.000Z"),
+    latestCompletedAtUtc:
+      raw.latestCompletedAtUtc === null || raw.latestCompletedAtUtc === undefined
+        ? undefined
+        : toDateString(raw.latestCompletedAtUtc, "2026-05-21T10:00:00.000Z"),
+    source: toString(raw.source, "unknown")
   };
 }
 
@@ -507,6 +552,12 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
     },
     listBillingOperations(tenantId) {
       return http.request<OwnerBillingOperationList>(`/api/owner/tenants/${tenantId}/billing/operation-requests`);
+    },
+    async getBillingOperationSummary(tenantId) {
+      const raw = await http.request<BackendBillingOperationSummary>(
+        `/api/owner/tenants/${tenantId}/billing/operation-requests/summary`
+      );
+      return adaptOperationSummary(raw, tenantId);
     },
     getBillingOperationDetail(tenantId, operationId) {
       return http.request<OwnerBillingOperation>(

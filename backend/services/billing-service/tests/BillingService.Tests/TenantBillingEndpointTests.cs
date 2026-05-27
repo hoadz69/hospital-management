@@ -227,6 +227,25 @@ public sealed class TenantBillingEndpointTests
                 item.TenantId == tenantId && item.OperationId == operationId));
         }
 
+        public Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
+            Guid tenantId,
+            CancellationToken cancellationToken)
+        {
+            var items = _items.Where(item => item.TenantId == tenantId).ToList();
+            return Task.FromResult(new TenantBillingOperationSummaryResponse(
+                tenantId,
+                items.Count,
+                items.Count(item => item.Status == "queued"),
+                items.Count(item => item.Status == "processing"),
+                items.Count(item => item.Status == "completed"),
+                items.Count(item => item.Status == "failed"),
+                items.Count(item => item.Status == "cancelled"),
+                items.Where(item => item.Status == "queued").Select(item => item.CreatedAtUtc).DefaultIfEmpty().Min(),
+                items.Where(item => item.Status == "failed").Select(item => item.CreatedAtUtc).DefaultIfEmpty().Max(),
+                items.Where(item => item.Status == "completed").Select(item => item.CreatedAtUtc).DefaultIfEmpty().Max(),
+                "test-stub"));
+        }
+
         public Task<IReadOnlyCollection<TenantBillingRefundLedgerResponse>> ListRefundLedgerAsync(
             Guid tenantId,
             int limit,

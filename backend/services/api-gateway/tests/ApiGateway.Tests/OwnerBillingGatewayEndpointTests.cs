@@ -243,6 +243,33 @@ public sealed class OwnerBillingGatewayEndpointTests
             });
         }
 
+        public Task<HttpResponseMessage> GetBillingOperationSummaryAsync(
+            Guid tenantId,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+        {
+            LastOperationListTenantId = tenantId;
+            LastOwnerRole = ownerRole;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new TenantBillingOperationSummaryResponse(
+                    tenantId,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    new DateTimeOffset(2026, 5, 21, 10, 0, 0, TimeSpan.Zero),
+                    null,
+                    null,
+                    "read-model"))
+            });
+        }
+
         public Task<HttpResponseMessage> ListBillingRefundLedgerAsync(
             Guid tenantId,
             int? limit,

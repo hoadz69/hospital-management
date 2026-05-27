@@ -76,6 +76,20 @@ export type OwnerBillingOperationList = {
   items: OwnerBillingOperation[];
 };
 
+export type OwnerBillingOperationSummary = {
+  tenantId: string;
+  total: number;
+  queued: number;
+  processing: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  oldestQueuedAtUtc?: string;
+  latestFailedAtUtc?: string;
+  latestCompletedAtUtc?: string;
+  source: string;
+};
+
 export type OwnerBillingRefundLedger = {
   refundLedgerId: string;
   tenantId: string;

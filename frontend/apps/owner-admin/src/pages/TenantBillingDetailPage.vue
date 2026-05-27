@@ -2,6 +2,7 @@
 import type { TenantBillingTab } from "../components/tenantBillingDetailModel";
 import type {
   OwnerBillingOperation,
+  OwnerBillingOperationSummary,
   OwnerBillingOperationType,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
@@ -35,6 +36,9 @@ const operationCount = ref<number | null>(null);
 const operations = ref<OwnerBillingOperation[]>([]);
 const operationLoading = ref(false);
 const operationError = ref<string | null>(null);
+const operationSummary = ref<OwnerBillingOperationSummary | null>(null);
+const operationSummaryLoading = ref(false);
+const operationSummaryError = ref<string | null>(null);
 const selectedOperation = ref<OwnerBillingOperation | null>(null);
 const selectedOperationLoading = ref(false);
 const selectedOperationError = ref<string | null>(null);
@@ -79,6 +83,10 @@ const latestRefundProviderOutbox = computed(() =>
 const refundProviderBacklogCount = computed(() => {
   const summary = refundProviderOutboxSummary.value;
   return summary ? summary.queuedProviderFree + summary.claimed + summary.failed : latestRefundProviderOutbox.value.length;
+});
+const operationBacklogCount = computed(() => {
+  const summary = operationSummary.value;
+  return summary ? summary.queued + summary.processing + summary.failed : latestOperations.value.length;
 });
 const refundLedgerBacklogCount = computed(() => {
   const summary = refundLedgerSummary.value;
@@ -239,6 +247,28 @@ async function refreshOperationCount() {
   } finally {
     operationLoading.value = false;
   }
+}
+
+async function refreshOperationSummary() {
+  operationSummaryLoading.value = true;
+  operationSummaryError.value = null;
+
+  try {
+    operationSummary.value = await ownerBillingClient.getBillingOperationSummary(props.tenantId);
+  } catch (caught) {
+    operationSummaryError.value = caught instanceof Error
+      ? caught.message
+      : "Không tải được billing operation intent summary.";
+  } finally {
+    operationSummaryLoading.value = false;
+  }
+}
+
+async function refreshOperations() {
+  await Promise.all([
+    refreshOperationCount(),
+    refreshOperationSummary()
+  ]);
 }
 
 async function inspectOperation(operationId: string) {
@@ -450,7 +480,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
             ? await ownerBillingClient.requestPlanChange(props.tenantId, request)
             : await ownerBillingClient.requestSuspensionReview(props.tenantId, request);
 
-    await refreshOperationCount();
+    await refreshOperations();
     if (type === "refund") {
       await refreshRefunds();
       await refreshRefundProviderQueue();
@@ -521,7 +551,7 @@ async function loadTenantBilling() {
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
     actionStatus.value = billingSourceMessage(billingDetail.source);
-    await refreshOperationCount();
+    await refreshOperations();
     await refreshRefunds();
     await refreshRefundProviderQueue();
   } catch (caught) {
@@ -604,17 +634,38 @@ watch(() => props.tenantId, loadTenantBilling);
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
         <div class="operation-header">
-          <p v-if="operationCount !== null" class="operation-count">
-            Operation intents queued/listed for this tenant: {{ operationCount }}
+          <p class="operation-count">
+            Operation intent backlog: {{ operationBacklogCount }}
+            <span v-if="operationCount !== null"> · listed {{ operationCount }}</span>
           </p>
           <AppButton
             label="Refresh operations"
             variant="secondary"
-            :loading="operationLoading"
-            :disabled="operationLoading"
-            @click="refreshOperationCount"
+            :loading="operationLoading || operationSummaryLoading"
+            :disabled="operationLoading || operationSummaryLoading"
+            @click="refreshOperations"
           />
         </div>
+        <div v-if="operationSummary" class="queue-summary" aria-label="Billing operation intent summary">
+          <span>Total {{ operationSummary.total }}</span>
+          <span>Queued {{ operationSummary.queued }}</span>
+          <span>Processing {{ operationSummary.processing }}</span>
+          <span>Completed {{ operationSummary.completed }}</span>
+          <span>Failed {{ operationSummary.failed }}</span>
+          <span>Cancelled {{ operationSummary.cancelled }}</span>
+          <small v-if="operationSummary.oldestQueuedAtUtc">
+            Oldest queued: {{ formatDateTime(operationSummary.oldestQueuedAtUtc) }}
+          </small>
+          <small v-if="operationSummary.latestFailedAtUtc">
+            Latest failed: {{ formatDateTime(operationSummary.latestFailedAtUtc) }}
+          </small>
+          <small v-if="operationSummary.latestCompletedAtUtc">
+            Latest completed: {{ formatDateTime(operationSummary.latestCompletedAtUtc) }}
+          </small>
+        </div>
+        <p v-if="operationSummaryError" class="operation-error" role="status" aria-live="polite">
+          {{ operationSummaryError }}
+        </p>
         <p v-if="operationError" class="operation-error" role="status" aria-live="polite">
           {{ operationError }}
         </p>

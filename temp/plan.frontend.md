@@ -6,7 +6,7 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-DETAIL-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-OPERATION-SUMMARY-WIRE-01` committed/no-test.**
 
 Goal:
 - Pause FE unless a backend contract, visual request, or UI bug needs wiring.
@@ -26,16 +26,16 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Operation intent rows có `Xem intent` để tải detail theo tenant/operationId và render type/status/invoice/target-plan/actor/reason/time inline.
+Tenant Billing Detail giữ billing summary card hiện có. Operation intent summary hiển thị backlog/chips theo total/queued/processing/completed/failed/cancelled và mốc oldest/latest; operation intent rows/detail vẫn giữ `Xem intent`.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter thêm `getBillingOperationDetail`; app-level client bọc API/error fallback giống list operations/refund ledger/provider queue.
+Shared Owner Billing API adapter thêm `getBillingOperationSummary`; app-level client bọc API/error fallback giống list operations/refund ledger/provider queue.
 
 ### Slide 3 - Frontend Acceptance
 
-- Detail API mode render selected operation metadata.
-- Error fallback không phá Tenant Billing Detail, operation list, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
+- Summary API mode render operation backlog/status metadata.
+- Error fallback không phá Tenant Billing Detail, operation list/detail, refund ledger list/summary, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -70,6 +70,7 @@ Skipped:
 - Billing refund ledger summary wiring committed at `d61b35b`.
 - Billing refund ledger detail wiring committed at `1db72cb`.
 - Billing operation intent detail wiring committed/no-test.
+- Billing operation intent summary wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

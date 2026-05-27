@@ -40,6 +40,16 @@ public interface ITenantBillingOperationRequestRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Tong hop operation-intent billing cua mot tenant theo status.
+    /// </summary>
+    /// <param name="tenantId">Tenant can tong hop operation intents.</param>
+    /// <param name="cancellationToken">Token huy request.</param>
+    /// <returns>Summary operation intents theo tenant va status.</returns>
+    Task<TenantBillingOperationSummaryResponse> GetSummaryAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Doc refund ledger provider-free cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant can doc refund ledger.</param>
