@@ -664,6 +664,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.planChangeToPlan) {
         params.set("planChangeToPlan", query.planChangeToPlan);
       }
+      if (query?.usageMetric) {
+        params.set("usageMetric", query.usageMetric);
+      }
       const search = params.toString();
       const suffix = search.length > 0 ? `?${search}` : "";
       const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing${suffix}`);

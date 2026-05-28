@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-PLAN-CHANGE-LIST-FILTER-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-USAGE-METRIC-LIST-FILTER-WIRE-01` committed/no-test.**
 
 Goal:
-- Wire the new Billing tenant detail `planChangeToPlan` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `usageMetric` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Last Completed Slice - Billing Plan Change Target Plan Filter
+### Last Completed Slice - Billing Usage Metric Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `planChangeToPlan`.
-- Tenant Billing Detail plan-change tab adds a target-plan select and refreshes detail API-backed.
-- Existing invoice/payment filters, plan-change detail, usage, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `usageMetric`.
+- Tenant Billing Detail usage tab adds a metric select and refreshes detail API-backed.
+- Existing invoice/payment/plan-change filters, usage detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ timeline plan-change hiện có. Plan changes tab có target-plan select và empty state khi filter không có row.
+Tenant Billing Detail giữ usage grid hiện có. Usage tab có metric select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `planChangeToPlan` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `usageMetric` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Plan-change filter API mode hiển thị danh sách đúng tenant/target plan khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice detail, payment filter/receipt, plan-change/usage detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Usage metric filter API mode hiển thị danh sách đúng tenant/metric khi API trả về.
+- Error fallback không phá Tenant Billing Detail, invoice detail, payment filter/receipt, plan-change filter/detail, usage detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -91,6 +91,8 @@ Skipped:
 - Notification delivery outbox status filter wiring committed/no-test.
 - Billing payment history status filter wiring committed/no-test.
 - Billing invoice history status filter wiring committed/no-test.
+- Billing plan-change target-plan filter wiring committed/no-test.
+- Billing usage metric filter wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

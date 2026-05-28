@@ -42,6 +42,29 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `usageMetric` lọc usage snapshot trong tenant billing response.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_UsageMetricFilter_ReturnsFilteredUsage()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?usageMetric=active_staff");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var usage = Assert.Single(body.Usage);
+        Assert.Equal("active_staff", usage.Metric);
+        Assert.NotEmpty(body.Invoices);
+        Assert.NotEmpty(body.Payments);
+        Assert.NotEmpty(body.PlanChanges);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -276,6 +299,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
+            IReadOnlyCollection<string>? usageMetrics,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -285,7 +309,8 @@ public sealed class TenantBillingEndpointTests
 
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
-                && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0))
+                && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
+                && (usageMetrics is null || usageMetrics.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -306,6 +331,11 @@ public sealed class TenantBillingEndpointTests
                     .Where(change => planChangeToPlanCodes is null
                         || planChangeToPlanCodes.Count == 0
                         || planChangeToPlanCodes.Contains(change.ToPlanCode, StringComparer.OrdinalIgnoreCase))
+                    .ToList(),
+                Usage = _response.Usage
+                    .Where(metric => usageMetrics is null
+                        || usageMetrics.Count == 0
+                        || usageMetrics.Contains(metric.Metric, StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);
@@ -618,7 +648,13 @@ public sealed class TenantBillingEndpointTests
                     "active_staff",
                     12,
                     30,
-                    "users")
+                    "users"),
+                new TenantBillingUsageResponse(
+                    Guid.Parse("88888888-1111-4222-8333-bbbbbbbbbbbb"),
+                    "api_calls",
+                    4500,
+                    20000,
+                    "calls")
             ],
             "read-model");
     }

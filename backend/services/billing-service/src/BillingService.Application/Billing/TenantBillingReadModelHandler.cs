@@ -35,6 +35,8 @@ public sealed class TenantBillingReadModelHandler
         "enterprise"
     };
 
+    private const int MaxUsageMetricLength = 64;
+
     private readonly ITenantBillingReadModelRepository _repository;
 
     /// <summary>
@@ -53,6 +55,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="paymentStatus">Trạng thái payment tùy chọn để lọc danh sách payment trong snapshot.</param>
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
+    /// <param name="usageMetric">Metric usage tùy chọn để lọc snapshot usage trong billing read model.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
     /// <returns>Billing snapshot thanh cong hoac loi validation khi tenant id khong hop le.</returns>
     public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
@@ -60,6 +63,7 @@ public sealed class TenantBillingReadModelHandler
         string? paymentStatus,
         string? invoiceStatus,
         string? planChangeToPlan,
+        string? usageMetric,
         CancellationToken cancellationToken)
     {
         var validationErrors = new Dictionary<string, string[]>();
@@ -71,6 +75,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedPaymentStatuses = NormalizePaymentStatusFilter(paymentStatus, validationErrors);
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
+        var normalizedUsageMetrics = NormalizeUsageMetricFilter(usageMetric, validationErrors);
         if (validationErrors.Count > 0)
         {
             var error = new Error(
@@ -87,6 +92,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedPaymentStatuses,
             normalizedInvoiceStatuses,
             normalizedPlanChangeToPlanCodes,
+            normalizedUsageMetrics,
             cancellationToken);
         if (response is null)
         {
@@ -158,6 +164,26 @@ public sealed class TenantBillingReadModelHandler
 
         validationErrors["planChangeToPlan"] = [$"Billing plan change target plan '{planChangeToPlan}' is not supported."];
         return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizeUsageMetricFilter(
+        string? usageMetric,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(usageMetric))
+        {
+            return null;
+        }
+
+        var normalized = usageMetric.Trim().ToLowerInvariant();
+        if (normalized.Length > MaxUsageMetricLength || normalized.Any(static c =>
+            !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')))
+        {
+            validationErrors["usageMetric"] = [$"Billing usage metric '{usageMetric}' is not supported."];
+            return null;
+        }
+
+        return [normalized];
     }
 
     /// <summary>

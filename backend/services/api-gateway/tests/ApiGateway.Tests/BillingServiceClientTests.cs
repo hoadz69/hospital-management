@@ -23,6 +23,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -32,6 +33,27 @@ public sealed class BillingServiceClientTests
         Assert.Equal($"/api/owner/tenants/{tenantId}/billing", handler.Request.RequestUri!.PathAndQuery);
         Assert.Equal(RoleNames.OwnerSuperAdmin, handler.Request.Headers.GetValues("X-Owner-Role").Single());
         Assert.Equal("corr-billing", handler.Request.Headers.GetValues("X-Correlation-Id").Single());
+    }
+
+    [Fact]
+    public async Task GetTenantBillingAsync_ForwardsUsageMetricQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            null,
+            null,
+            null,
+            "active_staff",
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing?usageMetric=active_staff", handler.Request!.RequestUri!.PathAndQuery);
     }
 
     [Fact]

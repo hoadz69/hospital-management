@@ -97,6 +97,7 @@ export type OwnerTenantBillingDetailQuery = {
   invoiceStatus?: string;
   paymentStatus?: string;
   planChangeToPlan?: string;
+  usageMetric?: string;
 };
 
 export type OwnerBillingOperationType = "export" | "reminder" | "refund" | "plan-change" | "suspension-review";

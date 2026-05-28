@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-PLAN-CHANGE-LIST-FILTER-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-USAGE-METRIC-LIST-FILTER-01` committed/no-test.**
 
 Goal:
-- Filter Billing plan-change history rows by target plan for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing usage snapshot rows by metric for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Invoice/payment history already have status filters; plan-change history is the next provider-free Billing detail list needing an API-backed filter before provider/runtime work.
+- Invoice/payment/plan-change history already have filters; usage snapshot is the next provider-free Billing detail list needing an API-backed filter before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Last Completed Slice - Billing Plan Change Target Plan Filter
+### Last Completed Slice - Billing Usage Metric Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeToPlan=`.
-- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized `to_plan_code`, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?usageMetric=`.
+- Query boundary: `billing.usage_snapshots` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized `metric`, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm target-plan select cho plan-change history.
+- FE: Owner Admin Tenant Billing Detail thêm usage metric select cho usage snapshot.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?planChangeToPlan=` lọc plan-change history provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?usageMetric=` lọc usage snapshot provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional target plan đã validate/normalize; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.usage_snapshots` với `tenant_id = @TenantId` và optional metric đã validate/normalize; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select target plan cho plan-change rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select usage metric cho usage rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported target plan.
-- API Gateway forwards `planChangeToPlan` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan-change history while preserving invoice/payment filters, plan-change detail, usage, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsafe usage metric token shape.
+- API Gateway forwards `usageMetric` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters usage metrics while preserving invoice/payment/plan-change filters, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter plan change history`
+- Commit message: `feat(billing): filter usage metrics`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -138,6 +138,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-PAYMENT-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-INVOICE-LIST-FILTER-01` committed/no-test.
+- `BE/FE-BILLING-PLAN-CHANGE-LIST-FILTER-01` committed/no-test.
+- `BE/FE-BILLING-USAGE-METRIC-LIST-FILTER-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

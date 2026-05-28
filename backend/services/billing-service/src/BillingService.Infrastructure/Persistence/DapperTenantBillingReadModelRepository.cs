@@ -33,6 +33,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? paymentStatuses,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
+        IReadOnlyCollection<string>? usageMetrics,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -135,6 +136,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 },
                 cancellationToken: cancellationToken));
 
+        var normalizedUsageMetrics = usageMetrics?.ToArray() ?? [];
         var usage = await db.QueryAsync<TenantBillingUsageResponse>(
             new CommandDefinition(
                 """
@@ -146,9 +148,15 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     unit as Unit
                 from billing.usage_snapshots
                 where tenant_id = @TenantId
+                    and (@HasUsageMetric = false or lower(metric) = any(@UsageMetrics))
                 order by metric
                 """,
-                new { TenantId = tenantId },
+                new
+                {
+                    TenantId = tenantId,
+                    HasUsageMetric = normalizedUsageMetrics.Length > 0,
+                    UsageMetrics = normalizedUsageMetrics
+                },
                 cancellationToken: cancellationToken));
 
         return new TenantBillingDetailResponse(

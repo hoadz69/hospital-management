@@ -71,6 +71,7 @@ const planChangeToPlanFilter = ref<"all" | "starter" | "growth" | "premium" | "e
 const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
 const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
+const usageMetricFilter = ref<"all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled">("all");
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -384,6 +385,18 @@ const planChangeToPlanFilters: Array<{
   { label: "Premium", value: "premium", query: "premium" },
   { label: "Enterprise", value: "enterprise", query: "enterprise" }
 ];
+const usageMetricFilters: Array<{
+  label: string;
+  value: "all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled";
+  query?: string;
+}> = [
+  { label: "All metrics", value: "all" },
+  { label: "Active staff", value: "active_staff", query: "active_staff" },
+  { label: "API calls", value: "api_calls", query: "api_calls" },
+  { label: "Storage", value: "storage_gb", query: "storage_gb" },
+  { label: "Bandwidth", value: "bandwidth_gb", query: "bandwidth_gb" },
+  { label: "Modules", value: "modules_enabled", query: "modules_enabled" }
+];
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
@@ -393,6 +406,9 @@ const selectedInvoiceStatusQuery = computed(() =>
 );
 const selectedPlanChangeToPlanQuery = computed(() =>
   planChangeToPlanFilters.find((option) => option.value === planChangeToPlanFilter.value)?.query
+);
+const selectedUsageMetricQuery = computed(() =>
+  usageMetricFilters.find((option) => option.value === usageMetricFilter.value)?.query
 );
 
 function actionPending(label: string) {
@@ -825,7 +841,8 @@ async function loadTenantBilling() {
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
         invoiceStatus: selectedInvoiceStatusQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value,
-        planChangeToPlan: selectedPlanChangeToPlanQuery.value
+        planChangeToPlan: selectedPlanChangeToPlanQuery.value,
+        usageMetric: selectedUsageMetricQuery.value
       })
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
@@ -1521,6 +1538,22 @@ watch(() => props.tenantId, loadTenantBilling);
           :id="panelId('Usage')"
           :aria-labelledby="tabId('Usage')"
         >
+          <div class="operation-header">
+            <div>
+              <strong>Usage</strong>
+              <span class="operation-count">{{ billing.usage.length }} metric(s)</span>
+            </div>
+            <div class="operation-controls">
+              <label>
+                Metric
+                <select v-model="usageMetricFilter" @change="loadTenantBilling">
+                  <option v-for="option in usageMetricFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+          </div>
           <article v-for="metric in billing.usage" :key="metric.label" class="usage-card">
             <span>{{ metric.label }}</span>
             <strong>{{ metric.value }}</strong>
@@ -1533,6 +1566,9 @@ watch(() => props.tenantId, loadTenantBilling);
               View detail
             </button>
           </article>
+          <p v-if="billing.usage.length === 0" class="billing-empty-state" role="status" aria-live="polite">
+            Không có usage metric theo lựa chọn hiện tại.
+          </p>
           <p v-if="selectedUsageDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedUsageDetailError }}
           </p>
@@ -1983,6 +2019,16 @@ a {
 .timeline-panel,
 .usage-grid {
   padding: var(--space-4);
+}
+
+.usage-grid > .operation-header {
+  grid-column: 1 / -1;
+}
+
+.usage-grid > .billing-empty-state,
+.usage-grid > .operation-error,
+.usage-grid > .provider-detail {
+  grid-column: 1 / -1;
 }
 
 .timeline-panel {
