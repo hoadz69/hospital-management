@@ -139,6 +139,11 @@ export type TenantNotificationDeliveryOutboxListResponse = {
   total: number;
 };
 
+export type TenantNotificationDeliveryOutboxListQuery = {
+  limit?: number;
+  status?: string;
+};
+
 export type TenantNotificationDeliveryOutboxSummaryResponse = {
   tenantId: string;
   total: number;

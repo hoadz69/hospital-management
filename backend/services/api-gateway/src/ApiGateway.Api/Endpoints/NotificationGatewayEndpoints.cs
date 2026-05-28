@@ -112,6 +112,7 @@ public static class NotificationGatewayEndpoints
         group.MapGet("/delivery-outbox", async (
             Guid tenantId,
             int? limit,
+            string? status,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -119,6 +120,7 @@ public static class NotificationGatewayEndpoints
             using var response = await client.ListTenantNotificationDeliveryOutboxAsync(
                 tenantId,
                 limit,
+                status,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);

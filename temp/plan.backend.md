@@ -1,50 +1,50 @@
 # Kế Hoạch Backend/DevOps - Full Team No-Test Long Plan
 
-Ngày cập nhật: 2026-05-27
+Ngày cập nhật: 2026-05-28
 
 File này là active long plan cho vòng Full Team hiện tại. Lịch sử dài, lý do cleanup token và backlog cũ nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-01` committed/no-test.**
 
 Goal:
-- Filter Billing refund provider outbox rows by status for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Notification delivery outbox rows by status for Clinic Admin without claiming worker rows, calling providers, or runtime smoke.
 
 Why now:
-- Refund ledger list already supports status filter; provider queue needs the same provider-free read-model filter to reduce operational noise before provider/webhook runtime work.
+- Billing provider queue already supports status filter; Notification delivery queue needs the same provider-free read-model filter to reduce operational noise before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
-- Không tạo payment provider credential, webhook callback hoặc settlement mutation nếu chưa chọn slice đó.
+- Không tạo SMTP/SMS/Zalo credential, provider callback, worker claim, hoặc delivery mutation mới ngoài read-model filter.
 
 ## Last Completed Slice Summary
 
-### Current Slice - Refund Provider Outbox List Filter
+### Current Slice - Notification Delivery Outbox List Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox?limit=&status=`.
-- Query boundary: `billing.refund_provider_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional whitelist `status`, không gọi provider/payment webhook.
-- Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm status select cho refund provider queue list.
+- Notification Service route: `GET /api/tenants/{tenantId}/notifications/delivery-outbox?limit=&status=`.
+- Query boundary: `notification.tenant_notification_delivery_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional whitelist `status`, không claim worker/provider.
+- Gateway: forward-only, giữ tenant guard, không đọc DB.
+- FE: Clinic Admin Notification Preferences thêm status select cho delivery provider queue list.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing/refund-provider-outbox?status=` lọc refund provider outbox provider-free cho Owner Admin.
+`GET /api/tenants/{tenantId}/notifications/delivery-outbox?status=` lọc notification delivery outbox provider-free cho Clinic Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.refund_provider_outbox` với `tenant_id = @TenantId` và optional status đã validate; API Gateway chỉ forward và không đọc DB.
+Notification repository đọc `notification.tenant_notification_delivery_outbox` với `tenant_id = @TenantId` và optional status đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select status cho provider queue rows và refresh list API-backed.
+Clinic Admin Notification Preferences thêm select status cho provider queue rows và refresh list API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner + tenant GUID and rejects unsupported provider outbox status.
+- Notification Service route validates tenant scope and rejects unsupported delivery outbox status.
 - API Gateway forwards `limit/status` headers/correlation without DB access.
-- FE shared/app clients expose refund provider outbox query and Tenant Billing Detail filters provider queue while preserving summary/detail/retry/cancel/refund ledger behavior.
+- FE shared/app clients expose delivery outbox query and Notification Preferences filters provider queue while preserving summary/detail/retry/cancel/test-probe behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter refund provider queue`
+- Commit message: `feat(notification): filter delivery outbox`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -135,6 +135,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-USAGE-DETAIL-01` committed/no-test.
 - `BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-01` committed/no-test.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-01` committed/no-test.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

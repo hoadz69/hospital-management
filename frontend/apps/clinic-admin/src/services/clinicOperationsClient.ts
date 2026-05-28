@@ -24,6 +24,7 @@ import type {
   RegisterPatientProfileAccessRequest,
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
+  TenantNotificationDeliveryOutboxListQuery,
   TenantNotificationDeliveryOutboxSummaryResponse,
   TenantNotificationPreferencesResponse,
   TenantNotificationInboxItem,
@@ -107,7 +108,9 @@ export type ClinicOperationsClient = {
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listNotificationTestProbes(limit?: number): Promise<ClinicOperationsResult<TenantNotificationTestProbeResponse[]>>;
-  listNotificationDeliveryOutbox(limit?: number): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
+  listNotificationDeliveryOutbox(
+    query?: TenantNotificationDeliveryOutboxListQuery
+  ): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxItem[]>>;
   getNotificationDeliveryOutboxSummary(): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxSummaryResponse>>;
   getNotificationDeliveryOutbox(outboxId: string): Promise<ClinicOperationsResult<TenantNotificationDeliveryOutboxDetailResponse>>;
   retryNotificationDeliveryOutbox(
@@ -709,9 +712,9 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       );
     },
 
-    listNotificationDeliveryOutbox(limit) {
+    listNotificationDeliveryOutbox(query) {
       return withListFallback(
-        async (client) => (await client.listTenantNotificationDeliveryOutbox(limit)).items,
+        async (client) => (await client.listTenantNotificationDeliveryOutbox(query)).items,
         () => [],
         realClient,
         fallbackEnabled

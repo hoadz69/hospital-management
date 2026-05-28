@@ -61,6 +61,7 @@ import type {
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationDeliveryOutboxListResponse,
+  TenantNotificationDeliveryOutboxListQuery,
   TenantNotificationDeliveryOutboxSummaryResponse,
   TenantNotificationInboxItem,
   TenantNotificationInboxResponse,
@@ -264,7 +265,9 @@ export type ClinicOperationsClient = {
     request: UpdateTenantNotificationPreferencesRequest
   ): Promise<UpdateTenantNotificationPreferencesResponse>;
   listTenantNotificationTestProbes(limit?: number): Promise<TenantNotificationTestProbeListResponse>;
-  listTenantNotificationDeliveryOutbox(limit?: number): Promise<TenantNotificationDeliveryOutboxListResponse>;
+  listTenantNotificationDeliveryOutbox(
+    query?: TenantNotificationDeliveryOutboxListQuery
+  ): Promise<TenantNotificationDeliveryOutboxListResponse>;
   getTenantNotificationDeliveryOutboxSummary(): Promise<TenantNotificationDeliveryOutboxSummaryResponse>;
   getTenantNotificationDeliveryOutbox(outboxId: string): Promise<TenantNotificationDeliveryOutboxDetailResponse>;
   retryTenantNotificationDeliveryOutbox(
@@ -506,6 +509,20 @@ function buildLimitQuery(limit?: number): string {
   const params = new URLSearchParams();
   if (typeof limit === "number" && Number.isFinite(limit)) {
     params.set("limit", String(Math.trunc(limit)));
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDeliveryOutboxListQuery): string {
+  const params = new URLSearchParams();
+  if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
+    params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  if (query?.status) {
+    params.set("status", query.status);
   }
 
   const search = params.toString();
@@ -1254,9 +1271,9 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
       return adaptNotificationTestProbeList(raw);
     },
 
-    async listTenantNotificationDeliveryOutbox(limit) {
+    async listTenantNotificationDeliveryOutbox(query) {
       const raw = await http.request<BackendTenantNotificationDeliveryOutboxListResponse | BackendTenantNotificationDeliveryOutboxItem[]>(
-        `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildLimitQuery(limit)}`
+        `/api/tenants/${tenantId()}/notifications/delivery-outbox${buildNotificationDeliveryOutboxQuery(query)}`
       );
       return adaptNotificationDeliveryOutboxList(raw);
     },

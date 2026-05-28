@@ -1,11 +1,12 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-05-27
+Ngay cap nhat: 2026-05-28
 
 File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
+- **BE/FE-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-01**: Implemented/committed/no-test per owner override. Notification Service delivery outbox list accepts optional `status`, validates whitelist `queued-provider-free/claimed/failed/sent/cancelled`, keeps list and count scoped by `tenant_id`, and API Gateway forwards `limit/status` without DB access. Clinic Admin FE wiring is paired in frontend dashboard. No Email/SMS/Zalo/in-app provider send, worker claim, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-01**: Implemented/committed/no-test per owner override. Billing Service refund provider outbox list accepts optional `status`, validates whitelist `queued-provider-free/claimed/failed/sent/cancelled`, keeps query scoped by `tenant_id`, and API Gateway forwards `limit/status` without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement mutation, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-REFUND-LEDGER-LIST-FILTER-01**: Implemented/committed/no-test per owner override. Billing Service refund ledger list accepts optional `status`, validates whitelist `requested/processing/settled/failed/cancelled`, keeps query scoped by `tenant_id`, and API Gateway forwards `limit/status` without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement mutation, runtime smoke, migration apply, FE/BE tests, or build in this slice.
 - **BE/FE-BILLING-USAGE-DETAIL-01**: Implemented/committed/no-test per owner override. Billing Service adds `UsageId` to billing usage read-model rows and Owner-only tenant-scoped `GET /api/owner/tenants/{tenantId}/billing/usage/{usageId}`, validates tenant/usage GUIDs, reads one `billing.usage_snapshots` row by `tenant_id + id`, returns safe usage detail/reference from Billing-owned read model, and API Gateway forwards without DB access. Owner Admin FE wiring is paired in frontend dashboard. No payment provider worker/send, webhook/settlement, runtime smoke, migration apply, FE/BE tests, or build in this slice.

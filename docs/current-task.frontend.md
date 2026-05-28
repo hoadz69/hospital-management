@@ -1,11 +1,12 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-05-27
+Ngay cap nhat: 2026-05-28
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-WIRE-01**: Implemented/committed/no-test per owner override. Shared notification types/API adapter and Clinic Admin operations client expose delivery outbox list query `limit/status`; Notification Preferences adds a status select for provider queue rows, keeps an empty state when the selected status has no rows, and preserves summary/detail/retry/cancel/test-probe behavior. No provider worker, Email/SMS/Zalo delivery UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund provider outbox list query `limit/status`; Tenant Billing Detail adds a status select for provider queue rows and refreshes the API list while preserving refund provider outbox summary/detail/retry/cancel, refund ledger, operation intents, invoice/payment/plan-change/usage detail behavior. No browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-REFUND-LEDGER-LIST-FILTER-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose refund ledger list query `limit/status`; Tenant Billing Detail adds a status select for refund ledger rows and refreshes the API list while preserving refund ledger summary/detail, provider queue, operation intents, invoice/payment/plan-change/usage detail behavior. No browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.
 - **FE-OA-BILLING-USAGE-DETAIL-WIRE-01**: Implemented/committed/no-test per owner override. Shared Owner Billing types/API adapter and Owner Admin app client expose usage detail; Tenant Billing Detail now uses API-provided `usageId`, adds `View detail` for UUID usage rows, renders used/limit/unit/source inline, and preserves existing billing summary, operation intents, invoice/payment/plan-change detail, refund ledger, and provider queue behavior. No payment provider worker, webhook/settlement UI, browser smoke, Figma change, FE typecheck/build, runtime API smoke, or FE/BE tests in this slice.

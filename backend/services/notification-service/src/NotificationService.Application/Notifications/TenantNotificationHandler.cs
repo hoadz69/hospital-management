@@ -52,6 +52,14 @@ public sealed class TenantNotificationHandler
         "queued-provider-free",
         "failed"
     };
+    private static readonly HashSet<string> DeliveryOutboxStatuses = new(StringComparer.Ordinal)
+    {
+        "queued-provider-free",
+        "claimed",
+        "failed",
+        "sent",
+        "cancelled"
+    };
 
     private readonly ITenantNotificationRepository _repository;
 
@@ -307,15 +315,26 @@ public sealed class TenantNotificationHandler
     /// </summary>
     /// <param name="tenantId">Tenant cần đọc delivery outbox.</param>
     /// <param name="limit">Số dòng tối đa client yêu cầu.</param>
+    /// <param name="status">Trạng thái provider queue tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
         Guid tenantId,
         int limit,
+        string? status,
         CancellationToken cancellationToken)
     {
+        if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["status"] = [$"Notification delivery outbox status '{status}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
-        var queryResult = await _repository.ListDeliveryOutboxAsync(tenantId, clampedLimit, cancellationToken);
+        var queryResult = await _repository.ListDeliveryOutboxAsync(tenantId, clampedLimit, status, cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
             new TenantNotificationDeliveryOutboxListResponse(queryResult.Items, queryResult.Total));

@@ -1,21 +1,21 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-05-27
+Ngày cập nhật: 2026-05-28
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-REFUND-PROVIDER-OUTBOX-LIST-FILTER-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-LIST-FILTER-WIRE-01` committed/no-test.**
 
 Goal:
-- Wire the new Billing refund provider outbox `limit/status` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Notification delivery outbox `limit/status` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
-- `frontend/packages/shared-types/src/ownerBilling.ts`
-- `frontend/packages/api-client/src/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Refund Provider Outbox List Filter
+### Current Slice - Notification Delivery Outbox List Filter
 
-- Shared/app Owner Billing clients expose refund provider outbox list query `limit/status`.
-- Tenant Billing Detail provider queue panel adds a status select and refreshes list API-backed.
-- Existing refund provider outbox summary/detail/retry/cancel, refund ledger, operation intent, invoice detail, payment receipt, plan-change detail, and usage detail behavior stay unchanged.
+- Shared/app Clinic Operations clients expose notification delivery outbox list query `limit/status`.
+- Notification Preferences provider queue panel adds a status select and refreshes list API-backed.
+- Existing delivery outbox summary/detail/retry/cancel, notification preferences, and test-probe behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ billing summary card hiện có. Refund provider queue panel có status select cạnh refresh button.
+Notification Preferences giữ provider queue panel hiện có. Delivery outbox panel có status select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển provider outbox `limit/status` thành query string; app-level client chuyển request xuống API adapter.
+Shared Clinic Operations API adapter chuyển delivery outbox `limit/status` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Refund provider queue filter API mode hiển thị danh sách đúng tenant/status khi API trả về.
-- Error fallback không phá Tenant Billing Detail, operation list/detail/metadata, invoice/payment/plan-change/usage detail, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Delivery outbox filter API mode hiển thị danh sách đúng tenant/status khi API trả về.
+- Error fallback không phá Notification Preferences, provider queue summary/detail/payload inspect, retry/cancel hoặc test-probe behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -88,6 +88,7 @@ Skipped:
 - Billing usage detail wiring committed/no-test.
 - Billing refund ledger status filter wiring committed/no-test.
 - Billing refund provider outbox status filter wiring committed/no-test.
+- Notification delivery outbox status filter wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

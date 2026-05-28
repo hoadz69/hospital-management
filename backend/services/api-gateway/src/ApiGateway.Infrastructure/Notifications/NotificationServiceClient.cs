@@ -95,10 +95,22 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     public async Task<HttpResponseMessage> ListTenantNotificationDeliveryOutboxAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
+        var parameters = new List<string>();
+        if (limit.HasValue)
+        {
+            parameters.Add($"limit={limit.Value}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            parameters.Add($"status={Uri.EscapeDataString(status)}");
+        }
+
+        var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/delivery-outbox{query}");
         AddCorrelation(request, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);

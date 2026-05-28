@@ -44,11 +44,20 @@ const testProbeHistorySource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
 const deliveryOutboxSummary = ref<TenantNotificationDeliveryOutboxSummaryResponse | null>(null);
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
+const deliveryOutboxStatusFilter = ref("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
 const cancellingDeliveryOutboxId = ref<string | null>(null);
 const preferenceActionDraft = ref<NotificationPreferenceActionDraft | null>(null);
+const deliveryOutboxStatusOptions = [
+  { label: "All statuses", value: "all" },
+  { label: "Queued", value: "queued-provider-free" },
+  { label: "Claimed", value: "claimed" },
+  { label: "Failed", value: "failed" },
+  { label: "Sent", value: "sent" },
+  { label: "Cancelled", value: "cancelled" }
+];
 
 onMounted(() => {
   void loadNotificationPreferences();
@@ -100,7 +109,10 @@ async function loadNotificationTestProbeHistory() {
 
 async function loadNotificationDeliveryOutbox() {
   try {
-    const response = await clinicOperationsClient.listNotificationDeliveryOutbox(5);
+    const response = await clinicOperationsClient.listNotificationDeliveryOutbox({
+      limit: 5,
+      status: deliveryOutboxStatusFilter.value === "all" ? undefined : deliveryOutboxStatusFilter.value
+    });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
     if (selectedDeliveryOutboxDetail.value && !response.items.some((row) => row.id === selectedDeliveryOutboxDetail.value?.id)) {
@@ -467,12 +479,29 @@ async function recordProbeAction() {
       </small>
     </section>
 
-    <section v-if="deliveryOutboxRows.length > 0" class="test-probe-history-card" aria-labelledby="delivery-outbox-title">
+    <section
+      v-if="deliveryOutboxRows.length > 0 || deliveryOutboxStatusFilter !== 'all'"
+      class="test-probe-history-card"
+      aria-labelledby="delivery-outbox-title"
+    >
       <div class="history-card-heading">
         <p>{{ deliveryOutboxSource === "api" ? "API delivery outbox" : "Local delivery outbox" }}</p>
         <h3 id="delivery-outbox-title">Provider queue gần nhất</h3>
       </div>
-      <ul class="delivery-outbox-list">
+      <div class="delivery-outbox-controls">
+        <label>
+          <span>Status</span>
+          <select v-model="deliveryOutboxStatusFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxStatusOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <p v-if="deliveryOutboxRows.length === 0" class="delivery-outbox-empty">
+        Không có provider queue row theo trạng thái đang chọn.
+      </p>
+      <ul v-if="deliveryOutboxRows.length > 0" class="delivery-outbox-list">
         <li v-for="row in deliveryOutboxRows" :key="row.id">
           <div>
             <strong>{{ row.eventLabel }}</strong>
@@ -847,6 +876,43 @@ async function recordProbeAction() {
 .history-card-heading {
   display: grid;
   gap: 2px;
+}
+
+.delivery-outbox-controls {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.delivery-outbox-controls label {
+  min-width: 180px;
+  display: grid;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.delivery-outbox-controls select {
+  min-height: 34px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+.delivery-outbox-empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
 }
 
 .test-probe-history-card ul {

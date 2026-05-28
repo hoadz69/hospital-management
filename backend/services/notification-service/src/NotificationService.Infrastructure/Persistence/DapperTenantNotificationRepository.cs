@@ -436,6 +436,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
     public async Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
         Guid tenantId,
         int limit,
+        string? status,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -444,14 +445,16 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             SELECT {DeliveryOutboxSelectColumns}
             FROM notification.tenant_notification_delivery_outbox
             WHERE tenant_id = @TenantId
+                AND (@Status IS NULL OR status = @Status)
             ORDER BY created_at_utc DESC
             LIMIT @Limit;
 
             SELECT count(*)
             FROM notification.tenant_notification_delivery_outbox
-            WHERE tenant_id = @TenantId;
+            WHERE tenant_id = @TenantId
+                AND (@Status IS NULL OR status = @Status);
             """,
-            new { TenantId = tenantId, Limit = limit },
+            new { TenantId = tenantId, Limit = limit, Status = status },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

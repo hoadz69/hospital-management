@@ -84,12 +84,14 @@ public interface INotificationServiceClient
     /// </summary>
     /// <param name="tenantId">Tenant cần đọc delivery outbox.</param>
     /// <param name="limit">Số dòng tối đa cần lấy.</param>
+    /// <param name="status">Trạng thái delivery outbox cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
     /// <param name="cancellationToken">Token hủy request HTTP.</param>
     /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
     Task<HttpResponseMessage> ListTenantNotificationDeliveryOutboxAsync(
         Guid tenantId,
         int? limit,
+        string? status,
         string? correlationId,
         CancellationToken cancellationToken);
 
