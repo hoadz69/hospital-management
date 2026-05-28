@@ -116,6 +116,7 @@ public static class NotificationGatewayEndpoints
             string? channel,
             string? digestMode,
             string? createdWindow,
+            string? eventId,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -127,6 +128,7 @@ public static class NotificationGatewayEndpoints
                 channel,
                 digestMode,
                 createdWindow,
+                eventId,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);

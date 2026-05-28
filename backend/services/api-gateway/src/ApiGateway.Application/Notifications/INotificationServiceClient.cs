@@ -88,6 +88,7 @@ public interface INotificationServiceClient
     /// <param name="channel">Channel delivery cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="digestMode">Digest mode cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="createdWindow">Khoảng thời gian queue cần lọc, null để Notification Service trả tất cả.</param>
+    /// <param name="eventId">Mã sự kiện notification cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
     /// <param name="cancellationToken">Token hủy request HTTP.</param>
     /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
@@ -98,6 +99,7 @@ public interface INotificationServiceClient
         string? channel,
         string? digestMode,
         string? createdWindow,
+        string? eventId,
         string? correlationId,
         CancellationToken cancellationToken);
 

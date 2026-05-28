@@ -537,6 +537,10 @@ function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDelivery
     params.set("createdWindow", query.createdWindow);
   }
 
+  if (query?.eventId) {
+    params.set("eventId", query.eventId);
+  }
+
   const search = params.toString();
   return search ? `?${search}` : "";
 }

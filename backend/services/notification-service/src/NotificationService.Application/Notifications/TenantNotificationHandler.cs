@@ -319,6 +319,7 @@ public sealed class TenantNotificationHandler
     /// <param name="channel">Channel delivery tùy chọn, null để đọc tất cả.</param>
     /// <param name="digestMode">Digest mode tùy chọn, null để đọc tất cả.</param>
     /// <param name="createdWindow">Khoảng thời gian queue tùy chọn, null để đọc tất cả.</param>
+    /// <param name="eventId">Mã sự kiện notification tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -328,6 +329,7 @@ public sealed class TenantNotificationHandler
         string? channel,
         string? digestMode,
         string? createdWindow,
+        string? eventId,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -369,6 +371,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedEventId = NormalizeDeliveryOutboxEventId(eventId);
+        if (normalizedEventId == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["eventId"] = [$"Notification delivery outbox event id '{eventId}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -377,6 +389,7 @@ public sealed class TenantNotificationHandler
             normalizedChannel,
             normalizedDigestMode,
             normalizedCreatedWindow,
+            normalizedEventId,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -642,6 +655,17 @@ public sealed class TenantNotificationHandler
         return normalized is "last-30-days" or "days-31-90" or "older-than-90-days"
             ? normalized
             : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryOutboxEventId(string? eventId)
+    {
+        if (string.IsNullOrWhiteSpace(eventId))
+        {
+            return null;
+        }
+
+        var normalized = eventId.Trim().ToLowerInvariant();
+        return PreferenceTemplates.ContainsKey(normalized) ? normalized : InvalidTypeSentinel;
     }
 
     private static bool IsValidClock(string? value)

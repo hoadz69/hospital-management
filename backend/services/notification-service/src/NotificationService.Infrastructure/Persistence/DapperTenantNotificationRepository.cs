@@ -440,6 +440,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? channel,
         string? digestMode,
         string? createdWindow,
+        string? eventId,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -451,6 +452,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@Status IS NULL OR status = @Status)
                 AND (@Channel IS NULL OR channel = @Channel)
                 AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
+                AND (@EventId IS NULL OR event_id = @EventId)
                 AND (
                     @CreatedWindow IS NULL
                     OR (@CreatedWindow = 'last-30-days' AND created_at_utc >= now() - interval '30 days')
@@ -466,6 +468,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@Status IS NULL OR status = @Status)
                 AND (@Channel IS NULL OR channel = @Channel)
                 AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
+                AND (@EventId IS NULL OR event_id = @EventId)
                 AND (
                     @CreatedWindow IS NULL
                     OR (@CreatedWindow = 'last-30-days' AND created_at_utc >= now() - interval '30 days')
@@ -473,7 +476,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

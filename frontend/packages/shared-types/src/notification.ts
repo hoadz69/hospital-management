@@ -147,6 +147,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   channel?: NotificationPreferenceChannelValue;
   digestMode?: NotificationDigestModeValue;
   createdWindow?: NotificationDeliveryOutboxCreatedWindowValue;
+  eventId?: string;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {
