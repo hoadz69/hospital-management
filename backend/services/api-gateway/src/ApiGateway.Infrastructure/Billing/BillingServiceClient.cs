@@ -20,11 +20,15 @@ public sealed class BillingServiceClient : IBillingServiceClient
         Guid tenantId,
         string? paymentStatus,
         string? invoiceStatus,
+        string? planChangeToPlan,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        var query = BuildQueryString(("paymentStatus", paymentStatus), ("invoiceStatus", invoiceStatus));
+        var query = BuildQueryString(
+            ("paymentStatus", paymentStatus),
+            ("invoiceStatus", invoiceStatus),
+            ("planChangeToPlan", planChangeToPlan));
         var request = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/owner/tenants/{tenantId}/billing{query}");

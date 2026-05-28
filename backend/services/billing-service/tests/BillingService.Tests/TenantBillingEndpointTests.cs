@@ -275,6 +275,7 @@ public sealed class TenantBillingEndpointTests
             Guid tenantId,
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? invoiceStatuses,
+            IReadOnlyCollection<string>? planChangeToPlanCodes,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -283,7 +284,8 @@ public sealed class TenantBillingEndpointTests
             }
 
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
-                && (invoiceStatuses is null || invoiceStatuses.Count == 0))
+                && (invoiceStatuses is null || invoiceStatuses.Count == 0)
+                && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -299,6 +301,11 @@ public sealed class TenantBillingEndpointTests
                     .Where(payment => paymentStatuses is null
                         || paymentStatuses.Count == 0
                         || paymentStatuses.Contains(payment.Status, StringComparer.OrdinalIgnoreCase))
+                    .ToList(),
+                PlanChanges = _response.PlanChanges
+                    .Where(change => planChangeToPlanCodes is null
+                        || planChangeToPlanCodes.Count == 0
+                        || planChangeToPlanCodes.Contains(change.ToPlanCode, StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);

@@ -67,6 +67,7 @@ const paymentStatusFilter = ref<OwnerBillingPaymentStatus | "all">("all");
 const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
+const planChangeToPlanFilter = ref<"all" | "starter" | "growth" | "premium" | "enterprise">("all");
 const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
 const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
@@ -372,12 +373,26 @@ const invoiceStatusFilters: Array<{ label: string; value: OwnerBillingInvoiceSta
   { label: "Overdue", value: "Overdue", query: "overdue" },
   { label: "Failed", value: "Failed", query: "failed" }
 ];
+const planChangeToPlanFilters: Array<{
+  label: string;
+  value: "all" | "starter" | "growth" | "premium" | "enterprise";
+  query?: string;
+}> = [
+  { label: "All target plans", value: "all" },
+  { label: "Starter", value: "starter", query: "starter" },
+  { label: "Growth", value: "growth", query: "growth" },
+  { label: "Premium", value: "premium", query: "premium" },
+  { label: "Enterprise", value: "enterprise", query: "enterprise" }
+];
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
 );
 const selectedInvoiceStatusQuery = computed(() =>
   invoiceStatusFilters.find((option) => option.value === invoiceStatusFilter.value)?.query
+);
+const selectedPlanChangeToPlanQuery = computed(() =>
+  planChangeToPlanFilters.find((option) => option.value === planChangeToPlanFilter.value)?.query
 );
 
 function actionPending(label: string) {
@@ -809,7 +824,8 @@ async function loadTenantBilling() {
       ),
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
         invoiceStatus: selectedInvoiceStatusQuery.value,
-        paymentStatus: selectedPaymentStatusQuery.value
+        paymentStatus: selectedPaymentStatusQuery.value,
+        planChangeToPlan: selectedPlanChangeToPlanQuery.value
       })
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
@@ -1435,6 +1451,22 @@ watch(() => props.tenantId, loadTenantBilling);
           :id="panelId('Plan changes')"
           :aria-labelledby="tabId('Plan changes')"
         >
+          <div class="operation-header">
+            <div>
+              <strong>Plan changes</strong>
+              <span class="operation-count">{{ billing.planChanges.length }} row(s)</span>
+            </div>
+            <div class="operation-controls">
+              <label>
+                Target plan
+                <select v-model="planChangeToPlanFilter" @change="loadTenantBilling">
+                  <option v-for="option in planChangeToPlanFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+          </div>
           <article v-for="change in billing.planChanges" :key="change.id" class="timeline-item">
             <span>{{ formatDate(change.date) }}</span>
             <strong>{{ change.fromPlan }} -> {{ change.toPlan }}</strong>
@@ -1447,6 +1479,9 @@ watch(() => props.tenantId, loadTenantBilling);
               View detail
             </button>
           </article>
+          <p v-if="billing.planChanges.length === 0" class="billing-empty-state" role="status" aria-live="polite">
+            Không có plan-change row theo gói đích đang chọn.
+          </p>
           <p v-if="selectedPlanChangeDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedPlanChangeDetailError }}
           </p>

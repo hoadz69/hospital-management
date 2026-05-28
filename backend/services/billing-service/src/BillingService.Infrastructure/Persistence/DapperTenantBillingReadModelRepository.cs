@@ -32,6 +32,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         Guid tenantId,
         IReadOnlyCollection<string>? paymentStatuses,
         IReadOnlyCollection<string>? invoiceStatuses,
+        IReadOnlyCollection<string>? planChangeToPlanCodes,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -111,6 +112,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 },
                 cancellationToken: cancellationToken));
 
+        var normalizedPlanChangeToPlanCodes = planChangeToPlanCodes?.ToArray() ?? [];
         var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
@@ -122,9 +124,15 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     reason as Reason
                 from billing.plan_changes
                 where tenant_id = @TenantId
+                    and (@HasPlanChangeToPlan = false or lower(to_plan_code) = any(@PlanChangeToPlanCodes))
                 order by changed_at_utc desc
                 """,
-                new { TenantId = tenantId },
+                new
+                {
+                    TenantId = tenantId,
+                    HasPlanChangeToPlan = normalizedPlanChangeToPlanCodes.Length > 0,
+                    PlanChangeToPlanCodes = normalizedPlanChangeToPlanCodes
+                },
                 cancellationToken: cancellationToken));
 
         var usage = await db.QueryAsync<TenantBillingUsageResponse>(

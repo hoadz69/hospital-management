@@ -23,6 +23,7 @@ public static class TenantBillingEndpoints
             string tenantId,
             string? paymentStatus,
             string? invoiceStatus,
+            string? planChangeToPlan,
             TenantBillingReadModelHandler handler,
             CancellationToken ct) =>
         {
@@ -34,7 +35,12 @@ public static class TenantBillingEndpoints
                     title: "Invalid tenant id");
             }
 
-            var result = await handler.GetTenantBillingAsync(parsedTenantId, paymentStatus, invoiceStatus, ct);
+            var result = await handler.GetTenantBillingAsync(
+                parsedTenantId,
+                paymentStatus,
+                invoiceStatus,
+                planChangeToPlan,
+                ct);
             if (result.IsFailure)
             {
                 var statusCode = string.Equals(result.Error.Code, "billing.not_found", StringComparison.Ordinal)

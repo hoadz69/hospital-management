@@ -225,6 +225,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             Guid tenantId,
             string? paymentStatus,
             string? invoiceStatus,
+            string? planChangeToPlan,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)

@@ -19,7 +19,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(tenantId, result.Value!.TenantId);
@@ -120,7 +120,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.not_found", result.Error.Code);
@@ -134,7 +134,7 @@ public sealed class TenantBillingReadModelHandlerTests
     {
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -154,6 +154,7 @@ public sealed class TenantBillingReadModelHandlerTests
             Guid tenantId,
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? invoiceStatuses,
+            IReadOnlyCollection<string>? planChangeToPlanCodes,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -162,7 +163,8 @@ public sealed class TenantBillingReadModelHandlerTests
             }
 
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
-                && (invoiceStatuses is null || invoiceStatuses.Count == 0))
+                && (invoiceStatuses is null || invoiceStatuses.Count == 0)
+                && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -178,6 +180,11 @@ public sealed class TenantBillingReadModelHandlerTests
                     .Where(payment => paymentStatuses is null
                         || paymentStatuses.Count == 0
                         || paymentStatuses.Contains(payment.Status, StringComparer.OrdinalIgnoreCase))
+                    .ToList(),
+                PlanChanges = _response.PlanChanges
+                    .Where(change => planChangeToPlanCodes is null
+                        || planChangeToPlanCodes.Count == 0
+                        || planChangeToPlanCodes.Contains(change.ToPlanCode, StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);

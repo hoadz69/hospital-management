@@ -22,6 +22,7 @@ public sealed class BillingServiceClientTests
             tenantId,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);

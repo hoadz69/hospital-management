@@ -24,6 +24,7 @@ public static class OwnerBillingGatewayEndpoints
             string tenantId,
             string? paymentStatus,
             string? invoiceStatus,
+            string? planChangeToPlan,
             IBillingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -40,6 +41,7 @@ public static class OwnerBillingGatewayEndpoints
                 parsedTenantId,
                 paymentStatus,
                 invoiceStatus,
+                planChangeToPlan,
                 GetOwnerRole(httpContext),
                 GetCorrelationId(httpContext),
                 ct);

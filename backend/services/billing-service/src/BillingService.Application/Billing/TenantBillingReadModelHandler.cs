@@ -27,6 +27,14 @@ public sealed class TenantBillingReadModelHandler
         ["failed"] = ["failed"]
     };
 
+    private static readonly HashSet<string> PlanChangeToPlanFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "starter",
+        "growth",
+        "premium",
+        "enterprise"
+    };
+
     private readonly ITenantBillingReadModelRepository _repository;
 
     /// <summary>
@@ -44,12 +52,14 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="tenantId">Tenant can xem billing snapshot.</param>
     /// <param name="paymentStatus">Trạng thái payment tùy chọn để lọc danh sách payment trong snapshot.</param>
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
+    /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
     /// <returns>Billing snapshot thanh cong hoac loi validation khi tenant id khong hop le.</returns>
     public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
         string? invoiceStatus,
+        string? planChangeToPlan,
         CancellationToken cancellationToken)
     {
         var validationErrors = new Dictionary<string, string[]>();
@@ -60,6 +70,7 @@ public sealed class TenantBillingReadModelHandler
 
         var normalizedPaymentStatuses = NormalizePaymentStatusFilter(paymentStatus, validationErrors);
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
+        var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
         if (validationErrors.Count > 0)
         {
             var error = new Error(
@@ -75,6 +86,7 @@ public sealed class TenantBillingReadModelHandler
             tenantId,
             normalizedPaymentStatuses,
             normalizedInvoiceStatuses,
+            normalizedPlanChangeToPlanCodes,
             cancellationToken);
         if (response is null)
         {
@@ -126,6 +138,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         validationErrors["invoiceStatus"] = [$"Billing invoice status '{invoiceStatus}' is not supported."];
+        return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizePlanChangeToPlanFilter(
+        string? planChangeToPlan,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(planChangeToPlan))
+        {
+            return null;
+        }
+
+        var normalized = planChangeToPlan.Trim().ToLowerInvariant();
+        if (PlanChangeToPlanFilters.Contains(normalized))
+        {
+            return [normalized];
+        }
+
+        validationErrors["planChangeToPlan"] = [$"Billing plan change target plan '{planChangeToPlan}' is not supported."];
         return null;
     }
 

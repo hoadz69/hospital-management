@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-INVOICE-LIST-FILTER-01` committed/no-test.**
+**No active implementation slice. Last completed: `BE/FE-BILLING-PLAN-CHANGE-LIST-FILTER-01` committed/no-test.**
 
 Goal:
-- Filter Billing invoice history rows by status for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing plan-change history rows by target plan for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Operation, refund ledger, refund provider queue, Notification provider queue, and payment history already have status filters; invoice history needs the same provider-free read-model filter before provider/runtime work.
+- Invoice/payment history already have status filters; plan-change history is the next provider-free Billing detail list needing an API-backed filter before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Invoice History List Filter
+### Last Completed Slice - Billing Plan Change Target Plan Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?invoiceStatus=`.
-- Query boundary: `billing.invoices` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized invoice status, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeToPlan=`.
+- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized `to_plan_code`, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm status select cho invoice history.
+- FE: Owner Admin Tenant Billing Detail thêm target-plan select cho plan-change history.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?invoiceStatus=` lọc invoice history provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?planChangeToPlan=` lọc plan-change history provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.invoices` với `tenant_id = @TenantId` và optional invoice status đã validate/normalize; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional target plan đã validate/normalize; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select status cho invoice rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select target plan cho plan-change rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported invoice status.
-- API Gateway forwards `invoiceStatus` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters invoice history while preserving invoice detail/payment filter/payment receipt/operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsupported target plan.
+- API Gateway forwards `planChangeToPlan` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan-change history while preserving invoice/payment filters, plan-change detail, usage, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter invoice history`
+- Commit message: `feat(billing): filter plan change history`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
