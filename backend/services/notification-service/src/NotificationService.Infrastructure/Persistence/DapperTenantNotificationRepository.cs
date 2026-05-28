@@ -450,6 +450,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? claimState,
         string? completionState,
         string? providerReferenceState,
+        string? retryState,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -485,6 +486,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     @ProviderReferenceState IS NULL
                     OR (@ProviderReferenceState = 'present' AND provider_payload_json ? 'providerReference')
                     OR (@ProviderReferenceState = 'absent' AND NOT (provider_payload_json ? 'providerReference'))
+                )
+                AND (
+                    @RetryState IS NULL
+                    OR (@RetryState = 'present' AND provider_payload_json ? 'retryRequestedAtUtc')
+                    OR (@RetryState = 'absent' AND NOT (provider_payload_json ? 'retryRequestedAtUtc'))
                 )
                 AND (
                     @QuietHoursState IS NULL
@@ -532,6 +538,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@ProviderReferenceState = 'absent' AND NOT (provider_payload_json ? 'providerReference'))
                 )
                 AND (
+                    @RetryState IS NULL
+                    OR (@RetryState = 'present' AND provider_payload_json ? 'retryRequestedAtUtc')
+                    OR (@RetryState = 'absent' AND NOT (provider_payload_json ? 'retryRequestedAtUtc'))
+                )
+                AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
                     OR (@QuietHoursState = 'disabled' AND quiet_hours_enabled = false)
@@ -543,7 +554,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId, LastErrorState = lastErrorState, ClaimState = claimState, CompletionState = completionState, ProviderReferenceState = providerReferenceState },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId, LastErrorState = lastErrorState, ClaimState = claimState, CompletionState = completionState, ProviderReferenceState = providerReferenceState, RetryState = retryState },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

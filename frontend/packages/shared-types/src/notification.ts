@@ -146,6 +146,7 @@ export type NotificationDeliveryOutboxLastErrorStateValue = "present" | "absent"
 export type NotificationDeliveryOutboxClaimStateValue = "claimed" | "unclaimed";
 export type NotificationDeliveryOutboxCompletionStateValue = "completed" | "open";
 export type NotificationDeliveryOutboxProviderReferenceStateValue = "present" | "absent";
+export type NotificationDeliveryOutboxRetryStateValue = "present" | "absent";
 
 export type TenantNotificationDeliveryOutboxListQuery = {
   limit?: number;
@@ -163,6 +164,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   claimState?: NotificationDeliveryOutboxClaimStateValue;
   completionState?: NotificationDeliveryOutboxCompletionStateValue;
   providerReferenceState?: NotificationDeliveryOutboxProviderReferenceStateValue;
+  retryState?: NotificationDeliveryOutboxRetryStateValue;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {

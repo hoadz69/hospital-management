@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-PROVIDER-REFERENCE-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-RETRY-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Notification delivery outbox `providerReferenceState` query into Clinic Admin Notification Preferences without layout/Figma change.
+- Wire the new Notification delivery outbox `retryState` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Retry Filter
+
+- Shared Clinic Operations delivery outbox query exposes `retryState`.
+- Clinic Admin Notification Preferences provider queue panel adds a retry select beside status/channel/digest/queued-date/event/quiet-hours/source/source-id/correlation/actor-id/delivery-error/claim-state/completion/provider-reference and refreshes API-backed.
+- Existing summary, payload inspect, retry/cancel, test-probe, preference matrix, quiet-hours and digest preference behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; source-shape `rg retryState|retryRequestedAtUtc` confirms query/forward/FE/docs wiring; `gitnexus detect-changes --scope all` CRITICAL expected from Notification/Gateway route/client/read-model flow plus dirty `AGENTS.md`/`CLAUDE.md` metadata; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Provider-Reference Filter
 
@@ -236,7 +243,8 @@ Skipped:
 - Notification delivery outbox last-error filter wiring committed at `f4f90e3`/no-test.
 - Notification delivery outbox claim-state filter wiring committed at `c068403`/no-test.
 - Notification delivery outbox completion-state filter wiring committed at `d726552`/no-test.
-- Notification delivery outbox provider-reference-state filter wiring implemented/no-test in current loop.
+- Notification delivery outbox provider-reference-state filter wiring committed at `c5cbd26`/no-test.
+- Notification delivery outbox retry-state filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

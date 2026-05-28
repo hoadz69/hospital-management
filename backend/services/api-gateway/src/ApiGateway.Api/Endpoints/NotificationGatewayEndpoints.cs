@@ -126,6 +126,7 @@ public static class NotificationGatewayEndpoints
             string? claimState,
             string? completionState,
             string? providerReferenceState,
+            string? retryState,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -147,6 +148,7 @@ public static class NotificationGatewayEndpoints
                 claimState,
                 completionState,
                 providerReferenceState,
+                retryState,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);
