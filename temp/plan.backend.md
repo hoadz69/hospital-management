@@ -6,19 +6,27 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-BILLING-USAGE-UNIT-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CHANNEL-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Billing usage rows by unit for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Notification delivery outbox rows by channel for Clinic Admin without claiming worker rows, calling providers, or running runtime smoke.
 
 Why now:
-- Usage metric and limit-state filtering are already in place; unit filtering is the paired provider-free audit control for the usage read-model list before provider/runtime work.
+- Delivery outbox status filtering is already in place; channel filtering is the paired provider-free audit control before Email/SMS/Zalo/In-app provider runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
-- Không tạo payment provider credential, webhook callback, settlement mutation, hoặc payment worker mới ngoài read-model filter.
+- Không tạo SMTP/SMS/Zalo/In-app credential, worker claim/send, hoặc provider runtime mutation ngoài read-model filter.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Channel Filter
+
+- Notification Service route: `GET /api/tenants/{tenantId}/notifications/delivery-outbox?channel=`.
+- Query boundary: `notification.tenant_notification_delivery_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional channel token đã validate `in-app/email/sms/zalo-oa`, không claim worker hoặc gọi provider.
+- Gateway: forward-only, giữ tenant/Clinic Admin guard, không đọc DB.
+- FE: Clinic Admin Notification Preferences thêm channel select cho provider queue list.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; GitNexus impact LOW for Notification handler/repository/endpoint, Gateway Notification client/interface/endpoint, and shared FE API client; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Current Slice - Billing Usage Unit Filter
 
@@ -62,21 +70,21 @@ Out of scope:
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?usageUnit=` lọc usage list provider-free cho Owner Admin.
+`GET /api/tenants/{tenantId}/notifications/delivery-outbox?channel=` lọc provider queue list provider-free cho Clinic Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.usage_snapshots` với `tenant_id = @TenantId` và optional unit token đã validate; API Gateway chỉ forward và không đọc DB.
+Notification repository đọc `notification.tenant_notification_delivery_outbox` với `tenant_id = @TenantId` và optional channel token đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select usage unit cho usage rows và refresh billing detail API-backed.
+Clinic Admin Notification Preferences thêm select channel cho provider queue rows và refresh delivery outbox API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported usage unit.
-- API Gateway forwards `usageUnit` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters usage rows by unit while preserving usage metric/limit-state/detail, plan-change filters/detail, invoice filters/detail, payment filters/receipt, operation/refund/provider queue behavior.
+- Notification Service route validates tenant scope and rejects unsupported delivery outbox channel.
+- API Gateway forwards `channel` plus `limit/status` and correlation without DB access.
+- FE shared/app clients expose delivery outbox query and Notification Preferences filters provider queue by channel while preserving summary, payload inspect, retry/cancel, test-probe and preference behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -97,7 +105,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter usage units`
+- Commit message: `feat(notifications): filter delivery outbox channels`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -184,6 +192,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-INVOICE-ISSUED-WINDOW-FILTER-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-PLAN-CHANGE-WINDOW-FILTER-01` implemented/no-test in current loop.
 - `BE/FE-BILLING-USAGE-UNIT-FILTER-01` implemented/no-test in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CHANNEL-FILTER-01` implemented/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

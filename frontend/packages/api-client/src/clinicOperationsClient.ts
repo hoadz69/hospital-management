@@ -525,6 +525,10 @@ function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDelivery
     params.set("status", query.status);
   }
 
+  if (query?.channel) {
+    params.set("channel", query.channel);
+  }
+
   const search = params.toString();
   return search ? `?${search}` : "";
 }

@@ -6,16 +6,16 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-USAGE-UNIT-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-CHANNEL-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `usageUnit` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Notification delivery outbox `channel` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
-- `frontend/packages/shared-types/src/ownerBilling.ts`
-- `frontend/packages/api-client/src/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/services/ownerBillingClient.ts`
-- `frontend/apps/owner-admin/src/pages/TenantBillingDetailPage.vue`
+- `frontend/packages/shared-types/src/notification.ts`
+- `frontend/packages/api-client/src/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/services/clinicOperationsClient.ts`
+- `frontend/apps/clinic-admin/src/pages/NotificationPreferencesPage.vue`
 - Docs/handoff sau khi source-local xong.
 
 Out of scope:
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Channel Filter
+
+- Shared Clinic Operations delivery outbox query exposes `channel`.
+- Clinic Admin Notification Preferences provider queue panel adds a channel select beside status and refreshes API-backed.
+- Existing summary, payload inspect, retry/cancel, test-probe, preference matrix, quiet-hours and digest behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Billing Usage Unit Filter
 
@@ -61,16 +68,16 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ usage grid hiện có. Usage tab có unit select và empty state khi filter không có row.
+Notification Preferences giữ provider queue panel hiện có. Queue controls có channel select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `usageUnit` thành query string; app-level client chuyển request xuống API adapter.
+Shared Clinic Operations API adapter chuyển `channel` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Usage unit filter API mode hiển thị danh sách đúng tenant/unit khi API trả về.
-- Error fallback không phá Tenant Billing Detail, usage metric/limit-state filter/detail, plan-change source/target/reason/direction/window filter/detail, invoice status/due-state/issued-date/amount filter/detail, payment status/method/date/amount filter/receipt, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Channel filter API mode hiển thị provider queue đúng tenant/channel khi API trả về.
+- Error fallback không phá Notification Preferences, delivery summary, provider payload inspect, retry/cancel, test probe history, preference matrix, quiet-hours hoặc digest behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -133,6 +140,7 @@ Skipped:
 - Billing invoice issued-window filter wiring implemented/committed/no-test in current loop.
 - Billing plan-change changed-window filter wiring implemented/no-test in current loop.
 - Billing usage unit filter wiring implemented/no-test in current loop.
+- Notification delivery outbox channel filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

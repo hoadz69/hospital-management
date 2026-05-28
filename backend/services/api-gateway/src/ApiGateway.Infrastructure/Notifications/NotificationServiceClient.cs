@@ -96,6 +96,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         Guid tenantId,
         int? limit,
         string? status,
+        string? channel,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -108,6 +109,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(status))
         {
             parameters.Add($"status={Uri.EscapeDataString(status)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(channel))
+        {
+            parameters.Add($"channel={Uri.EscapeDataString(channel)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

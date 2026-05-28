@@ -45,6 +45,7 @@ const deliveryOutboxRows = ref<TenantNotificationDeliveryOutboxItem[]>([]);
 const deliveryOutboxSummary = ref<TenantNotificationDeliveryOutboxSummaryResponse | null>(null);
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxStatusFilter = ref("all");
+const deliveryOutboxChannelFilter = ref<"all" | "in-app" | "email" | "sms" | "zalo-oa">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -58,6 +59,13 @@ const deliveryOutboxStatusOptions = [
   { label: "Sent", value: "sent" },
   { label: "Cancelled", value: "cancelled" }
 ];
+const deliveryOutboxChannelOptions = [
+  { label: "All channels", value: "all" },
+  { label: "In-app", value: "in-app" },
+  { label: "Email", value: "email" },
+  { label: "SMS", value: "sms" },
+  { label: "Zalo OA", value: "zalo-oa" }
+] as const;
 
 onMounted(() => {
   void loadNotificationPreferences();
@@ -111,7 +119,8 @@ async function loadNotificationDeliveryOutbox() {
   try {
     const response = await clinicOperationsClient.listNotificationDeliveryOutbox({
       limit: 5,
-      status: deliveryOutboxStatusFilter.value === "all" ? undefined : deliveryOutboxStatusFilter.value
+      status: deliveryOutboxStatusFilter.value === "all" ? undefined : deliveryOutboxStatusFilter.value,
+      channel: deliveryOutboxChannelFilter.value === "all" ? undefined : deliveryOutboxChannelFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -480,7 +489,7 @@ async function recordProbeAction() {
     </section>
 
     <section
-      v-if="deliveryOutboxRows.length > 0 || deliveryOutboxStatusFilter !== 'all'"
+      v-if="deliveryOutboxRows.length > 0 || deliveryOutboxStatusFilter !== 'all' || deliveryOutboxChannelFilter !== 'all'"
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
     >
@@ -497,9 +506,17 @@ async function recordProbeAction() {
             </option>
           </select>
         </label>
+        <label>
+          <span>Channel</span>
+          <select v-model="deliveryOutboxChannelFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxChannelOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
       </div>
       <p v-if="deliveryOutboxRows.length === 0" class="delivery-outbox-empty">
-        Không có provider queue row theo trạng thái đang chọn.
+        Không có provider queue row theo bộ lọc đang chọn.
       </p>
       <ul v-if="deliveryOutboxRows.length > 0" class="delivery-outbox-list">
         <li v-for="row in deliveryOutboxRows" :key="row.id">

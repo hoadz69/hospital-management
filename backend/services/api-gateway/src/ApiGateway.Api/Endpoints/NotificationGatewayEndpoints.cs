@@ -113,6 +113,7 @@ public static class NotificationGatewayEndpoints
             Guid tenantId,
             int? limit,
             string? status,
+            string? channel,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -121,6 +122,7 @@ public static class NotificationGatewayEndpoints
                 tenantId,
                 limit,
                 status,
+                channel,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);

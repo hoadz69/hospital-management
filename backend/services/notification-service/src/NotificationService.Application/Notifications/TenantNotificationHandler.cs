@@ -316,12 +316,14 @@ public sealed class TenantNotificationHandler
     /// <param name="tenantId">Tenant cần đọc delivery outbox.</param>
     /// <param name="limit">Số dòng tối đa client yêu cầu.</param>
     /// <param name="status">Trạng thái provider queue tùy chọn, null để đọc tất cả.</param>
+    /// <param name="channel">Channel delivery tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
         Guid tenantId,
         int limit,
         string? status,
+        string? channel,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -333,8 +335,23 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedChannel = NormalizeDeliveryOutboxChannel(channel);
+        if (normalizedChannel == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["channel"] = [$"Notification delivery outbox channel '{channel}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
-        var queryResult = await _repository.ListDeliveryOutboxAsync(tenantId, clampedLimit, status, cancellationToken);
+        var queryResult = await _repository.ListDeliveryOutboxAsync(
+            tenantId,
+            clampedLimit,
+            status,
+            normalizedChannel,
+            cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
             new TenantNotificationDeliveryOutboxListResponse(queryResult.Items, queryResult.Total));
@@ -554,6 +571,17 @@ public sealed class TenantNotificationHandler
 
         var normalized = type.Trim().ToLowerInvariant();
         return AllowedTypes.Contains(normalized) ? normalized : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryOutboxChannel(string? channel)
+    {
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            return null;
+        }
+
+        var normalized = channel.Trim().ToLowerInvariant();
+        return AllowedPreferenceChannels.Contains(normalized) ? normalized : InvalidTypeSentinel;
     }
 
     private static IReadOnlyCollection<Guid>? NormalizeNotificationIds(IReadOnlyList<Guid>? notificationIds)

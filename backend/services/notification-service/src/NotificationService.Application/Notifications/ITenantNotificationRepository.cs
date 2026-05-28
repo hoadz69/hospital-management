@@ -115,12 +115,14 @@ public interface ITenantNotificationRepository
     /// <param name="tenantId">Tenant sở hữu delivery intent.</param>
     /// <param name="limit">Số dòng tối đa cần đọc.</param>
     /// <param name="status">Trạng thái delivery outbox đã được Application validate, hoặc null để đọc tất cả.</param>
+    /// <param name="channel">Channel delivery đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
     Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
         Guid tenantId,
         int limit,
         string? status,
+        string? channel,
         CancellationToken cancellationToken);
 
     /// <summary>
