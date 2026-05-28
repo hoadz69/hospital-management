@@ -19,7 +19,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(tenantId, result.Value!.TenantId);
@@ -44,7 +44,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "active_staff", CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "active_staff", null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var usage = Assert.Single(result.Value!.Usage);
@@ -63,11 +63,44 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "active/staff", CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "active/staff", null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
         Assert.Contains("usageMetric", result.Error.Details!.Keys);
+    }
+
+    /// <summary>
+    /// Xác nhận usage limit-state filter chỉ trả metric vượt giới hạn đã persist trong read model.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingAsync_UsageLimitStateFilter_ReturnsOverLimitMetricsOnly()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
+
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, "over-limit", CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var usage = Assert.Single(result.Value!.Usage);
+        Assert.Equal("storage_gb", usage.Metric);
+    }
+
+    /// <summary>
+    /// Xác nhận usage limit-state không thuộc whitelist bị chặn bằng validation rõ ràng.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingAsync_InvalidUsageLimitState_ReturnsValidation()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
+
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, "critical", CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("billing.validation", result.Error.Code);
+        Assert.Contains("usageLimitState", result.Error.Details!.Keys);
     }
 
     /// <summary>
@@ -156,7 +189,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.not_found", result.Error.Code);
@@ -170,7 +203,7 @@ public sealed class TenantBillingReadModelHandlerTests
     {
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -192,6 +225,7 @@ public sealed class TenantBillingReadModelHandlerTests
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? usageMetrics,
+            IReadOnlyCollection<string>? usageLimitStates,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -202,7 +236,8 @@ public sealed class TenantBillingReadModelHandlerTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
-                && (usageMetrics is null || usageMetrics.Count == 0))
+                && (usageMetrics is null || usageMetrics.Count == 0)
+                && (usageLimitStates is null || usageLimitStates.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -228,9 +263,22 @@ public sealed class TenantBillingReadModelHandlerTests
                     .Where(metric => usageMetrics is null
                         || usageMetrics.Count == 0
                         || usageMetrics.Contains(metric.Metric, StringComparer.OrdinalIgnoreCase))
+                    .Where(metric => usageLimitStates is null
+                        || usageLimitStates.Count == 0
+                        || usageLimitStates.Contains(GetUsageLimitState(metric), StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);
+        }
+
+        private static string GetUsageLimitState(TenantBillingUsageResponse metric)
+        {
+            if (metric.Limit is null)
+            {
+                return "unlimited";
+            }
+
+            return metric.Used > metric.Limit.Value ? "over-limit" : "within-limit";
         }
 
         public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
@@ -356,7 +404,19 @@ public sealed class TenantBillingReadModelHandlerTests
                         "api_calls",
                         12000,
                         50000,
-                        "calls")
+                        "calls"),
+                    new TenantBillingUsageResponse(
+                        Guid.Parse("77777777-1111-4222-8333-cccccccccccc"),
+                        "storage_gb",
+                        75,
+                        50,
+                        "GB"),
+                    new TenantBillingUsageResponse(
+                        Guid.Parse("66666666-1111-4222-8333-dddddddddddd"),
+                        "modules_enabled",
+                        8,
+                        null,
+                        "modules")
                 ],
                 source);
         }

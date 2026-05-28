@@ -34,6 +34,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? usageMetrics,
+        IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -137,6 +138,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 cancellationToken: cancellationToken));
 
         var normalizedUsageMetrics = usageMetrics?.ToArray() ?? [];
+        var normalizedUsageLimitStates = usageLimitStates?.ToArray() ?? [];
         var usage = await db.QueryAsync<TenantBillingUsageResponse>(
             new CommandDefinition(
                 """
@@ -149,13 +151,21 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 from billing.usage_snapshots
                 where tenant_id = @TenantId
                     and (@HasUsageMetric = false or lower(metric) = any(@UsageMetrics))
+                    and (
+                        @HasUsageLimitState = false
+                        or ('over-limit' = any(@UsageLimitStates) and limit_value is not null and used_value > limit_value)
+                        or ('within-limit' = any(@UsageLimitStates) and limit_value is not null and used_value <= limit_value)
+                        or ('unlimited' = any(@UsageLimitStates) and limit_value is null)
+                    )
                 order by metric
                 """,
                 new
                 {
                     TenantId = tenantId,
                     HasUsageMetric = normalizedUsageMetrics.Length > 0,
-                    UsageMetrics = normalizedUsageMetrics
+                    UsageMetrics = normalizedUsageMetrics,
+                    HasUsageLimitState = normalizedUsageLimitStates.Length > 0,
+                    UsageLimitStates = normalizedUsageLimitStates
                 },
                 cancellationToken: cancellationToken));
 

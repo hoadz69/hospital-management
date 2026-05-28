@@ -24,6 +24,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -48,12 +49,35 @@ public sealed class BillingServiceClientTests
             null,
             null,
             "active_staff",
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal($"/api/owner/tenants/{tenantId}/billing?usageMetric=active_staff", handler.Request!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task GetTenantBillingAsync_ForwardsUsageLimitStateQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            null,
+            null,
+            null,
+            null,
+            "over-limit",
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing?usageLimitState=over-limit", handler.Request!.RequestUri!.PathAndQuery);
     }
 
     [Fact]

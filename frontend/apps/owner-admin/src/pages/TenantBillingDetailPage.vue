@@ -72,6 +72,7 @@ const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
 const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
 const usageMetricFilter = ref<"all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled">("all");
+const usageLimitStateFilter = ref<"all" | "over-limit" | "within-limit" | "unlimited">("all");
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -397,6 +398,16 @@ const usageMetricFilters: Array<{
   { label: "Bandwidth", value: "bandwidth_gb", query: "bandwidth_gb" },
   { label: "Modules", value: "modules_enabled", query: "modules_enabled" }
 ];
+const usageLimitStateFilters: Array<{
+  label: string;
+  value: "all" | "over-limit" | "within-limit" | "unlimited";
+  query?: string;
+}> = [
+  { label: "All limits", value: "all" },
+  { label: "Over limit", value: "over-limit", query: "over-limit" },
+  { label: "Within limit", value: "within-limit", query: "within-limit" },
+  { label: "Unlimited", value: "unlimited", query: "unlimited" }
+];
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
@@ -409,6 +420,9 @@ const selectedPlanChangeToPlanQuery = computed(() =>
 );
 const selectedUsageMetricQuery = computed(() =>
   usageMetricFilters.find((option) => option.value === usageMetricFilter.value)?.query
+);
+const selectedUsageLimitStateQuery = computed(() =>
+  usageLimitStateFilters.find((option) => option.value === usageLimitStateFilter.value)?.query
 );
 
 function actionPending(label: string) {
@@ -842,7 +856,8 @@ async function loadTenantBilling() {
         invoiceStatus: selectedInvoiceStatusQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value,
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
-        usageMetric: selectedUsageMetricQuery.value
+        usageMetric: selectedUsageMetricQuery.value,
+        usageLimitState: selectedUsageLimitStateQuery.value
       })
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
@@ -1552,6 +1567,14 @@ watch(() => props.tenantId, loadTenantBilling);
                   </option>
                 </select>
               </label>
+              <label>
+                Limit
+                <select v-model="usageLimitStateFilter" @change="loadTenantBilling">
+                  <option v-for="option in usageLimitStateFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
             </div>
           </div>
           <article v-for="metric in billing.usage" :key="metric.label" class="usage-card">
@@ -1567,7 +1590,7 @@ watch(() => props.tenantId, loadTenantBilling);
             </button>
           </article>
           <p v-if="billing.usage.length === 0" class="billing-empty-state" role="status" aria-live="polite">
-            Không có usage metric theo lựa chọn hiện tại.
+            Không có usage metric theo bộ lọc hiện tại.
           </p>
           <p v-if="selectedUsageDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedUsageDetailError }}

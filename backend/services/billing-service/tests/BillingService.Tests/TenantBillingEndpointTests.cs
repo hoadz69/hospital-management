@@ -65,6 +65,26 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `usageLimitState` lọc usage vượt giới hạn trong tenant billing response.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_UsageLimitStateFilter_ReturnsFilteredUsage()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?usageLimitState=over-limit");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var usage = Assert.Single(body.Usage);
+        Assert.Equal("storage_gb", usage.Metric);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -300,6 +320,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? usageMetrics,
+            IReadOnlyCollection<string>? usageLimitStates,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -310,7 +331,8 @@ public sealed class TenantBillingEndpointTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
-                && (usageMetrics is null || usageMetrics.Count == 0))
+                && (usageMetrics is null || usageMetrics.Count == 0)
+                && (usageLimitStates is null || usageLimitStates.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -336,9 +358,22 @@ public sealed class TenantBillingEndpointTests
                     .Where(metric => usageMetrics is null
                         || usageMetrics.Count == 0
                         || usageMetrics.Contains(metric.Metric, StringComparer.OrdinalIgnoreCase))
+                    .Where(metric => usageLimitStates is null
+                        || usageLimitStates.Count == 0
+                        || usageLimitStates.Contains(GetUsageLimitState(metric), StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);
+        }
+
+        private static string GetUsageLimitState(TenantBillingUsageResponse metric)
+        {
+            if (metric.Limit is null)
+            {
+                return "unlimited";
+            }
+
+            return metric.Used > metric.Limit.Value ? "over-limit" : "within-limit";
         }
 
         public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(
@@ -654,7 +689,13 @@ public sealed class TenantBillingEndpointTests
                     "api_calls",
                     4500,
                     20000,
-                    "calls")
+                    "calls"),
+                new TenantBillingUsageResponse(
+                    Guid.Parse("77777777-1111-4222-8333-cccccccccccc"),
+                    "storage_gb",
+                    75,
+                    50,
+                    "GB")
             ],
             "read-model");
     }

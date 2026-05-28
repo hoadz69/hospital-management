@@ -35,6 +35,13 @@ public sealed class TenantBillingReadModelHandler
         "enterprise"
     };
 
+    private static readonly HashSet<string> UsageLimitStateFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "over-limit",
+        "within-limit",
+        "unlimited"
+    };
+
     private const int MaxUsageMetricLength = 64;
 
     private readonly ITenantBillingReadModelRepository _repository;
@@ -56,6 +63,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="usageMetric">Metric usage tùy chọn để lọc snapshot usage trong billing read model.</param>
+    /// <param name="usageLimitState">Trạng thái so với giới hạn gói tùy chọn để lọc snapshot usage.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
     /// <returns>Billing snapshot thanh cong hoac loi validation khi tenant id khong hop le.</returns>
     public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
@@ -64,6 +72,7 @@ public sealed class TenantBillingReadModelHandler
         string? invoiceStatus,
         string? planChangeToPlan,
         string? usageMetric,
+        string? usageLimitState,
         CancellationToken cancellationToken)
     {
         var validationErrors = new Dictionary<string, string[]>();
@@ -76,6 +85,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
         var normalizedUsageMetrics = NormalizeUsageMetricFilter(usageMetric, validationErrors);
+        var normalizedUsageLimitStates = NormalizeUsageLimitStateFilter(usageLimitState, validationErrors);
         if (validationErrors.Count > 0)
         {
             var error = new Error(
@@ -93,6 +103,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedInvoiceStatuses,
             normalizedPlanChangeToPlanCodes,
             normalizedUsageMetrics,
+            normalizedUsageLimitStates,
             cancellationToken);
         if (response is null)
         {
@@ -184,6 +195,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         return [normalized];
+    }
+
+    private static IReadOnlyCollection<string>? NormalizeUsageLimitStateFilter(
+        string? usageLimitState,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(usageLimitState))
+        {
+            return null;
+        }
+
+        var normalized = usageLimitState.Trim().ToLowerInvariant();
+        if (UsageLimitStateFilters.Contains(normalized))
+        {
+            return [normalized];
+        }
+
+        validationErrors["usageLimitState"] = [$"Billing usage limit state '{usageLimitState}' is not supported."];
+        return null;
     }
 
     /// <summary>
