@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-BILLING-PAYMENT-WINDOW-FILTER-01` implemented/committed/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-BILLING-PAYMENT-AMOUNT-BAND-FILTER-01` implemented/committed/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Billing payment rows by paid-at window for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing payment rows by amount band for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Payment status/method filtering is already in place; paid-at window filtering is the paired provider-free audit control for the payment read-model list before provider/runtime work.
+- Payment status/method/window filtering is already in place; amount-band filtering is the paired provider-free audit control for the payment read-model list before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Payment Window Filter
+### Current Slice - Billing Payment Amount-Band Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?paymentWindow=`.
-- Query boundary: `billing.payments` chỉ đọc bằng `tenant_id = @TenantId` và optional paid-at window predicate `last-30-days/days-31-90/older-than-90-days`, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?paymentAmountBand=`.
+- Query boundary: `billing.payments` chỉ đọc bằng `tenant_id = @TenantId` và optional amount-band predicate `under-1m/1m-5m/over-5m`, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm payment date select cho payment list.
+- FE: Owner Admin Tenant Billing Detail thêm payment amount select cho payment list.
 - Verify under owner no-test: `git diff --check` PASS; GitNexus impact LOW for Billing read-model handler/repository and Gateway Billing client/interface; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?paymentWindow=` lọc payment list provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?paymentAmountBand=` lọc payment list provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.payments` với `tenant_id = @TenantId` và optional paid-at window token đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.payments` với `tenant_id = @TenantId` và optional amount-band token đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select payment date cho payment rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select payment amount cho payment rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported payment window.
-- API Gateway forwards `paymentWindow` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters payments by paid-at window while preserving payment status/method/receipt, invoice detail/status/due-state filter, plan-change filters/detail, usage detail, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsupported payment amount band.
+- API Gateway forwards `paymentAmountBand` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters payments by amount band while preserving payment status/method/date/receipt, invoice detail/status/due-state filter, plan-change filters/detail, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter payment windows`
+- Commit message: `feat(billing): filter payment amount bands`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -147,6 +147,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PLAN-CHANGE-DIRECTION-FILTER-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-INVOICE-DUE-STATE-FILTER-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-PAYMENT-WINDOW-FILTER-01` implemented/committed/no-test in current loop.
+- `BE/FE-BILLING-PAYMENT-AMOUNT-BAND-FILTER-01` implemented/committed/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

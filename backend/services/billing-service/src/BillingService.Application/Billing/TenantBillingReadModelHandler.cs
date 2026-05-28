@@ -41,6 +41,13 @@ public sealed class TenantBillingReadModelHandler
         "older-than-90-days"
     };
 
+    private static readonly HashSet<string> PaymentAmountBandFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "under-1m",
+        "1m-5m",
+        "over-5m"
+    };
+
     private static readonly HashSet<string> PlanChangeToPlanFilters = new(StringComparer.OrdinalIgnoreCase)
     {
         "starter",
@@ -95,6 +102,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="paymentStatus">Trạng thái payment tùy chọn để lọc danh sách payment trong snapshot.</param>
     /// <param name="paymentMethod">Phương thức payment tùy chọn để lọc danh sách payment trong snapshot.</param>
     /// <param name="paymentWindow">Khoảng thời gian payment tùy chọn để lọc lịch sử thanh toán trong snapshot.</param>
+    /// <param name="paymentAmountBand">Nhóm số tiền payment tùy chọn để lọc lịch sử thanh toán trong snapshot.</param>
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="invoiceDueState">Nhóm ngày đến hạn invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
@@ -110,6 +118,7 @@ public sealed class TenantBillingReadModelHandler
         string? paymentStatus,
         string? paymentMethod,
         string? paymentWindow,
+        string? paymentAmountBand,
         string? invoiceStatus,
         string? invoiceDueState,
         string? planChangeToPlan,
@@ -129,6 +138,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedPaymentStatuses = NormalizePaymentStatusFilter(paymentStatus, validationErrors);
         var normalizedPaymentMethods = NormalizePaymentMethodFilter(paymentMethod, validationErrors);
         var normalizedPaymentWindows = NormalizePaymentWindowFilter(paymentWindow, validationErrors);
+        var normalizedPaymentAmountBands = NormalizePaymentAmountBandFilter(paymentAmountBand, validationErrors);
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedInvoiceDueStates = NormalizeInvoiceDueStateFilter(invoiceDueState, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
@@ -153,6 +163,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedPaymentStatuses,
             normalizedPaymentMethods,
             normalizedPaymentWindows,
+            normalizedPaymentAmountBands,
             normalizedInvoiceStatuses,
             normalizedInvoiceDueStates,
             normalizedPlanChangeToPlanCodes,
@@ -232,6 +243,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         validationErrors["paymentWindow"] = [$"Billing payment window '{paymentWindow}' is not supported."];
+        return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizePaymentAmountBandFilter(
+        string? paymentAmountBand,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(paymentAmountBand))
+        {
+            return null;
+        }
+
+        var normalized = paymentAmountBand.Trim().ToLowerInvariant();
+        if (PaymentAmountBandFilters.Contains(normalized))
+        {
+            return [normalized];
+        }
+
+        validationErrors["paymentAmountBand"] = [$"Billing payment amount band '{paymentAmountBand}' is not supported."];
         return null;
     }
 

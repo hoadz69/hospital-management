@@ -19,7 +19,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(tenantId, result.Value!.TenantId);
@@ -44,7 +44,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, "active_staff", null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, "active_staff", null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var usage = Assert.Single(result.Value!.Usage);
@@ -63,7 +63,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, "active/staff", null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, "active/staff", null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -80,7 +80,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, "bank_transfer", null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, "bank_transfer", null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var payment = Assert.Single(result.Value!.Payments);
@@ -99,7 +99,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, "bank/transfer", null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, "bank/transfer", null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -116,7 +116,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, "last-30-days", null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, "last-30-days", null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var payment = Assert.Single(result.Value!.Payments);
@@ -135,11 +135,47 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, "this-week", null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, "this-week", null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
         Assert.Contains("paymentWindow", result.Error.Details!.Keys);
+    }
+
+    /// <summary>
+    /// Xác nhận payment amount-band filter chỉ thu hẹp lịch sử thanh toán và giữ các danh sách billing khác.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingAsync_PaymentAmountBandFilter_ReturnsLargePaymentsOnly()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
+
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "over-5m", null, null, null, null, null, null, null, null, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var payment = Assert.Single(result.Value!.Payments);
+        Assert.Equal(6700000m, payment.Amount);
+        Assert.NotEmpty(result.Value.Invoices);
+        Assert.NotEmpty(result.Value.PlanChanges);
+        Assert.NotEmpty(result.Value.Usage);
+    }
+
+    /// <summary>
+    /// Xác nhận payment amount-band không thuộc whitelist bị chặn bằng validation rõ ràng.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBillingAsync_InvalidPaymentAmountBand_ReturnsValidation()
+    {
+        var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
+
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, "tiny", null, null, null, null, null, null, null, null, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("billing.validation", result.Error.Code);
+        Assert.Contains("paymentAmountBand", result.Error.Details!.Keys);
     }
 
     /// <summary>
@@ -152,7 +188,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, "future-due", null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, "future-due", null, null, null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var invoice = Assert.Single(result.Value!.Invoices);
@@ -171,7 +207,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, "stale", null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, "stale", null, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -188,7 +224,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, "over-limit", CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, "over-limit", CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var usage = Assert.Single(result.Value!.Usage);
@@ -204,7 +240,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, "critical", CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, "critical", CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -221,7 +257,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, "growth", null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, "growth", null, null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var planChange = Assert.Single(result.Value!.PlanChanges);
@@ -240,7 +276,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, "legacy", null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, "legacy", null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -257,7 +293,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, "manual_upgrade", null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, "manual_upgrade", null, null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var planChange = Assert.Single(result.Value!.PlanChanges);
@@ -276,7 +312,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, "manual/upgrade", null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, "manual/upgrade", null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -293,7 +329,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var expected = TenantBillingReadModelFactory.Create(tenantId, "read-model");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(expected));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, "upgrade", null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, "upgrade", null, null, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var planChange = Assert.Single(result.Value!.PlanChanges);
@@ -313,7 +349,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, "sideways", null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, "sideways", null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -406,7 +442,7 @@ public sealed class TenantBillingReadModelHandlerTests
         var tenantId = Guid.Parse("11111111-2222-4333-8444-555555555555");
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(tenantId, null, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.not_found", result.Error.Code);
@@ -420,7 +456,7 @@ public sealed class TenantBillingReadModelHandlerTests
     {
         var handler = new TenantBillingReadModelHandler(new StubBillingReadModelRepository(null));
 
-        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
+        var result = await handler.GetTenantBillingAsync(Guid.Empty, null, null, null, null, null, null, null, null, null, null, null, null, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("billing.validation", result.Error.Code);
@@ -441,6 +477,7 @@ public sealed class TenantBillingReadModelHandlerTests
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? paymentMethods,
             IReadOnlyCollection<string>? paymentWindows,
+            IReadOnlyCollection<string>? paymentAmountBands,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? invoiceDueStates,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
@@ -459,6 +496,7 @@ public sealed class TenantBillingReadModelHandlerTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (paymentMethods is null || paymentMethods.Count == 0)
                 && (paymentWindows is null || paymentWindows.Count == 0)
+                && (paymentAmountBands is null || paymentAmountBands.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (invoiceDueStates is null || invoiceDueStates.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
@@ -491,6 +529,9 @@ public sealed class TenantBillingReadModelHandlerTests
                     .Where(payment => paymentWindows is null
                         || paymentWindows.Count == 0
                         || paymentWindows.Contains(GetPaymentWindow(payment), StringComparer.OrdinalIgnoreCase))
+                    .Where(payment => paymentAmountBands is null
+                        || paymentAmountBands.Count == 0
+                        || paymentAmountBands.Contains(GetPaymentAmountBand(payment), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 PlanChanges = _response.PlanChanges
                     .Where(change => planChangeToPlanCodes is null
@@ -548,6 +589,16 @@ public sealed class TenantBillingReadModelHandlerTests
             }
 
             return payment.PaidAt >= today.AddDays(-90) ? "days-31-90" : "older-than-90-days";
+        }
+
+        private static string GetPaymentAmountBand(TenantBillingPaymentResponse payment)
+        {
+            if (payment.Amount < 1000000m)
+            {
+                return "under-1m";
+            }
+
+            return payment.Amount <= 5000000m ? "1m-5m" : "over-5m";
         }
 
         private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)

@@ -67,6 +67,7 @@ const selectedPaymentDetailError = ref<string | null>(null);
 const paymentStatusFilter = ref<OwnerBillingPaymentStatus | "all">("all");
 const paymentMethodFilter = ref<"all" | "bank_transfer" | "card" | "cash" | "wallet">("all");
 const paymentWindowFilter = ref<"all" | "last-30-days" | "days-31-90" | "older-than-90-days">("all");
+const paymentAmountBandFilter = ref<"all" | "under-1m" | "1m-5m" | "over-5m">("all");
 const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
@@ -395,6 +396,16 @@ const paymentWindowFilters: Array<{
   { label: "31-90 days", value: "days-31-90", query: "days-31-90" },
   { label: "Older than 90 days", value: "older-than-90-days", query: "older-than-90-days" }
 ];
+const paymentAmountBandFilters: Array<{
+  label: string;
+  value: "all" | "under-1m" | "1m-5m" | "over-5m";
+  query?: string;
+}> = [
+  { label: "All amounts", value: "all" },
+  { label: "Under 1M", value: "under-1m", query: "under-1m" },
+  { label: "1M-5M", value: "1m-5m", query: "1m-5m" },
+  { label: "Over 5M", value: "over-5m", query: "over-5m" }
+];
 const invoiceStatusFilters: Array<{ label: string; value: OwnerBillingInvoiceStatus | "all"; query?: string }> = [
   { label: "All statuses", value: "all" },
   { label: "Paid", value: "Paid", query: "paid" },
@@ -488,6 +499,9 @@ const selectedPaymentMethodQuery = computed(() =>
 );
 const selectedPaymentWindowQuery = computed(() =>
   paymentWindowFilters.find((option) => option.value === paymentWindowFilter.value)?.query
+);
+const selectedPaymentAmountBandQuery = computed(() =>
+  paymentAmountBandFilters.find((option) => option.value === paymentAmountBandFilter.value)?.query
 );
 const selectedInvoiceStatusQuery = computed(() =>
   invoiceStatusFilters.find((option) => option.value === invoiceStatusFilter.value)?.query
@@ -947,6 +961,7 @@ async function loadTenantBilling() {
         paymentStatus: selectedPaymentStatusQuery.value,
         paymentMethod: selectedPaymentMethodQuery.value,
         paymentWindow: selectedPaymentWindowQuery.value,
+        paymentAmountBand: selectedPaymentAmountBandQuery.value,
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
         planChangeFromPlan: selectedPlanChangeFromPlanQuery.value,
         planChangeReason: selectedPlanChangeReasonQuery.value,
@@ -1527,6 +1542,14 @@ watch(() => props.tenantId, loadTenantBilling);
                 Payment date
                 <select v-model="paymentWindowFilter" @change="loadTenantBilling">
                   <option v-for="option in paymentWindowFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                Amount
+                <select v-model="paymentAmountBandFilter" @change="loadTenantBilling">
+                  <option v-for="option in paymentAmountBandFilters" :key="option.value" :value="option.value">
                     {{ option.label }}
                   </option>
                 </select>

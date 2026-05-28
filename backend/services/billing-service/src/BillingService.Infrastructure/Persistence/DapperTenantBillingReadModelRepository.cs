@@ -33,6 +33,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? paymentStatuses,
         IReadOnlyCollection<string>? paymentMethods,
         IReadOnlyCollection<string>? paymentWindows,
+        IReadOnlyCollection<string>? paymentAmountBands,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? invoiceDueStates,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
@@ -113,6 +114,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         var normalizedPaymentStatuses = paymentStatuses?.ToArray() ?? [];
         var normalizedPaymentMethods = paymentMethods?.ToArray() ?? [];
         var normalizedPaymentWindows = paymentWindows?.ToArray() ?? [];
+        var normalizedPaymentAmountBands = paymentAmountBands?.ToArray() ?? [];
         var paymentRows = await db.QueryAsync<TenantBillingPaymentRow>(
             new CommandDefinition(
                 """
@@ -136,6 +138,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                         )
                         or ('older-than-90-days' = any(@PaymentWindows) and paid_at_utc < current_date - interval '90 days')
                     )
+                    and (
+                        @HasPaymentAmountBand = false
+                        or ('under-1m' = any(@PaymentAmountBands) and amount < 1000000)
+                        or (
+                            '1m-5m' = any(@PaymentAmountBands)
+                            and amount >= 1000000
+                            and amount <= 5000000
+                        )
+                        or ('over-5m' = any(@PaymentAmountBands) and amount > 5000000)
+                    )
                 order by paid_at_utc desc
                 """,
                 new
@@ -146,7 +158,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasPaymentMethod = normalizedPaymentMethods.Length > 0,
                     PaymentMethods = normalizedPaymentMethods,
                     HasPaymentWindow = normalizedPaymentWindows.Length > 0,
-                    PaymentWindows = normalizedPaymentWindows
+                    PaymentWindows = normalizedPaymentWindows,
+                    HasPaymentAmountBand = normalizedPaymentAmountBands.Length > 0,
+                    PaymentAmountBands = normalizedPaymentAmountBands
                 },
                 cancellationToken: cancellationToken));
 

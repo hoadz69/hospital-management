@@ -670,6 +670,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.paymentWindow) {
         params.set("paymentWindow", query.paymentWindow);
       }
+      if (query?.paymentAmountBand) {
+        params.set("paymentAmountBand", query.paymentAmountBand);
+      }
       if (query?.planChangeToPlan) {
         params.set("planChangeToPlan", query.planChangeToPlan);
       }

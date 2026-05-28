@@ -412,6 +412,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? paymentMethods,
             IReadOnlyCollection<string>? paymentWindows,
+            IReadOnlyCollection<string>? paymentAmountBands,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? invoiceDueStates,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
@@ -430,6 +431,7 @@ public sealed class TenantBillingEndpointTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (paymentMethods is null || paymentMethods.Count == 0)
                 && (paymentWindows is null || paymentWindows.Count == 0)
+                && (paymentAmountBands is null || paymentAmountBands.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (invoiceDueStates is null || invoiceDueStates.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
@@ -462,6 +464,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(payment => paymentWindows is null
                         || paymentWindows.Count == 0
                         || paymentWindows.Contains(GetPaymentWindow(payment), StringComparer.OrdinalIgnoreCase))
+                    .Where(payment => paymentAmountBands is null
+                        || paymentAmountBands.Count == 0
+                        || paymentAmountBands.Contains(GetPaymentAmountBand(payment), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 PlanChanges = _response.PlanChanges
                     .Where(change => planChangeToPlanCodes is null
@@ -519,6 +524,16 @@ public sealed class TenantBillingEndpointTests
             }
 
             return payment.PaidAt >= today.AddDays(-90) ? "days-31-90" : "older-than-90-days";
+        }
+
+        private static string GetPaymentAmountBand(TenantBillingPaymentResponse payment)
+        {
+            if (payment.Amount < 1000000m)
+            {
+                return "under-1m";
+            }
+
+            return payment.Amount <= 5000000m ? "1m-5m" : "over-5m";
         }
 
         private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)
