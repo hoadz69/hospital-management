@@ -6,19 +6,27 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-ID-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CORRELATION-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Notification delivery outbox rows by source id for Clinic Admin without claiming worker rows, calling providers, or running runtime smoke.
+- Filter Notification delivery outbox rows by delivery correlation id for Clinic Admin without claiming worker rows, calling providers, or running runtime smoke.
 
 Why now:
-- Delivery outbox status/channel/digest/queued-date/event/quiet-hours/source-type filtering is already in place; source-id filtering is the next provider-free audit control before Email/SMS/Zalo/In-app provider runtime work.
+- Delivery outbox status/channel/digest/queued-date/event/quiet-hours/source-type/source-id filtering is already in place; correlation-id filtering is the next provider-free audit control before Email/SMS/Zalo/In-app provider runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
 - Không tạo SMTP/SMS/Zalo/In-app credential, worker claim/send, hoặc provider runtime mutation ngoài read-model filter.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Correlation Filter
+
+- Notification Service route: `GET /api/tenants/{tenantId}/notifications/delivery-outbox?deliveryCorrelationId=`.
+- Query boundary: `notification.tenant_notification_delivery_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional correlation id đã validate length <= 128, không claim worker hoặc gọi provider.
+- Gateway: forward-only, giữ tenant/Clinic Admin guard, không đọc DB.
+- FE: Clinic Admin Notification Preferences thêm correlation input cho provider queue list.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; GitNexus impact LOW for Notification handler/repository, Gateway Notification client/interface, and shared FE query builder; `gitnexus detect-changes --scope all` CRITICAL expected from Notification/Gateway route/client/read-model flow plus dirty `AGENTS.md`/`CLAUDE.md` metadata; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Source-ID Filter
 
@@ -246,7 +254,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-EVENT-FILTER-01` committed at `1154a45`/no-test.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-QUIET-HOURS-FILTER-01` committed at `f1dc0cc`/no-test.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-TYPE-FILTER-01` committed at `0495833`/no-test.
-- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-ID-FILTER-01` implemented/no-test in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-ID-FILTER-01` committed at `8787fc6`/no-test.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CORRELATION-FILTER-01` implemented/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

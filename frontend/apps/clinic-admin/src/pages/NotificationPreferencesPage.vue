@@ -52,6 +52,7 @@ const deliveryOutboxEventFilter = ref("all");
 const deliveryOutboxQuietHoursFilter = ref<"all" | "enabled" | "disabled">("all");
 const deliveryOutboxSourceTypeFilter = ref<"all" | "test-probe">("all");
 const deliveryOutboxSourceIdFilter = ref("");
+const deliveryOutboxCorrelationFilter = ref("");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -163,7 +164,8 @@ async function loadNotificationDeliveryOutbox() {
       eventId: deliveryOutboxEventFilter.value === "all" ? undefined : deliveryOutboxEventFilter.value,
       quietHoursState: deliveryOutboxQuietHoursFilter.value === "all" ? undefined : deliveryOutboxQuietHoursFilter.value,
       sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value,
-      sourceId: deliveryOutboxSourceIdFilter.value.trim() || undefined
+      sourceId: deliveryOutboxSourceIdFilter.value.trim() || undefined,
+      deliveryCorrelationId: deliveryOutboxCorrelationFilter.value.trim() || undefined
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -541,7 +543,8 @@ async function recordProbeAction() {
         deliveryOutboxEventFilter !== 'all' ||
         deliveryOutboxQuietHoursFilter !== 'all' ||
         deliveryOutboxSourceTypeFilter !== 'all' ||
-        deliveryOutboxSourceIdFilter.trim() !== ''
+        deliveryOutboxSourceIdFilter.trim() !== '' ||
+        deliveryOutboxCorrelationFilter.trim() !== ''
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -613,6 +616,17 @@ async function recordProbeAction() {
             v-model.trim="deliveryOutboxSourceIdFilter"
             type="search"
             placeholder="Probe UUID"
+            @change="loadNotificationDeliveryOutbox"
+            @keyup.enter="loadNotificationDeliveryOutbox"
+          />
+        </label>
+        <label>
+          <span>Correlation</span>
+          <input
+            v-model.trim="deliveryOutboxCorrelationFilter"
+            type="search"
+            placeholder="Correlation ID"
+            maxlength="128"
             @change="loadNotificationDeliveryOutbox"
             @keyup.enter="loadNotificationDeliveryOutbox"
           />

@@ -122,6 +122,7 @@ public interface ITenantNotificationRepository
     /// <param name="quietHoursState">Trạng thái quiet-hours đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="sourceType">Loại nguồn tạo delivery intent đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="sourceId">ID nguồn tạo delivery intent đã được Application validate, hoặc null để đọc tất cả.</param>
+    /// <param name="deliveryCorrelationId">Correlation id được ghi trên delivery intent đã validate, hoặc null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
     Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
@@ -135,6 +136,7 @@ public interface ITenantNotificationRepository
         string? quietHoursState,
         string? sourceType,
         Guid? sourceId,
+        string? deliveryCorrelationId,
         CancellationToken cancellationToken);
 
     /// <summary>

@@ -153,6 +153,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   quietHoursState?: NotificationDeliveryOutboxQuietHoursStateValue;
   sourceType?: NotificationDeliveryOutboxSourceTypeValue;
   sourceId?: string;
+  deliveryCorrelationId?: string;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {

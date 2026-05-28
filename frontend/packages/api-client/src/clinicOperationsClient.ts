@@ -553,6 +553,10 @@ function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDelivery
     params.set("sourceId", query.sourceId);
   }
 
+  if (query?.deliveryCorrelationId) {
+    params.set("deliveryCorrelationId", query.deliveryCorrelationId);
+  }
+
   const search = params.toString();
   return search ? `?${search}` : "";
 }

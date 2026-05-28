@@ -323,6 +323,7 @@ public sealed class TenantNotificationHandler
     /// <param name="quietHoursState">Trạng thái quiet-hours tại thời điểm queue, null để đọc tất cả.</param>
     /// <param name="sourceType">Loại nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="sourceId">ID nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
+    /// <param name="deliveryCorrelationId">Correlation id đã ghi trên delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -336,6 +337,7 @@ public sealed class TenantNotificationHandler
         string? quietHoursState,
         string? sourceType,
         string? sourceId,
+        string? deliveryCorrelationId,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -417,6 +419,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedDeliveryCorrelationId = NormalizeDeliveryCorrelationId(deliveryCorrelationId);
+        if (normalizedDeliveryCorrelationId == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["deliveryCorrelationId"] = ["Notification delivery outbox correlation id must be 128 characters or fewer."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -429,6 +441,7 @@ public sealed class TenantNotificationHandler
             normalizedQuietHoursState,
             normalizedSourceType,
             normalizedSourceId,
+            normalizedDeliveryCorrelationId,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -739,6 +752,17 @@ public sealed class TenantNotificationHandler
         return Guid.TryParse(sourceId.Trim(), out var parsed) && parsed != Guid.Empty
             ? parsed
             : Guid.Empty;
+    }
+
+    private static string? NormalizeDeliveryCorrelationId(string? correlationId)
+    {
+        if (string.IsNullOrWhiteSpace(correlationId))
+        {
+            return null;
+        }
+
+        var normalized = correlationId.Trim();
+        return normalized.Length <= 128 ? normalized : InvalidTypeSentinel;
     }
 
     private static bool IsValidClock(string? value)

@@ -103,6 +103,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? quietHoursState,
         string? sourceType,
         string? sourceId,
+        string? deliveryCorrelationId,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -150,6 +151,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(sourceId))
         {
             parameters.Add($"sourceId={Uri.EscapeDataString(sourceId)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(deliveryCorrelationId))
+        {
+            parameters.Add($"deliveryCorrelationId={Uri.EscapeDataString(deliveryCorrelationId)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";
