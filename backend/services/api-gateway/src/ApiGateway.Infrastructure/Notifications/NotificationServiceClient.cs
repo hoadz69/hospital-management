@@ -108,6 +108,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? lastErrorState,
         string? claimState,
         string? completionState,
+        string? providerReferenceState,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -180,6 +181,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(completionState))
         {
             parameters.Add($"completionState={Uri.EscapeDataString(completionState)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(providerReferenceState))
+        {
+            parameters.Add($"providerReferenceState={Uri.EscapeDataString(providerReferenceState)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

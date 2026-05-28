@@ -79,6 +79,12 @@ public sealed class TenantNotificationHandler
         "open"
     };
 
+    private static readonly HashSet<string> DeliveryOutboxProviderReferenceStates = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "present",
+        "absent"
+    };
+
     private readonly ITenantNotificationRepository _repository;
 
     /// <summary>
@@ -346,6 +352,7 @@ public sealed class TenantNotificationHandler
     /// <param name="lastErrorState">Trạng thái lỗi provider cuối cùng tùy chọn, null để đọc tất cả.</param>
     /// <param name="claimState">Trạng thái claim worker tùy chọn, null để đọc tất cả.</param>
     /// <param name="completionState">Trạng thái hoàn tất worker tùy chọn, null để đọc tất cả.</param>
+    /// <param name="providerReferenceState">Trạng thái provider reference trong payload tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -364,6 +371,7 @@ public sealed class TenantNotificationHandler
         string? lastErrorState,
         string? claimState,
         string? completionState,
+        string? providerReferenceState,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -495,6 +503,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedProviderReferenceState = NormalizeDeliveryOutboxProviderReferenceState(providerReferenceState);
+        if (normalizedProviderReferenceState == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["providerReferenceState"] = [$"Notification delivery outbox provider reference state '{providerReferenceState}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -512,6 +530,7 @@ public sealed class TenantNotificationHandler
             normalizedLastErrorState,
             normalizedClaimState,
             normalizedCompletionState,
+            normalizedProviderReferenceState,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -881,6 +900,19 @@ public sealed class TenantNotificationHandler
 
         var normalized = state.Trim();
         return DeliveryOutboxCompletionStates.Contains(normalized)
+            ? normalized.ToLowerInvariant()
+            : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryOutboxProviderReferenceState(string? state)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+        {
+            return null;
+        }
+
+        var normalized = state.Trim();
+        return DeliveryOutboxProviderReferenceStates.Contains(normalized)
             ? normalized.ToLowerInvariant()
             : InvalidTypeSentinel;
     }
