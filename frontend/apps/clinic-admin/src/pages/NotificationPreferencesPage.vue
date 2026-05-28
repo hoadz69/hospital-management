@@ -47,6 +47,7 @@ const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxStatusFilter = ref("all");
 const deliveryOutboxChannelFilter = ref<"all" | "in-app" | "email" | "sms" | "zalo-oa">("all");
 const deliveryOutboxDigestFilter = ref<"all" | "realtime" | "hourly" | "daily-summary">("all");
+const deliveryOutboxCreatedWindowFilter = ref<"all" | "last-30-days" | "days-31-90" | "older-than-90-days">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -72,6 +73,12 @@ const deliveryOutboxDigestOptions = [
   { label: "Realtime", value: "realtime" },
   { label: "Hourly", value: "hourly" },
   { label: "Daily summary", value: "daily-summary" }
+] as const;
+const deliveryOutboxCreatedWindowOptions = [
+  { label: "All queued dates", value: "all" },
+  { label: "Last 30 days", value: "last-30-days" },
+  { label: "31-90 days", value: "days-31-90" },
+  { label: "Older than 90 days", value: "older-than-90-days" }
 ] as const;
 
 onMounted(() => {
@@ -128,7 +135,8 @@ async function loadNotificationDeliveryOutbox() {
       limit: 5,
       status: deliveryOutboxStatusFilter.value === "all" ? undefined : deliveryOutboxStatusFilter.value,
       channel: deliveryOutboxChannelFilter.value === "all" ? undefined : deliveryOutboxChannelFilter.value,
-      digestMode: deliveryOutboxDigestFilter.value === "all" ? undefined : deliveryOutboxDigestFilter.value
+      digestMode: deliveryOutboxDigestFilter.value === "all" ? undefined : deliveryOutboxDigestFilter.value,
+      createdWindow: deliveryOutboxCreatedWindowFilter.value === "all" ? undefined : deliveryOutboxCreatedWindowFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -501,7 +509,8 @@ async function recordProbeAction() {
         deliveryOutboxRows.length > 0 ||
         deliveryOutboxStatusFilter !== 'all' ||
         deliveryOutboxChannelFilter !== 'all' ||
-        deliveryOutboxDigestFilter !== 'all'
+        deliveryOutboxDigestFilter !== 'all' ||
+        deliveryOutboxCreatedWindowFilter !== 'all'
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -531,6 +540,14 @@ async function recordProbeAction() {
           <span>Digest</span>
           <select v-model="deliveryOutboxDigestFilter" @change="loadNotificationDeliveryOutbox">
             <option v-for="option in deliveryOutboxDigestOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Queued date</span>
+          <select v-model="deliveryOutboxCreatedWindowFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxCreatedWindowOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>

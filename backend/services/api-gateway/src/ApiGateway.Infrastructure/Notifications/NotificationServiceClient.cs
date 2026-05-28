@@ -98,6 +98,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? status,
         string? channel,
         string? digestMode,
+        string? createdWindow,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -120,6 +121,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(digestMode))
         {
             parameters.Add($"digestMode={Uri.EscapeDataString(digestMode)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(createdWindow))
+        {
+            parameters.Add($"createdWindow={Uri.EscapeDataString(createdWindow)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

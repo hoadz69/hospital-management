@@ -318,6 +318,7 @@ public sealed class TenantNotificationHandler
     /// <param name="status">Trạng thái provider queue tùy chọn, null để đọc tất cả.</param>
     /// <param name="channel">Channel delivery tùy chọn, null để đọc tất cả.</param>
     /// <param name="digestMode">Digest mode tùy chọn, null để đọc tất cả.</param>
+    /// <param name="createdWindow">Khoảng thời gian queue tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -326,6 +327,7 @@ public sealed class TenantNotificationHandler
         string? status,
         string? channel,
         string? digestMode,
+        string? createdWindow,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -357,6 +359,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedCreatedWindow = NormalizeDeliveryOutboxCreatedWindow(createdWindow);
+        if (normalizedCreatedWindow == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["createdWindow"] = [$"Notification delivery outbox created window '{createdWindow}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -364,6 +376,7 @@ public sealed class TenantNotificationHandler
             status,
             normalizedChannel,
             normalizedDigestMode,
+            normalizedCreatedWindow,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -616,6 +629,19 @@ public sealed class TenantNotificationHandler
 
         var normalized = digestMode.Trim().ToLowerInvariant();
         return AllowedDigestModes.Contains(normalized) ? normalized : null;
+    }
+
+    private static string? NormalizeDeliveryOutboxCreatedWindow(string? createdWindow)
+    {
+        if (string.IsNullOrWhiteSpace(createdWindow))
+        {
+            return null;
+        }
+
+        var normalized = createdWindow.Trim().ToLowerInvariant();
+        return normalized is "last-30-days" or "days-31-90" or "older-than-90-days"
+            ? normalized
+            : InvalidTypeSentinel;
     }
 
     private static bool IsValidClock(string? value)

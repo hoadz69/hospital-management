@@ -439,6 +439,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? status,
         string? channel,
         string? digestMode,
+        string? createdWindow,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -450,6 +451,12 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@Status IS NULL OR status = @Status)
                 AND (@Channel IS NULL OR channel = @Channel)
                 AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
+                AND (
+                    @CreatedWindow IS NULL
+                    OR (@CreatedWindow = 'last-30-days' AND created_at_utc >= now() - interval '30 days')
+                    OR (@CreatedWindow = 'days-31-90' AND created_at_utc < now() - interval '30 days' AND created_at_utc >= now() - interval '90 days')
+                    OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
+                )
             ORDER BY created_at_utc DESC
             LIMIT @Limit;
 
@@ -458,9 +465,15 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             WHERE tenant_id = @TenantId
                 AND (@Status IS NULL OR status = @Status)
                 AND (@Channel IS NULL OR channel = @Channel)
-                AND (@DigestMode IS NULL OR digest_mode = @DigestMode);
+                AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
+                AND (
+                    @CreatedWindow IS NULL
+                    OR (@CreatedWindow = 'last-30-days' AND created_at_utc >= now() - interval '30 days')
+                    OR (@CreatedWindow = 'days-31-90' AND created_at_utc < now() - interval '30 days' AND created_at_utc >= now() - interval '90 days')
+                    OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
+                );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

@@ -113,10 +113,11 @@ public static class TenantNotificationEndpoints
             string? status,
             string? channel,
             string? digestMode,
+            string? createdWindow,
             TenantNotificationHandler handler,
             CancellationToken ct) =>
         {
-            var result = await handler.ListDeliveryOutboxAsync(tenantId, limit ?? 5, status, channel, digestMode, ct);
+            var result = await handler.ListDeliveryOutboxAsync(tenantId, limit ?? 5, status, channel, digestMode, createdWindow, ct);
             return result.IsSuccess && result.Value is not null
                 ? HttpResults.Ok(result.Value)
                 : ToErrorResult(result.Error);

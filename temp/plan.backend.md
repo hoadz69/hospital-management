@@ -6,19 +6,27 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DIGEST-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CREATED-WINDOW-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Notification delivery outbox rows by digest mode for Clinic Admin without claiming worker rows, calling providers, or running runtime smoke.
+- Filter Notification delivery outbox rows by queued-date window for Clinic Admin without claiming worker rows, calling providers, or running runtime smoke.
 
 Why now:
-- Delivery outbox status/channel filtering is already in place; digest filtering is the paired provider-free audit control before Email/SMS/Zalo/In-app provider runtime work.
+- Delivery outbox status/channel/digest filtering is already in place; queued-date filtering is the next provider-free audit control before Email/SMS/Zalo/In-app provider runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
 - Không tạo SMTP/SMS/Zalo/In-app credential, worker claim/send, hoặc provider runtime mutation ngoài read-model filter.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Created-Window Filter
+
+- Notification Service route: `GET /api/tenants/{tenantId}/notifications/delivery-outbox?createdWindow=`.
+- Query boundary: `notification.tenant_notification_delivery_outbox` chỉ đọc bằng `tenant_id = @TenantId` và optional created-window token đã validate `last-30-days/days-31-90/older-than-90-days`, không claim worker hoặc gọi provider.
+- Gateway: forward-only, giữ tenant/Clinic Admin guard, không đọc DB.
+- FE: Clinic Admin Notification Preferences thêm queued-date select cho provider queue list.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; GitNexus impact LOW for Notification handler/repository, Gateway Notification client/interface/endpoints, shared FE query builder, and FE delivery outbox loader; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Digest Filter
 
@@ -201,6 +209,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PLAN-CHANGE-WINDOW-FILTER-01` implemented/no-test in current loop.
 - `BE/FE-BILLING-USAGE-UNIT-FILTER-01` implemented/no-test in current loop.
 - `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CHANNEL-FILTER-01` implemented/no-test in current loop.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-DIGEST-FILTER-01` committed at `ee681a1`/no-test.
+- `BE/FE-NOTIFICATION-DELIVERY-OUTBOX-CREATED-WINDOW-FILTER-01` implemented/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

@@ -139,11 +139,14 @@ export type TenantNotificationDeliveryOutboxListResponse = {
   total: number;
 };
 
+export type NotificationDeliveryOutboxCreatedWindowValue = "last-30-days" | "days-31-90" | "older-than-90-days";
+
 export type TenantNotificationDeliveryOutboxListQuery = {
   limit?: number;
   status?: string;
   channel?: NotificationPreferenceChannelValue;
   digestMode?: NotificationDigestModeValue;
+  createdWindow?: NotificationDeliveryOutboxCreatedWindowValue;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {
