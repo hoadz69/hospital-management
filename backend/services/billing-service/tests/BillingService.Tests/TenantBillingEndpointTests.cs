@@ -85,6 +85,29 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `planChangeFromPlan` lọc lịch sử đổi gói theo gói nguồn trong tenant billing response.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_PlanChangeFromPlanFilter_ReturnsFilteredPlanChanges()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?planChangeFromPlan=starter");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var planChange = Assert.Single(body.PlanChanges);
+        Assert.Equal("starter", planChange.FromPlanCode);
+        Assert.NotEmpty(body.Invoices);
+        Assert.NotEmpty(body.Payments);
+        Assert.NotEmpty(body.Usage);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -319,6 +342,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
+            IReadOnlyCollection<string>? planChangeFromPlanCodes,
             IReadOnlyCollection<string>? usageMetrics,
             IReadOnlyCollection<string>? usageLimitStates,
             CancellationToken cancellationToken)
@@ -331,6 +355,7 @@ public sealed class TenantBillingEndpointTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
+                && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
                 && (usageMetrics is null || usageMetrics.Count == 0)
                 && (usageLimitStates is null || usageLimitStates.Count == 0))
             {
@@ -353,6 +378,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(change => planChangeToPlanCodes is null
                         || planChangeToPlanCodes.Count == 0
                         || planChangeToPlanCodes.Contains(change.ToPlanCode, StringComparer.OrdinalIgnoreCase))
+                    .Where(change => planChangeFromPlanCodes is null
+                        || planChangeFromPlanCodes.Count == 0
+                        || planChangeFromPlanCodes.Contains(GetPlanChangeFromPlan(change), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 Usage = _response.Usage
                     .Where(metric => usageMetrics is null
@@ -374,6 +402,11 @@ public sealed class TenantBillingEndpointTests
             }
 
             return metric.Used > metric.Limit.Value ? "over-limit" : "within-limit";
+        }
+
+        private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)
+        {
+            return string.IsNullOrWhiteSpace(planChange.FromPlanCode) ? "initial" : planChange.FromPlanCode;
         }
 
         public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(

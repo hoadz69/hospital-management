@@ -25,6 +25,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -45,6 +46,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -71,6 +73,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "over-limit",
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
@@ -78,6 +81,29 @@ public sealed class BillingServiceClientTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal($"/api/owner/tenants/{tenantId}/billing?usageLimitState=over-limit", handler.Request!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task GetTenantBillingAsync_ForwardsPlanChangeFromPlanQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            null,
+            null,
+            null,
+            "starter",
+            null,
+            null,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing?planChangeFromPlan=starter", handler.Request!.RequestUri!.PathAndQuery);
     }
 
     [Fact]

@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-USAGE-LIMIT-STATE-FILTER-WIRE-01` committed/no-test.**
+**Current active FE slice: `FE-OA-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-WIRE-01` source-local/no-test; pending commit.**
 
 Goal:
-- Wire the new Billing tenant detail `usageLimitState` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `planChangeFromPlan` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Last Completed Slice - Billing Usage Limit-State Filter
+### Current Slice - Billing Plan-Change Source-Plan Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `usageLimitState`.
-- Tenant Billing Detail usage tab adds a limit-state select and refreshes detail API-backed.
-- Existing invoice/payment/plan-change/usage metric filters, usage detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `planChangeFromPlan`.
+- Tenant Billing Detail plan-change tab adds a source-plan select and refreshes detail API-backed.
+- Existing target-plan filter/detail, invoice/payment/usage filters, usage detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ usage grid hiện có. Usage tab có limit-state select và empty state khi filter không có row.
+Tenant Billing Detail giữ plan-change timeline hiện có. Plan-change tab có source-plan select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `usageLimitState` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `planChangeFromPlan` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Usage limit-state filter API mode hiển thị danh sách đúng tenant/limit state khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice detail, payment filter/receipt, plan-change filter/detail, usage metric filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Plan-change source-plan filter API mode hiển thị danh sách đúng tenant/source plan khi API trả về.
+- Error fallback không phá Tenant Billing Detail, invoice detail, payment filter/receipt, plan-change target-plan filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -94,6 +94,7 @@ Skipped:
 - Billing plan-change target-plan filter wiring committed/no-test.
 - Billing usage metric filter wiring committed/no-test.
 - Billing usage limit-state filter wiring committed/no-test.
+- Billing plan-change source-plan filter wiring source-local/no-test pending commit.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

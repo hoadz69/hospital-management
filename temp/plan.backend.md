@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**No active implementation slice. Last completed: `BE/FE-BILLING-USAGE-LIMIT-STATE-FILTER-01` committed/no-test.**
+**Current active slice: `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` source-local/no-test; pending commit.**
 
 Goal:
-- Filter Billing usage snapshot rows by limit state for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing plan-change history rows by source plan for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Usage metric filtering is already in place; limit-state filtering is the next provider-free Billing usage read-model control before provider/runtime work.
+- Plan-change target-plan filtering is already in place; source-plan filtering is the paired provider-free control for the same read-model list before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Last Completed Slice - Billing Usage Limit-State Filter
+### Current Slice - Billing Plan-Change Source-Plan Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?usageLimitState=`.
-- Query boundary: `billing.usage_snapshots` chỉ đọc bằng `tenant_id = @TenantId` và optional limit-state predicate `over-limit/within-limit/unlimited`, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeFromPlan=`.
+- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional source-plan predicate `initial/starter/growth/premium/enterprise`, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm usage limit-state select cho usage snapshot.
-- Verify under owner no-test: `git diff --check`; GitNexus impact LOW; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
+- FE: Owner Admin Tenant Billing Detail thêm plan-change source-plan select cho plan-change timeline.
+- Verify under owner no-test: `git diff --check`; GitNexus impact MEDIUM/HIGH expected; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?usageLimitState=` lọc usage snapshot provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?planChangeFromPlan=` lọc plan-change history provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.usage_snapshots` với `tenant_id = @TenantId` và optional limit-state đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional source-plan đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select usage limit-state cho usage rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select source-plan cho plan-change rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported usage limit-state.
-- API Gateway forwards `usageLimitState` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters usage by limit state while preserving invoice/payment/plan-change/usage metric filters, usage detail, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsupported plan-change source plan.
+- API Gateway forwards `planChangeFromPlan` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan changes by source plan while preserving target-plan filter/detail, invoice/payment/usage filters, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter usage limit states`
+- Commit message: `feat(billing): filter plan change source plans`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -141,6 +141,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PLAN-CHANGE-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-METRIC-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-LIMIT-STATE-FILTER-01` committed/no-test.
+- `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` source-local/no-test pending commit.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

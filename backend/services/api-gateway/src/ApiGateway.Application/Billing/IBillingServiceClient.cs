@@ -14,6 +14,7 @@ public interface IBillingServiceClient
     /// <param name="paymentStatus">Trạng thái payment cần lọc trong snapshot, null để trả mọi payment.</param>
     /// <param name="invoiceStatus">Trạng thái invoice cần lọc trong snapshot, null để trả mọi invoice.</param>
     /// <param name="planChangeToPlan">Mã gói đích cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
+    /// <param name="planChangeFromPlan">Mã gói nguồn cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
     /// <param name="usageMetric">Metric usage cần lọc trong snapshot, null để trả mọi metric.</param>
     /// <param name="usageLimitState">Trạng thái so với giới hạn gói cần lọc trong snapshot, null để trả mọi usage.</param>
     /// <param name="ownerRole">Role Owner tu request header de Billing Service enforce cross-tenant scope.</param>
@@ -25,6 +26,7 @@ public interface IBillingServiceClient
         string? paymentStatus,
         string? invoiceStatus,
         string? planChangeToPlan,
+        string? planChangeFromPlan,
         string? usageMetric,
         string? usageLimitState,
         string? ownerRole,

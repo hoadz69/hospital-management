@@ -68,6 +68,7 @@ const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
 const planChangeToPlanFilter = ref<"all" | "starter" | "growth" | "premium" | "enterprise">("all");
+const planChangeFromPlanFilter = ref<"all" | "initial" | "starter" | "growth" | "premium" | "enterprise">("all");
 const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
 const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
@@ -386,6 +387,18 @@ const planChangeToPlanFilters: Array<{
   { label: "Premium", value: "premium", query: "premium" },
   { label: "Enterprise", value: "enterprise", query: "enterprise" }
 ];
+const planChangeFromPlanFilters: Array<{
+  label: string;
+  value: "all" | "initial" | "starter" | "growth" | "premium" | "enterprise";
+  query?: string;
+}> = [
+  { label: "All source plans", value: "all" },
+  { label: "Initial", value: "initial", query: "initial" },
+  { label: "Starter", value: "starter", query: "starter" },
+  { label: "Growth", value: "growth", query: "growth" },
+  { label: "Premium", value: "premium", query: "premium" },
+  { label: "Enterprise", value: "enterprise", query: "enterprise" }
+];
 const usageMetricFilters: Array<{
   label: string;
   value: "all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled";
@@ -417,6 +430,9 @@ const selectedInvoiceStatusQuery = computed(() =>
 );
 const selectedPlanChangeToPlanQuery = computed(() =>
   planChangeToPlanFilters.find((option) => option.value === planChangeToPlanFilter.value)?.query
+);
+const selectedPlanChangeFromPlanQuery = computed(() =>
+  planChangeFromPlanFilters.find((option) => option.value === planChangeFromPlanFilter.value)?.query
 );
 const selectedUsageMetricQuery = computed(() =>
   usageMetricFilters.find((option) => option.value === usageMetricFilter.value)?.query
@@ -856,6 +872,7 @@ async function loadTenantBilling() {
         invoiceStatus: selectedInvoiceStatusQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value,
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
+        planChangeFromPlan: selectedPlanChangeFromPlanQuery.value,
         usageMetric: selectedUsageMetricQuery.value,
         usageLimitState: selectedUsageLimitStateQuery.value
       })
@@ -1490,6 +1507,14 @@ watch(() => props.tenantId, loadTenantBilling);
             </div>
             <div class="operation-controls">
               <label>
+                Source plan
+                <select v-model="planChangeFromPlanFilter" @change="loadTenantBilling">
+                  <option v-for="option in planChangeFromPlanFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label>
                 Target plan
                 <select v-model="planChangeToPlanFilter" @change="loadTenantBilling">
                   <option v-for="option in planChangeToPlanFilters" :key="option.value" :value="option.value">
@@ -1512,7 +1537,7 @@ watch(() => props.tenantId, loadTenantBilling);
             </button>
           </article>
           <p v-if="billing.planChanges.length === 0" class="billing-empty-state" role="status" aria-live="polite">
-            Không có plan-change row theo gói đích đang chọn.
+            Không có plan-change row theo bộ lọc đang chọn.
           </p>
           <p v-if="selectedPlanChangeDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedPlanChangeDetailError }}

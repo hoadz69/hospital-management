@@ -33,6 +33,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? paymentStatuses,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
+        IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken)
@@ -115,6 +116,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 cancellationToken: cancellationToken));
 
         var normalizedPlanChangeToPlanCodes = planChangeToPlanCodes?.ToArray() ?? [];
+        var normalizedPlanChangeFromPlanCodes = planChangeFromPlanCodes?.ToArray() ?? [];
         var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
@@ -127,13 +129,20 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 from billing.plan_changes
                 where tenant_id = @TenantId
                     and (@HasPlanChangeToPlan = false or lower(to_plan_code) = any(@PlanChangeToPlanCodes))
+                    and (
+                        @HasPlanChangeFromPlan = false
+                        or ('initial' = any(@PlanChangeFromPlanCodes) and nullif(trim(from_plan_code), '') is null)
+                        or lower(from_plan_code) = any(@PlanChangeFromPlanCodes)
+                    )
                 order by changed_at_utc desc
                 """,
                 new
                 {
                     TenantId = tenantId,
                     HasPlanChangeToPlan = normalizedPlanChangeToPlanCodes.Length > 0,
-                    PlanChangeToPlanCodes = normalizedPlanChangeToPlanCodes
+                    PlanChangeToPlanCodes = normalizedPlanChangeToPlanCodes,
+                    HasPlanChangeFromPlan = normalizedPlanChangeFromPlanCodes.Length > 0,
+                    PlanChangeFromPlanCodes = normalizedPlanChangeFromPlanCodes
                 },
                 cancellationToken: cancellationToken));
 

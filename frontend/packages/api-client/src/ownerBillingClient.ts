@@ -664,6 +664,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.planChangeToPlan) {
         params.set("planChangeToPlan", query.planChangeToPlan);
       }
+      if (query?.planChangeFromPlan) {
+        params.set("planChangeFromPlan", query.planChangeFromPlan);
+      }
       if (query?.usageMetric) {
         params.set("usageMetric", query.usageMetric);
       }
