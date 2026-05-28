@@ -154,6 +154,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   sourceType?: NotificationDeliveryOutboxSourceTypeValue;
   sourceId?: string;
   deliveryCorrelationId?: string;
+  deliveryActorId?: string;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {

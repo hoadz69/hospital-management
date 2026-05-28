@@ -445,6 +445,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? sourceType,
         Guid? sourceId,
         string? deliveryCorrelationId,
+        string? deliveryActorId,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -460,6 +461,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@SourceType IS NULL OR source_type = @SourceType)
                 AND (@SourceId IS NULL OR source_id = @SourceId)
                 AND (@DeliveryCorrelationId IS NULL OR correlation_id = @DeliveryCorrelationId)
+                AND (@DeliveryActorId IS NULL OR actor_id = @DeliveryActorId)
                 AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
@@ -484,6 +486,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@SourceType IS NULL OR source_type = @SourceType)
                 AND (@SourceId IS NULL OR source_id = @SourceId)
                 AND (@DeliveryCorrelationId IS NULL OR correlation_id = @DeliveryCorrelationId)
+                AND (@DeliveryActorId IS NULL OR actor_id = @DeliveryActorId)
                 AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
@@ -496,7 +499,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

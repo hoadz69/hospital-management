@@ -324,6 +324,7 @@ public sealed class TenantNotificationHandler
     /// <param name="sourceType">Loại nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="sourceId">ID nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="deliveryCorrelationId">Correlation id đã ghi trên delivery intent tùy chọn, null để đọc tất cả.</param>
+    /// <param name="deliveryActorId">Actor id đã ghi trên delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -338,6 +339,7 @@ public sealed class TenantNotificationHandler
         string? sourceType,
         string? sourceId,
         string? deliveryCorrelationId,
+        string? deliveryActorId,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -429,6 +431,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedDeliveryActorId = NormalizeDeliveryActorId(deliveryActorId);
+        if (normalizedDeliveryActorId == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["deliveryActorId"] = ["Notification delivery outbox actor id must be 128 characters or fewer."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -442,6 +454,7 @@ public sealed class TenantNotificationHandler
             normalizedSourceType,
             normalizedSourceId,
             normalizedDeliveryCorrelationId,
+            normalizedDeliveryActorId,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -762,6 +775,17 @@ public sealed class TenantNotificationHandler
         }
 
         var normalized = correlationId.Trim();
+        return normalized.Length <= 128 ? normalized : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryActorId(string? actorId)
+    {
+        if (string.IsNullOrWhiteSpace(actorId))
+        {
+            return null;
+        }
+
+        var normalized = actorId.Trim();
         return normalized.Length <= 128 ? normalized : InvalidTypeSentinel;
     }
 

@@ -104,6 +104,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? sourceType,
         string? sourceId,
         string? deliveryCorrelationId,
+        string? deliveryActorId,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -156,6 +157,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(deliveryCorrelationId))
         {
             parameters.Add($"deliveryCorrelationId={Uri.EscapeDataString(deliveryCorrelationId)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(deliveryActorId))
+        {
+            parameters.Add($"deliveryActorId={Uri.EscapeDataString(deliveryActorId)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

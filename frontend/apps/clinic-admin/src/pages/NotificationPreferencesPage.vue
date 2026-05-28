@@ -53,6 +53,7 @@ const deliveryOutboxQuietHoursFilter = ref<"all" | "enabled" | "disabled">("all"
 const deliveryOutboxSourceTypeFilter = ref<"all" | "test-probe">("all");
 const deliveryOutboxSourceIdFilter = ref("");
 const deliveryOutboxCorrelationFilter = ref("");
+const deliveryOutboxActorFilter = ref("");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -165,7 +166,8 @@ async function loadNotificationDeliveryOutbox() {
       quietHoursState: deliveryOutboxQuietHoursFilter.value === "all" ? undefined : deliveryOutboxQuietHoursFilter.value,
       sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value,
       sourceId: deliveryOutboxSourceIdFilter.value.trim() || undefined,
-      deliveryCorrelationId: deliveryOutboxCorrelationFilter.value.trim() || undefined
+      deliveryCorrelationId: deliveryOutboxCorrelationFilter.value.trim() || undefined,
+      deliveryActorId: deliveryOutboxActorFilter.value.trim() || undefined
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -544,7 +546,8 @@ async function recordProbeAction() {
         deliveryOutboxQuietHoursFilter !== 'all' ||
         deliveryOutboxSourceTypeFilter !== 'all' ||
         deliveryOutboxSourceIdFilter.trim() !== '' ||
-        deliveryOutboxCorrelationFilter.trim() !== ''
+        deliveryOutboxCorrelationFilter.trim() !== '' ||
+        deliveryOutboxActorFilter.trim() !== ''
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -626,6 +629,17 @@ async function recordProbeAction() {
             v-model.trim="deliveryOutboxCorrelationFilter"
             type="search"
             placeholder="Correlation ID"
+            maxlength="128"
+            @change="loadNotificationDeliveryOutbox"
+            @keyup.enter="loadNotificationDeliveryOutbox"
+          />
+        </label>
+        <label>
+          <span>Actor ID</span>
+          <input
+            v-model.trim="deliveryOutboxActorFilter"
+            type="search"
+            placeholder="Actor ID"
             maxlength="128"
             @change="loadNotificationDeliveryOutbox"
             @keyup.enter="loadNotificationDeliveryOutbox"
