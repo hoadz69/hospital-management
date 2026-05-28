@@ -126,6 +126,7 @@ public interface ITenantNotificationRepository
     /// <param name="deliveryActorId">Actor id được ghi trên delivery intent đã validate, hoặc null để đọc tất cả.</param>
     /// <param name="lastErrorState">Trạng thái last_error đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="claimState">Trạng thái claimed_at_utc đã được Application validate, hoặc null để đọc tất cả.</param>
+    /// <param name="completionState">Trạng thái completed_at_utc đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
     Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
@@ -143,6 +144,7 @@ public interface ITenantNotificationRepository
         string? deliveryActorId,
         string? lastErrorState,
         string? claimState,
+        string? completionState,
         CancellationToken cancellationToken);
 
     /// <summary>

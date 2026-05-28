@@ -56,6 +56,7 @@ const deliveryOutboxCorrelationFilter = ref("");
 const deliveryOutboxActorFilter = ref("");
 const deliveryOutboxLastErrorStateFilter = ref<"all" | "present" | "absent">("all");
 const deliveryOutboxClaimStateFilter = ref<"all" | "claimed" | "unclaimed">("all");
+const deliveryOutboxCompletionStateFilter = ref<"all" | "completed" | "open">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -116,6 +117,11 @@ const deliveryOutboxClaimStateOptions = [
   { label: "All claim states", value: "all" },
   { label: "Claimed", value: "claimed" },
   { label: "Unclaimed", value: "unclaimed" }
+] as const;
+const deliveryOutboxCompletionStateOptions = [
+  { label: "All completion states", value: "all" },
+  { label: "Completed", value: "completed" },
+  { label: "Open", value: "open" }
 ] as const;
 
 onMounted(() => {
@@ -181,7 +187,8 @@ async function loadNotificationDeliveryOutbox() {
       deliveryCorrelationId: deliveryOutboxCorrelationFilter.value.trim() || undefined,
       deliveryActorId: deliveryOutboxActorFilter.value.trim() || undefined,
       lastErrorState: deliveryOutboxLastErrorStateFilter.value === "all" ? undefined : deliveryOutboxLastErrorStateFilter.value,
-      claimState: deliveryOutboxClaimStateFilter.value === "all" ? undefined : deliveryOutboxClaimStateFilter.value
+      claimState: deliveryOutboxClaimStateFilter.value === "all" ? undefined : deliveryOutboxClaimStateFilter.value,
+      completionState: deliveryOutboxCompletionStateFilter.value === "all" ? undefined : deliveryOutboxCompletionStateFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -563,7 +570,8 @@ async function recordProbeAction() {
         deliveryOutboxCorrelationFilter.trim() !== '' ||
         deliveryOutboxActorFilter.trim() !== '' ||
         deliveryOutboxLastErrorStateFilter !== 'all' ||
-        deliveryOutboxClaimStateFilter !== 'all'
+        deliveryOutboxClaimStateFilter !== 'all' ||
+        deliveryOutboxCompletionStateFilter !== 'all'
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -673,6 +681,14 @@ async function recordProbeAction() {
           <span>Claim state</span>
           <select v-model="deliveryOutboxClaimStateFilter" @change="loadNotificationDeliveryOutbox">
             <option v-for="option in deliveryOutboxClaimStateOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Completion</span>
+          <select v-model="deliveryOutboxCompletionStateFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxCompletionStateOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>

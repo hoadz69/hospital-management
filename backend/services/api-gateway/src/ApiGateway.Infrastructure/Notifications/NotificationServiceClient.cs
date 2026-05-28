@@ -107,6 +107,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? deliveryActorId,
         string? lastErrorState,
         string? claimState,
+        string? completionState,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -174,6 +175,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(claimState))
         {
             parameters.Add($"claimState={Uri.EscapeDataString(claimState)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(completionState))
+        {
+            parameters.Add($"completionState={Uri.EscapeDataString(completionState)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

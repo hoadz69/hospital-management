@@ -124,6 +124,7 @@ public static class NotificationGatewayEndpoints
             string? deliveryActorId,
             string? lastErrorState,
             string? claimState,
+            string? completionState,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -143,6 +144,7 @@ public static class NotificationGatewayEndpoints
                 deliveryActorId,
                 lastErrorState,
                 claimState,
+                completionState,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);

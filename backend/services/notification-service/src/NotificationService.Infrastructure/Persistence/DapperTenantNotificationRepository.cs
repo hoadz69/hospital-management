@@ -448,6 +448,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? deliveryActorId,
         string? lastErrorState,
         string? claimState,
+        string? completionState,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -473,6 +474,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     @ClaimState IS NULL
                     OR (@ClaimState = 'claimed' AND claimed_at_utc IS NOT NULL)
                     OR (@ClaimState = 'unclaimed' AND claimed_at_utc IS NULL)
+                )
+                AND (
+                    @CompletionState IS NULL
+                    OR (@CompletionState = 'completed' AND completed_at_utc IS NOT NULL)
+                    OR (@CompletionState = 'open' AND completed_at_utc IS NULL)
                 )
                 AND (
                     @QuietHoursState IS NULL
@@ -510,6 +516,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@ClaimState = 'unclaimed' AND claimed_at_utc IS NULL)
                 )
                 AND (
+                    @CompletionState IS NULL
+                    OR (@CompletionState = 'completed' AND completed_at_utc IS NOT NULL)
+                    OR (@CompletionState = 'open' AND completed_at_utc IS NULL)
+                )
+                AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
                     OR (@QuietHoursState = 'disabled' AND quiet_hours_enabled = false)
@@ -521,7 +532,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId, LastErrorState = lastErrorState, ClaimState = claimState },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId, LastErrorState = lastErrorState, ClaimState = claimState, CompletionState = completionState },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

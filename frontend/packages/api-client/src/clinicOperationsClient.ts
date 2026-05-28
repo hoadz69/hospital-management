@@ -569,6 +569,10 @@ function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDelivery
     params.set("claimState", query.claimState);
   }
 
+  if (query?.completionState) {
+    params.set("completionState", query.completionState);
+  }
+
   const search = params.toString();
   return search ? `?${search}` : "";
 }

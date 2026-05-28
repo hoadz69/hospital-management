@@ -144,6 +144,7 @@ export type NotificationDeliveryOutboxQuietHoursStateValue = "enabled" | "disabl
 export type NotificationDeliveryOutboxSourceTypeValue = "test-probe";
 export type NotificationDeliveryOutboxLastErrorStateValue = "present" | "absent";
 export type NotificationDeliveryOutboxClaimStateValue = "claimed" | "unclaimed";
+export type NotificationDeliveryOutboxCompletionStateValue = "completed" | "open";
 
 export type TenantNotificationDeliveryOutboxListQuery = {
   limit?: number;
@@ -159,6 +160,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   deliveryActorId?: string;
   lastErrorState?: NotificationDeliveryOutboxLastErrorStateValue;
   claimState?: NotificationDeliveryOutboxClaimStateValue;
+  completionState?: NotificationDeliveryOutboxCompletionStateValue;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {

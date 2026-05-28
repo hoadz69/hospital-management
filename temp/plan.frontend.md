@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-CLAIM-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-COMPLETION-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Notification delivery outbox `claimState` query into Clinic Admin Notification Preferences without layout/Figma change.
+- Wire the new Notification delivery outbox `completionState` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Completion Filter
+
+- Shared Clinic Operations delivery outbox query exposes `completionState`.
+- Clinic Admin Notification Preferences provider queue panel adds a completion select beside status/channel/digest/queued-date/event/quiet-hours/source/source-id/correlation/actor-id/delivery-error/claim-state and refreshes API-backed.
+- Existing summary, payload inspect, retry/cancel, test-probe, preference matrix, quiet-hours and digest preference behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Claim Filter
 
@@ -220,7 +227,8 @@ Skipped:
 - Notification delivery outbox correlation filter wiring committed at `1589e1f`/no-test.
 - Notification delivery outbox actor filter wiring committed at `59b8d10`/no-test.
 - Notification delivery outbox last-error filter wiring committed at `f4f90e3`/no-test.
-- Notification delivery outbox claim-state filter wiring implemented/no-test in current loop.
+- Notification delivery outbox claim-state filter wiring committed at `c068403`/no-test.
+- Notification delivery outbox completion-state filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 
