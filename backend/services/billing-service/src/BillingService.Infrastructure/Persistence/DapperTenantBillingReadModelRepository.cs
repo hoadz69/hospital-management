@@ -32,6 +32,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         Guid tenantId,
         IReadOnlyCollection<string>? paymentStatuses,
         IReadOnlyCollection<string>? paymentMethods,
+        IReadOnlyCollection<string>? paymentWindows,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? invoiceDueStates,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
@@ -111,6 +112,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
 
         var normalizedPaymentStatuses = paymentStatuses?.ToArray() ?? [];
         var normalizedPaymentMethods = paymentMethods?.ToArray() ?? [];
+        var normalizedPaymentWindows = paymentWindows?.ToArray() ?? [];
         var paymentRows = await db.QueryAsync<TenantBillingPaymentRow>(
             new CommandDefinition(
                 """
@@ -124,6 +126,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 where tenant_id = @TenantId
                     and (@HasPaymentStatus = false or lower(status) = any(@PaymentStatuses))
                     and (@HasPaymentMethod = false or lower(method) = any(@PaymentMethods))
+                    and (
+                        @HasPaymentWindow = false
+                        or ('last-30-days' = any(@PaymentWindows) and paid_at_utc >= current_date - interval '30 days')
+                        or (
+                            'days-31-90' = any(@PaymentWindows)
+                            and paid_at_utc >= current_date - interval '90 days'
+                            and paid_at_utc < current_date - interval '30 days'
+                        )
+                        or ('older-than-90-days' = any(@PaymentWindows) and paid_at_utc < current_date - interval '90 days')
+                    )
                 order by paid_at_utc desc
                 """,
                 new
@@ -132,7 +144,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasPaymentStatus = normalizedPaymentStatuses.Length > 0,
                     PaymentStatuses = normalizedPaymentStatuses,
                     HasPaymentMethod = normalizedPaymentMethods.Length > 0,
-                    PaymentMethods = normalizedPaymentMethods
+                    PaymentMethods = normalizedPaymentMethods,
+                    HasPaymentWindow = normalizedPaymentWindows.Length > 0,
+                    PaymentWindows = normalizedPaymentWindows
                 },
                 cancellationToken: cancellationToken));
 

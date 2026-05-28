@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-INVOICE-DUE-STATE-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-OA-BILLING-PAYMENT-WINDOW-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `invoiceDueState` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `paymentWindow` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Invoice Due-State Filter
+### Current Slice - Billing Payment Window Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `invoiceDueState`.
-- Tenant Billing Detail invoice tab adds a due-date select and refreshes detail API-backed.
-- Existing invoice status/detail, plan-change source/target/reason/direction filters/detail, payment status/method/receipt, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `paymentWindow`.
+- Tenant Billing Detail payment tab adds a payment date select and refreshes detail API-backed.
+- Existing payment status/method/receipt, invoice status/due-state/detail, plan-change source/target/reason/direction filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check` PASS; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ invoice table hiện có. Invoice tab có due-date select và empty state khi filter không có row.
+Tenant Billing Detail giữ payment table hiện có. Payment tab có payment date select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `invoiceDueState` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `paymentWindow` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Invoice due-state filter API mode hiển thị danh sách đúng tenant/due-date state khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice status filter/detail, payment status/method filter/receipt, plan-change source/target/reason/direction filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Payment window filter API mode hiển thị danh sách đúng tenant/paid-at window khi API trả về.
+- Error fallback không phá Tenant Billing Detail, payment status/method filter/receipt, invoice status/due-state filter/detail, plan-change source/target/reason/direction filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -99,6 +99,7 @@ Skipped:
 - Billing plan-change reason filter wiring committed at `18bff7c`/no-test.
 - Billing plan-change direction filter wiring implemented/committed/no-test in current loop.
 - Billing invoice due-state filter wiring implemented/committed/no-test in current loop.
+- Billing payment window filter wiring implemented/committed/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

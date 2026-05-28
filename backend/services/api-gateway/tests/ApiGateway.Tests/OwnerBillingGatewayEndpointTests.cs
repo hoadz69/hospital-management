@@ -104,6 +104,22 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingRoute_PaymentWindowQuery_ForwardsFilterToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing?paymentWindow=last-30-days");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("last-30-days", fixture.BillingClient.LastPaymentWindow);
+    }
+
+    [Fact]
     public async Task TenantBillingRoute_InvoiceDueStateQuery_ForwardsFilterToBillingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -324,6 +340,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastCorrelationId { get; private set; }
         public string? LastUsageMetric { get; private set; }
         public string? LastUsageLimitState { get; private set; }
+        public string? LastPaymentWindow { get; private set; }
         public string? LastInvoiceDueState { get; private set; }
         public string? LastPlanChangeFromPlan { get; private set; }
         public string? LastPlanChangeReason { get; private set; }
@@ -344,6 +361,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             Guid tenantId,
             string? paymentStatus,
             string? paymentMethod,
+            string? paymentWindow,
             string? invoiceStatus,
             string? invoiceDueState,
             string? planChangeToPlan,
@@ -360,6 +378,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             LastOwnerRole = ownerRole;
             LastCorrelationId = correlationId;
             LastPaymentMethod = paymentMethod;
+            LastPaymentWindow = paymentWindow;
             LastInvoiceDueState = invoiceDueState;
             LastPlanChangeFromPlan = planChangeFromPlan;
             LastPlanChangeReason = planChangeReason;

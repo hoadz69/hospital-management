@@ -411,6 +411,7 @@ public sealed class TenantBillingEndpointTests
             Guid tenantId,
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? paymentMethods,
+            IReadOnlyCollection<string>? paymentWindows,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? invoiceDueStates,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
@@ -428,6 +429,7 @@ public sealed class TenantBillingEndpointTests
 
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (paymentMethods is null || paymentMethods.Count == 0)
+                && (paymentWindows is null || paymentWindows.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (invoiceDueStates is null || invoiceDueStates.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
@@ -457,6 +459,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(payment => paymentMethods is null
                         || paymentMethods.Count == 0
                         || paymentMethods.Contains(payment.Method, StringComparer.OrdinalIgnoreCase))
+                    .Where(payment => paymentWindows is null
+                        || paymentWindows.Count == 0
+                        || paymentWindows.Contains(GetPaymentWindow(payment), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 PlanChanges = _response.PlanChanges
                     .Where(change => planChangeToPlanCodes is null
@@ -503,6 +508,17 @@ public sealed class TenantBillingEndpointTests
             }
 
             return invoice.DueDate <= today.AddDays(30) ? "due-soon" : "future-due";
+        }
+
+        private static string GetPaymentWindow(TenantBillingPaymentResponse payment)
+        {
+            var today = new DateTimeOffset(2026, 5, 28, 0, 0, 0, TimeSpan.Zero);
+            if (payment.PaidAt >= today.AddDays(-30))
+            {
+                return "last-30-days";
+            }
+
+            return payment.PaidAt >= today.AddDays(-90) ? "days-31-90" : "older-than-90-days";
         }
 
         private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)

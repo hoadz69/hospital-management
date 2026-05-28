@@ -30,6 +30,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -50,6 +51,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -86,6 +88,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "over-limit",
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
@@ -104,6 +107,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -141,6 +145,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -161,6 +166,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "due-soon",
             null,
             null,
@@ -177,6 +183,34 @@ public sealed class BillingServiceClientTests
     }
 
     [Fact]
+    public async Task GetTenantBillingAsync_ForwardsPaymentWindowQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            null,
+            null,
+            "last-30-days",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing?paymentWindow=last-30-days", handler.Request!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
     public async Task GetTenantBillingAsync_ForwardsPlanChangeReasonQuery()
     {
         var tenantId = Guid.NewGuid();
@@ -185,6 +219,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -212,6 +247,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,

@@ -20,6 +20,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
         Guid tenantId,
         string? paymentStatus,
         string? paymentMethod,
+        string? paymentWindow,
         string? invoiceStatus,
         string? invoiceDueState,
         string? planChangeToPlan,
@@ -35,6 +36,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
         var query = BuildQueryString(
             ("paymentStatus", paymentStatus),
             ("paymentMethod", paymentMethod),
+            ("paymentWindow", paymentWindow),
             ("invoiceStatus", invoiceStatus),
             ("invoiceDueState", invoiceDueState),
             ("planChangeToPlan", planChangeToPlan),
