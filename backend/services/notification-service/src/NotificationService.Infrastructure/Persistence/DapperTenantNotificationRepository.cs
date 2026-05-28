@@ -446,6 +446,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         Guid? sourceId,
         string? deliveryCorrelationId,
         string? deliveryActorId,
+        string? lastErrorState,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -462,6 +463,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@SourceId IS NULL OR source_id = @SourceId)
                 AND (@DeliveryCorrelationId IS NULL OR correlation_id = @DeliveryCorrelationId)
                 AND (@DeliveryActorId IS NULL OR actor_id = @DeliveryActorId)
+                AND (
+                    @LastErrorState IS NULL
+                    OR (@LastErrorState = 'present' AND last_error IS NOT NULL AND btrim(last_error) <> '')
+                    OR (@LastErrorState = 'absent' AND (last_error IS NULL OR btrim(last_error) = ''))
+                )
                 AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
@@ -488,6 +494,11 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@DeliveryCorrelationId IS NULL OR correlation_id = @DeliveryCorrelationId)
                 AND (@DeliveryActorId IS NULL OR actor_id = @DeliveryActorId)
                 AND (
+                    @LastErrorState IS NULL
+                    OR (@LastErrorState = 'present' AND last_error IS NOT NULL AND btrim(last_error) <> '')
+                    OR (@LastErrorState = 'absent' AND (last_error IS NULL OR btrim(last_error) = ''))
+                )
+                AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
                     OR (@QuietHoursState = 'disabled' AND quiet_hours_enabled = false)
@@ -499,7 +510,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId, DeliveryCorrelationId = deliveryCorrelationId, DeliveryActorId = deliveryActorId, LastErrorState = lastErrorState },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

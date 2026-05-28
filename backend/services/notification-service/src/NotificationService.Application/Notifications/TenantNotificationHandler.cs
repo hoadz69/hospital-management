@@ -61,6 +61,12 @@ public sealed class TenantNotificationHandler
         "cancelled"
     };
 
+    private static readonly HashSet<string> DeliveryOutboxLastErrorStates = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "present",
+        "absent"
+    };
+
     private readonly ITenantNotificationRepository _repository;
 
     /// <summary>
@@ -325,6 +331,7 @@ public sealed class TenantNotificationHandler
     /// <param name="sourceId">ID nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="deliveryCorrelationId">Correlation id đã ghi trên delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="deliveryActorId">Actor id đã ghi trên delivery intent tùy chọn, null để đọc tất cả.</param>
+    /// <param name="lastErrorState">Trạng thái lỗi provider cuối cùng tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -340,6 +347,7 @@ public sealed class TenantNotificationHandler
         string? sourceId,
         string? deliveryCorrelationId,
         string? deliveryActorId,
+        string? lastErrorState,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -441,6 +449,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedLastErrorState = NormalizeDeliveryOutboxLastErrorState(lastErrorState);
+        if (normalizedLastErrorState == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["lastErrorState"] = [$"Notification delivery outbox last-error state '{lastErrorState}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -455,6 +473,7 @@ public sealed class TenantNotificationHandler
             normalizedSourceId,
             normalizedDeliveryCorrelationId,
             normalizedDeliveryActorId,
+            normalizedLastErrorState,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -787,6 +806,19 @@ public sealed class TenantNotificationHandler
 
         var normalized = actorId.Trim();
         return normalized.Length <= 128 ? normalized : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryOutboxLastErrorState(string? state)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+        {
+            return null;
+        }
+
+        var normalized = state.Trim();
+        return DeliveryOutboxLastErrorStates.Contains(normalized)
+            ? normalized.ToLowerInvariant()
+            : InvalidTypeSentinel;
     }
 
     private static bool IsValidClock(string? value)

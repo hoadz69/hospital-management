@@ -94,6 +94,7 @@ public interface INotificationServiceClient
     /// <param name="sourceId">ID nguồn tạo delivery intent cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="deliveryCorrelationId">Correlation id đã ghi trên delivery intent cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="deliveryActorId">Actor id đã ghi trên delivery intent cần lọc, null để Notification Service trả tất cả.</param>
+    /// <param name="lastErrorState">Trạng thái last_error cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
     /// <param name="cancellationToken">Token hủy request HTTP.</param>
     /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
@@ -110,6 +111,7 @@ public interface INotificationServiceClient
         string? sourceId,
         string? deliveryCorrelationId,
         string? deliveryActorId,
+        string? lastErrorState,
         string? correlationId,
         CancellationToken cancellationToken);
 

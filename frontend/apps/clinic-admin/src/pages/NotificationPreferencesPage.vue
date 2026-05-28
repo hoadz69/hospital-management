@@ -54,6 +54,7 @@ const deliveryOutboxSourceTypeFilter = ref<"all" | "test-probe">("all");
 const deliveryOutboxSourceIdFilter = ref("");
 const deliveryOutboxCorrelationFilter = ref("");
 const deliveryOutboxActorFilter = ref("");
+const deliveryOutboxLastErrorStateFilter = ref<"all" | "present" | "absent">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -104,6 +105,11 @@ const deliveryOutboxQuietHoursOptions = [
 const deliveryOutboxSourceTypeOptions = [
   { label: "All sources", value: "all" },
   { label: "Test probe", value: "test-probe" }
+] as const;
+const deliveryOutboxLastErrorStateOptions = [
+  { label: "All error states", value: "all" },
+  { label: "Has error", value: "present" },
+  { label: "No error", value: "absent" }
 ] as const;
 
 onMounted(() => {
@@ -167,7 +173,8 @@ async function loadNotificationDeliveryOutbox() {
       sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value,
       sourceId: deliveryOutboxSourceIdFilter.value.trim() || undefined,
       deliveryCorrelationId: deliveryOutboxCorrelationFilter.value.trim() || undefined,
-      deliveryActorId: deliveryOutboxActorFilter.value.trim() || undefined
+      deliveryActorId: deliveryOutboxActorFilter.value.trim() || undefined,
+      lastErrorState: deliveryOutboxLastErrorStateFilter.value === "all" ? undefined : deliveryOutboxLastErrorStateFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -547,7 +554,8 @@ async function recordProbeAction() {
         deliveryOutboxSourceTypeFilter !== 'all' ||
         deliveryOutboxSourceIdFilter.trim() !== '' ||
         deliveryOutboxCorrelationFilter.trim() !== '' ||
-        deliveryOutboxActorFilter.trim() !== ''
+        deliveryOutboxActorFilter.trim() !== '' ||
+        deliveryOutboxLastErrorStateFilter !== 'all'
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -644,6 +652,14 @@ async function recordProbeAction() {
             @change="loadNotificationDeliveryOutbox"
             @keyup.enter="loadNotificationDeliveryOutbox"
           />
+        </label>
+        <label>
+          <span>Delivery error</span>
+          <select v-model="deliveryOutboxLastErrorStateFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxLastErrorStateOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
         </label>
       </div>
       <p v-if="deliveryOutboxRows.length === 0" class="delivery-outbox-empty">
