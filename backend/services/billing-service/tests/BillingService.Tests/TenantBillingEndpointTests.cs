@@ -415,6 +415,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentAmountBands,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? invoiceDueStates,
+            IReadOnlyCollection<string>? invoiceAmountBands,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
             IReadOnlyCollection<string>? planChangeReasons,
@@ -434,6 +435,7 @@ public sealed class TenantBillingEndpointTests
                 && (paymentAmountBands is null || paymentAmountBands.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (invoiceDueStates is null || invoiceDueStates.Count == 0)
+                && (invoiceAmountBands is null || invoiceAmountBands.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
                 && (planChangeReasons is null || planChangeReasons.Count == 0)
@@ -453,6 +455,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(invoice => invoiceDueStates is null
                         || invoiceDueStates.Count == 0
                         || invoiceDueStates.Contains(GetInvoiceDueState(invoice), StringComparer.OrdinalIgnoreCase))
+                    .Where(invoice => invoiceAmountBands is null
+                        || invoiceAmountBands.Count == 0
+                        || invoiceAmountBands.Contains(GetInvoiceAmountBand(invoice), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 Payments = _response.Payments
                     .Where(payment => paymentStatuses is null
@@ -513,6 +518,16 @@ public sealed class TenantBillingEndpointTests
             }
 
             return invoice.DueDate <= today.AddDays(30) ? "due-soon" : "future-due";
+        }
+
+        private static string GetInvoiceAmountBand(TenantBillingInvoiceResponse invoice)
+        {
+            if (invoice.Amount < 1000000m)
+            {
+                return "under-1m";
+            }
+
+            return invoice.Amount <= 5000000m ? "1m-5m" : "over-5m";
         }
 
         private static string GetPaymentWindow(TenantBillingPaymentResponse payment)

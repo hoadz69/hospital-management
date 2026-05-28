@@ -17,6 +17,7 @@ public interface ITenantBillingReadModelRepository
     /// <param name="paymentAmountBands">Danh sách nhóm số tiền payment đã normalize, null để đọc mọi số tiền.</param>
     /// <param name="invoiceStatuses">Danh sách trạng thái invoice đã normalize để lọc, null để đọc mọi trạng thái.</param>
     /// <param name="invoiceDueStates">Danh sách nhóm ngày đến hạn invoice đã normalize, null để đọc mọi ngày đến hạn.</param>
+    /// <param name="invoiceAmountBands">Danh sách nhóm số tiền invoice đã normalize, null để đọc mọi số tiền invoice.</param>
     /// <param name="planChangeToPlanCodes">Danh sách mã gói đích đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói đích.</param>
     /// <param name="planChangeFromPlanCodes">Danh sách mã gói nguồn đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói nguồn.</param>
     /// <param name="planChangeReasons">Danh sách lý do đổi gói đã normalize để lọc lịch sử đổi gói, null để đọc mọi lý do.</param>
@@ -33,6 +34,7 @@ public interface ITenantBillingReadModelRepository
         IReadOnlyCollection<string>? paymentAmountBands,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? invoiceDueStates,
+        IReadOnlyCollection<string>? invoiceAmountBands,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? planChangeReasons,

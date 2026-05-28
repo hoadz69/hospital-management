@@ -36,6 +36,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? paymentAmountBands,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? invoiceDueStates,
+        IReadOnlyCollection<string>? invoiceAmountBands,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? planChangeReasons,
@@ -76,6 +77,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
 
         var normalizedInvoiceStatuses = invoiceStatuses?.ToArray() ?? [];
         var normalizedInvoiceDueStates = invoiceDueStates?.ToArray() ?? [];
+        var normalizedInvoiceAmountBands = invoiceAmountBands?.ToArray() ?? [];
         var invoices = await db.QueryAsync<TenantBillingInvoiceResponse>(
             new CommandDefinition(
                 """
@@ -99,6 +101,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                         )
                         or ('future-due' = any(@InvoiceDueStates) and due_date > current_date + 30)
                     )
+                    and (
+                        @HasInvoiceAmountBand = false
+                        or ('under-1m' = any(@InvoiceAmountBands) and amount < 1000000)
+                        or (
+                            '1m-5m' = any(@InvoiceAmountBands)
+                            and amount >= 1000000
+                            and amount <= 5000000
+                        )
+                        or ('over-5m' = any(@InvoiceAmountBands) and amount > 5000000)
+                    )
                 order by due_date desc, issued_date desc
                 """,
                 new
@@ -107,7 +119,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasInvoiceStatus = normalizedInvoiceStatuses.Length > 0,
                     InvoiceStatuses = normalizedInvoiceStatuses,
                     HasInvoiceDueState = normalizedInvoiceDueStates.Length > 0,
-                    InvoiceDueStates = normalizedInvoiceDueStates
+                    InvoiceDueStates = normalizedInvoiceDueStates,
+                    HasInvoiceAmountBand = normalizedInvoiceAmountBands.Length > 0,
+                    InvoiceAmountBands = normalizedInvoiceAmountBands
                 },
                 cancellationToken: cancellationToken));
 

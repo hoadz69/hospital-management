@@ -63,6 +63,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "active_staff",
             null,
             RoleNames.OwnerSuperAdmin,
@@ -93,6 +94,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "over-limit",
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
@@ -111,6 +113,8 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
+            null,
             null,
             null,
             null,
@@ -151,6 +155,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -180,6 +185,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -200,6 +206,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             "last-30-days",
+            null,
             null,
             null,
             null,
@@ -238,6 +245,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -255,6 +263,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -284,6 +293,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,

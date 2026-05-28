@@ -17,6 +17,7 @@ public interface IBillingServiceClient
     /// <param name="paymentAmountBand">Nhóm số tiền payment cần lọc trong snapshot, null để trả mọi số tiền.</param>
     /// <param name="invoiceStatus">Trạng thái invoice cần lọc trong snapshot, null để trả mọi invoice.</param>
     /// <param name="invoiceDueState">Nhóm ngày đến hạn invoice cần lọc trong snapshot, null để trả mọi ngày đến hạn.</param>
+    /// <param name="invoiceAmountBand">Nhóm số tiền invoice cần lọc trong snapshot, null để trả mọi số tiền invoice.</param>
     /// <param name="planChangeToPlan">Mã gói đích cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
     /// <param name="planChangeFromPlan">Mã gói nguồn cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
     /// <param name="planChangeReason">Lý do đổi gói cần lọc trong lịch sử đổi gói, null để trả mọi lý do.</param>
@@ -35,6 +36,7 @@ public interface IBillingServiceClient
         string? paymentAmountBand,
         string? invoiceStatus,
         string? invoiceDueState,
+        string? invoiceAmountBand,
         string? planChangeToPlan,
         string? planChangeFromPlan,
         string? planChangeReason,

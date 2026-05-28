@@ -359,6 +359,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastPaymentWindow { get; private set; }
         public string? LastPaymentAmountBand { get; private set; }
         public string? LastInvoiceDueState { get; private set; }
+        public string? LastInvoiceAmountBand { get; private set; }
         public string? LastPlanChangeFromPlan { get; private set; }
         public string? LastPlanChangeReason { get; private set; }
         public string? LastPlanChangeDirection { get; private set; }
@@ -382,6 +383,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             string? paymentAmountBand,
             string? invoiceStatus,
             string? invoiceDueState,
+            string? invoiceAmountBand,
             string? planChangeToPlan,
             string? planChangeFromPlan,
             string? planChangeReason,
@@ -399,6 +401,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             LastPaymentWindow = paymentWindow;
             LastPaymentAmountBand = paymentAmountBand;
             LastInvoiceDueState = invoiceDueState;
+            LastInvoiceAmountBand = invoiceAmountBand;
             LastPlanChangeFromPlan = planChangeFromPlan;
             LastPlanChangeReason = planChangeReason;
             LastPlanChangeDirection = planChangeDirection;
