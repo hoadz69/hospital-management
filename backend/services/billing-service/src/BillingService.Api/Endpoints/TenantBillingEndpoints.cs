@@ -33,6 +33,7 @@ public static class TenantBillingEndpoints
             string? planChangeFromPlan,
             string? planChangeReason,
             string? planChangeDirection,
+            string? planChangeWindow,
             string? usageMetric,
             string? usageLimitState,
             TenantBillingReadModelHandler handler,
@@ -60,6 +61,7 @@ public static class TenantBillingEndpoints
                 planChangeFromPlan,
                 planChangeReason,
                 planChangeDirection,
+                planChangeWindow,
                 usageMetric,
                 usageLimitState,
                 ct);

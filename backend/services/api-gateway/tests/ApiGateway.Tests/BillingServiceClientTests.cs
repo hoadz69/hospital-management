@@ -34,6 +34,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -66,6 +67,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             "active_staff",
             null,
             RoleNames.OwnerSuperAdmin,
@@ -85,6 +87,7 @@ public sealed class BillingServiceClientTests
 
         using var response = await client.GetTenantBillingAsync(
             tenantId,
+            null,
             null,
             null,
             null,
@@ -130,6 +133,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -149,6 +153,7 @@ public sealed class BillingServiceClientTests
             tenantId,
             null,
             "bank_transfer",
+            null,
             null,
             null,
             null,
@@ -192,6 +197,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -223,6 +229,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -243,6 +250,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             "last-30-days",
+            null,
             null,
             null,
             null,
@@ -285,6 +293,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
@@ -313,6 +322,7 @@ public sealed class BillingServiceClientTests
             null,
             null,
             "manual_upgrade",
+            null,
             null,
             null,
             null,
@@ -347,12 +357,45 @@ public sealed class BillingServiceClientTests
             "upgrade",
             null,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal($"/api/owner/tenants/{tenantId}/billing?planChangeDirection=upgrade", handler.Request!.RequestUri!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task GetTenantBillingAsync_ForwardsPlanChangeWindowQuery()
+    {
+        var tenantId = Guid.NewGuid();
+        var handler = new CapturingHandler();
+        var client = CreateClient(handler);
+
+        using var response = await client.GetTenantBillingAsync(
+            tenantId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "last-30-days",
+            null,
+            null,
+            RoleNames.OwnerSuperAdmin,
+            "corr-billing",
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal($"/api/owner/tenants/{tenantId}/billing?planChangeWindow=last-30-days", handler.Request!.RequestUri!.PathAndQuery);
     }
 
     [Fact]

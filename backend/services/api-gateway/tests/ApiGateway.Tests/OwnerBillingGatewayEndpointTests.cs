@@ -200,6 +200,22 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingRoute_PlanChangeWindowQuery_ForwardsFilterToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing?planChangeWindow=last-30-days");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("last-30-days", fixture.BillingClient.LastPlanChangeWindow);
+    }
+
+    [Fact]
     public async Task TenantBillingInvoiceRoute_ValidOwnerRole_ForwardsToBillingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -380,6 +396,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastPlanChangeFromPlan { get; private set; }
         public string? LastPlanChangeReason { get; private set; }
         public string? LastPlanChangeDirection { get; private set; }
+        public string? LastPlanChangeWindow { get; private set; }
         public string? LastPaymentMethod { get; private set; }
         public string? LastOperationType { get; private set; }
         public Guid? LastInvoiceTenantId { get; private set; }
@@ -406,6 +423,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             string? planChangeFromPlan,
             string? planChangeReason,
             string? planChangeDirection,
+            string? planChangeWindow,
             string? usageMetric,
             string? usageLimitState,
             string? ownerRole,
@@ -424,6 +442,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             LastPlanChangeFromPlan = planChangeFromPlan;
             LastPlanChangeReason = planChangeReason;
             LastPlanChangeDirection = planChangeDirection;
+            LastPlanChangeWindow = planChangeWindow;
             LastUsageMetric = usageMetric;
             LastUsageLimitState = usageLimitState;
 

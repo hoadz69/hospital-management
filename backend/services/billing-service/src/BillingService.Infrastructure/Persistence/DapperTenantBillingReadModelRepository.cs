@@ -42,6 +42,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? planChangeReasons,
         IReadOnlyCollection<string>? planChangeDirections,
+        IReadOnlyCollection<string>? planChangeWindows,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken)
@@ -196,6 +197,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         var normalizedPlanChangeFromPlanCodes = planChangeFromPlanCodes?.ToArray() ?? [];
         var normalizedPlanChangeReasons = planChangeReasons?.ToArray() ?? [];
         var normalizedPlanChangeDirections = planChangeDirections?.ToArray() ?? [];
+        var normalizedPlanChangeWindows = planChangeWindows?.ToArray() ?? [];
         var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
@@ -253,6 +255,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                             end
                         )
                     )
+                    and (
+                        @HasPlanChangeWindow = false
+                        or ('last-30-days' = any(@PlanChangeWindows) and changed_at_utc >= current_date - interval '30 days')
+                        or (
+                            'days-31-90' = any(@PlanChangeWindows)
+                            and changed_at_utc >= current_date - interval '90 days'
+                            and changed_at_utc < current_date - interval '30 days'
+                        )
+                        or ('older-than-90-days' = any(@PlanChangeWindows) and changed_at_utc < current_date - interval '90 days')
+                    )
                 order by changed_at_utc desc
                 """,
                 new
@@ -265,7 +277,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasPlanChangeReason = normalizedPlanChangeReasons.Length > 0,
                     PlanChangeReasons = normalizedPlanChangeReasons,
                     HasPlanChangeDirection = normalizedPlanChangeDirections.Length > 0,
-                    PlanChangeDirections = normalizedPlanChangeDirections
+                    PlanChangeDirections = normalizedPlanChangeDirections,
+                    HasPlanChangeWindow = normalizedPlanChangeWindows.Length > 0,
+                    PlanChangeWindows = normalizedPlanChangeWindows
                 },
                 cancellationToken: cancellationToken));
 

@@ -87,6 +87,13 @@ public sealed class TenantBillingReadModelHandler
         "same-plan"
     };
 
+    private static readonly HashSet<string> PlanChangeWindowFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "last-30-days",
+        "days-31-90",
+        "older-than-90-days"
+    };
+
     private static readonly HashSet<string> UsageLimitStateFilters = new(StringComparer.OrdinalIgnoreCase)
     {
         "over-limit",
@@ -125,6 +132,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="planChangeFromPlan">Mã gói nguồn tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="planChangeReason">Lý do đổi gói tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="planChangeDirection">Hướng đổi gói tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
+    /// <param name="planChangeWindow">Khoảng thời gian đổi gói tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="usageMetric">Metric usage tùy chọn để lọc snapshot usage trong billing read model.</param>
     /// <param name="usageLimitState">Trạng thái so với giới hạn gói tùy chọn để lọc snapshot usage.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
@@ -143,6 +151,7 @@ public sealed class TenantBillingReadModelHandler
         string? planChangeFromPlan,
         string? planChangeReason,
         string? planChangeDirection,
+        string? planChangeWindow,
         string? usageMetric,
         string? usageLimitState,
         CancellationToken cancellationToken)
@@ -165,6 +174,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedPlanChangeFromPlanCodes = NormalizePlanChangeFromPlanFilter(planChangeFromPlan, validationErrors);
         var normalizedPlanChangeReasons = NormalizePlanChangeReasonFilter(planChangeReason, validationErrors);
         var normalizedPlanChangeDirections = NormalizePlanChangeDirectionFilter(planChangeDirection, validationErrors);
+        var normalizedPlanChangeWindows = NormalizePlanChangeWindowFilter(planChangeWindow, validationErrors);
         var normalizedUsageMetrics = NormalizeUsageMetricFilter(usageMetric, validationErrors);
         var normalizedUsageLimitStates = NormalizeUsageLimitStateFilter(usageLimitState, validationErrors);
         if (validationErrors.Count > 0)
@@ -192,6 +202,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedPlanChangeFromPlanCodes,
             normalizedPlanChangeReasons,
             normalizedPlanChangeDirections,
+            normalizedPlanChangeWindows,
             normalizedUsageMetrics,
             normalizedUsageLimitStates,
             cancellationToken);
@@ -437,6 +448,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         validationErrors["planChangeDirection"] = [$"Billing plan change direction '{planChangeDirection}' is not supported."];
+        return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizePlanChangeWindowFilter(
+        string? planChangeWindow,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(planChangeWindow))
+        {
+            return null;
+        }
+
+        var normalized = planChangeWindow.Trim().ToLowerInvariant();
+        if (PlanChangeWindowFilters.Contains(normalized))
+        {
+            return [normalized];
+        }
+
+        validationErrors["planChangeWindow"] = [$"Billing plan change window '{planChangeWindow}' is not supported."];
         return null;
     }
 

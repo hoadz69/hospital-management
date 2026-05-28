@@ -23,6 +23,7 @@ public interface IBillingServiceClient
     /// <param name="planChangeFromPlan">Mã gói nguồn cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
     /// <param name="planChangeReason">Lý do đổi gói cần lọc trong lịch sử đổi gói, null để trả mọi lý do.</param>
     /// <param name="planChangeDirection">Hướng đổi gói cần lọc trong lịch sử đổi gói, null để trả mọi hướng.</param>
+    /// <param name="planChangeWindow">Khoảng thời gian đổi gói cần lọc trong lịch sử đổi gói, null để trả mọi thời gian đổi gói.</param>
     /// <param name="usageMetric">Metric usage cần lọc trong snapshot, null để trả mọi metric.</param>
     /// <param name="usageLimitState">Trạng thái so với giới hạn gói cần lọc trong snapshot, null để trả mọi usage.</param>
     /// <param name="ownerRole">Role Owner tu request header de Billing Service enforce cross-tenant scope.</param>
@@ -43,6 +44,7 @@ public interface IBillingServiceClient
         string? planChangeFromPlan,
         string? planChangeReason,
         string? planChangeDirection,
+        string? planChangeWindow,
         string? usageMetric,
         string? usageLimitState,
         string? ownerRole,

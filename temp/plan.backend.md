@@ -6,19 +6,27 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-BILLING-INVOICE-ISSUED-WINDOW-FILTER-01` implemented/committed/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-BILLING-PLAN-CHANGE-WINDOW-FILTER-01` implemented/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Billing invoice rows by issued-date window for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing plan-change rows by changed-date window for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Invoice status/due-state/amount filtering is already in place; issued-date filtering is the paired provider-free audit control for the invoice read-model list before provider/runtime work.
+- Plan-change source/target/reason/direction filtering is already in place; changed-date filtering is the paired provider-free audit control for the plan-change read-model list before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
 - Không tạo payment provider credential, webhook callback, settlement mutation, hoặc payment worker mới ngoài read-model filter.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Billing Plan-Change Changed-Window Filter
+
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeWindow=`.
+- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional changed-date window token đã validate `last-30-days/days-31-90/older-than-90-days`, không gọi provider/webhook/settlement.
+- Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
+- FE: Owner Admin Tenant Billing Detail thêm plan-change changed-date select cho plan-change list.
+- Verify under owner no-test: `git diff --check` scoped PASS with LF/CRLF warnings only; GitNexus impact HIGH for Billing read-model handler due direct test caller surface, LOW for repository and Gateway endpoint/client; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Current Slice - Billing Invoice Issued-Window Filter
 
@@ -46,21 +54,21 @@ Out of scope:
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?invoiceIssuedWindow=` lọc invoice list provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?planChangeWindow=` lọc plan-change list provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.invoices` với `tenant_id = @TenantId` và optional issued-window token đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional changed-window token đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select invoice issued-date cho invoice rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select plan-change changed-date cho plan-change rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported invoice issued window.
-- API Gateway forwards `invoiceIssuedWindow` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters invoices by issued-date window while preserving invoice status/due-state/amount/detail, payment status/method/date/amount/receipt, plan-change filters/detail, usage detail, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsupported plan-change changed window.
+- API Gateway forwards `planChangeWindow` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan-change rows by changed-date window while preserving plan-change source/target/reason/direction/detail, invoice filters/detail, payment filters/receipt, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -81,7 +89,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter invoice issued windows`
+- Commit message: `feat(billing): filter plan change windows`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -166,6 +174,7 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PAYMENT-AMOUNT-BAND-FILTER-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-INVOICE-AMOUNT-BAND-FILTER-01` implemented/committed/no-test in current loop.
 - `BE/FE-BILLING-INVOICE-ISSUED-WINDOW-FILTER-01` implemented/committed/no-test in current loop.
+- `BE/FE-BILLING-PLAN-CHANGE-WINDOW-FILTER-01` implemented/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

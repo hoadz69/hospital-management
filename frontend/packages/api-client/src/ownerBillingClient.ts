@@ -691,6 +691,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.planChangeDirection) {
         params.set("planChangeDirection", query.planChangeDirection);
       }
+      if (query?.planChangeWindow) {
+        params.set("planChangeWindow", query.planChangeWindow);
+      }
       if (query?.usageMetric) {
         params.set("usageMetric", query.usageMetric);
       }

@@ -178,6 +178,29 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `planChangeWindow` lọc lịch sử đổi gói theo thời điểm đổi gói.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_PlanChangeWindowFilter_ReturnsFilteredPlanChanges()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?planChangeWindow=last-30-days");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var planChange = Assert.Single(body.PlanChanges);
+        Assert.Equal("growth", planChange.ToPlanCode);
+        Assert.NotEmpty(body.Invoices);
+        Assert.NotEmpty(body.Payments);
+        Assert.NotEmpty(body.Usage);
+    }
+
+    /// <summary>
     /// Xác nhận query `invoiceIssuedWindow` lọc invoice history theo ngày phát hành.
     /// </summary>
     [Fact]
@@ -444,6 +467,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
             IReadOnlyCollection<string>? planChangeReasons,
             IReadOnlyCollection<string>? planChangeDirections,
+            IReadOnlyCollection<string>? planChangeWindows,
             IReadOnlyCollection<string>? usageMetrics,
             IReadOnlyCollection<string>? usageLimitStates,
             CancellationToken cancellationToken)
@@ -465,6 +489,7 @@ public sealed class TenantBillingEndpointTests
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
                 && (planChangeReasons is null || planChangeReasons.Count == 0)
                 && (planChangeDirections is null || planChangeDirections.Count == 0)
+                && (planChangeWindows is null || planChangeWindows.Count == 0)
                 && (usageMetrics is null || usageMetrics.Count == 0)
                 && (usageLimitStates is null || usageLimitStates.Count == 0))
             {
@@ -514,6 +539,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(change => planChangeDirections is null
                         || planChangeDirections.Count == 0
                         || planChangeDirections.Contains(GetPlanChangeDirection(change), StringComparer.OrdinalIgnoreCase))
+                    .Where(change => planChangeWindows is null
+                        || planChangeWindows.Count == 0
+                        || planChangeWindows.Contains(GetPlanChangeWindow(change), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 Usage = _response.Usage
                     .Where(metric => usageMetrics is null
@@ -610,6 +638,17 @@ public sealed class TenantBillingEndpointTests
             }
 
             return fromRank < toRank ? "upgrade" : "downgrade";
+        }
+
+        private static string GetPlanChangeWindow(TenantBillingPlanChangeResponse planChange)
+        {
+            var today = new DateTimeOffset(2026, 5, 28, 0, 0, 0, TimeSpan.Zero);
+            if (planChange.ChangedAt >= today.AddDays(-30))
+            {
+                return "last-30-days";
+            }
+
+            return planChange.ChangedAt >= today.AddDays(-90) ? "days-31-90" : "older-than-90-days";
         }
 
         private static int PlanRank(string planCode)
