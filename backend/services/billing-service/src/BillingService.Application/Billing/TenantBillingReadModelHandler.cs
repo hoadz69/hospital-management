@@ -34,6 +34,13 @@ public sealed class TenantBillingReadModelHandler
         "future-due"
     };
 
+    private static readonly HashSet<string> InvoiceIssuedWindowFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "last-30-days",
+        "days-31-90",
+        "older-than-90-days"
+    };
+
     private static readonly HashSet<string> PaymentWindowFilters = new(StringComparer.OrdinalIgnoreCase)
     {
         "last-30-days",
@@ -112,6 +119,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="paymentAmountBand">Nhóm số tiền payment tùy chọn để lọc lịch sử thanh toán trong snapshot.</param>
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="invoiceDueState">Nhóm ngày đến hạn invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
+    /// <param name="invoiceIssuedWindow">Khoảng thời gian phát hành invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="invoiceAmountBand">Nhóm số tiền invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="planChangeFromPlan">Mã gói nguồn tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
@@ -129,6 +137,7 @@ public sealed class TenantBillingReadModelHandler
         string? paymentAmountBand,
         string? invoiceStatus,
         string? invoiceDueState,
+        string? invoiceIssuedWindow,
         string? invoiceAmountBand,
         string? planChangeToPlan,
         string? planChangeFromPlan,
@@ -150,6 +159,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedPaymentAmountBands = NormalizePaymentAmountBandFilter(paymentAmountBand, validationErrors);
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedInvoiceDueStates = NormalizeInvoiceDueStateFilter(invoiceDueState, validationErrors);
+        var normalizedInvoiceIssuedWindows = NormalizeInvoiceIssuedWindowFilter(invoiceIssuedWindow, validationErrors);
         var normalizedInvoiceAmountBands = NormalizeInvoiceAmountBandFilter(invoiceAmountBand, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
         var normalizedPlanChangeFromPlanCodes = NormalizePlanChangeFromPlanFilter(planChangeFromPlan, validationErrors);
@@ -176,6 +186,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedPaymentAmountBands,
             normalizedInvoiceStatuses,
             normalizedInvoiceDueStates,
+            normalizedInvoiceIssuedWindows,
             normalizedInvoiceAmountBands,
             normalizedPlanChangeToPlanCodes,
             normalizedPlanChangeFromPlanCodes,
@@ -311,6 +322,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         validationErrors["invoiceDueState"] = [$"Billing invoice due-state '{invoiceDueState}' is not supported."];
+        return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizeInvoiceIssuedWindowFilter(
+        string? invoiceIssuedWindow,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(invoiceIssuedWindow))
+        {
+            return null;
+        }
+
+        var normalized = invoiceIssuedWindow.Trim().ToLowerInvariant();
+        if (InvoiceIssuedWindowFilters.Contains(normalized))
+        {
+            return [normalized];
+        }
+
+        validationErrors["invoiceIssuedWindow"] = [$"Billing invoice issued window '{invoiceIssuedWindow}' is not supported."];
         return null;
     }
 

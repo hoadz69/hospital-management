@@ -36,6 +36,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? paymentAmountBands,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? invoiceDueStates,
+        IReadOnlyCollection<string>? invoiceIssuedWindows,
         IReadOnlyCollection<string>? invoiceAmountBands,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
@@ -77,6 +78,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
 
         var normalizedInvoiceStatuses = invoiceStatuses?.ToArray() ?? [];
         var normalizedInvoiceDueStates = invoiceDueStates?.ToArray() ?? [];
+        var normalizedInvoiceIssuedWindows = invoiceIssuedWindows?.ToArray() ?? [];
         var normalizedInvoiceAmountBands = invoiceAmountBands?.ToArray() ?? [];
         var invoices = await db.QueryAsync<TenantBillingInvoiceResponse>(
             new CommandDefinition(
@@ -102,6 +104,16 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                         or ('future-due' = any(@InvoiceDueStates) and due_date > current_date + 30)
                     )
                     and (
+                        @HasInvoiceIssuedWindow = false
+                        or ('last-30-days' = any(@InvoiceIssuedWindows) and issued_date >= current_date - interval '30 days')
+                        or (
+                            'days-31-90' = any(@InvoiceIssuedWindows)
+                            and issued_date >= current_date - interval '90 days'
+                            and issued_date < current_date - interval '30 days'
+                        )
+                        or ('older-than-90-days' = any(@InvoiceIssuedWindows) and issued_date < current_date - interval '90 days')
+                    )
+                    and (
                         @HasInvoiceAmountBand = false
                         or ('under-1m' = any(@InvoiceAmountBands) and amount < 1000000)
                         or (
@@ -120,6 +132,8 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     InvoiceStatuses = normalizedInvoiceStatuses,
                     HasInvoiceDueState = normalizedInvoiceDueStates.Length > 0,
                     InvoiceDueStates = normalizedInvoiceDueStates,
+                    HasInvoiceIssuedWindow = normalizedInvoiceIssuedWindows.Length > 0,
+                    InvoiceIssuedWindows = normalizedInvoiceIssuedWindows,
                     HasInvoiceAmountBand = normalizedInvoiceAmountBands.Length > 0,
                     InvoiceAmountBands = normalizedInvoiceAmountBands
                 },

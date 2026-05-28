@@ -661,6 +661,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.invoiceDueState) {
         params.set("invoiceDueState", query.invoiceDueState);
       }
+      if (query?.invoiceIssuedWindow) {
+        params.set("invoiceIssuedWindow", query.invoiceIssuedWindow);
+      }
       if (query?.invoiceAmountBand) {
         params.set("invoiceAmountBand", query.invoiceAmountBand);
       }

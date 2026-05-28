@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-INVOICE-AMOUNT-BAND-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-OA-BILLING-INVOICE-ISSUED-WINDOW-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `invoiceAmountBand` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `invoiceIssuedWindow` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Billing Invoice Issued-Window Filter
+
+- Shared/app Owner Billing clients expose tenant billing detail query `invoiceIssuedWindow`.
+- Tenant Billing Detail invoice tab adds an invoice issued-date select and refreshes detail API-backed.
+- Existing invoice status/due-state/amount/detail, payment status/method/date/amount/receipt, plan-change source/target/reason/direction filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; GitNexus detect HIGH expected Billing/Gateway/Owner FE/docs slice plus dirty `AGENTS.md`/`CLAUDE.md` metadata; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Billing Invoice Amount-Band Filter
 
@@ -40,15 +47,15 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ invoice table hiện có. Invoice tab có invoice amount select và empty state khi filter không có row.
+Tenant Billing Detail giữ invoice table hiện có. Invoice tab có invoice issued-date select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `invoiceAmountBand` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `invoiceIssuedWindow` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Invoice amount-band filter API mode hiển thị danh sách đúng tenant/amount band khi API trả về.
+- Invoice issued-window filter API mode hiển thị danh sách đúng tenant/issued-date window khi API trả về.
 - Error fallback không phá Tenant Billing Detail, invoice status/due-state filter/detail, payment status/method/date/amount filter/receipt, plan-change source/target/reason/direction filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
@@ -109,6 +116,7 @@ Skipped:
 - Billing payment window filter wiring implemented/committed/no-test in current loop.
 - Billing payment amount-band filter wiring implemented/committed/no-test in current loop.
 - Billing invoice amount-band filter wiring implemented/committed/no-test in current loop.
+- Billing invoice issued-window filter wiring implemented/committed/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

@@ -178,6 +178,29 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `invoiceIssuedWindow` lọc invoice history theo ngày phát hành.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_InvoiceIssuedWindowFilter_ReturnsFilteredInvoices()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?invoiceIssuedWindow=last-30-days");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var invoice = Assert.Single(body.Invoices);
+        Assert.Equal("INV-READMODEL-001", invoice.InvoiceNumber);
+        Assert.NotEmpty(body.Payments);
+        Assert.NotEmpty(body.PlanChanges);
+        Assert.NotEmpty(body.Usage);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -415,6 +438,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentAmountBands,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? invoiceDueStates,
+            IReadOnlyCollection<string>? invoiceIssuedWindows,
             IReadOnlyCollection<string>? invoiceAmountBands,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
@@ -435,6 +459,7 @@ public sealed class TenantBillingEndpointTests
                 && (paymentAmountBands is null || paymentAmountBands.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (invoiceDueStates is null || invoiceDueStates.Count == 0)
+                && (invoiceIssuedWindows is null || invoiceIssuedWindows.Count == 0)
                 && (invoiceAmountBands is null || invoiceAmountBands.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
@@ -455,6 +480,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(invoice => invoiceDueStates is null
                         || invoiceDueStates.Count == 0
                         || invoiceDueStates.Contains(GetInvoiceDueState(invoice), StringComparer.OrdinalIgnoreCase))
+                    .Where(invoice => invoiceIssuedWindows is null
+                        || invoiceIssuedWindows.Count == 0
+                        || invoiceIssuedWindows.Contains(GetInvoiceIssuedWindow(invoice), StringComparer.OrdinalIgnoreCase))
                     .Where(invoice => invoiceAmountBands is null
                         || invoiceAmountBands.Count == 0
                         || invoiceAmountBands.Contains(GetInvoiceAmountBand(invoice), StringComparer.OrdinalIgnoreCase))
@@ -518,6 +546,17 @@ public sealed class TenantBillingEndpointTests
             }
 
             return invoice.DueDate <= today.AddDays(30) ? "due-soon" : "future-due";
+        }
+
+        private static string GetInvoiceIssuedWindow(TenantBillingInvoiceResponse invoice)
+        {
+            var today = new DateOnly(2026, 5, 28);
+            if (invoice.IssuedDate >= today.AddDays(-30))
+            {
+                return "last-30-days";
+            }
+
+            return invoice.IssuedDate >= today.AddDays(-90) ? "days-31-90" : "older-than-90-days";
         }
 
         private static string GetInvoiceAmountBand(TenantBillingInvoiceResponse invoice)
