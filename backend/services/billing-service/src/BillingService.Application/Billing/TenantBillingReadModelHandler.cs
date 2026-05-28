@@ -52,6 +52,7 @@ public sealed class TenantBillingReadModelHandler
     };
 
     private const int MaxPaymentMethodLength = 64;
+    private const int MaxPlanChangeReasonLength = 96;
     private const int MaxUsageMetricLength = 64;
 
     private readonly ITenantBillingReadModelRepository _repository;
@@ -74,6 +75,7 @@ public sealed class TenantBillingReadModelHandler
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="planChangeFromPlan">Mã gói nguồn tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
+    /// <param name="planChangeReason">Lý do đổi gói tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="usageMetric">Metric usage tùy chọn để lọc snapshot usage trong billing read model.</param>
     /// <param name="usageLimitState">Trạng thái so với giới hạn gói tùy chọn để lọc snapshot usage.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
@@ -85,6 +87,7 @@ public sealed class TenantBillingReadModelHandler
         string? invoiceStatus,
         string? planChangeToPlan,
         string? planChangeFromPlan,
+        string? planChangeReason,
         string? usageMetric,
         string? usageLimitState,
         CancellationToken cancellationToken)
@@ -100,6 +103,7 @@ public sealed class TenantBillingReadModelHandler
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
         var normalizedPlanChangeFromPlanCodes = NormalizePlanChangeFromPlanFilter(planChangeFromPlan, validationErrors);
+        var normalizedPlanChangeReasons = NormalizePlanChangeReasonFilter(planChangeReason, validationErrors);
         var normalizedUsageMetrics = NormalizeUsageMetricFilter(usageMetric, validationErrors);
         var normalizedUsageLimitStates = NormalizeUsageLimitStateFilter(usageLimitState, validationErrors);
         if (validationErrors.Count > 0)
@@ -120,6 +124,7 @@ public sealed class TenantBillingReadModelHandler
             normalizedInvoiceStatuses,
             normalizedPlanChangeToPlanCodes,
             normalizedPlanChangeFromPlanCodes,
+            normalizedPlanChangeReasons,
             normalizedUsageMetrics,
             normalizedUsageLimitStates,
             cancellationToken);
@@ -232,6 +237,26 @@ public sealed class TenantBillingReadModelHandler
 
         validationErrors["planChangeFromPlan"] = [$"Billing plan change source plan '{planChangeFromPlan}' is not supported."];
         return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizePlanChangeReasonFilter(
+        string? planChangeReason,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(planChangeReason))
+        {
+            return null;
+        }
+
+        var normalized = planChangeReason.Trim().ToLowerInvariant();
+        if (normalized.Length > MaxPlanChangeReasonLength || normalized.Any(static c =>
+            !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')))
+        {
+            validationErrors["planChangeReason"] = [$"Billing plan change reason '{planChangeReason}' is not supported."];
+            return null;
+        }
+
+        return [normalized];
     }
 
     private static IReadOnlyCollection<string>? NormalizeUsageMetricFilter(

@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-PAYMENT-METHOD-FILTER-WIRE-01` source-local/no-test; ready to commit with paired backend/docs.**
+**Current active FE slice: `FE-OA-BILLING-PLAN-CHANGE-REASON-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `paymentMethod` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `planChangeReason` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Payment Method Filter
+### Current Slice - Billing Plan-Change Reason Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `paymentMethod`.
-- Tenant Billing Detail payment history tab adds a method select and refreshes detail API-backed.
-- Existing payment status/receipt, invoice filters/detail, plan-change source/target filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `planChangeReason`.
+- Tenant Billing Detail plan-change tab adds a reason select and refreshes detail API-backed.
+- Existing plan-change source/target filters/detail, payment status/method/receipt, invoice filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ payment history hiện có. Payment tab có method select và empty state khi filter không có row.
+Tenant Billing Detail giữ plan-change timeline hiện có. Plan-change tab có reason select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `paymentMethod` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `planChangeReason` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Payment method filter API mode hiển thị danh sách đúng tenant/method khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice detail, payment status filter/receipt, plan-change source/target filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Plan-change reason filter API mode hiển thị danh sách đúng tenant/reason khi API trả về.
+- Error fallback không phá Tenant Billing Detail, invoice detail, payment status/method filter/receipt, plan-change source/target filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -95,7 +95,8 @@ Skipped:
 - Billing usage metric filter wiring committed/no-test.
 - Billing usage limit-state filter wiring committed/no-test.
 - Billing plan-change source-plan filter wiring committed at `42c7e95`/no-test.
-- Billing payment method filter wiring source-local/no-test ready to commit.
+- Billing payment method filter wiring committed at `1b0ec22`/no-test.
+- Billing plan-change reason filter wiring implemented/committed/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

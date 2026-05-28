@@ -35,6 +35,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
+        IReadOnlyCollection<string>? planChangeReasons,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken)
@@ -122,6 +123,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
 
         var normalizedPlanChangeToPlanCodes = planChangeToPlanCodes?.ToArray() ?? [];
         var normalizedPlanChangeFromPlanCodes = planChangeFromPlanCodes?.ToArray() ?? [];
+        var normalizedPlanChangeReasons = planChangeReasons?.ToArray() ?? [];
         var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
@@ -139,6 +141,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                         or ('initial' = any(@PlanChangeFromPlanCodes) and nullif(trim(from_plan_code), '') is null)
                         or lower(from_plan_code) = any(@PlanChangeFromPlanCodes)
                     )
+                    and (@HasPlanChangeReason = false or lower(reason) = any(@PlanChangeReasons))
                 order by changed_at_utc desc
                 """,
                 new
@@ -147,7 +150,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasPlanChangeToPlan = normalizedPlanChangeToPlanCodes.Length > 0,
                     PlanChangeToPlanCodes = normalizedPlanChangeToPlanCodes,
                     HasPlanChangeFromPlan = normalizedPlanChangeFromPlanCodes.Length > 0,
-                    PlanChangeFromPlanCodes = normalizedPlanChangeFromPlanCodes
+                    PlanChangeFromPlanCodes = normalizedPlanChangeFromPlanCodes,
+                    HasPlanChangeReason = normalizedPlanChangeReasons.Length > 0,
+                    PlanChangeReasons = normalizedPlanChangeReasons
                 },
                 cancellationToken: cancellationToken));
 
