@@ -321,6 +321,7 @@ public sealed class TenantNotificationHandler
     /// <param name="createdWindow">Khoảng thời gian queue tùy chọn, null để đọc tất cả.</param>
     /// <param name="eventId">Mã sự kiện notification tùy chọn, null để đọc tất cả.</param>
     /// <param name="quietHoursState">Trạng thái quiet-hours tại thời điểm queue, null để đọc tất cả.</param>
+    /// <param name="sourceType">Loại nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -332,6 +333,7 @@ public sealed class TenantNotificationHandler
         string? createdWindow,
         string? eventId,
         string? quietHoursState,
+        string? sourceType,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -393,6 +395,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedSourceType = NormalizeDeliveryOutboxSourceType(sourceType);
+        if (normalizedSourceType == InvalidTypeSentinel)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["sourceType"] = [$"Notification delivery outbox source type '{sourceType}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -403,6 +415,7 @@ public sealed class TenantNotificationHandler
             normalizedCreatedWindow,
             normalizedEventId,
             normalizedQuietHoursState,
+            normalizedSourceType,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -690,6 +703,17 @@ public sealed class TenantNotificationHandler
 
         var normalized = quietHoursState.Trim().ToLowerInvariant();
         return normalized is "enabled" or "disabled" ? normalized : InvalidTypeSentinel;
+    }
+
+    private static string? NormalizeDeliveryOutboxSourceType(string? sourceType)
+    {
+        if (string.IsNullOrWhiteSpace(sourceType))
+        {
+            return null;
+        }
+
+        var normalized = sourceType.Trim().ToLowerInvariant();
+        return normalized == "test-probe" ? normalized : InvalidTypeSentinel;
     }
 
     private static bool IsValidClock(string? value)

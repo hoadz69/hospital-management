@@ -50,6 +50,7 @@ const deliveryOutboxDigestFilter = ref<"all" | "realtime" | "hourly" | "daily-su
 const deliveryOutboxCreatedWindowFilter = ref<"all" | "last-30-days" | "days-31-90" | "older-than-90-days">("all");
 const deliveryOutboxEventFilter = ref("all");
 const deliveryOutboxQuietHoursFilter = ref<"all" | "enabled" | "disabled">("all");
+const deliveryOutboxSourceTypeFilter = ref<"all" | "test-probe">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -96,6 +97,10 @@ const deliveryOutboxQuietHoursOptions = [
   { label: "All quiet-hour states", value: "all" },
   { label: "Quiet hours enabled", value: "enabled" },
   { label: "Quiet hours disabled", value: "disabled" }
+] as const;
+const deliveryOutboxSourceTypeOptions = [
+  { label: "All sources", value: "all" },
+  { label: "Test probe", value: "test-probe" }
 ] as const;
 
 onMounted(() => {
@@ -155,7 +160,8 @@ async function loadNotificationDeliveryOutbox() {
       digestMode: deliveryOutboxDigestFilter.value === "all" ? undefined : deliveryOutboxDigestFilter.value,
       createdWindow: deliveryOutboxCreatedWindowFilter.value === "all" ? undefined : deliveryOutboxCreatedWindowFilter.value,
       eventId: deliveryOutboxEventFilter.value === "all" ? undefined : deliveryOutboxEventFilter.value,
-      quietHoursState: deliveryOutboxQuietHoursFilter.value === "all" ? undefined : deliveryOutboxQuietHoursFilter.value
+      quietHoursState: deliveryOutboxQuietHoursFilter.value === "all" ? undefined : deliveryOutboxQuietHoursFilter.value,
+      sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -531,7 +537,8 @@ async function recordProbeAction() {
         deliveryOutboxDigestFilter !== 'all' ||
         deliveryOutboxCreatedWindowFilter !== 'all' ||
         deliveryOutboxEventFilter !== 'all' ||
-        deliveryOutboxQuietHoursFilter !== 'all'
+        deliveryOutboxQuietHoursFilter !== 'all' ||
+        deliveryOutboxSourceTypeFilter !== 'all'
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -585,6 +592,14 @@ async function recordProbeAction() {
           <span>Quiet hours</span>
           <select v-model="deliveryOutboxQuietHoursFilter" @change="loadNotificationDeliveryOutbox">
             <option v-for="option in deliveryOutboxQuietHoursOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Source</span>
+          <select v-model="deliveryOutboxSourceTypeFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxSourceTypeOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>

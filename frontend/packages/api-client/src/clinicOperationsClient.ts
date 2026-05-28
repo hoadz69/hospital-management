@@ -545,6 +545,10 @@ function buildNotificationDeliveryOutboxQuery(query?: TenantNotificationDelivery
     params.set("quietHoursState", query.quietHoursState);
   }
 
+  if (query?.sourceType) {
+    params.set("sourceType", query.sourceType);
+  }
+
   const search = params.toString();
   return search ? `?${search}` : "";
 }

@@ -90,6 +90,7 @@ public interface INotificationServiceClient
     /// <param name="createdWindow">Khoảng thời gian queue cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="eventId">Mã sự kiện notification cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="quietHoursState">Trạng thái quiet-hours cần lọc, null để Notification Service trả tất cả.</param>
+    /// <param name="sourceType">Loại nguồn tạo delivery intent cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
     /// <param name="cancellationToken">Token hủy request HTTP.</param>
     /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
@@ -102,6 +103,7 @@ public interface INotificationServiceClient
         string? createdWindow,
         string? eventId,
         string? quietHoursState,
+        string? sourceType,
         string? correlationId,
         CancellationToken cancellationToken);
 
