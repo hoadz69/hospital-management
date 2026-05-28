@@ -317,6 +317,7 @@ public sealed class TenantNotificationHandler
     /// <param name="limit">Số dòng tối đa client yêu cầu.</param>
     /// <param name="status">Trạng thái provider queue tùy chọn, null để đọc tất cả.</param>
     /// <param name="channel">Channel delivery tùy chọn, null để đọc tất cả.</param>
+    /// <param name="digestMode">Digest mode tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -324,6 +325,7 @@ public sealed class TenantNotificationHandler
         int limit,
         string? status,
         string? channel,
+        string? digestMode,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -345,12 +347,23 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedDigestMode = NormalizeDigestMode(digestMode);
+        if (!string.IsNullOrWhiteSpace(digestMode) && normalizedDigestMode is null)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["digestMode"] = [$"Notification delivery outbox digest mode '{digestMode}' is not supported."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
             clampedLimit,
             status,
             normalizedChannel,
+            normalizedDigestMode,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(

@@ -46,6 +46,7 @@ const deliveryOutboxSummary = ref<TenantNotificationDeliveryOutboxSummaryRespons
 const deliveryOutboxSource = ref<ClinicOperationsSource | "local">("local");
 const deliveryOutboxStatusFilter = ref("all");
 const deliveryOutboxChannelFilter = ref<"all" | "in-app" | "email" | "sms" | "zalo-oa">("all");
+const deliveryOutboxDigestFilter = ref<"all" | "realtime" | "hourly" | "daily-summary">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -65,6 +66,12 @@ const deliveryOutboxChannelOptions = [
   { label: "Email", value: "email" },
   { label: "SMS", value: "sms" },
   { label: "Zalo OA", value: "zalo-oa" }
+] as const;
+const deliveryOutboxDigestOptions = [
+  { label: "All digests", value: "all" },
+  { label: "Realtime", value: "realtime" },
+  { label: "Hourly", value: "hourly" },
+  { label: "Daily summary", value: "daily-summary" }
 ] as const;
 
 onMounted(() => {
@@ -120,7 +127,8 @@ async function loadNotificationDeliveryOutbox() {
     const response = await clinicOperationsClient.listNotificationDeliveryOutbox({
       limit: 5,
       status: deliveryOutboxStatusFilter.value === "all" ? undefined : deliveryOutboxStatusFilter.value,
-      channel: deliveryOutboxChannelFilter.value === "all" ? undefined : deliveryOutboxChannelFilter.value
+      channel: deliveryOutboxChannelFilter.value === "all" ? undefined : deliveryOutboxChannelFilter.value,
+      digestMode: deliveryOutboxDigestFilter.value === "all" ? undefined : deliveryOutboxDigestFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -489,7 +497,12 @@ async function recordProbeAction() {
     </section>
 
     <section
-      v-if="deliveryOutboxRows.length > 0 || deliveryOutboxStatusFilter !== 'all' || deliveryOutboxChannelFilter !== 'all'"
+      v-if="
+        deliveryOutboxRows.length > 0 ||
+        deliveryOutboxStatusFilter !== 'all' ||
+        deliveryOutboxChannelFilter !== 'all' ||
+        deliveryOutboxDigestFilter !== 'all'
+      "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
     >
@@ -510,6 +523,14 @@ async function recordProbeAction() {
           <span>Channel</span>
           <select v-model="deliveryOutboxChannelFilter" @change="loadNotificationDeliveryOutbox">
             <option v-for="option in deliveryOutboxChannelOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Digest</span>
+          <select v-model="deliveryOutboxDigestFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxDigestOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>
@@ -897,7 +918,9 @@ async function recordProbeAction() {
 
 .delivery-outbox-controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 .delivery-outbox-controls label {

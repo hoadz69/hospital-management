@@ -143,6 +143,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   limit?: number;
   status?: string;
   channel?: NotificationPreferenceChannelValue;
+  digestMode?: NotificationDigestModeValue;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {

@@ -438,6 +438,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         int limit,
         string? status,
         string? channel,
+        string? digestMode,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -448,6 +449,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             WHERE tenant_id = @TenantId
                 AND (@Status IS NULL OR status = @Status)
                 AND (@Channel IS NULL OR channel = @Channel)
+                AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
             ORDER BY created_at_utc DESC
             LIMIT @Limit;
 
@@ -455,9 +457,10 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             FROM notification.tenant_notification_delivery_outbox
             WHERE tenant_id = @TenantId
                 AND (@Status IS NULL OR status = @Status)
-                AND (@Channel IS NULL OR channel = @Channel);
+                AND (@Channel IS NULL OR channel = @Channel)
+                AND (@DigestMode IS NULL OR digest_mode = @DigestMode);
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);
