@@ -17,6 +17,7 @@ public interface ITenantBillingReadModelRepository
     /// <param name="planChangeToPlanCodes">Danh sách mã gói đích đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói đích.</param>
     /// <param name="planChangeFromPlanCodes">Danh sách mã gói nguồn đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói nguồn.</param>
     /// <param name="planChangeReasons">Danh sách lý do đổi gói đã normalize để lọc lịch sử đổi gói, null để đọc mọi lý do.</param>
+    /// <param name="planChangeDirections">Danh sách hướng đổi gói đã normalize để lọc lịch sử đổi gói, null để đọc mọi hướng.</param>
     /// <param name="usageMetrics">Danh sách metric usage đã normalize để lọc snapshot usage, null để đọc mọi metric.</param>
     /// <param name="usageLimitStates">Danh sách trạng thái giới hạn usage đã normalize, null để đọc mọi trạng thái giới hạn.</param>
     /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
@@ -29,6 +30,7 @@ public interface ITenantBillingReadModelRepository
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? planChangeReasons,
+        IReadOnlyCollection<string>? planChangeDirections,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken);

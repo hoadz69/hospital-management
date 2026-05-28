@@ -71,6 +71,7 @@ const selectedPlanChangeDetailError = ref<string | null>(null);
 const planChangeToPlanFilter = ref<"all" | "starter" | "growth" | "premium" | "enterprise">("all");
 const planChangeFromPlanFilter = ref<"all" | "initial" | "starter" | "growth" | "premium" | "enterprise">("all");
 const planChangeReasonFilter = ref<"all" | "manual_upgrade" | "manual_downgrade" | "owner_request" | "billing_correction">("all");
+const planChangeDirectionFilter = ref<"all" | "initial" | "upgrade" | "downgrade" | "same-plan">("all");
 const selectedUsageDetail = ref<OwnerBillingUsageDetail | null>(null);
 const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
@@ -423,6 +424,17 @@ const planChangeReasonFilters: Array<{
   { label: "Owner request", value: "owner_request", query: "owner_request" },
   { label: "Billing correction", value: "billing_correction", query: "billing_correction" }
 ];
+const planChangeDirectionFilters: Array<{
+  label: string;
+  value: "all" | "initial" | "upgrade" | "downgrade" | "same-plan";
+  query?: string;
+}> = [
+  { label: "All directions", value: "all" },
+  { label: "Initial", value: "initial", query: "initial" },
+  { label: "Upgrade", value: "upgrade", query: "upgrade" },
+  { label: "Downgrade", value: "downgrade", query: "downgrade" },
+  { label: "Same plan", value: "same-plan", query: "same-plan" }
+];
 const usageMetricFilters: Array<{
   label: string;
   value: "all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled";
@@ -463,6 +475,9 @@ const selectedPlanChangeFromPlanQuery = computed(() =>
 );
 const selectedPlanChangeReasonQuery = computed(() =>
   planChangeReasonFilters.find((option) => option.value === planChangeReasonFilter.value)?.query
+);
+const selectedPlanChangeDirectionQuery = computed(() =>
+  planChangeDirectionFilters.find((option) => option.value === planChangeDirectionFilter.value)?.query
 );
 const selectedUsageMetricQuery = computed(() =>
   usageMetricFilters.find((option) => option.value === usageMetricFilter.value)?.query
@@ -905,6 +920,7 @@ async function loadTenantBilling() {
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
         planChangeFromPlan: selectedPlanChangeFromPlanQuery.value,
         planChangeReason: selectedPlanChangeReasonQuery.value,
+        planChangeDirection: selectedPlanChangeDirectionQuery.value,
         usageMetric: selectedUsageMetricQuery.value,
         usageLimitState: selectedUsageLimitStateQuery.value
       })
@@ -1566,6 +1582,14 @@ watch(() => props.tenantId, loadTenantBilling);
                 Reason
                 <select v-model="planChangeReasonFilter" @change="loadTenantBilling">
                   <option v-for="option in planChangeReasonFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                Direction
+                <select v-model="planChangeDirectionFilter" @change="loadTenantBilling">
+                  <option v-for="option in planChangeDirectionFilters" :key="option.value" :value="option.value">
                     {{ option.label }}
                   </option>
                 </select>

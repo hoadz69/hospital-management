@@ -24,6 +24,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
         string? planChangeToPlan,
         string? planChangeFromPlan,
         string? planChangeReason,
+        string? planChangeDirection,
         string? usageMetric,
         string? usageLimitState,
         string? ownerRole,
@@ -37,6 +38,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
             ("planChangeToPlan", planChangeToPlan),
             ("planChangeFromPlan", planChangeFromPlan),
             ("planChangeReason", planChangeReason),
+            ("planChangeDirection", planChangeDirection),
             ("usageMetric", usageMetric),
             ("usageLimitState", usageLimitState));
         var request = new HttpRequestMessage(

@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-BILLING-PLAN-CHANGE-REASON-FILTER-01` implemented/committed/no-test in current loop with paired FE/docs.**
+**Current active slice: `BE/FE-BILLING-PLAN-CHANGE-DIRECTION-FILTER-01` implemented/committed/no-test in current loop with paired FE/docs.**
 
 Goal:
-- Filter Billing plan-change history rows by reason for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing plan-change history rows by direction for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Plan-change source/target plan filtering is already in place; reason filtering is the paired provider-free audit control for the same read-model list before provider/runtime work.
+- Plan-change source/target/reason filtering is already in place; direction filtering is the paired provider-free audit control for the same read-model list before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Plan-Change Reason Filter
+### Current Slice - Billing Plan-Change Direction Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeReason=`.
-- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized reason predicate, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeDirection=`.
+- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional direction predicate derived from source/target plan, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm reason select cho plan-change timeline.
+- FE: Owner Admin Tenant Billing Detail thêm direction select cho plan-change timeline.
 - Verify under owner no-test: `git diff --check`; GitNexus impact LOW for touched Billing/Gateway symbols; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?planChangeReason=` lọc plan-change history provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?planChangeDirection=` lọc plan-change history provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional reason token đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional direction token đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select reason cho plan-change rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select direction cho plan-change rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsafe plan-change reason token.
-- API Gateway forwards `planChangeReason` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan changes by reason while preserving source/target filters/detail, payment status/method/receipt, invoice/usage filters, usage detail, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsupported plan-change direction.
+- API Gateway forwards `planChangeDirection` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan changes by direction while preserving source/target/reason filters/detail, payment status/method/receipt, invoice/usage filters, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter plan change reasons`
+- Commit message: `feat(billing): filter plan change directions`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -143,7 +143,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-USAGE-LIMIT-STATE-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` committed at `42c7e95`/no-test.
 - `BE/FE-BILLING-PAYMENT-METHOD-FILTER-01` committed at `1b0ec22`/no-test.
-- `BE/FE-BILLING-PLAN-CHANGE-REASON-FILTER-01` implemented/committed/no-test in current loop.
+- `BE/FE-BILLING-PLAN-CHANGE-REASON-FILTER-01` committed at `18bff7c`/no-test.
+- `BE/FE-BILLING-PLAN-CHANGE-DIRECTION-FILTER-01` implemented/committed/no-test in current loop.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

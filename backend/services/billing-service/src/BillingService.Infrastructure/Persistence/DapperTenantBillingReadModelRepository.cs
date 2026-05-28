@@ -36,6 +36,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,
         IReadOnlyCollection<string>? planChangeReasons,
+        IReadOnlyCollection<string>? planChangeDirections,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
         CancellationToken cancellationToken)
@@ -124,6 +125,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         var normalizedPlanChangeToPlanCodes = planChangeToPlanCodes?.ToArray() ?? [];
         var normalizedPlanChangeFromPlanCodes = planChangeFromPlanCodes?.ToArray() ?? [];
         var normalizedPlanChangeReasons = planChangeReasons?.ToArray() ?? [];
+        var normalizedPlanChangeDirections = planChangeDirections?.ToArray() ?? [];
         var planChangeRows = await db.QueryAsync<TenantBillingPlanChangeRow>(
             new CommandDefinition(
                 """
@@ -142,6 +144,45 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                         or lower(from_plan_code) = any(@PlanChangeFromPlanCodes)
                     )
                     and (@HasPlanChangeReason = false or lower(reason) = any(@PlanChangeReasons))
+                    and (
+                        @HasPlanChangeDirection = false
+                        or ('initial' = any(@PlanChangeDirections) and nullif(trim(from_plan_code), '') is null)
+                        or (
+                            nullif(trim(from_plan_code), '') is not null
+                            and 'same-plan' = any(@PlanChangeDirections)
+                            and lower(from_plan_code) = lower(to_plan_code)
+                        )
+                        or (
+                            nullif(trim(from_plan_code), '') is not null
+                            and 'upgrade' = any(@PlanChangeDirections)
+                            and case lower(from_plan_code)
+                                when 'starter' then 1
+                                when 'growth' then 2
+                                when 'premium' then 3
+                                when 'enterprise' then 4
+                            end < case lower(to_plan_code)
+                                when 'starter' then 1
+                                when 'growth' then 2
+                                when 'premium' then 3
+                                when 'enterprise' then 4
+                            end
+                        )
+                        or (
+                            nullif(trim(from_plan_code), '') is not null
+                            and 'downgrade' = any(@PlanChangeDirections)
+                            and case lower(from_plan_code)
+                                when 'starter' then 1
+                                when 'growth' then 2
+                                when 'premium' then 3
+                                when 'enterprise' then 4
+                            end > case lower(to_plan_code)
+                                when 'starter' then 1
+                                when 'growth' then 2
+                                when 'premium' then 3
+                                when 'enterprise' then 4
+                            end
+                        )
+                    )
                 order by changed_at_utc desc
                 """,
                 new
@@ -152,7 +193,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasPlanChangeFromPlan = normalizedPlanChangeFromPlanCodes.Length > 0,
                     PlanChangeFromPlanCodes = normalizedPlanChangeFromPlanCodes,
                     HasPlanChangeReason = normalizedPlanChangeReasons.Length > 0,
-                    PlanChangeReasons = normalizedPlanChangeReasons
+                    PlanChangeReasons = normalizedPlanChangeReasons,
+                    HasPlanChangeDirection = normalizedPlanChangeDirections.Length > 0,
+                    PlanChangeDirections = normalizedPlanChangeDirections
                 },
                 cancellationToken: cancellationToken));
 

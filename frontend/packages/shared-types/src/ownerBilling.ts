@@ -100,6 +100,7 @@ export type OwnerTenantBillingDetailQuery = {
   planChangeToPlan?: string;
   planChangeFromPlan?: string;
   planChangeReason?: string;
+  planChangeDirection?: string;
   usageMetric?: string;
   usageLimitState?: string;
 };

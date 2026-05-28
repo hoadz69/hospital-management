@@ -154,6 +154,30 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `planChangeDirection` lọc lịch sử đổi gói theo hướng nâng/hạ/gán ban đầu.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_PlanChangeDirectionFilter_ReturnsFilteredPlanChanges()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?planChangeDirection=upgrade");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var planChange = Assert.Single(body.PlanChanges);
+        Assert.Equal("starter", planChange.FromPlanCode);
+        Assert.Equal("growth", planChange.ToPlanCode);
+        Assert.NotEmpty(body.Invoices);
+        Assert.NotEmpty(body.Payments);
+        Assert.NotEmpty(body.Usage);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -391,6 +415,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
             IReadOnlyCollection<string>? planChangeReasons,
+            IReadOnlyCollection<string>? planChangeDirections,
             IReadOnlyCollection<string>? usageMetrics,
             IReadOnlyCollection<string>? usageLimitStates,
             CancellationToken cancellationToken)
@@ -406,6 +431,7 @@ public sealed class TenantBillingEndpointTests
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
                 && (planChangeReasons is null || planChangeReasons.Count == 0)
+                && (planChangeDirections is null || planChangeDirections.Count == 0)
                 && (usageMetrics is null || usageMetrics.Count == 0)
                 && (usageLimitStates is null || usageLimitStates.Count == 0))
             {
@@ -437,6 +463,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(change => planChangeReasons is null
                         || planChangeReasons.Count == 0
                         || planChangeReasons.Contains(change.Reason, StringComparer.OrdinalIgnoreCase))
+                    .Where(change => planChangeDirections is null
+                        || planChangeDirections.Count == 0
+                        || planChangeDirections.Contains(GetPlanChangeDirection(change), StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 Usage = _response.Usage
                     .Where(metric => usageMetrics is null
@@ -463,6 +492,35 @@ public sealed class TenantBillingEndpointTests
         private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)
         {
             return string.IsNullOrWhiteSpace(planChange.FromPlanCode) ? "initial" : planChange.FromPlanCode;
+        }
+
+        private static string GetPlanChangeDirection(TenantBillingPlanChangeResponse planChange)
+        {
+            if (string.IsNullOrWhiteSpace(planChange.FromPlanCode))
+            {
+                return "initial";
+            }
+
+            var fromRank = PlanRank(planChange.FromPlanCode);
+            var toRank = PlanRank(planChange.ToPlanCode);
+            if (fromRank == toRank)
+            {
+                return "same-plan";
+            }
+
+            return fromRank < toRank ? "upgrade" : "downgrade";
+        }
+
+        private static int PlanRank(string planCode)
+        {
+            return planCode.ToLowerInvariant() switch
+            {
+                "starter" => 1,
+                "growth" => 2,
+                "premium" => 3,
+                "enterprise" => 4,
+                _ => 0
+            };
         }
 
         public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(

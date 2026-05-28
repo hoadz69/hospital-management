@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-PLAN-CHANGE-REASON-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-OA-BILLING-PLAN-CHANGE-DIRECTION-FILTER-WIRE-01` implemented/committed/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `planChangeReason` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `planChangeDirection` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Plan-Change Reason Filter
+### Current Slice - Billing Plan-Change Direction Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `planChangeReason`.
-- Tenant Billing Detail plan-change tab adds a reason select and refreshes detail API-backed.
-- Existing plan-change source/target filters/detail, payment status/method/receipt, invoice filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `planChangeDirection`.
+- Tenant Billing Detail plan-change tab adds a direction select and refreshes detail API-backed.
+- Existing plan-change source/target/reason filters/detail, payment status/method/receipt, invoice filters/detail, usage filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ plan-change timeline hiện có. Plan-change tab có reason select và empty state khi filter không có row.
+Tenant Billing Detail giữ plan-change timeline hiện có. Plan-change tab có direction select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `planChangeReason` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `planChangeDirection` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Plan-change reason filter API mode hiển thị danh sách đúng tenant/reason khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice detail, payment status/method filter/receipt, plan-change source/target filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Plan-change direction filter API mode hiển thị danh sách đúng tenant/direction khi API trả về.
+- Error fallback không phá Tenant Billing Detail, invoice detail, payment status/method filter/receipt, plan-change source/target/reason filter/detail, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -96,7 +96,8 @@ Skipped:
 - Billing usage limit-state filter wiring committed/no-test.
 - Billing plan-change source-plan filter wiring committed at `42c7e95`/no-test.
 - Billing payment method filter wiring committed at `1b0ec22`/no-test.
-- Billing plan-change reason filter wiring implemented/committed/no-test in current loop.
+- Billing plan-change reason filter wiring committed at `18bff7c`/no-test.
+- Billing plan-change direction filter wiring implemented/committed/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 
