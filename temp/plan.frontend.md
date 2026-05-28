@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-EVENT-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-QUIET-HOURS-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Notification delivery outbox `eventId` query into Clinic Admin Notification Preferences without layout/Figma change.
+- Wire the new Notification delivery outbox `quietHoursState` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Quiet-Hours Filter
+
+- Shared Clinic Operations delivery outbox query exposes `quietHoursState`.
+- Clinic Admin Notification Preferences provider queue panel adds a quiet-hours select beside status/channel/digest/queued-date/event and refreshes API-backed.
+- Existing summary, payload inspect, retry/cancel, test-probe, preference matrix, quiet-hours and digest preference behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Event Filter
 
@@ -164,7 +171,8 @@ Skipped:
 - Notification delivery outbox channel filter wiring implemented/no-test in current loop.
 - Notification delivery outbox digest filter wiring committed at `ee681a1`/no-test.
 - Notification delivery outbox created-window filter wiring committed at `e45ffb5`/no-test.
-- Notification delivery outbox event filter wiring implemented/no-test in current loop.
+- Notification delivery outbox event filter wiring committed at `1154a45`/no-test.
+- Notification delivery outbox quiet-hours filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

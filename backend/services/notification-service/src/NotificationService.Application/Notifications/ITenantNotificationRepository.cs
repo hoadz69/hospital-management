@@ -119,6 +119,7 @@ public interface ITenantNotificationRepository
     /// <param name="digestMode">Digest mode đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="createdWindow">Khoảng thời gian queue đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="eventId">Mã sự kiện notification đã được Application validate, hoặc null để đọc tất cả.</param>
+    /// <param name="quietHoursState">Trạng thái quiet-hours đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
     Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
@@ -129,6 +130,7 @@ public interface ITenantNotificationRepository
         string? digestMode,
         string? createdWindow,
         string? eventId,
+        string? quietHoursState,
         CancellationToken cancellationToken);
 
     /// <summary>

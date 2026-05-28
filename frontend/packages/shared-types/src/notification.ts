@@ -140,6 +140,7 @@ export type TenantNotificationDeliveryOutboxListResponse = {
 };
 
 export type NotificationDeliveryOutboxCreatedWindowValue = "last-30-days" | "days-31-90" | "older-than-90-days";
+export type NotificationDeliveryOutboxQuietHoursStateValue = "enabled" | "disabled";
 
 export type TenantNotificationDeliveryOutboxListQuery = {
   limit?: number;
@@ -148,6 +149,7 @@ export type TenantNotificationDeliveryOutboxListQuery = {
   digestMode?: NotificationDigestModeValue;
   createdWindow?: NotificationDeliveryOutboxCreatedWindowValue;
   eventId?: string;
+  quietHoursState?: NotificationDeliveryOutboxQuietHoursStateValue;
 };
 
 export type TenantNotificationDeliveryOutboxSummaryResponse = {
