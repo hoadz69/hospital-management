@@ -6,13 +6,13 @@ File này là active long plan cho vòng Full Team hiện tại. Lịch sử dà
 
 ## Current Active Slice
 
-**Current active slice: `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` source-local/no-test; pending commit.**
+**Current active slice: `BE/FE-BILLING-PAYMENT-METHOD-FILTER-01` source-local/no-test; ready to commit with paired FE/docs.**
 
 Goal:
-- Filter Billing plan-change history rows by source plan for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
+- Filter Billing payment history rows by payment method for Owner Admin without calling payment provider, webhook, settlement, or runtime smoke.
 
 Why now:
-- Plan-change target-plan filtering is already in place; source-plan filtering is the paired provider-free control for the same read-model list before provider/runtime work.
+- Payment status filtering is already in place; payment-method filtering is the paired provider-free control for the same read-model list before provider/runtime work.
 
 Out of scope:
 - Không tự bật provider/runtime smoke khi no-test override còn hiệu lực.
@@ -20,31 +20,31 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Plan-Change Source-Plan Filter
+### Current Slice - Billing Payment Method Filter
 
-- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?planChangeFromPlan=`.
-- Query boundary: `billing.plan_changes` chỉ đọc bằng `tenant_id = @TenantId` và optional source-plan predicate `initial/starter/growth/premium/enterprise`, không gọi provider/webhook/settlement.
+- Billing Service route: `GET /api/owner/tenants/{tenantId}/billing?paymentMethod=`.
+- Query boundary: `billing.payments` chỉ đọc bằng `tenant_id = @TenantId` và optional normalized method predicate, không gọi provider/webhook/settlement.
 - Gateway: forward-only, giữ Owner Super Admin guard, không đọc DB.
-- FE: Owner Admin Tenant Billing Detail thêm plan-change source-plan select cho plan-change timeline.
-- Verify under owner no-test: `git diff --check`; GitNexus impact MEDIUM/HIGH expected; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
+- FE: Owner Admin Tenant Billing Detail thêm payment method select cho payment history.
+- Verify under owner no-test: `git diff --check`; GitNexus impact LOW for touched Billing/Gateway symbols; FE/BE tests/build/typecheck/browser/runtime smoke skipped.
 
 ### Slide 1 - Backend Contract
 
-`GET /api/owner/tenants/{tenantId}/billing?planChangeFromPlan=` lọc plan-change history provider-free cho Owner Admin.
+`GET /api/owner/tenants/{tenantId}/billing?paymentMethod=` lọc payment history provider-free cho Owner Admin.
 
 ### Slide 2 - Query Boundary
 
-Billing repository đọc `billing.plan_changes` với `tenant_id = @TenantId` và optional source-plan đã validate; API Gateway chỉ forward và không đọc DB.
+Billing repository đọc `billing.payments` với `tenant_id = @TenantId` và optional method token đã validate; API Gateway chỉ forward và không đọc DB.
 
 ### Slide 3 - Frontend Wiring
 
-Owner Admin Billing Detail thêm select source-plan cho plan-change rows và refresh billing detail API-backed.
+Owner Admin Billing Detail thêm select method cho payment rows và refresh billing detail API-backed.
 
 ### Slide 4 - Acceptance
 
-- Billing Service route validates Owner tenant scope and rejects unsupported plan-change source plan.
-- API Gateway forwards `planChangeFromPlan` headers/correlation without DB access.
-- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters plan changes by source plan while preserving target-plan filter/detail, invoice/payment/usage filters, usage detail, operation/refund/provider queue behavior.
+- Billing Service route validates Owner tenant scope and rejects unsafe payment method token.
+- API Gateway forwards `paymentMethod` headers/correlation without DB access.
+- FE shared/app clients expose tenant billing detail query and Tenant Billing Detail filters payments by method while preserving payment status/receipt, invoice/plan-change/usage filters, usage detail, operation/refund/provider queue behavior.
 - Không secret/API key trong repo/docs/log.
 
 ### Slide 5 - Verify Plan Under Owner No-Test Override
@@ -65,7 +65,7 @@ Skipped by instruction:
 ### Slide 6 - Commit Plan
 
 One loop commit after backend + docs handoff are source-local:
-- Commit message: `feat(billing): filter plan change source plans`
+- Commit message: `feat(billing): filter payment methods`
 - Stage only expected source/docs files.
 - Do not stage dirty owner metadata `AGENTS.md` / `CLAUDE.md` unless it becomes part of explicit task, which it is not.
 - Do not push.
@@ -141,7 +141,8 @@ One loop commit after backend + docs handoff are source-local:
 - `BE/FE-BILLING-PLAN-CHANGE-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-METRIC-LIST-FILTER-01` committed/no-test.
 - `BE/FE-BILLING-USAGE-LIMIT-STATE-FILTER-01` committed/no-test.
-- `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` source-local/no-test pending commit.
+- `BE/FE-BILLING-PLAN-CHANGE-FROM-PLAN-FILTER-01` committed at `42c7e95`/no-test.
+- `BE/FE-BILLING-PAYMENT-METHOD-FILTER-01` source-local/no-test ready to commit.
 - Next active candidate after commit: Billing webhook/settlement, notification provider runtime config/smoke when owner allows tests, or another provider-free audit/read-model slice.
 - Current dirty unrelated metadata remains pre-existing `AGENTS.md`/`CLAUDE.md`.
 

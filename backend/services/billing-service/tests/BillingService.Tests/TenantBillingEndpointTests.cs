@@ -108,6 +108,29 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `paymentMethod` lọc payment history theo phương thức thanh toán.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_PaymentMethodFilter_ReturnsFilteredPayments()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?paymentMethod=bank_transfer");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var payment = Assert.Single(body.Payments);
+        Assert.Equal("bank_transfer", payment.Method);
+        Assert.NotEmpty(body.Invoices);
+        Assert.NotEmpty(body.PlanChanges);
+        Assert.NotEmpty(body.Usage);
+    }
+
+    /// <summary>
     /// Xác nhận Owner Super Admin đọc được chi tiết invoice trong đúng tenant.
     /// </summary>
     [Fact]
@@ -340,6 +363,7 @@ public sealed class TenantBillingEndpointTests
         public Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
             Guid tenantId,
             IReadOnlyCollection<string>? paymentStatuses,
+            IReadOnlyCollection<string>? paymentMethods,
             IReadOnlyCollection<string>? invoiceStatuses,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
@@ -353,6 +377,7 @@ public sealed class TenantBillingEndpointTests
             }
 
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
+                && (paymentMethods is null || paymentMethods.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
@@ -373,6 +398,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(payment => paymentStatuses is null
                         || paymentStatuses.Count == 0
                         || paymentStatuses.Contains(payment.Status, StringComparer.OrdinalIgnoreCase))
+                    .Where(payment => paymentMethods is null
+                        || paymentMethods.Count == 0
+                        || paymentMethods.Contains(payment.Method, StringComparer.OrdinalIgnoreCase))
                     .ToList(),
                 PlanChanges = _response.PlanChanges
                     .Where(change => planChangeToPlanCodes is null

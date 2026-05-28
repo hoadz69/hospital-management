@@ -88,6 +88,22 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingRoute_PaymentMethodQuery_ForwardsFilterToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing?paymentMethod=bank_transfer");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("bank_transfer", fixture.BillingClient.LastPaymentMethod);
+    }
+
+    [Fact]
     public async Task TenantBillingInvoiceRoute_ValidOwnerRole_ForwardsToBillingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -261,6 +277,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastUsageMetric { get; private set; }
         public string? LastUsageLimitState { get; private set; }
         public string? LastPlanChangeFromPlan { get; private set; }
+        public string? LastPaymentMethod { get; private set; }
         public string? LastOperationType { get; private set; }
         public Guid? LastInvoiceTenantId { get; private set; }
         public Guid? LastInvoiceId { get; private set; }
@@ -275,6 +292,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public Task<HttpResponseMessage> GetTenantBillingAsync(
             Guid tenantId,
             string? paymentStatus,
+            string? paymentMethod,
             string? invoiceStatus,
             string? planChangeToPlan,
             string? planChangeFromPlan,
@@ -287,6 +305,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             InvocationCount++;
             LastOwnerRole = ownerRole;
             LastCorrelationId = correlationId;
+            LastPaymentMethod = paymentMethod;
             LastPlanChangeFromPlan = planChangeFromPlan;
             LastUsageMetric = usageMetric;
             LastUsageLimitState = usageLimitState;

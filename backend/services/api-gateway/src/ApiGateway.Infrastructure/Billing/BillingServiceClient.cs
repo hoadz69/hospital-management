@@ -19,6 +19,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
     public async Task<HttpResponseMessage> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
+        string? paymentMethod,
         string? invoiceStatus,
         string? planChangeToPlan,
         string? planChangeFromPlan,
@@ -30,6 +31,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
     {
         var query = BuildQueryString(
             ("paymentStatus", paymentStatus),
+            ("paymentMethod", paymentMethod),
             ("invoiceStatus", invoiceStatus),
             ("planChangeToPlan", planChangeToPlan),
             ("planChangeFromPlan", planChangeFromPlan),

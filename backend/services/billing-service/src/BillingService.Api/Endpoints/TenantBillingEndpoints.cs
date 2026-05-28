@@ -22,6 +22,7 @@ public static class TenantBillingEndpoints
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing", async (
             string tenantId,
             string? paymentStatus,
+            string? paymentMethod,
             string? invoiceStatus,
             string? planChangeToPlan,
             string? planChangeFromPlan,
@@ -41,6 +42,7 @@ public static class TenantBillingEndpoints
             var result = await handler.GetTenantBillingAsync(
                 parsedTenantId,
                 paymentStatus,
+                paymentMethod,
                 invoiceStatus,
                 planChangeToPlan,
                 planChangeFromPlan,

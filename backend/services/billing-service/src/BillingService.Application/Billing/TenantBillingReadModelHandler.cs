@@ -51,6 +51,7 @@ public sealed class TenantBillingReadModelHandler
         "unlimited"
     };
 
+    private const int MaxPaymentMethodLength = 64;
     private const int MaxUsageMetricLength = 64;
 
     private readonly ITenantBillingReadModelRepository _repository;
@@ -69,6 +70,7 @@ public sealed class TenantBillingReadModelHandler
     /// </summary>
     /// <param name="tenantId">Tenant can xem billing snapshot.</param>
     /// <param name="paymentStatus">Trạng thái payment tùy chọn để lọc danh sách payment trong snapshot.</param>
+    /// <param name="paymentMethod">Phương thức payment tùy chọn để lọc danh sách payment trong snapshot.</param>
     /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="planChangeToPlan">Mã gói đích tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
     /// <param name="planChangeFromPlan">Mã gói nguồn tùy chọn để lọc lịch sử đổi gói trong snapshot.</param>
@@ -79,6 +81,7 @@ public sealed class TenantBillingReadModelHandler
     public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
+        string? paymentMethod,
         string? invoiceStatus,
         string? planChangeToPlan,
         string? planChangeFromPlan,
@@ -93,6 +96,7 @@ public sealed class TenantBillingReadModelHandler
         }
 
         var normalizedPaymentStatuses = NormalizePaymentStatusFilter(paymentStatus, validationErrors);
+        var normalizedPaymentMethods = NormalizePaymentMethodFilter(paymentMethod, validationErrors);
         var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         var normalizedPlanChangeToPlanCodes = NormalizePlanChangeToPlanFilter(planChangeToPlan, validationErrors);
         var normalizedPlanChangeFromPlanCodes = NormalizePlanChangeFromPlanFilter(planChangeFromPlan, validationErrors);
@@ -112,6 +116,7 @@ public sealed class TenantBillingReadModelHandler
         var response = await _repository.GetTenantBillingAsync(
             tenantId,
             normalizedPaymentStatuses,
+            normalizedPaymentMethods,
             normalizedInvoiceStatuses,
             normalizedPlanChangeToPlanCodes,
             normalizedPlanChangeFromPlanCodes,
@@ -150,6 +155,26 @@ public sealed class TenantBillingReadModelHandler
 
         validationErrors["paymentStatus"] = [$"Billing payment status '{paymentStatus}' is not supported."];
         return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizePaymentMethodFilter(
+        string? paymentMethod,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(paymentMethod))
+        {
+            return null;
+        }
+
+        var normalized = paymentMethod.Trim().ToLowerInvariant();
+        if (normalized.Length > MaxPaymentMethodLength || normalized.Any(static c =>
+            !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')))
+        {
+            validationErrors["paymentMethod"] = [$"Billing payment method '{paymentMethod}' is not supported."];
+            return null;
+        }
+
+        return [normalized];
     }
 
     private static IReadOnlyCollection<string>? NormalizeInvoiceStatusFilter(

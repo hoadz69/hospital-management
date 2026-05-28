@@ -12,6 +12,7 @@ public interface IBillingServiceClient
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem billing.</param>
     /// <param name="paymentStatus">Trạng thái payment cần lọc trong snapshot, null để trả mọi payment.</param>
+    /// <param name="paymentMethod">Phương thức payment cần lọc trong snapshot, null để trả mọi payment method.</param>
     /// <param name="invoiceStatus">Trạng thái invoice cần lọc trong snapshot, null để trả mọi invoice.</param>
     /// <param name="planChangeToPlan">Mã gói đích cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
     /// <param name="planChangeFromPlan">Mã gói nguồn cần lọc trong lịch sử đổi gói, null để trả mọi lịch sử đổi gói.</param>
@@ -24,6 +25,7 @@ public interface IBillingServiceClient
     Task<HttpResponseMessage> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
+        string? paymentMethod,
         string? invoiceStatus,
         string? planChangeToPlan,
         string? planChangeFromPlan,

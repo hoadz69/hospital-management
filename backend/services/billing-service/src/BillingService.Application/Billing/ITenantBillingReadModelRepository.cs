@@ -12,6 +12,7 @@ public interface ITenantBillingReadModelRepository
     /// </summary>
     /// <param name="tenantId">Tenant cần đọc dữ liệu billing.</param>
     /// <param name="paymentStatuses">Danh sách trạng thái payment đã normalize để lọc, null để đọc mọi trạng thái.</param>
+    /// <param name="paymentMethods">Danh sách phương thức payment đã normalize để lọc, null để đọc mọi phương thức.</param>
     /// <param name="invoiceStatuses">Danh sách trạng thái invoice đã normalize để lọc, null để đọc mọi trạng thái.</param>
     /// <param name="planChangeToPlanCodes">Danh sách mã gói đích đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói đích.</param>
     /// <param name="planChangeFromPlanCodes">Danh sách mã gói nguồn đã normalize để lọc lịch sử đổi gói, null để đọc mọi gói nguồn.</param>
@@ -22,6 +23,7 @@ public interface ITenantBillingReadModelRepository
     Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
         Guid tenantId,
         IReadOnlyCollection<string>? paymentStatuses,
+        IReadOnlyCollection<string>? paymentMethods,
         IReadOnlyCollection<string>? invoiceStatuses,
         IReadOnlyCollection<string>? planChangeToPlanCodes,
         IReadOnlyCollection<string>? planChangeFromPlanCodes,

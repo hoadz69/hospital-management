@@ -64,6 +64,7 @@ const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
 const paymentStatusFilter = ref<OwnerBillingPaymentStatus | "all">("all");
+const paymentMethodFilter = ref<"all" | "bank_transfer" | "card" | "cash" | "wallet">("all");
 const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
@@ -369,6 +370,17 @@ const paymentStatusFilters: Array<{ label: string; value: OwnerBillingPaymentSta
   { label: "Pending", value: "Pending", query: "pending" },
   { label: "Failed", value: "Failed", query: "failed" }
 ];
+const paymentMethodFilters: Array<{
+  label: string;
+  value: "all" | "bank_transfer" | "card" | "cash" | "wallet";
+  query?: string;
+}> = [
+  { label: "All methods", value: "all" },
+  { label: "Bank transfer", value: "bank_transfer", query: "bank_transfer" },
+  { label: "Card", value: "card", query: "card" },
+  { label: "Cash", value: "cash", query: "cash" },
+  { label: "Wallet", value: "wallet", query: "wallet" }
+];
 const invoiceStatusFilters: Array<{ label: string; value: OwnerBillingInvoiceStatus | "all"; query?: string }> = [
   { label: "All statuses", value: "all" },
   { label: "Paid", value: "Paid", query: "paid" },
@@ -424,6 +436,9 @@ const usageLimitStateFilters: Array<{
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
+);
+const selectedPaymentMethodQuery = computed(() =>
+  paymentMethodFilters.find((option) => option.value === paymentMethodFilter.value)?.query
 );
 const selectedInvoiceStatusQuery = computed(() =>
   invoiceStatusFilters.find((option) => option.value === invoiceStatusFilter.value)?.query
@@ -871,6 +886,7 @@ async function loadTenantBilling() {
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
         invoiceStatus: selectedInvoiceStatusQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value,
+        paymentMethod: selectedPaymentMethodQuery.value,
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
         planChangeFromPlan: selectedPlanChangeFromPlanQuery.value,
         usageMetric: selectedUsageMetricQuery.value,
@@ -1429,6 +1445,14 @@ watch(() => props.tenantId, loadTenantBilling);
                   </option>
                 </select>
               </label>
+              <label>
+                Method
+                <select v-model="paymentMethodFilter" @change="loadTenantBilling">
+                  <option v-for="option in paymentMethodFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
             </div>
           </div>
           <div class="table-panel" role="table" aria-label="Payment history">
@@ -1454,7 +1478,7 @@ watch(() => props.tenantId, loadTenantBilling);
             </div>
           </div>
           <p v-if="billing.payments.length === 0" class="billing-empty-state" role="status" aria-live="polite">
-            Không có payment row theo trạng thái đang chọn.
+            Không có payment row theo bộ lọc hiện tại.
           </p>
           <p v-if="selectedPaymentDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedPaymentDetailError }}
