@@ -6,6 +6,7 @@ import type {
   OwnerBillingOperationSummary,
   OwnerBillingOperationType,
   OwnerBillingInvoiceDetail,
+  OwnerBillingInvoiceStatus,
   OwnerBillingPaymentDetail,
   OwnerBillingPaymentStatus,
   OwnerBillingPlanChangeDetail,
@@ -58,6 +59,7 @@ const retryingOperationId = ref<string | null>(null);
 const selectedInvoiceDetail = ref<OwnerBillingInvoiceDetail | null>(null);
 const selectedInvoiceDetailLoading = ref(false);
 const selectedInvoiceDetailError = ref<string | null>(null);
+const invoiceStatusFilter = ref<OwnerBillingInvoiceStatus | "all">("all");
 const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
@@ -363,9 +365,19 @@ const paymentStatusFilters: Array<{ label: string; value: OwnerBillingPaymentSta
   { label: "Pending", value: "Pending", query: "pending" },
   { label: "Failed", value: "Failed", query: "failed" }
 ];
+const invoiceStatusFilters: Array<{ label: string; value: OwnerBillingInvoiceStatus | "all"; query?: string }> = [
+  { label: "All statuses", value: "all" },
+  { label: "Paid", value: "Paid", query: "paid" },
+  { label: "Pending", value: "Pending", query: "pending" },
+  { label: "Overdue", value: "Overdue", query: "overdue" },
+  { label: "Failed", value: "Failed", query: "failed" }
+];
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
+);
+const selectedInvoiceStatusQuery = computed(() =>
+  invoiceStatusFilters.find((option) => option.value === invoiceStatusFilter.value)?.query
 );
 
 function actionPending(label: string) {
@@ -796,6 +808,7 @@ async function loadTenantBilling() {
         () => undefined
       ),
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
+        invoiceStatus: selectedInvoiceStatusQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value
       })
     ]);
@@ -1250,6 +1263,22 @@ watch(() => props.tenantId, loadTenantBilling);
           :id="panelId('Invoices')"
           :aria-labelledby="tabId('Invoices')"
         >
+          <div class="operation-header tab-toolbar">
+            <div>
+              <strong>Invoices</strong>
+              <span class="operation-count">{{ billing.invoices.length }} row(s)</span>
+            </div>
+            <div class="operation-controls">
+              <label>
+                Status
+                <select v-model="invoiceStatusFilter" @change="loadTenantBilling">
+                  <option v-for="option in invoiceStatusFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+          </div>
           <div class="table-panel" role="table" aria-label="Invoices">
             <div class="table-row table-row--head" role="row">
               <span>Invoice</span>
@@ -1281,6 +1310,9 @@ watch(() => props.tenantId, loadTenantBilling);
               </div>
             </div>
           </div>
+          <p v-if="billing.invoices.length === 0" class="billing-empty-state" role="status" aria-live="polite">
+            Không có invoice row theo trạng thái đang chọn.
+          </p>
           <p v-if="selectedInvoiceDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedInvoiceDetailError }}
           </p>

@@ -655,6 +655,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
   return {
     async getTenantBillingDetail(tenantId, query) {
       const params = new URLSearchParams();
+      if (query?.invoiceStatus) {
+        params.set("invoiceStatus", query.invoiceStatus);
+      }
       if (query?.paymentStatus) {
         params.set("paymentStatus", query.paymentStatus);
       }

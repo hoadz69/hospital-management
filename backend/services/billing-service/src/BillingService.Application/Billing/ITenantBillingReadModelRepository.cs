@@ -12,11 +12,13 @@ public interface ITenantBillingReadModelRepository
     /// </summary>
     /// <param name="tenantId">Tenant cần đọc dữ liệu billing.</param>
     /// <param name="paymentStatuses">Danh sách trạng thái payment đã normalize để lọc, null để đọc mọi trạng thái.</param>
+    /// <param name="invoiceStatuses">Danh sách trạng thái invoice đã normalize để lọc, null để đọc mọi trạng thái.</param>
     /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
     /// <returns>Snapshot billing nếu đã có read model; trả về null khi tenant chưa được seed/persist billing.</returns>
     Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
         Guid tenantId,
         IReadOnlyCollection<string>? paymentStatuses,
+        IReadOnlyCollection<string>? invoiceStatuses,
         CancellationToken cancellationToken);
 
     /// <summary>

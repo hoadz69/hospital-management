@@ -17,6 +17,16 @@ public sealed class TenantBillingReadModelHandler
         ["failed"] = ["failed"]
     };
 
+    private static readonly Dictionary<string, string[]> InvoiceStatusFilters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["paid"] = ["paid", "settled"],
+        ["settled"] = ["paid", "settled"],
+        ["pending"] = ["pending", "open"],
+        ["open"] = ["pending", "open"],
+        ["overdue"] = ["overdue"],
+        ["failed"] = ["failed"]
+    };
+
     private readonly ITenantBillingReadModelRepository _repository;
 
     /// <summary>
@@ -33,11 +43,13 @@ public sealed class TenantBillingReadModelHandler
     /// </summary>
     /// <param name="tenantId">Tenant can xem billing snapshot.</param>
     /// <param name="paymentStatus">Trạng thái payment tùy chọn để lọc danh sách payment trong snapshot.</param>
+    /// <param name="invoiceStatus">Trạng thái invoice tùy chọn để lọc danh sách invoice trong snapshot.</param>
     /// <param name="cancellationToken">Token huy request tu API boundary.</param>
     /// <returns>Billing snapshot thanh cong hoac loi validation khi tenant id khong hop le.</returns>
     public async Task<Result<TenantBillingDetailResponse>> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
+        string? invoiceStatus,
         CancellationToken cancellationToken)
     {
         var validationErrors = new Dictionary<string, string[]>();
@@ -47,6 +59,7 @@ public sealed class TenantBillingReadModelHandler
         }
 
         var normalizedPaymentStatuses = NormalizePaymentStatusFilter(paymentStatus, validationErrors);
+        var normalizedInvoiceStatuses = NormalizeInvoiceStatusFilter(invoiceStatus, validationErrors);
         if (validationErrors.Count > 0)
         {
             var error = new Error(
@@ -58,7 +71,11 @@ public sealed class TenantBillingReadModelHandler
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var response = await _repository.GetTenantBillingAsync(tenantId, normalizedPaymentStatuses, cancellationToken);
+        var response = await _repository.GetTenantBillingAsync(
+            tenantId,
+            normalizedPaymentStatuses,
+            normalizedInvoiceStatuses,
+            cancellationToken);
         if (response is null)
         {
             var error = new Error(
@@ -90,6 +107,25 @@ public sealed class TenantBillingReadModelHandler
         }
 
         validationErrors["paymentStatus"] = [$"Billing payment status '{paymentStatus}' is not supported."];
+        return null;
+    }
+
+    private static IReadOnlyCollection<string>? NormalizeInvoiceStatusFilter(
+        string? invoiceStatus,
+        IDictionary<string, string[]> validationErrors)
+    {
+        if (string.IsNullOrWhiteSpace(invoiceStatus))
+        {
+            return null;
+        }
+
+        var normalized = invoiceStatus.Trim();
+        if (InvoiceStatusFilters.TryGetValue(normalized, out var statuses))
+        {
+            return statuses;
+        }
+
+        validationErrors["invoiceStatus"] = [$"Billing invoice status '{invoiceStatus}' is not supported."];
         return null;
     }
 

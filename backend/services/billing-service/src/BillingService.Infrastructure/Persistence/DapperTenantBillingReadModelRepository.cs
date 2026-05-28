@@ -31,6 +31,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
     public async Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
         Guid tenantId,
         IReadOnlyCollection<string>? paymentStatuses,
+        IReadOnlyCollection<string>? invoiceStatuses,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -63,6 +64,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
             return null;
         }
 
+        var normalizedInvoiceStatuses = invoiceStatuses?.ToArray() ?? [];
         var invoices = await db.QueryAsync<TenantBillingInvoiceResponse>(
             new CommandDefinition(
                 """
@@ -75,9 +77,15 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     status as Status
                 from billing.invoices
                 where tenant_id = @TenantId
+                    and (@HasInvoiceStatus = false or lower(status) = any(@InvoiceStatuses))
                 order by due_date desc, issued_date desc
                 """,
-                new { TenantId = tenantId },
+                new
+                {
+                    TenantId = tenantId,
+                    HasInvoiceStatus = normalizedInvoiceStatuses.Length > 0,
+                    InvoiceStatuses = normalizedInvoiceStatuses
+                },
                 cancellationToken: cancellationToken));
 
         var normalizedPaymentStatuses = paymentStatuses?.ToArray() ?? [];

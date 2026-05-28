@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**No active FE implementation slice. Last completed: `FE-OA-BILLING-PAYMENT-LIST-FILTER-WIRE-01` committed/no-test.**
+**No active FE implementation slice. Last completed: `FE-OA-BILLING-INVOICE-LIST-FILTER-WIRE-01` committed/no-test.**
 
 Goal:
-- Wire the new Billing tenant detail `paymentStatus` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `invoiceStatus` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -24,25 +24,25 @@ Out of scope:
 
 ## Last Completed Slice Summary
 
-### Current Slice - Billing Payment History List Filter
+### Current Slice - Billing Invoice History List Filter
 
-- Shared/app Owner Billing clients expose tenant billing detail query `paymentStatus`.
-- Tenant Billing Detail payment history tab adds a status select and refreshes detail API-backed.
-- Existing invoice/payment receipt, plan-change, usage, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Shared/app Owner Billing clients expose tenant billing detail query `invoiceStatus`.
+- Tenant Billing Detail invoice tab adds a status select and refreshes detail API-backed.
+- Existing invoice detail, payment filter/receipt, plan-change, usage, operation intent, refund ledger, and provider queue behavior stay unchanged.
 - Verify under owner no-test: `git diff --check`; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ payment history table hiện có. Payment history tab có status select và empty state khi filter không có row.
+Tenant Billing Detail giữ invoice table hiện có. Invoice tab có status select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `paymentStatus` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `invoiceStatus` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Payment history filter API mode hiển thị danh sách đúng tenant/status khi API trả về.
-- Error fallback không phá Tenant Billing Detail, invoice/payment receipt, plan-change/usage detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Invoice history filter API mode hiển thị danh sách đúng tenant/status khi API trả về.
+- Error fallback không phá Tenant Billing Detail, invoice detail, payment filter/receipt, plan-change/usage detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -90,6 +90,7 @@ Skipped:
 - Billing refund provider outbox status filter wiring committed/no-test.
 - Notification delivery outbox status filter wiring committed/no-test.
 - Billing payment history status filter wiring committed/no-test.
+- Billing invoice history status filter wiring committed/no-test.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

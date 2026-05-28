@@ -21,6 +21,7 @@ public sealed class BillingServiceClientTests
         using var response = await client.GetTenantBillingAsync(
             tenantId,
             null,
+            null,
             RoleNames.OwnerSuperAdmin,
             "corr-billing",
             CancellationToken.None);

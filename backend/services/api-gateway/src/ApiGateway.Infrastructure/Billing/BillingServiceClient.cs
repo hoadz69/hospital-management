@@ -19,13 +19,15 @@ public sealed class BillingServiceClient : IBillingServiceClient
     public async Task<HttpResponseMessage> GetTenantBillingAsync(
         Guid tenantId,
         string? paymentStatus,
+        string? invoiceStatus,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
     {
+        var query = BuildQueryString(("paymentStatus", paymentStatus), ("invoiceStatus", invoiceStatus));
         var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"/api/owner/tenants/{tenantId}/billing{BuildQueryString(("paymentStatus", paymentStatus))}");
+            $"/api/owner/tenants/{tenantId}/billing{query}");
         AddForwardHeaders(request, ownerRole, correlationId);
 
         return await _httpClient.SendAsync(request, cancellationToken);
