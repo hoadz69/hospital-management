@@ -36,6 +36,7 @@ public static class TenantBillingEndpoints
             string? planChangeWindow,
             string? usageMetric,
             string? usageLimitState,
+            string? usageUnit,
             TenantBillingReadModelHandler handler,
             CancellationToken ct) =>
         {
@@ -64,6 +65,7 @@ public static class TenantBillingEndpoints
                 planChangeWindow,
                 usageMetric,
                 usageLimitState,
+                usageUnit,
                 ct);
             if (result.IsFailure)
             {

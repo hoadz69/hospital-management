@@ -26,6 +26,7 @@ public interface ITenantBillingReadModelRepository
     /// <param name="planChangeWindows">Danh sách khoảng thời gian đổi gói đã normalize, null để đọc mọi thời gian đổi gói.</param>
     /// <param name="usageMetrics">Danh sách metric usage đã normalize để lọc snapshot usage, null để đọc mọi metric.</param>
     /// <param name="usageLimitStates">Danh sách trạng thái giới hạn usage đã normalize, null để đọc mọi trạng thái giới hạn.</param>
+    /// <param name="usageUnits">Danh sách đơn vị usage đã normalize để lọc snapshot usage, null để đọc mọi đơn vị.</param>
     /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
     /// <returns>Snapshot billing nếu đã có read model; trả về null khi tenant chưa được seed/persist billing.</returns>
     Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
@@ -45,6 +46,7 @@ public interface ITenantBillingReadModelRepository
         IReadOnlyCollection<string>? planChangeWindows,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
+        IReadOnlyCollection<string>? usageUnits,
         CancellationToken cancellationToken);
 
     /// <summary>

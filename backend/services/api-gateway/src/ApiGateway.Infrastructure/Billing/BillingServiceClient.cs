@@ -33,6 +33,7 @@ public sealed class BillingServiceClient : IBillingServiceClient
         string? planChangeWindow,
         string? usageMetric,
         string? usageLimitState,
+        string? usageUnit,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken)
@@ -52,7 +53,8 @@ public sealed class BillingServiceClient : IBillingServiceClient
             ("planChangeDirection", planChangeDirection),
             ("planChangeWindow", planChangeWindow),
             ("usageMetric", usageMetric),
-            ("usageLimitState", usageLimitState));
+            ("usageLimitState", usageLimitState),
+            ("usageUnit", usageUnit));
         var request = new HttpRequestMessage(
             HttpMethod.Get,
             $"/api/owner/tenants/{tenantId}/billing{query}");

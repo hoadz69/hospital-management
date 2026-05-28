@@ -26,6 +26,7 @@ public interface IBillingServiceClient
     /// <param name="planChangeWindow">Khoảng thời gian đổi gói cần lọc trong lịch sử đổi gói, null để trả mọi thời gian đổi gói.</param>
     /// <param name="usageMetric">Metric usage cần lọc trong snapshot, null để trả mọi metric.</param>
     /// <param name="usageLimitState">Trạng thái so với giới hạn gói cần lọc trong snapshot, null để trả mọi usage.</param>
+    /// <param name="usageUnit">Đơn vị usage cần lọc trong snapshot, null để trả mọi đơn vị.</param>
     /// <param name="ownerRole">Role Owner tu request header de Billing Service enforce cross-tenant scope.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
@@ -47,6 +48,7 @@ public interface IBillingServiceClient
         string? planChangeWindow,
         string? usageMetric,
         string? usageLimitState,
+        string? usageUnit,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);

@@ -72,6 +72,22 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingRoute_UsageUnitQuery_ForwardsFilterToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing?usageUnit=gb");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("gb", fixture.BillingClient.LastUsageUnit);
+    }
+
+    [Fact]
     public async Task TenantBillingRoute_PlanChangeFromPlanQuery_ForwardsFilterToBillingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -388,6 +404,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastCorrelationId { get; private set; }
         public string? LastUsageMetric { get; private set; }
         public string? LastUsageLimitState { get; private set; }
+        public string? LastUsageUnit { get; private set; }
         public string? LastPaymentWindow { get; private set; }
         public string? LastPaymentAmountBand { get; private set; }
         public string? LastInvoiceDueState { get; private set; }
@@ -426,6 +443,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             string? planChangeWindow,
             string? usageMetric,
             string? usageLimitState,
+            string? usageUnit,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)
@@ -445,6 +463,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             LastPlanChangeWindow = planChangeWindow;
             LastUsageMetric = usageMetric;
             LastUsageLimitState = usageLimitState;
+            LastUsageUnit = usageUnit;
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

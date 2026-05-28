@@ -83,6 +83,7 @@ const selectedUsageDetailLoading = ref(false);
 const selectedUsageDetailError = ref<string | null>(null);
 const usageMetricFilter = ref<"all" | "active_staff" | "api_calls" | "storage_gb" | "bandwidth_gb" | "modules_enabled">("all");
 const usageLimitStateFilter = ref<"all" | "over-limit" | "within-limit" | "unlimited">("all");
+const usageUnitFilter = ref<"all" | "users" | "calls" | "gb" | "modules">("all");
 const refundLedger = ref<OwnerBillingRefundLedger[]>([]);
 const refundLedgerLoading = ref(false);
 const refundLedgerError = ref<string | null>(null);
@@ -523,6 +524,17 @@ const usageLimitStateFilters: Array<{
   { label: "Within limit", value: "within-limit", query: "within-limit" },
   { label: "Unlimited", value: "unlimited", query: "unlimited" }
 ];
+const usageUnitFilters: Array<{
+  label: string;
+  value: "all" | "users" | "calls" | "gb" | "modules";
+  query?: string;
+}> = [
+  { label: "All units", value: "all" },
+  { label: "Users", value: "users", query: "users" },
+  { label: "Calls", value: "calls", query: "calls" },
+  { label: "GB", value: "gb", query: "gb" },
+  { label: "Modules", value: "modules", query: "modules" }
+];
 
 const selectedPaymentStatusQuery = computed(() =>
   paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
@@ -568,6 +580,9 @@ const selectedUsageMetricQuery = computed(() =>
 );
 const selectedUsageLimitStateQuery = computed(() =>
   usageLimitStateFilters.find((option) => option.value === usageLimitStateFilter.value)?.query
+);
+const selectedUsageUnitQuery = computed(() =>
+  usageUnitFilters.find((option) => option.value === usageUnitFilter.value)?.query
 );
 
 function actionPending(label: string) {
@@ -1012,7 +1027,8 @@ async function loadTenantBilling() {
         planChangeDirection: selectedPlanChangeDirectionQuery.value,
         planChangeWindow: selectedPlanChangeWindowQuery.value,
         usageMetric: selectedUsageMetricQuery.value,
-        usageLimitState: selectedUsageLimitStateQuery.value
+        usageLimitState: selectedUsageLimitStateQuery.value,
+        usageUnit: selectedUsageUnitQuery.value
       })
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
@@ -1806,6 +1822,14 @@ watch(() => props.tenantId, loadTenantBilling);
                 Limit
                 <select v-model="usageLimitStateFilter" @change="loadTenantBilling">
                   <option v-for="option in usageLimitStateFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                Unit
+                <select v-model="usageUnitFilter" @change="loadTenantBilling">
+                  <option v-for="option in usageUnitFilters" :key="option.value" :value="option.value">
                     {{ option.label }}
                   </option>
                 </select>

@@ -700,6 +700,9 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
       if (query?.usageLimitState) {
         params.set("usageLimitState", query.usageLimitState);
       }
+      if (query?.usageUnit) {
+        params.set("usageUnit", query.usageUnit);
+      }
       const search = params.toString();
       const suffix = search.length > 0 ? `?${search}` : "";
       const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing${suffix}`);

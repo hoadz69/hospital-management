@@ -85,6 +85,27 @@ public sealed class TenantBillingEndpointTests
     }
 
     /// <summary>
+    /// Xác nhận query `usageUnit` lọc usage snapshot theo đơn vị trong tenant billing response.
+    /// </summary>
+    [Fact]
+    public async Task GetTenantBilling_UsageUnitFilter_ReturnsFilteredUsage()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?usageUnit=gb");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<TenantBillingDetailResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        var usage = Assert.Single(body.Usage);
+        Assert.Equal("storage_gb", usage.Metric);
+        Assert.Equal("GB", usage.Unit);
+    }
+
+    /// <summary>
     /// Xác nhận query `planChangeFromPlan` lọc lịch sử đổi gói theo gói nguồn trong tenant billing response.
     /// </summary>
     [Fact]
@@ -470,6 +491,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? planChangeWindows,
             IReadOnlyCollection<string>? usageMetrics,
             IReadOnlyCollection<string>? usageLimitStates,
+            IReadOnlyCollection<string>? usageUnits,
             CancellationToken cancellationToken)
         {
             if (_response?.TenantId != tenantId)
@@ -491,7 +513,8 @@ public sealed class TenantBillingEndpointTests
                 && (planChangeDirections is null || planChangeDirections.Count == 0)
                 && (planChangeWindows is null || planChangeWindows.Count == 0)
                 && (usageMetrics is null || usageMetrics.Count == 0)
-                && (usageLimitStates is null || usageLimitStates.Count == 0))
+                && (usageLimitStates is null || usageLimitStates.Count == 0)
+                && (usageUnits is null || usageUnits.Count == 0))
             {
                 return Task.FromResult<TenantBillingDetailResponse?>(_response);
             }
@@ -550,6 +573,9 @@ public sealed class TenantBillingEndpointTests
                     .Where(metric => usageLimitStates is null
                         || usageLimitStates.Count == 0
                         || usageLimitStates.Contains(GetUsageLimitState(metric), StringComparer.OrdinalIgnoreCase))
+                    .Where(metric => usageUnits is null
+                        || usageUnits.Count == 0
+                        || usageUnits.Contains(metric.Unit.ToLowerInvariant(), StringComparer.OrdinalIgnoreCase))
                     .ToList()
             };
             return Task.FromResult<TenantBillingDetailResponse?>(filtered);

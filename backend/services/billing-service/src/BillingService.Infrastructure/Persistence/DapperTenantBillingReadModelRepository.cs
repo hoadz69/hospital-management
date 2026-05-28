@@ -45,6 +45,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
         IReadOnlyCollection<string>? planChangeWindows,
         IReadOnlyCollection<string>? usageMetrics,
         IReadOnlyCollection<string>? usageLimitStates,
+        IReadOnlyCollection<string>? usageUnits,
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
@@ -285,6 +286,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
 
         var normalizedUsageMetrics = usageMetrics?.ToArray() ?? [];
         var normalizedUsageLimitStates = usageLimitStates?.ToArray() ?? [];
+        var normalizedUsageUnits = usageUnits?.ToArray() ?? [];
         var usage = await db.QueryAsync<TenantBillingUsageResponse>(
             new CommandDefinition(
                 """
@@ -297,6 +299,7 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                 from billing.usage_snapshots
                 where tenant_id = @TenantId
                     and (@HasUsageMetric = false or lower(metric) = any(@UsageMetrics))
+                    and (@HasUsageUnit = false or lower(unit) = any(@UsageUnits))
                     and (
                         @HasUsageLimitState = false
                         or ('over-limit' = any(@UsageLimitStates) and limit_value is not null and used_value > limit_value)
@@ -311,7 +314,9 @@ public sealed class DapperTenantBillingReadModelRepository : ITenantBillingReadM
                     HasUsageMetric = normalizedUsageMetrics.Length > 0,
                     UsageMetrics = normalizedUsageMetrics,
                     HasUsageLimitState = normalizedUsageLimitStates.Length > 0,
-                    UsageLimitStates = normalizedUsageLimitStates
+                    UsageLimitStates = normalizedUsageLimitStates,
+                    HasUsageUnit = normalizedUsageUnits.Length > 0,
+                    UsageUnits = normalizedUsageUnits
                 },
                 cancellationToken: cancellationToken));
 

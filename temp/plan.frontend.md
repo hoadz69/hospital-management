@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-OA-BILLING-PLAN-CHANGE-WINDOW-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-OA-BILLING-USAGE-UNIT-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Billing tenant detail `planChangeWindow` query into Owner Admin Tenant Billing Detail without layout/Figma change.
+- Wire the new Billing tenant detail `usageUnit` query into Owner Admin Tenant Billing Detail without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/ownerBilling.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Billing Usage Unit Filter
+
+- Shared/app Owner Billing clients expose tenant billing detail query `usageUnit`.
+- Tenant Billing Detail usage tab adds a unit select and refreshes detail API-backed.
+- Existing usage metric/limit-state filters/detail, plan-change filters/detail, invoice/payment filters/detail, operation intent, refund ledger, and provider queue behavior stay unchanged.
+- Verify under owner no-test: FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Billing Invoice Issued-Window Filter
 
@@ -54,16 +61,16 @@ Out of scope:
 
 ### Slide 1 - UI Behavior
 
-Tenant Billing Detail giữ plan-change timeline hiện có. Plan-change tab có changed-date select và empty state khi filter không có row.
+Tenant Billing Detail giữ usage grid hiện có. Usage tab có unit select và empty state khi filter không có row.
 
 ### Slide 2 - API Client Boundary
 
-Shared Owner Billing API adapter chuyển `planChangeWindow` thành query string; app-level client chuyển request xuống API adapter.
+Shared Owner Billing API adapter chuyển `usageUnit` thành query string; app-level client chuyển request xuống API adapter.
 
 ### Slide 3 - Frontend Acceptance
 
-- Plan-change changed-window filter API mode hiển thị danh sách đúng tenant/changed-date window khi API trả về.
-- Error fallback không phá Tenant Billing Detail, plan-change source/target/reason/direction filter/detail, invoice status/due-state/issued-date/amount filter/detail, payment status/method/date/amount filter/receipt, usage metric/limit-state filter/detail, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
+- Usage unit filter API mode hiển thị danh sách đúng tenant/unit khi API trả về.
+- Error fallback không phá Tenant Billing Detail, usage metric/limit-state filter/detail, plan-change source/target/reason/direction/window filter/detail, invoice status/due-state/issued-date/amount filter/detail, payment status/method/date/amount filter/receipt, operation list/detail/metadata, refund ledger summary/detail, provider payload inspect, retry hoặc cancel behavior.
 - Không đổi layout/Figma.
 
 ### Slide 4 - Verify Under No-Test Override
@@ -125,6 +132,7 @@ Skipped:
 - Billing invoice amount-band filter wiring implemented/committed/no-test in current loop.
 - Billing invoice issued-window filter wiring implemented/committed/no-test in current loop.
 - Billing plan-change changed-window filter wiring implemented/no-test in current loop.
+- Billing usage unit filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

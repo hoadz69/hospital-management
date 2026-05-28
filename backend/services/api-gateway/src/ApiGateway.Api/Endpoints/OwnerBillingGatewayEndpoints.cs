@@ -37,6 +37,7 @@ public static class OwnerBillingGatewayEndpoints
             string? planChangeWindow,
             string? usageMetric,
             string? usageLimitState,
+            string? usageUnit,
             IBillingServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -66,6 +67,7 @@ public static class OwnerBillingGatewayEndpoints
                 planChangeWindow,
                 usageMetric,
                 usageLimitState,
+                usageUnit,
                 GetOwnerRole(httpContext),
                 GetCorrelationId(httpContext),
                 ct);
