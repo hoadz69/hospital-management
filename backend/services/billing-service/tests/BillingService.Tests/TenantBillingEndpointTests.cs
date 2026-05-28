@@ -273,9 +273,26 @@ public sealed class TenantBillingEndpointTests
 
         public Task<TenantBillingDetailResponse?> GetTenantBillingAsync(
             Guid tenantId,
+            IReadOnlyCollection<string>? paymentStatuses,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(_response?.TenantId == tenantId ? _response : null);
+            if (_response?.TenantId != tenantId)
+            {
+                return Task.FromResult<TenantBillingDetailResponse?>(null);
+            }
+
+            if (paymentStatuses is null || paymentStatuses.Count == 0)
+            {
+                return Task.FromResult<TenantBillingDetailResponse?>(_response);
+            }
+
+            var filtered = _response with
+            {
+                Payments = _response.Payments
+                    .Where(payment => paymentStatuses.Contains(payment.Status, StringComparer.OrdinalIgnoreCase))
+                    .ToList()
+            };
+            return Task.FromResult<TenantBillingDetailResponse?>(filtered);
         }
 
         public Task<TenantBillingInvoiceDetailResponse?> GetTenantInvoiceAsync(

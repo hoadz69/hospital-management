@@ -25,6 +25,7 @@ import type {
   OwnerBillingPaymentStatus,
   OwnerBillingUsageDetail,
   OwnerTenantBillingDetail,
+  OwnerTenantBillingDetailQuery,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import type { HttpHeaderSource } from "./httpClient";
@@ -190,7 +191,7 @@ export type OwnerBillingClientOptions = {
 };
 
 export type OwnerBillingClient = {
-  getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  getTenantBillingDetail(tenantId: string, query?: OwnerTenantBillingDetailQuery): Promise<OwnerTenantBillingDetail>;
   getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
   getTenantBillingPlanChangeDetail(
@@ -652,8 +653,14 @@ export function createOwnerBillingClient(options: OwnerBillingClientOptions): Ow
   const http = createOwnerHttpClient(options);
 
   return {
-    async getTenantBillingDetail(tenantId) {
-      const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing`);
+    async getTenantBillingDetail(tenantId, query) {
+      const params = new URLSearchParams();
+      if (query?.paymentStatus) {
+        params.set("paymentStatus", query.paymentStatus);
+      }
+      const search = params.toString();
+      const suffix = search.length > 0 ? `?${search}` : "";
+      const raw = await http.request<BackendTenantBillingDetail>(`/api/owner/tenants/${tenantId}/billing${suffix}`);
       return adaptTenantBillingDetail(raw, tenantId);
     },
     async getTenantBillingInvoiceDetail(tenantId, invoiceId) {

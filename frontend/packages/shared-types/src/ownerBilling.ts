@@ -93,6 +93,10 @@ export type OwnerTenantBillingDetail = {
   source: string;
 };
 
+export type OwnerTenantBillingDetailQuery = {
+  paymentStatus?: string;
+};
+
 export type OwnerBillingOperationType = "export" | "reminder" | "refund" | "plan-change" | "suspension-review";
 
 export type OwnerBillingOperationRequest = {

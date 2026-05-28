@@ -22,12 +22,13 @@ import type {
   OwnerBillingRefundLedgerListQuery,
   OwnerBillingRefundLedgerSummary,
   OwnerBillingUsageDetail,
-  OwnerTenantBillingDetail
+  OwnerTenantBillingDetail,
+  OwnerTenantBillingDetailQuery
 } from "@clinic-saas/shared-types";
 import { ownerApiContext } from "./ownerApiContext";
 
 export type OwnerBillingClient = {
-  getTenantBillingDetail(tenantId: string): Promise<OwnerTenantBillingDetail>;
+  getTenantBillingDetail(tenantId: string, query?: OwnerTenantBillingDetailQuery): Promise<OwnerTenantBillingDetail>;
   getTenantBillingInvoiceDetail(tenantId: string, invoiceId: string): Promise<OwnerBillingInvoiceDetail>;
   getTenantBillingPaymentDetail(tenantId: string, paymentId: string): Promise<OwnerBillingPaymentDetail>;
   getTenantBillingPlanChangeDetail(tenantId: string, planChangeId: string): Promise<OwnerBillingPlanChangeDetail>;
@@ -159,8 +160,8 @@ function createAppOwnerBillingClient(options: {
   });
 
   return {
-    getTenantBillingDetail(tenantId) {
-      return realClient.getTenantBillingDetail(tenantId);
+    getTenantBillingDetail(tenantId, query) {
+      return realClient.getTenantBillingDetail(tenantId, query);
     },
     getTenantBillingInvoiceDetail(tenantId, invoiceId) {
       return realClient.getTenantBillingInvoiceDetail(tenantId, invoiceId);

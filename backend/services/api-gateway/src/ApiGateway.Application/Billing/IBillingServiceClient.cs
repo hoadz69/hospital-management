@@ -11,12 +11,14 @@ public interface IBillingServiceClient
     /// Forward GET billing detail read-only cua mot tenant.
     /// </summary>
     /// <param name="tenantId">Tenant ma Owner Admin dang xem billing.</param>
+    /// <param name="paymentStatus">Trạng thái payment cần lọc trong snapshot, null để trả mọi payment.</param>
     /// <param name="ownerRole">Role Owner tu request header de Billing Service enforce cross-tenant scope.</param>
     /// <param name="correlationId">Correlation ID cho tracing.</param>
     /// <param name="cancellationToken">Token huy request.</param>
     /// <returns>HttpResponseMessage tu BillingService.</returns>
     Task<HttpResponseMessage> GetTenantBillingAsync(
         Guid tenantId,
+        string? paymentStatus,
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);

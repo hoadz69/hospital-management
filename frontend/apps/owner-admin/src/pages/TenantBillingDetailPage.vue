@@ -7,6 +7,7 @@ import type {
   OwnerBillingOperationType,
   OwnerBillingInvoiceDetail,
   OwnerBillingPaymentDetail,
+  OwnerBillingPaymentStatus,
   OwnerBillingPlanChangeDetail,
   OwnerBillingRefundProviderOutbox,
   OwnerBillingRefundProviderOutboxDetail,
@@ -60,6 +61,7 @@ const selectedInvoiceDetailError = ref<string | null>(null);
 const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
+const paymentStatusFilter = ref<OwnerBillingPaymentStatus | "all">("all");
 const selectedPlanChangeDetail = ref<OwnerBillingPlanChangeDetail | null>(null);
 const selectedPlanChangeDetailLoading = ref(false);
 const selectedPlanChangeDetailError = ref<string | null>(null);
@@ -355,6 +357,16 @@ const refundProviderOutboxStatusFilters: Array<{ label: string; value: OwnerBill
   { label: "Sent", value: "sent" },
   { label: "Cancelled", value: "cancelled" }
 ];
+const paymentStatusFilters: Array<{ label: string; value: OwnerBillingPaymentStatus | "all"; query?: string }> = [
+  { label: "All statuses", value: "all" },
+  { label: "Succeeded", value: "Succeeded", query: "succeeded" },
+  { label: "Pending", value: "Pending", query: "pending" },
+  { label: "Failed", value: "Failed", query: "failed" }
+];
+
+const selectedPaymentStatusQuery = computed(() =>
+  paymentStatusFilters.find((option) => option.value === paymentStatusFilter.value)?.query
+);
 
 function actionPending(label: string) {
   actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
@@ -783,9 +795,17 @@ async function loadTenantBilling() {
         (tenant) => tenant,
         () => undefined
       ),
-      ownerBillingClient.getTenantBillingDetail(props.tenantId)
+      ownerBillingClient.getTenantBillingDetail(props.tenantId, {
+        paymentStatus: selectedPaymentStatusQuery.value
+      })
     ]);
     tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
+    if (
+      selectedPaymentDetail.value &&
+      !tenantBilling.value.payments.some((payment) => payment.id === selectedPaymentDetail.value?.paymentId)
+    ) {
+      selectedPaymentDetail.value = null;
+    }
     actionStatus.value = billingSourceMessage(billingDetail.source);
     await refreshOperations();
     await refreshRefunds();
@@ -1298,6 +1318,22 @@ watch(() => props.tenantId, loadTenantBilling);
           :id="panelId('Payment history')"
           :aria-labelledby="tabId('Payment history')"
         >
+          <div class="operation-header tab-toolbar">
+            <div>
+              <strong>Payment history</strong>
+              <span class="operation-count">{{ billing.payments.length }} row(s)</span>
+            </div>
+            <div class="operation-controls">
+              <label>
+                Status
+                <select v-model="paymentStatusFilter" @change="loadTenantBilling">
+                  <option v-for="option in paymentStatusFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+          </div>
           <div class="table-panel" role="table" aria-label="Payment history">
             <div class="table-row table-row--head" role="row">
               <span>Date</span>
@@ -1320,6 +1356,9 @@ watch(() => props.tenantId, loadTenantBilling);
               </button>
             </div>
           </div>
+          <p v-if="billing.payments.length === 0" class="billing-empty-state" role="status" aria-live="polite">
+            Không có payment row theo trạng thái đang chọn.
+          </p>
           <p v-if="selectedPaymentDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedPaymentDetailError }}
           </p>
@@ -1576,6 +1615,16 @@ a {
   gap: var(--space-3);
 }
 
+.tab-toolbar {
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: var(--space-4);
+}
+
+.tab-toolbar > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
 .operation-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1617,6 +1666,13 @@ a {
   padding: var(--space-2) var(--space-3);
   background: color-mix(in srgb, var(--color-status-danger) 8%, var(--color-surface-muted));
   color: var(--color-status-danger);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.billing-empty-state {
+  margin: var(--space-4);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 800;
 }

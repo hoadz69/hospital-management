@@ -223,6 +223,7 @@ public sealed class OwnerBillingGatewayEndpointTests
 
         public Task<HttpResponseMessage> GetTenantBillingAsync(
             Guid tenantId,
+            string? paymentStatus,
             string? ownerRole,
             string? correlationId,
             CancellationToken cancellationToken)

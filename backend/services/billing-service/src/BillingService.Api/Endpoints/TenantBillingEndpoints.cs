@@ -21,6 +21,7 @@ public static class TenantBillingEndpoints
     {
         endpoints.MapGet("/api/owner/tenants/{tenantId}/billing", async (
             string tenantId,
+            string? paymentStatus,
             TenantBillingReadModelHandler handler,
             CancellationToken ct) =>
         {
@@ -32,7 +33,7 @@ public static class TenantBillingEndpoints
                     title: "Invalid tenant id");
             }
 
-            var result = await handler.GetTenantBillingAsync(parsedTenantId, ct);
+            var result = await handler.GetTenantBillingAsync(parsedTenantId, paymentStatus, ct);
             if (result.IsFailure)
             {
                 var statusCode = string.Equals(result.Error.Code, "billing.not_found", StringComparison.Ordinal)
