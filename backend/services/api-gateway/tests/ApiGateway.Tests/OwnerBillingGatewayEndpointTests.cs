@@ -104,6 +104,22 @@ public sealed class OwnerBillingGatewayEndpointTests
     }
 
     [Fact]
+    public async Task TenantBillingRoute_InvoiceDueStateQuery_ForwardsFilterToBillingService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/owner/tenants/{tenantId}/billing?invoiceDueState=due-soon");
+        request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
+
+        using var response = await fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("due-soon", fixture.BillingClient.LastInvoiceDueState);
+    }
+
+    [Fact]
     public async Task TenantBillingRoute_PlanChangeReasonQuery_ForwardsFilterToBillingService()
     {
         await using var fixture = await CreateGatewayFixtureAsync();
@@ -308,6 +324,7 @@ public sealed class OwnerBillingGatewayEndpointTests
         public string? LastCorrelationId { get; private set; }
         public string? LastUsageMetric { get; private set; }
         public string? LastUsageLimitState { get; private set; }
+        public string? LastInvoiceDueState { get; private set; }
         public string? LastPlanChangeFromPlan { get; private set; }
         public string? LastPlanChangeReason { get; private set; }
         public string? LastPlanChangeDirection { get; private set; }
@@ -328,6 +345,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             string? paymentStatus,
             string? paymentMethod,
             string? invoiceStatus,
+            string? invoiceDueState,
             string? planChangeToPlan,
             string? planChangeFromPlan,
             string? planChangeReason,
@@ -342,6 +360,7 @@ public sealed class OwnerBillingGatewayEndpointTests
             LastOwnerRole = ownerRole;
             LastCorrelationId = correlationId;
             LastPaymentMethod = paymentMethod;
+            LastInvoiceDueState = invoiceDueState;
             LastPlanChangeFromPlan = planChangeFromPlan;
             LastPlanChangeReason = planChangeReason;
             LastPlanChangeDirection = planChangeDirection;

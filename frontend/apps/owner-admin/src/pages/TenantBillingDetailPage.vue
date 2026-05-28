@@ -60,6 +60,7 @@ const selectedInvoiceDetail = ref<OwnerBillingInvoiceDetail | null>(null);
 const selectedInvoiceDetailLoading = ref(false);
 const selectedInvoiceDetailError = ref<string | null>(null);
 const invoiceStatusFilter = ref<OwnerBillingInvoiceStatus | "all">("all");
+const invoiceDueStateFilter = ref<"all" | "past-due" | "due-soon" | "future-due">("all");
 const selectedPaymentDetail = ref<OwnerBillingPaymentDetail | null>(null);
 const selectedPaymentDetailLoading = ref(false);
 const selectedPaymentDetailError = ref<string | null>(null);
@@ -390,6 +391,16 @@ const invoiceStatusFilters: Array<{ label: string; value: OwnerBillingInvoiceSta
   { label: "Overdue", value: "Overdue", query: "overdue" },
   { label: "Failed", value: "Failed", query: "failed" }
 ];
+const invoiceDueStateFilters: Array<{
+  label: string;
+  value: "all" | "past-due" | "due-soon" | "future-due";
+  query?: string;
+}> = [
+  { label: "All due dates", value: "all" },
+  { label: "Past due date", value: "past-due", query: "past-due" },
+  { label: "Due soon", value: "due-soon", query: "due-soon" },
+  { label: "Future due", value: "future-due", query: "future-due" }
+];
 const planChangeToPlanFilters: Array<{
   label: string;
   value: "all" | "starter" | "growth" | "premium" | "enterprise";
@@ -466,6 +477,9 @@ const selectedPaymentMethodQuery = computed(() =>
 );
 const selectedInvoiceStatusQuery = computed(() =>
   invoiceStatusFilters.find((option) => option.value === invoiceStatusFilter.value)?.query
+);
+const selectedInvoiceDueStateQuery = computed(() =>
+  invoiceDueStateFilters.find((option) => option.value === invoiceDueStateFilter.value)?.query
 );
 const selectedPlanChangeToPlanQuery = computed(() =>
   planChangeToPlanFilters.find((option) => option.value === planChangeToPlanFilter.value)?.query
@@ -915,6 +929,7 @@ async function loadTenantBilling() {
       ),
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
         invoiceStatus: selectedInvoiceStatusQuery.value,
+        invoiceDueState: selectedInvoiceDueStateQuery.value,
         paymentStatus: selectedPaymentStatusQuery.value,
         paymentMethod: selectedPaymentMethodQuery.value,
         planChangeToPlan: selectedPlanChangeToPlanQuery.value,
@@ -1390,6 +1405,14 @@ watch(() => props.tenantId, loadTenantBilling);
                   </option>
                 </select>
               </label>
+              <label>
+                Due date
+                <select v-model="invoiceDueStateFilter" @change="loadTenantBilling">
+                  <option v-for="option in invoiceDueStateFilters" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
             </div>
           </div>
           <div class="table-panel" role="table" aria-label="Invoices">
@@ -1424,7 +1447,7 @@ watch(() => props.tenantId, loadTenantBilling);
             </div>
           </div>
           <p v-if="billing.invoices.length === 0" class="billing-empty-state" role="status" aria-live="polite">
-            Không có invoice row theo trạng thái đang chọn.
+            Không có invoice row theo bộ lọc hiện tại.
           </p>
           <p v-if="selectedInvoiceDetailError" class="operation-error" role="status" aria-live="polite">
             {{ selectedInvoiceDetailError }}

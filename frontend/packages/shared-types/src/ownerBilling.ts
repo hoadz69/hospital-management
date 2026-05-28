@@ -95,6 +95,7 @@ export type OwnerTenantBillingDetail = {
 
 export type OwnerTenantBillingDetailQuery = {
   invoiceStatus?: string;
+  invoiceDueState?: string;
   paymentStatus?: string;
   paymentMethod?: string;
   planChangeToPlan?: string;

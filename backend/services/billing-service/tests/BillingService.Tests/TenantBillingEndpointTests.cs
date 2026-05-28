@@ -412,6 +412,7 @@ public sealed class TenantBillingEndpointTests
             IReadOnlyCollection<string>? paymentStatuses,
             IReadOnlyCollection<string>? paymentMethods,
             IReadOnlyCollection<string>? invoiceStatuses,
+            IReadOnlyCollection<string>? invoiceDueStates,
             IReadOnlyCollection<string>? planChangeToPlanCodes,
             IReadOnlyCollection<string>? planChangeFromPlanCodes,
             IReadOnlyCollection<string>? planChangeReasons,
@@ -428,6 +429,7 @@ public sealed class TenantBillingEndpointTests
             if ((paymentStatuses is null || paymentStatuses.Count == 0)
                 && (paymentMethods is null || paymentMethods.Count == 0)
                 && (invoiceStatuses is null || invoiceStatuses.Count == 0)
+                && (invoiceDueStates is null || invoiceDueStates.Count == 0)
                 && (planChangeToPlanCodes is null || planChangeToPlanCodes.Count == 0)
                 && (planChangeFromPlanCodes is null || planChangeFromPlanCodes.Count == 0)
                 && (planChangeReasons is null || planChangeReasons.Count == 0)
@@ -440,11 +442,14 @@ public sealed class TenantBillingEndpointTests
 
             var filtered = _response with
             {
-                Invoices = invoiceStatuses is null || invoiceStatuses.Count == 0
-                    ? _response.Invoices
-                    : _response.Invoices
-                        .Where(invoice => invoiceStatuses.Contains(invoice.Status, StringComparer.OrdinalIgnoreCase))
-                        .ToList(),
+                Invoices = _response.Invoices
+                    .Where(invoice => invoiceStatuses is null
+                        || invoiceStatuses.Count == 0
+                        || invoiceStatuses.Contains(invoice.Status, StringComparer.OrdinalIgnoreCase))
+                    .Where(invoice => invoiceDueStates is null
+                        || invoiceDueStates.Count == 0
+                        || invoiceDueStates.Contains(GetInvoiceDueState(invoice), StringComparer.OrdinalIgnoreCase))
+                    .ToList(),
                 Payments = _response.Payments
                     .Where(payment => paymentStatuses is null
                         || paymentStatuses.Count == 0
@@ -487,6 +492,17 @@ public sealed class TenantBillingEndpointTests
             }
 
             return metric.Used > metric.Limit.Value ? "over-limit" : "within-limit";
+        }
+
+        private static string GetInvoiceDueState(TenantBillingInvoiceResponse invoice)
+        {
+            var today = new DateOnly(2026, 5, 28);
+            if (invoice.DueDate < today)
+            {
+                return "past-due";
+            }
+
+            return invoice.DueDate <= today.AddDays(30) ? "due-soon" : "future-due";
         }
 
         private static string GetPlanChangeFromPlan(TenantBillingPlanChangeResponse planChange)
