@@ -99,6 +99,7 @@ public interface INotificationServiceClient
     /// <param name="completionState">Trạng thái completed_at_utc cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="providerReferenceState">Trạng thái providerReference trong payload cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="retryState">Trạng thái retryRequestedAtUtc trong payload cần lọc, null để Notification Service trả tất cả.</param>
+    /// <param name="cancelState">Trạng thái cancelRequestedAtUtc trong payload cần lọc, null để Notification Service trả tất cả.</param>
     /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
     /// <param name="cancellationToken">Token hủy request HTTP.</param>
     /// <returns>HTTP response nguyên bản từ Notification Service.</returns>
@@ -120,6 +121,7 @@ public interface INotificationServiceClient
         string? completionState,
         string? providerReferenceState,
         string? retryState,
+        string? cancelState,
         string? correlationId,
         CancellationToken cancellationToken);
 

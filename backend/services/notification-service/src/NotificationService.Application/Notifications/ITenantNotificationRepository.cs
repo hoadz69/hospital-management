@@ -129,6 +129,7 @@ public interface ITenantNotificationRepository
     /// <param name="completionState">Trạng thái completed_at_utc đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="providerReferenceState">Trạng thái providerReference trong payload đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="retryState">Trạng thái retryRequestedAtUtc trong payload đã được Application validate, hoặc null để đọc tất cả.</param>
+    /// <param name="cancelState">Trạng thái cancelRequestedAtUtc trong payload đã được Application validate, hoặc null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Danh sách delivery intent và tổng số dòng khớp tenant.</returns>
     Task<TenantNotificationDeliveryOutboxQueryResult> ListDeliveryOutboxAsync(
@@ -149,6 +150,7 @@ public interface ITenantNotificationRepository
         string? completionState,
         string? providerReferenceState,
         string? retryState,
+        string? cancelState,
         CancellationToken cancellationToken);
 
     /// <summary>

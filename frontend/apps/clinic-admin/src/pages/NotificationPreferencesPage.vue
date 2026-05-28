@@ -59,6 +59,7 @@ const deliveryOutboxClaimStateFilter = ref<"all" | "claimed" | "unclaimed">("all
 const deliveryOutboxCompletionStateFilter = ref<"all" | "completed" | "open">("all");
 const deliveryOutboxProviderReferenceStateFilter = ref<"all" | "present" | "absent">("all");
 const deliveryOutboxRetryStateFilter = ref<"all" | "present" | "absent">("all");
+const deliveryOutboxCancelStateFilter = ref<"all" | "present" | "absent">("all");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -135,6 +136,11 @@ const deliveryOutboxRetryStateOptions = [
   { label: "Retried", value: "present" },
   { label: "Not retried", value: "absent" }
 ] as const;
+const deliveryOutboxCancelStateOptions = [
+  { label: "All cancel states", value: "all" },
+  { label: "Cancelled by admin", value: "present" },
+  { label: "Not cancelled", value: "absent" }
+] as const;
 
 onMounted(() => {
   void loadNotificationPreferences();
@@ -205,7 +211,8 @@ async function loadNotificationDeliveryOutbox() {
         deliveryOutboxProviderReferenceStateFilter.value === "all"
           ? undefined
           : deliveryOutboxProviderReferenceStateFilter.value,
-      retryState: deliveryOutboxRetryStateFilter.value === "all" ? undefined : deliveryOutboxRetryStateFilter.value
+      retryState: deliveryOutboxRetryStateFilter.value === "all" ? undefined : deliveryOutboxRetryStateFilter.value,
+      cancelState: deliveryOutboxCancelStateFilter.value === "all" ? undefined : deliveryOutboxCancelStateFilter.value
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -590,7 +597,8 @@ async function recordProbeAction() {
         deliveryOutboxClaimStateFilter !== 'all' ||
         deliveryOutboxCompletionStateFilter !== 'all' ||
         deliveryOutboxProviderReferenceStateFilter !== 'all' ||
-        deliveryOutboxRetryStateFilter !== 'all'
+        deliveryOutboxRetryStateFilter !== 'all' ||
+        deliveryOutboxCancelStateFilter !== 'all'
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -728,6 +736,14 @@ async function recordProbeAction() {
           <span>Retry</span>
           <select v-model="deliveryOutboxRetryStateFilter" @change="loadNotificationDeliveryOutbox">
             <option v-for="option in deliveryOutboxRetryStateOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Cancel</span>
+          <select v-model="deliveryOutboxCancelStateFilter" @change="loadNotificationDeliveryOutbox">
+            <option v-for="option in deliveryOutboxCancelStateOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>

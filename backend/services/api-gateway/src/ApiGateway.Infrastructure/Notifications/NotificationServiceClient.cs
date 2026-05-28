@@ -110,6 +110,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? completionState,
         string? providerReferenceState,
         string? retryState,
+        string? cancelState,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -192,6 +193,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(retryState))
         {
             parameters.Add($"retryState={Uri.EscapeDataString(retryState)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(cancelState))
+        {
+            parameters.Add($"cancelState={Uri.EscapeDataString(cancelState)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";
