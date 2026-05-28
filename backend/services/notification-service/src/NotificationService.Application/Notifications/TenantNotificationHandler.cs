@@ -322,6 +322,7 @@ public sealed class TenantNotificationHandler
     /// <param name="eventId">Mã sự kiện notification tùy chọn, null để đọc tất cả.</param>
     /// <param name="quietHoursState">Trạng thái quiet-hours tại thời điểm queue, null để đọc tất cả.</param>
     /// <param name="sourceType">Loại nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
+    /// <param name="sourceId">ID nguồn tạo delivery intent tùy chọn, null để đọc tất cả.</param>
     /// <param name="cancellationToken">Token hủy thao tác I/O.</param>
     /// <returns>Kết quả danh sách delivery intent đã tenant-scope.</returns>
     public async Task<Result<TenantNotificationDeliveryOutboxListResponse>> ListDeliveryOutboxAsync(
@@ -334,6 +335,7 @@ public sealed class TenantNotificationHandler
         string? eventId,
         string? quietHoursState,
         string? sourceType,
+        string? sourceId,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(status) && !DeliveryOutboxStatuses.Contains(status))
@@ -405,6 +407,16 @@ public sealed class TenantNotificationHandler
                 }));
         }
 
+        var normalizedSourceId = NormalizeDeliveryOutboxSourceId(sourceId);
+        if (normalizedSourceId == Guid.Empty)
+        {
+            return Result<TenantNotificationDeliveryOutboxListResponse>.Failure(NotificationErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["sourceId"] = [$"Notification delivery outbox source id '{sourceId}' must be a valid UUID."]
+                }));
+        }
+
         var clampedLimit = Math.Clamp(limit, 1, 25);
         var queryResult = await _repository.ListDeliveryOutboxAsync(
             tenantId,
@@ -416,6 +428,7 @@ public sealed class TenantNotificationHandler
             normalizedEventId,
             normalizedQuietHoursState,
             normalizedSourceType,
+            normalizedSourceId,
             cancellationToken);
 
         return Result<TenantNotificationDeliveryOutboxListResponse>.Success(
@@ -714,6 +727,18 @@ public sealed class TenantNotificationHandler
 
         var normalized = sourceType.Trim().ToLowerInvariant();
         return normalized == "test-probe" ? normalized : InvalidTypeSentinel;
+    }
+
+    private static Guid? NormalizeDeliveryOutboxSourceId(string? sourceId)
+    {
+        if (string.IsNullOrWhiteSpace(sourceId))
+        {
+            return null;
+        }
+
+        return Guid.TryParse(sourceId.Trim(), out var parsed) && parsed != Guid.Empty
+            ? parsed
+            : Guid.Empty;
     }
 
     private static bool IsValidClock(string? value)

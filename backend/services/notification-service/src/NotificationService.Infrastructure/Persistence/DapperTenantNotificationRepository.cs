@@ -443,6 +443,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? eventId,
         string? quietHoursState,
         string? sourceType,
+        Guid? sourceId,
         CancellationToken cancellationToken)
     {
         await using var db = CreateConnection();
@@ -456,6 +457,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
                 AND (@EventId IS NULL OR event_id = @EventId)
                 AND (@SourceType IS NULL OR source_type = @SourceType)
+                AND (@SourceId IS NULL OR source_id = @SourceId)
                 AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
@@ -478,6 +480,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 AND (@DigestMode IS NULL OR digest_mode = @DigestMode)
                 AND (@EventId IS NULL OR event_id = @EventId)
                 AND (@SourceType IS NULL OR source_type = @SourceType)
+                AND (@SourceId IS NULL OR source_id = @SourceId)
                 AND (
                     @QuietHoursState IS NULL
                     OR (@QuietHoursState = 'enabled' AND quiet_hours_enabled = true)
@@ -490,7 +493,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                     OR (@CreatedWindow = 'older-than-90-days' AND created_at_utc < now() - interval '90 days')
                 );
             """,
-            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType },
+            new { TenantId = tenantId, Limit = limit, Status = status, Channel = channel, DigestMode = digestMode, CreatedWindow = createdWindow, EventId = eventId, QuietHoursState = quietHoursState, SourceType = sourceType, SourceId = sourceId },
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);

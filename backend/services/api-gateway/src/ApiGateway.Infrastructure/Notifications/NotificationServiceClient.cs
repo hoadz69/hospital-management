@@ -102,6 +102,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         string? eventId,
         string? quietHoursState,
         string? sourceType,
+        string? sourceId,
         string? correlationId,
         CancellationToken cancellationToken)
     {
@@ -144,6 +145,11 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         if (!string.IsNullOrWhiteSpace(sourceType))
         {
             parameters.Add($"sourceType={Uri.EscapeDataString(sourceType)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sourceId))
+        {
+            parameters.Add($"sourceId={Uri.EscapeDataString(sourceId)}");
         }
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";

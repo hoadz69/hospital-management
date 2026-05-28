@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-TYPE-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
+**Current active FE slice: `FE-CAD-NOTIFICATION-DELIVERY-OUTBOX-SOURCE-ID-FILTER-WIRE-01` implemented/no-test in current loop with paired backend/docs.**
 
 Goal:
-- Wire the new Notification delivery outbox `sourceType` query into Clinic Admin Notification Preferences without layout/Figma change.
+- Wire the new Notification delivery outbox `sourceId` query into Clinic Admin Notification Preferences without layout/Figma change.
 
 Scope:
 - `frontend/packages/shared-types/src/notification.ts`
@@ -23,6 +23,13 @@ Out of scope:
 - Không chạy `npm run typecheck`, `npm run build`, browser smoke hoặc runtime API smoke khi no-test override còn hiệu lực.
 
 ## Last Completed Slice Summary
+
+### Current Slice - Notification Delivery Outbox Source-ID Filter
+
+- Shared Clinic Operations delivery outbox query exposes `sourceId`.
+- Clinic Admin Notification Preferences provider queue panel adds a source-id input beside status/channel/digest/queued-date/event/quiet-hours/source and refreshes API-backed.
+- Existing summary, payload inspect, retry/cancel, test-probe, preference matrix, quiet-hours and digest preference behavior stay unchanged.
+- Verify under owner no-test: `git diff --check` PASS with LF/CRLF warnings only; `gitnexus detect-changes --scope all` CRITICAL expected from Notification/Gateway route/client/read-model flow plus dirty `AGENTS.md`/`CLAUDE.md` metadata; FE typecheck/build/browser/runtime smoke skipped.
 
 ### Current Slice - Notification Delivery Outbox Source-Type Filter
 
@@ -180,7 +187,8 @@ Skipped:
 - Notification delivery outbox created-window filter wiring committed at `e45ffb5`/no-test.
 - Notification delivery outbox event filter wiring committed at `1154a45`/no-test.
 - Notification delivery outbox quiet-hours filter wiring committed at `f1dc0cc`/no-test.
-- Notification delivery outbox source-type filter wiring implemented/no-test in current loop.
+- Notification delivery outbox source-type filter wiring committed at `0495833`/no-test.
+- Notification delivery outbox source-id filter wiring implemented/no-test in current loop.
 - FE local-draft cleanup remains paused.
 - Next FE work is allowed only when backend contract slice needs wiring or owner asks for visual/UI fix.
 

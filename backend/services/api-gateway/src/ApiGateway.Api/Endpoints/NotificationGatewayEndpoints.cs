@@ -119,6 +119,7 @@ public static class NotificationGatewayEndpoints
             string? eventId,
             string? quietHoursState,
             string? sourceType,
+            string? sourceId,
             INotificationServiceClient client,
             HttpContext httpContext,
             CancellationToken ct) =>
@@ -133,6 +134,7 @@ public static class NotificationGatewayEndpoints
                 eventId,
                 quietHoursState,
                 sourceType,
+                sourceId,
                 GetCorrelationId(httpContext),
                 ct);
             return await ToGatewayResultAsync(response, httpContext, ct);

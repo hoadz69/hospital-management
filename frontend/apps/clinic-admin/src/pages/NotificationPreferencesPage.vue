@@ -51,6 +51,7 @@ const deliveryOutboxCreatedWindowFilter = ref<"all" | "last-30-days" | "days-31-
 const deliveryOutboxEventFilter = ref("all");
 const deliveryOutboxQuietHoursFilter = ref<"all" | "enabled" | "disabled">("all");
 const deliveryOutboxSourceTypeFilter = ref<"all" | "test-probe">("all");
+const deliveryOutboxSourceIdFilter = ref("");
 const selectedDeliveryOutboxDetail = ref<TenantNotificationDeliveryOutboxDetailResponse | null>(null);
 const loadingDeliveryOutboxDetailId = ref<string | null>(null);
 const retryingDeliveryOutboxId = ref<string | null>(null);
@@ -161,7 +162,8 @@ async function loadNotificationDeliveryOutbox() {
       createdWindow: deliveryOutboxCreatedWindowFilter.value === "all" ? undefined : deliveryOutboxCreatedWindowFilter.value,
       eventId: deliveryOutboxEventFilter.value === "all" ? undefined : deliveryOutboxEventFilter.value,
       quietHoursState: deliveryOutboxQuietHoursFilter.value === "all" ? undefined : deliveryOutboxQuietHoursFilter.value,
-      sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value
+      sourceType: deliveryOutboxSourceTypeFilter.value === "all" ? undefined : deliveryOutboxSourceTypeFilter.value,
+      sourceId: deliveryOutboxSourceIdFilter.value.trim() || undefined
     });
     deliveryOutboxRows.value = response.items;
     deliveryOutboxSource.value = response.source;
@@ -538,7 +540,8 @@ async function recordProbeAction() {
         deliveryOutboxCreatedWindowFilter !== 'all' ||
         deliveryOutboxEventFilter !== 'all' ||
         deliveryOutboxQuietHoursFilter !== 'all' ||
-        deliveryOutboxSourceTypeFilter !== 'all'
+        deliveryOutboxSourceTypeFilter !== 'all' ||
+        deliveryOutboxSourceIdFilter.trim() !== ''
       "
       class="test-probe-history-card"
       aria-labelledby="delivery-outbox-title"
@@ -603,6 +606,16 @@ async function recordProbeAction() {
               {{ option.label }}
             </option>
           </select>
+        </label>
+        <label>
+          <span>Source ID</span>
+          <input
+            v-model.trim="deliveryOutboxSourceIdFilter"
+            type="search"
+            placeholder="Probe UUID"
+            @change="loadNotificationDeliveryOutbox"
+            @keyup.enter="loadNotificationDeliveryOutbox"
+          />
         </label>
       </div>
       <p v-if="deliveryOutboxRows.length === 0" class="delivery-outbox-empty">
