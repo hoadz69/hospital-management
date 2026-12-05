@@ -390,6 +390,32 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
 
+        public Task<HttpResponseMessage> ListOwnerAuditLogsAsync(
+            string? severity,
+            string? action,
+            string? tenant,
+            string? search,
+            int? limit,
+            int? offset,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
+
+        public Task<HttpResponseMessage> GetOwnerPlatformSettingsAsync(
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
+
+        public Task<HttpResponseMessage> UpdateOwnerPlatformSettingsAsync(
+            UpdateOwnerPlatformSettingsRequest request,
+            string? ownerRole,
+            string? ownerActor,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
+
         public Task<HttpResponseMessage> BulkChangeOwnerTenantPlansAsync(
             BulkChangeTenantPlanRequest request,
             string? correlationId,

@@ -189,6 +189,14 @@ public sealed class OwnerTemplateGatewayEndpointTests
         public string? LastCorrelationId { get; private set; }
         public string? LastOperation { get; private set; }
 
+        public Task<HttpResponseMessage> ListOwnerTemplatesAsync(
+            string? search,
+            string? specialty,
+            string? ownerRole,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("OwnerTemplateGatewayEndpointTests does not invoke ListOwnerTemplatesAsync.");
+
         public Task<HttpResponseMessage> ListTemplatesAsync(string? correlationId, CancellationToken cancellationToken)
         {
             LastOperation = "ListTemplates";

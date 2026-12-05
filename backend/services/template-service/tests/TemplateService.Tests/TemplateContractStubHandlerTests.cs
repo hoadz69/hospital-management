@@ -21,6 +21,31 @@ public sealed class TemplateContractStubHandlerTests
         var result = handler.ListTemplates();
 
         Assert.NotEmpty(result.Items);
+        Assert.Equal("dental", result.Items[0].TemplateKey);
+    }
+
+    /// <summary>
+    /// Xác nhận GetTemplate và ApplyTemplateAsOwner chấp nhận cả V3 template key ngoài legacy key.
+    /// </summary>
+    [Fact]
+    public async Task V3TemplateKeys_AreSupportedByGetAndApply()
+    {
+        var tenantId = Guid.NewGuid();
+        var repository = new FakeTenantTemplateStateRepository();
+        var handler = new TemplateContractStubHandler(new TenantContextAccessor(), repository);
+
+        var detailResult = handler.GetTemplate("dental-smile-v3");
+        Assert.True(detailResult.IsSuccess);
+        Assert.Equal("dental-smile-v3", detailResult.Value!.TemplateKey);
+
+        var applyResult = await handler.ApplyTemplateAsOwnerAsync(
+            tenantId,
+            new OwnerApplyTemplateRequest("happy-kids-v3", "style-only", "Khoi tao V3", "owner@clinic.local"),
+            CancellationToken.None);
+
+        Assert.True(applyResult.IsSuccess);
+        Assert.Equal("happy-kids-v3", applyResult.Value!.TemplateKey);
+        Assert.Equal("happy-kids-v3", repository.LastUpsert!.TemplateKey);
     }
 
     /// <summary>
@@ -156,6 +181,13 @@ public sealed class TemplateContractStubHandlerTests
             CancellationToken cancellationToken)
         {
             return Task.FromResult(ActiveTemplate?.TenantId == tenantId ? ActiveTemplate : null);
+        }
+
+        public Task<IReadOnlyDictionary<string, int>> GetActiveTemplateCountsByKeyAsync(
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyDictionary<string, int>>(
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
         }
     }
 
