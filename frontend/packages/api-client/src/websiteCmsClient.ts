@@ -55,6 +55,7 @@ type BackendWebsitePublishResponse = Partial<Record<keyof WebsitePublishResponse
 
 type BackendWebsitePublishHistoryItem = Partial<Record<keyof WebsitePublishHistoryItem, unknown>> & {
   publishedAtUtc?: unknown;
+  CanRestore?: unknown;
 };
 
 type BackendWebsitePublishHistoryExportResponse = Partial<Record<keyof WebsitePublishHistoryExportResponse, unknown>> & {

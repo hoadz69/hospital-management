@@ -11,6 +11,7 @@
     "dev:public": "npm --workspace @clinic-saas/public-web run dev",
     "dev:clinic": "npm --workspace @clinic-saas/clinic-admin run dev",
     "dev:owner": "npm --workspace @clinic-saas/owner-admin run dev",
+    "dev:overview": "npm --workspace @clinic-saas/owner-admin run dev",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

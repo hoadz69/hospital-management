@@ -115,7 +115,7 @@ async function assertClinicOperationsClient() {
   staff.items[0] satisfies StaffMember | undefined;
   appointments.items[0]?.status satisfies Appointment["status"] | undefined;
   appointmentRange.items[0]?.date satisfies string | undefined;
-  appointmentDetail?.items satisfies Appointment | null;
+  appointmentDetail?.items satisfies Appointment | undefined;
   appointmentAudit?.items[0]?.auditReason satisfies string | undefined;
   patients.items[0] satisfies Patient | undefined;
   (await client.updatePatientInsurance("pat-001", patientInsuranceRequest)) satisfies Patient;

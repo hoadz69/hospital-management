@@ -5,18 +5,21 @@ type NavItem = {
   enabled: boolean;
   icon: string;
   count?: string;
+  featured?: boolean;
 };
 
+// Danh mục điều hướng chính Owner Admin: nổi bật Toàn cảnh dự án và kích hoạt đầy đủ 6 phân hệ V3 mới.
 const navItems: NavItem[] = [
+  { label: "Toàn cảnh dự án", to: "/overview", enabled: true, icon: "◈", count: "V3", featured: true },
   { label: "Tổng quan", to: "/dashboard", enabled: true, icon: "▥" },
   { label: "Phòng khám", to: "/clinics", enabled: true, icon: "▣", count: "248" },
   { label: "Gói & module", to: "/plans", enabled: true, icon: "▦", count: "3" },
-  { label: "Tên miền", to: "", enabled: false, icon: "◎" },
-  { label: "Mẫu giao diện", to: "", enabled: false, icon: "◫" },
-  { label: "Thanh toán", to: "", enabled: false, icon: "▤" },
-  { label: "Báo cáo", to: "", enabled: false, icon: "▧" },
-  { label: "Nhật ký", to: "", enabled: false, icon: "☷" },
-  { label: "Cài đặt", to: "", enabled: false, icon: "⚙" }
+  { label: "Tên miền", to: "/domains", enabled: true, icon: "◎" },
+  { label: "Mẫu giao diện", to: "/templates", enabled: true, icon: "◫", count: "6" },
+  { label: "Thanh toán", to: "/billing", enabled: true, icon: "▤" },
+  { label: "Báo cáo", to: "/monitoring", enabled: true, icon: "▧", count: "13" },
+  { label: "Nhật ký", to: "/audit-logs", enabled: true, icon: "☷" },
+  { label: "Cài đặt", to: "/settings", enabled: true, icon: "⚙" }
 ];
 
 const emit = defineEmits<{
@@ -39,7 +42,13 @@ function handleNavigate() {
 
     <nav class="nav-list" aria-label="Điều hướng Owner Admin">
       <template v-for="item in navItems" :key="item.label">
-        <RouterLink v-if="item.enabled" class="nav-item" :to="item.to" @click="handleNavigate">
+        <RouterLink
+          v-if="item.enabled"
+          class="nav-item"
+          :class="{ 'nav-item--featured': item.featured }"
+          :to="item.to"
+          @click="handleNavigate"
+        >
           <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
           <span class="nav-label">{{ item.label }}</span>
           <span v-if="item.count" class="count-badge" aria-hidden="true">{{ item.count }}</span>
@@ -148,6 +157,16 @@ function handleNavigate() {
 .brand:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 55%, transparent);
   outline-offset: 2px;
+}
+
+.nav-item--featured {
+  border-color: color-mix(in srgb, var(--color-brand-accent) 34%, transparent);
+  background: color-mix(in srgb, var(--color-brand-accent) 12%, transparent);
+  color: var(--color-surface-elevated);
+}
+
+.nav-item--featured:hover:not(.disabled):not(:disabled) {
+  background: color-mix(in srgb, var(--color-brand-accent) 20%, transparent);
 }
 
 .nav-item.router-link-active {

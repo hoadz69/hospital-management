@@ -11,7 +11,8 @@ const rows: BuilderPublishHistoryRow[] = [
     publishedAt: "22/05/2026 10:30",
     actor: "Mai, Admin",
     summary: 'Updated "hero" copy',
-    isLive: true
+    isLive: true,
+    canRestore: false
   }
 ];
 
