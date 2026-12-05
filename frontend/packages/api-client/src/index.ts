@@ -1,6 +1,7 @@
 export * from "./clinic";
 export * from "./clinicDomainClient";
 export * from "./clinicOperationsClient";
+export * from "./clinicRealtimeClient";
 export * from "./httpClient";
 export * from "./mockTenantClient";
 export * from "./owner";
