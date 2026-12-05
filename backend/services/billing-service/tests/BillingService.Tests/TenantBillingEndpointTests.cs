@@ -206,7 +206,7 @@ public sealed class TenantBillingEndpointTests
     {
         var tenantId = Guid.NewGuid();
         await using var fixture = await CreateFixtureAsync(CreateBillingDetail(tenantId));
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?planChangeWindow=last-30-days");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/owner/tenants/{tenantId}/billing?planChangeWindow=days-31-90");
         request.Headers.Add("X-Owner-Role", RoleNames.OwnerSuperAdmin);
 
         using var response = await fixture.Client.SendAsync(request);

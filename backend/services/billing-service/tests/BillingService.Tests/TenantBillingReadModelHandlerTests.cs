@@ -440,7 +440,7 @@ public sealed class TenantBillingReadModelHandlerTests
 
         Assert.True(result.IsSuccess);
         var planChange = Assert.Single(result.Value!.PlanChanges);
-        Assert.Equal("growth", planChange.ToPlanCode);
+        Assert.Equal("enterprise", planChange.ToPlanCode);
         Assert.NotEmpty(result.Value.Invoices);
         Assert.NotEmpty(result.Value.Payments);
         Assert.NotEmpty(result.Value.Usage);

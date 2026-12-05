@@ -332,6 +332,67 @@ public sealed class ClinicOperationsGatewayEndpointTests
         Assert.Equal("corr-customer-portal-action", fixture.CustomerClient.LastCorrelationId);
     }
 
+    /// <summary>
+    /// Xác nhận GET route audit đọc hồ sơ PII của bệnh nhân forward đúng tenant và correlation ID sang CustomerService.
+    /// </summary>
+    /// <returns>Task hoàn tất sau khi kiểm tra response và telemetry forward.</returns>
+    [Fact]
+    public async Task CustomerListPatientProfileAccessesRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/patients/{patientId}/profile-accesses?limit=10");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-profile-access-list");
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-profile-access-list", fixture.CustomerClient.LastCorrelationId);
+    }
+
+    /// <summary>
+    /// Xác nhận POST route ghi nhận audit đọc hồ sơ PII của bệnh nhân forward đúng tenant và correlation ID sang CustomerService.
+    /// </summary>
+    /// <returns>Task hoàn tất sau khi kiểm tra response và telemetry forward.</returns>
+    [Fact]
+    public async Task CustomerRegisterPatientProfileAccessRoute_ValidTenantHeader_ForwardsToCustomerService()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/patients/{patientId}/profile-accesses");
+        request.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        request.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+        request.Headers.Add(CorrelationIdMiddleware.HeaderName, "corr-customer-profile-access-register");
+        request.Content = JsonContent.Create(new
+        {
+            surface = "patient-detail",
+            auditReason = "Bac si kiem tra ho so benh nhan"
+        });
+
+        using var response = await fixture.Client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<ForwardedResponse>();
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.NotNull(body);
+        Assert.Equal(tenantId, body.TenantId);
+        Assert.Equal(patientId, fixture.CustomerClient.LastPatientId);
+        Assert.Equal(1, fixture.CustomerClient.InvocationCount);
+        Assert.Equal("corr-customer-profile-access-register", fixture.CustomerClient.LastCorrelationId);
+    }
+
     [Fact]
     public async Task CustomerMarkPatientMessageThreadReadRoute_ValidTenantHeader_ForwardsToCustomerService()
     {
@@ -832,6 +893,30 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
         public Task<HttpResponseMessage> GetPatientAsync(Guid tenantId, Guid patientId, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes patient list.");
+
+        public Task<HttpResponseMessage> ListPatientProfileAccessesAsync(Guid tenantId, Guid patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
+
+        public Task<HttpResponseMessage> RegisterPatientProfileAccessAsync(Guid tenantId, Guid patientId, Stream body, string? correlationId, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            LastPatientId = patientId;
+            LastCorrelationId = correlationId;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted)
+            {
+                Content = JsonContent.Create(new ForwardedResponse(tenantId))
+            });
+        }
 
         public Task<HttpResponseMessage> CreatePatientAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes patient list.");

@@ -283,7 +283,14 @@ public class CatalogHandlerTests
             staffId,
             Arg.Is<IReadOnlyList<StaffWorkScheduleEntity>>(items =>
                 items.Count == 2 && items.All(item => item.TenantId == tenantId && item.StaffId == staffId)),
-            Arg.Is<IReadOnlyList<Guid>>(items => items.SequenceEqual(new[] { serviceId })));
+            Arg.Is<IReadOnlyList<Guid>>(items => items.SequenceEqual(new[] { serviceId })),
+            Arg.Is<StaffScheduleAuditEntry?>(audit =>
+                audit != null
+                && audit.TenantId == tenantId
+                && audit.StaffId == staffId
+                && audit.ActionType == "replace-schedule"
+                && audit.ScheduleDayCount == 2
+                && audit.AssignedServiceCount == 1));
     }
 
     [Fact]
