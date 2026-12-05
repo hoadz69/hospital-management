@@ -21,6 +21,21 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
     public const string ContextItemKey = "ClinicSaaS.AuthRbacPlaceholder";
 
     /// <summary>
+    /// Key lưu lý do xung đột vai trò trên route hub để endpoint guard từ chối HTTP 403.
+    /// </summary>
+    public const string RoleConflictItemKey = "ClinicSaaS.AuthRbacRoleConflict";
+
+    /// <summary>
+    /// Header placeholder truyền vai trò clinic admin.
+    /// </summary>
+    public const string ClinicRoleHeaderName = "X-Clinic-Role";
+
+    /// <summary>
+    /// Header placeholder truyền vai trò owner super admin.
+    /// </summary>
+    public const string OwnerRoleHeaderName = "X-Owner-Role";
+
+    /// <summary>
     /// Tạo context RBAC placeholder để endpoint/system endpoint có thể inspect.
     /// </summary>
     /// <param name="context">HttpContext của request hiện tại.</param>
@@ -45,7 +60,16 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             .ToArray() ?? [];
         var tenantScope = endpoint?.Metadata.GetMetadata<TenantScopeMetadata>()?.Scope
             ?? TenantEndpointScope.Unspecified;
-        var userContext = ResolveUserContext(context, tenantContextAccessor.Current);
+        var userContext = ResolveUserContext(context, tenantContextAccessor.Current, out var roleConflictReason);
+
+        if (!string.IsNullOrWhiteSpace(roleConflictReason))
+        {
+            context.Items[RoleConflictItemKey] = roleConflictReason;
+        }
+        else
+        {
+            context.Items.Remove(RoleConflictItemKey);
+        }
 
         userContextAccessor.SetCurrent(userContext);
         context.Items[ContextItemKey] = new AuthRbacPlaceholderContext(
@@ -62,47 +86,51 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static UserContext ResolveUserContext(HttpContext context, TenantContext tenantContext)
+    private static UserContext ResolveUserContext(
+        HttpContext context,
+        TenantContext tenantContext,
+        out string? roleConflictReason)
     {
+        roleConflictReason = null;
         var user = context.User;
         var roles = ReadClaimValues(user, ClaimTypes.Role, "role", "roles").ToArray();
         var permissions = ReadClaimValues(user, "permission", "permissions", "scope", "scp").ToArray();
         var userId = FirstClaimValue(user, ClaimTypes.NameIdentifier, "sub", "user_id");
         var email = FirstClaimValue(user, ClaimTypes.Email, "email");
-        var resolvedFromBearer = false;
+        var isHubRequest = IsHubRequest(context);
+        var source = "http-context-claims-placeholder";
 
-        if (roles.Length == 0
-            || permissions.Length == 0
-            || string.IsNullOrWhiteSpace(userId)
-            || string.IsNullOrWhiteSpace(email))
+        JwtPayloadClaims? bearerClaims = null;
+        JwtPayloadClaims? accessTokenClaims = null;
+
+        if (user.Identity?.IsAuthenticated != true)
         {
-            var bearerClaims = TryReadBearerPayloadClaims(context);
-            if (bearerClaims is not null)
-            {
-                if (roles.Length == 0 && bearerClaims.Roles.Length > 0)
-                {
-                    roles = bearerClaims.Roles;
-                    resolvedFromBearer = true;
-                }
+            bearerClaims = TryReadBearerPayloadClaims(context);
+            // Chỉ đọc ?access_token= cho SignalR hub routes (/hubs*), tuyệt đối không đọc trên route thường.
+            accessTokenClaims = isHubRequest ? TryReadAccessTokenQueryPayloadClaims(context) : null;
 
-                if (permissions.Length == 0 && bearerClaims.Permissions.Length > 0)
-                {
-                    permissions = bearerClaims.Permissions;
-                    resolvedFromBearer = true;
-                }
+            ApplyFallbackClaims(
+                bearerClaims,
+                "jwt-bearer-placeholder",
+                ref roles,
+                ref permissions,
+                ref userId,
+                ref email,
+                ref source);
 
-                if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(bearerClaims.UserId))
-                {
-                    userId = bearerClaims.UserId;
-                    resolvedFromBearer = true;
-                }
+            ApplyFallbackClaims(
+                accessTokenClaims,
+                "jwt-hub-access-token-placeholder",
+                ref roles,
+                ref permissions,
+                ref userId,
+                ref email,
+                ref source);
+        }
 
-                if (string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(bearerClaims.Email))
-                {
-                    email = bearerClaims.Email;
-                    resolvedFromBearer = true;
-                }
-            }
+        if (isHubRequest)
+        {
+            roleConflictReason = DetectHubRoleConflict(context, roles, bearerClaims, accessTokenClaims);
         }
 
         var tenant = tenantContext.HasTenant
@@ -125,7 +153,108 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             roles,
             permissions,
             user.Identity?.IsAuthenticated == true,
-            Source: resolvedFromBearer ? "jwt-bearer-placeholder" : "http-context-claims-placeholder");
+            Source: source);
+    }
+
+    private static void ApplyFallbackClaims(
+        JwtPayloadClaims? claims,
+        string candidateSource,
+        ref string[] roles,
+        ref string[] permissions,
+        ref string? userId,
+        ref string? email,
+        ref string source)
+    {
+        if (claims is null)
+        {
+            return;
+        }
+
+        var applied = false;
+
+        if (roles.Length == 0 && claims.Roles.Length > 0)
+        {
+            roles = claims.Roles;
+            applied = true;
+        }
+
+        if (permissions.Length == 0 && claims.Permissions.Length > 0)
+        {
+            permissions = claims.Permissions;
+            applied = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(claims.UserId))
+        {
+            userId = claims.UserId;
+            applied = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(claims.Email))
+        {
+            email = claims.Email;
+            applied = true;
+        }
+
+        if (applied && string.Equals(source, "http-context-claims-placeholder", StringComparison.Ordinal))
+        {
+            source = candidateSource;
+        }
+    }
+
+    private static string? DetectHubRoleConflict(
+        HttpContext context,
+        string[] resolvedJwtOrPrincipalRoles,
+        JwtPayloadClaims? bearerClaims,
+        JwtPayloadClaims? accessTokenClaims)
+    {
+        if (bearerClaims is { Roles.Length: > 0 }
+            && accessTokenClaims is { Roles.Length: > 0 }
+            && !AreRoleSetsEquivalent(bearerClaims.Roles, accessTokenClaims.Roles))
+        {
+            return "Bearer token and access_token query carry conflicting roles.";
+        }
+
+        var clinicHeaderRole = context.Request.Headers[ClinicRoleHeaderName].FirstOrDefault();
+        var ownerHeaderRole = context.Request.Headers[OwnerRoleHeaderName].FirstOrDefault();
+
+        if (!string.IsNullOrWhiteSpace(clinicHeaderRole)
+            && !string.IsNullOrWhiteSpace(ownerHeaderRole)
+            && !string.Equals(clinicHeaderRole.Trim(), ownerHeaderRole.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{ClinicRoleHeaderName} and {OwnerRoleHeaderName} headers conflict.";
+        }
+
+        if (resolvedJwtOrPrincipalRoles.Length > 0)
+        {
+            if (!string.IsNullOrWhiteSpace(clinicHeaderRole)
+                && !resolvedJwtOrPrincipalRoles.Contains(clinicHeaderRole.Trim(), StringComparer.OrdinalIgnoreCase))
+            {
+                return $"{ClinicRoleHeaderName} header conflicts with JWT role claim.";
+            }
+
+            if (!string.IsNullOrWhiteSpace(ownerHeaderRole)
+                && !resolvedJwtOrPrincipalRoles.Contains(ownerHeaderRole.Trim(), StringComparer.OrdinalIgnoreCase))
+            {
+                return $"{OwnerRoleHeaderName} header conflicts with JWT role claim.";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool AreRoleSetsEquivalent(string[] left, string[] right)
+    {
+        var leftSet = new HashSet<string>(left, StringComparer.OrdinalIgnoreCase);
+        var rightSet = new HashSet<string>(right, StringComparer.OrdinalIgnoreCase);
+        return leftSet.SetEquals(rightSet);
+    }
+
+    private static bool IsHubRequest(HttpContext context)
+    {
+        return context.Request.Path.StartsWithSegments(
+            TenantContextMiddleware.HubPathPrefix,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? FirstClaimValue(ClaimsPrincipal user, params string[] claimTypes)
@@ -144,7 +273,7 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             .Distinct(StringComparer.Ordinal);
     }
 
-    private static BearerPayloadClaims? TryReadBearerPayloadClaims(HttpContext context)
+    private static JwtPayloadClaims? TryReadBearerPayloadClaims(HttpContext context)
     {
         var authorization = context.Request.Headers.Authorization.FirstOrDefault();
 
@@ -155,6 +284,19 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         }
 
         var token = authorization["Bearer ".Length..].Trim();
+        return TryReadJwtPayloadClaims(token);
+    }
+
+    private static JwtPayloadClaims? TryReadAccessTokenQueryPayloadClaims(HttpContext context)
+    {
+        var token = context.Request.Query[TenantContextMiddleware.AccessTokenQueryName].FirstOrDefault();
+        return string.IsNullOrWhiteSpace(token)
+            ? null
+            : TryReadJwtPayloadClaims(token.Trim());
+    }
+
+    private static JwtPayloadClaims? TryReadJwtPayloadClaims(string token)
+    {
         var parts = token.Split('.');
 
         if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]))
@@ -178,7 +320,7 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             var userId = FirstJsonClaimValue(root, "sub", "user_id", ClaimTypes.NameIdentifier);
             var email = FirstJsonClaimValue(root, "email", ClaimTypes.Email);
 
-            return new BearerPayloadClaims(userId, email, roles, permissions);
+            return new JwtPayloadClaims(userId, email, roles, permissions);
         }
         catch (FormatException)
         {
@@ -276,7 +418,7 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         return Convert.FromBase64String(base64);
     }
 
-    private sealed record BearerPayloadClaims(
+    private sealed record JwtPayloadClaims(
         string? UserId,
         string? Email,
         string[] Roles,

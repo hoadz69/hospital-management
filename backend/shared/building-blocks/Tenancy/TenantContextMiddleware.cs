@@ -21,6 +21,21 @@ public class TenantContextMiddleware(RequestDelegate next)
     public const string TenantClaimName = "tenant_id";
 
     /// <summary>
+    /// Tiền tố đường dẫn dành cho các SignalR Hub được phép đọc access_token từ query string.
+    /// </summary>
+    public const string HubPathPrefix = "/hubs";
+
+    /// <summary>
+    /// Tên query parameter chứa JWT cho kết nối SignalR WebSocket từ trình duyệt.
+    /// </summary>
+    public const string AccessTokenQueryName = "access_token";
+
+    /// <summary>
+    /// Key lưu tenant context đã resolve trong HttpContext.Items để Hub invocation có thể đọc lại.
+    /// </summary>
+    public const string ContextItemKey = "ClinicSaaS.TenantContext";
+
+    /// <summary>
     /// Resolve tenant context trước khi endpoint xử lý request.
     /// </summary>
     /// <param name="context">HttpContext của request hiện tại.</param>
@@ -41,11 +56,13 @@ public class TenantContextMiddleware(RequestDelegate next)
         if (endpointScope == TenantEndpointScope.Platform)
         {
             tenantContextAccessor.SetCurrent(TenantContext.Platform);
+            context.Items[ContextItemKey] = TenantContext.Platform;
             await next(context);
             return;
         }
 
         tenantContextAccessor.SetCurrent(resolution.TenantContext);
+        context.Items[ContextItemKey] = resolution.TenantContext;
 
         if (endpointScope == TenantEndpointScope.Tenant && !tenantContextAccessor.HasTenant)
         {
@@ -63,14 +80,28 @@ public class TenantContextMiddleware(RequestDelegate next)
     {
         var headerTenantId = context.Request.Headers[TenantHeaderName].FirstOrDefault();
         var principalClaimTenantId = context.User.FindFirst(TenantClaimName)?.Value;
-        var jwtPlaceholderTenantId = string.IsNullOrWhiteSpace(principalClaimTenantId)
-            ? TryReadTenantIdFromBearerTokenPlaceholder(context)
+        var bearerClaimTenantId = TryReadTenantIdFromBearerTokenPlaceholder(context);
+        // Chỉ đọc ?access_token= cho SignalR hub routes (/hubs*), tuyệt đối không đọc trên API thường hay ?tenantId=.
+        var accessTokenClaimTenantId = IsHubRequest(context)
+            ? TryReadTenantIdFromAccessTokenQueryPlaceholder(context)
             : null;
-        var claimTenantId = principalClaimTenantId ?? jwtPlaceholderTenantId;
+
+        if (!string.IsNullOrWhiteSpace(bearerClaimTenantId)
+            && !string.IsNullOrWhiteSpace(accessTokenClaimTenantId)
+            && !AreTenantIdsEquivalent(bearerClaimTenantId, accessTokenClaimTenantId))
+        {
+            return TenantResolutionResult.NotResolved(
+                "Bearer token and access_token query carry conflicting tenant_id claims.");
+        }
+
+        var claimTenantId = FirstNonWhiteSpace(
+            principalClaimTenantId,
+            bearerClaimTenantId,
+            accessTokenClaimTenantId);
 
         if (!string.IsNullOrWhiteSpace(headerTenantId)
             && !string.IsNullOrWhiteSpace(claimTenantId)
-            && !string.Equals(headerTenantId.Trim(), claimTenantId.Trim(), StringComparison.Ordinal))
+            && !AreTenantIdsEquivalent(headerTenantId, claimTenantId))
         {
             return TenantResolutionResult.NotResolved(
                 $"{TenantHeaderName} does not match JWT claim {TenantClaimName}.");
@@ -86,14 +117,44 @@ public class TenantContextMiddleware(RequestDelegate next)
             return TenantResolutionResult.Resolved(principalClaimTenantId.Trim(), $"jwt:{TenantClaimName}");
         }
 
-        if (!string.IsNullOrWhiteSpace(jwtPlaceholderTenantId))
+        if (!string.IsNullOrWhiteSpace(bearerClaimTenantId))
         {
             return TenantResolutionResult.Resolved(
-                jwtPlaceholderTenantId.Trim(),
+                bearerClaimTenantId.Trim(),
                 $"jwt:{TenantClaimName}:unvalidated-placeholder");
         }
 
+        if (!string.IsNullOrWhiteSpace(accessTokenClaimTenantId))
+        {
+            return TenantResolutionResult.Resolved(
+                accessTokenClaimTenantId.Trim(),
+                $"jwt:{TenantClaimName}:hub-access-token-placeholder");
+        }
+
         return TenantResolutionResult.Unresolved();
+    }
+
+    private static bool IsHubRequest(HttpContext context)
+    {
+        return context.Request.Path.StartsWithSegments(HubPathPrefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? FirstNonWhiteSpace(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static bool AreTenantIdsEquivalent(string left, string right)
+    {
+        var trimmedLeft = left.Trim();
+        var trimmedRight = right.Trim();
+
+        if (Guid.TryParse(trimmedLeft, out var leftGuid) && Guid.TryParse(trimmedRight, out var rightGuid))
+        {
+            return leftGuid == rightGuid;
+        }
+
+        return string.Equals(trimmedLeft, trimmedRight, StringComparison.Ordinal);
     }
 
     private static string? TryReadTenantIdFromBearerTokenPlaceholder(HttpContext context)
@@ -107,9 +168,22 @@ public class TenantContextMiddleware(RequestDelegate next)
         }
 
         var token = authorization["Bearer ".Length..].Trim();
+        return TryReadTenantIdFromJwtToken(token);
+    }
+
+    private static string? TryReadTenantIdFromAccessTokenQueryPlaceholder(HttpContext context)
+    {
+        var token = context.Request.Query[AccessTokenQueryName].FirstOrDefault();
+        return string.IsNullOrWhiteSpace(token)
+            ? null
+            : TryReadTenantIdFromJwtToken(token.Trim());
+    }
+
+    private static string? TryReadTenantIdFromJwtToken(string token)
+    {
         var parts = token.Split('.');
 
-        if (parts.Length < 2)
+        if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]))
         {
             return null;
         }
@@ -118,6 +192,11 @@ public class TenantContextMiddleware(RequestDelegate next)
         {
             var payloadJson = Encoding.UTF8.GetString(DecodeBase64Url(parts[1]));
             using var payload = JsonDocument.Parse(payloadJson);
+
+            if (payload.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
             if (payload.RootElement.TryGetProperty(TenantClaimName, out var tenantClaim)
                 && tenantClaim.ValueKind == JsonValueKind.String)
