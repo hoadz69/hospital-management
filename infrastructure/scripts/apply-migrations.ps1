@@ -1,11 +1,23 @@
 ﻿<#
 .SYNOPSIS
-Áp dụng tuần tự toàn bộ 36 file SQL migrations của 9 backend services theo đúng thứ tự phụ thuộc.
+Áp dụng tuần tự toàn bộ SQL migrations của các backend services theo đúng thứ tự phụ thuộc,
+có tùy chọn khôi phục backup PostgreSQL (pg_dump hoặc pg_dumpall) và MongoDB (mongodump .tar.gz) trước đó.
 
 .DESCRIPTION
-Hỗ trợ chạy trên Docker PostgreSQL cục bộ (-Mode LocalDocker) hoặc qua SSH tới server đích (-Mode RemoteSsh).
-Có thể nạp trước file backup SQL qua -RestoreBackupPath trước khi chạy migrations.
-Không lưu trữ secret, mật khẩu hay IP thật trong script; đọc cấu hình SSH từ deploy.local.ps1 hoặc biến môi trường.
+- Hỗ trợ Docker PostgreSQL cục bộ (-Mode LocalDocker) hoặc qua SSH tới server đích (-Mode RemoteSsh).
+- Mọi migration đều idempotent (CREATE ... IF NOT EXISTS, ADD COLUMN IF NOT EXISTS, DROP CONSTRAINT IF EXISTS),
+  nên có thể chạy nối sau khi restore backup cũ để bù phần schema còn thiếu.
+- Backup dạng cluster dump (pg_dumpall) chứa CREATE ROLE / CREATE DATABASE nên bắt buộc dùng -ResetDatabase:
+  script sẽ DROP database đích rồi nạp lại, đồng thời lọc bỏ các lệnh CREATE/ALTER ROLE để giữ nguyên
+  user/mật khẩu local (không ghi đè mật khẩu dev bằng hash của server).
+- Không lưu secret, mật khẩu hay IP thật trong script; cấu hình SSH đọc từ deploy.local.ps1 hoặc biến môi trường.
+  Mật khẩu MongoDB được đọc ngay bên trong container qua biến MONGO_INITDB_ROOT_*.
+
+.EXAMPLE
+.\infrastructure\scripts\apply-migrations.ps1 -DryRun
+
+.EXAMPLE
+.\infrastructure\scripts\apply-migrations.ps1 -Mode LocalDocker -RestoreBackupPath "d:\project\database\backup_postgres.sql" -ResetDatabase -RestoreMongoArchivePath "d:\project\database\backup_mongo.tar.gz"
 #>
 param(
     [ValidateSet("LocalDocker", "RemoteSsh")]
@@ -13,7 +25,11 @@ param(
     [string]$PostgresContainer = "clinic-saas-postgres",
     [string]$PostgresDatabase = "clinic_saas_dev",
     [string]$PostgresUser = "clinic_dev",
+    [string]$MongoContainer = "clinic-saas-mongodb",
+    [string]$MongoDatabase = "clinic_saas_cms_dev",
     [string]$RestoreBackupPath = "",
+    [string]$RestoreMongoArchivePath = "",
+    [switch]$ResetDatabase,
     [switch]$DryRun
 )
 
@@ -22,7 +38,8 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $deployLocal = Join-Path $repoRoot "deploy.local.ps1"
 
-# Thứ tự phụ thuộc bắt buộc của 9 services (tổng 36 file SQL migrations).
+# Thứ tự phụ thuộc bắt buộc giữa các service có SQL migrations.
+# Khi thêm service mới có thư mục Migrations, phải bổ sung vào danh sách này (script sẽ fail nếu thiếu).
 $orderedServices = @(
     "tenant-service",
     "identity-service",
@@ -74,59 +91,147 @@ function Test-TcpPort {
     }
 }
 
-function Invoke-SqlFile {
+# Gửi một đoạn SQL tới psql của container PostgreSQL (local hoặc remote qua SSH), dừng ngay khi có lỗi.
+function Invoke-SqlText {
     param(
-        [string]$FilePath,
+        [string]$SqlText,
         [string]$Label,
-        [string]$ExecutionMode,
-        [string]$ContainerName,
-        [string]$DatabaseName,
-        [string]$UserName,
-        [string]$SshKey,
-        [string]$SshTarget,
-        [int]$SshPort
+        [string]$DatabaseName
     )
-
-    if (-not (Test-Path $FilePath)) {
-        throw "SQL file not found: $FilePath"
-    }
 
     Write-Host ("Applying {0}..." -f $Label)
     if ($DryRun) {
         return
     }
 
-    $sqlBytes = [System.IO.File]::ReadAllBytes($FilePath)
-    $sqlBase64 = [Convert]::ToBase64String($sqlBytes)
-
-    if ($ExecutionMode -eq "LocalDocker") {
-        $sqlText = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8)
-        $sqlText | & docker exec -i $ContainerName psql -v ON_ERROR_STOP=1 -U $UserName -d $DatabaseName
+    if ($Mode -eq "LocalDocker") {
+        $SqlText | & docker exec -i $PostgresContainer psql -q -v ON_ERROR_STOP=1 -U $PostgresUser -d $DatabaseName
         if ($LASTEXITCODE -ne 0) {
-            throw "Local Docker migration failed at: $Label"
+            throw "Local Docker SQL execution failed at: $Label"
         }
         return
     }
 
-    $remoteCmd = "base64 -d | docker exec -i '$ContainerName' psql -v ON_ERROR_STOP=1 -U '$UserName' -d '$DatabaseName'"
-    $sqlBase64 | & ssh -p $SshPort -i $SshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $SshTarget $remoteCmd
+    $sqlBase64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($SqlText))
+    $remoteCmd = "base64 -d | docker exec -i '$PostgresContainer' psql -q -v ON_ERROR_STOP=1 -U '$PostgresUser' -d '$DatabaseName'"
+    $sqlBase64 | & ssh -p $script:sshPort -i $script:sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $script:sshTarget $remoteCmd
     if ($LASTEXITCODE -ne 0) {
-        throw "Remote SSH migration failed at: $Label"
+        throw "Remote SSH SQL execution failed at: $Label"
     }
+}
+
+# Chuẩn bị nội dung backup PostgreSQL: nhận diện pg_dumpall và lọc các lệnh role/meta không an toàn khi nạp lại.
+function Get-PostgresRestorePlan {
+    param([string]$BackupPath)
+
+    $text = [System.IO.File]::ReadAllText($BackupPath, [System.Text.Encoding]::UTF8)
+    $isClusterDump = $text.Contains("PostgreSQL database cluster dump")
+
+    if (-not $isClusterDump) {
+        return [PSCustomObject]@{
+            IsClusterDump = $false
+            SqlText = $text
+            TargetDatabase = $PostgresDatabase
+            RemovedLines = 0
+        }
+    }
+
+    $dumpDatabases = [regex]::Matches($text, '(?m)^CREATE DATABASE\s+"?([A-Za-z0-9_]+)"?') | ForEach-Object { $_.Groups[1].Value }
+    if ($dumpDatabases -notcontains $PostgresDatabase) {
+        throw ("Cluster dump does not contain database '{0}' (found: {1})." -f $PostgresDatabase, ($dumpDatabases -join ", "))
+    }
+
+    # Lọc CREATE/ALTER ROLE (giữ user + mật khẩu local) và meta-command \restrict/\unrestrict
+    # (chỉ psql >= 17.6/16.10 hiểu; backup do chính hệ thống tạo nên an toàn khi bỏ qua).
+    $removed = 0
+    $keptLines = New-Object System.Collections.Generic.List[string]
+    foreach ($line in ($text -split "`r?`n")) {
+        if ($line -match '^(CREATE|ALTER) ROLE\s' -or $line -match '^\\(restrict|unrestrict)\b') {
+            $removed++
+            continue
+        }
+        $keptLines.Add($line)
+    }
+
+    return [PSCustomObject]@{
+        IsClusterDump = $true
+        SqlText = ($keptLines -join "`n")
+        TargetDatabase = "postgres"
+        RemovedLines = $removed
+    }
+}
+
+function Restore-MongoArchive {
+    param([string]$ArchivePath)
+
+    if ($Mode -ne "LocalDocker") {
+        throw "-RestoreMongoArchivePath currently supports -Mode LocalDocker only."
+    }
+
+    $listing = & tar -tzf $ArchivePath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Cannot read Mongo archive (tar.gz expected): $ArchivePath"
+    }
+
+    $dumpRoot = ($listing | Select-Object -First 1).TrimEnd("/")
+    if (-not ($listing -match ("^{0}/{1}/" -f [regex]::Escape($dumpRoot), [regex]::Escape($MongoDatabase)))) {
+        throw ("Mongo archive does not contain database folder '{0}'." -f $MongoDatabase)
+    }
+
+    Write-Host ("Restoring MongoDB database '{0}' from {1} (folder '{2}', --drop, chỉ namespace {0}.*)..." -f $MongoDatabase, [System.IO.Path]::GetFileName($ArchivePath), $dumpRoot)
+    if ($DryRun) {
+        return
+    }
+
+    $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("clinic-mongo-restore-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $tempDir | Out-Null
+    try {
+        & tar -xzf $ArchivePath -C $tempDir
+        if ($LASTEXITCODE -ne 0) { throw "Failed to extract Mongo archive." }
+
+        & docker exec $MongoContainer rm -rf /tmp/clinic_mongo_restore
+        & docker cp (Join-Path $tempDir $dumpRoot) ("{0}:/tmp/clinic_mongo_restore" -f $MongoContainer)
+        if ($LASTEXITCODE -ne 0) { throw "Failed to copy Mongo dump into container $MongoContainer." }
+
+        # Mật khẩu chỉ được đọc bên trong container, không đi qua command line của host.
+        $restoreCmd = 'mongorestore --quiet --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --drop --nsInclude "' + $MongoDatabase + '.*" /tmp/clinic_mongo_restore'
+        & docker exec $MongoContainer sh -c $restoreCmd
+        if ($LASTEXITCODE -ne 0) { throw "mongorestore failed for database $MongoDatabase." }
+    }
+    finally {
+        & docker exec $MongoContainer rm -rf /tmp/clinic_mongo_restore 2>$null
+        Remove-Item -Recurse -Force $tempDir -ErrorAction SilentlyContinue
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 1. Thu thập migrations theo thứ tự phụ thuộc và kiểm tra không bỏ sót service.
+# ---------------------------------------------------------------------------
+$servicesRoot = Join-Path $repoRoot "backend\services"
+$servicesWithMigrations = Get-ChildItem -Path $servicesRoot -Directory | Where-Object {
+    $srcPath = Join-Path $_.FullName "src"
+    (Test-Path $srcPath) -and (Get-ChildItem -Path $srcPath -Recurse -Filter "*.sql" -ErrorAction SilentlyContinue |
+        Where-Object { $_.DirectoryName -match '[\\/]Migrations$' -and $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } |
+        Select-Object -First 1)
+} | ForEach-Object { $_.Name }
+
+$unorderedServices = $servicesWithMigrations | Where-Object { $orderedServices -notcontains $_ }
+if ($unorderedServices) {
+    throw ("Services with SQL migrations are missing from the dependency order list: {0}" -f ($unorderedServices -join ", "))
 }
 
 $migrationFiles = New-Object System.Collections.Generic.List[object]
 foreach ($serviceName in $orderedServices) {
-    $serviceRoot = Join-Path $repoRoot ("backend\services\{0}\src" -f $serviceName)
+    $serviceRoot = Join-Path $servicesRoot ("{0}\src" -f $serviceName)
     if (-not (Test-Path $serviceRoot)) {
         throw "Service source folder not found: $serviceRoot"
     }
 
     $serviceSqlFiles = Get-ChildItem -Path $serviceRoot -Recurse -Filter "*.sql" |
-        Where-Object { $_.DirectoryName -match '[\\/]Migrations$' } |
+        Where-Object { $_.DirectoryName -match '[\\/]Migrations$' -and $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } |
         Sort-Object -Property Name
 
-    if (-not $serviceSqlFiles -or $serviceSqlFiles.Count -eq 0) {
+    if (-not $serviceSqlFiles -or @($serviceSqlFiles).Count -eq 0) {
         throw "No SQL migration files found for service: $serviceName"
     }
 
@@ -139,15 +244,14 @@ foreach ($serviceName in $orderedServices) {
     }
 }
 
-if ($migrationFiles.Count -ne 36) {
-    throw ("Expected 36 SQL migration files across 9 services, but found {0}." -f $migrationFiles.Count)
-}
-
 Write-Host ("Discovered {0} SQL migrations across {1} services." -f $migrationFiles.Count, $orderedServices.Count)
 
-$sshKey = ""
-$sshTarget = ""
-$sshPort = 22
+# ---------------------------------------------------------------------------
+# 2. Chuẩn bị kết nối (SSH hoặc Docker local).
+# ---------------------------------------------------------------------------
+$script:sshKey = ""
+$script:sshTarget = ""
+$script:sshPort = 22
 
 if ($Mode -eq "RemoteSsh") {
     if (Test-Path $deployLocal) {
@@ -155,62 +259,83 @@ if ($Mode -eq "RemoteSsh") {
         Write-Host "deploy.local.ps1: LOADED"
     }
 
-    $sshKey = [Environment]::GetEnvironmentVariable("SSH_KEY_PATH")
+    $script:sshKey = [Environment]::GetEnvironmentVariable("SSH_KEY_PATH")
     $deployHost = [Environment]::GetEnvironmentVariable("DEPLOY_HOST")
     $deployUser = [Environment]::GetEnvironmentVariable("DEPLOY_USER")
-    $sshPort = Resolve-SshPort
+    $script:sshPort = Resolve-SshPort
 
-    if ([string]::IsNullOrWhiteSpace($sshKey) -or [string]::IsNullOrWhiteSpace($deployHost) -or [string]::IsNullOrWhiteSpace($deployUser)) {
+    if ([string]::IsNullOrWhiteSpace($script:sshKey) -or [string]::IsNullOrWhiteSpace($deployHost) -or [string]::IsNullOrWhiteSpace($deployUser)) {
         throw "DEPLOY_HOST, DEPLOY_USER and SSH_KEY_PATH must be set for -Mode RemoteSsh."
     }
 
-    if (-not (Test-Path $sshKey)) {
+    if (-not (Test-Path $script:sshKey)) {
         throw "SSH_KEY_PATH does not point to an existing key file."
     }
 
-    if (-not $DryRun) {
-        if (-not (Test-TcpPort -TargetHost $deployHost -Port $sshPort)) {
-            throw ("TCP connectivity check failed for remote SSH port {0}." -f $sshPort)
-        }
+    if (-not $DryRun -and -not (Test-TcpPort -TargetHost $deployHost -Port $script:sshPort)) {
+        throw ("TCP connectivity check failed for remote SSH port {0}." -f $script:sshPort)
     }
 
-    $sshTarget = "${deployUser}@${deployHost}"
-    Write-Host ("Remote SSH mode ready (port {0})." -f $sshPort)
+    $script:sshTarget = "${deployUser}@${deployHost}"
+    Write-Host ("Remote SSH mode ready (port {0})." -f $script:sshPort)
+}
+elseif (-not $DryRun) {
+    $running = & docker ps --filter ("name=^{0}$" -f $PostgresContainer) --format "{{.Names}}" 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($running)) {
+        throw ("PostgreSQL container '{0}' is not running. Start Docker Desktop and run infrastructure\scripts\dev-up.ps1 first." -f $PostgresContainer)
+    }
 }
 
+# ---------------------------------------------------------------------------
+# 3. (Tùy chọn) Khôi phục backup PostgreSQL.
+# ---------------------------------------------------------------------------
 if (-not [string]::IsNullOrWhiteSpace($RestoreBackupPath)) {
     $resolvedBackup = (Resolve-Path $RestoreBackupPath).Path
-    Invoke-SqlFile `
-        -FilePath $resolvedBackup `
-        -Label ("backup:{0}" -f [System.IO.Path]::GetFileName($resolvedBackup)) `
-        -ExecutionMode $Mode `
-        -ContainerName $PostgresContainer `
-        -DatabaseName $PostgresDatabase `
-        -UserName $PostgresUser `
-        -SshKey $sshKey `
-        -SshTarget $sshTarget `
-        -SshPort $sshPort
+    $plan = Get-PostgresRestorePlan -BackupPath $resolvedBackup
+    $backupName = [System.IO.Path]::GetFileName($resolvedBackup)
+
+    if ($plan.IsClusterDump) {
+        if (-not $ResetDatabase) {
+            throw ("{0} is a pg_dumpall cluster dump (contains CREATE DATABASE). Re-run with -ResetDatabase to drop and recreate '{1}'." -f $backupName, $PostgresDatabase)
+        }
+
+        Write-Host ("Cluster dump detected: filtered {0} role/meta lines (CREATE/ALTER ROLE, \restrict)." -f $plan.RemovedLines)
+        Invoke-SqlText `
+            -SqlText ('DROP DATABASE IF EXISTS "{0}" WITH (FORCE);' -f $PostgresDatabase) `
+            -Label ("reset:drop database {0}" -f $PostgresDatabase) `
+            -DatabaseName "postgres"
+    }
+    elseif ($ResetDatabase) {
+        Invoke-SqlText `
+            -SqlText ('DROP DATABASE IF EXISTS "{0}" WITH (FORCE); CREATE DATABASE "{0}" OWNER "{1}";' -f $PostgresDatabase, $PostgresUser) `
+            -Label ("reset:recreate database {0}" -f $PostgresDatabase) `
+            -DatabaseName "postgres"
+    }
+
+    Invoke-SqlText -SqlText $plan.SqlText -Label ("backup:{0}" -f $backupName) -DatabaseName $plan.TargetDatabase
 }
 
+# ---------------------------------------------------------------------------
+# 4. Áp dụng migrations idempotent theo thứ tự phụ thuộc.
+# ---------------------------------------------------------------------------
 $index = 0
 foreach ($migration in $migrationFiles) {
     $index++
     $label = ("[{0:D2}/{1:D2}] {2}/{3}" -f $index, $migrationFiles.Count, $migration.Service, $migration.Name)
-    Invoke-SqlFile `
-        -FilePath $migration.FullPath `
-        -Label $label `
-        -ExecutionMode $Mode `
-        -ContainerName $PostgresContainer `
-        -DatabaseName $PostgresDatabase `
-        -UserName $PostgresUser `
-        -SshKey $sshKey `
-        -SshTarget $sshTarget `
-        -SshPort $sshPort
+    $sqlText = [System.IO.File]::ReadAllText($migration.FullPath, [System.Text.Encoding]::UTF8)
+    Invoke-SqlText -SqlText $sqlText -Label $label -DatabaseName $PostgresDatabase
+}
+
+# ---------------------------------------------------------------------------
+# 5. (Tùy chọn) Khôi phục MongoDB CMS.
+# ---------------------------------------------------------------------------
+if (-not [string]::IsNullOrWhiteSpace($RestoreMongoArchivePath)) {
+    Restore-MongoArchive -ArchivePath (Resolve-Path $RestoreMongoArchivePath).Path
 }
 
 if ($DryRun) {
-    Write-Host "DRY RUN COMPLETE: 36 migrations verified in dependency order."
+    Write-Host ("DRY RUN COMPLETE: {0} migrations verified in dependency order." -f $migrationFiles.Count)
 }
 else {
-    Write-Host "MIGRATIONS COMPLETE: 36 migrations applied successfully."
+    Write-Host ("MIGRATIONS COMPLETE: {0} migrations applied successfully." -f $migrationFiles.Count)
 }
