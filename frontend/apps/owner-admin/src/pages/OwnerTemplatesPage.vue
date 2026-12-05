@@ -181,9 +181,12 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
           Quản lý 6 mẫu giao diện chuẩn Design Tokens V3 cho hệ thống phòng khám đa chuyên khoa và kiểm soát chế độ áp dụng an toàn.
         </p>
       </div>
-      <RouterLink to="/owner/tenants/onboard">
-        <AppButton label="Dùng mẫu tạo phòng khám" />
-      </RouterLink>
+      <div class="heading-actions">
+        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
+        <RouterLink to="/owner/tenants/onboard">
+          <AppButton label="Dùng mẫu tạo phòng khám" />
+        </RouterLink>
+      </div>
     </section>
 
     <section class="kpi-grid" aria-label="Thống kê thư viện mẫu">
@@ -395,6 +398,13 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 20px;
+}
+
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .kpi-grid {

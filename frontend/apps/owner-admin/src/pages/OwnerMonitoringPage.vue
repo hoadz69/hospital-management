@@ -268,8 +268,7 @@ const groupOptions: { value: ServiceGroup; label: string }[] = [
 const selectedGroup = ref<ServiceGroup>("all");
 const statusFilter = ref<"all" | ServiceHealthStatus>("all");
 const searchQuery = ref("");
-const lastRefreshed = ref("Vừa cập nhật");
-const refreshing = ref(false);
+const previewRefreshNotice = ref<string | null>(null);
 
 const filteredServices = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase();
@@ -301,12 +300,9 @@ const avgErrorRate = computed(() => {
 });
 
 function refreshTelemetry() {
-  refreshing.value = true;
-  const now = new Date();
-  lastRefreshed.value = `Đồng bộ lúc ${now.toLocaleTimeString("vi-VN")}`;
-  setTimeout(() => {
-    refreshing.value = false;
-  }, 240);
+  // Chưa có API telemetry backend: không giả lập cập nhật số liệu mới.
+  previewRefreshNotice.value =
+    "Trang giám sát đang hiển thị dữ liệu mẫu tĩnh (chưa kết nối API telemetry owner), nên số liệu không thay đổi khi làm mới.";
 }
 
 function resetFilters() {
@@ -327,10 +323,17 @@ function resetFilters() {
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill :label="lastRefreshed" tone="info" />
-        <AppButton label="Làm mới telemetry" variant="secondary" :loading="refreshing" @click="refreshTelemetry" />
+        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
+        <AppButton label="Kiểm tra kết nối" variant="secondary" @click="refreshTelemetry" />
       </div>
     </section>
+
+    <StatePanel
+      v-if="previewRefreshNotice"
+      title="Chưa kết nối API giám sát backend"
+      :description="previewRefreshNotice"
+      tone="warning"
+    />
 
     <section class="kpi-grid" aria-label="Chỉ số giám sát hệ thống">
       <KPITile

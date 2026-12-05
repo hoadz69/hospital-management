@@ -1,12 +1,20 @@
 <script setup lang="ts">
 // Trang Thanh toán nền tảng (Owner Billing Overview) bám Figma V3 126:612.
-import type { TenantSummary } from "@clinic-saas/shared-types";
+// Nối trực tiếp listTenants() và ownerBillingClient.getTenantBillingDetail(tenantId); không bịa MRR/hóa đơn từ bảng giá cứng hay index.
+import type {
+  OwnerBillingInvoice,
+  OwnerBillingInvoiceStatus,
+  OwnerTenantBillingDetail,
+  TenantSummary
+} from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
+import { ownerBillingClient } from "../services/ownerBillingClient";
 import { tenantClient } from "../services/tenantClient";
 
 type BillingPlanTier = "starter" | "growth" | "premium" | "enterprise";
-type InvoicePaymentStatus = "paid" | "pending" | "overdue" | "refunding";
+type InvoicePaymentStatus = "paid" | "pending" | "overdue" | "refunding" | "unavailable";
+type BillingDataSource = "api" | "partial" | "mock";
 
 type TenantBillingSummaryRow = {
   tenantId: string;
@@ -15,20 +23,23 @@ type TenantBillingSummaryRow = {
   planTier: BillingPlanTier;
   planLabel: string;
   monthlyAmount: number;
+  hasBillingData: boolean;
   invoiceCode: string;
   billingCycle: string;
   invoiceStatus: InvoicePaymentStatus;
-  paidAtLabel: string;
+  dueDateLabel: string;
 };
 
-const planPrices: Record<BillingPlanTier, { label: string; price: number; tone: "info" | "neutral" | "warning" | "specialty" }> = {
-  starter: { label: "Starter", price: 29, tone: "info" },
-  growth: { label: "Growth", price: 79, tone: "neutral" },
-  premium: { label: "Premium", price: 149, tone: "warning" },
-  enterprise: { label: "Enterprise", price: 349, tone: "specialty" }
+const MAX_TENANTS_FETCH = 50;
+
+const planMeta: Record<BillingPlanTier, { label: string; tone: "info" | "neutral" | "warning" | "specialty" }> = {
+  starter: { label: "Starter", tone: "info" },
+  growth: { label: "Growth", tone: "neutral" },
+  premium: { label: "Premium", tone: "warning" },
+  enterprise: { label: "Enterprise", tone: "specialty" }
 };
 
-// Mock fallback khi API chưa trả đủ danh sách phòng khám hoặc đang chạy offline.
+// Dữ liệu mẫu offline CHỈ dùng khi listTenants() lỗi hoặc TẤT CẢ lời gọi getTenantBillingDetail thất bại (vd thiếu VITE_API_BASE_URL).
 const fallbackBillingRows: TenantBillingSummaryRow[] = [
   {
     tenantId: "tenant-medicare-demo",
@@ -37,10 +48,11 @@ const fallbackBillingRows: TenantBillingSummaryRow[] = [
     planTier: "enterprise",
     planLabel: "Enterprise",
     monthlyAmount: 349,
-    invoiceCode: "INV-2026-05-001",
-    billingCycle: "05/2026",
+    hasBillingData: true,
+    invoiceCode: "INV-DEMO-001",
+    billingCycle: "Kỳ mẫu hiện tại",
     invoiceStatus: "paid",
-    paidAtLabel: "02/05/2026"
+    dueDateLabel: "02/05/2026"
   },
   {
     tenantId: "tenant-mat-saigon",
@@ -49,10 +61,11 @@ const fallbackBillingRows: TenantBillingSummaryRow[] = [
     planTier: "premium",
     planLabel: "Premium",
     monthlyAmount: 149,
-    invoiceCode: "INV-2026-05-002",
-    billingCycle: "05/2026",
+    hasBillingData: true,
+    invoiceCode: "INV-DEMO-002",
+    billingCycle: "Kỳ mẫu hiện tại",
     invoiceStatus: "paid",
-    paidAtLabel: "03/05/2026"
+    dueDateLabel: "03/05/2026"
   },
   {
     tenantId: "tenant-rhm-hadong",
@@ -61,10 +74,11 @@ const fallbackBillingRows: TenantBillingSummaryRow[] = [
     planTier: "growth",
     planLabel: "Growth",
     monthlyAmount: 79,
-    invoiceCode: "INV-2026-05-003",
-    billingCycle: "05/2026",
+    hasBillingData: true,
+    invoiceCode: "INV-DEMO-003",
+    billingCycle: "Kỳ mẫu hiện tại",
     invoiceStatus: "pending",
-    paidAtLabel: "Hạn 15/05/2026"
+    dueDateLabel: "15/05/2026"
   },
   {
     tenantId: "tenant-saigon-q1",
@@ -73,10 +87,11 @@ const fallbackBillingRows: TenantBillingSummaryRow[] = [
     planTier: "premium",
     planLabel: "Premium",
     monthlyAmount: 149,
-    invoiceCode: "INV-2026-05-004",
-    billingCycle: "05/2026",
+    hasBillingData: true,
+    invoiceCode: "INV-DEMO-004",
+    billingCycle: "Kỳ mẫu hiện tại",
     invoiceStatus: "overdue",
-    paidAtLabel: "Quá hạn 4 ngày"
+    dueDateLabel: "01/05/2026"
   },
   {
     tenantId: "tenant-tamduc-derm",
@@ -85,61 +100,114 @@ const fallbackBillingRows: TenantBillingSummaryRow[] = [
     planTier: "starter",
     planLabel: "Starter",
     monthlyAmount: 29,
-    invoiceCode: "INV-2026-05-005",
-    billingCycle: "05/2026",
+    hasBillingData: true,
+    invoiceCode: "INV-DEMO-005",
+    billingCycle: "Kỳ mẫu hiện tại",
     invoiceStatus: "refunding",
-    paidAtLabel: "Đang xử lý hoàn"
+    dueDateLabel: "05/05/2026"
   }
 ];
 
 const rows = ref<TenantBillingSummaryRow[]>([]);
 const loading = ref(false);
-const dataSource = ref<"api" | "mock">("api");
+const dataSource = ref<BillingDataSource>("api");
+const unavailableTenantCount = ref(0);
+const loadNotice = ref<string | null>(null);
 const searchQuery = ref("");
 const planFilter = ref<"all" | BillingPlanTier>("all");
 const statusFilter = ref<"all" | InvoicePaymentStatus>("all");
 
-function mapTenantToBillingRow(tenant: TenantSummary, index: number): TenantBillingSummaryRow {
-  const tier: BillingPlanTier =
-    tenant.planCode === "premium" && tenant.moduleCodes.length >= 6
-      ? "enterprise"
-      : tenant.planCode;
-  const status: InvoicePaymentStatus =
-    tenant.status === "Suspended"
-      ? "overdue"
-      : tenant.status === "Draft"
-        ? "pending"
-        : index === 4
-          ? "refunding"
-          : "paid";
+function normalizePlanTier(planCode: string | undefined): BillingPlanTier {
+  const normalized = (planCode ?? "").trim().toLowerCase();
+  if (normalized === "enterprise") return "enterprise";
+  if (normalized === "premium") return "premium";
+  if (normalized === "growth") return "growth";
+  return "starter";
+}
+
+function mapInvoiceStatus(status: OwnerBillingInvoiceStatus): Exclude<InvoicePaymentStatus, "refunding" | "unavailable"> {
+  if (status === "Paid") return "paid";
+  if (status === "Pending") return "pending";
+  return "overdue";
+}
+
+function formatDueDate(value: string | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(parsed);
+}
+
+function pickLatestInvoice(invoices: OwnerBillingInvoice[]): OwnerBillingInvoice | undefined {
+  if (invoices.length === 0) {
+    return undefined;
+  }
+
+  return [...invoices].sort(
+    (left, right) => new Date(right.dueDate).getTime() - new Date(left.dueDate).getTime()
+  )[0];
+}
+
+function mapBillingDetailToRow(tenant: TenantSummary, detail: OwnerTenantBillingDetail): TenantBillingSummaryRow {
+  const tier = normalizePlanTier(detail.planCode);
+  const latestInvoice = pickLatestInvoice(detail.invoices);
 
   return {
     tenantId: tenant.id,
     tenantName: tenant.displayName || tenant.clinicName,
     tenantSlug: tenant.slug,
     planTier: tier,
-    planLabel: planPrices[tier].label,
-    monthlyAmount: planPrices[tier].price,
-    invoiceCode: `INV-2026-05-${String(index + 1).padStart(3, "0")}`,
-    billingCycle: "05/2026",
-    invoiceStatus: status,
-    paidAtLabel:
-      status === "paid"
-        ? "03/05/2026"
-        : status === "overdue"
-          ? "Quá hạn thanh toán"
-          : status === "refunding"
-            ? "Đang hoàn tiền"
-            : "Chờ thanh toán"
+    planLabel: detail.planName || planMeta[tier].label,
+    monthlyAmount: Number.isFinite(detail.mrr) ? detail.mrr : 0,
+    hasBillingData: true,
+    invoiceCode: latestInvoice?.invoiceNumber ?? "Chưa có hóa đơn",
+    billingCycle: latestInvoice?.period ?? "—",
+    invoiceStatus: latestInvoice ? mapInvoiceStatus(latestInvoice.status) : "unavailable",
+    dueDateLabel: latestInvoice
+      ? `Hạn ${formatDueDate(latestInvoice.dueDate)}`
+      : detail.nextInvoiceDate
+        ? `Kỳ kế ${formatDueDate(detail.nextInvoiceDate)}`
+        : "—"
   };
 }
 
-const totalMrr = computed(() => rows.value.reduce((total, row) => total + row.monthlyAmount, 0));
+function mapUnavailableBillingRow(tenant: TenantSummary): TenantBillingSummaryRow {
+  const tier = normalizePlanTier(tenant.planCode);
+  return {
+    tenantId: tenant.id,
+    tenantName: tenant.displayName || tenant.clinicName,
+    tenantSlug: tenant.slug,
+    planTier: tier,
+    planLabel: tenant.planDisplayName || planMeta[tier].label,
+    monthlyAmount: 0,
+    hasBillingData: false,
+    invoiceCode: "—",
+    billingCycle: "—",
+    invoiceStatus: "unavailable",
+    dueDateLabel: "Chưa tải được dữ liệu billing"
+  };
+}
+
+// Chỉ cộng MRR từ những phòng khám có dữ liệu billing hợp lệ (bỏ qua các tenant unavailable).
+const billedRows = computed(() => rows.value.filter((row) => row.hasBillingData));
+const totalMrr = computed(() => billedRows.value.reduce((total, row) => total + row.monthlyAmount, 0));
 const estimatedArr = computed(() => totalMrr.value * 12);
-const paidCount = computed(() => rows.value.filter((row) => row.invoiceStatus === "paid").length);
+
+const invoicedRows = computed(() =>
+  rows.value.filter((row) => row.hasBillingData && row.invoiceStatus !== "unavailable")
+);
+const paidCount = computed(() => invoicedRows.value.filter((row) => row.invoiceStatus === "paid").length);
 const collectionRate = computed(() => {
-  if (rows.value.length === 0) return "0%";
-  return `${Math.round((paidCount.value / rows.value.length) * 100)}%`;
+  if (invoicedRows.value.length === 0) return "—";
+  return `${Math.round((paidCount.value / invoicedRows.value.length) * 100)}%`;
 });
 const overdueCount = computed(() => rows.value.filter((row) => row.invoiceStatus === "overdue").length);
 
@@ -148,16 +216,15 @@ const planRevenueBreakdown = computed(() => {
   const grandTotal = Math.max(totalMrr.value, 1);
 
   return tiers.map((tier) => {
-    const matched = rows.value.filter((row) => row.planTier === tier);
+    const matched = billedRows.value.filter((row) => row.planTier === tier);
     const revenue = matched.reduce((sum, row) => sum + row.monthlyAmount, 0);
     return {
       tier,
-      label: planPrices[tier].label,
-      price: planPrices[tier].price,
-      tone: planPrices[tier].tone,
+      label: planMeta[tier].label,
+      tone: planMeta[tier].tone,
       tenantCount: matched.length,
       revenue,
-      sharePercent: Math.round((revenue / grandTotal) * 100)
+      sharePercent: totalMrr.value > 0 ? Math.round((revenue / grandTotal) * 100) : 0
     };
   });
 });
@@ -180,6 +247,23 @@ const filteredRows = computed(() => {
   });
 });
 
+const dataSourceLabel = computed(() => {
+  if (dataSource.value === "mock") {
+    return "Dữ liệu mẫu offline";
+  }
+  if (dataSource.value === "partial") {
+    return `Billing API · ${unavailableTenantCount.value} tenant chưa có dữ liệu`;
+  }
+  return "Nguồn: Billing API";
+});
+
+const dataSourceTone = computed(() => {
+  if (dataSource.value === "api") {
+    return "success" as const;
+  }
+  return "warning" as const;
+});
+
 function formatCurrency(value: number) {
   return `$${value.toLocaleString("en-US")}`;
 }
@@ -194,6 +278,8 @@ function invoiceStatusLabel(status: InvoicePaymentStatus) {
       return "Quá hạn";
     case "refunding":
       return "Đang hoàn tiền";
+    case "unavailable":
+      return "Chưa có dữ liệu billing";
   }
 }
 
@@ -201,6 +287,7 @@ function invoiceStatusTone(status: InvoicePaymentStatus) {
   if (status === "paid") return "success";
   if (status === "overdue") return "danger";
   if (status === "refunding") return "info";
+  if (status === "unavailable") return "neutral";
   return "warning";
 }
 
@@ -212,21 +299,62 @@ function resetFilters() {
 
 async function loadBillingOverview() {
   loading.value = true;
+  loadNotice.value = null;
+  unavailableTenantCount.value = 0;
+
   try {
-    const tenants = await tenantClient.listTenants();
-    if (tenants.length > 0) {
-      const mapped = tenants.map(mapTenantToBillingRow);
-      // Đảm bảo có đủ 4 nhóm gói (kể cả Enterprise) để biểu đồ breakdown luôn rõ ràng.
-      const hasEnterprise = mapped.some((row) => row.planTier === "enterprise");
-      rows.value = hasEnterprise ? mapped : [...mapped, fallbackBillingRows[0]];
+    const tenants = (await tenantClient.listTenants()).slice(0, MAX_TENANTS_FETCH);
+
+    if (tenants.length === 0) {
+      rows.value = [];
       dataSource.value = "api";
-    } else {
+      return;
+    }
+
+    const settled = await Promise.allSettled(
+      tenants.map((tenant) => ownerBillingClient.getTenantBillingDetail(tenant.id))
+    );
+
+    const mappedRows: TenantBillingSummaryRow[] = [];
+    let succeededCount = 0;
+    let failedCount = 0;
+
+    settled.forEach((result, index) => {
+      const tenant = tenants[index];
+      if (result.status === "fulfilled") {
+        succeededCount += 1;
+        mappedRows.push(mapBillingDetailToRow(tenant, result.value));
+      } else {
+        failedCount += 1;
+        mappedRows.push(mapUnavailableBillingRow(tenant));
+      }
+    });
+
+    // Nếu TẤT CẢ lời gọi getTenantBillingDetail đều thất bại (vd thiếu VITE_API_BASE_URL) -> dùng dữ liệu mẫu offline rõ ràng.
+    if (succeededCount === 0) {
       rows.value = fallbackBillingRows;
       dataSource.value = "mock";
+      loadNotice.value =
+        "Chưa kết nối được Owner Billing API (kiểm tra biến VITE_API_BASE_URL hoặc dịch vụ billing-service). Đang hiển thị dữ liệu mẫu offline.";
+      return;
     }
-  } catch {
+
+    rows.value = mappedRows;
+    unavailableTenantCount.value = failedCount;
+
+    if (failedCount > 0) {
+      dataSource.value = "partial";
+      loadNotice.value = `Đã tải billing của ${succeededCount}/${tenants.length} phòng khám. ${failedCount} phòng khám chưa có dữ liệu billing (không tính vào tổng MRR).`;
+    } else {
+      dataSource.value = "api";
+    }
+  } catch (loadError) {
     rows.value = fallbackBillingRows;
     dataSource.value = "mock";
+    loadNotice.value =
+      loadError instanceof Error
+        ? `Không tải được danh sách phòng khám (${loadError.message}). Đang hiển thị dữ liệu mẫu offline.`
+        : "Không tải được danh sách phòng khám. Đang hiển thị dữ liệu mẫu offline.";
   } finally {
     loading.value = false;
   }
@@ -244,28 +372,40 @@ onMounted(() => {
         <p class="eyebrow">Owner Admin · Figma V3 126:612</p>
         <h2>Thanh toán & Doanh thu nền tảng</h2>
         <p class="heading-copy">
-          Tổng hợp MRR theo từng gói dịch vụ Starter, Growth, Premium, Enterprise và theo dõi hóa đơn từng phòng khám.
+          Tổng hợp MRR theo từng gói dịch vụ Starter, Growth, Premium, Enterprise và theo dõi hóa đơn mới nhất của từng phòng khám.
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill
-          :label="dataSource === 'api' ? 'Nguồn: Tenant + Billing Contract' : 'Nguồn: Mock fallback'"
-          :tone="dataSource === 'api' ? 'info' : 'warning'"
-        />
+        <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
         <AppButton label="Đồng bộ doanh thu" variant="secondary" :loading="loading" @click="loadBillingOverview" />
       </div>
     </section>
+
+    <StatePanel
+      v-if="loadNotice"
+      title="Trạng thái kết nối Billing API"
+      :description="loadNotice"
+      tone="warning"
+    >
+      <template #action>
+        <AppButton label="Thử lại" variant="secondary" @click="loadBillingOverview" />
+      </template>
+    </StatePanel>
 
     <section class="kpi-grid" aria-label="KPI thanh toán nền tảng">
       <KPITile
         label="Tổng MRR"
         :value="formatCurrency(totalMrr)"
-        meta="Doanh thu định kỳ hàng tháng"
+        :meta="`Tổng hợp từ ${billedRows.length} phòng khám có dữ liệu`"
         tone="primary"
-        :sparkline="[420, 510, 590, 640, 710, totalMrr]"
       />
-      <KPITile label="ARR ước tính" :value="formatCurrency(estimatedArr)" meta="Quy đổi 12 tháng" tone="success" />
-      <KPITile label="Tỷ lệ thu đúng hạn" :value="collectionRate" :meta="`${paidCount}/${rows.length} hóa đơn đã thu`" tone="info" />
+      <KPITile label="ARR ước tính" :value="formatCurrency(estimatedArr)" meta="Quy đổi 12 tháng từ MRR thực" tone="success" />
+      <KPITile
+        label="Tỷ lệ thu đúng hạn"
+        :value="collectionRate"
+        :meta="`${paidCount}/${invoicedRows.length} hóa đơn mới nhất đã thu`"
+        tone="info"
+      />
       <KPITile label="Hóa đơn quá hạn" :value="overdueCount" meta="Cần nhắc phí hoặc xem xét tạm ngưng" tone="danger" />
     </section>
 
@@ -273,7 +413,7 @@ onMounted(() => {
       <header class="section-header">
         <div>
           <h3>Doanh thu theo gói dịch vụ</h3>
-          <p>Phân bổ MRR trên 4 phân khúc Starter / Growth / Premium / Enterprise.</p>
+          <p>Phân bổ MRR thực tế trên 4 phân khúc Starter / Growth / Premium / Enterprise.</p>
         </div>
         <RouterLink to="/plans">
           <AppButton label="Quản lý gói & module →" variant="ghost" />
@@ -283,13 +423,13 @@ onMounted(() => {
       <div class="plan-breakdown-grid">
         <article v-for="tier in planRevenueBreakdown" :key="tier.tier" class="tier-card">
           <div class="tier-top">
-            <PlanBadge :label="tier.label" :value="`$${tier.price}/tháng`" :tone="tier.tone" />
+            <PlanBadge :label="tier.label" :tone="tier.tone" />
             <span class="tier-share">{{ tier.sharePercent }}%</span>
           </div>
           <strong class="tier-revenue">{{ formatCurrency(tier.revenue) }}</strong>
-          <small>{{ tier.tenantCount }} phòng khám đang sử dụng</small>
+          <small>{{ tier.tenantCount }} phòng khám có dữ liệu</small>
           <div class="tier-bar" aria-hidden="true">
-            <span :style="{ width: `${Math.max(tier.sharePercent, 6)}%` }"></span>
+            <span :style="{ width: tier.sharePercent > 0 ? `${Math.max(tier.sharePercent, 6)}%` : '0%' }"></span>
           </div>
         </article>
       </div>
@@ -324,6 +464,7 @@ onMounted(() => {
           <option value="pending">Chờ thanh toán</option>
           <option value="overdue">Quá hạn</option>
           <option value="refunding">Đang hoàn tiền</option>
+          <option value="unavailable">Chưa có dữ liệu billing</option>
         </select>
         <AppButton label="Xóa bộ lọc" variant="ghost" @click="resetFilters" />
       </div>
@@ -331,7 +472,7 @@ onMounted(() => {
       <StatePanel
         v-if="loading && rows.length === 0"
         title="Đang tổng hợp dữ liệu thanh toán"
-        description="Hệ thống đang đọc danh sách phòng khám và trạng thái hóa đơn kỳ hiện tại."
+        description="Hệ thống đang đọc danh sách phòng khám và trạng thái hóa đơn từ Owner Billing API."
         tone="loading"
         busy
       />
@@ -350,8 +491,8 @@ onMounted(() => {
         <div class="billing-row billing-row--head" role="row">
           <span>Phòng khám</span>
           <span>Gói</span>
-          <span>Hóa đơn & Kỳ</span>
-          <span>Số tiền</span>
+          <span>Hóa đơn mới nhất</span>
+          <span>MRR</span>
           <span>Trạng thái</span>
           <span>Thao tác</span>
         </div>
@@ -362,13 +503,13 @@ onMounted(() => {
             <small>{{ row.tenantSlug }}</small>
           </div>
           <div>
-            <PlanBadge :label="row.planLabel" :tone="planPrices[row.planTier].tone" />
+            <PlanBadge :label="row.planLabel" :tone="planMeta[row.planTier].tone" />
           </div>
           <div class="invoice-cell">
             <code>{{ row.invoiceCode }}</code>
-            <small>Kỳ {{ row.billingCycle }} · {{ row.paidAtLabel }}</small>
+            <small>{{ row.billingCycle }} · {{ row.dueDateLabel }}</small>
           </div>
-          <strong class="amount">{{ formatCurrency(row.monthlyAmount) }}</strong>
+          <strong class="amount">{{ row.hasBillingData ? formatCurrency(row.monthlyAmount) : "—" }}</strong>
           <div>
             <StatusPill :label="invoiceStatusLabel(row.invoiceStatus)" :tone="invoiceStatusTone(row.invoiceStatus)" />
           </div>
@@ -545,7 +686,7 @@ onMounted(() => {
 
 .billing-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.3fr) 115px minmax(170px, 1.1fr) 90px 132px auto;
+  grid-template-columns: minmax(190px, 1.3fr) 115px minmax(170px, 1.1fr) 90px 156px auto;
   align-items: center;
   gap: var(--space-3);
   border: 1px solid var(--color-border-subtle);

@@ -85,17 +85,11 @@ const notificationWorkers = ref<ToggleIntegrationItem[]>([
   }
 ]);
 
-const saving = ref(false);
 const saveFeedback = ref<string | null>(null);
 
 function savePlatformSettings() {
-  saving.value = true;
-  saveFeedback.value = null;
-
-  setTimeout(() => {
-    saving.value = false;
-    saveFeedback.value = `Đã lưu cấu hình nền tảng cục bộ (*.${defaultSubdomainSuffix.value}, Audit ${linearAuditDays.value} ngày Linear / ${hipaaArchiveYears.value} năm HIPAA) ở chế độ provider-free an toàn.`;
-  }, 220);
+  // Chưa có endpoint backend lưu cấu hình nền tảng: thông báo trung thực chỉ giữ trạng thái tạm trên giao diện.
+  saveFeedback.value = `Cấu hình (*.${defaultSubdomainSuffix.value}, Audit ${linearAuditDays.value} ngày Linear / ${hipaaArchiveYears.value} năm HIPAA) chỉ áp dụng tạm trên trình duyệt, chưa lưu lên server (chưa có API /api/owner/platform-settings).`;
 }
 
 function resetDefaults() {
@@ -107,7 +101,8 @@ function resetDefaults() {
   hipaaArchiveYears.value = 6;
   maskPiiPayload.value = true;
   requireAuditReason.value = true;
-  saveFeedback.value = "Đã khôi phục cấu hình mặc định chuẩn Clinic SaaS V3.";
+  saveFeedback.value =
+    "Đã đặt lại giá trị mặc định trên giao diện xem trước, chưa lưu lên server (chưa có API /api/owner/platform-settings).";
 }
 </script>
 
@@ -122,8 +117,9 @@ function resetDefaults() {
         </p>
       </div>
       <div class="heading-actions">
+        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
         <AppButton label="Khôi phục mặc định" variant="secondary" @click="resetDefaults" />
-        <AppButton label="Lưu cài đặt" :loading="saving" @click="savePlatformSettings" />
+        <AppButton label="Áp dụng tạm (chưa nối API)" @click="savePlatformSettings" />
       </div>
     </section>
 
@@ -135,9 +131,9 @@ function resetDefaults() {
 
     <StatePanel
       v-if="saveFeedback"
-      title="Cập nhật cài đặt thành công"
+      title="Chưa lưu lên server (chưa có API /api/owner/platform-settings)"
       :description="saveFeedback"
-      tone="success"
+      tone="warning"
     />
 
     <div class="settings-grid">
@@ -321,6 +317,7 @@ function resetDefaults() {
 
 .heading-actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
 }

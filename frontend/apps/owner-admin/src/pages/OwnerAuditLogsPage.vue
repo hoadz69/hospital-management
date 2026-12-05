@@ -234,7 +234,10 @@ async function copyPayload() {
           Theo dõi toàn bộ sự kiện nhạy cảm xuyên tenant: tạo phòng khám, đổi gói, xác minh DNS, refund intent và kiểm toán truy cập dữ liệu PII.
         </p>
       </div>
-      <StatusPill label="Tự động che PII / Secret trong payload" tone="success" />
+      <div class="heading-actions">
+        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
+        <StatusPill label="Tự động che PII / Secret trong payload" tone="success" />
+      </div>
     </section>
 
     <section class="kpi-grid" aria-label="Tổng hợp nhật ký bảo mật">
@@ -395,6 +398,13 @@ async function copyPayload() {
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 20px;
+}
+
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .kpi-grid {
