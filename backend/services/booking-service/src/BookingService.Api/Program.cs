@@ -11,12 +11,16 @@ builder.Services.AddBookingInfrastructure();
 builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
 builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
 builder.Services.AddScoped<BookingHandler>();
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
 app.UseRouting();
 app.UseMiddleware<TenantContextMiddleware>();
 app.UseMiddleware<AuthRbacPlaceholderMiddleware>();
+app.MapHealthChecks("/health")
+    .AllowPlatformScope()
+    .WithTags("System");
 app.MapBookingEndpoints();
 
 app.Run();

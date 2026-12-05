@@ -1,9 +1,11 @@
-using ClinicSaaS.BuildingBlocks.Tenancy;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
 using ClinicSaaS.BuildingBlocks.Security;
+using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Security;
 using ClinicSaaS.Contracts.Tenancy;
 using Microsoft.AspNetCore.Http;
-using System.Security.Claims;
 
 namespace ClinicSaaS.BuildingBlocks.Authorization;
 
@@ -67,6 +69,42 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         var permissions = ReadClaimValues(user, "permission", "permissions", "scope", "scp").ToArray();
         var userId = FirstClaimValue(user, ClaimTypes.NameIdentifier, "sub", "user_id");
         var email = FirstClaimValue(user, ClaimTypes.Email, "email");
+        var resolvedFromBearer = false;
+
+        if (roles.Length == 0
+            || permissions.Length == 0
+            || string.IsNullOrWhiteSpace(userId)
+            || string.IsNullOrWhiteSpace(email))
+        {
+            var bearerClaims = TryReadBearerPayloadClaims(context);
+            if (bearerClaims is not null)
+            {
+                if (roles.Length == 0 && bearerClaims.Roles.Length > 0)
+                {
+                    roles = bearerClaims.Roles;
+                    resolvedFromBearer = true;
+                }
+
+                if (permissions.Length == 0 && bearerClaims.Permissions.Length > 0)
+                {
+                    permissions = bearerClaims.Permissions;
+                    resolvedFromBearer = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(bearerClaims.UserId))
+                {
+                    userId = bearerClaims.UserId;
+                    resolvedFromBearer = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(bearerClaims.Email))
+                {
+                    email = bearerClaims.Email;
+                    resolvedFromBearer = true;
+                }
+            }
+        }
+
         var tenant = tenantContext.HasTenant
             ? new TenantReference(tenantContext.TenantId!, tenantContext.TenantId!)
             : null;
@@ -87,7 +125,7 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             roles,
             permissions,
             user.Identity?.IsAuthenticated == true,
-            Source: "http-context-claims-placeholder");
+            Source: resolvedFromBearer ? "jwt-bearer-placeholder" : "http-context-claims-placeholder");
     }
 
     private static string? FirstClaimValue(ClaimsPrincipal user, params string[] claimTypes)
@@ -105,4 +143,142 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.Ordinal);
     }
+
+    private static BearerPayloadClaims? TryReadBearerPayloadClaims(HttpContext context)
+    {
+        var authorization = context.Request.Headers.Authorization.FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(authorization)
+            || !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var token = authorization["Bearer ".Length..].Trim();
+        var parts = token.Split('.');
+
+        if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]))
+        {
+            return null;
+        }
+
+        try
+        {
+            var payloadJson = Encoding.UTF8.GetString(DecodeBase64Url(parts[1]));
+            using var payload = JsonDocument.Parse(payloadJson);
+
+            if (payload.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            var root = payload.RootElement;
+            var roles = ReadJsonClaimValues(root, "role", "roles", ClaimTypes.Role);
+            var permissions = ReadJsonClaimValues(root, "permission", "permissions", "scope", "scp");
+            var userId = FirstJsonClaimValue(root, "sub", "user_id", ClaimTypes.NameIdentifier);
+            var email = FirstJsonClaimValue(root, "email", ClaimTypes.Email);
+
+            return new BearerPayloadClaims(userId, email, roles, permissions);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static string? FirstJsonClaimValue(JsonElement root, params string[] claimNames)
+    {
+        foreach (var claimName in claimNames)
+        {
+            if (root.TryGetProperty(claimName, out var element)
+                && element.ValueKind == JsonValueKind.String)
+            {
+                var value = element.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value.Trim();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string[] ReadJsonClaimValues(JsonElement root, params string[] claimNames)
+    {
+        var values = new List<string>();
+
+        foreach (var claimName in claimNames)
+        {
+            if (!root.TryGetProperty(claimName, out var element))
+            {
+                continue;
+            }
+
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                AddSplitClaimTokens(element.GetString(), values);
+            }
+            else if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in element.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        AddSplitClaimTokens(item.GetString(), values);
+                    }
+                }
+            }
+        }
+
+        return values
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static void AddSplitClaimTokens(string? rawValue, List<string> target)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return;
+        }
+
+        var tokens = rawValue.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var token in tokens)
+        {
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                target.Add(token);
+            }
+        }
+    }
+
+    private static byte[] DecodeBase64Url(string value)
+    {
+        var base64 = value.Replace('-', '+').Replace('_', '/');
+
+        base64 = (base64.Length % 4) switch
+        {
+            0 => base64,
+            2 => base64 + "==",
+            3 => base64 + "=",
+            _ => throw new FormatException("Invalid base64url payload length.")
+        };
+
+        return Convert.FromBase64String(base64);
+    }
+
+    private sealed record BearerPayloadClaims(
+        string? UserId,
+        string? Email,
+        string[] Roles,
+        string[] Permissions);
 }

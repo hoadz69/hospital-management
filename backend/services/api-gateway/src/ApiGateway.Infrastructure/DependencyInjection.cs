@@ -13,9 +13,11 @@ using ApiGateway.Infrastructure.Domains;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Application.Identity;
+using ApiGateway.Application.Monitoring;
 using ApiGateway.Application.Notifications;
 using ApiGateway.Application.Reports;
 using ApiGateway.Infrastructure.Identity;
+using ApiGateway.Infrastructure.Monitoring;
 using ApiGateway.Infrastructure.Notifications;
 using ApiGateway.Infrastructure.Reports;
 using ApiGateway.Infrastructure.Templates;
@@ -181,6 +183,12 @@ public static class DependencyInjection
                 "Services:IdentityService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
         });
+
+        services.AddHttpClient(HttpPlatformMonitoringService.ProbeHttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(2);
+        });
+        services.AddScoped<IPlatformMonitoringService, HttpPlatformMonitoringService>();
 
         return services;
     }

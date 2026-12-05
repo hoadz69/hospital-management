@@ -38,6 +38,21 @@ public static class TemplateEndpoints
             .WithName("TemplateServiceGetTemplate")
             .WithSummary("Gets template detail from Template Service contract stub.");
 
+        var ownerLibrary = endpoints.MapGroup("/api/owner/templates")
+            .WithTags("Owner Templates")
+            .AllowPlatformScope()
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerSuperAdminAsync);
+
+        ownerLibrary.MapGet("/", async (
+            string? search,
+            string? specialty,
+            OwnerTemplateLibraryHandler handler,
+            CancellationToken ct) => HttpResults.Ok(await handler.ListTemplatesAsync(search, specialty, ct)))
+            .RequirePermission(PermissionCodes.TemplatesRead)
+            .WithName("TemplateServiceOwnerListTemplates")
+            .WithSummary("Lists the Global Template Library with active tenant counts for Owner Super Admin.");
+
         var ownerTemplates = endpoints.MapGroup("/api/owner/tenants/{tenantId:guid}/template")
             .WithTags("Owner Templates")
             .AllowPlatformScope()
@@ -123,23 +138,38 @@ public static class TemplateEndpoints
         EndpointFilterDelegate next)
     {
         var httpContext = context.HttpContext;
-        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
-        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
-
-        if (IsOwnerSuperAdmin(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
+        if (httpContext.Request.Headers.TryGetValue("X-Clinic-Role", out var clinicRoleValues)
+            && clinicRoleValues.Any(value => !IsOwnerSuperAdmin(value)))
         {
-            return next(context);
+            return ForbiddenOwnerRoleResult();
         }
 
+        var hasOwnerRoleHeader = httpContext.Request.Headers.TryGetValue("X-Owner-Role", out var ownerRoleValues);
+        var ownerRoleHeader = ownerRoleValues.FirstOrDefault();
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+
+        var isAuthorized = userContext is not null && userContext.Roles.Count > 0
+            ? userContext.HasRole(RoleNames.OwnerSuperAdmin)
+                && (!hasOwnerRoleHeader || IsOwnerSuperAdmin(ownerRoleHeader))
+            : IsOwnerSuperAdmin(ownerRoleHeader);
+
+        return isAuthorized
+            ? next(context)
+            : ForbiddenOwnerRoleResult();
+    }
+
+    private static ValueTask<object?> ForbiddenOwnerRoleResult()
+    {
         return ValueTask.FromResult<object?>(HttpResults.Problem(
-            detail: "Owner Super Admin role is required for tenant template apply.",
+            detail: "Owner Super Admin role is required for owner template operations.",
             statusCode: StatusCodes.Status403Forbidden,
             title: "Owner role required"));
     }
 
     private static bool IsOwnerSuperAdmin(string? role)
     {
-        return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
-            || string.Equals(role, "OwnerSuperAdmin", StringComparison.Ordinal);
+        var trimmed = role?.Trim();
+        return string.Equals(trimmed, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
+            || string.Equals(trimmed, "OwnerSuperAdmin", StringComparison.Ordinal);
     }
 }

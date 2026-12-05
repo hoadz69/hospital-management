@@ -38,6 +38,7 @@ app.MapNotificationGatewayEndpoints();
 app.MapReportGatewayEndpoints();
 app.MapOwnerBillingGatewayEndpoints();
 app.MapOwnerTenantOnboardingGatewayEndpoints();
+app.MapOwnerOperationsGatewayEndpoints();
 app.MapPublicIdentityGatewayEndpoints();
 app.MapPhase5PublicTenantResolverEndpoints();
 

@@ -105,3 +105,49 @@ public sealed record TemplateDiffResponse(
     string TemplateKey,
     string Mode,
     IReadOnlyList<string> ChangedAreas);
+
+/// <summary>
+/// Mục template trong thư viện Global Template Library dành cho Owner Super Admin, kèm thống kê số tenant đang sử dụng.
+/// </summary>
+/// <param name="TemplateKey">Khóa định danh template ổn định trong thư viện toàn platform.</param>
+/// <param name="Name">Tên hiển thị của template.</param>
+/// <param name="Specialty">Chuyên khoa hoặc phân khúc phòng khám phù hợp.</param>
+/// <param name="Tagline">Câu mô tả ngắn nêu bật phong cách và giá trị của template.</param>
+/// <param name="PrimaryColor">Mã màu chủ đạo (hex) của bộ giao diện.</param>
+/// <param name="AccentColor">Mã màu nhấn (hex) của bộ giao diện.</param>
+/// <param name="SurfaceTint">Mã màu nền dịu (hex) dùng làm thẻ hoặc vùng nổi bật.</param>
+/// <param name="DefaultModules">Danh sách mã module tenant mặc định đi kèm template.</param>
+/// <param name="ActiveTenantCount">Số lượng tenant đang áp dụng template này trên toàn hệ thống.</param>
+/// <param name="Version">Phiên bản phát hành hiện tại của template.</param>
+/// <param name="Featured">Cho biết template có được gắn nhãn nổi bật trong thư viện hay không.</param>
+/// <param name="SupportedModes">Danh sách mode apply mà template hỗ trợ (`full`, `style-only`, `content-only`).</param>
+/// <param name="Sections">Danh sách các section bố cục chính của trang chủ template.</param>
+/// <param name="PreviewImageUrl">Đường dẫn ảnh xem trước của template.</param>
+public sealed record OwnerTemplateLibraryItemResponse(
+    string TemplateKey,
+    string Name,
+    string Specialty,
+    string Tagline,
+    string PrimaryColor,
+    string AccentColor,
+    string SurfaceTint,
+    IReadOnlyList<string> DefaultModules,
+    int ActiveTenantCount,
+    string Version,
+    bool Featured,
+    IReadOnlyList<string> SupportedModes,
+    IReadOnlyList<string> Sections,
+    string PreviewImageUrl);
+
+/// <summary>
+/// Response danh sách Global Template Library và tổng hợp số tenant đang dùng template cho Owner Admin.
+/// </summary>
+/// <param name="Items">Danh sách template đáp ứng bộ lọc hiện tại.</param>
+/// <param name="TotalTemplates">Tổng số template có trong thư viện toàn platform.</param>
+/// <param name="TotalActiveTenants">Tổng số lượt tenant đang kích hoạt template trên toàn platform.</param>
+/// <param name="Source">Nguồn dữ liệu trả về để hiển thị trạng thái kết nối ở FE.</param>
+public sealed record OwnerTemplateListResponse(
+    IReadOnlyList<OwnerTemplateLibraryItemResponse> Items,
+    int TotalTemplates,
+    int TotalActiveTenants,
+    string Source);

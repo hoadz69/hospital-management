@@ -66,6 +66,26 @@ public static class PermissionCodes
     public const string UsersWrite = "users.write";
 
     /// <summary>
+    /// Quyền đọc nhật ký kiểm toán platform và cross-tenant ở phạm vi Owner Super Admin.
+    /// </summary>
+    public const string AuditLogsRead = "audit-logs.read";
+
+    /// <summary>
+    /// Quyền đọc trạng thái giám sát sức khỏe các microservices và hạ tầng toàn platform.
+    /// </summary>
+    public const string MonitoringRead = "monitoring.read";
+
+    /// <summary>
+    /// Quyền đọc cấu hình vận hành nền tảng của Owner Super Admin.
+    /// </summary>
+    public const string PlatformSettingsRead = "platform-settings.read";
+
+    /// <summary>
+    /// Quyền cập nhật cấu hình vận hành nền tảng của Owner Super Admin.
+    /// </summary>
+    public const string PlatformSettingsWrite = "platform-settings.write";
+
+    /// <summary>
     /// Tập permission hợp lệ hiện có trong contract.
     /// </summary>
     public static readonly string[] All =
@@ -81,6 +101,10 @@ public static class PermissionCodes
         WebsiteCmsRead,
         WebsiteCmsWrite,
         UsersRead,
-        UsersWrite
+        UsersWrite,
+        AuditLogsRead,
+        MonitoringRead,
+        PlatformSettingsRead,
+        PlatformSettingsWrite
     ];
 }

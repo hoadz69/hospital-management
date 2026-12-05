@@ -32,4 +32,11 @@ public interface ITenantTemplateStateRepository
     /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
     /// <returns>Template active nếu tenant đã từng apply; null nếu chưa có trạng thái.</returns>
     Task<ActiveTemplateResponse?> GetActiveTemplateAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Đếm số lượng tenant đang áp dụng từng khóa template trên toàn hệ thống.
+    /// </summary>
+    /// <param name="cancellationToken">Token hủy truy vấn từ request hiện tại.</param>
+    /// <returns>Từ điển ánh xạ khóa template sang số lượng tenant đang áp dụng.</returns>
+    Task<IReadOnlyDictionary<string, int>> GetActiveTemplateCountsByKeyAsync(CancellationToken cancellationToken);
 }

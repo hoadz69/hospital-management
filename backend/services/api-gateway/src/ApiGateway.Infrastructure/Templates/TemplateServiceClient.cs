@@ -20,6 +20,36 @@ public sealed class TemplateServiceClient : ITemplateServiceClient
         _httpClient = httpClient;
     }
 
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> ListOwnerTemplatesAsync(
+        string? search,
+        string? specialty,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            query.Add($"search={Uri.EscapeDataString(search.Trim())}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(specialty))
+        {
+            query.Add($"specialty={Uri.EscapeDataString(specialty.Trim())}");
+        }
+
+        var path = query.Count == 0
+            ? "/api/owner/templates"
+            : $"/api/owner/templates?{string.Join("&", query)}";
+
+        var message = new HttpRequestMessage(HttpMethod.Get, path);
+        AddOptionalHeader(message, OwnerRoleHeaderName, ownerRole);
+        AddOptionalHeader(message, CorrelationIdHeaderName, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
     public Task<HttpResponseMessage> ListTemplatesAsync(string? correlationId, CancellationToken cancellationToken)
     {
         var message = new HttpRequestMessage(HttpMethod.Get, "/api/templates/");

@@ -152,4 +152,56 @@ public interface ITenantServiceClient
         BulkChangeTenantPlanRequest request,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request truy vấn nhật ký kiểm toán platform và cross-tenant sang Tenant Service.
+    /// </summary>
+    /// <param name="severity">Bộ lọc mức độ nghiêm trọng (`info`, `warning`, `critical` hoặc `all`).</param>
+    /// <param name="action">Bộ lọc mã hành động nếu có.</param>
+    /// <param name="tenant">Bộ lọc theo tenant id, slug hoặc tên nếu có.</param>
+    /// <param name="search">Từ khóa tìm kiếm theo actor, tóm tắt, correlation id nếu có.</param>
+    /// <param name="limit">Số lượng bản ghi tối đa trên mỗi trang.</param>
+    /// <param name="offset">Vị trí bắt đầu phân trang.</param>
+    /// <param name="ownerRole">Header `X-Owner-Role` cần forward sang Tenant Service.</param>
+    /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request forwarding.</param>
+    /// <returns>HTTP response gốc từ Tenant Service.</returns>
+    Task<HttpResponseMessage> ListOwnerAuditLogsAsync(
+        string? severity,
+        string? action,
+        string? tenant,
+        string? search,
+        int? limit,
+        int? offset,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request đọc cấu hình vận hành nền tảng sang Tenant Service.
+    /// </summary>
+    /// <param name="ownerRole">Header `X-Owner-Role` cần forward sang Tenant Service.</param>
+    /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request forwarding.</param>
+    /// <returns>HTTP response gốc từ Tenant Service.</returns>
+    Task<HttpResponseMessage> GetOwnerPlatformSettingsAsync(
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request cập nhật cấu hình vận hành nền tảng sang Tenant Service.
+    /// </summary>
+    /// <param name="request">Payload cấu hình nền tảng kèm lý do kiểm toán bắt buộc.</param>
+    /// <param name="ownerRole">Header `X-Owner-Role` cần forward sang Tenant Service.</param>
+    /// <param name="ownerActor">Định danh actor Owner Super Admin thực hiện thay đổi để ghi audit.</param>
+    /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request forwarding.</param>
+    /// <returns>HTTP response gốc từ Tenant Service.</returns>
+    Task<HttpResponseMessage> UpdateOwnerPlatformSettingsAsync(
+        UpdateOwnerPlatformSettingsRequest request,
+        string? ownerRole,
+        string? ownerActor,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

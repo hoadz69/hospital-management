@@ -3,6 +3,7 @@ using ClinicSaaS.BuildingBlocks.Security;
 using Microsoft.Extensions.DependencyInjection;
 using TenantService.Application.Domains;
 using TenantService.Application.Onboarding;
+using TenantService.Application.Operations;
 using TenantService.Application.Plans;
 using TenantService.Application.Tenants;
 
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<UpdateTenantStatusHandler>();
         services.AddScoped<TenantDomainOperationsHandler>();
         services.AddScoped<OwnerPlanCatalogHandler>();
+        services.AddScoped<OwnerAuditLogHandler>();
+        services.AddScoped<OwnerPlatformSettingsHandler>();
         services.AddScoped<TenantOnboardingOperationHandler>();
         services.AddScoped<IOnboardingCustomDomainClient, TenantServiceOnboardingCustomDomainClient>();
         services.AddScoped<TenantOnboardingCustomDomainProcessor>();

@@ -8,6 +8,22 @@ namespace ApiGateway.Application.Templates;
 public interface ITemplateServiceClient
 {
     /// <summary>
+    /// Forward yêu cầu đọc danh mục Global Template Library cấp Owner sang Template Service.
+    /// </summary>
+    /// <param name="search">Từ khóa tìm kiếm theo key, tên hoặc chuyên khoa nếu có.</param>
+    /// <param name="specialty">Bộ lọc chuyên khoa hoặc `all` nếu có.</param>
+    /// <param name="ownerRole">Header role Owner cần forward để Template Service kiểm tra.</param>
+    /// <param name="correlationId">Correlation id của request nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HTTP response gốc từ Template Service.</returns>
+    Task<HttpResponseMessage> ListOwnerTemplatesAsync(
+        string? search,
+        string? specialty,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Forward yêu cầu đọc registry template toàn platform sang Template Service.
     /// </summary>
     /// <param name="correlationId">Correlation id của request nếu có.</param>

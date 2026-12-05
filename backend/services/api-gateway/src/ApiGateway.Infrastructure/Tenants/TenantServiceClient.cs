@@ -10,6 +10,8 @@ namespace ApiGateway.Infrastructure.Tenants;
 public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnboardingServiceClient
 {
     private const string CorrelationIdHeaderName = "X-Correlation-Id";
+    private const string OwnerActorHeaderName = "X-Owner-Actor";
+    private const string OwnerRoleHeaderName = "X-Owner-Role";
     private const string TenantHeaderName = "X-Tenant-Id";
 
     private readonly HttpClient _httpClient;
@@ -192,6 +194,69 @@ public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnbo
     }
 
     /// <inheritdoc />
+    public Task<HttpResponseMessage> ListOwnerAuditLogsAsync(
+        string? severity,
+        string? action,
+        string? tenant,
+        string? search,
+        int? limit,
+        int? offset,
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = new List<string>();
+        AddQuery(query, nameof(severity), severity);
+        AddQuery(query, nameof(action), action);
+        AddQuery(query, nameof(tenant), tenant);
+        AddQuery(query, nameof(search), search);
+        AddQuery(query, nameof(limit), limit?.ToString());
+        AddQuery(query, nameof(offset), offset?.ToString());
+
+        var path = query.Count == 0
+            ? "/api/owner/audit-logs"
+            : $"/api/owner/audit-logs?{string.Join("&", query)}";
+
+        var message = new HttpRequestMessage(HttpMethod.Get, path);
+        AddOwnerRole(message, ownerRole);
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> GetOwnerPlatformSettingsAsync(
+        string? ownerRole,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, "/api/owner/platform-settings");
+        AddOwnerRole(message, ownerRole);
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> UpdateOwnerPlatformSettingsAsync(
+        UpdateOwnerPlatformSettingsRequest request,
+        string? ownerRole,
+        string? ownerActor,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Put, "/api/owner/platform-settings")
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddOwnerRole(message, ownerRole);
+        AddOwnerActor(message, ownerActor);
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<HttpResponseMessage> CreateOnboardingOperationAsync(
         Guid tenantId,
         string operationType,
@@ -265,7 +330,15 @@ public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnbo
     {
         if (!string.IsNullOrWhiteSpace(ownerRole))
         {
-            message.Headers.TryAddWithoutValidation("X-Owner-Role", ownerRole);
+            message.Headers.TryAddWithoutValidation(OwnerRoleHeaderName, ownerRole);
+        }
+    }
+
+    private static void AddOwnerActor(HttpRequestMessage message, string? ownerActor)
+    {
+        if (!string.IsNullOrWhiteSpace(ownerActor))
+        {
+            message.Headers.TryAddWithoutValidation(OwnerActorHeaderName, ownerActor);
         }
     }
 

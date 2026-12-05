@@ -128,6 +128,40 @@ public sealed class DapperTenantTemplateStateRepository : ITenantTemplateStateRe
                 ToUtcOffset(row.AppliedAtUtc));
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, int>> GetActiveTemplateCountsByKeyAsync(
+        CancellationToken cancellationToken)
+    {
+        using var db = _connectionFactory();
+        await OpenAsync(db, cancellationToken);
+
+        const string sql = """
+            select
+                template_key as TemplateKey,
+                count(*)::int as ActiveTenantCount
+            from template.active_tenant_templates
+            group by template_key
+            """;
+
+        var rows = await db.QueryAsync<TemplateCountRow>(
+            new CommandDefinition(sql, cancellationToken: cancellationToken));
+
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.TemplateKey))
+            {
+                continue;
+            }
+
+            counts[row.TemplateKey] = counts.TryGetValue(row.TemplateKey, out var existing)
+                ? existing + row.ActiveTenantCount
+                : row.ActiveTenantCount;
+        }
+
+        return counts;
+    }
+
     private static async Task OpenAsync(IDbConnection db, CancellationToken cancellationToken)
     {
         if (db is NpgsqlConnection npgsqlConnection)
@@ -159,4 +193,8 @@ public sealed class DapperTenantTemplateStateRepository : ITenantTemplateStateRe
         string TemplateKey,
         string Mode,
         DateTime AppliedAtUtc);
+
+    private sealed record TemplateCountRow(
+        string TemplateKey,
+        int ActiveTenantCount);
 }
