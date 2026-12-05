@@ -2,6 +2,7 @@
 export * from "./ownerPlanCatalog";
 export * from "./ownerBilling";
 export * from "./ownerOnboarding";
+export * from "./ownerOperations";
 export * from "./websiteCms";
 export * from "./catalog";
 export * from "./booking";

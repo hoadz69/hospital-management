@@ -6,6 +6,7 @@ export * from "./mockTenantClient";
 export * from "./owner";
 export * from "./ownerBillingClient";
 export * from "./ownerOnboardingClient";
+export * from "./ownerOperationsClient";
 export * from "./ownerPlanCatalogClient";
 export * from "./public";
 export * from "./publicIdentityClient";
