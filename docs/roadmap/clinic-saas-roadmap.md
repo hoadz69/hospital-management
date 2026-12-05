@@ -1,6 +1,14 @@
 # Clinic SaaS Multi Tenant - Roadmap & Status Tracker
 
-> Cập nhật backend 2026-05-12: Backend Phase 4 Wave A.2 Owner Plan Module contract/stub đã QA PASS trong lane Backend/DevOps. Service owner là Tenant Service; API Gateway expose `/api/owner/plans`, `/api/owner/modules`, `/api/owner/tenant-plan-assignments`, `POST /api/owner/tenant-plan-assignments/bulk-change`. Wave này không migration/schema và chưa persistence thật; persistence PostgreSQL/Billing sẽ làm sau khi owner duyệt.
+> **Cập nhật đồng bộ toàn dự án 2026-12-05 (Multi-Agent Full Sync):**
+> - **Phases 0–6 (Foundation, Tenant MVP, Owner Admin, Domain/Template/CMS, Public Dynamic, Booking/Catalog/Customer):** ✅ **Done** — Toàn bộ 3 Frontend Apps (`52+` trang Vue 3, mở khóa 100% menu Owner Admin + Platform Panorama Hub `/overview`), 13/13 `.NET 9` Microservices Clean Architecture (kể cả `realtime-gateway` SignalR & unit test suites cho `notification-service` + `report-service`), 36 SQL migrations (`infrastructure/scripts/apply-migrations.ps1`).
+> - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`):** ✅ **93 Frames hoàn chỉnh (49/49 tracked UI slices = 100%)** — đã vẽ bổ sung 15 frames mới (`347:2` .. `350:166`) cho Auth, Patient Portal Desktop/Mobile, Clinic Admin Extended, Owner Admin Billing/Onboarding/Panorama & Public Search.
+> - **Phase 7 (Billing, Reports, Notification, Realtime):** ✅ **Provider-Free Core & Outbox/Read-Models Done** (build & unit tests 100% PASS).
+> - **Phase 8 (Production External Providers & Live Server E2E):** 🔜 **Next** — Mở cổng SSH server (hỗ trợ `SSH_PORT`) / bật Docker local để chạy `apply-migrations.ps1`, gắn key thật cho Stripe/VNPay & SMTP/SMS/Zalo workers (hiện tắt mặc định an toàn), bật Kafka/Redis event bus production.
+> - **Visual Project Preview Dashboard tích hợp:** `docs/overview/hospital_management_overview.html` và route `/overview` trong `owner-admin`.
+> - **Git Branch Sync:** Nhánh `main` đã đồng bộ ngang bằng với nhánh mới nhất `agentv3` sau khi xanh 100% cổng QC.
+
+> Cập nhật lịch sử 2026-05-12: Backend Phase 4 Wave A.2 Owner Plan Module contract/stub đã QA PASS trong lane Backend/DevOps. Service owner là Tenant Service; API Gateway expose `/api/owner/plans`, `/api/owner/modules`, `/api/owner/tenant-plan-assignments`, `POST /api/owner/tenant-plan-assignments/bulk-change`. Wave này không migration/schema và chưa persistence thật; persistence PostgreSQL/Billing sẽ làm sau khi owner duyệt.
 
 > Cập nhật hiện hành 2026-05-12: project đang chạy 2 workstream song song. Backend/DevOps đã hoàn tất Phase 2 API Runtime Smoke Gate; Phase 2 Done. Backend lane Phase 4 Wave A contract/stub cho Domain Service, Template Service và Website CMS Service đã QA PASS (`restore/build/test` PASS, local Development smoke PASS). Frontend đang chạy lane A8 riêng, không thuộc cập nhật backend này. UI Redesign V3 (page Figma `65:2` 76 frame, 7 section grouping) là **source of truth Phase 4+** (xem section 7.1). Dashboard nằm ở `docs/current-task.md`; chi tiết lane nằm ở `docs/current-task.backend.md`, `docs/current-task.frontend.md`, `temp/plan.backend.md`, `temp/plan.frontend.md`.
 

@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Management (Clinic SaaS) — Bảng Điều Khiển Toàn Cảnh Dự Án</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--background, #f4f7fb);
+      color: var(--foreground, #0f172a);
+      margin: 0;
+      padding: 0;
+      line-height: 1.5;
+    }
+    body[data-theme-override="light"] {
+      background-color: #f4f7fb !important;
+      color: #0f172a !important;
+    }
+    body[data-theme-override="dark"] {
+      background-color: #0b1120 !important;
+      color: #f1f5f9 !important;
+    }
+
+    .surface-card {
+      background-color: var(--card, #ffffff);
+      border: 1px solid var(--border, #e2e8f0);
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    }
+    body[data-theme-override="dark"] .surface-card {
+      background-color: #111a2e !important;
+      border-color: #24324d !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .surface-subtle {
+      background-color: var(--content, #f8fafc);
+      border: 1px solid var(--card-border, #e2e8f0);
+    }
+    body[data-theme-override="dark"] .surface-subtle {
+      background-color: #0f172a !important;
+      border-color: #1e293b !important;
+    }
+
+    .surface-topbar {
+      background-color: var(--card, rgba(255, 255, 255, 0.92));
+      border-bottom: 1px solid var(--border, #e2e8f0);
+      backdrop-filter: blur(12px);
+    }
+    body[data-theme-override="dark"] .surface-topbar {
+      background-color: rgba(15, 23, 42, 0.92) !important;
+      border-color: #1e293b !important;
+    }
+
+    .text-muted {
+      color: var(--muted-foreground, #475569);
+    }
+    body[data-theme-override="dark"] .text-muted {
+      color: #94a3b8 !important;
+    }
+
+    .hero-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 45%, #0e7490 100%);
+      color: #ffffff;
+    }
+
+    .dot-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+    }
+
+    .mindmap-node-card {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .mindmap-node-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(30, 91, 214, 0.14);
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen">
+  <!-- STICKY TOPBAR -->
+  <header class="surface-topbar sticky top-0 z-40">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm text-white shrink-0"
+             style="background: linear-gradient(135deg, #1e5bd6, #14b8a6);">
+          CS
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-bold truncate">Clinic SaaS · Hospital Management</div>
+          <div class="text-xs text-muted truncate">Đồng bộ nhánh: <span class="font-mono font-semibold text-emerald-600">main == agentv3</span> · QC 100% PASS</div>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap scrollbar-thin max-w-full py-0.5 text-xs font-medium">
+        <a href="#sec-overview" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Tổng quan</a>
+        <a href="#sec-xmind" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Sơ đồ XMind</a>
+        <a href="#sec-arch" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Kiến trúc &amp; Figma V3</a>
+        <a href="#sec-git" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Nhánh Git</a>
+        <a href="#sec-apps" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">FE &amp; BE (100%)</a>
+        <a href="#sec-db" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Database</a>
+        <a href="#sec-runbook" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Chạy thử &amp; Phase 8</a>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnExportXMind" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition hover:opacity-90"
+          style="background: linear-gradient(135deg, #1e5bd6, #0284c7);">
+          ⬇ Xuất XMind (.mm)
+        </button>
+        <button id="btnThemeToggle" type="button" title="Chuyển nền Sáng / Tối"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle cursor-pointer hover:opacity-85 transition">
+          🌙 / ☀
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-8">
+    <!-- SECTION 1: HERO EXECUTIVE SUMMARY -->
+    <section id="sec-overview" class="space-y-5">
+      <div class="hero-banner rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div class="space-y-3 max-w-3xl">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-3 py-1 rounded-full font-semibold bg-white/15 border border-white/25 backdrop-blur-sm">
+                Full-Team Multi-Agent Sync · 05/12/2026
+              </span>
+              <span class="px-3 py-1 rounded-full font-semibold bg-emerald-400/25 text-emerald-100 border border-emerald-300/40">
+                13/13 Services · 653/653 Tests PASS
+              </span>
+              <span class="px-3 py-1 rounded-full font-semibold bg-teal-400/25 text-teal-100 border border-teal-300/40">
+                FE 52 Trang · 0 Lỗi TS · Figma 93 Frames
+              </span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Toàn Cảnh Dự Án <span class="text-teal-300">Clinic SaaS Multi-Tenant</span>
+            </h1>
+            <p class="text-sm text-slate-200 leading-relaxed">
+              Dashboard trực quan tích hợp ngay trong repo tại <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">docs/overview/</code> và
+              <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">owner-admin /overview</code>. Toàn bộ đội ngũ
+              (Team Lead · Software Architect · BA · Figma Design · Backend/DB · Frontend · QC) đã đồng bộ sạch 100% build/test,
+              vẽ bổ sung 15 màn hình Figma V3 thật, mở khóa đầy đủ Owner Admin Operations và đồng bộ nhánh <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">main == agentv3</code>.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 shrink-0 lg:w-80">
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+              <div class="text-xs text-slate-300">Figma V3 Live Canvas</div>
+              <div class="text-2xl font-extrabold text-white tabular-nums mt-0.5">93 Frames</div>
+              <div class="text-xs text-teal-300 mt-0.5">49 / 49 slices (100%)</div>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+              <div class="text-xs text-slate-300">Unit Tests (.NET 9)</div>
+              <div class="text-2xl font-extrabold text-white tabular-nums mt-0.5">100%</div>
+              <div class="text-xs text-emerald-300 mt-0.5">653 / 653 PASS (13/13)</div>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+              <div class="text-xs text-slate-300">Frontend Vue 3</div>
+              <div class="text-xl font-extrabold text-white tabular-nums mt-0.5">52 Trang</div>
+              <div class="text-xs text-sky-300 mt-0.5">3 Apps · 0 lỗi TS/Build</div>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+              <div class="text-xs text-slate-300">Database &amp; Runner</div>
+              <div class="text-xl font-extrabold text-white tabular-nums mt-0.5">36 SQL</div>
+              <div class="text-xs text-emerald-300 mt-0.5">Auto-migration ready</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 KPI CARDS WITH PROGRESS BARS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Đồng bộ Git</span>
+            <span class="font-semibold text-emerald-600">Synced</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">main == agentv3</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#16a34a;"></div>
+          </div>
+          <div class="text-xs text-muted">4 commits sạch theo lane · chờ lệnh <code class="font-mono">git push</code></div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Figma V3 &amp; FigJam</span>
+            <span class="font-semibold text-emerald-600">100%</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">49 / 49 Slices</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#16a34a;"></div>
+          </div>
+          <div class="text-xs text-muted">93 frames live (+15 mới vẽ · Node ID thật)</div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Frontend Vue 3</span>
+            <span class="font-semibold text-emerald-600">PASS</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">3 Apps · 52 trang</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#0ea5e9;"></div>
+          </div>
+          <div class="text-xs text-muted">0 lỗi TS · Mở khóa toàn bộ Owner Admin + <code class="font-mono">/overview</code></div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Backend .NET 9</span>
+            <span class="font-semibold text-emerald-600">13/13</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">68 Projects OK</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#14b8a6;"></div>
+          </div>
+          <div class="text-xs text-muted">0 warnings, 0 errors · Đã dựng <code class="font-mono">realtime-gateway</code></div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>Unit Tests (.NET)</span>
+            <span class="font-semibold text-emerald-600">100%</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">653 / 653 PASS</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#16a34a;"></div>
+          </div>
+          <div class="text-xs text-muted">Đủ 13/13 test suites (thêm Notification, Report, Realtime)</div>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span>DB Migration Script</span>
+            <span class="font-semibold text-emerald-600">Dry-Run OK</span>
+          </div>
+          <div class="text-lg font-bold tabular-nums">36 SQL · 5 Mongo</div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div class="h-full rounded-full" style="width: 100%; background:#0284c7;"></div>
+          </div>
+          <div class="text-xs text-muted">1 lệnh <code class="font-mono">apply-migrations.ps1</code> nối đủ ~14 SQL mới</div>
+        </div>
+      </div>
+
+      <!-- 4 EXECUTIVE ANSWERS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #7c3aed;">
+          <div class="text-xs font-bold uppercase tracking-wider text-violet-600">1. Đồng bộ Git &amp; Lịch sử nhánh</div>
+          <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
+            Toàn bộ code mới nhất đã được chia <strong>4 commit sạch theo lane</strong> trên <code class="font-mono">agentv3</code> và
+            fast-forward đồng bộ cục bộ <strong><code class="font-mono">main == agentv3</code></strong>. Giữ nguyên an toàn các nhánh lịch sử
+            (<code class="font-mono">auto_agent</code>, <code class="font-mono">backup/*</code>) và sẵn sàng push khi chủ dự án cho phép.
+          </p>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #1e5bd6;">
+          <div class="text-xs font-bold uppercase tracking-wider text-blue-600">2. Figma V3 Live &amp; Thiết kế</div>
+          <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
+            Đã vẽ trực tiếp <strong>+15 màn hình V3 còn thiếu</strong> lên Page <code class="font-mono">65:2</code> (tổng <strong>93 frames</strong>,
+            tracker <strong>49/49 = 100%</strong>), bao gồm Auth, Patient Portal, Doctor/Patient Edit, Notification Outbox, Billing Refund, Onboarding &amp; Panorama.
+          </p>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #14b8a6;">
+          <div class="text-xs font-bold uppercase tracking-wider text-teal-600">3. Chất lượng Backend &amp; Frontend</div>
+          <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
+            <strong>0 lỗi compile, 0 cảnh báo, 653/653 unit tests PASS</strong> trên đủ 13/13 microservices (có thêm SignalR
+            <code class="font-mono">realtime-gateway</code>). Frontend mở khóa <strong>52 trang</strong> (thêm 7 trang Owner Admin + Panorama Hub) với <strong>0 lỗi TypeScript</strong>.
+          </p>
+        </div>
+
+        <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #16a34a;">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-600">4. Khởi chạy &amp; Bước tiếp theo</div>
+          <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
+            Chạy ngay dashboard trực quan bằng <code class="font-mono">npm --prefix frontend run dev:overview</code> (<code class="font-mono">:5175/overview</code>).
+            Khi bật Docker Desktop hoặc cập nhật <code class="font-mono">SSH_PORT</code>, chạy 1 lệnh <code class="font-mono">apply-migrations.ps1</code> để đồng bộ DB 100%.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE SVG BEZIER XMIND MINDMAP -->
+    <section id="sec-xmind" class="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-500/15">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Bản đồ tư duy tương tác</span>
+          <h2 class="text-xl font-bold">Sơ Đồ XMind Toàn Dự Án (Đường Cong SVG Bezier)</h2>
+          <p class="text-xs text-muted">Kéo chuột để di chuyển bản đồ · Bấm <strong>+ / −</strong> trên node để đóng/mở nhánh · Bấm vào node để xem chi tiết bên phải.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnMmExpandAll" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle cursor-pointer hover:opacity-80">Mở hết nhánh</button>
+          <button id="btnMmCollapse" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle cursor-pointer hover:opacity-80">Thu gọn cấp 1</button>
+          <div class="flex items-center gap-1 surface-subtle rounded-xl px-2 py-1">
+            <button id="btnZoomOut" type="button" class="px-2 py-0.5 text-xs font-bold cursor-pointer">−</button>
+            <span id="mmZoomText" class="text-xs font-mono tabular-nums w-11 text-center">100%</span>
+            <button id="btnZoomIn" type="button" class="px-2 py-0.5 text-xs font-bold cursor-pointer">+</button>
+            <button id="btnZoomReset" type="button" class="px-2 py-0.5 text-xs text-blue-600 font-semibold cursor-pointer">Căn giữa</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <!-- SVG Canvas -->
+        <div id="mmViewport" class="lg:col-span-8 xl:col-span-9 relative h-[520px] sm:h-[580px] rounded-2xl surface-subtle dot-grid overflow-hidden cursor-grab select-none">
+          <div id="mmStage" class="absolute top-0 left-0 origin-top-left" style="transform: translate(24px, 24px) scale(1);">
+            <svg id="mmSvg" class="absolute top-0 left-0 pointer-events-none"></svg>
+            <div id="mmNodes" class="relative"></div>
+          </div>
+          <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg text-xs surface-card text-muted pointer-events-none">
+            💡 Giữ chuột kéo để pan · Click node để đọc phân tích đã kiểm chứng
+          </div>
+        </div>
+
+        <!-- Inspector -->
+        <aside class="lg:col-span-4 xl:col-span-3 rounded-2xl surface-subtle p-4 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-500/15">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted">Chi tiết nhánh</span>
+              <span id="insBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold text-white"></span>
+            </div>
+            <h3 id="insTitle" class="text-base font-bold leading-snug"></h3>
+            <p id="insSummary" class="text-xs leading-relaxed text-muted"></p>
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold">Thông số kiểm chứng:</div>
+              <ul id="insBullets" class="space-y-1.5 text-xs list-disc pl-4 leading-relaxed"></ul>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-500/15 space-y-1.5">
+            <div class="text-xs font-bold text-muted">File / Thư mục nguồn:</div>
+            <div id="insPaths" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ARCHITECTURE FLOW & FIGMA V3 -->
+    <section id="sec-arch" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Kiến trúc &amp; Thiết kế Live</span>
+          <h2 class="text-xl sm:text-2xl font-bold">Kiến Trúc 13 Microservices Clean Architecture &amp; 93 Frames Figma V3</h2>
+        </div>
+        <span class="text-xs text-muted">Figma File: <code class="font-mono">1nbJ5XkrlDgQ3BmzpXzhCC</code> · Page <code class="font-mono">65:2</code></span>
+      </div>
+
+      <!-- Visual 5-tier Flow -->
+      <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-stretch">
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-blue-600">1. Edge &amp; Tenant Resolve</div>
+            <div class="text-sm font-bold">Domain / Subdomain</div>
+            <p class="text-xs text-muted">Nginx Edge + SSL ACME. Xác định phòng khám qua custom domain, subdomain, <code class="font-mono">X-Tenant-Id</code> hoặc JWT claim.</p>
+          </div>
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-cyan-600">2. Frontend (3 Portals)</div>
+            <div class="text-sm font-bold">Vue 3 + Vite + Pinia</div>
+            <p class="text-xs text-muted"><strong>52 trang</strong> chia 3 apps: <code class="font-mono">public-web</code> (:5173), <code class="font-mono">clinic-admin</code> (:5174), <code class="font-mono">owner-admin</code> (:5175) + 5 packages.</p>
+          </div>
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-violet-600">3. BFF &amp; Realtime Hub</div>
+            <div class="text-sm font-bold">Gateway (:5018) + SignalR</div>
+            <p class="text-xs text-muted"><code class="font-mono">api-gateway</code> forward-only (175 tests PASS) + <code class="font-mono">realtime-gateway</code> SignalR <code class="font-mono">/hubs/clinic-events</code> cô lập <code class="font-mono">TenantId</code>.</p>
+          </div>
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-teal-600">4. 13 Microservices</div>
+            <div class="text-sm font-bold">.NET 9 Clean Arch</div>
+            <p class="text-xs text-muted">68 projects (Api / Application / Domain / Infrastructure / Tests). 100% build sạch &amp; <strong>653/653 tests PASS</strong>.</p>
+          </div>
+          <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-amber-600">5. Data &amp; Migration</div>
+            <div class="text-sm font-bold">Postgres + Mongo + Redis</div>
+            <p class="text-xs text-muted">PostgreSQL 16 (36 SQL + <code class="font-mono">apply-migrations.ps1</code>), MongoDB 7 (CMS JSON), Redis 7 &amp; Kafka 3.7.</p>
+          </div>
+        </div>
+
+        <!-- Design Files & Figma V3 Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-slate-500/15">
+          <div class="lg:col-span-5 space-y-3">
+            <h3 class="text-sm font-bold">3 File Thiết Kế Gốc &amp; Hệ Thống Token V3</h3>
+            <div class="space-y-2 text-xs">
+              <div class="surface-subtle rounded-xl p-3 flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold">Clinic SaaS Architecture - Source of Truth.jam</div>
+                  <div class="text-muted mt-0.5">FigJam luồng sản phẩm: Owner, Create Clinic Flow, Domain, Template, Billing.</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold shrink-0">FigJam</span>
+              </div>
+              <div class="surface-subtle rounded-xl p-3 flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold">Clinic SaaS Technical Architecture.jam</div>
+                  <div class="text-muted mt-0.5">Kiến trúc kỹ thuật: CDN/WAF → Gateway → Clean Architecture → DB/SignalR/Kafka.</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 font-semibold shrink-0">FigJam</span>
+              </div>
+              <div class="surface-subtle rounded-xl p-3 flex items-start justify-between gap-2 border border-emerald-500/30">
+                <div>
+                  <div class="font-bold">Clinic Website UI Kit - Client &amp; Admin (Live Figma)</div>
+                  <div class="text-muted mt-0.5">File <code class="font-mono">1nbJ5XkrlDgQ3BmzpXzhCC</code> · Page <code class="font-mono">65:2</code>: <strong>93 frames</strong> (78 cũ + <strong>15 mới vẽ</strong>).</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold shrink-0">Live Synced</span>
+              </div>
+            </div>
+
+            <!-- V3 Color Swatches -->
+            <div class="pt-1">
+              <div class="text-xs font-bold mb-2">Bộ màu Token V3 đang áp dụng đồng nhất Figma ↔ Vue 3:</div>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-subtle"><i class="w-3 h-3 rounded-full inline-block" style="background:#1E5BD6"></i><code>#1E5BD6</code> Blue</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-subtle"><i class="w-3 h-3 rounded-full inline-block" style="background:#14B8A6"></i><code>#14B8A6</code> Mint</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-subtle"><i class="w-3 h-3 rounded-full inline-block" style="background:#FFB7A0"></i><code>#FFB7A0</code> Peach</span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-subtle"><i class="w-3 h-3 rounded-full inline-block" style="background:#0F172A"></i><code>#0F172A</code> Sidebar</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold">15 Frames Figma V3 Mới Vẽ Trực Tiếp Trên Canvas (Node ID Thật)</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">Tracker: 49 / 49 (100%)</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div class="surface-subtle rounded-xl p-3 border border-blue-500/25">
+                <div class="font-bold text-blue-600">Nhóm Auth (3 frames mới · x=15240)</div>
+                <div class="text-muted mt-1 space-y-0.5">
+                  <div><code class="font-mono font-semibold text-current">347:2</code> · V3 - Auth · Register</div>
+                  <div><code class="font-mono font-semibold text-current">347:54</code> · V3 - Auth · Forgot Password</div>
+                  <div><code class="font-mono font-semibold text-current">347:74</code> · V3 - Auth · OTP Verify (bổ sung dưới <code class="font-mono">244:2</code>)</div>
+                </div>
+              </div>
+              <div class="surface-subtle rounded-xl p-3 border border-teal-500/25">
+                <div class="font-bold text-teal-600">Nhóm Patient Portal (5 frames mới · x=17000)</div>
+                <div class="text-muted mt-1 space-y-0.5">
+                  <div><code class="font-mono font-semibold text-current">348:2</code> Dashboard · <code class="font-mono font-semibold text-current">348:78</code> Appointments</div>
+                  <div><code class="font-mono font-semibold text-current">348:145</code> Lab Results · <code class="font-mono font-semibold text-current">348:209</code> Messaging</div>
+                  <div><code class="font-mono font-semibold text-current">348:254</code> Patient Portal Mobile (375w)</div>
+                </div>
+              </div>
+              <div class="surface-subtle rounded-xl p-3 border border-sky-500/25">
+                <div class="font-bold text-sky-600">Clinic Admin Extended (3 frames mới · x=19300)</div>
+                <div class="text-muted mt-1 space-y-0.5">
+                  <div><code class="font-mono font-semibold text-current">349:2</code> · Doctor Create / Edit Form</div>
+                  <div><code class="font-mono font-semibold text-current">349:108</code> · Patient Full Profile Edit (PII &amp; Insurance)</div>
+                  <div><code class="font-mono font-semibold text-current">349:189</code> · Notification Prefs &amp; Delivery Outbox</div>
+                </div>
+              </div>
+              <div class="surface-subtle rounded-xl p-3 border border-violet-500/25">
+                <div class="font-bold text-violet-600">Owner Admin · Public · Panorama (4 frames · x=21060)</div>
+                <div class="text-muted mt-1 space-y-0.5">
+                  <div><code class="font-mono font-semibold text-current">350:2</code> Tenant Billing &amp; Refund · <code class="font-mono font-semibold text-current">350:82</code> Onboarding 5 bước</div>
+                  <div><code class="font-mono font-semibold text-current">350:120</code> Public Search Results</div>
+                  <div><code class="font-mono font-semibold text-current">350:166</code> <strong>Platform Panorama &amp; Operations Suite</strong></div>
+                </div>
+              </div>
+            </div>
+            <div class="text-xs text-muted">
+              Đã kiểm tra trực quan bằng screenshot thật trên Figma và làm sạch 105 wrapper auto-layout white-fill để đảm bảo độ tương phản WCAG 2.2 trên mọi card &amp; hero banner.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: VISUAL GIT METRO TIMELINE -->
+    <section id="sec-git" class="space-y-4">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-violet-600">Lịch sử &amp; Đồng bộ Git</span>
+        <h2 class="text-xl sm:text-2xl font-bold">Dòng Thời Gian Các Nhánh Git &amp; Mốc Đồng Bộ <code class="font-mono">main == agentv3</code></h2>
+      </div>
+
+      <div class="surface-card rounded-3xl p-5 sm:p-6">
+        <div class="relative pl-6 sm:pl-8 space-y-5 before:content-[''] before:absolute before:left-2.5 sm:before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-400/35">
+          <!-- Item 1 -->
+          <div class="relative">
+            <span class="absolute -left-[22px] sm:-left-[26px] top-1.5 w-3.5 h-3.5 rounded-full bg-slate-400 ring-4 ring-slate-400/20"></span>
+            <div class="surface-subtle rounded-2xl p-4">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono font-bold">08/05/2026 · 45898e1</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-500/15 text-muted font-semibold">Dấu vết "Old App"</span>
+              </div>
+              <div class="text-sm font-bold mt-1">Commit khởi tạo → Chuẩn hóa sang Clinic SaaS ở <code class="font-mono">40c11fc</code></div>
+              <p class="text-xs text-muted mt-0.5">Đã dọn sạch trong ngày 08/05; giữ nguyên <code class="font-mono">src/docker-compose.yml</code> theo nguyên tắc không xóa file theo dõi cũ.</p>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="relative">
+            <span class="absolute -left-[22px] sm:-left-[26px] top-1.5 w-3.5 h-3.5 rounded-full bg-amber-500 ring-4 ring-amber-500/20"></span>
+            <div class="surface-subtle rounded-2xl p-4">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono font-bold">14/05 → 22/05/2026</span>
+                <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 font-semibold">Baseline cũ &amp; Nhánh lịch sử</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mt-2 text-xs">
+                <div class="p-2.5 rounded-xl surface-card">
+                  <div class="font-mono font-bold">origin/main (d2a996e)</div>
+                  <div class="text-muted">Mốc Phase 2–4 cũ trên GitHub (chờ push đồng bộ).</div>
+                </div>
+                <div class="p-2.5 rounded-xl surface-card">
+                  <div class="font-mono font-bold">auto_agent &amp; backup/*</div>
+                  <div class="text-muted">Giữ nguyên làm lịch sử tham chiếu, không xóa.</div>
+                </div>
+                <div class="p-2.5 rounded-xl surface-card">
+                  <div class="font-mono font-bold">origin/agentv3 (3bb8c12)</div>
+                  <div class="text-muted">Mốc 22/05 trên GitHub (+151 commits vs main cũ).</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Item 3 -->
+          <div class="relative">
+            <span class="absolute -left-[22px] sm:-left-[26px] top-1.5 w-3.5 h-3.5 rounded-full bg-blue-600 ring-4 ring-blue-600/20"></span>
+            <div class="surface-subtle rounded-2xl p-4">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono font-bold">28/05/2026 · c29fc53</span>
+                <span class="px-2 py-0.5 rounded-full bg-blue-600/15 text-blue-600 font-semibold">Mốc No-Test Loop trước đây</span>
+              </div>
+              <div class="text-sm font-bold mt-1">Bổ sung report-service, notification outbox, billing refund &amp; patient portal</div>
+              <p class="text-xs text-muted mt-0.5">Còn tồn đọng 3 lỗi TS, 1 mock CS0535, 3 unit tests lệch, thiếu test suite cho Notification/Report và chưa dựng RealtimeGateway.</p>
+            </div>
+          </div>
+
+          <!-- Item 4: NEW SYNCED HEAD -->
+          <div class="relative">
+            <span class="absolute -left-[22px] sm:-left-[26px] top-1.5 w-4 h-4 rounded-full bg-emerald-500 ring-4 ring-emerald-500/25"></span>
+            <div class="rounded-2xl p-4 border-2 border-emerald-500/60 bg-emerald-500/5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-mono font-bold text-emerald-600">05/12/2026 · HEAD</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-bold">main == agentv3 ★ ĐỒNG BỘ 100%</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 font-semibold">4 Commits sạch theo lane</span>
+              </div>
+              <div class="text-sm font-bold mt-1.5">Hoàn tất Full-Team Multi-Agent Sync · Sẵn sàng <code class="font-mono">git push origin agentv3 main</code></div>
+              <ul class="text-xs text-muted mt-1.5 space-y-1 list-disc pl-4 leading-relaxed">
+                <li><strong>Commit 1 (Backend &amp; Tests):</strong> Vá toàn bộ lỗi test, thêm <code class="font-mono">NotificationService.Tests</code>, <code class="font-mono">ReportService.Tests</code> và dựng mới Clean Architecture <code class="font-mono">realtime-gateway</code> (SignalR).</li>
+                <li><strong>Commit 2 (Database &amp; Scripts):</strong> Thêm <code class="font-mono">infrastructure/scripts/apply-migrations.ps1</code> (36 SQL theo thứ tự) &amp; hỗ trợ <code class="font-mono">SSH_PORT</code> tùy chỉnh.</li>
+                <li><strong>Commit 3 (Frontend &amp; Panorama):</strong> Vá 3 lỗi TS, mở khóa 6 trang Owner Admin + tích hợp <strong>Platform Panorama Hub</strong> (<code class="font-mono">/overview</code>).</li>
+                <li><strong>Commit 4 (Docs, Plans &amp; Overview):</strong> Đồng bộ roadmap, plans, tracker 49/49 slices kèm 15 Figma Node ID thật &amp; nhúng dashboard này vào <code class="font-mono">docs/overview/</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: FRONTEND (52 PAGES) & BACKEND (13 SERVICES) -->
+    <section id="sec-apps" class="space-y-6">
+      <!-- Frontend -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-600">Frontend Monorepo (Vue 3 + Vite + TypeScript · 0 lỗi)</span>
+            <h2 class="text-xl sm:text-2xl font-bold">3 Ứng Dụng (52 Trang) &amp; 5 Packages Dùng Chung</h2>
+          </div>
+          <span class="text-xs text-muted">Typecheck &amp; Production Build: <strong class="text-emerald-600">PASS 100%</strong> · Dual-Mode API + Mock Fallback</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Owner Admin -->
+          <div class="surface-card rounded-2xl p-5 space-y-3 border-t-4" style="border-top-color:#7c3aed;">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold">owner-admin</h3>
+                <div class="text-xs text-muted">Cổng chủ nền tảng · Port <code class="font-mono font-bold">:5175</code></div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-600">14 Trang (+7 mới)</span>
+            </div>
+            <div class="text-xs font-semibold text-muted">Core &amp; Panorama Hub (8):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg bg-violet-500/15 text-violet-600 font-bold">★ PlatformPanorama (/overview)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Dashboard</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Clinics</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">ClinicDetail</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">CreateClinic</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">OnboardingWizard (5 bước)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Plans &amp; Modules</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">TenantBillingDetail</span>
+            </div>
+            <div class="text-xs font-semibold text-muted pt-1">V3 Operations đã mở khóa (6 mới):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerDomains (/domains)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerTemplates (/templates)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerBilling (/billing)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerMonitoring (/monitoring)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerAuditLogs (/audit-logs)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerSettings (/settings)</span>
+            </div>
+          </div>
+
+          <!-- Clinic Admin -->
+          <div class="surface-card rounded-2xl p-5 space-y-3 border-t-4" style="border-top-color:#1e5bd6;">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold">clinic-admin</h3>
+                <div class="text-xs text-muted">Portal từng phòng khám · Port <code class="font-mono font-bold">:5174</code></div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-blue-500/15 text-blue-600">21 Trang</span>
+            </div>
+            <div class="text-xs font-semibold text-muted">Vận hành (13):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Dashboard</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Appointments</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Patients + Full Edit</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Staff + DoctorForm</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Services</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Records (APSO)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Billing</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Reports</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Notifications + Prefs</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">SystemSettings</span>
+            </div>
+            <div class="text-xs font-semibold text-muted pt-1">Website Builder &amp; CMS (8):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">BuilderShell</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">MenuContent</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">BrandLogo</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">SliderEditor</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">TemplateLibrary</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">DomainSettings</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">PublishHistory</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">WebsiteSettings</span>
+            </div>
+          </div>
+
+          <!-- Public Web -->
+          <div class="surface-card rounded-2xl p-5 space-y-3 border-t-4" style="border-top-color:#14b8a6;">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold">public-web</h3>
+                <div class="text-xs text-muted">Website bệnh nhân &amp; Auth · Port <code class="font-mono font-bold">:5173</code></div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-teal-500/15 text-teal-600">17 Trang</span>
+            </div>
+            <div class="text-xs font-semibold text-muted">Public &amp; Đặt lịch (8):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Home</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Services / Detail</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Doctors / Profile</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Booking</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Contact</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Search</span>
+            </div>
+            <div class="text-xs font-semibold text-muted pt-1">Auth (5) &amp; Patient Portal (4):</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Login / Register</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Forgot / OTP / Setup</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-teal-600">Patient Dashboard</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">My Appointments</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Lab Results</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle">Messages</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Backend 13 Microservices -->
+      <div class="space-y-4 pt-2">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-600">Backend (.NET 9.0.304 · 68 Projects · 0 Warnings / 0 Errors)</span>
+            <h2 class="text-xl sm:text-2xl font-bold">13 / 13 Microservices — 653 / 653 Unit Tests PASS (100%)</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button data-be-filter="all" class="be-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer">Tất cả (13)</button>
+            <button data-be-filter="upgraded" class="be-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer">Mới vá / dựng mới (6)</button>
+            <button data-be-filter="core" class="be-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer">Core đã xanh sẵn (7)</button>
+          </div>
+        </div>
+
+        <div id="beGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: DATABASE & BACKUP -->
+    <section id="sec-db" class="space-y-4">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Dữ liệu &amp; Tự động hóa Migration</span>
+        <h2 class="text-xl sm:text-2xl font-bold">Database Backup (<code class="font-mono">d:\project\database</code>) &amp; Trình Chạy 36 SQL Migrations</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Backup Summary -->
+        <div class="lg:col-span-5 surface-card rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold">Dữ liệu có sẵn trong Backup</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">Migration Runner Ready</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">Phòng khám (tenants)</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5">27</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">Tên miền (domains)</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5">28</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">Module &amp; Gói cước</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5">12 / 3 plans</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">Dịch vụ / Bác sĩ</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5">9 / 8</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">Lịch hẹn / Bệnh nhân</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5">5 / 4</div>
+            </div>
+            <div class="surface-subtle rounded-xl p-3">
+              <div class="text-muted">SQL Runner Dry-Run</div>
+              <div class="text-xl font-extrabold tabular-nums mt-0.5 text-emerald-600">36 / 36</div>
+            </div>
+          </div>
+          <div class="surface-subtle rounded-xl p-3.5 text-xs space-y-1.5 border border-emerald-500/30">
+            <div class="font-bold text-emerald-600">✓ Đã giải quyết Schema Drift bằng 1 lệnh duy nhất</div>
+            <p class="text-muted leading-relaxed">
+              Script mới <code class="font-mono text-current">infrastructure/scripts/apply-migrations.ps1</code> tự động chạy đủ <strong>36 file SQL</strong> theo đúng thứ tự phụ thuộc (<code class="font-mono">tenant → identity → template → catalog → booking → customer → billing → notification → report</code>), hỗ trợ cả <code class="font-mono">-Mode LocalDocker</code>, <code class="font-mono">-Mode RemoteSsh</code>, <code class="font-mono">-RestoreBackupPath</code> và biến <code class="font-mono">$env:SSH_PORT</code>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Schema Drift Table -->
+        <div class="lg:col-span-7 surface-card rounded-3xl p-5 overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-500/20 text-muted">
+                <th class="py-2.5 px-3 font-semibold">Schema / DB</th>
+                <th class="py-2.5 px-3 font-semibold">Code (36 SQL)</th>
+                <th class="py-2.5 px-3 font-semibold">Trong Backup</th>
+                <th class="py-2.5 px-3 font-semibold">Xử lý tự động qua <code class="font-mono">apply-migrations.ps1</code></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-500/15">
+              <tr>
+                <td class="py-2.5 px-3 font-bold">platform</td>
+                <td class="py-2.5 px-3 tabular-nums">6 SQL</td>
+                <td class="py-2.5 px-3 text-emerald-600 font-semibold">11 bảng (Đủ)</td>
+                <td class="py-2.5 px-3 text-muted">Giữ nguyên 27 tenants, 58 tenant_modules, 6 ssl_jobs.</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">identity &amp; template</td>
+                <td class="py-2.5 px-3 tabular-nums">1 + 1 SQL</td>
+                <td class="py-2.5 px-3 text-emerald-600 font-semibold">5 + 1 bảng (Đủ)</td>
+                <td class="py-2.5 px-3 text-muted">Idempotent (<code class="font-mono">IF NOT EXISTS</code>), giữ nguyên users &amp; roles.</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">catalog</td>
+                <td class="py-2.5 px-3 tabular-nums">3 SQL</td>
+                <td class="py-2.5 px-3 text-amber-600 font-semibold">4 / 5 bảng</td>
+                <td class="py-2.5 px-3 text-emerald-600">Tự nối <code class="font-mono">0003_create_staff_schedule_audit_logs.sql</code></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">booking</td>
+                <td class="py-2.5 px-3 tabular-nums">5 SQL</td>
+                <td class="py-2.5 px-3 text-amber-600 font-semibold">1 / 5 bảng</td>
+                <td class="py-2.5 px-3 text-emerald-600">Tự nối <code class="font-mono">0002–0005</code> (history, actions, rebook, audit)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">customer</td>
+                <td class="py-2.5 px-3 tabular-nums">9 SQL</td>
+                <td class="py-2.5 px-3 text-amber-600 font-semibold">3 / 6 bảng</td>
+                <td class="py-2.5 px-3 text-emerald-600">Tự nối <code class="font-mono">0007–0009</code> (lab_results, messages, PII audit)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">billing</td>
+                <td class="py-2.5 px-3 tabular-nums">5 SQL</td>
+                <td class="py-2.5 px-3 text-amber-600 font-semibold">6 / 8 bảng</td>
+                <td class="py-2.5 px-3 text-emerald-600">Tự nối <code class="font-mono">0003–0005</code> (refund_ledger, refund_outbox)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">notification &amp; report</td>
+                <td class="py-2.5 px-3 tabular-nums">5 + 1 SQL</td>
+                <td class="py-2.5 px-3 text-amber-600 font-semibold">0 (Chưa có)</td>
+                <td class="py-2.5 px-3 text-emerald-600">Tự tạo đủ <code class="font-mono">notification 0001–0005</code> &amp; <code class="font-mono">report 0001</code></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-bold">MongoDB (CMS)</td>
+                <td class="py-2.5 px-3">5 collections</td>
+                <td class="py-2.5 px-3 text-emerald-600 font-semibold">Đủ trong .tar.gz</td>
+                <td class="py-2.5 px-3 text-muted">Khớp (<code class="font-mono">website_settings/pages/sliders/publish_history</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7: RUNBOOK & PHASE 8 ROADMAP -->
+    <section id="sec-runbook" class="space-y-4 pb-8">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Khởi chạy &amp; Lộ trình tiếp theo</span>
+        <h2 class="text-xl sm:text-2xl font-bold">Runbook Khởi Chạy Nhanh &amp; Hạng Mục Phase 8 (Production)</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Left: How to run -->
+        <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold">Cách 1: Mở Dashboard &amp; 3 Portals Ngay (Không Cần Docker)</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">Chạy ngay</span>
+          </div>
+          <p class="text-xs text-muted leading-relaxed">
+            Cả 3 ứng dụng Vue 3 (<strong>52 trang</strong>) đều đạt 0 lỗi TS/Build và hỗ trợ Mock Fallback. Đặc biệt lệnh <code class="font-mono">dev:overview</code> mở ngay trang <strong>Toàn cảnh dự án</strong> tại <code class="font-mono">http://localhost:5175/overview</code>:
+          </p>
+          <div class="space-y-2 text-xs font-mono">
+            <div class="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2 border border-violet-500/30">
+              <span class="truncate">npm --prefix frontend run dev:overview</span>
+              <button data-copy="npm --prefix frontend run dev:overview" class="copy-btn px-2.5 py-1 rounded-lg bg-violet-600 text-white font-sans font-semibold shrink-0 cursor-pointer">Copy (Panorama)</button>
+            </div>
+            <div class="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+              <span class="truncate">npm --prefix frontend run dev:public</span>
+              <button data-copy="npm --prefix frontend run dev:public" class="copy-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans font-semibold shrink-0 cursor-pointer">Copy (:5173)</button>
+            </div>
+            <div class="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+              <span class="truncate">npm --prefix frontend run dev:clinic</span>
+              <button data-copy="npm --prefix frontend run dev:clinic" class="copy-btn px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans font-semibold shrink-0 cursor-pointer">Copy (:5174)</button>
+            </div>
+            <div class="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+              <span class="truncate">.\infrastructure\scripts\apply-migrations.ps1 -DryRun</span>
+              <button data-copy=".\infrastructure\scripts\apply-migrations.ps1 -DryRun" class="copy-btn px-2.5 py-1 rounded-lg bg-teal-600 text-white font-sans font-semibold shrink-0 cursor-pointer">Copy (36 SQL)</button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-500/15 space-y-2">
+            <h3 class="text-sm font-bold">Cách 2: Dựng Full Backend + Database Thật (E2E)</h3>
+            <ol class="text-xs space-y-1.5 list-decimal pl-4 text-muted leading-relaxed">
+              <li>Bật <strong>Docker Desktop</strong> trên máy local (hoặc cấu hình <code class="font-mono text-current">$env:SSH_PORT</code> trong <code class="font-mono text-current">deploy.local.ps1</code> cho server từ xa).</li>
+              <li>Chạy <code class="font-mono text-current">.\infrastructure\scripts\dev-up.ps1</code> và chạy <code class="font-mono text-current">.\infrastructure\scripts\apply-migrations.ps1 -Mode LocalDocker -RestoreBackupPath "d:\project\database\backup_postgres.sql"</code>.</li>
+              <li>Khởi chạy <code class="font-mono text-current">api-gateway</code> (<code class="font-mono">:5018</code>), <code class="font-mono text-current">realtime-gateway</code> cùng các services đích.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Right: Verified Fixes & Phase 8 -->
+        <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold">Đã Hoàn Tất 100% &amp; Lộ Trình Phase 8 (Go-Live)</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">0 Lỗi Tồn Đọng</span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="surface-subtle rounded-xl p-3 space-y-1 border border-emerald-500/30">
+              <div class="font-bold text-emerald-600">✓ Đã khắc phục triệt để 100% lỗi tồn đọng từ vòng No-Test</div>
+              <ul class="list-disc pl-4 space-y-0.5 text-muted">
+                <li><strong>Frontend:</strong> Vá đủ 3 lỗi TS, mở khóa 6 trang Owner Admin &amp; nhúng Panorama Hub (<code class="font-mono">typecheck</code> &amp; <code class="font-mono">build</code> PASS).</li>
+                <li><strong>Backend:</strong> Vá mock <code class="font-mono">ApiGateway.Tests</code> (+2 tests), <code class="font-mono">CatalogService.Tests</code>, <code class="font-mono">BillingService.Tests</code>; thêm <code class="font-mono">NotificationService.Tests</code> (8), <code class="font-mono">ReportService.Tests</code> (9), dựng mới <code class="font-mono">realtime-gateway</code> (11) → <strong>653 / 653 PASS</strong>.</li>
+                <li><strong>Figma V3:</strong> Vẽ mới 15 frames thật lên Page <code class="font-mono">65:2</code> (tổng 93 frames, tracker 49/49 = 100%).</li>
+              </ul>
+            </div>
+
+            <div class="surface-subtle rounded-xl p-3 space-y-1">
+              <div class="font-bold text-blue-600">▶ Hạng mục Phase 8 (Tích hợp dịch vụ bên ngoài &amp; Hạ tầng thật)</div>
+              <ul class="list-disc pl-4 space-y-0.5 text-muted">
+                <li><strong>Git Remote Push:</strong> Chạy <code class="font-mono text-current">git push origin agentv3 main</code> khi owner sẵn sàng đồng bộ lên GitHub.</li>
+                <li><strong>Môi trường DB Runtime:</strong> Bật Docker Desktop local hoặc mở cổng SSH server test (cập nhật <code class="font-mono">SSH_PORT</code> trong <code class="font-mono">deploy.local.ps1</code>) để chạy smoke E2E.</li>
+                <li><strong>Provider thật:</strong> Nối API key Stripe / VNPay cho Billing và bật worker gửi tin SMTP / SMS / Zalo OA cho Notification.</li>
+                <li><strong>Scale Realtime:</strong> Gắn Redis backplane &amp; Kafka consumer cho <code class="font-mono">realtime-gateway</code> khi triển khai đa instance.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. DATA: XMIND SVG TREE + INSPECTOR (POST-SYNC 100% GREEN)
+    // =========================================================================
+    const treeData = {
+      id: "root",
+      label: "Clinic SaaS Platform",
+      badge: "main == agentv3 · 100%",
+      color: "#1e5bd6",
+      summary: "Nền tảng SaaS Multi-Tenant hoàn chỉnh sau đợt Full-Team Multi-Agent Sync 05/12/2026: 13/13 Backend Services PASS 653/653 tests, 52 trang Vue 3 sạch 0 lỗi, 93 frames Figma V3 live.",
+      bullets: [
+        "3 Vue 3 Portals (52 trang): public-web (17), clinic-admin (21), owner-admin (14 + /overview).",
+        "API Gateway forward-only (175 tests PASS) + RealtimeGateway SignalR (/hubs/clinic-events).",
+        "13/13 .NET 9 Clean Architecture Services (68 projects · 653/653 unit tests PASS).",
+        "PostgreSQL 16 (36 SQL + apply-migrations.ps1) + MongoDB 7 (CMS) + Redis 7 / Kafka 3.7.",
+        "Figma V3 Live Page 65:2: 93 frames (49/49 tracked slices = 100%)."
+      ],
+      paths: ["AGENTS.md", "docs/overview/hospital_management_overview.html", "docs/roadmap/clinic-saas-roadmap.md"],
+      children: [
+        {
+          id: "git",
+          label: "1. Đồng bộ Git & Nhánh",
+          badge: "main == agentv3",
+          color: "#7c3aed",
+          summary: "Đã chia 4 commits sạch theo từng lane trên agentv3 và đồng bộ nhánh local main == agentv3.",
+          bullets: [
+            "Commit 1: Backend regressions + Notification/Report tests + RealtimeGateway Clean Architecture.",
+            "Commit 2: apply-migrations.ps1 (36 SQL) + hỗ trợ SSH_PORT trong preflight/bootstrap.",
+            "Commit 3: Frontend 0 TS errors + mở khóa 6 trang Owner Admin + Platform Panorama Hub (/overview).",
+            "Commit 4: Đồng bộ Docs, Plans, Figma V3 Node IDs & nhúng dashboard HTML này vào repo."
+          ],
+          paths: ["docs/current-task.md", "temp/plan.backend.md", "temp/plan.frontend.md"],
+          children: [
+            {
+              id: "git-hist",
+              label: "Lịch sử Old App & Backup Refs",
+              badge: "Bảo toàn",
+              color: "#64748b",
+              summary: "Giữ nguyên các nhánh cũ (auto_agent, backup/agentv3-before-squash) và src/docker-compose.yml.",
+              bullets: ["Không xóa nhánh lịch sử hay file theo dõi cũ.", "Dễ dàng kiểm tra đối chiếu bất cứ lúc nào."],
+              paths: ["src/docker-compose.yml"]
+            },
+            {
+              id: "git-sync",
+              label: "main == agentv3 ★ Sẵn sàng Push",
+              badge: "Clean Tree",
+              color: "#16a34a",
+              summary: "Hai nhánh chính local đã trỏ cùng 1 HEAD sạch sau khi QC pass toàn diện.",
+              bullets: ["Chờ chủ dự án xác nhận lệnh git push origin agentv3 main."],
+              paths: ["docs/roadmap/clinic-saas-roadmap.md"]
+            }
+          ]
+        },
+        {
+          id: "figma",
+          label: "2. Figma V3 Live Canvas",
+          badge: "93 Frames · 100%",
+          color: "#0ea5e9",
+          summary: "Đã vẽ trực tiếp +15 frames còn thiếu lên Page 65:2 (file 1nbJ5XkrlDgQ3BmzpXzhCC), nâng tổng từ 78 lên 93 frames.",
+          bullets: [
+            "Auth (+3): 347:2 Register, 347:54 Forgot Password, 347:74 OTP Verify.",
+            "Patient Portal (+5): 348:2 Dashboard, 348:78 Appointments, 348:145 Lab Results, 348:209 Messaging, 348:254 Mobile.",
+            "Clinic Admin Extended (+3): 349:2 Doctor Form, 349:108 Patient Edit, 349:189 Notification Outbox.",
+            "Owner / Public / Panorama (+4): 350:2 Billing Refund, 350:82 Onboarding 5 bước, 350:120 Search, 350:166 Panorama."
+          ],
+          paths: ["docs/project-progress.md", "temp/figma-v3-missing-frames-spec.md", "design/"]
+        },
+        {
+          id: "fe",
+          label: "3. Frontend (52 Trang)",
+          badge: "0 Lỗi TS · Build OK",
+          color: "#0284c7",
+          summary: "3 ứng dụng Vue 3 + Vite + TS đã vá sạch 3 lỗi TS và mở khóa toàn bộ Owner Admin Operations.",
+          bullets: [
+            "owner-admin (:5175): 14 trang (+PlatformPanorama /overview & 6 trang Operations: Domains, Templates, Billing, Monitoring, Audit Logs, Settings).",
+            "clinic-admin (:5174): 21 trang (13 vận hành phòng khám + 8 Website Builder/CMS).",
+            "public-web (:5173): 17 trang (8 Public + 5 Auth/OTP + 4 Patient Portal).",
+            "Chạy ngay với npm --prefix frontend run dev:overview."
+          ],
+          paths: ["frontend/apps/owner-admin/src/pages/PlatformPanoramaPage.vue", "frontend/apps/owner-admin/src/router/index.ts", "frontend/package.json"]
+        },
+        {
+          id: "be",
+          label: "4. Backend (13/13 Services)",
+          badge: "653 / 653 PASS",
+          color: "#14b8a6",
+          summary: "13/13 microservices (68 projects) build 0 warnings / 0 errors và PASS 100% 653/653 unit tests.",
+          bullets: [
+            "Vá sạch: ApiGateway.Tests (175/175), BillingService.Tests (59/59), CatalogService.Tests (26/26).",
+            "Thêm mới test suites: NotificationService.Tests (8/8), ReportService.Tests (9/9).",
+            "Dựng mới Clean Architecture realtime-gateway (SignalR /hubs/clinic-events khóa TenantId · 11/11 tests PASS).",
+            "7 core services giữ vững 100%: Tenant (118), CMS (79), Identity (64), Customer (53), Booking (35), Template (9), Domain (7)."
+          ],
+          paths: ["backend/ClinicSaaS.Backend.sln", "backend/services/realtime-gateway/", "backend/services/api-gateway/"]
+        },
+        {
+          id: "db",
+          label: "5. Database & Migration Runner",
+          badge: "36 / 36 SQL Ready",
+          color: "#d97706",
+          summary: "Đã viết trình chạy migration tự động theo đúng thứ tự phụ thuộc để xử lý gọn ~14 SQL mới so với backup.",
+          bullets: [
+            "infrastructure/scripts/apply-migrations.ps1: Dry-run PASS 36/36 SQL (tenant → report).",
+            "Hỗ trợ -Mode LocalDocker | RemoteSsh, -RestoreBackupPath và biến SSH_PORT tùy chỉnh.",
+            "Backup thật d:\\project\\database: 27 phòng khám, 28 domains, 5 Mongo CMS collections."
+          ],
+          paths: ["infrastructure/scripts/apply-migrations.ps1", "scripts/runtime/preflight.ps1", "scripts/runtime/bootstrap-databases.ps1"]
+        },
+        {
+          id: "run",
+          label: "6. Runbook & Phase 8 Go-Live",
+          badge: "Sẵn sàng Go-Live",
+          color: "#16a34a",
+          summary: "Mọi thành phần code, UI và test đã xanh 100%. Chỉ còn bước push remote và nối provider Phase 8.",
+          bullets: [
+            "Xem dashboard ngay: npm --prefix frontend run dev:overview -> http://localhost:5175/overview.",
+            "E2E DB thật: bật Docker Desktop (hoặc mở cổng SSH server test) rồi chạy apply-migrations.ps1.",
+            "Phase 8: Stripe/VNPay live key, bật worker SMTP/SMS/Zalo OA, gắn Redis/Kafka backplane cho SignalR."
+          ],
+          paths: ["infrastructure/scripts/dev-up.ps1", "infrastructure/scripts/apply-migrations.ps1"]
+        }
+      ]
+    };
+
+    const expanded = new Set(["root", "git", "figma", "fe", "be", "db", "run"]);
+    let selectedId = "root";
+    let zoom = 1;
+    let panX = 24;
+    let panY = 24;
+
+    function findNode(node, id) {
+      if (node.id === id) return node;
+      for (const ch of (node.children || [])) {
+        const res = findNode(ch, id);
+        if (res) return res;
+      }
+      return null;
+    }
+
+    function layoutTree(node, depth = 0, yCursor = { y: 0 }, branchColor = null) {
+      const color = node.color || branchColor || "#1e5bd6";
+      const nodeW = depth === 0 ? 225 : (depth === 1 ? 235 : 225);
+      const nodeH = 56;
+      const xGap = 280;
+      const yGap = 74;
+
+      const isExp = expanded.has(node.id);
+      const children = (isExp && node.children) ? node.children : [];
+
+      let placedChildren = [];
+      if (children.length === 0) {
+        const y = yCursor.y;
+        yCursor.y += yGap;
+        return { node, depth, x: depth * xGap, y, w: nodeW, h: nodeH, color, children: [] };
+      } else {
+        placedChildren = children.map(ch => layoutTree(ch, depth + 1, yCursor, depth === 0 ? ch.color : color));
+        const firstY = placedChildren[0].y;
+        const lastY = placedChildren[placedChildren.length - 1].y;
+        const y = (firstY + lastY) / 2;
+        return { node, depth, x: depth * xGap, y, w: nodeW, h: nodeH, color, children: placedChildren };
+      }
+    }
+
+    function renderMindmap() {
+      const rootLayout = layoutTree(treeData, 0, { y: 12 });
+      const allNodes = [];
+      const pathsSvg = [];
+
+      function walk(item) {
+        allNodes.push(item);
+        for (const ch of item.children) {
+          const x1 = item.x + item.w;
+          const y1 = item.y + item.h / 2;
+          const x2 = ch.x;
+          const y2 = ch.y + ch.h / 2;
+          const mx = (x1 + x2) / 2;
+          pathsSvg.push(`<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${ch.color}" stroke-width="2.5" stroke-opacity="0.7" />`);
+          walk(ch);
+        }
+      }
+      walk(rootLayout);
+
+      const maxX = Math.max(...allNodes.map(n => n.x + n.w)) + 60;
+      const maxY = Math.max(...allNodes.map(n => n.y + n.h)) + 60;
+
+      const svgEl = document.getElementById("mmSvg");
+      svgEl.setAttribute("width", maxX);
+      svgEl.setAttribute("height", maxY);
+      svgEl.innerHTML = pathsSvg.join("");
+
+      const nodesEl = document.getElementById("mmNodes");
+      nodesEl.style.width = maxX + "px";
+      nodesEl.style.height = maxY + "px";
+
+      nodesEl.innerHTML = allNodes.map(item => {
+        const n = item.node;
+        const hasCh = Array.isArray(n.children) && n.children.length > 0;
+        const isSel = selectedId === n.id;
+        const isExp = expanded.has(n.id);
+        return `
+          <div data-mm-id="${n.id}"
+               class="mindmap-node-card surface-card absolute rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer"
+               style="left:${item.x}px; top:${item.y}px; width:${item.w}px; height:${item.h}px; border-left: 4px solid ${item.color}; ${isSel ? `outline: 2px solid ${item.color}; outline-offset: 2px;` : ""}">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${n.label}</div>
+              <div class="text-xs font-semibold truncate" style="color:${item.color};">${n.badge || ""}</div>
+            </div>
+            ${hasCh ? `<button data-mm-toggle="${n.id}" type="button" class="w-6 h-6 rounded-lg surface-subtle flex items-center justify-center text-xs font-bold shrink-0 cursor-pointer">${isExp ? "−" : "+"}</button>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      updateInspector();
+    }
+
+    function updateInspector() {
+      const n = findNode(treeData, selectedId) || treeData;
+      const badge = document.getElementById("insBadge");
+      badge.textContent = n.badge || "Chi tiết";
+      badge.style.backgroundColor = n.color || "#1e5bd6";
+      document.getElementById("insTitle").textContent = n.label;
+      document.getElementById("insSummary").textContent = n.summary || "";
+      document.getElementById("insBullets").innerHTML = (n.bullets || []).map(b => `<li>${b}</li>`).join("");
+      document.getElementById("insPaths").innerHTML = (n.paths || []).map(p => `<code class="px-2 py-0.5 rounded-md surface-card text-xs font-mono break-all">${p}</code>`).join("");
+    }
+
+    function applyTransform() {
+      document.getElementById("mmStage").style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.getElementById("mmZoomText").textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    // Panning on viewport
+    const vp = document.getElementById("mmViewport");
+    let dragging = false, startX = 0, startY = 0;
+    vp.addEventListener("mousedown", (e) => {
+      if (e.target.closest("[data-mm-id]")) return;
+      dragging = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+      vp.style.cursor = "grabbing";
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      applyTransform();
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+      vp.style.cursor = "grab";
+    });
+
+    document.getElementById("mmNodes").addEventListener("click", (e) => {
+      const tgl = e.target.closest("[data-mm-toggle]");
+      if (tgl) {
+        e.stopPropagation();
+        const id = tgl.dataset.mmToggle;
+        if (expanded.has(id)) expanded.delete(id);
+        else expanded.add(id);
+        renderMindmap();
+        return;
+      }
+      const card = e.target.closest("[data-mm-id]");
+      if (card) {
+        selectedId = card.dataset.mmId;
+        renderMindmap();
+      }
+    });
+
+    document.getElementById("btnMmExpandAll").addEventListener("click", () => {
+      function addAll(n) { expanded.add(n.id); (n.children || []).forEach(addAll); }
+      addAll(treeData);
+      renderMindmap();
+    });
+    document.getElementById("btnMmCollapse").addEventListener("click", () => {
+      expanded.clear();
+      expanded.add("root");
+      renderMindmap();
+    });
+    document.getElementById("btnZoomIn").addEventListener("click", () => {
+      zoom = Math.min(1.4, +(zoom + 0.1).toFixed(2));
+      applyTransform();
+    });
+    document.getElementById("btnZoomOut").addEventListener("click", () => {
+      zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2));
+      applyTransform();
+    });
+    document.getElementById("btnZoomReset").addEventListener("click", () => {
+      zoom = 1; panX = 24; panY = 24;
+      applyTransform();
+    });
+
+    // =========================================================================
+    // 2. BACKEND 13 MICROSERVICES GRID (653 / 653 PASS — 100%)
+    // =========================================================================
+    const beServices = [
+      { name: "api-gateway", port: "5018/5005", sql: "0 (BFF)", pass: 175, total: 175, cat: "upgraded", tag: "Đã vá +2 tests", note: "Forward-only BFF (14 endpoint files). Đã vá RecordingCustomerServiceClient + thêm tests cho profile-accesses." },
+      { name: "tenant-service", port: "5006", sql: "6 SQL (platform.*)", pass: 118, total: 118, cat: "core", tag: "Core 100%", note: "Tenants, profiles, plans, modules, domains, SSL jobs, onboarding." },
+      { name: "website-cms-service", port: "5010", sql: "MongoDB", pass: 79, total: 79, cat: "core", tag: "Core 100%", note: "Logo upload, settings, pages, sliders, publish history/rollback." },
+      { name: "identity-service", port: "-", sql: "1 SQL (identity.*)", pass: 64, total: 64, cat: "core", tag: "Core 100%", note: "JWT, RBAC, clinic admin invites, delivery outbox, password setup." },
+      { name: "billing-service", port: "-", sql: "5 SQL (billing.*)", pass: 59, total: 59, cat: "upgraded", tag: "Đã vá 100%", note: "Invoices, payments, refund ledger/outbox. Đã chuẩn hóa PlanChangeWindow & ToPlanCode." },
+      { name: "customer-service", port: "5032", sql: "9 SQL (customer.*)", pass: 53, total: 53, cat: "core", tag: "Core 100%", note: "Patients, insurance, allergies, lab results, messages, PII audit." },
+      { name: "booking-service", port: "5031", sql: "5 SQL (booking.*)", pass: 35, total: 35, cat: "core", tag: "Core 100%", note: "Appointments, conflict guard, patient actions, rebook, status audit." },
+      { name: "catalog-service", port: "5030", sql: "3 SQL (catalog.*)", pass: 26, total: 26, cat: "upgraded", tag: "Đã vá 100%", note: "Services, doctors, weekly schedule. Đã đồng bộ StaffScheduleAuditEntry." },
+      { name: "realtime-gateway", port: "SignalR", sql: "0 (Hub)", pass: 11, total: 11, cat: "upgraded", tag: "MỚI · Clean Arch", note: "Dựng mới 5 projects .NET 9 + SignalR Hub /hubs/clinic-events ép cách ly TenantId nghiêm ngặt." },
+      { name: "report-service", port: "-", sql: "1 SQL (report.*)", pass: 9, total: 9, cat: "upgraded", tag: "MỚI · .Tests", note: "Export request audit & tenant report jobs. Đã bổ sung ReportService.Tests." },
+      { name: "template-service", port: "-", sql: "1 SQL (template.*)", pass: 9, total: 9, cat: "core", tag: "Core 100%", note: "6 templates & apply modes (full / style-only / content-only)." },
+      { name: "notification-service", port: "-", sql: "5 SQL (notification.*)", pass: 8, total: 8, cat: "upgraded", tag: "MỚI · .Tests", note: "Delivery outbox, 15 filters, SMTP/SMS/Zalo config. Đã bổ sung NotificationService.Tests." },
+      { name: "domain-service", port: "5020", sql: "via Tenant", pass: 7, total: 7, cat: "core", tag: "Core 100%", note: "Custom domain DNS verification, SSL & publish state." }
+    ];
+
+    let beFilter = "all";
+    function renderBeGrid() {
+      document.querySelectorAll(".be-filter-btn").forEach(btn => {
+        const active = btn.dataset.beFilter === beFilter;
+        btn.style.backgroundColor = active ? "#1e5bd6" : "";
+        btn.style.color = active ? "#ffffff" : "";
+        if (!active) btn.classList.add("surface-subtle");
+        else btn.classList.remove("surface-subtle");
+      });
+
+      const list = beServices.filter(s => beFilter === "all" || s.cat === beFilter);
+      document.getElementById("beGrid").innerHTML = list.map(s => {
+        const pct = Math.round((s.pass / s.total) * 100);
+        const tagCls = s.cat === "upgraded" ? "bg-blue-500/15 text-blue-600" : "bg-slate-500/10 text-muted";
+
+        return `
+          <div class="surface-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold font-mono">${s.name}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${tagCls}">${s.tag}</span>
+                </div>
+                <div class="text-xs text-muted mt-0.5">Port: <span class="font-mono">${s.port}</span> · ${s.sql}</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 bg-emerald-500/15 text-emerald-600 tabular-nums">${s.pass}/${s.total} PASS</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
+              <div class="h-full rounded-full" style="width:${pct}%; background:#16a34a;"></div>
+            </div>
+            <p class="text-xs text-muted leading-relaxed">${s.note}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll(".be-filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => { beFilter = btn.dataset.beFilter; renderBeGrid(); });
+    });
+
+    // =========================================================================
+    // 3. EXPORT XMIND (.mm) & COPY & THEME TOGGLE
+    // =========================================================================
+    function escXml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+    }
+    function buildMm(node, isRoot = false) {
+      const title = !isRoot && node.badge ? `${node.label} [${node.badge}]` : node.label;
+      let out = `<node TEXT="${escXml(title)}">`;
+      if (node.summary) out += `<node TEXT="${escXml(node.summary)}"/>`;
+      if (!node.children && node.bullets) {
+        node.bullets.forEach(b => { out += `<node TEXT="${escXml(b)}"/>`; });
+      }
+      (node.children || []).forEach(c => { out += buildMm(c, false); });
+      out += `</node>`;
+      return out;
+    }
+    document.getElementById("btnExportXMind").addEventListener("click", () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.0.1">\n${buildMm(treeData, true)}\n</map>`;
+      const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "hospital_management_overview.mm";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const text = btn.dataset.copy;
+        if (navigator.clipboard) navigator.clipboard.writeText(text);
+        const old = btn.textContent;
+        btn.textContent = "Đã copy ✓";
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      });
+    });
+
+    document.getElementById("btnThemeToggle").addEventListener("click", () => {
+      const cur = document.body.getAttribute("data-theme-override");
+      if (cur === "dark") document.body.setAttribute("data-theme-override", "light");
+      else document.body.setAttribute("data-theme-override", "dark");
+    });
+
+    // Init
+    renderMindmap();
+    renderBeGrid();
+  </script>
+</body>
+</html>

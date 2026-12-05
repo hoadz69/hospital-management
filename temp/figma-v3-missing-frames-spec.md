@@ -272,3 +272,29 @@ Dựa trên research healthcare SaaS 2025-2026 (Zocdoc, Doctolib, Practo, Hims, 
 - Mỗi frame phải có handoff annotation ở bottom
 - Không tạo Figma file mới — append vào file `1nbJ5XkrlDgQ3BmzpXzhCC` page `65:2`
 - Frame naming convention: `V3 - {Section} · {Screen name}`
+
+
+---
+
+## Bảng Đối Chiếu Figma Node ID Thực Tế (Đã Vẽ Trên Page `65:2` — 2026-12-05)
+
+Toàn bộ 15 frame bổ sung (cộng thêm `V3 - Owner Admin · Platform Panorama & Operations Suite`) đã được vẽ hoàn chỉnh trực tiếp trên file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (`UI Redesign V3 - 2026-05-10`, tổng **93 frames**):
+
+| Nhóm | Tên Frame trên Figma Page `65:2` | Figma Node ID | Route / App |
+|---|---|---|---|
+| Auth | `V3 - Auth · Login` | `244:2` | `public-web /auth/login` |
+| Auth | `V3 - Auth · Register` | `347:2` | `public-web /auth/register` |
+| Auth | `V3 - Auth · Forgot Password` | `347:54` | `public-web /auth/forgot-password` |
+| Auth | `V3 - Auth · OTP Verify` | `347:74` | `public-web /auth/verify-otp` |
+| Patient Portal | `V3 - Patient Portal · Dashboard` | `348:2` | `public-web /patient/dashboard` |
+| Patient Portal | `V3 - Patient Portal · Appointment History` | `348:78` | `public-web /patient/appointments` |
+| Patient Portal | `V3 - Patient Portal · Lab Results` | `348:145` | `public-web /patient/lab-results` |
+| Patient Portal | `V3 - Patient Portal · Messaging` | `348:209` | `public-web /patient/messages` |
+| Patient Portal | `V3 - Patient Portal · Mobile (375w)` | `348:254` | `public-web /patient/* (mobile)` |
+| Clinic Admin | `V3 - Clinic Admin · Doctor Create/Edit Form` | `349:2` | `clinic-admin /staff/new`, `/staff/:staffId/edit` |
+| Clinic Admin | `V3 - Clinic Admin · Patient Full Profile Edit` | `349:108` | `clinic-admin /patients/:patientId/edit` |
+| Clinic Admin | `V3 - Clinic Admin · Notification Preferences & Delivery Outbox` | `349:189` | `clinic-admin /settings/notifications` |
+| Owner Admin | `V3 - Owner Admin · Tenant Billing Detail & Refund Outbox` | `350:2` | `owner-admin /clinics/:tenantId/billing` |
+| Owner Admin | `V3 - Owner Admin · Onboarding Wizard (5-Step Clinic Setup)` | `350:82` | `owner-admin /owner/tenants/onboard` |
+| Public Web | `V3 - Public · Search Results` | `350:120` | `public-web /search` |
+| Owner Admin (Mới) | `V3 - Owner Admin · Platform Panorama & Operations Suite` | `350:166` | `owner-admin /overview`, `/domains`, `/templates`, `/billing`, `/monitoring`, `/audit-logs`, `/settings` |
