@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { mockTenant } from "@clinic-saas/shared-types";
 import { websiteBuilderRoutePaths } from "../router";
+import { clinicRealtimeService } from "../services/clinicRealtimeService";
 
 type NavItem = {
   icon: string;
@@ -15,6 +16,25 @@ const route = useRoute();
 const sidebarOpen = ref(false);
 
 const topbarTitle = computed(() => route.meta.title ?? "Clinic Admin");
+
+const realtimeBadge = computed(() => {
+  const state = clinicRealtimeService.connectionState.value;
+  if (state === "connected") {
+    return { label: "Live", tone: "live" as const };
+  }
+  if (state === "connecting" || state === "reconnecting") {
+    return { label: "Đang kết nối", tone: "connecting" as const };
+  }
+  return { label: "Offline", tone: "offline" as const };
+});
+
+onMounted(() => {
+  void clinicRealtimeService.start();
+});
+
+onUnmounted(() => {
+  void clinicRealtimeService.stop();
+});
 
 const navItems: NavItem[] = [
   { icon: "▦", label: "Dashboard", to: "/dashboard", enabled: true },
@@ -81,11 +101,23 @@ watch(
         </button>
         <h1>{{ topbarTitle }}</h1>
         <div class="topbar-spacer" aria-hidden="true"></div>
-        <button class="tenant-pill" type="button">
-          <span aria-hidden="true">🏥</span>
-          <strong>{{ mockTenant.slug }}</strong>
-          <span aria-hidden="true">▾</span>
-        </button>
+        <div class="topbar-status-group">
+          <span
+            class="realtime-pill"
+            :class="`realtime-pill--${realtimeBadge.tone}`"
+            role="status"
+            aria-live="polite"
+            :title="`Trạng thái realtime: ${realtimeBadge.label}`"
+          >
+            <span class="realtime-dot" aria-hidden="true"></span>
+            <span>{{ realtimeBadge.label }}</span>
+          </span>
+          <button class="tenant-pill" type="button">
+            <span aria-hidden="true">🏥</span>
+            <strong>{{ mockTenant.slug }}</strong>
+            <span aria-hidden="true">▾</span>
+          </button>
+        </div>
         <span class="user-avatar" aria-label="Current user">M</span>
       </header>
 
@@ -227,6 +259,61 @@ watch(
   color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 800;
+}
+
+.topbar-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.realtime-pill {
+  min-height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.realtime-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--color-text-muted);
+}
+
+.realtime-pill--live {
+  border-color: color-mix(in srgb, var(--color-status-success) 26%, transparent);
+  background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-elevated));
+  color: var(--color-status-success);
+}
+
+.realtime-pill--live .realtime-dot {
+  background: var(--color-status-success);
+}
+
+.realtime-pill--connecting {
+  border-color: color-mix(in srgb, var(--color-status-warning) 26%, transparent);
+  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
+  color: var(--color-status-warning);
+}
+
+.realtime-pill--connecting .realtime-dot {
+  background: var(--color-status-warning);
+}
+
+.realtime-pill--offline {
+  color: var(--color-text-muted);
 }
 
 .tenant-pill {

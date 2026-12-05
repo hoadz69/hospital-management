@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import type {
   Appointment,
   AppointmentStatus,
@@ -18,6 +18,7 @@ import {
   type AppointmentCalendarMode
 } from "../components/appointmentCalendarModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicRealtimeService } from "../services/clinicRealtimeService";
 
 type SelectOption = {
   value: string;
@@ -341,7 +342,28 @@ function formatStatusAuditTime(value: string): string {
   }).format(date);
 }
 
-onMounted(loadAppointments);
+let unsubscribeAppointmentRealtime: (() => void) | null = null;
+
+onMounted(() => {
+  void loadAppointments();
+  unsubscribeAppointmentRealtime = clinicRealtimeService.subscribe("appointment.updated", () => {
+    if (dataSource.value === "api") {
+      calendarModeStatus.value = "Lịch hẹn vừa có cập nhật mới theo thời gian thực; đã đồng bộ từ Booking API.";
+      void loadAppointments();
+      if (selectedAppointmentId.value) {
+        void loadAppointmentDetail(selectedAppointmentId.value);
+      }
+      return;
+    }
+
+    calendarModeStatus.value = "Nhận sự kiện cập nhật lịch hẹn qua kênh realtime (đang ở chế độ offline/mock).";
+  });
+});
+
+onUnmounted(() => {
+  unsubscribeAppointmentRealtime?.();
+  unsubscribeAppointmentRealtime = null;
+});
 </script>
 
 <template>

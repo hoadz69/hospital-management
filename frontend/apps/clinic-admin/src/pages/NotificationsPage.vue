@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import {
   buildNotificationFilterCounts,
   buildNotificationFilters,
@@ -12,6 +12,7 @@ import {
   type NotificationInboxTone
 } from "../components/notificationsInboxModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicRealtimeService } from "../services/clinicRealtimeService";
 import type { TenantNotificationInboxItem, TenantNotificationListQuery } from "@clinic-saas/shared-types";
 
 type NotificationActionDraft = {
@@ -32,8 +33,24 @@ const notificationFilters = computed(() => buildNotificationFilters(notification
 const unreadTotal = computed(() => notificationApiUnread.value ?? notificationCounts.value.unread);
 const visibleItems = computed(() => filterNotificationItems(inboxItems.value, activeFilter.value));
 
+let unsubscribeNotificationRealtime: (() => void) | null = null;
+
 onMounted(() => {
   void loadNotifications();
+  unsubscribeNotificationRealtime = clinicRealtimeService.subscribe("notification.created", () => {
+    if (notificationSource.value === "api") {
+      notificationActionStatus.value = "Có thông báo mới theo thời gian thực; đã làm mới inbox từ API.";
+      void loadNotifications(activeFilter.value);
+      return;
+    }
+
+    notificationActionStatus.value = "Nhận sự kiện thông báo mới qua kênh realtime (đang ở chế độ offline/mock).";
+  });
+});
+
+onUnmounted(() => {
+  unsubscribeNotificationRealtime?.();
+  unsubscribeNotificationRealtime = null;
 });
 
 function notificationRowClass(item: NotificationInboxItem) {
@@ -119,6 +136,7 @@ async function loadNotifications(filter: NotificationFilterValue = activeFilter.
   notificationApiTotal.value = result.total ?? result.items.length;
   notificationApiUnread.value = result.unread ?? result.items.filter((item) => !item.isRead).length;
   inboxItems.value = result.items.map(toNotificationInboxItem);
+  clinicRealtimeService.resetUnreadDelta();
 }
 
 function createNotificationQuery(filter: NotificationFilterValue): TenantNotificationListQuery {
