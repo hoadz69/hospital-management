@@ -1,6 +1,6 @@
 # Figma/UI Slice Progress - Figma V3 / Full Team Loop
 
-Ngay cap nhat: 2026-12-05
+Ngay cap nhat: 2026-12-06 (review vong 2)
 
 File nay la dashboard tri thuc tien do ngan cho Figma V3/UI/user-flow slice dang duoc track rieng. Day khong phai % hoan thanh toan bo project va khong thay the `docs/current-task.md` hoac lane plan.
 
@@ -30,12 +30,14 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 
 | Metric | Value |
 |---|---:|
-| Total tracked items | 49 |
+| Total tracked items | 53 |
 | Done / Verified | 49 |
-| Remaining | 0 |
-| Percent done | 100.0% |
-| Percent remaining | 0.0% |
-| Total Figma V3 Page `65:2` Frames | 93 (78 cũ + 15 frames vẽ mới 2026-12-05) |
+| Remaining | 4 |
+| Percent done | 92.5% |
+| Percent remaining | 7.5% |
+| Total Figma V3 Page `65:2` Frames | 95 (78 cũ + 15 vẽ 2026-12-05 + 2 vẽ review vòng 2) |
+
+> Review vòng 2 (2026-12-06): tách item "Owner Admin Operations Suite" cũ. 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` chỉ có dữ liệu tĩnh, chưa có API owner nên chuyển về Remaining (theo rule không tính UI preview là Done).
 
 Last completed:
 - **Frame/slice**: `V3 - Owner Admin · Platform Panorama & Operations Suite` + 14 missing frames V3 trên Figma Page `65:2`
@@ -44,20 +46,23 @@ Last completed:
 - **Status**: Done/Verified (Figma screenshot verified + Vue 3 strict typecheck/build PASS)
 
 Current next candidate:
-- **Frame/slice**: none in current tracked UI scope
-- **Status**: 100% Tracked UI/Figma V3 scope + Owner Admin operations suite complete with verified Figma Node IDs; next milestone is Phase 8 live external providers & server E2E smoke.
+- **Frame/slice**: Owner Admin `/audit-logs` (Figma `126:300` wireframe) — cần `GET /api/owner/audit-logs` trước.
+- **Status**: Chờ backend Owner API; xem bảng Remaining.
 
 ## Tracked Remaining Items
 
 | Item | Source | Target | Status |
 |---|---|---|---|
-| None | - | - | Complete |
+| Owner Global Template Library | Figma `354:2` "V3 - Owner Admin · Global Template Library" (vẽ review vòng 2) | `owner-admin /templates` + `GET /api/owner/templates` | Preview (dữ liệu mẫu) |
+| Owner Audit Log | Figma `126:300` (wireframe) | `owner-admin /audit-logs` + `GET /api/owner/audit-logs` | Preview (dữ liệu mẫu) |
+| Owner Monitoring & Support | Figma `126:458` (wireframe) | `owner-admin /monitoring` + `GET /api/owner/monitoring/health` | Preview (dữ liệu mẫu) |
+| Owner System Settings Platform | Figma `126:710` (wireframe) | `owner-admin /settings` + `GET/PUT /api/owner/platform-settings` | Preview (chưa lưu server) |
 
 ## Recently Completed Figma/User-Flow Items (Đầy Đủ Figma Node IDs)
 
 | Item | Figma Node ID (Page `65:2`) | Target Route / App | Status |
 |---|---|---|---|
-| Owner Admin Platform Panorama & Operations Suite (`/overview`, `/domains`, `/templates`, `/billing`, `/monitoring`, `/audit-logs`, `/settings`) | `350:166` (cùng `125:*`, `126:*`) | `owner-admin /overview` + 6 operations routes | Done/Verified |
+| Owner Admin Platform Panorama + Domains/SSL + Billing tổng (`/overview`, `/domains`, `/billing`) | `350:166`, `125:2`, `125:122`, `126:612` | `owner-admin` (Domains/Billing đọc API thật từ review vòng 2) | Done/Verified |
 | Owner Admin Onboarding Wizard (5-Step) | `350:82` | `owner-admin /owner/tenants/onboard` | Done/Verified |
 | Owner Admin Tenant Billing Detail & Refund Outbox | `350:2` | `owner-admin /clinics/:tenantId/billing` | Done/Verified |
 | Clinic Admin Notification Preferences & Delivery Outbox | `349:189` | `clinic-admin /settings/notifications` | Done/Verified |

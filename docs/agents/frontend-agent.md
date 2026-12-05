@@ -46,9 +46,11 @@ Frontend Agent xây Vue 3/Vite/TypeScript apps cho Public Website, Clinic Admin 
 - API smoke/mock-real smoke phải chạy qua UI production bám Figma khi frame đã có; nếu cần harness tạm thì tách dev/test scope riêng và report là chưa Done UI.
 - Không bỏ tenant context khỏi API client/request layer.
 - Không sửa backend ngoài scope frontend task.
+- Không bao giờ trộn dữ liệu mẫu (mock/fallback) vào dữ liệu API thật trong cùng một danh sách/KPI; không suy diễn trạng thái nghiệp vụ (hóa đơn, SSL, DNS...) từ index hay hằng số. Fallback chỉ dùng khi API lỗi hoàn toàn và phải hiện StatusPill "Dữ liệu mẫu offline".
+- Trang production chưa có API backend phải gắn StatusPill "Bản xem trước · dữ liệu mẫu, chưa nối API owner"; thao tác chưa có API không được báo "Đã lưu/Đã gửi" mà phải ghi rõ "chưa lưu lên server". Trang loại này không được tính là UI Done trong tracker. Quy ước 4 trạng thái nguồn dữ liệu xem frame Figma "Annotation - Owner Ops Data Source States".
 - Không tạo Figma file mới.
 - Không dùng random color/spacing ngoài design token nếu token đã có.
-- Dung GitNexus gate trong `docs/codex-setup.md` khi sua route, store, API client, shared UI/package, hoac component co kha nang reuse.
+- Khi sua route, store, API client, shared UI/package hoac component co kha nang reuse: `git grep` noi import/su dung truoc khi sua.
 - Với Fast Mode/budget mode, không tự gọi Figma, không tạo screenshot và không mở full visual QA nếu owner/Lead chưa yêu cầu; verify bằng typecheck/build/static/smoke tối thiểu phù hợp.
 
 ## Output

@@ -106,12 +106,13 @@
         </div>
         <div class="min-w-0">
           <div class="text-xs sm:text-sm font-bold truncate">Clinic SaaS · Hospital Management</div>
-          <div class="text-xs text-muted truncate">Đồng bộ nhánh: <span class="font-mono font-semibold text-emerald-600">main == agentv3</span> · QC 100% PASS</div>
+          <div class="text-xs text-muted truncate">Đồng bộ nhánh: <span class="font-mono font-semibold text-emerald-600">main == agentv3</span> · Review vòng 2 · 06/12/2026</div>
         </div>
       </div>
 
       <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap scrollbar-thin max-w-full py-0.5 text-xs font-medium">
         <a href="#sec-overview" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Tổng quan</a>
+        <a href="#sec-review" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition font-semibold text-rose-600">Review vòng 2</a>
         <a href="#sec-xmind" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Sơ đồ XMind</a>
         <a href="#sec-arch" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Kiến trúc &amp; Figma V3</a>
         <a href="#sec-git" class="px-2.5 py-1.5 rounded-lg hover:bg-blue-500/10 transition">Nhánh Git</a>
@@ -145,10 +146,10 @@
                 Full-Team Multi-Agent Sync · 05/12/2026
               </span>
               <span class="px-3 py-1 rounded-full font-semibold bg-emerald-400/25 text-emerald-100 border border-emerald-300/40">
-                13/13 Services · 653/653 Tests PASS
+                13/13 Services · 655/655 Tests PASS
               </span>
               <span class="px-3 py-1 rounded-full font-semibold bg-teal-400/25 text-teal-100 border border-teal-300/40">
-                FE 52 Trang · 0 Lỗi TS · Figma 93 Frames
+                FE 52 Trang · 0 Lỗi TS · Figma 95 Frames
               </span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
@@ -158,20 +159,21 @@
               Dashboard trực quan tích hợp ngay trong repo tại <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">docs/overview/</code> và
               <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">owner-admin /overview</code>. Toàn bộ đội ngũ
               (Team Lead · Software Architect · BA · Figma Design · Backend/DB · Frontend · QC) đã đồng bộ sạch 100% build/test,
-              vẽ bổ sung 15 màn hình Figma V3 thật, mở khóa đầy đủ Owner Admin Operations và đồng bộ nhánh <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">main == agentv3</code>.
+              vẽ bổ sung 15 màn hình Figma V3 thật, mở khóa Owner Admin Operations và đồng bộ nhánh <code class="font-mono bg-white/10 px-1.5 py-0.5 rounded">main == agentv3</code>.
+              Vòng review 2 đã sửa thêm 6 lỗi thật (restore backup, quyền realtime, dữ liệu giả trong 2 trang Owner) và đánh dấu trung thực 4 trang Owner còn là bản xem trước.
             </p>
           </div>
 
           <div class="grid grid-cols-2 gap-3 shrink-0 lg:w-80">
             <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
               <div class="text-xs text-slate-300">Figma V3 Live Canvas</div>
-              <div class="text-2xl font-extrabold text-white tabular-nums mt-0.5">93 Frames</div>
-              <div class="text-xs text-teal-300 mt-0.5">49 / 49 slices (100%)</div>
+              <div class="text-2xl font-extrabold text-white tabular-nums mt-0.5">95 Frames</div>
+              <div class="text-xs text-teal-300 mt-0.5">49 / 53 slices (92.5%)</div>
             </div>
             <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
               <div class="text-xs text-slate-300">Unit Tests (.NET 9)</div>
               <div class="text-2xl font-extrabold text-white tabular-nums mt-0.5">100%</div>
-              <div class="text-xs text-emerald-300 mt-0.5">653 / 653 PASS (13/13)</div>
+              <div class="text-xs text-emerald-300 mt-0.5">655 / 655 PASS (13/13)</div>
             </div>
             <div class="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
               <div class="text-xs text-slate-300">Frontend Vue 3</div>
@@ -204,13 +206,13 @@
         <div class="surface-card rounded-2xl p-4 space-y-2">
           <div class="flex items-center justify-between text-xs text-muted">
             <span>Figma V3 &amp; FigJam</span>
-            <span class="font-semibold text-emerald-600">100%</span>
+            <span class="font-semibold text-amber-600">92.5%</span>
           </div>
-          <div class="text-lg font-bold tabular-nums">49 / 49 Slices</div>
+          <div class="text-lg font-bold tabular-nums">49 / 53 Slices</div>
           <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
-            <div class="h-full rounded-full" style="width: 100%; background:#16a34a;"></div>
+            <div class="h-full rounded-full" style="width: 92.5%; background:#16a34a;"></div>
           </div>
-          <div class="text-xs text-muted">93 frames live (+15 mới vẽ · Node ID thật)</div>
+          <div class="text-xs text-muted">95 frames live · còn 4 trang Owner preview chờ API</div>
         </div>
 
         <div class="surface-card rounded-2xl p-4 space-y-2">
@@ -222,7 +224,7 @@
           <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
             <div class="h-full rounded-full" style="width: 100%; background:#0ea5e9;"></div>
           </div>
-          <div class="text-xs text-muted">0 lỗi TS · Mở khóa toàn bộ Owner Admin + <code class="font-mono">/overview</code></div>
+          <div class="text-xs text-muted">0 lỗi TS · <span class="text-amber-600 font-semibold">4 trang Owner là bản xem trước</span></div>
         </div>
 
         <div class="surface-card rounded-2xl p-4 space-y-2">
@@ -242,7 +244,7 @@
             <span>Unit Tests (.NET)</span>
             <span class="font-semibold text-emerald-600">100%</span>
           </div>
-          <div class="text-lg font-bold tabular-nums">653 / 653 PASS</div>
+          <div class="text-lg font-bold tabular-nums">655 / 655 PASS</div>
           <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
             <div class="h-full rounded-full" style="width: 100%; background:#16a34a;"></div>
           </div>
@@ -258,7 +260,7 @@
           <div class="w-full h-1.5 rounded-full bg-slate-500/15 overflow-hidden">
             <div class="h-full rounded-full" style="width: 100%; background:#0284c7;"></div>
           </div>
-          <div class="text-xs text-muted">1 lệnh <code class="font-mono">apply-migrations.ps1</code> nối đủ ~14 SQL mới</div>
+          <div class="text-xs text-muted">Restore backup + Mongo + nối ~14 SQL mới bằng 1 lệnh</div>
         </div>
       </div>
 
@@ -276,16 +278,17 @@
         <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #1e5bd6;">
           <div class="text-xs font-bold uppercase tracking-wider text-blue-600">2. Figma V3 Live &amp; Thiết kế</div>
           <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
-            Đã vẽ trực tiếp <strong>+15 màn hình V3 còn thiếu</strong> lên Page <code class="font-mono">65:2</code> (tổng <strong>93 frames</strong>,
-            tracker <strong>49/49 = 100%</strong>), bao gồm Auth, Patient Portal, Doctor/Patient Edit, Notification Outbox, Billing Refund, Onboarding &amp; Panorama.
+            Đã vẽ trực tiếp <strong>+15 màn hình V3 còn thiếu</strong> lên Page <code class="font-mono">65:2</code> (tổng <strong>95 frames</strong>,
+            tracker <strong>49/53 = 92.5%</strong>, còn 4 trang Owner chờ API), bao gồm Auth, Patient Portal, Doctor/Patient Edit, Notification Outbox, Billing Refund, Onboarding &amp; Panorama.
           </p>
         </div>
 
         <div class="surface-card rounded-2xl p-4 border-l-4" style="border-left-color: #14b8a6;">
           <div class="text-xs font-bold uppercase tracking-wider text-teal-600">3. Chất lượng Backend &amp; Frontend</div>
           <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
-            <strong>0 lỗi compile, 0 cảnh báo, 653/653 unit tests PASS</strong> trên đủ 13/13 microservices (có thêm SignalR
-            <code class="font-mono">realtime-gateway</code>). Frontend mở khóa <strong>52 trang</strong> (thêm 7 trang Owner Admin + Panorama Hub) với <strong>0 lỗi TypeScript</strong>.
+            <strong>0 lỗi compile, 0 cảnh báo, 655/655 unit tests PASS</strong> trên đủ 13/13 microservices (có thêm SignalR
+            <code class="font-mono">realtime-gateway</code>, đã khóa vai trò public). Frontend <strong>52 trang</strong>, <strong>0 lỗi TypeScript</strong>;
+            trong đó 4 trang Owner (Templates, Monitoring, Audit Logs, Settings) vẫn là <strong>bản xem trước</strong> chờ API owner.
           </p>
         </div>
 
@@ -293,9 +296,50 @@
           <div class="text-xs font-bold uppercase tracking-wider text-emerald-600">4. Khởi chạy &amp; Bước tiếp theo</div>
           <p class="text-xs sm:text-sm mt-1.5 leading-relaxed">
             Chạy ngay dashboard trực quan bằng <code class="font-mono">npm --prefix frontend run dev:overview</code> (<code class="font-mono">:5175/overview</code>).
-            Khi bật Docker Desktop hoặc cập nhật <code class="font-mono">SSH_PORT</code>, chạy 1 lệnh <code class="font-mono">apply-migrations.ps1</code> để đồng bộ DB 100%.
+            Khi bật Docker Desktop hoặc cập nhật <code class="font-mono">SSH_PORT</code>, chạy <code class="font-mono">apply-migrations.ps1 -RestoreBackupPath ... -ResetDatabase</code> để dựng lại dữ liệu thật + schema mới.
           </p>
         </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1B: REVIEW ROUND 2 -->
+    <section id="sec-review" class="surface-card rounded-3xl p-5 sm:p-6 space-y-4 border-l-4" style="border-left-color:#e11d48;">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Review vòng 2 · 06/12/2026</span>
+          <h2 class="text-xl sm:text-2xl font-bold">6 Lỗi Thật Đã Sửa &amp; Phần Còn Thiếu Được Ghi Trung Thực</h2>
+        </div>
+        <span class="text-xs text-muted">Build/test/typecheck chạy lại sau khi sửa</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-rose-600">1. Restore backup sẽ lỗi ngay lệnh đầu</div>
+          <p class="text-muted"><code class="font-mono">backup_postgres.sql</code> là cluster dump (<code class="font-mono">pg_dumpall</code>) có <code class="font-mono">CREATE ROLE clinic_dev</code>; script cũ nạp vào DB đã có role nên dừng ngay. Đã sửa: thêm <code class="font-mono">-ResetDatabase</code>, tự lọc <code class="font-mono">CREATE/ALTER ROLE</code> (không ghi đè mật khẩu local) và <code class="font-mono">\restrict</code>.</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-rose-600">2. Thiếu restore MongoDB</div>
+          <p class="text-muted">Runbook cũ không nạp 5 collection CMS. Đã thêm <code class="font-mono">-RestoreMongoArchivePath</code> (mongorestore <code class="font-mono">--drop</code>, chỉ namespace <code class="font-mono">clinic_saas_cms_dev.*</code>, mật khẩu đọc trong container). Bỏ kiểm tra cứng "36 file" để không vỡ khi thêm migration.</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-rose-600">3. Realtime cho website công khai nghe sự kiện nội bộ</div>
+          <p class="text-muted">Vai trò <code class="font-mono">public.tenant</code> được subscribe lịch hẹn/thông báo/KPI của phòng khám. Đã chặn, chỉ cho owner + clinic admin; join kênh bắt buộc trùng tenant của kết nối. +2 test (13/13).</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-rose-600">4. Trang Domains trộn domain giả vào dữ liệu thật</div>
+          <p class="text-muted">Trước đây luôn chèn thêm domain mẫu, bịa mã SSL/ETA, nút retry không gọi API. Nay gọi API thật <code class="font-mono">/api/tenants/{id}/domains</code>, <code class="font-mono">dns-retry</code>, <code class="font-mono">ssl-status</code>; dữ liệu mẫu chỉ hiện khi API lỗi hoàn toàn.</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-rose-600">5. Trang Billing tổng bịa trạng thái hóa đơn</div>
+          <p class="text-muted">Trạng thái suy theo thứ tự tenant, mã hóa đơn/kỳ "05/2026" cứng, tự thêm dòng Enterprise giả. Nay đọc <code class="font-mono">/api/owner/tenants/{id}/billing</code> từng tenant; tenant thiếu dữ liệu hiện "Chưa có dữ liệu billing".</p>
+        </div>
+        <div class="surface-subtle rounded-xl p-3 space-y-1">
+          <div class="font-bold text-amber-600">6. Báo cáo vòng trước tính dư "100%"</div>
+          <p class="text-muted">4 trang Owner (Templates, Monitoring, Audit Logs, Settings) chỉ có dữ liệu tĩnh, chưa có API owner; trang Settings báo "Đã lưu" dù không lưu. Nay gắn nhãn "Bản xem trước", tracker giảm còn <strong>49/53 (92.5%)</strong>.</p>
+        </div>
+      </div>
+      <div class="surface-subtle rounded-xl p-3 text-xs space-y-1">
+        <div class="font-bold">Tri thức đã bổ sung vào repo</div>
+        <p class="text-muted"><code class="font-mono">docs/setup/local-development.md</code> (viết lại), <code class="font-mono">docs/setup/troubleshooting.md</code>, <code class="font-mono">docs/architecture/service-boundaries.md</code> (realtime), <code class="font-mono">rules/database-rules.md</code> (migration idempotent + runner), <code class="font-mono">docs/agents/frontend-agent.md</code> (cấm trộn mock), <code class="font-mono">docs/overview/README.md</code> + <code class="font-mono">scripts/docs/sync-overview.ps1</code>.</p>
       </div>
     </section>
 
@@ -359,7 +403,7 @@
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
           <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Kiến trúc &amp; Thiết kế Live</span>
-          <h2 class="text-xl sm:text-2xl font-bold">Kiến Trúc 13 Microservices Clean Architecture &amp; 93 Frames Figma V3</h2>
+          <h2 class="text-xl sm:text-2xl font-bold">Kiến Trúc 13 Microservices Clean Architecture &amp; 95 Frames Figma V3</h2>
         </div>
         <span class="text-xs text-muted">Figma File: <code class="font-mono">1nbJ5XkrlDgQ3BmzpXzhCC</code> · Page <code class="font-mono">65:2</code></span>
       </div>
@@ -380,12 +424,12 @@
           <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-violet-600">3. BFF &amp; Realtime Hub</div>
             <div class="text-sm font-bold">Gateway (:5018) + SignalR</div>
-            <p class="text-xs text-muted"><code class="font-mono">api-gateway</code> forward-only (175 tests PASS) + <code class="font-mono">realtime-gateway</code> SignalR <code class="font-mono">/hubs/clinic-events</code> cô lập <code class="font-mono">TenantId</code>.</p>
+            <p class="text-xs text-muted"><code class="font-mono">api-gateway</code> forward-only (175 tests PASS) + <code class="font-mono">realtime-gateway</code> SignalR <code class="font-mono">/hubs/clinic-events</code> cô lập <code class="font-mono">TenantId</code>, chỉ owner/clinic admin.</p>
           </div>
           <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-teal-600">4. 13 Microservices</div>
             <div class="text-sm font-bold">.NET 9 Clean Arch</div>
-            <p class="text-xs text-muted">68 projects (Api / Application / Domain / Infrastructure / Tests). 100% build sạch &amp; <strong>653/653 tests PASS</strong>.</p>
+            <p class="text-xs text-muted">68 projects (Api / Application / Domain / Infrastructure / Tests). 100% build sạch &amp; <strong>655/655 tests PASS</strong>.</p>
           </div>
           <div class="surface-subtle rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-amber-600">5. Data &amp; Migration</div>
@@ -416,7 +460,7 @@
               <div class="surface-subtle rounded-xl p-3 flex items-start justify-between gap-2 border border-emerald-500/30">
                 <div>
                   <div class="font-bold">Clinic Website UI Kit - Client &amp; Admin (Live Figma)</div>
-                  <div class="text-muted mt-0.5">File <code class="font-mono">1nbJ5XkrlDgQ3BmzpXzhCC</code> · Page <code class="font-mono">65:2</code>: <strong>93 frames</strong> (78 cũ + <strong>15 mới vẽ</strong>).</div>
+                  <div class="text-muted mt-0.5">File <code class="font-mono">1nbJ5XkrlDgQ3BmzpXzhCC</code> · Page <code class="font-mono">65:2</code>: <strong>95 frames</strong> (78 cũ + 15 vẽ 05/12 + 2 vẽ vòng review 2).</div>
                 </div>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold shrink-0">Live Synced</span>
               </div>
@@ -437,7 +481,7 @@
           <div class="lg:col-span-7 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-bold">15 Frames Figma V3 Mới Vẽ Trực Tiếp Trên Canvas (Node ID Thật)</h3>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">Tracker: 49 / 49 (100%)</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600">Tracker: 49 / 53 (92.5%)</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div class="surface-subtle rounded-xl p-3 border border-blue-500/25">
@@ -475,6 +519,10 @@
             </div>
             <div class="text-xs text-muted">
               Đã kiểm tra trực quan bằng screenshot thật trên Figma và làm sạch 105 wrapper auto-layout white-fill để đảm bảo độ tương phản WCAG 2.2 trên mọi card &amp; hero banner.
+            </div>
+            <div class="surface-subtle rounded-xl p-3 text-xs border border-rose-500/25">
+              <div class="font-bold text-rose-600">Vòng review 2 vẽ thêm</div>
+              <div class="text-muted mt-1">"V3 - Owner Admin · Global Template Library" <code class="font-mono">354:2</code> (trang <code class="font-mono">/templates</code> trước đó không có frame) + "Annotation - Owner Ops Data Source States" <code class="font-mono">357:2</code> (4 trạng thái nguồn dữ liệu: API / API một phần / Dữ liệu mẫu offline / Bản xem trước); đặt tên <code class="font-mono">127:2</code> thành "Component Inventory (38 components)"; sửa mục lục <code class="font-mono">104:2</code> bị ẩn 7 card và thêm khối bổ sung <code class="font-mono">357:41</code> liệt kê 17 frame mới. Các frame Owner Audit/Monitoring/Billing tổng/System Settings vẫn là wireframe.</div>
             </div>
           </div>
         </div>
@@ -596,14 +644,14 @@
               <span class="px-2 py-0.5 rounded-lg surface-subtle">Plans &amp; Modules</span>
               <span class="px-2 py-0.5 rounded-lg surface-subtle">TenantBillingDetail</span>
             </div>
-            <div class="text-xs font-semibold text-muted pt-1">V3 Operations đã mở khóa (6 mới):</div>
+            <div class="text-xs font-semibold text-muted pt-1">V3 Operations: 2 nối API thật, 4 bản xem trước:</div>
             <div class="flex flex-wrap gap-1.5 text-xs">
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerDomains (/domains)</span>
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerTemplates (/templates)</span>
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerBilling (/billing)</span>
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerMonitoring (/monitoring)</span>
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerAuditLogs (/audit-logs)</span>
-              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerSettings (/settings)</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerDomains (/domains) · API</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-emerald-600">OwnerBilling (/billing) · API</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-amber-600">OwnerTemplates · xem trước</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-amber-600">OwnerMonitoring · xem trước</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-amber-600">OwnerAuditLogs · xem trước</span>
+              <span class="px-2 py-0.5 rounded-lg surface-subtle font-semibold text-amber-600">OwnerSettings · xem trước</span>
             </div>
           </div>
 
@@ -678,7 +726,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <span class="text-xs font-bold uppercase tracking-wider text-teal-600">Backend (.NET 9.0.304 · 68 Projects · 0 Warnings / 0 Errors)</span>
-            <h2 class="text-xl sm:text-2xl font-bold">13 / 13 Microservices — 653 / 653 Unit Tests PASS (100%)</h2>
+            <h2 class="text-xl sm:text-2xl font-bold">13 / 13 Microservices — 655 / 655 Unit Tests PASS (100%)</h2>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
             <button data-be-filter="all" class="be-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer">Tất cả (13)</button>
@@ -845,7 +893,7 @@
             <h3 class="text-sm font-bold">Cách 2: Dựng Full Backend + Database Thật (E2E)</h3>
             <ol class="text-xs space-y-1.5 list-decimal pl-4 text-muted leading-relaxed">
               <li>Bật <strong>Docker Desktop</strong> trên máy local (hoặc cấu hình <code class="font-mono text-current">$env:SSH_PORT</code> trong <code class="font-mono text-current">deploy.local.ps1</code> cho server từ xa).</li>
-              <li>Chạy <code class="font-mono text-current">.\infrastructure\scripts\dev-up.ps1</code> và chạy <code class="font-mono text-current">.\infrastructure\scripts\apply-migrations.ps1 -Mode LocalDocker -RestoreBackupPath "d:\project\database\backup_postgres.sql"</code>.</li>
+              <li>Chạy <code class="font-mono text-current">.\infrastructure\scripts\dev-up.ps1</code> rồi <code class="font-mono text-current">.\infrastructure\scripts\apply-migrations.ps1 -RestoreBackupPath "d:\project\database\backup_postgres.sql" -ResetDatabase -RestoreMongoArchivePath "d:\project\database\backup_mongo.tar.gz"</code> (DB đích bị drop rồi nạp lại, chỉ dùng cho dev/test).</li>
               <li>Khởi chạy <code class="font-mono text-current">api-gateway</code> (<code class="font-mono">:5018</code>), <code class="font-mono text-current">realtime-gateway</code> cùng các services đích.</li>
             </ol>
           </div>
@@ -854,8 +902,8 @@
         <!-- Right: Verified Fixes & Phase 8 -->
         <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold">Đã Hoàn Tất 100% &amp; Lộ Trình Phase 8 (Go-Live)</h3>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600">0 Lỗi Tồn Đọng</span>
+            <h3 class="text-base font-bold">Đã Hoàn Tất &amp; Lộ Trình Tiếp Theo (Phase 8)</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600">Còn 4 trang chờ API</span>
           </div>
 
           <div class="space-y-2.5 text-xs">
@@ -863,14 +911,16 @@
               <div class="font-bold text-emerald-600">✓ Đã khắc phục triệt để 100% lỗi tồn đọng từ vòng No-Test</div>
               <ul class="list-disc pl-4 space-y-0.5 text-muted">
                 <li><strong>Frontend:</strong> Vá đủ 3 lỗi TS, mở khóa 6 trang Owner Admin &amp; nhúng Panorama Hub (<code class="font-mono">typecheck</code> &amp; <code class="font-mono">build</code> PASS).</li>
-                <li><strong>Backend:</strong> Vá mock <code class="font-mono">ApiGateway.Tests</code> (+2 tests), <code class="font-mono">CatalogService.Tests</code>, <code class="font-mono">BillingService.Tests</code>; thêm <code class="font-mono">NotificationService.Tests</code> (8), <code class="font-mono">ReportService.Tests</code> (9), dựng mới <code class="font-mono">realtime-gateway</code> (11) → <strong>653 / 653 PASS</strong>.</li>
-                <li><strong>Figma V3:</strong> Vẽ mới 15 frames thật lên Page <code class="font-mono">65:2</code> (tổng 93 frames, tracker 49/49 = 100%).</li>
+                <li><strong>Backend:</strong> Vá mock <code class="font-mono">ApiGateway.Tests</code> (+2 tests), <code class="font-mono">CatalogService.Tests</code>, <code class="font-mono">BillingService.Tests</code>; thêm <code class="font-mono">NotificationService.Tests</code> (8), <code class="font-mono">ReportService.Tests</code> (9), dựng mới <code class="font-mono">realtime-gateway</code> (13) → <strong>655 / 655 PASS</strong>.</li>
+                <li><strong>Figma V3:</strong> Vẽ mới 15 frames thật lên Page <code class="font-mono">65:2</code> (tổng 95 frames sau review vòng 2, tracker 49/53 = 92.5%).</li>
               </ul>
             </div>
 
             <div class="surface-subtle rounded-xl p-3 space-y-1">
               <div class="font-bold text-blue-600">▶ Hạng mục Phase 8 (Tích hợp dịch vụ bên ngoài &amp; Hạ tầng thật)</div>
               <ul class="list-disc pl-4 space-y-0.5 text-muted">
+                <li><strong>Owner API còn thiếu:</strong> <code class="font-mono">GET /api/owner/templates</code>, <code class="font-mono">GET /api/owner/audit-logs</code>, <code class="font-mono">GET /api/owner/monitoring/health</code> (gom <code class="font-mono">/health</code> các service), <code class="font-mono">GET/PUT /api/owner/platform-settings</code> → mở khóa 4 trang xem trước.</li>
+                <li><strong>Realtime frontend:</strong> chốt truyền tenant qua JWT (<code class="font-mono">accessTokenFactory</code>) vì WebSocket trình duyệt không gửi được header <code class="font-mono">X-Tenant-Id</code>.</li>
                 <li><strong>Git Remote Push:</strong> Chạy <code class="font-mono text-current">git push origin agentv3 main</code> khi owner sẵn sàng đồng bộ lên GitHub.</li>
                 <li><strong>Môi trường DB Runtime:</strong> Bật Docker Desktop local hoặc mở cổng SSH server test (cập nhật <code class="font-mono">SSH_PORT</code> trong <code class="font-mono">deploy.local.ps1</code>) để chạy smoke E2E.</li>
                 <li><strong>Provider thật:</strong> Nối API key Stripe / VNPay cho Billing và bật worker gửi tin SMTP / SMS / Zalo OA cho Notification.</li>
@@ -892,13 +942,13 @@
       label: "Clinic SaaS Platform",
       badge: "main == agentv3 · 100%",
       color: "#1e5bd6",
-      summary: "Nền tảng SaaS Multi-Tenant hoàn chỉnh sau đợt Full-Team Multi-Agent Sync 05/12/2026: 13/13 Backend Services PASS 653/653 tests, 52 trang Vue 3 sạch 0 lỗi, 93 frames Figma V3 live.",
+      summary: "Nền tảng SaaS Multi-Tenant sau đợt Full-Team Sync 05/12 và Review vòng 2 06/12/2026: 13/13 Backend Services PASS 655/655 tests, 52 trang Vue 3 sạch 0 lỗi (4 trang Owner là bản xem trước), 95 frames Figma V3 live.",
       bullets: [
         "3 Vue 3 Portals (52 trang): public-web (17), clinic-admin (21), owner-admin (14 + /overview).",
         "API Gateway forward-only (175 tests PASS) + RealtimeGateway SignalR (/hubs/clinic-events).",
-        "13/13 .NET 9 Clean Architecture Services (68 projects · 653/653 unit tests PASS).",
+        "13/13 .NET 9 Clean Architecture Services (68 projects · 655/655 unit tests PASS).",
         "PostgreSQL 16 (36 SQL + apply-migrations.ps1) + MongoDB 7 (CMS) + Redis 7 / Kafka 3.7.",
-        "Figma V3 Live Page 65:2: 93 frames (49/49 tracked slices = 100%)."
+        "Figma V3 Live Page 65:2: 95 frames (49/53 tracked slices = 92.5%)."
       ],
       paths: ["AGENTS.md", "docs/overview/hospital_management_overview.html", "docs/roadmap/clinic-saas-roadmap.md"],
       children: [
@@ -939,14 +989,15 @@
         {
           id: "figma",
           label: "2. Figma V3 Live Canvas",
-          badge: "93 Frames · 100%",
+          badge: "95 Frames · 92.5%",
           color: "#0ea5e9",
-          summary: "Đã vẽ trực tiếp +15 frames còn thiếu lên Page 65:2 (file 1nbJ5XkrlDgQ3BmzpXzhCC), nâng tổng từ 78 lên 93 frames.",
+          summary: "Đã vẽ trực tiếp +15 frames lên Page 65:2 (05/12) và +2 frames ở review vòng 2 (Owner Global Template Library + Annotation nguồn dữ liệu), nâng tổng từ 78 lên 95 frames.",
           bullets: [
             "Auth (+3): 347:2 Register, 347:54 Forgot Password, 347:74 OTP Verify.",
             "Patient Portal (+5): 348:2 Dashboard, 348:78 Appointments, 348:145 Lab Results, 348:209 Messaging, 348:254 Mobile.",
             "Clinic Admin Extended (+3): 349:2 Doctor Form, 349:108 Patient Edit, 349:189 Notification Outbox.",
-            "Owner / Public / Panorama (+4): 350:2 Billing Refund, 350:82 Onboarding 5 bước, 350:120 Search, 350:166 Panorama."
+            "Owner / Public / Panorama (+4): 350:2 Billing Refund, 350:82 Onboarding 5 bước, 350:120 Search, 350:166 Panorama.",
+            "Review vòng 2 (+2): 354:2 Owner Global Template Library, 357:2 Annotation nguồn dữ liệu; đặt tên 127:2, sửa TOC 104:2 (+ khối 357:41)."
           ],
           paths: ["docs/project-progress.md", "temp/figma-v3-missing-frames-spec.md", "design/"]
         },
@@ -955,9 +1006,9 @@
           label: "3. Frontend (52 Trang)",
           badge: "0 Lỗi TS · Build OK",
           color: "#0284c7",
-          summary: "3 ứng dụng Vue 3 + Vite + TS đã vá sạch 3 lỗi TS và mở khóa toàn bộ Owner Admin Operations.",
+          summary: "3 ứng dụng Vue 3 + Vite + TS đã vá sạch 3 lỗi TS; Owner Domains/Billing đọc API thật, 4 trang Owner còn lại gắn nhãn bản xem trước.",
           bullets: [
-            "owner-admin (:5175): 14 trang (+PlatformPanorama /overview & 6 trang Operations: Domains, Templates, Billing, Monitoring, Audit Logs, Settings).",
+            "owner-admin (:5175): 14 trang (+PlatformPanorama /overview & 6 trang Operations: Domains, Billing đọc API thật; Templates, Monitoring, Audit Logs, Settings là bản xem trước chờ API owner).",
             "clinic-admin (:5174): 21 trang (13 vận hành phòng khám + 8 Website Builder/CMS).",
             "public-web (:5173): 17 trang (8 Public + 5 Auth/OTP + 4 Patient Portal).",
             "Chạy ngay với npm --prefix frontend run dev:overview."
@@ -967,13 +1018,13 @@
         {
           id: "be",
           label: "4. Backend (13/13 Services)",
-          badge: "653 / 653 PASS",
+          badge: "655 / 655 PASS",
           color: "#14b8a6",
-          summary: "13/13 microservices (68 projects) build 0 warnings / 0 errors và PASS 100% 653/653 unit tests.",
+          summary: "13/13 microservices (68 projects) build 0 warnings / 0 errors và PASS 100% 655/655 unit tests.",
           bullets: [
             "Vá sạch: ApiGateway.Tests (175/175), BillingService.Tests (59/59), CatalogService.Tests (26/26).",
             "Thêm mới test suites: NotificationService.Tests (8/8), ReportService.Tests (9/9).",
-            "Dựng mới Clean Architecture realtime-gateway (SignalR /hubs/clinic-events khóa TenantId · 11/11 tests PASS).",
+            "Dựng mới Clean Architecture realtime-gateway (SignalR /hubs/clinic-events khóa TenantId, chặn public.tenant · 13/13 tests PASS).",
             "7 core services giữ vững 100%: Tenant (118), CMS (79), Identity (64), Customer (53), Booking (35), Template (9), Domain (7)."
           ],
           paths: ["backend/ClinicSaaS.Backend.sln", "backend/services/realtime-gateway/", "backend/services/api-gateway/"]
@@ -986,7 +1037,7 @@
           summary: "Đã viết trình chạy migration tự động theo đúng thứ tự phụ thuộc để xử lý gọn ~14 SQL mới so với backup.",
           bullets: [
             "infrastructure/scripts/apply-migrations.ps1: Dry-run PASS 36/36 SQL (tenant → report).",
-            "Hỗ trợ -Mode LocalDocker | RemoteSsh, -RestoreBackupPath và biến SSH_PORT tùy chỉnh.",
+            "Hỗ trợ -Mode LocalDocker | RemoteSsh, SSH_PORT; restore cluster dump bằng -RestoreBackupPath + -ResetDatabase (lọc CREATE/ALTER ROLE) và Mongo bằng -RestoreMongoArchivePath.",
             "Backup thật d:\\project\\database: 27 phòng khám, 28 domains, 5 Mongo CMS collections."
           ],
           paths: ["infrastructure/scripts/apply-migrations.ps1", "scripts/runtime/preflight.ps1", "scripts/runtime/bootstrap-databases.ps1"]
@@ -1176,7 +1227,7 @@
     });
 
     // =========================================================================
-    // 2. BACKEND 13 MICROSERVICES GRID (653 / 653 PASS — 100%)
+    // 2. BACKEND 13 MICROSERVICES GRID (655 / 655 PASS — 100%)
     // =========================================================================
     const beServices = [
       { name: "api-gateway", port: "5018/5005", sql: "0 (BFF)", pass: 175, total: 175, cat: "upgraded", tag: "Đã vá +2 tests", note: "Forward-only BFF (14 endpoint files). Đã vá RecordingCustomerServiceClient + thêm tests cho profile-accesses." },
@@ -1187,7 +1238,7 @@
       { name: "customer-service", port: "5032", sql: "9 SQL (customer.*)", pass: 53, total: 53, cat: "core", tag: "Core 100%", note: "Patients, insurance, allergies, lab results, messages, PII audit." },
       { name: "booking-service", port: "5031", sql: "5 SQL (booking.*)", pass: 35, total: 35, cat: "core", tag: "Core 100%", note: "Appointments, conflict guard, patient actions, rebook, status audit." },
       { name: "catalog-service", port: "5030", sql: "3 SQL (catalog.*)", pass: 26, total: 26, cat: "upgraded", tag: "Đã vá 100%", note: "Services, doctors, weekly schedule. Đã đồng bộ StaffScheduleAuditEntry." },
-      { name: "realtime-gateway", port: "SignalR", sql: "0 (Hub)", pass: 11, total: 11, cat: "upgraded", tag: "MỚI · Clean Arch", note: "Dựng mới 5 projects .NET 9 + SignalR Hub /hubs/clinic-events ép cách ly TenantId nghiêm ngặt." },
+      { name: "realtime-gateway", port: "SignalR", sql: "0 (Hub)", pass: 13, total: 13, cat: "upgraded", tag: "MỚI · Clean Arch", note: "Dựng mới 5 projects .NET 9 + SignalR Hub /hubs/clinic-events: join bắt buộc trùng tenant của kết nối, chỉ owner/clinic admin được subscribe." },
       { name: "report-service", port: "-", sql: "1 SQL (report.*)", pass: 9, total: 9, cat: "upgraded", tag: "MỚI · .Tests", note: "Export request audit & tenant report jobs. Đã bổ sung ReportService.Tests." },
       { name: "template-service", port: "-", sql: "1 SQL (template.*)", pass: 9, total: 9, cat: "core", tag: "Core 100%", note: "6 templates & apply modes (full / style-only / content-only)." },
       { name: "notification-service", port: "-", sql: "5 SQL (notification.*)", pass: 8, total: 8, cat: "upgraded", tag: "MỚI · .Tests", note: "Delivery outbox, 15 filters, SMTP/SMS/Zalo config. Đã bổ sung NotificationService.Tests." },

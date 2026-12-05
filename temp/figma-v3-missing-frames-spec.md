@@ -298,3 +298,15 @@ Toàn bộ 15 frame bổ sung (cộng thêm `V3 - Owner Admin · Platform Panora
 | Owner Admin | `V3 - Owner Admin · Onboarding Wizard (5-Step Clinic Setup)` | `350:82` | `owner-admin /owner/tenants/onboard` |
 | Public Web | `V3 - Public · Search Results` | `350:120` | `public-web /search` |
 | Owner Admin (Mới) | `V3 - Owner Admin · Platform Panorama & Operations Suite` | `350:166` | `owner-admin /overview`, `/domains`, `/templates`, `/billing`, `/monitoring`, `/audit-logs`, `/settings` |
+
+
+## Review vòng 2 (2026-12-06) — frame bổ sung
+
+| Frame | Node ID (Page `65:2`) | Vị trí | Ghi chú |
+|---|---|---|---|
+| V3 - Owner Admin · Global Template Library | `354:2` | x=21060, y=5550, 1440×1679 | Bám `OwnerTemplatesPage.vue`, có pill "Bản xem trước" vì chưa có API owner |
+| Annotation - Owner Ops Data Source States | `357:2` | x=21060, y=7390, 1440×491 | 4 trạng thái nguồn dữ liệu + quy tắc không trộn mock |
+| V3 - Design System · Component Inventory (38 components) | `127:2` | (đổi tên, trước đó tên rỗng) | Chỉ đổi name |
+| TOC Addendum 2026-12-05 | `357:41` (trong `104:2`) | x=50, y=1144 trong TOC | Liệt kê 17 frame mới; đồng thời sửa list `147:3` bị co 1px làm ẩn 7 card |
+
+Còn tồn: hero/thống kê TOC `104:2` vẫn ghi "76 frame"; pill KPI trong `350:166` vẫn ghi "93 Frames"; file không có component/variable/text style local nên frame mới dựng bằng frame thô (clone sidebar/footer từ `350:166`). Owner Audit `126:300`, Monitoring `126:458`, System Settings `126:710` vẫn là wireframe.

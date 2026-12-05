@@ -1,5 +1,7 @@
 # Clinic SaaS Multi Tenant - Roadmap & Status Tracker
 
+> **Cập nhật review vòng 2 (2026-12-06):** sửa restore backup `pg_dumpall` + thêm restore Mongo trong `apply-migrations.ps1`; chặn `public.tenant` ở realtime (655/655 tests PASS); Owner `/domains` + `/billing` bỏ dữ liệu giả và gọi API thật; 4 trang Owner (`/templates`, `/monitoring`, `/audit-logs`, `/settings`) ghi nhận là **bản xem trước chờ Owner API** → tracker UI 49/53 (92.5%), Figma 95 frames. Backlog kế tiếp: Owner API templates/audit-logs/monitoring/platform-settings, realtime JWT cho browser, rồi Phase 8.
+
 > **Cập nhật đồng bộ toàn dự án 2026-12-05 (Multi-Agent Full Sync):**
 > - **Phases 0–6 (Foundation, Tenant MVP, Owner Admin, Domain/Template/CMS, Public Dynamic, Booking/Catalog/Customer):** ✅ **Done** — Toàn bộ 3 Frontend Apps (`52+` trang Vue 3, mở khóa 100% menu Owner Admin + Platform Panorama Hub `/overview`), 13/13 `.NET 9` Microservices Clean Architecture (kể cả `realtime-gateway` SignalR & unit test suites cho `notification-service` + `report-service`), 36 SQL migrations (`infrastructure/scripts/apply-migrations.ps1`).
 > - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`):** ✅ **93 Frames hoàn chỉnh (49/49 tracked UI slices = 100%)** — đã vẽ bổ sung 15 frames mới (`347:2` .. `350:166`) cho Auth, Patient Portal Desktop/Mobile, Clinic Admin Extended, Owner Admin Billing/Onboarding/Panorama & Public Search.

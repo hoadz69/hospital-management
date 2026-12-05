@@ -1,13 +1,15 @@
 # Kế Hoạch Backend/DevOps - Active Plan
 
-Ngày cập nhật: 2026-12-05
+Ngày cập nhật: 2026-12-06 (review vòng 2)
 
 File này là active plan cho lane Backend/DevOps. Lịch sử dài và audit token nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**Completed Slice: `FULL-TEAM-BACKEND-SYNC-01` — 13/13 Services Build PASS (0 warning, 0 error) & 653/653 Unit Tests PASS (100%).**
-**Next Active Candidate: `PHASE-8-RUNTIME-MIGRATION-AND-LIVE-PROVIDERS-01` (chờ Docker local bật hoặc `SSH_PORT` server mở).**
+**Completed Slice: `REVIEW-ROUND-2-BACKEND` — realtime chặn `public.tenant` + join khớp tenant; `apply-migrations.ps1` restore `pg_dumpall` (`-ResetDatabase`) + Mongo; 655/655 Unit Tests PASS.**
+**Next Active Candidate (cần owner duyệt): `OWNER-OPS-API-01` — `GET /api/owner/templates`, `GET /api/owner/audit-logs`, `GET /api/owner/monitoring/health`, `GET/PUT /api/owner/platform-settings` (qua API Gateway, platform scope `owner.super_admin`) để mở khóa 4 trang Owner preview. Song song: `PHASE-8-RUNTIME-MIGRATION-AND-LIVE-PROVIDERS-01` khi Docker/`SSH_PORT` sẵn sàng; realtime JWT cho browser (`accessTokenFactory`).**
+
+Last stopping point: review vòng 2 xong, đã chạm `backend/services/realtime-gateway/**`, `infrastructure/scripts/apply-migrations.ps1`.
 
 ## Progress Checklist
 

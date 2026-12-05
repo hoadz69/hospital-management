@@ -1,13 +1,14 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-12-05
+Ngày cập nhật: 2026-12-06 (review vòng 2)
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
 **Completed Slice: `FULL-TEAM-FRONTEND-SYNC-01` — Typecheck/Build 0 Errors + Owner Admin V3 Operations Suite + Platform Panorama Hub (`/overview`).**
-**Next Active Candidate: `PHASE-8-FE-E2E-REAL-API-SMOKE-01` (smoke real API qua Gateway khi DB runtime online).**
+**Review vòng 2 (2026-12-06): `OwnerDomainsPage`/`OwnerBillingOverviewPage` gọi API thật, không trộn mock; 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` gắn pill "Bản xem trước" (không tính Done). Figma bổ sung frame "V3 - Owner Admin · Global Template Library" + "Annotation - Owner Ops Data Source States".**
+**Next Active Candidate: `OWNER-OPS-FE-WIRE-01` (nối 4 trang preview khi backend `OWNER-OPS-API-01` xong, nâng 4 frame wireframe `126:300`, `126:458`, `126:710` lên hi-fi) và `PHASE-8-FE-E2E-REAL-API-SMOKE-01` khi DB runtime online.**
 
 ## Progress Checklist
 

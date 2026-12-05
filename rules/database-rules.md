@@ -181,7 +181,10 @@ hoặc nếu dùng timestamp:
 ```
 
 - `infrastructure/postgres/init.sql` chỉ là bootstrap/mirror local, không thay thế migration history của service.
-- Nếu cần migration runner, ưu tiên `DbUp` vì phù hợp SQL-first. Chưa thêm runner nếu scope chưa yêu cầu.
+- Nếu sau này cần lịch sử migration (bảng history, chạy một lần), ưu tiên `DbUp` vì phù hợp SQL-first; không đổi runner khi owner chưa duyệt.
+- Runner hiện có cho dev/server: `infrastructure/scripts/apply-migrations.ps1` (SQL thuần, chạy qua `psql` trong container, không bảng history). Vì runner chạy lại toàn bộ file mỗi lần nên **mọi migration bắt buộc idempotent**: `CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS` trước `ADD CONSTRAINT`, seed dùng `ON CONFLICT`.
+- Khi thêm service mới có thư mục `Migrations/`, phải thêm service vào `$orderedServices` trong `apply-migrations.ps1` đúng thứ tự phụ thuộc; runner sẽ fail nếu phát hiện service có migration nhưng chưa được khai báo.
+- Backup `d:\project\database\backup_postgres.sql` là cluster dump (`pg_dumpall`, có `CREATE ROLE`/`CREATE DATABASE`): chỉ restore bằng `-RestoreBackupPath ... -ResetDatabase` (runner tự lọc `CREATE/ALTER ROLE` để không ghi đè mật khẩu local), rồi để runner nối các migration mới hơn backup.
 - Migration phải có hướng rollback hoặc ghi rõ vì sao rollback thủ công/không an toàn.
 - Không chạy `DROP`, destructive `DELETE`, truncate hoặc rewrite dữ liệu lớn nếu chưa có owner duyệt riêng.
 
