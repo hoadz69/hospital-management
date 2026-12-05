@@ -29,6 +29,17 @@ else {
 $sshKey = [Environment]::GetEnvironmentVariable("SSH_KEY_PATH")
 $deployHost = [Environment]::GetEnvironmentVariable("DEPLOY_HOST")
 $deployUser = [Environment]::GetEnvironmentVariable("DEPLOY_USER")
+$rawSshPort = [Environment]::GetEnvironmentVariable("SSH_PORT")
+$sshPort = 22
+
+if (-not [string]::IsNullOrWhiteSpace($rawSshPort)) {
+    $parsedPort = 0
+    if (-not [int]::TryParse($rawSshPort.Trim(), [ref]$parsedPort) -or $parsedPort -lt 1 -or $parsedPort -gt 65535) {
+        throw "SSH_PORT must be a valid TCP port between 1 and 65535."
+    }
+
+    $sshPort = $parsedPort
+}
 
 if ([string]::IsNullOrWhiteSpace($sshKey) -or [string]::IsNullOrWhiteSpace($deployHost) -or [string]::IsNullOrWhiteSpace($deployUser)) {
     throw "DEPLOY_HOST, DEPLOY_USER and SSH_KEY_PATH must be set in deploy.local.ps1 or the current shell."
@@ -36,6 +47,19 @@ if ([string]::IsNullOrWhiteSpace($sshKey) -or [string]::IsNullOrWhiteSpace($depl
 
 if (-not (Test-Path $sshKey)) {
     throw "SSH key path does not exist."
+}
+
+$sshTcpClient = [System.Net.Sockets.TcpClient]::new()
+try {
+    $connect = $sshTcpClient.BeginConnect($deployHost, $sshPort, $null, $null)
+    if (-not $connect.AsyncWaitHandle.WaitOne(5000)) {
+        throw ("TCP check failed for SSH port {0}." -f $sshPort)
+    }
+
+    $sshTcpClient.EndConnect($connect)
+}
+finally {
+    $sshTcpClient.Close()
 }
 
 $postgresPassword = [Environment]::GetEnvironmentVariable($PostgresPasswordEnv)
@@ -139,7 +163,7 @@ $remoteScript = $remoteScript.
 
 $sshTarget = "${deployUser}@${deployHost}"
 $encodedRemoteScript = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteScript))
-$remoteOutput = & ssh -i $sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $sshTarget "printf '%s' '$encodedRemoteScript' | base64 -d | bash" 2>$null
+$remoteOutput = & ssh -p $sshPort -i $sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $sshTarget "printf '%s' '$encodedRemoteScript' | base64 -d | bash" 2>$null
 
 if ($LASTEXITCODE -ne 0) {
     throw "Remote database bootstrap failed."

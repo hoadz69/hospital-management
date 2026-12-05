@@ -250,9 +250,26 @@ if (-not $SkipSsh) {
     $sshKey = [Environment]::GetEnvironmentVariable("SSH_KEY_PATH")
     $deployHost = [Environment]::GetEnvironmentVariable("DEPLOY_HOST")
     $deployUser = [Environment]::GetEnvironmentVariable("DEPLOY_USER")
+    $rawSshPort = [Environment]::GetEnvironmentVariable("SSH_PORT")
+    $sshPort = 22
+    $sshPortValid = $true
+
+    if (-not [string]::IsNullOrWhiteSpace($rawSshPort)) {
+        $parsedPort = 0
+        if ([int]::TryParse($rawSshPort.Trim(), [ref]$parsedPort) -and $parsedPort -ge 1 -and $parsedPort -le 65535) {
+            $sshPort = $parsedPort
+        }
+        else {
+            $sshPortValid = $false
+        }
+    }
 
     if ([string]::IsNullOrWhiteSpace($sshKey) -or [string]::IsNullOrWhiteSpace($deployHost) -or [string]::IsNullOrWhiteSpace($deployUser)) {
         Write-Host "SSH: MISSING_ENV"
+        $hasFailure = $true
+    }
+    elseif (-not $sshPortValid) {
+        Write-Host "SSH: INVALID_PORT"
         $hasFailure = $true
     }
     elseif (-not (Test-Path $sshKey)) {
@@ -260,14 +277,38 @@ if (-not $SkipSsh) {
         $hasFailure = $true
     }
     else {
-        $sshTarget = "${deployUser}@${deployHost}"
-        $output = & ssh -i $sshKey -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $sshTarget "printf SSH_OK" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $output -eq "SSH_OK") {
-            Write-Host "SSH: PASS"
+        $sshTcpOpen = $false
+        $sshTcpClient = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $connect = $sshTcpClient.BeginConnect($deployHost, $sshPort, $null, $null)
+            if ($connect.AsyncWaitHandle.WaitOne(5000)) {
+                $sshTcpClient.EndConnect($connect)
+                $sshTcpOpen = $true
+            }
         }
-        else {
+        catch {
+            $sshTcpOpen = $false
+        }
+        finally {
+            $sshTcpClient.Close()
+        }
+
+        if (-not $sshTcpOpen) {
+            Write-Host ("SSH PORT {0}: CLOSED" -f $sshPort)
             Write-Host "SSH: FAIL"
             $hasFailure = $true
+        }
+        else {
+            Write-Host ("SSH PORT {0}: OPEN" -f $sshPort)
+            $sshTarget = "${deployUser}@${deployHost}"
+            $output = & ssh -p $sshPort -i $sshKey -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new $sshTarget "printf SSH_OK" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $output -eq "SSH_OK") {
+                Write-Host "SSH: PASS"
+            }
+            else {
+                Write-Host "SSH: FAIL"
+                $hasFailure = $true
+            }
         }
     }
 }
