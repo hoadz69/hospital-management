@@ -1,36 +1,42 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-12-06 (review vong 2)
+Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
 
 File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
-- **REVIEW-ROUND-2-BACKEND (2026-12-06)**: DONE / VERIFIED.
-  - `realtime-gateway`: chỉ `owner.super_admin` + `clinic.admin` được subscribe; `ClinicRealtimeSubscriptionValidator.ValidateJoin` bắt buộc tenant yêu cầu trùng tenant context kết nối (+2 test, 13/13). Caveat: WebSocket trình duyệt không gửi được `X-Tenant-Id` → cần JWT `accessTokenFactory` trước khi nối FE.
-  - `apply-migrations.ps1`: backup `d:\project\database\backup_postgres.sql` là `pg_dumpall` → restore cần `-ResetDatabase` (lọc role/meta); thêm restore Mongo `-RestoreMongoArchivePath` (LocalDocker); phát hiện service có migration chưa khai báo thứ tự.
-  - Verify: `dotnet build` 0/0, `dotnet test --no-build` 655/655 PASS; dry-run runner PASS.
-  - Backlog Owner API cho 4 trang preview: `GET /api/owner/templates`, `GET /api/owner/audit-logs`, `GET /api/owner/monitoring/health`, `GET/PUT /api/owner/platform-settings`.
+- **REALTIME-JWT-FE-01 (Phase C · 2026-12-06)**: **DONE / VERIFIED**.
+  - Hỗ trợ browser `?access_token=` giới hạn chặt trên route `/hubs*` trong `TenantContextMiddleware` & `AuthRbacPlaceholderMiddleware` (route non-hub bỏ qua query `access_token`, xung đột `Bearer`/`?access_token=`/`X-Tenant-Id` trả `400`, xung đột role trả `403`).
+  - Tách `RealtimeHubEndpointExtensions.MapClinicRealtimeHubs()` dùng chung giữa `RealtimeGateway.Api/Program.cs` và test, kiểm tra role trên `/negotiate`, chặn `public.tenant`, bật CORS an toàn, `ClinicEventsHub` resolve qua DI scope (`IUserContextAccessor`).
+  - `RealtimeGateway.Tests`: **31/31 PASS** (tổng solution đạt **780/780 PASS**).
+  - *Ghi chú trung thực*: xác thực chữ ký JWT đầy đủ (full cryptographic signature validation) và Redis/Kafka backplane vẫn thuộc Phase 8.
 
-- **FULL-TEAM-BACKEND-SYNC-01 (2026-12-05)**: **DONE / VERIFIED 100% GREEN** (dỡ bỏ trạng thái *no-test override* cũ).
-  - Đã vá `ApiGateway.Tests` (`RecordingCustomerServiceClient` bổ sung `ListPatientProfileAccessesAsync` + `RegisterPatientProfileAccessAsync` + 2 endpoint tests mới), `CatalogService.Tests` (`StaffScheduleAuditEntry` assertion), và `BillingService.Tests` (`PlanChangeWindow` test assertions).
-  - Đã tạo mới bộ unit tests cho `NotificationService.Tests` (8 passed) và `ReportService.Tests` (9 passed).
-  - Đã hoàn thiện Clean Architecture `.NET 9` cho service thứ 13 `backend/services/realtime-gateway` (`Domain`, `Application`, `Infrastructure`, `Api` SignalR Hub `/hubs/clinic-events` enforce `TenantId`, `RealtimeGateway.Tests` 11 passed).
-  - Đã tạo `infrastructure/scripts/apply-migrations.ps1` chạy đủ 36/36 file SQL migrations của 9 services theo đúng thứ tự phụ thuộc (`-Mode LocalDocker | RemoteSsh`, hỗ trợ `-RestoreBackupPath` và `-DryRun`), đồng thời hỗ trợ biến tùy chọn `SSH_PORT` trong `scripts/runtime/preflight.ps1` và `scripts/runtime/bootstrap-databases.ps1`.
+- **OWNER-OPS-API-01 (Phase A · 2026-12-06)**: **DONE / VERIFIED**.
+  - Triển khai đầy đủ 4 nhóm API Owner platform scope (`owner.super_admin`, anti-spoofing RBAC, forward-only qua `api-gateway`):
+    - `GET /api/owner/templates` (`template-service` + `api-gateway`)
+    - `GET /api/owner/audit-logs` (`tenant-service` + `api-gateway`, `AuditPayloadSanitizer` lọc đệ quy PII/secret trước ghi và khi đọc)
+    - `GET /api/owner/monitoring/health` (`api-gateway` BFF tổng hợp `/health` của 13 microservices, thêm `/health` `.AllowPlatformScope()` cho `booking-service`, `catalog-service`, `customer-service`; downstream offline trả `offline`/`degraded`, không crash 500)
+    - `GET /api/owner/platform-settings` & `PUT /api/owner/platform-settings` (`tenant-service` + `api-gateway`, transaction lưu `platform.platform_settings` + ghi audit vào `platform.platform_audit_logs`)
+  - SQL migration idempotent `tenant-service/0007_create_platform_audit_logs_and_settings.sql` + mirror sang `infrastructure/postgres/init.sql` (nâng tổng migrations lên **37 SQL** across 9 services).
+
+- **REVIEW-ROUND-2-BACKEND (2026-12-06)**: **DONE / VERIFIED**.
+  - `apply-migrations.ps1` hỗ trợ `-ResetDatabase` (lọc `CREATE/ALTER ROLE` + `\restrict` cho `pg_dumpall`), `-RestoreMongoArchivePath`, phát hiện thứ tự migration.
 
 ## Latest Verify Snapshot
 
 - `dotnet restore backend/ClinicSaaS.Backend.sln`: **PASS** (68 projects).
-- `dotnet build backend/ClinicSaaS.Backend.sln --no-restore`: **PASS — 0 Warning(s), 0 Error(s)**.
-- `dotnet test backend/ClinicSaaS.Backend.sln --no-build`: **PASS — 13/13 test projects, 653/653 tests Passed, 0 Failed, 0 Skipped**.
-- `infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun`: **PASS** (36/36 SQL files ordered).
+- `dotnet build backend/ClinicSaaS.Backend.sln`: **PASS — 0 Warning(s), 0 Error(s)**.
+- `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 test suites, 780/780 tests Passed, 0 Failed, 0 Skipped**:
+  - `ApiGateway.Tests` `214`, `TenantService.Tests` `176`, `WebsiteCmsService.Tests` `79`, `IdentityService.Tests` `64`, `BillingService.Tests` `59`, `CustomerService.Tests` `53`, `BookingService.Tests` `35`, `RealtimeGateway.Tests` `31`, `CatalogService.Tests` `26`, `TemplateService.Tests` `19`, `ReportService.Tests` `9`, `NotificationService.Tests` `8`, `DomainService.Tests` `7`.
+- `infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun`: **PASS** (**37/37 SQL files** ordered across 9 services).
 
 ## Active Blockers / Caveats
 
-- Docker Desktop local hiện tắt và server SSH cổng 22 đang bị `Connection refused` (cần mở cổng SSH / cấu hình `$env:SSH_PORT` trong `deploy.local.ps1` hoặc bật Docker Desktop để chạy `apply-migrations.ps1` lên DB runtime).
-- Các external provider thật (Stripe/VNPay webhook, SMTP/SMS/Zalo HTTP workers) giữ chế độ **disabled by default** an toàn cho tới Phase 8 khi owner cấp API keys.
+- Docker Desktop local hiện tắt và server SSH cổng 22 đang bị `Connection refused`, nên SQL migration `0007` và toàn bộ 37 migrations chưa thể thực thi lên DB runtime (chỉ mới verify bằng `-DryRun`, SQL shape tests và TestServer/unit tests).
+- Full cryptographic JWT signature validation và các external provider thật (Stripe/VNPay webhook, SMTP/SMS/Zalo HTTP workers) giữ chế độ **Phase 8** / disabled by default an toàn.
 
 ## Next
 
-- Chạy `infrastructure/scripts/apply-migrations.ps1` lên PostgreSQL (local Docker hoặc server SSH sau khi xác nhận `SSH_PORT`) để đồng bộ ~14 migrations mới so với bản backup `d:\project\database\backup_postgres.sql`.
-- Chuyển sang Phase 8: live E2E runtime smoke qua `api-gateway` và kích hoạt provider thật khi owner duyệt.
+- Khi có Docker Desktop local hoặc mở cổng SSH (`$env:SSH_PORT` trong `deploy.local.ps1`), chạy `infrastructure/scripts/apply-migrations.ps1` lên PostgreSQL runtime.
+- Chuyển sang Phase 8: bật full cryptographic JWT validation, live E2E runtime smoke qua `api-gateway`, Redis/Kafka backplane cho `realtime-gateway` và kích hoạt provider thật khi owner duyệt.

@@ -1,6 +1,6 @@
 # Current Task - Project Coordination Dashboard
 
-Ngay cap nhat: 2026-12-06 (review vong 2)
+Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
 
 Dashboard tong ngan de resume. Chi tiet active:
 - Backend/DevOps: `docs/current-task.backend.md`, `temp/plan.backend.md`
@@ -16,22 +16,20 @@ Khong doc archive trong task thuong ngay, tru khi owner yeu cau ro, active file 
 
 | Lane | Trang thai ngan | Blocker chinh | Next |
 |---|---|---|---|
-| Backend/DevOps | **100% GREEN** — Đủ 13/13 `.NET 9` Microservices Clean Architecture (thêm `RealtimeGateway` SignalR + `NotificationService.Tests` + `ReportService.Tests`), 68 projects build 0 warning/0 error, **655/655 unit tests PASS**. Đã tạo `infrastructure/scripts/apply-migrations.ps1` (36 SQL) + hỗ trợ `SSH_PORT`. | Docker local tắt & server SSH cổng 22 đang từ chối kết nối (cần cấu hình `SSH_PORT` hoặc bật Docker để chạy migration runtime); external providers giữ tắt mặc định. | Chạy `apply-migrations.ps1` lên DB runtime khi có Docker/SSH, sau đó bật dần Phase 8 external providers. |
-| Frontend & Figma V3 | **GREEN build, 92.5% tracker** — 3 Apps (`52` trang Vue 3) + 5 packages đạt `typecheck` & `build` **0 lỗi**. Owner `/overview`, `/domains`, `/billing` dùng API thật; `/templates`, `/monitoring`, `/audit-logs`, `/settings` là bản xem trước. Figma Page `65:2` tổng **95 frames**, tracker `49/53`. | Chưa chạy live E2E browser smoke với DB thật do Docker/SSH offline (UI chạy ngay bằng Mock Fallback). | Chạy E2E browser smoke khi API Gateway + DB online. |
-| Docs / Git / Overview | Đã đồng bộ roadmap, lane plans, `project-progress.md`, `docs/overview/hospital_management_overview.html`; gỡ GitNexus/Kiro/Superpowers dư thừa, gộp `CLAUDE.md` qua `@AGENTS.md`, bỏ track `.claude/settings.local.json` và đồng bộ đẩy `agentv3` == `main` lên `origin`. | Không có blocker docs/git. | Tiếp tục runtime smoke khi Docker/SSH sẵn sàng. |
+| Backend/DevOps | **100% GREEN** — 13/13 `.NET 9` Microservices Clean Architecture (68 projects), `dotnet build` 0 warning/0 error, **780/780 PASS** (13/13 test suites). Đã xong Phase A (`OWNER-OPS-API-01`: 4 Owner APIs + migration `0007` + `AuditPayloadSanitizer` + `/health` Booking/Catalog/Customer) & Phase C (`REALTIME-JWT-FE-01`: `?access_token=` trên `/hubs*`, `MapClinicRealtimeHubs()`, CORS). `apply-migrations.ps1 -DryRun` **37/37 PASS**. | Docker Desktop local tắt & SSH cổng 22 refused (nên chưa execute SQL migration lên DB runtime); full cryptographic JWT validation & external providers (Stripe/VNPay, SMTP/SMS/Zalo) thuộc Phase 8. | Chạy `apply-migrations.ps1` lên DB runtime khi Docker/SSH sẵn sàng, sau đó triển khai Phase 8 (JWT signing thật + external providers). |
+| Frontend & Figma V3 | **100% GREEN (`53/53 = 100%`)** — 3 Apps (`52` trang Vue 3) + 5 packages đạt `typecheck` & `build` **0 lỗi**. Phase B (`OWNER-OPS-FE-WIRE-01`: nối API thật `/templates`, `/audit-logs`, `/monitoring`, `/settings` tách biệt `"Nguồn: API"` vs `"Dữ liệu mẫu offline"`, nâng Hi-Fi V3 Figma `126:300`, `126:458`, `126:612`, `126:710`, đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) & Phase C (`clinicRealtimeClient` SignalR JSON Hub + `clinic-admin` topbar badge & live refresh `NotificationsPage`/`AppointmentsPage`) Done. Figma Page `65:2` **95 frames**. | Chưa chạy live E2E browser smoke với API Gateway + DB thật do Docker/SSH offline (UI chạy ngay bằng Fallback offline khi backend chưa bật). | Chạy E2E browser smoke khi API Gateway + DB online (Phase 8). |
+| Docs / Git / Overview | Đã đồng bộ `project-progress.md` (`53/53 = 100%`), lane dashboards/plans, `clinic-saas-roadmap.md`, `service-boundaries.md`, và `docs/overview/hospital_management_overview.html` ↔ `frontend/apps/owner-admin/public/hospital_management_overview.html` (`sync-overview.ps1 -Check` PASS). | Không có blocker docs/git. | Commit sạch Phase D + chạy final QC gate + đồng bộ `main == agentv3`. |
 
 ## Verify Gan Nhat
 
+- **2026-12-06 `PHASE-A-B-C-D-FULL-SYNC`** (Owner Ops APIs + Figma Hi-Fi + FE Wiring + SignalR Browser JWT + Docs/Overview):
+  - **Backend**: `dotnet build backend/ClinicSaaS.Backend.sln` **PASS (68 projects, 0 warnings, 0 errors)**; `dotnet test backend/ClinicSaaS.Backend.sln` **PASS (13/13 suites, 780/780 PASS)**: ApiGateway `214`, Tenant `176`, WebsiteCms `79`, Identity `64`, Billing `59`, Customer `53`, Booking `35`, RealtimeGateway `31`, Catalog `26`, Template `19`, Report `9`, Notification `8`, Domain `7`.
+  - **Database**: **37** SQL migrations idempotent across 9 services (thêm `tenant-service/0007_create_platform_audit_logs_and_settings.sql` + mirror `infrastructure/postgres/init.sql`), `infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun` **37/37 PASS** (chưa chạy DB runtime do Docker/SSH offline).
+  - **Frontend**: `npm --prefix frontend run typecheck` **PASS (0 errors)**; `npm --prefix frontend run build` **PASS (0 errors)** trên 3 apps (`52` trang) + 5 packages.
+  - **Figma V3**: File `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2` giữ **95 frames**; nâng cấp Hi-Fi V3 `126:300`, `126:458`, `126:612`, `126:710` và đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2` (screenshot-verified). Tracker `docs/project-progress.md` đạt **53 / 53 = 100%** (`0 remaining`).
+  - **Overview Sync**: `scripts/docs/sync-overview.ps1` & `scripts/docs/sync-overview.ps1 -Check` **PASS**; `git diff --check` **PASS**.
+
 - **2026-12-06 `REVIEW-ROUND-2`** (sửa lỗi thật + ghi trung thực):
   - **DB runner**: `apply-migrations.ps1` sửa lỗi restore cluster dump (`-ResetDatabase`, lọc `CREATE/ALTER ROLE` + `\restrict`), thêm `-RestoreMongoArchivePath`, bỏ hard-check 36 file; dry-run 3 kịch bản PASS.
-  - **Realtime**: chặn `public.tenant` subscribe kênh nội bộ, `JoinTenantChannelAsync` bắt buộc trùng tenant kết nối; `dotnet build` 0 warning/0 error, `dotnet test` **655/655 PASS** (RealtimeGateway 13).
-  - **Owner Admin**: `/domains` + `/billing` bỏ dữ liệu giả trộn vào API thật, gọi API domain/billing thật; 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` gắn nhãn "Bản xem trước" (chưa có API owner). Tracker điều chỉnh **49/53 = 92.5%**.
-  - **Figma**: +2 frame (Owner Global Template Library, Annotation nguồn dữ liệu), đặt tên `127:2`, cập nhật TOC `104:2` → 95 frames.
-  - **Tri thức**: `docs/setup/local-development.md`, `docs/setup/troubleshooting.md`, `docs/architecture/service-boundaries.md`, `rules/database-rules.md`, `docs/agents/frontend-agent.md`, `docs/overview/README.md`, `scripts/docs/sync-overview.ps1`.
-
-- **2026-12-05 `FULL-TEAM-SYNC-AND-V3-UPGRADE`**:
-  - **Backend**: `dotnet build backend/ClinicSaaS.Backend.sln` **PASS (68 projects, 0 warnings, 0 errors)**; `dotnet test --no-build` **PASS (13/13 test projects, 653/653 tests Passed, 0 Failed)**.
-  - **Database/Scripts**: `infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun` **PASS (36/36 SQL migrations ordered)**; `preflight.ps1` & `bootstrap-databases.ps1` hỗ trợ `SSH_PORT`.
-  - **Frontend**: `npm --prefix frontend run typecheck` **PASS (0 errors)**; `npm --prefix frontend run build` **PASS (0 errors, cả 3 apps `clinic-admin`, `owner-admin`, `public-web`)**.
-  - **Figma V3**: Vẽ mới & kiểm tra ảnh trực quan **15 frames** (`347:2`, `347:54`, `347:74`, `348:2`, `348:78`, `348:145`, `348:209`, `348:254`, `349:2`, `349:108`, `349:189`, `350:2`, `350:82`, `350:120`, `350:166`) trên file `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2` (tổng **93 frames**).
-  - **Overview Dashboard**: Cập nhật đồng bộ ở `docs/overview/hospital_management_overview.html`, `frontend/apps/owner-admin/public/hospital_management_overview.html` và artifact `hospital_management_overview.html`.
+  - **Realtime**: chặn `public.tenant` subscribe kênh nội bộ, `JoinTenantChannelAsync` bắt buộc trùng tenant kết nối; `dotnet test` **655/655 PASS** (RealtimeGateway 13).
+  - **Owner Admin**: `/domains` + `/billing` bỏ dữ liệu giả trộn vào API thật, gọi API domain/billing thật; 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` gắn nhãn "Bản xem trước" trước khi nối API ở Phase B.

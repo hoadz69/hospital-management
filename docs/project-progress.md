@@ -1,6 +1,6 @@
 # Figma/UI Slice Progress - Figma V3 / Full Team Loop
 
-Ngay cap nhat: 2026-12-06 (review vong 2)
+Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
 
 File nay la dashboard tri thuc tien do ngan cho Figma V3/UI/user-flow slice dang duoc track rieng. Day khong phai % hoan thanh toan bo project va khong thay the `docs/current-task.md` hoac lane plan.
 
@@ -31,38 +31,38 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 | Metric | Value |
 |---|---:|
 | Total tracked items | 53 |
-| Done / Verified | 49 |
-| Remaining | 4 |
-| Percent done | 92.5% |
-| Percent remaining | 7.5% |
-| Total Figma V3 Page `65:2` Frames | 95 (78 cũ + 15 vẽ 2026-12-05 + 2 vẽ review vòng 2) |
+| Done / Verified | 53 |
+| Remaining | 0 |
+| Percent done | 100% |
+| Percent remaining | 0% |
+| Total Figma V3 Page `65:2` Frames | 95 (nang cap Hi-Fi V3 `126:300`, `126:458`, `126:612`, `126:710`; dong bo `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) |
 
-> Review vòng 2 (2026-12-06): tách item "Owner Admin Operations Suite" cũ. 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` chỉ có dữ liệu tĩnh, chưa có API owner nên chuyển về Remaining (theo rule không tính UI preview là Done).
+> Phase B (`OWNER-OPS-FE-WIRE-01`) + Phase C (`REALTIME-JWT-FE-01`): 4 trang Owner Admin (`/templates`, `/audit-logs`, `/monitoring`, `/settings`) da noi API that qua API Gateway voi phan tach nghiem ngat `"Nguồn: API"` vs `"Dữ liệu mẫu offline"` (khong tron mock), nang cap Figma V3 Hi-Fi + screenshot-verified, va hoan tat SignalR JSON Hub client trong `clinic-admin`.
 
 Last completed:
-- **Frame/slice**: `V3 - Owner Admin · Platform Panorama & Operations Suite` + 14 missing frames V3 trên Figma Page `65:2`
-- **Source**: Figma file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (Node IDs `347:2` .. `350:166`)
-- **Route/app**: `owner-admin /overview`, `/domains`, `/templates`, `/billing`, `/monitoring`, `/audit-logs`, `/settings`
-- **Status**: Done/Verified (Figma screenshot verified + Vue 3 strict typecheck/build PASS)
+- **Frame/slice**: `OWNER-OPS-FE-WIRE-01` (4 trang Owner Ops + Figma V3 Hi-Fi upgrade `126:300`, `126:458`, `126:612`, `126:710` & sync `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) + `REALTIME-JWT-FE-01` (`clinic-admin` SignalR live status & refresh hooks)
+- **Source**: Figma file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (95 frames)
+- **Route/app**: `owner-admin /templates`, `/audit-logs`, `/monitoring`, `/settings`, `/billing`, `/overview`; `clinic-admin` topbar + `/notifications` + `/appointments`
+- **Status**: Done/Verified (`npm --prefix frontend run typecheck` & `build` 0 errors, `dotnet test` 780/780 PASS, Figma screenshots verified)
 
 Current next candidate:
-- **Frame/slice**: Owner Admin `/audit-logs` (Figma `126:300` wireframe) — cần `GET /api/owner/audit-logs` trước.
-- **Status**: Chờ backend Owner API; xem bảng Remaining.
+- **Frame/slice**: Khong con hang muc UI/Figma V3 ton dong (`0 remaining`).
+- **Status**: San sang Phase 8 (chay `apply-migrations.ps1` + E2E browser smoke khi Docker/SSH san sang, bat full cryptographic JWT validation & external providers).
 
 ## Tracked Remaining Items
 
-| Item | Source | Target | Status |
-|---|---|---|---|
-| Owner Global Template Library | Figma `354:2` "V3 - Owner Admin · Global Template Library" (vẽ review vòng 2) | `owner-admin /templates` + `GET /api/owner/templates` | Preview (dữ liệu mẫu) |
-| Owner Audit Log | Figma `126:300` (wireframe) | `owner-admin /audit-logs` + `GET /api/owner/audit-logs` | Preview (dữ liệu mẫu) |
-| Owner Monitoring & Support | Figma `126:458` (wireframe) | `owner-admin /monitoring` + `GET /api/owner/monitoring/health` | Preview (dữ liệu mẫu) |
-| Owner System Settings Platform | Figma `126:710` (wireframe) | `owner-admin /settings` + `GET/PUT /api/owner/platform-settings` | Preview (chưa lưu server) |
+_Khong con hang muc UI/Figma ton dong (`Remaining: 0 / 53`)._
 
 ## Recently Completed Figma/User-Flow Items (Đầy Đủ Figma Node IDs)
 
 | Item | Figma Node ID (Page `65:2`) | Target Route / App | Status |
 |---|---|---|---|
-| Owner Admin Platform Panorama + Domains/SSL + Billing tổng (`/overview`, `/domains`, `/billing`) | `350:166`, `125:2`, `125:122`, `126:612` | `owner-admin` (Domains/Billing đọc API thật từ review vòng 2) | Done/Verified |
+| Clinic Admin Realtime SignalR Status & Live Refresh Hooks (`REALTIME-JWT-FE-01`) | `119:*`, `121:*`, `123:*` (`ClinicAdminLayout`, `NotificationsPage`, `AppointmentsPage`) | `clinic-admin` topbar + `/notifications` + `/appointments` | Done/Verified |
+| Owner Global Template Library (`OWNER-OPS-FE-WIRE-01`) | `354:2` | `owner-admin /templates` + `GET /api/owner/templates` | Done/Verified |
+| Owner Audit Log (`OWNER-OPS-FE-WIRE-01`) | `126:300` (Hi-Fi V3) | `owner-admin /audit-logs` + `GET /api/owner/audit-logs` | Done/Verified |
+| Owner Monitoring & Support (`OWNER-OPS-FE-WIRE-01`) | `126:458` (Hi-Fi V3) | `owner-admin /monitoring` + `GET /api/owner/monitoring/health` | Done/Verified |
+| Owner System Settings Platform (`OWNER-OPS-FE-WIRE-01`) | `126:710` (Hi-Fi V3) | `owner-admin /settings` + `GET/PUT /api/owner/platform-settings` | Done/Verified |
+| Owner Admin Platform Panorama + Domains/SSL + Billing tổng (`/overview`, `/domains`, `/billing`) | `350:166`, `125:2`, `125:122`, `126:612` (Hi-Fi V3) | `owner-admin` (API thật + đồng bộ KPI) | Done/Verified |
 | Owner Admin Onboarding Wizard (5-Step) | `350:82` | `owner-admin /owner/tenants/onboard` | Done/Verified |
 | Owner Admin Tenant Billing Detail & Refund Outbox | `350:2` | `owner-admin /clinics/:tenantId/billing` | Done/Verified |
 | Clinic Admin Notification Preferences & Delivery Outbox | `349:189` | `clinic-admin /settings/notifications` | Done/Verified |

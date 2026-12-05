@@ -1,35 +1,34 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-12-06 (review vong 2)
+Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
 
 File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
-- **FULL-TEAM-FRONTEND-SYNC-01 (2026-12-05)**: **DONE / VERIFIED 100% GREEN** (dỡ bỏ trạng thái *no-test override* cũ).
-  - Đã vá dứt điểm 3 lỗi TypeScript (`websiteCmsClient.ts`, `websiteBuilderContentModel.type-test.ts`, `clinicOperationsClient.type-test.ts`).
-  - Đã mở khóa 100% menu `owner-admin` (`AdminSidebar.vue`, `OwnerCommandPalette.vue`, `router/index.ts`) với **7 trang Vue 3 mới** theo Figma V3 (tổng Frontend nâng từ `45` lên **`52` trang**):
-    - `PlatformPanoramaPage.vue` (`/overview`) — Dashboard Preview trực quan tích hợp `/hospital_management_overview.html` ngay trong project.
-    - `OwnerDomainsPage.vue` (`/domains` — bám `125:2`, `125:122`).
-    - `OwnerTemplatesPage.vue` (`/templates` — Global Template Library 6 mẫu).
-    - `OwnerBillingOverviewPage.vue` (`/billing` — bám `126:612`).
-    - `OwnerMonitoringPage.vue` (`/monitoring` — giám sát 13 microservices, bám `126:458`).
-    - `OwnerAuditLogsPage.vue` (`/audit-logs` — bám `126:300`).
-    - `OwnerPlatformSettingsPage.vue` (`/settings` — bám `126:710`).
-  - Đã bổ sung script `"dev:overview"` vào `frontend/package.json` và `ownerPlatformRoutes.type-test.ts`.
-  - Đã nhúng bản đồng bộ `hospital_management_overview.html` tại `frontend/apps/owner-admin/public/hospital_management_overview.html` và `docs/overview/hospital_management_overview.html`.
+- **REALTIME-JWT-FE-01 (Phase C · 2026-12-06)**: **DONE / VERIFIED**.
+  - Thêm shared types (`frontend/packages/shared-types/src/realtime.ts`) và zero-dependency SignalR JSON Hub client (`frontend/packages/api-client/src/clinicRealtimeClient.ts`) hỗ trợ `accessTokenFactory`, negotiate v1, heartbeat ping, reconnect có backoff & graceful `offline`/`degraded` khi chưa bật hub hoặc chưa đăng nhập.
+  - Tích hợp vào `clinic-admin`: `clinicRealtimeService.ts`, status badge gọn trong `ClinicAdminLayout.vue` (giữ nguyên layout Figma V3), và hook tự động refresh dữ liệu thật ở `NotificationsPage.vue` (`notification.created`) & `AppointmentsPage.vue` (`appointment.updated`).
+  - Thêm `clinicRealtimeClient.type-test.ts`.
+
+- **OWNER-OPS-FE-WIRE-01 (Phase B · 2026-12-06)**: **DONE / VERIFIED**.
+  - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`)**: Nâng cấp wireframe lên Hi-Fi V3 chuẩn token (`126:300` Audit Log, `126:458` Monitoring & Support, `126:612` Billing Tổng, `126:710` System Settings Platform) và đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2` (95 frames, screenshot-verified).
+  - **Shared + Owner Admin Wiring**: Thêm `@clinic-saas/shared-types/ownerOperations` + `@clinic-saas/api-client/ownerOperationsClient` + `owner-admin/src/services/ownerOperationsClient.ts` + `ownerOperationsClient.type-test.ts`.
+  - Nối API thật cho 4 trang `OwnerTemplatesPage.vue`, `OwnerAuditLogsPage.vue`, `OwnerMonitoringPage.vue`, `OwnerPlatformSettingsPage.vue`: tách biệt nghiêm ngặt `"Nguồn: API"` và `"Dữ liệu mẫu offline"` (zero mock mixing, `items: []` từ API giữ `EmptyState` với `"Nguồn: API"`), validation client-side (`auditReason`, `linearAuditDays`, `hipaaArchiveYears`) và lưu cài đặt thật lên server.
+
+- **FULL-TEAM-FRONTEND-SYNC-01 (2026-12-05)**: **DONE / VERIFIED**.
+  - 3 Vue 3 apps (`public-web` 17, `clinic-admin` 21, `owner-admin` 14 = **52 trang**) + 5 packages dùng chung; tích hợp `/overview` (`PlatformPanoramaPage.vue` + `hospital_management_overview.html`).
 
 ## Latest Verify Snapshot
 
 - `npm --prefix frontend run typecheck`: **PASS — 0 Errors** (`clinic-admin`, `owner-admin`, `public-web` và 5 shared packages).
 - `npm --prefix frontend run build`: **PASS — 0 Errors** (build `dist/` thành công cả 3 apps).
-- Figma V3 Page `65:2`: **95 Frames** sau review vòng 2; tracker **49 / 53 = 92.5%** (4 trang Owner preview chờ API).
-- Review vòng 2 (2026-12-06): `OwnerDomainsPage` gọi API domain thật (`listTenantDomainDnsSslStates`, `retryTenantDomainDns`, `getTenantDomainSslStatus`), `OwnerBillingOverviewPage` đọc `getTenantBillingDetail` từng tenant (trạng thái `unavailable` khi thiếu); không còn trộn mock vào dữ liệu thật. 4 trang `/templates`, `/monitoring`, `/audit-logs`, `/settings` gắn pill "Bản xem trước · dữ liệu mẫu, chưa nối API owner". `typecheck` + `build` PASS.
+- Figma V3 Page `65:2`: **95 Frames** (nâng cấp Hi-Fi V3 `126:300`, `126:458`, `126:612`, `126:710`; đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2`); tracker `docs/project-progress.md` đạt **53 / 53 = 100%** (`Remaining: 0`).
 
 ## Active Blockers / Caveats
 
-- Các màn hình mới hỗ trợ Dual-Mode (API client hiện có + Mock Fallback) để hoạt động mượt kể cả khi Backend/DB local đang tắt.
+- Khi API Gateway / RealtimeGateway chưa chạy hoặc Docker/SSH đang offline, các trang hỗ trợ fallback offline hiển thị rõ `"Dữ liệu mẫu offline"` / `"Offline"` thay vì trộn dữ liệu giả vào API thật.
 
 ## Next
 
-- Chuyển sang Phase 8: chạy E2E Real API smoke trên trình duyệt khi PostgreSQL/MongoDB & API Gateway online.
+- Chuyển sang Phase 8: chạy E2E Real API + SignalR browser smoke trên trình duyệt khi PostgreSQL/MongoDB, `api-gateway` và `realtime-gateway` online.

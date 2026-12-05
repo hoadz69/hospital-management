@@ -1,14 +1,18 @@
 # Clinic SaaS Multi Tenant - Roadmap & Status Tracker
 
-> **Cập nhật review vòng 2 (2026-12-06):** sửa restore backup `pg_dumpall` + thêm restore Mongo trong `apply-migrations.ps1`; chặn `public.tenant` ở realtime (655/655 tests PASS); Owner `/domains` + `/billing` bỏ dữ liệu giả và gọi API thật; 4 trang Owner (`/templates`, `/monitoring`, `/audit-logs`, `/settings`) ghi nhận là **bản xem trước chờ Owner API** → tracker UI 49/53 (92.5%), Figma 95 frames. Backlog kế tiếp: Owner API templates/audit-logs/monitoring/platform-settings, realtime JWT cho browser, rồi Phase 8.
+> **Cập nhật Phase A–D Full Sync (2026-12-06):**
+> - **Phase A (`OWNER-OPS-API-01`) ✅ Done:** Hoàn tất 4 Owner APIs (`GET /api/owner/templates`, `GET /api/owner/audit-logs`, `GET /api/owner/monitoring/health`, `GET/PUT /api/owner/platform-settings`) với anti-spoofing `owner.super_admin` RBAC, forward-only `api-gateway`, `AuditPayloadSanitizer` lọc PII/secret đệ quy, `/health` trên `booking`/`catalog`/`customer`, SQL migration `tenant-service/0007_create_platform_audit_logs_and_settings.sql` + mirror `infrastructure/postgres/init.sql` (tổng **37** migrations idempotent across 9 services; `apply-migrations.ps1 -DryRun` **37/37 PASS**).
+> - **Phase B (`OWNER-OPS-FE-WIRE-01`) ✅ Done:** Nâng cấp 4 frame Figma V3 (`126:300`, `126:458`, `126:612`, `126:710`) từ wireframe lên Hi-Fi V3 và đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2` (95 frames, screenshot-verified); nối API thật cho 4 trang Owner (`/templates`, `/audit-logs`, `/monitoring`, `/settings`) trong `owner-admin` tách biệt nghiêm ngặt `"Nguồn: API"` vs `"Dữ liệu mẫu offline"`. Tracker `docs/project-progress.md` đạt **53 / 53 = 100%** (`0 remaining`).
+> - **Phase C (`REALTIME-JWT-FE-01`) ✅ Done:** Hỗ trợ `?access_token=` giới hạn chặt trên `/hubs*` (`TenantContextMiddleware`, `AuthRbacPlaceholderMiddleware`), `MapClinicRealtimeHubs()` kiểm tra role ở `/negotiate` + chặn `public.tenant` + CORS, `ClinicEventsHub` DI-scope; FE `@clinic-saas/api-client/clinicRealtimeClient` (zero-dependency SignalR JSON Hub) + `clinic-admin` topbar status badge & live refresh `NotificationsPage`/`AppointmentsPage`. (Xác thực chữ ký JWT đầy đủ & Redis/Kafka backplane vẫn thuộc Phase 8.)
+> - **Verify xanh toàn bộ:** Backend 13/13 microservices (68 projects) `dotnet build` 0 warnings/0 errors, `dotnet test` **780/780 PASS** (13/13 suites); Frontend 3 apps (**52 trang**) + 5 packages `typecheck` & `build` **0 lỗi**. Ghi nhận trung thực: Docker Desktop local đang tắt & SSH port 22 refused nên SQL runtime execution chờ Docker/SSH khả dụng.
 
 > **Cập nhật đồng bộ toàn dự án 2026-12-05 (Multi-Agent Full Sync):**
-> - **Phases 0–6 (Foundation, Tenant MVP, Owner Admin, Domain/Template/CMS, Public Dynamic, Booking/Catalog/Customer):** ✅ **Done** — Toàn bộ 3 Frontend Apps (`52+` trang Vue 3, mở khóa 100% menu Owner Admin + Platform Panorama Hub `/overview`), 13/13 `.NET 9` Microservices Clean Architecture (kể cả `realtime-gateway` SignalR & unit test suites cho `notification-service` + `report-service`), 36 SQL migrations (`infrastructure/scripts/apply-migrations.ps1`).
-> - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`):** ✅ **93 Frames hoàn chỉnh (49/49 tracked UI slices = 100%)** — đã vẽ bổ sung 15 frames mới (`347:2` .. `350:166`) cho Auth, Patient Portal Desktop/Mobile, Clinic Admin Extended, Owner Admin Billing/Onboarding/Panorama & Public Search.
-> - **Phase 7 (Billing, Reports, Notification, Realtime):** ✅ **Provider-Free Core & Outbox/Read-Models Done** (build & unit tests 100% PASS).
-> - **Phase 8 (Production External Providers & Live Server E2E):** 🔜 **Next** — Mở cổng SSH server (hỗ trợ `SSH_PORT`) / bật Docker local để chạy `apply-migrations.ps1`, gắn key thật cho Stripe/VNPay & SMTP/SMS/Zalo workers (hiện tắt mặc định an toàn), bật Kafka/Redis event bus production.
-> - **Visual Project Preview Dashboard tích hợp:** `docs/overview/hospital_management_overview.html` và route `/overview` trong `owner-admin`.
-> - **Git Branch Sync:** Nhánh `main` đã đồng bộ ngang bằng với nhánh mới nhất `agentv3` sau khi xanh 100% cổng QC.
+> - **Phases 0–6 (Foundation, Tenant MVP, Owner Admin, Domain/Template/CMS, Public Dynamic, Booking/Catalog/Customer):** ✅ **Done** — Toàn bộ 3 Frontend Apps (`52` trang Vue 3, mở khóa 100% menu Owner Admin + Platform Panorama Hub `/overview`), 13/13 `.NET 9` Microservices Clean Architecture (`realtime-gateway` SignalR & unit test suites cho tất cả 13 services), **37** SQL migrations (`infrastructure/scripts/apply-migrations.ps1`).
+> - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`):** ✅ **95 Frames hoàn chỉnh (53/53 tracked UI slices = 100%)**.
+> - **Phase 7 (Billing, Reports, Notification, Realtime, Owner Ops, Browser Realtime Client):** ✅ **Done** (build & **780/780** unit/endpoint tests + `typecheck`/`build` 100% PASS).
+> - **Phase 8 (Production External Providers, Full Cryptographic JWT & Live Server E2E):** 🔜 **Next** — Mở cổng SSH server (hỗ trợ `SSH_PORT`) / bật Docker local để chạy `apply-migrations.ps1`, bật full cryptographic JWT validation, gắn key thật cho Stripe/VNPay & SMTP/SMS/Zalo workers (hiện tắt mặc định an toàn), bật Kafka/Redis event bus & SignalR backplane production.
+> - **Visual Project Preview Dashboard tích hợp:** `docs/overview/hospital_management_overview.html` và route `/overview` trong `owner-admin` (đồng bộ qua `scripts/docs/sync-overview.ps1`).
+> - **Git Branch Sync:** Nhánh `main` đồng bộ fast-forward với nhánh mới nhất `agentv3` sau khi xanh 100% cổng QC.
 
 > Cập nhật lịch sử 2026-05-12: Backend Phase 4 Wave A.2 Owner Plan Module contract/stub đã QA PASS trong lane Backend/DevOps. Service owner là Tenant Service; API Gateway expose `/api/owner/plans`, `/api/owner/modules`, `/api/owner/tenant-plan-assignments`, `POST /api/owner/tenant-plan-assignments/bulk-change`. Wave này không migration/schema và chưa persistence thật; persistence PostgreSQL/Billing sẽ làm sau khi owner duyệt.
 
@@ -171,95 +175,29 @@ docs/roadmap/clinic-saas-roadmap.md
 ## 3.1 Current Phase
 
 ```txt
-Parallel workstreams:
-- Backend/DevOps: Phase 2 API Runtime Smoke Gate ✅ Done 2026-05-10 (5 smoke case PASS đủ trên server). Pre-Phase 4 Hardening (P1.1, P1.2, P1.3) committed.
-- Frontend: Phase 3 Owner Admin Tenant Slice 🟡 Implementation Done — chờ owner duyệt commit (commit 7f6366d). Pre-Phase 4 Hardening (P1.6, P1.7) committed. V3v2 76 frame ready cho Phase 4 Wave A.
-- Database: Pre-Phase 4 Hardening (P1.5 init.sql header drift warning) committed.
-- DevOps: Pre-Phase 4 Hardening (P1.4 nginx SPA fallback, P1.8 docker-compose dev bind) committed.
-- Docs: V3v2 source of truth Phase 4+ ready (76 frame, 7 section grouping, page Figma 65:2). 5 Wave plan đã chốt.
+Parallel workstreams (2026-12-06 — Phases A–D Done):
+- Backend/DevOps: Phases 0–7 + Phase A (OWNER-OPS-API-01) + Phase C (REALTIME-JWT-FE-01) ✅ Done — 13/13 microservices (68 projects), dotnet build 0/0, dotnet test 780/780 PASS.
+- Frontend & Figma V3: Phases 0–7 + Phase B (OWNER-OPS-FE-WIRE-01) + Phase C (REALTIME-JWT-FE-01) ✅ Done — 3 apps (52 trang) + 5 packages, typecheck & build 0 lỗi; Figma V3 Page 65:2 đạt 95 frames, tracker 53/53 = 100%.
+- Database: 37 SQL migrations idempotent across 9 services (thêm tenant-service/0007 + mirror init.sql), apply-migrations.ps1 -DryRun 37/37 PASS (chờ Docker/SSH online để execute runtime).
+- Next: Phase 8 (Production External Providers, Full Cryptographic JWT Validation, SignalR Redis/Kafka Backplane, Runtime DB Apply & E2E Smoke).
 ```
 
 ## 3.2 Current Workstreams
 
-Backend/DevOps lane:
-
-```txt
-Task: Phase 2 API Runtime Smoke Gate.
-Task file: docs/current-task.backend.md.
-Plan file: temp/plan.backend.md.
-Trạng thái: PostgreSQL server bootstrap pass, schema Phase 2 apply pass, API smoke qua tenant-service/api-gateway chưa pass.
-Done guard: Không chuyển Phase 2 Done nếu POST/GET/PATCH/duplicate 409 smoke chưa pass.
-```
-
-Frontend lane:
-
-```txt
-Task: Phase 3 Owner Admin Tenant Slice.
-Task file: docs/current-task.frontend.md.
-Plan file: temp/plan.frontend.md.
-Trạng thái: UI Redesign V2 ready, plan frontend đã lập, chờ owner duyệt implement.
-Done guard: Không code frontend nếu owner chưa duyệt plan rõ.
-```
-
-Trạng thái liên quan:
-
-```txt
-- Phase 1.3 API Boundary Standardization: Done và verified.
-- Phase 2 implementation đã commit local: 71923f8 feat: implement tenant mvp backend slice.
-- Phase 2 static/build/config verify pass sau khi gom toàn bộ worktree.
-- Phase 2 full CRUD smoke local vẫn blocked vì Docker daemon/PostgreSQL local chưa chạy.
-- Server riêng đã bootstrap Docker/PostgreSQL smoke pass.
-- Phase 2 chưa Done vì chưa chạy API smoke qua tenant-service/api-gateway.
-- Phase 2 chưa đánh dấu Done cho tới khi smoke DB create/list/get/update/duplicate conflict pass.
-- UI Redesign V2 đã cập nhật trực tiếp trong Figma source of truth, page `UI Redesign V2 - 2026-05-09`, không tạo Figma file mới.
-- UI Redesign V2 đã polish tiếp trong cùng file Figma: fixed typography/text clipping, homepage slider, booking states, builder panels, tenant operations table/detail/conflict/wizard preview và design token handoff.
-```
-
-Scope:
-
-```txt
-temp/plan.md là index.
-docs/current-task.md là dashboard.
-temp/plan.backend.md
-temp/plan.frontend.md
-docs/current-task.backend.md
-docs/current-task.frontend.md
-docs/roadmap/clinic-saas-roadmap.md
-
-Implementation scope đã commit:
-backend/services/tenant-service
-backend/services/api-gateway
-backend/shared/contracts
-infrastructure/postgres
-```
-
-Scope guard hiện tại:
-
-```txt
-- Không implement thêm feature mới.
-- Backend/DevOps không sửa frontend.
-- Frontend không sửa backend.
-- Không real auth/JWT.
-- Không billing/domain/template/CMS/booking.
-- Không tạo Figma file mới.
-- Không push khi owner chưa yêu cầu.
-- Không ghi IP server thật, private key hoặc secret vào repo.
-- Không expose PostgreSQL public.
-- Không đánh dấu Phase 2 Done nếu API smoke chưa pass.
-```
+Xem chi tiết active state mới nhất tại:
+- Backend/DevOps: `docs/current-task.backend.md` & `temp/plan.backend.md`
+- Frontend: `docs/current-task.frontend.md` & `temp/plan.frontend.md`
+- UI/Figma Tracker (`53/53 = 100%`): `docs/project-progress.md`
+- Dashboard trực quan: `docs/overview/hospital_management_overview.html` (đồng bộ sang `frontend/apps/owner-admin/public/hospital_management_overview.html`)
 
 ## 3.3 Đã hoàn thành
 
 ```txt
-✅ Project skeleton
-✅ Frontend workspace placeholder
-✅ Backend .NET skeleton phase 1
-✅ Shared backend primitives
-✅ Build backend pass
-✅ Frontend build/typecheck pass
-✅ Infrastructure docker compose config pass
-✅ Docs/rules/prompt đã sync sang structure mới
-✅ Roadmap Sync
+✅ Phases 0–7 Core Platform, Multi-Tenant MVP, Owner Admin, Domain/Template/CMS, Public Dynamic, Booking/Catalog/Customer, Billing/Notification/Report Outbox
+✅ Phase A (OWNER-OPS-API-01): 4 Owner APIs + SQL 0007 + AuditPayloadSanitizer + /health 13/13 services
+✅ Phase B (OWNER-OPS-FE-WIRE-01): Figma V3 Hi-Fi upgrade (126:300, 126:458, 126:612, 126:710) + Owner Admin 4 pages nối API thật (53/53 = 100%)
+✅ Phase C (REALTIME-JWT-FE-01): Browser ?access_token= scoped /hubs*, MapClinicRealtimeHubs(), CORS + SignalR JSON Hub client & clinic-admin live hooks
+✅ Phase D (DOCS-OVERVIEW-QC-SYNC-01): Đồng bộ docs, overview HTML, sync-overview.ps1 -Check, 780/780 backend tests, FE typecheck/build 0 lỗi
 ```
 
 ---

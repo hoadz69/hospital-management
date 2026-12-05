@@ -1,15 +1,15 @@
 # Kế Hoạch Backend/DevOps - Active Plan
 
-Ngày cập nhật: 2026-12-06 (review vòng 2)
+Ngày cập nhật: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
 
 File này là active plan cho lane Backend/DevOps. Lịch sử dài và audit token nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**Completed Slice: `REVIEW-ROUND-2-BACKEND` — realtime chặn `public.tenant` + join khớp tenant; `apply-migrations.ps1` restore `pg_dumpall` (`-ResetDatabase`) + Mongo; 655/655 Unit Tests PASS.**
-**Next Active Candidate (cần owner duyệt): `OWNER-OPS-API-01` — `GET /api/owner/templates`, `GET /api/owner/audit-logs`, `GET /api/owner/monitoring/health`, `GET/PUT /api/owner/platform-settings` (qua API Gateway, platform scope `owner.super_admin`) để mở khóa 4 trang Owner preview. Song song: `PHASE-8-RUNTIME-MIGRATION-AND-LIVE-PROVIDERS-01` khi Docker/`SSH_PORT` sẵn sàng; realtime JWT cho browser (`accessTokenFactory`).**
+**Completed Slices: `OWNER-OPS-API-01` (4 Owner Operations APIs + migration `0007` + `/health` Booking/Catalog/Customer) & `REALTIME-JWT-FE-01` (`?access_token=` scoped `/hubs*`, `MapClinicRealtimeHubs()`, CORS, DI-scope `ClinicEventsHub`) — 780/780 Unit/Endpoint Tests PASS, 37/37 SQL Dry-Run PASS.**
+**Next Active Slice: `PHASE-8-RUNTIME-MIGRATION-AND-LIVE-PROVIDERS-01` — chạy `apply-migrations.ps1` lên DB runtime khi Docker/`SSH_PORT` sẵn sàng, bật full cryptographic JWT validation + Redis/Kafka backplane cho `realtime-gateway` + external providers khi owner cấp credentials.**
 
-Last stopping point: review vòng 2 xong, đã chạm `backend/services/realtime-gateway/**`, `infrastructure/scripts/apply-migrations.ps1`.
+Last stopping point: hoàn tất Phases A & C, đã chạm `backend/shared/contracts/**`, `backend/shared/building-blocks/**`, `backend/services/tenant-service/**`, `backend/services/template-service/**`, `backend/services/api-gateway/**`, `backend/services/realtime-gateway/**`, `backend/services/{booking,catalog,customer}-service/**`, `infrastructure/postgres/init.sql`.
 
 ## Progress Checklist
 
@@ -17,10 +17,10 @@ Last stopping point: review vòng 2 xong, đã chạm `backend/services/realtime
 |---|---|---|
 | Phases 0–6 Core Platform, CMS, Catalog, Booking, Customer | ✅ Done | Build PASS, unit tests 100% PASS |
 | Phase 7 Billing/Notification/Report Outbox + Filters | ✅ Done | `Billing` 59/59, `Notification` 8/8, `Report` 9/9 PASS |
-| `RealtimeGateway` Clean Architecture + SignalR Hub | ✅ Done | 5 projects `.NET 9`, `RealtimeGateway.Tests` 11/11 PASS |
-| `ApiGateway.Tests` + `Catalog`/`Billing` Regression Fixes | ✅ Done | `ApiGateway.Tests` 175/175, `Catalog` 26/26 PASS |
-| Ordered 36-SQL Migration Runner + `SSH_PORT` Support | ✅ Done | `apply-migrations.ps1 -DryRun` PASS 36/36 SQL |
-| Phase 8 Runtime DB Apply + External Providers (VNPay/Stripe, SMTP/SMS/Zalo) | 🔜 Next | Chờ Docker local hoặc SSH server sẵn sàng + API keys |
+| `OWNER-OPS-API-01`: Owner Templates, Audit Logs (`AuditPayloadSanitizer`), Monitoring Health (13/13 `/health`), Platform Settings + SQL `0007` | ✅ Done | `ApiGateway` 214/214, `Tenant` 176/176, `Template` 19/19 PASS; `init.sql` synced |
+| `REALTIME-JWT-FE-01`: Browser `?access_token=` trên `/hubs*`, `MapClinicRealtimeHubs()`, CORS & DI-scope `ClinicEventsHub` | ✅ Done | `RealtimeGateway.Tests` 31/31 PASS (chặn `public.tenant`, anti-spoofing RBAC) |
+| Ordered 37-SQL Migration Runner + `SSH_PORT` + `pg_dumpall`/Mongo Restore | ✅ Done | `apply-migrations.ps1 -Mode LocalDocker -DryRun` PASS 37/37 SQL |
+| Phase 8 Runtime DB Apply + Full Cryptographic JWT + External Providers (VNPay/Stripe, SMTP/SMS/Zalo) | 🔜 Next | Chờ Docker local hoặc SSH server sẵn sàng + signing keys / API keys |
 
 ## Implementation Rules
 
@@ -32,14 +32,14 @@ Last stopping point: review vòng 2 xong, đã chạm `backend/services/realtime
 
 ## Acceptance & Verify Plan
 
-- Build: `& "C:\Program Files\dotnet\dotnet.exe" build backend/ClinicSaaS.Backend.sln` -> 0 warnings, 0 errors.
-- Test: `& "C:\Program Files\dotnet\dotnet.exe" test backend/ClinicSaaS.Backend.sln --no-build` -> 100% PASS (653/653).
-- Migration runner: `powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun` -> 36/36 SQL files ordered.
+- Build: `& "C:\Program Files\dotnet\dotnet.exe" build backend/ClinicSaaS.Backend.sln` -> 0 warnings, 0 errors (68 projects).
+- Test: `& "C:\Program Files\dotnet\dotnet.exe" test backend/ClinicSaaS.Backend.sln --no-build` -> 100% PASS (**780/780** across 13 suites).
+- Migration runner: `powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/apply-migrations.ps1 -Mode LocalDocker -DryRun` -> **37/37 SQL files** ordered.
 
 ## Blockers / Caveats
 
-- Docker Desktop trên máy đang tắt; SSH cổng 22 của server test trả `Connection refused` (đã thêm hỗ trợ `$env:SSH_PORT` trong `preflight.ps1`, `bootstrap-databases.ps1`, `apply-migrations.ps1`).
-- Không tự bật SMTP/SMS/Zalo/Payment providers nếu chưa có credential thật.
+- Docker Desktop trên máy đang tắt; SSH cổng 22 của server test trả `Connection refused`, nên runtime DB execution chờ Docker/SSH khả dụng.
+- Xác thực chữ ký JWT đầy đủ (full cryptographic JWT signature validation), Redis/Kafka backplane và các external providers (Stripe/VNPay, SMTP/SMS/Zalo) vẫn thuộc Phase 8.
 
 ## Archive Index
 
