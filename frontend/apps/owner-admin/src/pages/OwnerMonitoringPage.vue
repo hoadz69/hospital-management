@@ -1,263 +1,20 @@
 <script setup lang="ts">
-// Trang Báo cáo & Giám sát nền tảng bám Figma V3 126:458 (13 Microservices .NET 9, DB/Messaging, SLA 99.95%).
+// Trang Báo cáo & Giám sát nền tảng bám Figma V3 126:458, nối GET /api/owner/monitoring/health.
+import type {
+  OwnerInfraHealthStatus,
+  OwnerInfrastructureNodeHealth,
+  OwnerMicroserviceHealth,
+  OwnerMonitoringHealthResponse,
+  OwnerServiceGroup,
+  OwnerServiceHealthStatus
+} from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { ownerOperationsClient, type OwnerDataSource } from "../services/ownerOperationsClient";
 
-type ServiceGroup =
-  | "all"
-  | "gateway"
-  | "core"
-  | "clinical"
-  | "commerce";
+type ServiceGroupFilter = "all" | OwnerServiceGroup;
 
-type ServiceHealthStatus = "healthy" | "degraded";
-
-type MicroserviceTelemetry = {
-  id: string;
-  name: string;
-  displayName: string;
-  group: Exclude<ServiceGroup, "all">;
-  groupLabel: string;
-  runtime: string;
-  port: number;
-  status: ServiceHealthStatus;
-  latencyP95Ms: number;
-  errorRatePercent: number;
-  uptimePercent: number;
-  note: string;
-};
-
-type InfrastructureNode = {
-  name: string;
-  engine: string;
-  status: "healthy" | "degraded";
-  metricLabel: string;
-  metricValue: string;
-  detail: string;
-};
-
-// Dữ liệu telemetry cho đủ 13 Microservices .NET 9 (kể cả realtime-gateway).
-const services = ref<MicroserviceTelemetry[]>([
-  {
-    id: "svc-api-gateway",
-    name: "api-gateway",
-    displayName: "YARP API Gateway",
-    group: "gateway",
-    groupLabel: "Gateway & Realtime",
-    runtime: ".NET 9",
-    port: 5018,
-    status: "healthy",
-    latencyP95Ms: 42,
-    errorRatePercent: 0.02,
-    uptimePercent: 99.98,
-    note: "Định tuyến đa tenant, rate limit & X-Tenant-Id guard"
-  },
-  {
-    id: "svc-realtime-gateway",
-    name: "realtime-gateway",
-    displayName: "SignalR Realtime Gateway",
-    group: "gateway",
-    groupLabel: "Gateway & Realtime",
-    runtime: ".NET 9",
-    port: 5035,
-    status: "healthy",
-    latencyP95Ms: 28,
-    errorRatePercent: 0.01,
-    uptimePercent: 99.97,
-    note: "WebSocket / SignalR đẩy lịch hẹn & thông báo trực tiếp"
-  },
-  {
-    id: "svc-identity",
-    name: "identity-service",
-    displayName: "Identity & RBAC Service",
-    group: "core",
-    groupLabel: "Core Tenant & Identity",
-    runtime: ".NET 9",
-    port: 5005,
-    status: "healthy",
-    latencyP95Ms: 36,
-    errorRatePercent: 0.01,
-    uptimePercent: 99.99,
-    note: "JWT phát hành theo tenant, RBAC Owner/Clinic Admin"
-  },
-  {
-    id: "svc-tenant",
-    name: "tenant-service",
-    displayName: "Tenant & Plan Service",
-    group: "core",
-    groupLabel: "Core Tenant & Identity",
-    runtime: ".NET 9",
-    port: 5006,
-    status: "healthy",
-    latencyP95Ms: 39,
-    errorRatePercent: 0.0,
-    uptimePercent: 99.99,
-    note: "Vòng đời phòng khám, entitlement module & onboarding"
-  },
-  {
-    id: "svc-domain",
-    name: "domain-service",
-    displayName: "Domain & SSL Service",
-    group: "core",
-    groupLabel: "Core Tenant & Identity",
-    runtime: ".NET 9",
-    port: 5007,
-    status: "degraded",
-    latencyP95Ms: 118,
-    errorRatePercent: 0.14,
-    uptimePercent: 99.84,
-    note: "Đang xử lý 2 tên miền retry DNS & 3 ACME SSL pending"
-  },
-  {
-    id: "svc-website-cms",
-    name: "website-cms-service",
-    displayName: "Website CMS Service",
-    group: "core",
-    groupLabel: "Core Tenant & Identity",
-    runtime: ".NET 9",
-    port: 5010,
-    status: "healthy",
-    latencyP95Ms: 54,
-    errorRatePercent: 0.02,
-    uptimePercent: 99.96,
-    note: "MongoDB snapshot, Website Builder & publish history"
-  },
-  {
-    id: "svc-catalog",
-    name: "catalog-service",
-    displayName: "Service & Doctor Catalog",
-    group: "clinical",
-    groupLabel: "Clinical Operations",
-    runtime: ".NET 9",
-    port: 5030,
-    status: "healthy",
-    latencyP95Ms: 33,
-    errorRatePercent: 0.0,
-    uptimePercent: 99.98,
-    note: "Danh mục dịch vụ khám, chuyên khoa & lịch làm việc bác sĩ"
-  },
-  {
-    id: "svc-booking",
-    name: "booking-service",
-    displayName: "Appointment Booking Service",
-    group: "clinical",
-    groupLabel: "Clinical Operations",
-    runtime: ".NET 9",
-    port: 5031,
-    status: "healthy",
-    latencyP95Ms: 49,
-    errorRatePercent: 0.03,
-    uptimePercent: 99.96,
-    note: "Khóa slot nguyên tử, xác nhận lịch khám & audit trail"
-  },
-  {
-    id: "svc-customer",
-    name: "customer-service",
-    displayName: "Patient & CRM Service",
-    group: "clinical",
-    groupLabel: "Clinical Operations",
-    runtime: ".NET 9",
-    port: 5032,
-    status: "healthy",
-    latencyP95Ms: 44,
-    errorRatePercent: 0.01,
-    uptimePercent: 99.97,
-    note: "Hồ sơ bệnh nhân, BHYT, liên hệ khẩn & kiểm toán PII"
-  },
-  {
-    id: "svc-payment",
-    name: "payment-service",
-    displayName: "Payment Intent Service",
-    group: "commerce",
-    groupLabel: "Commerce & Engagement",
-    runtime: ".NET 9",
-    port: 5033,
-    status: "healthy",
-    latencyP95Ms: 52,
-    errorRatePercent: 0.02,
-    uptimePercent: 99.95,
-    note: "Chế độ provider-free an toàn, idempotency & outbox"
-  },
-  {
-    id: "svc-billing",
-    name: "billing-service",
-    displayName: "SaaS Billing & Ledger Service",
-    group: "commerce",
-    groupLabel: "Commerce & Engagement",
-    runtime: ".NET 9",
-    port: 5034,
-    status: "healthy",
-    latencyP95Ms: 47,
-    errorRatePercent: 0.01,
-    uptimePercent: 99.97,
-    note: "Hóa đơn gói SaaS, refund ledger & provider outbox"
-  },
-  {
-    id: "svc-notification",
-    name: "notification-service",
-    displayName: "Notification Worker Service",
-    group: "commerce",
-    groupLabel: "Commerce & Engagement",
-    runtime: ".NET 9",
-    port: 5036,
-    status: "healthy",
-    latencyP95Ms: 61,
-    errorRatePercent: 0.04,
-    uptimePercent: 99.94,
-    note: "Worker nhắc lịch & hóa đơn (mock/provider-free mode)"
-  },
-  {
-    id: "svc-reporting",
-    name: "reporting-service",
-    displayName: "Analytics & Reporting Service",
-    group: "commerce",
-    groupLabel: "Commerce & Engagement",
-    runtime: ".NET 9",
-    port: 5037,
-    status: "healthy",
-    latencyP95Ms: 74,
-    errorRatePercent: 0.02,
-    uptimePercent: 99.95,
-    note: "Tổng hợp KPI cross-tenant, MRR & xuất báo cáo CSV"
-  }
-]);
-
-const infrastructureNodes: InfrastructureNode[] = [
-  {
-    name: "PostgreSQL",
-    engine: "PostgreSQL 16 · Multi-tenant Schemas",
-    status: "healthy",
-    metricLabel: "Query p95",
-    metricValue: "8.4 ms",
-    detail: "36 SQL migrations đồng bộ · Pool sử dụng 41/150 kết nối"
-  },
-  {
-    name: "MongoDB",
-    engine: "MongoDB 7 · Website CMS Store",
-    status: "healthy",
-    metricLabel: "Read p95",
-    metricValue: "6.2 ms",
-    detail: "Lưu trữ snapshot trang, lịch sử publish & diff nội dung"
-  },
-  {
-    name: "Redis",
-    engine: "Redis 7 · Cache & Distributed Lock",
-    status: "healthy",
-    metricLabel: "Hit rate",
-    metricValue: "98.6%",
-    detail: "Cache tenant domain mapping, rate limit & SignalR backplane"
-  },
-  {
-    name: "Kafka",
-    engine: "Apache Kafka · Integration Event Bus",
-    status: "healthy",
-    metricLabel: "Consumer lag",
-    metricValue: "0 msg",
-    detail: "Outbox relay cho booking, billing & notification events"
-  }
-];
-
-const groupOptions: { value: ServiceGroup; label: string }[] = [
+const groupOptions: { value: ServiceGroupFilter; label: string }[] = [
   { value: "all", label: "Tất cả (13)" },
   { value: "gateway", label: "Gateway & Realtime" },
   { value: "core", label: "Core Tenant & Identity" },
@@ -265,10 +22,24 @@ const groupOptions: { value: ServiceGroup; label: string }[] = [
   { value: "commerce", label: "Commerce & Engagement" }
 ];
 
-const selectedGroup = ref<ServiceGroup>("all");
-const statusFilter = ref<"all" | ServiceHealthStatus>("all");
+const healthSnapshot = ref<OwnerMonitoringHealthResponse | null>(null);
+const dataSource = ref<OwnerDataSource>("api");
+const loading = ref(false);
+const loadError = ref<string | null>(null);
+
+const selectedGroup = ref<ServiceGroupFilter>("all");
+const statusFilter = ref<"all" | OwnerServiceHealthStatus>("all");
 const searchQuery = ref("");
-const previewRefreshNotice = ref<string | null>(null);
+
+const dataSourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+);
+const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
+
+const services = computed<OwnerMicroserviceHealth[]>(() => healthSnapshot.value?.services ?? []);
+const infrastructureNodes = computed<OwnerInfrastructureNodeHealth[]>(
+  () => healthSnapshot.value?.infrastructure ?? []
+);
 
 const filteredServices = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase();
@@ -282,27 +53,128 @@ const filteredServices = computed(() => {
     if (!keyword) {
       return true;
     }
-    return [svc.name, svc.displayName, svc.note, svc.groupLabel].some((value) =>
+    return [svc.name, svc.displayName, svc.note, svc.groupLabel, String(svc.port)].some((value) =>
       value.toLowerCase().includes(keyword)
     );
   });
 });
 
-const healthyCount = computed(() => services.value.filter((svc) => svc.status === "healthy").length);
-const gatewayLatency = computed(
-  () => services.value.find((svc) => svc.name === "api-gateway")?.latencyP95Ms ?? 42
+const healthyCount = computed(() =>
+  healthSnapshot.value
+    ? healthSnapshot.value.healthyCount
+    : services.value.filter((svc) => svc.status === "healthy").length
 );
+
+const totalCount = computed(() =>
+  healthSnapshot.value ? healthSnapshot.value.totalCount : services.value.length
+);
+
+const gatewayLatency = computed(() => healthSnapshot.value?.gatewayLatencyMs ?? 0);
+
 const avgErrorRate = computed(() => {
-  const avg =
-    services.value.reduce((total, svc) => total + svc.errorRatePercent, 0) /
-    Math.max(services.value.length, 1);
-  return `${avg.toFixed(2)}%`;
+  if (!healthSnapshot.value) {
+    return "0.00%";
+  }
+  return `${healthSnapshot.value.averageErrorRatePercent.toFixed(2)}%`;
 });
 
-function refreshTelemetry() {
-  // Chưa có API telemetry backend: không giả lập cập nhật số liệu mới.
-  previewRefreshNotice.value =
-    "Trang giám sát đang hiển thị dữ liệu mẫu tĩnh (chưa kết nối API telemetry owner), nên số liệu không thay đổi khi làm mới.";
+const platformSlaDisplay = computed(() => {
+  if (services.value.length === 0) {
+    return "—";
+  }
+  const avgUptime =
+    services.value.reduce((sum, svc) => sum + svc.uptimePercent, 0) / services.value.length;
+  return `${avgUptime.toFixed(2)}%`;
+});
+
+const checkedAtDisplay = computed(() => {
+  const raw = healthSnapshot.value?.checkedAtUtc;
+  if (!raw) {
+    return "Chưa kiểm tra";
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return raw;
+  }
+  return `Kiểm tra lúc ${new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  }).format(parsed)}`;
+});
+
+const infraSummaryBadge = computed<{
+  label: string;
+  tone: "success" | "warning" | "danger" | "neutral";
+}>(() => {
+  const nodes = infrastructureNodes.value;
+  if (nodes.length === 0) {
+    return { label: "Chưa có dữ liệu", tone: "neutral" };
+  }
+  const healthy = nodes.filter((node) => node.status === "healthy").length;
+  const unprobed = nodes.filter((node) => node.status === "unprobed").length;
+  const offline = nodes.filter((node) => node.status === "offline").length;
+
+  if (healthy === nodes.length) {
+    return { label: `${healthy}/${nodes.length} thành phần ổn định`, tone: "success" };
+  }
+  if (unprobed === nodes.length) {
+    return { label: "Chưa kết nối probe hạ tầng", tone: "neutral" };
+  }
+  if (offline > 0) {
+    return { label: `${offline}/${nodes.length} thành phần mất kết nối`, tone: "danger" };
+  }
+  return { label: `${healthy}/${nodes.length} thành phần ổn định`, tone: "warning" };
+});
+
+const impactedServices = computed(() =>
+  services.value.filter((svc) => svc.status !== "healthy")
+);
+
+function serviceStatusLabel(status: OwnerServiceHealthStatus) {
+  if (status === "healthy") return "Ổn định";
+  if (status === "degraded") return "Cảnh báo";
+  return "Mất kết nối";
+}
+
+function serviceStatusTone(status: OwnerServiceHealthStatus) {
+  if (status === "healthy") return "success";
+  if (status === "degraded") return "warning";
+  return "danger";
+}
+
+function infraStatusLabel(status: OwnerInfraHealthStatus) {
+  if (status === "healthy") return "Ổn định";
+  if (status === "degraded") return "Cảnh báo";
+  if (status === "offline") return "Mất kết nối";
+  return "Chưa kết nối";
+}
+
+function infraStatusTone(status: OwnerInfraHealthStatus) {
+  if (status === "healthy") return "success";
+  if (status === "degraded") return "warning";
+  if (status === "offline") return "danger";
+  return "neutral";
+}
+
+async function refreshTelemetry() {
+  loading.value = true;
+  loadError.value = null;
+  try {
+    const result = await ownerOperationsClient.getMonitoringHealth();
+    dataSource.value = result.source;
+    healthSnapshot.value = result.data;
+    if (result.source === "mock" && result.errorMessage) {
+      loadError.value = result.errorMessage;
+    }
+  } catch (error) {
+    dataSource.value = "mock";
+    healthSnapshot.value = null;
+    loadError.value =
+      error instanceof Error ? error.message : "Không thể kiểm tra sức khỏe các microservices.";
+  } finally {
+    loading.value = false;
+  }
 }
 
 function resetFilters() {
@@ -310,6 +182,10 @@ function resetFilters() {
   statusFilter.value = "all";
   searchQuery.value = "";
 }
+
+onMounted(() => {
+  void refreshTelemetry();
+});
 </script>
 
 <template>
@@ -319,47 +195,50 @@ function resetFilters() {
         <p class="eyebrow">Owner Admin · Figma V3 126:458</p>
         <h2>Báo cáo & Giám sát sức khỏe nền tảng</h2>
         <p class="heading-copy">
-          Quan sát tập trung 13 Microservices .NET 9 (bao gồm API Gateway và Realtime Gateway), độ trễ p95, hạ tầng dữ liệu và cam kết SLA 99.95%.
+          Quan sát tập trung 13 Microservices .NET 9 (bao gồm API Gateway và Realtime Gateway), độ trễ /health, hạ tầng dữ liệu và trạng thái vận hành thực tế.
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
-        <AppButton label="Kiểm tra kết nối" variant="secondary" @click="refreshTelemetry" />
+        <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
+        <AppButton
+          :label="loading ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'"
+          variant="secondary"
+          :disabled="loading"
+          @click="refreshTelemetry"
+        />
       </div>
     </section>
 
     <StatePanel
-      v-if="previewRefreshNotice"
-      title="Chưa kết nối API giám sát backend"
-      :description="previewRefreshNotice"
+      v-if="loadError"
+      title="Không thể kết nối API giám sát backend"
+      :description="loadError"
       tone="warning"
     />
 
     <section class="kpi-grid" aria-label="Chỉ số giám sát hệ thống">
       <KPITile
-        label="SLA nền tảng"
-        value="99.95%"
-        meta="Cam kết tháng hiện tại (mục tiêu ≥ 99.9%)"
-        tone="success"
-        :sparkline="[99.91, 99.93, 99.94, 99.95, 99.95, 99.95]"
+        label="SLA / Uptime hiện tại"
+        :value="platformSlaDisplay"
+        :meta="checkedAtDisplay"
+        :tone="healthSnapshot?.overallStatus === 'healthy' ? 'success' : 'warning'"
       />
       <KPITile
         label="Microservices .NET 9"
-        :value="`${healthyCount}/${services.length}`"
+        :value="`${healthyCount}/${totalCount}`"
         meta="Bao gồm api-gateway & realtime-gateway"
         tone="info"
       />
       <KPITile
-        label="API Gateway p95"
+        label="API Gateway Latency"
         :value="`${gatewayLatency} ms`"
-        meta="Ngưỡng cảnh báo: > 150 ms"
+        meta="Ngưỡng cảnh báo: > 500 ms"
         tone="primary"
-        :sparkline="[48, 45, 44, 41, 43, gatewayLatency]"
       />
       <KPITile
         label="Tỷ lệ lỗi trung bình"
         :value="avgErrorRate"
-        meta="5xx trên toàn cụm 13 dịch vụ"
+        :meta="`Trên ${totalCount} dịch vụ được kiểm tra`"
         tone="warning"
       />
     </section>
@@ -368,9 +247,9 @@ function resetFilters() {
       <div class="section-header">
         <div>
           <h3>Hạ tầng dữ liệu & Messaging</h3>
-          <p>Trạng thái thời gian thực của PostgreSQL, MongoDB, Redis và Kafka.</p>
+          <p>Trạng thái probe của PostgreSQL, MongoDB, Redis và Kafka tại API Gateway.</p>
         </div>
-        <StatusPill label="4/4 thành phần ổn định" tone="success" />
+        <StatusPill :label="infraSummaryBadge.label" :tone="infraSummaryBadge.tone" />
       </div>
 
       <div class="infra-grid">
@@ -380,7 +259,7 @@ function resetFilters() {
               <strong>{{ node.name }}</strong>
               <small>{{ node.engine }}</small>
             </div>
-            <StatusPill :label="node.status === 'healthy' ? 'Ổn định' : 'Cảnh báo'" :tone="node.status === 'healthy' ? 'success' : 'warning'" />
+            <StatusPill :label="infraStatusLabel(node.status)" :tone="infraStatusTone(node.status)" />
           </div>
           <div class="infra-metric">
             <span>{{ node.metricLabel }}</span>
@@ -425,20 +304,21 @@ function resetFilters() {
             <option value="all">Mọi trạng thái</option>
             <option value="healthy">Ổn định</option>
             <option value="degraded">Cảnh báo độ trễ</option>
+            <option value="offline">Mất kết nối</option>
           </select>
         </div>
       </div>
 
       <StatePanel
-        v-if="services.some((svc) => svc.status === 'degraded')"
+        v-if="impactedServices.length > 0"
         class="alert-banner"
-        title="Lưu ý vận hành: domain-service đang có độ trễ DNS cao hơn trung bình"
-        description="Hệ thống đang theo dõi 2 bản ghi DNS retry và 3 chứng chỉ SSL pending. Không ảnh hưởng đến luồng đặt lịch khám."
-        tone="warning"
+        :title="`Lưu ý vận hành: ${impactedServices.length} dịch vụ chưa đạt trạng thái ổn định`"
+        :description="impactedServices.map((svc) => `${svc.name} (${serviceStatusLabel(svc.status)}): ${svc.note}`).join(' · ')"
+        :tone="impactedServices.some((svc) => svc.status === 'offline') ? 'danger' : 'warning'"
       />
 
       <EmptyState
-        v-if="filteredServices.length === 0"
+        v-if="!loading && filteredServices.length === 0"
         label="Không có microservice nào khớp bộ lọc."
         helper="Chọn lại nhóm 'Tất cả (13)' hoặc xóa từ khóa tìm kiếm."
       >
@@ -447,13 +327,13 @@ function resetFilters() {
         </template>
       </EmptyState>
 
-      <div v-else class="service-table" role="table" aria-label="Bảng trạng thái 13 Microservices">
+      <div v-else-if="filteredServices.length > 0" class="service-table" role="table" aria-label="Bảng trạng thái 13 Microservices">
         <div class="service-row service-row--head" role="row">
           <span>Service (.NET 9)</span>
           <span>Nhóm & Cổng</span>
-          <span>p95 Latency</span>
+          <span>Latency</span>
           <span>Error Rate</span>
-          <span>Uptime 30d</span>
+          <span>Uptime</span>
           <span>Trạng thái</span>
         </div>
 
@@ -466,13 +346,13 @@ function resetFilters() {
             <span>{{ svc.groupLabel }}</span>
             <code>{{ svc.runtime }} · :{{ svc.port }}</code>
           </div>
-          <strong class="metric-num" :class="{ warn: svc.latencyP95Ms > 100 }">{{ svc.latencyP95Ms }} ms</strong>
+          <strong class="metric-num" :class="{ warn: svc.latencyMs > 100 }">{{ svc.latencyMs }} ms</strong>
           <span class="metric-num">{{ svc.errorRatePercent.toFixed(2) }}%</span>
           <span class="metric-num">{{ svc.uptimePercent.toFixed(2) }}%</span>
           <div>
             <StatusPill
-              :label="svc.status === 'healthy' ? 'Ổn định' : 'Cảnh báo'"
-              :tone="svc.status === 'healthy' ? 'success' : 'warning'"
+              :label="serviceStatusLabel(svc.status)"
+              :tone="serviceStatusTone(svc.status)"
             />
           </div>
         </article>

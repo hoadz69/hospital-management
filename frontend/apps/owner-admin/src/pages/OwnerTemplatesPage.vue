@@ -1,124 +1,12 @@
 <script setup lang="ts">
-// Trang Thư viện Mẫu giao diện (Global Template Library) cho phép quản trị 6 mẫu chuyên khoa và chế độ apply.
-import type { TenantModuleCode } from "@clinic-saas/shared-types";
+// Trang Thư viện Mẫu giao diện (Global Template Library) nối GET /api/owner/templates.
+import type { OwnerTemplateLibraryItem } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { formatModuleCode } from "../services/labels";
+import { ownerOperationsClient, type OwnerDataSource } from "../services/ownerOperationsClient";
 
 type TemplateApplyMode = "Full" | "Style-only" | "Content-only";
-
-type ClinicTemplateItem = {
-  id: string;
-  code: string;
-  name: string;
-  specialty: string;
-  tagline: string;
-  primaryColor: string;
-  accentColor: string;
-  surfaceTint: string;
-  defaultModules: TenantModuleCode[];
-  activeTenantCount: number;
-  version: string;
-  featured?: boolean;
-  supportedModes: TemplateApplyMode[];
-  sections: string[];
-};
-
-const templateLibrary: ClinicTemplateItem[] = [
-  {
-    id: "tpl-dental",
-    code: "dental-smile-v3",
-    name: "Nha khoa",
-    specialty: "Răng Hàm Mặt & Thẩm mỹ",
-    tagline: "Tối ưu cho bảng giá bọc sứ, niềng răng, thư viện trước-sau và đặt lịch nha sĩ nhanh.",
-    primaryColor: "#1E5BD6",
-    accentColor: "#14B8A6",
-    surfaceTint: "#EFF6FF",
-    defaultModules: ["website", "booking", "catalog", "payments", "notifications"],
-    activeTenantCount: 68,
-    version: "V3.2",
-    featured: true,
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Hero đặt lịch nhanh", "Bảng giá dịch vụ nha khoa", "Đội ngũ bác sĩ", "Thư viện ca lâm sàng"]
-  },
-  {
-    id: "tpl-ophthalmology",
-    code: "optic-care-v3",
-    name: "Nhãn khoa",
-    specialty: "Khám mắt & Phẫu thuật khúc xạ",
-    tagline: "Bố cục tương phản cao dễ đọc, nhấn mạnh quy trình đo khúc xạ, Lasik và lịch tái khám.",
-    primaryColor: "#0284C7",
-    accentColor: "#0EA5E9",
-    surfaceTint: "#F0F9FF",
-    defaultModules: ["website", "booking", "catalog", "reports", "notifications"],
-    activeTenantCount: 41,
-    version: "V3.2",
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Hero tầm soát thị lực", "Gói khám khúc xạ", "Thiết bị chẩn đoán", "Hỏi đáp phẫu thuật"]
-  },
-  {
-    id: "tpl-pediatrics",
-    code: "happy-kids-v3",
-    name: "Nhi khoa",
-    specialty: "Chăm sóc trẻ em & Tiêm chủng",
-    tagline: "Tông màu thân thiện gia đình, nổi bật lịch tiêm vắc-xin, khám hô hấp và khung giờ bác sĩ nhi.",
-    primaryColor: "#0D9488",
-    accentColor: "#F59E0B",
-    surfaceTint: "#F0FDFA",
-    defaultModules: ["website", "booking", "catalog", "notifications"],
-    activeTenantCount: 52,
-    version: "V3.1",
-    featured: true,
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Hero lịch tiêm chủng", "Gói khám định kỳ bé", "Bác sĩ nhi tận tâm", "Cẩm nang phụ huynh"]
-  },
-  {
-    id: "tpl-general",
-    code: "medicore-general-v3",
-    name: "Đa khoa",
-    specialty: "Phòng khám Đa khoa tiêu chuẩn",
-    tagline: "Cấu trúc đa chuyên khoa linh hoạt, hỗ trợ tìm bác sĩ theo khoa, gói khám sức khỏe doanh nghiệp.",
-    primaryColor: "#1D4ED8",
-    accentColor: "#10B981",
-    surfaceTint: "#F8FAFC",
-    defaultModules: ["website", "booking", "catalog", "payments", "reports", "notifications"],
-    activeTenantCount: 57,
-    version: "V3.2",
-    featured: true,
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Hero tìm chuyên khoa", "Danh mục 8 chuyên khoa", "Gói khám tổng quát", "Hướng dẫn bảo hiểm"]
-  },
-  {
-    id: "tpl-dermatology",
-    code: "derma-glow-v3",
-    name: "Da liễu",
-    specialty: "Da liễu điều trị & Thẩm mỹ nội khoa",
-    tagline: "Thiết kế tinh giản hiện đại cho liệu trình trị mụn, laser, chăm sóc da chuẩn y khoa.",
-    primaryColor: "#7C3AED",
-    accentColor: "#EC4899",
-    surfaceTint: "#F5F3FF",
-    defaultModules: ["website", "booking", "catalog", "payments"],
-    activeTenantCount: 23,
-    version: "V3.1",
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Hero phác đồ da liễu", "Liệu trình chuyên sâu", "Công nghệ Laser", "Đánh giá khách hàng"]
-  },
-  {
-    id: "tpl-custom",
-    code: "custom-canvas-v3",
-    name: "Tùy chỉnh",
-    specialty: "Khung trắng mở rộng cho chuỗi phòng khám",
-    tagline: "Cho phép đội ngũ thiết kế hoặc tenant Enterprise tự lắp ghép section theo token V3 riêng.",
-    primaryColor: "#0F172A",
-    accentColor: "#1E5BD6",
-    surfaceTint: "#F1F5F9",
-    defaultModules: ["website", "booking", "catalog", "payments", "reports", "notifications"],
-    activeTenantCount: 7,
-    version: "V3.2",
-    supportedModes: ["Full", "Style-only", "Content-only"],
-    sections: ["Canvas kéo-thả tự do", "Token thương hiệu riêng", "Header/Footer tùy biến", "CMS đa trang"]
-  }
-];
 
 const applyModes: { code: TemplateApplyMode; title: string; helper: string }[] = [
   {
@@ -138,37 +26,95 @@ const applyModes: { code: TemplateApplyMode; title: string; helper: string }[] =
   }
 ];
 
+const templates = ref<OwnerTemplateLibraryItem[]>([]);
+const totalTemplatesCount = ref(0);
+const totalActiveTenantsCount = ref(0);
+const dataSource = ref<OwnerDataSource>("api");
+const loading = ref(false);
+const loadError = ref<string | null>(null);
+
 const searchQuery = ref("");
 const selectedApplyMode = ref<TemplateApplyMode>("Full");
-const selectedTemplateId = ref<string>(templateLibrary[0].id);
+const selectedTemplateKey = ref<string>("");
 const applyNotice = ref<string | null>(null);
+
+const dataSourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+);
+const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
 const filteredTemplates = computed(() => {
   const keyword = searchQuery.value.trim().toLowerCase();
   if (!keyword) {
-    return templateLibrary;
+    return templates.value;
   }
-  return templateLibrary.filter((tpl) =>
-    [tpl.name, tpl.specialty, tpl.code, tpl.tagline].some((field) => field.toLowerCase().includes(keyword))
+  return templates.value.filter((tpl) =>
+    [tpl.name, tpl.specialty, tpl.templateKey, tpl.tagline].some((field) =>
+      field.toLowerCase().includes(keyword)
+    )
   );
 });
 
-const selectedTemplate = computed(
-  () => templateLibrary.find((tpl) => tpl.id === selectedTemplateId.value) ?? templateLibrary[0]
-);
+const selectedTemplate = computed<OwnerTemplateLibraryItem | null>(() => {
+  if (templates.value.length === 0) {
+    return null;
+  }
+  return (
+    templates.value.find((tpl) => tpl.templateKey === selectedTemplateKey.value) ?? templates.value[0]
+  );
+});
 
 const totalTenantsUsingTemplates = computed(() =>
-  templateLibrary.reduce((total, tpl) => total + tpl.activeTenantCount, 0)
+  dataSource.value === "api" && templates.value.length > 0
+    ? totalActiveTenantsCount.value
+    : templates.value.reduce((total, tpl) => total + tpl.activeTenantCount, 0)
 );
 
-const mostPopularTemplate = computed(() =>
-  [...templateLibrary].sort((a, b) => b.activeTenantCount - a.activeTenantCount)[0]
-);
+const mostPopularTemplate = computed<OwnerTemplateLibraryItem | null>(() => {
+  if (templates.value.length === 0) {
+    return null;
+  }
+  return [...templates.value].sort((a, b) => b.activeTenantCount - a.activeTenantCount)[0];
+});
 
-function previewApplyTemplate(template: ClinicTemplateItem) {
-  selectedTemplateId.value = template.id;
-  applyNotice.value = `Đã chọn mẫu "${template.name}" (${template.code}) ở chế độ ${selectedApplyMode.value}. Sẵn sàng áp dụng khi tạo phòng khám mới hoặc cập nhật tenant trong Website Builder.`;
+async function loadTemplates() {
+  loading.value = true;
+  loadError.value = null;
+  try {
+    const result = await ownerOperationsClient.listTemplates();
+    dataSource.value = result.source;
+    templates.value = result.data.items;
+    totalTemplatesCount.value = result.data.totalTemplates;
+    totalActiveTenantsCount.value = result.data.totalActiveTenants;
+    if (result.source === "mock" && result.errorMessage) {
+      loadError.value = result.errorMessage;
+    }
+    if (
+      result.data.items.length > 0 &&
+      !result.data.items.some((item) => item.templateKey === selectedTemplateKey.value)
+    ) {
+      selectedTemplateKey.value = result.data.items[0].templateKey;
+    }
+  } catch (error) {
+    dataSource.value = "mock";
+    templates.value = [];
+    totalTemplatesCount.value = 0;
+    totalActiveTenantsCount.value = 0;
+    loadError.value =
+      error instanceof Error ? error.message : "Không thể tải thư viện mẫu giao diện từ API.";
+  } finally {
+    loading.value = false;
+  }
 }
+
+function previewApplyTemplate(template: OwnerTemplateLibraryItem) {
+  selectedTemplateKey.value = template.templateKey;
+  applyNotice.value = `Đã chọn mẫu "${template.name}" (${template.templateKey}) ở chế độ ${selectedApplyMode.value}. Sẵn sàng áp dụng khi tạo phòng khám mới hoặc cập nhật tenant trong Website Builder.`;
+}
+
+onMounted(() => {
+  void loadTemplates();
+});
 </script>
 
 <template>
@@ -182,15 +128,33 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
+        <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
+        <AppButton
+          :label="loading ? 'Đang tải...' : 'Làm mới'"
+          variant="secondary"
+          :disabled="loading"
+          @click="loadTemplates"
+        />
         <RouterLink to="/owner/tenants/onboard">
           <AppButton label="Dùng mẫu tạo phòng khám" />
         </RouterLink>
       </div>
     </section>
 
+    <StatePanel
+      v-if="loadError"
+      title="Không thể kết nối API thư viện mẫu"
+      :description="loadError"
+      tone="warning"
+    />
+
     <section class="kpi-grid" aria-label="Thống kê thư viện mẫu">
-      <KPITile label="Tổng mẫu V3" :value="templateLibrary.length" meta="5 chuyên khoa + 1 tùy chỉnh" tone="info" />
+      <KPITile
+        label="Tổng mẫu V3"
+        :value="totalTemplatesCount || templates.length"
+        meta="5 chuyên khoa + 1 tùy chỉnh"
+        tone="info"
+      />
       <KPITile
         label="Tenant đang sử dụng"
         :value="totalTenantsUsingTemplates"
@@ -199,8 +163,8 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
       />
       <KPITile
         label="Mẫu phổ biến nhất"
-        :value="mostPopularTemplate.name"
-        :meta="`${mostPopularTemplate.activeTenantCount} phòng khám sử dụng`"
+        :value="mostPopularTemplate ? mostPopularTemplate.name : '—'"
+        :meta="mostPopularTemplate ? `${mostPopularTemplate.activeTenantCount} phòng khám sử dụng` : 'Chưa có dữ liệu'"
         tone="specialty"
       />
       <KPITile label="Chế độ áp dụng" :value="selectedApplyMode" meta="Full · Style-only · Content-only" tone="warning" />
@@ -243,28 +207,28 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
     </AppCard>
 
     <EmptyState
-      v-if="filteredTemplates.length === 0"
-      label="Không tìm thấy mẫu giao diện phù hợp."
-      helper="Thử xóa từ khóa tìm kiếm để xem đủ 6 mẫu giao diện chuyên khoa."
+      v-if="!loading && filteredTemplates.length === 0"
+      :label="templates.length === 0 ? 'Chưa có mẫu giao diện nào từ hệ thống.' : 'Không tìm thấy mẫu giao diện phù hợp.'"
+      :helper="templates.length === 0 ? 'API chưa trả về template nào trong thư viện hiện tại.' : 'Thử xóa từ khóa tìm kiếm để xem đủ danh sách mẫu giao diện chuyên khoa.'"
     >
-      <template #action>
-        <AppButton label="Hiển thị cả 6 mẫu" variant="secondary" @click="searchQuery = ''" />
+      <template v-if="searchQuery.trim() !== ''" #action>
+        <AppButton label="Xóa từ khóa tìm kiếm" variant="secondary" @click="searchQuery = ''" />
       </template>
     </EmptyState>
 
-    <section v-else class="template-grid" aria-label="Danh sách 6 mẫu giao diện">
+    <section v-else-if="filteredTemplates.length > 0" class="template-grid" aria-label="Danh sách 6 mẫu giao diện">
       <AppCard
         v-for="template in filteredTemplates"
-        :key="template.id"
+        :key="template.templateKey"
         class="template-card"
-        :class="{ 'template-card--selected': selectedTemplate.id === template.id }"
+        :class="{ 'template-card--selected': selectedTemplate?.templateKey === template.templateKey }"
         :padded="false"
       >
         <div class="template-preview" :style="{ background: template.surfaceTint }">
           <div class="preview-bar">
             <span class="dot" :style="{ background: template.primaryColor }"></span>
             <span class="dot" :style="{ background: template.accentColor }"></span>
-            <span class="preview-code">{{ template.code }}</span>
+            <span class="preview-code">{{ template.templateKey }}</span>
           </div>
           <div class="preview-hero">
             <div class="preview-hero-badge" :style="{ background: template.primaryColor }">
@@ -316,8 +280,8 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
           <div class="template-footer">
             <span class="version-label">Phiên bản {{ template.version }}</span>
             <AppButton
-              :label="selectedTemplate.id === template.id ? 'Đang chọn xem trước' : `Chọn (${selectedApplyMode})`"
-              :variant="selectedTemplate.id === template.id ? 'primary' : 'secondary'"
+              :label="selectedTemplate?.templateKey === template.templateKey ? 'Đang chọn xem trước' : `Chọn (${selectedApplyMode})`"
+              :variant="selectedTemplate?.templateKey === template.templateKey ? 'primary' : 'secondary'"
               @click="previewApplyTemplate(template)"
             />
           </div>
@@ -325,7 +289,7 @@ function previewApplyTemplate(template: ClinicTemplateItem) {
       </AppCard>
     </section>
 
-    <AppCard class="detail-panel">
+    <AppCard v-if="selectedTemplate" class="detail-panel">
       <div class="detail-head">
         <div>
           <p class="eyebrow">Cấu trúc mẫu đang chọn</p>

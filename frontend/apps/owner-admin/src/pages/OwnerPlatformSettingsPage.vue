@@ -1,109 +1,226 @@
 <script setup lang="ts">
-// Trang Cài đặt nền tảng (Owner Platform Settings) bám Figma V3 126:710.
+// Trang Cài đặt nền tảng (Owner Platform Settings) bám Figma V3 126:710, nối GET/PUT /api/owner/platform-settings.
+import type {
+  OwnerPlatformSettings,
+  PlatformToggleIntegration
+} from "@clinic-saas/shared-types";
 import { AppButton, AppCard, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import {
+  createDefaultPlatformSettings,
+  ownerOperationsClient,
+  type OwnerDataSource
+} from "../services/ownerOperationsClient";
 
-type ToggleIntegrationItem = {
-  id: string;
-  name: string;
-  channel: string;
-  enabled: boolean;
-  modeNote: string;
-};
+const initialDefaults = createDefaultPlatformSettings();
 
-const defaultSubdomainSuffix = ref("clinicos.vn");
-const cnameTarget = ref("edge.clinicos.vn");
-const txtVerifyPrefix = ref("_clinicos");
-const autoSslEnabled = ref(true);
+const defaultSubdomainSuffix = ref(initialDefaults.defaultSubdomainSuffix);
+const cnameTarget = ref(initialDefaults.cnameTarget);
+const txtVerifyPrefix = ref(initialDefaults.txtVerifyPrefix);
+const autoSslEnabled = ref(initialDefaults.autoSslEnabled);
 
-const linearAuditDays = ref(90);
-const hipaaArchiveYears = ref(6);
-const maskPiiPayload = ref(true);
-const requireAuditReason = ref(true);
+const linearAuditDays = ref(initialDefaults.linearAuditDays);
+const hipaaArchiveYears = ref(initialDefaults.hipaaArchiveYears);
+const maskPiiPayload = ref(initialDefaults.maskPiiPayload);
+const requireAuditReason = ref(initialDefaults.requireAuditReason);
 
-// Danh sách provider thanh toán hoạt động ở chế độ provider-free an toàn (không chứa secret trên FE).
-const paymentProviders = ref<ToggleIntegrationItem[]>([
-  {
-    id: "pay-vnpay",
-    name: "VNPay QR / Gateway",
-    channel: "Thanh toán nội địa VN",
-    enabled: false,
-    modeNote: "Chế độ provider-free an toàn (Mock/Outbox) · Chưa nạp secret thật"
-  },
-  {
-    id: "pay-momo",
-    name: "Ví MoMo Business",
-    channel: "Ví điện tử",
-    enabled: false,
-    modeNote: "Chế độ provider-free an toàn (Mock/Outbox) · Chưa nạp secret thật"
-  },
-  {
-    id: "pay-vietqr",
-    name: "VietQR Napas 24/7",
-    channel: "Chuyển khoản đối soát",
-    enabled: true,
-    modeNote: "Bật mô phỏng đối soát nội bộ provider-free an toàn"
-  },
-  {
-    id: "pay-stripe",
-    name: "Stripe Billing (Global)",
-    channel: "Thẻ quốc tế SaaS",
-    enabled: false,
-    modeNote: "Chế độ provider-free an toàn · Chỉ chạy sandbox khi gắn khóa hạ tầng"
+const paymentProviders = ref<PlatformToggleIntegration[]>(
+  initialDefaults.paymentProviders.map((item) => ({ ...item }))
+);
+const notificationWorkers = ref<PlatformToggleIntegration[]>(
+  initialDefaults.notificationWorkers.map((item) => ({ ...item }))
+);
+
+const auditReason = ref("");
+const updatedAtUtc = ref<string>(initialDefaults.updatedAtUtc);
+const updatedBy = ref<string | null>(initialDefaults.updatedBy);
+const lastAuditReason = ref<string | null>(initialDefaults.lastAuditReason);
+
+const dataSource = ref<OwnerDataSource>("api");
+const loading = ref(false);
+const saving = ref(false);
+const feedbackState = ref<{
+  title: string;
+  description: string;
+  tone: "success" | "warning" | "danger" | "info";
+} | null>(null);
+
+const dataSourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+);
+const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
+
+const updatedAtLabel = computed(() => {
+  if (!updatedAtUtc.value) {
+    return "Chưa đồng bộ";
   }
-]);
-
-// Danh sách worker thông báo chạy ở chế độ provider-free an toàn.
-const notificationWorkers = ref<ToggleIntegrationItem[]>([
-  {
-    id: "notif-email",
-    name: "Email Worker (SMTP / SendGrid)",
-    channel: "Hóa đơn & xác nhận lịch khám",
-    enabled: true,
-    modeNote: "Provider-free an toàn · Ghi log outbox, không gửi email thật ra ngoài"
-  },
-  {
-    id: "notif-sms",
-    name: "SMS Brandname Worker",
-    channel: "OTP & nhắc lịch khám",
-    enabled: false,
-    modeNote: "Provider-free an toàn · Tắt gửi nhà mạng cho tới khi cấu hình môi trường prod"
-  },
-  {
-    id: "notif-zns",
-    name: "Zalo OA ZNS Worker",
-    channel: "Chăm sóc khách hàng phòng khám",
-    enabled: false,
-    modeNote: "Provider-free an toàn · Chờ token OA từ từng tenant"
-  },
-  {
-    id: "notif-realtime",
-    name: "SignalR Realtime Worker",
-    channel: "Đẩy thông báo nội bộ qua realtime-gateway",
-    enabled: true,
-    modeNote: "Hoạt động nội bộ qua Redis backplane, không phụ thuộc bên thứ ba"
+  const parsed = new Date(updatedAtUtc.value);
+  if (Number.isNaN(parsed.getTime())) {
+    return updatedAtUtc.value;
   }
-]);
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(parsed);
+});
 
-const saveFeedback = ref<string | null>(null);
+function applySettingsSnapshot(settings: OwnerPlatformSettings) {
+  defaultSubdomainSuffix.value = settings.defaultSubdomainSuffix;
+  cnameTarget.value = settings.cnameTarget;
+  txtVerifyPrefix.value = settings.txtVerifyPrefix;
+  autoSslEnabled.value = settings.autoSslEnabled;
+  linearAuditDays.value = settings.linearAuditDays;
+  hipaaArchiveYears.value = settings.hipaaArchiveYears;
+  maskPiiPayload.value = settings.maskPiiPayload;
+  requireAuditReason.value = settings.requireAuditReason;
+  paymentProviders.value = settings.paymentProviders.map((item) => ({ ...item }));
+  notificationWorkers.value = settings.notificationWorkers.map((item) => ({ ...item }));
+  updatedAtUtc.value = settings.updatedAtUtc;
+  updatedBy.value = settings.updatedBy;
+  lastAuditReason.value = settings.lastAuditReason;
+}
 
-function savePlatformSettings() {
-  // Chưa có endpoint backend lưu cấu hình nền tảng: thông báo trung thực chỉ giữ trạng thái tạm trên giao diện.
-  saveFeedback.value = `Cấu hình (*.${defaultSubdomainSuffix.value}, Audit ${linearAuditDays.value} ngày Linear / ${hipaaArchiveYears.value} năm HIPAA) chỉ áp dụng tạm trên trình duyệt, chưa lưu lên server (chưa có API /api/owner/platform-settings).`;
+function validateBeforeSave(): string | null {
+  const trimmedReason = auditReason.value.trim();
+  if (!trimmedReason) {
+    return "Vui lòng nhập lý do kiểm toán (auditReason) trước khi lưu cấu hình nền tảng.";
+  }
+  if (trimmedReason.length > 500) {
+    return "Lý do kiểm toán (auditReason) tối đa 500 ký tự.";
+  }
+
+  if (!defaultSubdomainSuffix.value.trim()) {
+    return "Hậu tố subdomain mặc định không được để trống.";
+  }
+  if (!cnameTarget.value.trim()) {
+    return "Đích CNAME chuẩn không được để trống.";
+  }
+  if (!txtVerifyPrefix.value.trim()) {
+    return "Tiền tố TXT xác minh không được để trống.";
+  }
+
+  if (
+    !Number.isInteger(linearAuditDays.value) ||
+    linearAuditDays.value < 30 ||
+    linearAuditDays.value > 365
+  ) {
+    return "Thời gian lưu trữ nóng tuyến tính (linearAuditDays) phải là số nguyên từ 30 đến 365 ngày.";
+  }
+
+  if (
+    !Number.isInteger(hipaaArchiveYears.value) ||
+    hipaaArchiveYears.value < 6 ||
+    hipaaArchiveYears.value > 10
+  ) {
+    return "Thời gian lưu trữ lạnh HIPAA (hipaaArchiveYears) phải là số nguyên từ 6 đến 10 năm.";
+  }
+
+  return null;
+}
+
+async function loadPlatformSettings() {
+  loading.value = true;
+  try {
+    const result = await ownerOperationsClient.getPlatformSettings();
+    dataSource.value = result.source;
+    applySettingsSnapshot(result.data);
+    if (result.source === "mock" && result.errorMessage) {
+      feedbackState.value = {
+        title: "Chế độ offline · chưa kết nối API cấu hình",
+        description: result.errorMessage,
+        tone: "warning"
+      };
+    }
+  } catch (error) {
+    dataSource.value = "mock";
+    feedbackState.value = {
+      title: "Chế độ offline · chưa tải được cấu hình từ server",
+      description:
+        error instanceof Error ? error.message : "Không thể kết nối GET /api/owner/platform-settings.",
+      tone: "warning"
+    };
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function savePlatformSettings() {
+  const validationError = validateBeforeSave();
+  if (validationError) {
+    feedbackState.value = {
+      title: "Dữ liệu cấu hình chưa hợp lệ",
+      description: validationError,
+      tone: "danger"
+    };
+    return;
+  }
+
+  saving.value = true;
+  try {
+    const result = await ownerOperationsClient.updatePlatformSettings({
+      defaultSubdomainSuffix: defaultSubdomainSuffix.value.trim().toLowerCase(),
+      cnameTarget: cnameTarget.value.trim().toLowerCase(),
+      txtVerifyPrefix: txtVerifyPrefix.value.trim().toLowerCase(),
+      autoSslEnabled: autoSslEnabled.value,
+      linearAuditDays: linearAuditDays.value,
+      hipaaArchiveYears: hipaaArchiveYears.value,
+      maskPiiPayload: maskPiiPayload.value,
+      requireAuditReason: requireAuditReason.value,
+      paymentProviders: paymentProviders.value.map((item) => ({ ...item })),
+      notificationWorkers: notificationWorkers.value.map((item) => ({ ...item })),
+      auditReason: auditReason.value.trim()
+    });
+
+    dataSource.value = result.source;
+    applySettingsSnapshot(result.data);
+
+    if (result.source === "api") {
+      auditReason.value = "";
+      feedbackState.value = {
+        title: "Đã lưu cài đặt nền tảng lên server",
+        description: `Cấu hình (*.${result.data.defaultSubdomainSuffix}, ${result.data.linearAuditDays} ngày Linear / ${result.data.hipaaArchiveYears} năm HIPAA) đã được lưu và ghi nhận vào nhật ký kiểm toán platform.`,
+        tone: "success"
+      };
+    } else {
+      feedbackState.value = {
+        title: "Chế độ offline · chưa lưu lên server",
+        description: result.errorMessage
+          ? `Không thể gọi PUT /api/owner/platform-settings (${result.errorMessage}). Thay đổi hiện chỉ giữ tạm trên trình duyệt.`
+          : "Đang chạy ở chế độ dữ liệu mẫu offline. Thay đổi chỉ giữ tạm trên trình duyệt, chưa lưu lên server.",
+        tone: "warning"
+      };
+    }
+  } catch (error) {
+    feedbackState.value = {
+      title: "Chế độ offline · chưa lưu lên server",
+      description:
+        error instanceof Error
+          ? error.message
+          : "Lỗi khi gửi PUT /api/owner/platform-settings.",
+      tone: "warning"
+    };
+  } finally {
+    saving.value = false;
+  }
 }
 
 function resetDefaults() {
-  defaultSubdomainSuffix.value = "clinicos.vn";
-  cnameTarget.value = "edge.clinicos.vn";
-  txtVerifyPrefix.value = "_clinicos";
-  autoSslEnabled.value = true;
-  linearAuditDays.value = 90;
-  hipaaArchiveYears.value = 6;
-  maskPiiPayload.value = true;
-  requireAuditReason.value = true;
-  saveFeedback.value =
-    "Đã đặt lại giá trị mặc định trên giao diện xem trước, chưa lưu lên server (chưa có API /api/owner/platform-settings).";
+  const defaults = createDefaultPlatformSettings();
+  applySettingsSnapshot(defaults);
+  feedbackState.value = {
+    title: "Đã khôi phục giá trị mặc định trên biểu mẫu",
+    description:
+      "Các trường đã trở về cấu hình mặc định chuẩn. Nhập lý do kiểm toán và nhấn 'Lưu cài đặt nền tảng' để áp dụng lên server.",
+    tone: "info"
+  };
 }
+
+onMounted(() => {
+  void loadPlatformSettings();
+});
 </script>
 
 <template>
@@ -117,9 +234,24 @@ function resetDefaults() {
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
-        <AppButton label="Khôi phục mặc định" variant="secondary" @click="resetDefaults" />
-        <AppButton label="Áp dụng tạm (chưa nối API)" @click="savePlatformSettings" />
+        <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
+        <AppButton
+          :label="loading ? 'Đang tải...' : 'Tải lại'"
+          variant="secondary"
+          :disabled="loading || saving"
+          @click="loadPlatformSettings"
+        />
+        <AppButton
+          label="Khôi phục mặc định"
+          variant="secondary"
+          :disabled="saving"
+          @click="resetDefaults"
+        />
+        <AppButton
+          :label="saving ? 'Đang lưu...' : 'Lưu cài đặt nền tảng'"
+          :disabled="loading || saving"
+          @click="savePlatformSettings"
+        />
       </div>
     </section>
 
@@ -130,11 +262,43 @@ function resetDefaults() {
     />
 
     <StatePanel
-      v-if="saveFeedback"
-      title="Chưa lưu lên server (chưa có API /api/owner/platform-settings)"
-      :description="saveFeedback"
-      tone="warning"
+      v-if="feedbackState"
+      :title="feedbackState.title"
+      :description="feedbackState.description"
+      :tone="feedbackState.tone"
     />
+
+    <AppCard class="audit-save-bar">
+      <div class="audit-save-grid">
+        <label class="field">
+          <span>Lý do kiểm toán (auditReason) *</span>
+          <input
+            v-model="auditReason"
+            type="text"
+            maxlength="500"
+            class="text-input"
+            placeholder="Ví dụ: Điều chỉnh chính sách lưu trữ audit và bật worker nhắc lịch"
+            aria-label="Lý do kiểm toán"
+          />
+          <small>Bắt buộc ghi nhận vào platform audit log mỗi lần cập nhật cài đặt nền tảng.</small>
+        </label>
+
+        <div class="audit-meta-summary">
+          <div>
+            <span>Cập nhật gần nhất</span>
+            <strong>{{ updatedAtLabel }}</strong>
+          </div>
+          <div>
+            <span>Người thực hiện</span>
+            <strong>{{ updatedBy ?? "Mặc định hệ thống" }}</strong>
+          </div>
+          <div>
+            <span>Lý do gần nhất</span>
+            <strong>{{ lastAuditReason ?? "Chưa có thay đổi" }}</strong>
+          </div>
+        </div>
+      </div>
+    </AppCard>
 
     <div class="settings-grid">
       <AppCard class="setting-card">
@@ -181,20 +345,20 @@ function resetDefaults() {
             <h3>Chính sách lưu trữ Audit & Tuân thủ</h3>
             <p>Phân tầng lưu trữ nóng cho vận hành và lưu trữ lạnh cho dữ liệu y tế PII.</p>
           </div>
-          <StatusPill label="90d Linear · 6y HIPAA" tone="success" />
+          <StatusPill :label="`${linearAuditDays}d Linear · ${hipaaArchiveYears}y HIPAA`" tone="success" />
         </div>
 
         <div class="form-grid">
           <label class="field">
             <span>Lưu trữ nóng tuyến tính (Linear - ngày)</span>
             <input v-model.number="linearAuditDays" type="number" min="30" max="365" class="text-input" />
-            <small>Khuyến nghị: 90 ngày truy vấn nhanh trên bảng audit cross-tenant.</small>
+            <small>Hợp lệ: 30 đến 365 ngày truy vấn nhanh trên bảng audit cross-tenant.</small>
           </label>
 
           <label class="field">
             <span>Lưu trữ lạnh tuân thủ HIPAA (năm)</span>
             <input v-model.number="hipaaArchiveYears" type="number" min="6" max="10" class="text-input" />
-            <small>Tối thiểu 6 năm WORM mã hóa cho sự kiện truy cập hồ sơ bệnh nhân & hoàn tiền.</small>
+            <small>Hợp lệ: 6 đến 10 năm WORM mã hóa cho sự kiện truy cập hồ sơ bệnh nhân & hoàn tiền.</small>
           </label>
 
           <label class="toggle-row">
@@ -322,6 +486,43 @@ function resetDefaults() {
   flex-wrap: wrap;
 }
 
+.audit-save-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.3fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.audit-meta-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.audit-meta-summary div {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-page);
+}
+
+.audit-meta-summary span,
+.audit-meta-summary strong {
+  display: block;
+}
+
+.audit-meta-summary span {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.audit-meta-summary strong {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -443,7 +644,14 @@ function resetDefaults() {
 }
 
 @media (max-width: 1080px) {
-  .settings-grid {
+  .settings-grid,
+  .audit-save-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .audit-meta-summary {
     grid-template-columns: 1fr;
   }
 }

@@ -1,178 +1,42 @@
 <script setup lang="ts">
-// Trang Nhật ký bảo mật cross-tenant (Owner Audit Logs) bám Figma V3 126:300.
+// Trang Nhật ký bảo mật cross-tenant (Owner Audit Logs) bám Figma V3 126:300, nối GET /api/owner/audit-logs.
+import type {
+  OwnerAuditActionType,
+  OwnerAuditLogEntry,
+  OwnerAuditSeverity
+} from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { ownerOperationsClient, type OwnerDataSource } from "../services/ownerOperationsClient";
 
-type AuditActionType =
-  | "tenant.created"
-  | "plan.changed"
-  | "domain.dns_verified"
-  | "billing.refund_intent"
-  | "patient.pii_access";
-
-type AuditSeverity = "info" | "warning" | "critical";
-
-type SecurityAuditLogEntry = {
-  id: string;
-  occurredAt: string;
-  action: AuditActionType;
-  actionLabel: string;
-  severity: AuditSeverity;
-  tenantSlug: string;
-  tenantName: string;
-  actor: string;
-  actorRole: string;
-  correlationId: string;
-  retentionPolicy: "90d-linear" | "6y-hipaa";
-  summary: string;
-  payload: Record<string, unknown>;
-};
-
-const auditEntries: SecurityAuditLogEntry[] = [
-  {
-    id: "aud-2026-9001",
-    occurredAt: "10/05/2026 14:28:11",
-    action: "tenant.created",
-    actionLabel: "Tạo tenant",
-    severity: "info",
-    tenantSlug: "nhakhoa-anhduong",
-    tenantName: "Nha khoa Ánh Dương",
-    actor: "owner.linh@clinicos.vn",
-    actorRole: "OwnerSuperAdmin",
-    correlationId: "corr-9b42e10a",
-    retentionPolicy: "90d-linear",
-    summary: "Khởi tạo phòng khám mới gói Growth và cấp subdomain mặc định.",
-    payload: {
-      eventType: "tenant.created",
-      tenantSlug: "nhakhoa-anhduong",
-      planCode: "growth",
-      defaultDomain: "nhakhoa-anhduong.clinicos.vn",
-      enabledModules: ["website", "booking", "catalog", "notifications"],
-      ownerEmail: "o***@anhduongdental.vn"
-    }
-  },
-  {
-    id: "aud-2026-9002",
-    occurredAt: "10/05/2026 14:15:40",
-    action: "plan.changed",
-    actionLabel: "Đổi gói dịch vụ",
-    severity: "warning",
-    tenantSlug: "mat-saigon",
-    tenantName: "Bệnh viện Mắt Sài Gòn Clinic",
-    actor: "owner.hoang@clinicos.vn",
-    actorRole: "OwnerSuperAdmin",
-    correlationId: "corr-7d81c402",
-    retentionPolicy: "90d-linear",
-    summary: "Nâng cấp từ Growth lên Premium, hiệu lực chu kỳ gia hạn kế tiếp.",
-    payload: {
-      eventType: "plan.changed",
-      tenantSlug: "mat-saigon",
-      fromPlan: "growth",
-      toPlan: "premium",
-      mrrDeltaUsd: 70,
-      effectiveAtUtc: "2026-06-01T00:00:00Z",
-      auditReason: "Yêu cầu bổ sung module báo cáo & thanh toán nâng cao"
-    }
-  },
-  {
-    id: "aud-2026-9003",
-    occurredAt: "10/05/2026 13:52:09",
-    action: "domain.dns_verified",
-    actionLabel: "Xác minh DNS",
-    severity: "warning",
-    tenantSlug: "clinic-saigon-q1",
-    tenantName: "Phòng khám Sài Gòn Quận 1",
-    actor: "system.dns-worker",
-    actorRole: "PlatformWorker",
-    correlationId: "corr-5a19f911",
-    retentionPolicy: "90d-linear",
-    summary: "Kiểm tra lại bản ghi TXT cho phongkham-q1.net trả về mismatch, tự động đẩy vào DNS retry queue.",
-    payload: {
-      eventType: "domain.dns_verified",
-      domainName: "phongkham-q1.net",
-      recordType: "TXT",
-      host: "_clinicos.phongkham-q1.net",
-      result: "failed",
-      retryCount: 3,
-      nextRetryMinutes: 15
-    }
-  },
-  {
-    id: "aud-2026-9004",
-    occurredAt: "10/05/2026 13:20:33",
-    action: "billing.refund_intent",
-    actionLabel: "Yêu cầu hoàn tiền",
-    severity: "critical",
-    tenantSlug: "tamduc-derm",
-    tenantName: "Phòng khám Da liễu Tâm Đức",
-    actor: "finance.owner@clinicos.vn",
-    actorRole: "OwnerBillingAdmin",
-    correlationId: "corr-3c08a650",
-    retentionPolicy: "6y-hipaa",
-    summary: "Tạo refund intent $29 cho hóa đơn INV-2026-05-005 ở chế độ provider-free outbox.",
-    payload: {
-      eventType: "billing.refund_intent",
-      invoiceCode: "INV-2026-05-005",
-      refundAmountUsd: 29,
-      providerMode: "provider-free-sandbox",
-      outboxStatus: "queued-for-approval",
-      maskedCardLast4: "****"
-    }
-  },
-  {
-    id: "aud-2026-9005",
-    occurredAt: "10/05/2026 12:47:18",
-    action: "patient.pii_access",
-    actionLabel: "Truy cập dữ liệu PII",
-    severity: "critical",
-    tenantSlug: "medicare-demo",
-    tenantName: "Phòng khám Đa khoa MediCare+",
-    actor: "dr.minhtam@medicare-demo.vn",
-    actorRole: "ClinicDoctor",
-    correlationId: "corr-1e74d209",
-    retentionPolicy: "6y-hipaa",
-    summary: "Xem hồ sơ tiền sử bệnh lý & bảo hiểm bệnh nhân pat-001 (đã tự động che thông tin nhạy cảm trong log).",
-    payload: {
-      eventType: "patient.pii_access",
-      tenantSlug: "medicare-demo",
-      patientId: "pat-001",
-      accessedFields: ["insuranceNumber", "medicalBackground", "emergencyContact"],
-      redactedNationalId: "***-***-849",
-      hipaaArchiveTier: "6-year-worm-encrypted"
-    }
-  }
-];
+const auditEntries = ref<OwnerAuditLogEntry[]>([]);
+const totalCount = ref(0);
+const criticalCount = ref(0);
+const piiCount = ref(0);
+const dataSource = ref<OwnerDataSource>("api");
+const loading = ref(false);
+const loadError = ref<string | null>(null);
 
 const searchQuery = ref("");
-const actionFilter = ref<"all" | AuditActionType>("all");
-const severityFilter = ref<"all" | AuditSeverity>("all");
-const selectedEntryId = ref<string>(auditEntries[0].id);
+const actionFilter = ref<"all" | OwnerAuditActionType>("all");
+const severityFilter = ref<"all" | OwnerAuditSeverity>("all");
+const selectedEntryId = ref<string>("");
 const copyNotice = ref<string | null>(null);
 
-const filteredEntries = computed(() => {
-  const keyword = searchQuery.value.trim().toLowerCase();
-  return auditEntries.filter((entry) => {
-    if (actionFilter.value !== "all" && entry.action !== actionFilter.value) {
-      return false;
-    }
-    if (severityFilter.value !== "all" && entry.severity !== severityFilter.value) {
-      return false;
-    }
-    if (!keyword) {
-      return true;
-    }
-    return [entry.tenantName, entry.tenantSlug, entry.actor, entry.correlationId, entry.summary].some((field) =>
-      field.toLowerCase().includes(keyword)
-    );
-  });
-});
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let latestRequestId = 0;
+
+const dataSourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+);
+const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
 const selectedEntry = computed(
-  () => filteredEntries.value.find((entry) => entry.id === selectedEntryId.value) ?? filteredEntries.value[0] ?? null
+  () =>
+    auditEntries.value.find((entry) => entry.id === selectedEntryId.value) ??
+    auditEntries.value[0] ??
+    null
 );
-
-const criticalCount = computed(() => auditEntries.filter((entry) => entry.severity === "critical").length);
-const piiCount = computed(() => auditEntries.filter((entry) => entry.action === "patient.pii_access").length);
 
 const formattedJsonPayload = computed(() => {
   if (!selectedEntry.value) {
@@ -182,7 +46,7 @@ const formattedJsonPayload = computed(() => {
   return JSON.stringify(
     {
       id: selectedEntry.value.id,
-      occurredAt: selectedEntry.value.occurredAt,
+      occurredAtUtc: selectedEntry.value.occurredAtUtc,
       correlationId: selectedEntry.value.correlationId,
       retentionPolicy: selectedEntry.value.retentionPolicy,
       actor: selectedEntry.value.actor,
@@ -194,16 +58,90 @@ const formattedJsonPayload = computed(() => {
   );
 });
 
-function severityLabel(severity: AuditSeverity) {
+function formatTimestamp(value: string): string {
+  if (!value) {
+    return "—";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  }).format(parsed);
+}
+
+function severityLabel(severity: OwnerAuditSeverity) {
   if (severity === "critical") return "Nghiêm trọng";
   if (severity === "warning") return "Cảnh báo";
   return "Thông tin";
 }
 
-function severityTone(severity: AuditSeverity) {
+function severityTone(severity: OwnerAuditSeverity) {
   if (severity === "critical") return "danger";
   if (severity === "warning") return "warning";
   return "info";
+}
+
+async function loadAuditLogs() {
+  const requestId = ++latestRequestId;
+  loading.value = true;
+  loadError.value = null;
+
+  try {
+    const result = await ownerOperationsClient.listAuditLogs({
+      severity: severityFilter.value,
+      action: actionFilter.value,
+      search: searchQuery.value.trim() || undefined,
+      limit: 50,
+      offset: 0
+    });
+
+    if (requestId !== latestRequestId) {
+      return;
+    }
+
+    dataSource.value = result.source;
+    auditEntries.value = result.data.items;
+    totalCount.value = result.data.total;
+    criticalCount.value = result.data.criticalCount;
+    piiCount.value = result.data.piiAccessCount;
+
+    if (result.source === "mock" && result.errorMessage) {
+      loadError.value = result.errorMessage;
+    }
+
+    if (
+      result.data.items.length > 0 &&
+      !result.data.items.some((entry) => entry.id === selectedEntryId.value)
+    ) {
+      selectedEntryId.value = result.data.items[0].id;
+    } else if (result.data.items.length === 0) {
+      selectedEntryId.value = "";
+    }
+  } catch (error) {
+    if (requestId !== latestRequestId) {
+      return;
+    }
+
+    dataSource.value = "mock";
+    auditEntries.value = [];
+    totalCount.value = 0;
+    criticalCount.value = 0;
+    piiCount.value = 0;
+    selectedEntryId.value = "";
+    loadError.value =
+      error instanceof Error ? error.message : "Không thể tải nhật ký kiểm toán từ API.";
+  } finally {
+    if (requestId === latestRequestId) {
+      loading.value = false;
+    }
+  }
 }
 
 function resetFilters() {
@@ -222,6 +160,29 @@ async function copyPayload() {
     copyNotice.value = "Không thể truy cập clipboard trình duyệt. Bạn có thể chọn trực tiếp nội dung JSON bên dưới.";
   }
 }
+
+watch([actionFilter, severityFilter], () => {
+  void loadAuditLogs();
+});
+
+watch(searchQuery, () => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+  }
+  searchDebounceTimer = setTimeout(() => {
+    void loadAuditLogs();
+  }, 250);
+});
+
+onMounted(() => {
+  void loadAuditLogs();
+});
+
+onBeforeUnmount(() => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+  }
+});
 </script>
 
 <template>
@@ -235,13 +196,26 @@ async function copyPayload() {
         </p>
       </div>
       <div class="heading-actions">
-        <StatusPill label="Bản xem trước · dữ liệu mẫu, chưa nối API owner" tone="warning" />
+        <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
         <StatusPill label="Tự động che PII / Secret trong payload" tone="success" />
+        <AppButton
+          :label="loading ? 'Đang tải...' : 'Làm mới'"
+          variant="secondary"
+          :disabled="loading"
+          @click="loadAuditLogs"
+        />
       </div>
     </section>
 
+    <StatePanel
+      v-if="loadError"
+      title="Không thể kết nối API nhật ký kiểm toán"
+      :description="loadError"
+      tone="warning"
+    />
+
     <section class="kpi-grid" aria-label="Tổng hợp nhật ký bảo mật">
-      <KPITile label="Sự kiện kiểm toán" :value="auditEntries.length" meta="Mẫu nhật ký cross-tenant" tone="info" />
+      <KPITile label="Sự kiện kiểm toán" :value="totalCount" meta="Nhật ký cross-tenant theo bộ lọc" tone="info" />
       <KPITile label="Mức nghiêm trọng" :value="criticalCount" meta="Refund intent & PII access" tone="danger" />
       <KPITile label="Truy cập PII" :value="piiCount" meta="Lưu trữ lạnh HIPAA 6 năm" tone="warning" />
       <KPITile label="Chính sách lưu trữ" value="90d / 6y" meta="90 ngày Linear · 6 năm HIPAA" tone="specialty" />
@@ -264,6 +238,7 @@ async function copyPayload() {
           <option value="domain.dns_verified">Xác minh DNS</option>
           <option value="billing.refund_intent">Yêu cầu hoàn tiền</option>
           <option value="patient.pii_access">Truy cập dữ liệu PII</option>
+          <option value="platform.settings_updated">Cập nhật cài đặt nền tảng</option>
         </select>
 
         <select v-model="severityFilter" class="filter-select" aria-label="Lọc theo mức độ">
@@ -277,19 +252,21 @@ async function copyPayload() {
       </div>
 
       <EmptyState
-        v-if="filteredEntries.length === 0"
+        v-if="!loading && auditEntries.length === 0"
         label="Không có bản ghi nhật ký phù hợp."
-        helper="Thử đổi loại hành động hoặc mức độ cảnh báo để xem lại toàn bộ nhật ký."
+        :helper="dataSource === 'api'
+          ? 'API trả về 0 bản ghi nhật ký cho điều kiện lọc hiện tại.'
+          : 'Thử đổi loại hành động hoặc mức độ cảnh báo để xem lại toàn bộ nhật ký.'"
       >
         <template #action>
           <AppButton label="Đặt lại bộ lọc" variant="secondary" @click="resetFilters" />
         </template>
       </EmptyState>
 
-      <div v-else class="audit-layout">
+      <div v-else-if="auditEntries.length > 0" class="audit-layout">
         <div class="audit-list" role="table" aria-label="Danh sách nhật ký bảo mật cross-tenant">
           <article
-            v-for="entry in filteredEntries"
+            v-for="entry in auditEntries"
             :key="entry.id"
             class="audit-row"
             :class="{ 'audit-row--active': selectedEntry?.id === entry.id }"
@@ -301,7 +278,7 @@ async function copyPayload() {
                 <StatusPill :label="entry.actionLabel" tone="neutral" />
                 <StatusPill :label="severityLabel(entry.severity)" :tone="severityTone(entry.severity)" />
               </div>
-              <span class="audit-time">{{ entry.occurredAt }}</span>
+              <span class="audit-time">{{ formatTimestamp(entry.occurredAtUtc) }}</span>
             </div>
 
             <p class="audit-summary">{{ entry.summary }}</p>
@@ -309,7 +286,7 @@ async function copyPayload() {
             <div class="audit-meta">
               <span>Tenant: <strong>{{ entry.tenantSlug }}</strong></span>
               <span>Actor: <code>{{ entry.actor }}</code></span>
-              <span>Trace: <code>{{ entry.correlationId }}</code></span>
+              <span>Trace: <code>{{ entry.correlationId ?? "—" }}</code></span>
             </div>
           </article>
         </div>
