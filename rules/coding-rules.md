@@ -2,7 +2,7 @@
 
 ## ⚠️ BẮT BUỘC ĐỌC TRƯỚC KHI VIẾT CODE
 
-- Đọc `AGENTS.md`, `CLAUDE.md`, `clinic_saas_report.md`, `architech.txt` và `docs/current-task.md`.
+- Đọc `AGENTS.md`, `clinic_saas_report.md`, `architech.txt` và `docs/current-task.md`.
 - Với implementation task, làm việc từ `temp/plan.md` đã được owner duyệt.
 - Với task nhiều bước, plan phải nêu success criteria và verify check cho từng bước.
 - Giữ thay đổi đúng phạm vi task.
@@ -149,6 +149,23 @@ Không catch-all trong handler nếu global middleware đã xử lý. Chỉ catc
 - Với API, health-check trước khi test flow.
 - Ghi rõ port/environment/mode trong report test.
 - Nếu dừng giữa chừng, cập nhật `docs/current-task.md`.
+- Không báo Done/PASS khi chưa chạy lệnh verify thật sau thay đổi gần nhất; report phải ghi lệnh đã chạy và kết quả.
+
+## Discipline Khi Code
+
+- Task lớn: nêu assumption, chỗ mơ hồ và tradeoff trước khi code; nếu có nhiều cách hiểu thì trình bày, không tự chọn im lặng.
+- Surgical change: mỗi dòng sửa phải trace được về yêu cầu; đọc code hiện có trước khi viết mới; dọn import/biến/hàm unused do chính mình tạo.
+
+## Debugging (Root Cause Trước, Fix Sau)
+
+1. Ghi rõ symptom: error message, log, HTTP status, route/service, tenant.
+2. Reproduce bằng test/API call/UI step nhỏ nhất có thể.
+3. Trace ngược: `git grep` endpoint/handler/interface → implement/inject (C# DI qua interface, gọi qua handler) → repository/query; với lỗi FE↔BE phải đối chiếu cả DTO hai phía qua API Gateway.
+4. Chỉ fix khi đã chỉ ra root cause; không thêm workaround che lỗi (catch nuốt exception, fallback hardcoded, retry mù).
+5. Viết/giữ test tái hiện lỗi nếu có test structure, rồi verify lại bằng đúng bước reproduce.
+6. Lỗi tenant isolation/security: báo owner ngay trong report, không tự nới điều kiện.
+
+Report bug ngắn: `Symptom`, `Reproduce`, `Root cause`, `Fix`, `Verify`, `Risk`.
 
 ## Code Review Notes
 

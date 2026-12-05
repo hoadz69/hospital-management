@@ -120,7 +120,7 @@ Khi project chạy nhiều workstream song song:
 
 ## Feature Team Execution Workflow
 
-Từ giờ mọi feature mới phải chạy theo mô hình "feature team" do Lead Agent điều phối, không để các agent làm rời rạc. Workflow này áp dụng cho cả Claude Code (qua `.claude/agents/*`) và Codex (qua `agents/*` + `docs/agents/*`).
+Từ giờ mọi feature mới phải chạy theo mô hình "feature team" do Lead Agent điều phối, không để các agent làm rời rạc. Workflow này áp dụng cho cả Claude Code (qua `.claude/agents/*`) và Codex (qua `docs/agents/*`).
 
 Nếu tool đang dùng không có subagent runtime thật, Lead Agent vẫn phải giả lập đầy đủ vai bằng cách đọc agent docs tương ứng và thực hiện theo checklist của vai đó.
 
@@ -148,7 +148,7 @@ Minimum action checklist cho mọi short prompt:
 
 1. Chạy `git status --branch --short`.
 2. Chạy `git diff --stat`.
-3. Áp dụng GitNexus auto-use gate theo `docs/codex-setup.md` nếu task code có blast radius không rõ.
+3. Nếu task code có blast radius không rõ: `git grep` symbol/contract liên quan theo `docs/codex-setup.md`.
 4. Đọc dashboard/lane current-task/lane plan/handoff liên quan.
 5. Phân lane.
 6. Tự chọn agents tham gia.
@@ -188,7 +188,7 @@ Commit cadence khi owner đã yêu cầu commit:
 
 - Sau mỗi slice đã verify hoặc khi diff code chạm khoảng 5+ file runtime/test/docs liên quan, Lead phải chia và tạo commit theo nhóm tri thức thay vì tiếp tục gom.
 - Commit split ưu tiên theo lane/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test.
-- Trước commit code runtime phải chạy verify đúng lane và `gitnexus detect-changes --scope all` nếu GitNexus sẵn sàng. Nếu detect báo HIGH/CRITICAL vì full dirty/range rộng, report risk ngắn rồi vẫn commit split khi verify lane pass.
+- Trước commit code runtime phải chạy verify đúng lane và `git diff --check`.
 - Không push, không force-push, không stage artifact/log/screenshot/generated/local-secret/unrelated dirty nếu owner chưa yêu cầu rõ.
 
 Ví dụ sai:
@@ -246,7 +246,7 @@ Mỗi agent phải đọc đúng source trước khi làm:
 - Figma/FigJam khi feature có UI.
 - API contract khi feature có FE/BE integration.
 - Server/bootstrap docs khi feature chạm runtime.
-- GitNexus query/context/impact theo `docs/codex-setup.md` khi cần hiểu dependency/flow/blast radius trước khi sửa.
+- `git grep` caller/implement/inject theo `docs/codex-setup.md` khi cần hiểu dependency/flow/blast radius trước khi sửa.
 
 ### Step 3 - Joint Plan
 
@@ -308,7 +308,7 @@ QA/Test Agent chạy checklist tối thiểu:
 - UI route smoke (kể cả deep-link refresh nếu SPA fallback có).
 - Edge states: loading, empty, error, 409 conflict, not-found.
 - Tenant isolation/security checks nếu chạm backend/data.
-- `gitnexus detect-changes --scope all` nếu diff có code runtime hoặc trước commit split.
+- `git diff --check` + rà `git diff --stat` đúng scope nếu diff có code runtime hoặc trước commit split.
 - Regression risk lên các lane khác.
 - Acceptance criteria từng item: pass/fail/blocker.
 

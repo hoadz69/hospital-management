@@ -8,7 +8,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Task nho backend: doc `docs/current-task.md`, `docs/current-task.backend.md`, `temp/plan.backend.md`, `rules/coding-rules.md`, `rules/backend-coding-rules.md`; them `rules/database-rules.md` hoac `rules/backend-testing-rules.md` neu scope can.
 - Task docs/workflow/Lead/full-team/cross-lane: doc `docs/agent-playbook.md` va agent docs lien quan.
 - `docs/archive/**` va `temp/archive/**` la cold storage. Khong doc trong task thuong ngay, khong dua vao default reading list. Chi doc khi owner yeu cau ro, active file tro toi section archive cu the, hoac can bang chung debug cu.
-- `.claude/agents/**` khong doc trong Codex task thuong ngay; do la wrapper cho Claude.
+- `.claude/**` la wrapper rieng cho Claude Code; Codex khong doc trong task thuong ngay.
 - `docs/codex-setup.md` chi doc khi setup Codex/MCP/tooling.
 - `clinic_saas_report.md` va `architech.txt` chi doc full khi doi huong product/architecture hoac task can source-of-truth architecture.
 - Figma/web/browser chi dung khi owner yeu cau Figma/visual/research, task restyle lon, screenshot cho thay UI lech, hoac chuan bi commit UI lon.
@@ -26,14 +26,11 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Agent details cho Codex: `docs/agents/*.md`.
 - Rules theo scope: `rules/*.md`.
 
-## GitNexus Auto-Use
+## Code Navigation / Impact
 
-- Codex tu quyet dinh dung GitNexus theo `docs/codex-setup.md`; owner khong can phan loai task lon/nho.
-- Truoc khi code neu task co blast radius khong ro, cham API/route/store/shared package/backend shared/tenant-security/DB/refactor/bug chua ro nguon: chay `gitnexus status` va query/context/impact phu hop.
-- Khi verify/review diff code runtime hoac truoc commit split: chay `gitnexus detect-changes --scope all` neu GitNexus san sang.
-- Duoc bo qua voi docs nho, text/CSS cuc bo, file/dong da ro, hoac chi chay command verify.
-- Neu GitNexus loi/unavailable: fallback `rg` + source lien quan va report ngan; khong dung blocker chung chung de dung viec.
-- Khong refresh/commit metadata GitNexus rieng le neu khong can cho slice/commit. Neu detect HIGH/CRITICAL do full dirty/range rong, report expected scope + dirty noise ngan va tiep tuc commit split khi lane verify pass.
+- Tim symbol/caller bang `git grep -n` (hoac `rg` neu may co) + doc source lien quan. GitNexus da go khoi repo (2026-12-05) vi khong trace duoc DI/CQRS C# va HTTP giua microservices.
+- Truoc khi sua interface/contract/DTO/shared package/tenant-security/route/store: grep noi implement/inject/goi, ke ca frontend API client neu la HTTP contract; ghi blast radius ngan trong report.
+- Compiler la impact check chinh: backend `dotnet build backend/ClinicSaaS.Backend.sln`, frontend `npm --prefix frontend run typecheck`.
 
 ## Guardrails Bat Buoc
 
@@ -59,7 +56,7 @@ File bootstrap bat buoc cho Codex/Claude/coding agents trong repo `hospital-mana
 - Default guardrail: khong stage/commit/push khi owner chua yeu cau ro.
 - Neu prompt hien tai, active goal, hoac owner context da yeu cau commit cadence/chia commit, agent phai commit sau moi slice verified hoac khi diff code cham khoang 5+ file runtime/test/docs lien quan.
 - Commit split theo tri thuc/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test. Khong gom cross-lane neu co the tach.
-- Truoc commit code runtime phai chay verify dung lane va GitNexus detect neu san sang; detect HIGH/CRITICAL do full dirty/range rong phai report, sau do tiep tuc commit split neu lane verify pass.
+- Truoc commit code runtime phai chay verify dung lane (backend build+test hoac frontend typecheck+build) va `git diff --check`.
 - Khong push neu owner chua yeu cau ro. Khong stage screenshot/log/generated artifact, secret, local env, `.claude/settings.local.json`, hoac dirty owner/unrelated.
 
 ## Lane Rule
@@ -147,47 +144,3 @@ temp/
 - Frontend target: Vue 3, Vite, TypeScript, Pinia, Vue Router, shared UI package.
 - Backend target: .NET microservices theo Clean Architecture.
 - Data strategy: PostgreSQL, MongoDB, Redis, Kafka/Event Bus khi can scale, SignalR/WebSocket du kien cho realtime.
-
-<!-- gitnexus:start -->
-# GitNexus — Code Intelligence
-
-This project is indexed by GitNexus as **hospital-management** (12725 symbols, 28964 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
-
-> If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
-
-## Always Do
-
-- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
-- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
-- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
-- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
-- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
-
-## Never Do
-
-- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
-- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
-- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
-
-## Resources
-
-| Resource | Use for |
-|----------|---------|
-| `gitnexus://repo/hospital-management/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/hospital-management/clusters` | All functional areas |
-| `gitnexus://repo/hospital-management/processes` | All execution flows |
-| `gitnexus://repo/hospital-management/process/{name}` | Step-by-step execution trace |
-
-## CLI
-
-| Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->

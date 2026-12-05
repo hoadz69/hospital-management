@@ -4,7 +4,6 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
 
 ## Bat dau
 
-- Dung Superpowers neu co: `using-superpowers`, `requesting-code-review`, `writing-plans`/`executing-plans`, `systematic-debugging`, `verification-before-completion`.
 - Chay:
   ```powershell
   git status --branch --short
@@ -31,12 +30,11 @@ Chay Full Team Mode cho repo `hospital-management`. Day la lenh hanh dong that: 
 - Khong hardcode tenant/user/security context, secret, IP, token, connection string.
 - Khong revert/xoa thay doi cua owner; chi stage file dung scope.
 
-## GitNexus
+## Code Navigation
 
-- Dung GitNexus khi cham API/route/store/shared/backend shared/tenant-security/DB/refactor/bug chua ro nguon.
-- Truoc khi sua symbol co blast radius: chay impact analysis va report ngan risk.
-- Truoc commit code runtime: `gitnexus detect-changes --scope all` neu san sang.
-- Neu GitNexus loi/stale/unavailable: fallback `rg` + source lien quan va report ngan.
+- Dung `git grep`/`rg` + doc source khi cham API/route/store/shared/backend shared/tenant-security/DB/refactor/bug chua ro nguon.
+- Impact check chinh la compiler: `dotnet build` / `npm --prefix frontend run typecheck`.
+- Truoc commit code runtime: `git diff --check`.
 
 ## Figma/UI
 

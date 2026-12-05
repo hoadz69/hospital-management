@@ -30,7 +30,7 @@ Long plan direction written back to active backend plan:
 
 | Order | Slice | Why | Test policy |
 |---:|---|---|---|
-| 1 | `BE-CAT-STAFF-SCHEDULE-AUDIT-01` | Staff schedule/service assignment already mutates tenant-owned data; add provider-free audit row in the same transaction before provider notification fan-out. | No FE/BE test/build; run GitNexus impact, `git diff --check`, and `gitnexus detect-changes`. |
+| 1 | `BE-CAT-STAFF-SCHEDULE-AUDIT-01` | Staff schedule/service assignment already mutates tenant-owned data; add provider-free audit row in the same transaction before provider notification fan-out. | No FE/BE test/build; run `git grep` impact check and `git diff --check`. |
 | 2 | `FE-CAT-STAFF-SCHEDULE-AUDIT-WIRE-01` | After backend contract exists, Clinic Admin can send explicit audit reason/requestedBy without changing UI layout. | No FE typecheck/build; source review + diff check only. |
 | 3 | `BE-REPORTS-EXPORT-AUDIT-01` | Reports export currently local; persist provider-free export request/audit before aggregation provider work. | No BE tests/build; source guard only. |
 | 4 | `BE-NOTIFICATION-DELIVERY-OUTBOX-01` | Notification preferences/test probe exist; add provider-free delivery outbox before SMTP/SMS/Zalo provider enablement. | No runtime provider smoke. |
@@ -39,14 +39,13 @@ Long plan direction written back to active backend plan:
 
 Current no-test rule:
 - Do not run `dotnet test`, `dotnet build`, `npm run typecheck`, `npm run build`, browser smoke, or backend runtime smoke.
-- Allowed guards: `git status`, `git diff --stat`, `git diff --check`, `gitnexus impact`, `gitnexus detect-changes`, source grep/read.
+- Allowed guards: `git status`, `git diff --stat`, `git diff --check`, source grep/read.
 - If a slice touches DB/API contract, document skipped migration/runtime proof clearly.
 
 Commit policy for this owner update:
 - Owner explicitly asked "làm 1 lượt đi rồi hẵng commit", so after one completed source-local loop, stage only in-scope files and commit once.
 - Do not push.
 - Do not stage generated logs/screenshots/artifacts.
-- Existing GitNexus metadata changes in `AGENTS.md`/`CLAUDE.md` are reported separately unless they are intentionally included in the docs/workflow commit scope.
 
 ## Session Update - 2026-05-25 Plan Load Reduction
 

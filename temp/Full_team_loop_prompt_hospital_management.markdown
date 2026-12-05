@@ -16,7 +16,7 @@ Mac dinh cua prompt nay la **Full Team Budget Mode**: van tu duy theo Lead/Archi
   git diff --stat
   git log -3 --oneline
   ```
-- Bo qua dirty/untracked owner khong lien quan nhu `.kiro/`, `tools/`, prompt file tru khi owner yeu cau sua prompt.
+- Bo qua dirty/untracked owner khong lien quan nhu `tools/`, prompt file tru khi owner yeu cau sua prompt.
 - Neu `dotnet` trong PATH loi "No .NET SDKs were found", dung explicit SDK:
   ```powershell
   $dotnet = "C:\Program Files\dotnet\dotnet.exe"
@@ -53,7 +53,7 @@ Mac dinh cua prompt nay la **Full Team Budget Mode**: van tu duy theo Lead/Archi
 - Default guardrail van la khong stage/commit/push khi owner chua yeu cau ro.
 - Khi owner/active goal da yeu cau commit cadence, `chia commit`, hoac "lam den dau commit den do", Lead phai stage/commit sau moi slice verified hoac khi diff code cham khoang 5+ file runtime/test/docs lien quan.
 - Moi commit phai theo tri thuc/scope: backend/runtime, frontend UI/API, DB/migration, DevOps, docs/workflow, QA/test. Khong gom frontend + backend + docs neu co the tach hop ly.
-- Truoc commit code runtime phai chay verify dung lane va `gitnexus detect-changes --scope all` neu san sang. Neu detect risk HIGH/CRITICAL do tong dirty/range rong, van duoc commit split sau khi da report va verify lane pass.
+- Truoc commit code runtime phai chay verify dung lane va `git diff --check`.
 - Khong push neu owner chua yeu cau ro. Khong stage screenshot/log/generated artifacts hoac dirty owner/unrelated.
 
 ## Runtime / Smoke
@@ -109,14 +109,11 @@ Mac dinh cua prompt nay la **Full Team Budget Mode**: van tu duy theo Lead/Archi
 - Source-shape tests la smoke guard, khong thay the runtime/server smoke cho migration/repository behavior khi slice co DB side effect that.
 - Neu focused test fail nhung full `--no-build` pass, coi focused fail la su that va build/test lai dung thu tu.
 
-## GitNexus
+## Code Navigation
 
-- Dung GitNexus khi cham API/route/store/shared/backend shared/tenant-security/DB/refactor/bug chua ro nguon.
-- Truoc khi sua symbol co blast radius: chay impact va report risk ngan.
-- Truoc commit code runtime: `gitnexus detect-changes --scope all` neu san sang.
-- Neu GitNexus stale/unavailable: `npx gitnexus analyze`; neu van loi thi fallback `rg` hep va report.
-- Khong refresh/commit metadata GitNexus rieng le neu owner khong yeu cau hoac khong can cho commit split. Metadata dirty nho trong `AGENTS.md`/`CLAUDE.md` duoc report la dirty rieng neu khong thuoc slice.
-- Neu detect HIGH/CRITICAL do full dirty/range rong, report ngan expected scope + dirty noise, roi verify lane targeted; khong de detect rong lam ket thuc loop neu bang chung lane pass.
+- Dung `git grep`/`rg` + doc source khi cham API/route/store/shared/backend shared/tenant-security/DB/refactor/bug chua ro nguon.
+- Impact check chinh la compiler: `dotnet build` / `npm --prefix frontend run typecheck`.
+- Truoc commit code runtime: `git diff --check`.
 
 ## Docs / Handoff Budget
 

@@ -18,7 +18,3 @@
 ## Realtime (SignalR)
 
 - Kết nối WebSocket từ trình duyệt không gửi được header `X-Tenant-Id`, nên hub sẽ trả 400 thiếu tenant context. Cần truyền tenant qua JWT (`accessTokenFactory`) và bật đọc token ở pipeline trước khi nối frontend (xem `docs/architecture/service-boundaries.md`).
-
-## Shell
-
-- Mỗi lệnh PowerShell in cảnh báo thiếu `tools\kiro-rotator\kiro-profile.ps1`: lỗi profile cá nhân của máy, vô hại; exit code của lệnh vẫn chính xác.
