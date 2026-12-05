@@ -60,13 +60,8 @@ public sealed class ClinicEventsHub : Hub
     /// <returns>Tên tenant group đã được gắn cho kết nối hiện tại.</returns>
     public async Task<string> JoinTenantChannelAsync(Guid tenantId, string role)
     {
-        var resolvedTenantId = ResolveTenantId();
-        if (resolvedTenantId != Guid.Empty && resolvedTenantId != tenantId)
-        {
-            throw new HubException("Requested tenant id does not match the active connection tenant context.");
-        }
-
-        var validation = _validator.Validate(tenantId, role);
+        // Luôn so khớp với tenant context của kết nối; không cho client tự chọn tenant khi context rỗng.
+        var validation = _validator.ValidateJoin(ResolveTenantId(), tenantId, role);
         if (!validation.IsSuccess)
         {
             throw new HubException(validation.Error.Message);

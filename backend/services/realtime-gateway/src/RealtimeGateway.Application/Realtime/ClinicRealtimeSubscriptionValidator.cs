@@ -20,7 +20,11 @@ public sealed record ClinicRealtimeSubscriptionContext(
 /// </summary>
 public sealed class ClinicRealtimeSubscriptionValidator
 {
-    private static readonly HashSet<string> AllowedRoles = new(RoleNames.All, StringComparer.OrdinalIgnoreCase);
+    // Kênh clinic-events chứa lịch hẹn, thông báo và KPI nội bộ của phòng khám,
+    // nên chỉ vai trò quản trị (owner/clinic admin) được đăng ký; public.tenant (website công khai) bị chặn.
+    private static readonly HashSet<string> AllowedRoles = new(
+        [RoleNames.OwnerSuperAdmin, RoleNames.ClinicAdmin],
+        StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Kiểm tra tenantId và vai trò của kết nối realtime trước khi cho phép tham gia tenant group.
@@ -64,6 +68,28 @@ public sealed class ClinicRealtimeSubscriptionValidator
             tenantId,
             normalizedRole!,
             TenantRealtimeGroup.ForTenant(tenantId)));
+    }
+
+    /// <summary>
+    /// Kiểm tra yêu cầu tham gia kênh tenant tường minh: tenant yêu cầu phải trùng tenant context của kết nối.
+    /// Kết nối không có tenant context hợp lệ luôn bị từ chối (không cho client tự chọn tenant).
+    /// </summary>
+    /// <param name="connectionTenantId">Tenant đã resolve từ pipeline HTTP (header hoặc JWT claim) của kết nối.</param>
+    /// <param name="requestedTenantId">Tenant client yêu cầu tham gia.</param>
+    /// <param name="role">Vai trò RBAC của kết nối realtime.</param>
+    /// <returns>Kết quả chứa <see cref="ClinicRealtimeSubscriptionContext"/> nếu hợp lệ hoặc lỗi validation chi tiết.</returns>
+    public Result<ClinicRealtimeSubscriptionContext> ValidateJoin(Guid connectionTenantId, Guid requestedTenantId, string? role)
+    {
+        if (connectionTenantId == Guid.Empty || connectionTenantId != requestedTenantId)
+        {
+            return Result<ClinicRealtimeSubscriptionContext>.Failure(RealtimeGatewayErrors.Validation(
+                new Dictionary<string, string[]>
+                {
+                    ["tenantId"] = ["Requested tenant id must match the active connection tenant context."]
+                }));
+        }
+
+        return Validate(requestedTenantId, role);
     }
 }
 

@@ -47,6 +47,7 @@ public sealed class RealtimeGatewayTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("guest.anonymous")]
+    [InlineData(RoleNames.PublicTenant)]
     public void SubscriptionValidator_InvalidRole_ReturnsValidationFailure(string? invalidRole)
     {
         var validator = new ClinicRealtimeSubscriptionValidator();
@@ -66,7 +67,6 @@ public sealed class RealtimeGatewayTests
     [Theory]
     [InlineData(RoleNames.OwnerSuperAdmin)]
     [InlineData(RoleNames.ClinicAdmin)]
-    [InlineData(RoleNames.PublicTenant)]
     public void SubscriptionValidator_ValidTenantAndRole_ReturnsExpectedTenantGroup(string role)
     {
         var validator = new ClinicRealtimeSubscriptionValidator();
@@ -79,6 +79,39 @@ public sealed class RealtimeGatewayTests
         Assert.Equal(tenantId, result.Value!.TenantId);
         Assert.Equal(role, result.Value.Role);
         Assert.Equal(TenantRealtimeGroup.ForTenant(tenantId), result.Value.TenantGroup);
+    }
+
+    /// <summary>
+    /// Xác nhận yêu cầu join kênh bị từ chối khi kết nối không có tenant context hoặc tenant yêu cầu khác tenant của kết nối.
+    /// </summary>
+    [Fact]
+    public void SubscriptionValidator_JoinWithMissingOrMismatchedConnectionTenant_ReturnsValidationFailure()
+    {
+        var validator = new ClinicRealtimeSubscriptionValidator();
+        var requestedTenantId = Guid.NewGuid();
+
+        var missingContext = validator.ValidateJoin(Guid.Empty, requestedTenantId, RoleNames.ClinicAdmin);
+        var crossTenant = validator.ValidateJoin(Guid.NewGuid(), requestedTenantId, RoleNames.ClinicAdmin);
+
+        Assert.False(missingContext.IsSuccess);
+        Assert.Contains("tenantId", missingContext.Error.Details!.Keys);
+        Assert.False(crossTenant.IsSuccess);
+        Assert.Contains("tenantId", crossTenant.Error.Details!.Keys);
+    }
+
+    /// <summary>
+    /// Xác nhận yêu cầu join kênh hợp lệ khi tenant yêu cầu trùng tenant context của kết nối.
+    /// </summary>
+    [Fact]
+    public void SubscriptionValidator_JoinWithMatchingConnectionTenant_ReturnsTenantGroup()
+    {
+        var validator = new ClinicRealtimeSubscriptionValidator();
+        var tenantId = Guid.NewGuid();
+
+        var result = validator.ValidateJoin(tenantId, tenantId, RoleNames.ClinicAdmin);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(TenantRealtimeGroup.ForTenant(tenantId), result.Value!.TenantGroup);
     }
 
     /// <summary>
