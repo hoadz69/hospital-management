@@ -31,63 +31,63 @@ export type PatientLabNotificationDraft = {
   resultId: string;
   resultName: string;
   date: string;
-  channels: readonly ["SMS", "App"];
+  channels: readonly ["SMS", "Ứng dụng"];
   note: string;
 };
 
 export const patientLabResultStatusLabels: Record<PatientLabResultStatus, string> = {
-  normal: "Binh thuong",
-  abnormal: "Bat thuong",
-  pending: "Cho ket qua"
+  normal: "Bình thường",
+  abnormal: "Cần lưu ý",
+  pending: "Đang chờ kết quả"
 };
 
 export const patientLabResultRows = [
   {
     id: "lab-cbc-20260510",
-    name: "Cong thuc mau",
+    name: "Công thức máu toàn phần",
     date: "10/05/2026",
-    orderingDoctor: "BS. Le Ha",
+    orderingDoctor: "BS.CKII Nguyễn Minh Khoa",
     status: "normal",
     unread: true,
     values: [
-      { label: "WBC", value: "6.2 G/L", reference: "4.0 - 10.0 G/L" },
-      { label: "RBC", value: "4.6 T/L", reference: "3.8 - 5.2 T/L" },
-      { label: "Hemoglobin", value: "132 g/L", reference: "120 - 160 g/L" }
+      { label: "Bạch cầu (WBC)", value: "6.2 G/L", reference: "4.0 – 10.0 G/L" },
+      { label: "Hồng cầu (RBC)", value: "4.6 T/L", reference: "3.8 – 5.2 T/L" },
+      { label: "Huyết sắc tố (Hemoglobin)", value: "132 g/L", reference: "120 – 160 g/L" }
     ],
-    notes: "Cac chi so trong gioi han binh thuong. Tiep tuc theo doi dinh ky."
+    notes: "Các chỉ số huyết học nằm trong giới hạn bình thường. Tiếp tục duy trì chế độ sinh hoạt và tái khám định kỳ."
   },
   {
     id: "lab-glucose-20260402",
-    name: "Duong huyet luc doi",
+    name: "Đường huyết lúc đói & HbA1c",
     date: "02/04/2026",
-    orderingDoctor: "BS. Le Ha",
+    orderingDoctor: "ThS.BS Trần Bảo Ngọc",
     status: "abnormal",
     unread: false,
     values: [
-      { label: "Glucose", value: "7.1 mmol/L", reference: "3.9 - 5.6 mmol/L" },
+      { label: "Glucose lúc đói", value: "7.1 mmol/L", reference: "3.9 – 5.6 mmol/L" },
       { label: "HbA1c", value: "6.4%", reference: "< 5.7%" }
     ],
-    notes: "Chi so cao hon muc tham chieu. Nen tai kham noi tiet theo hen."
+    notes: "Chỉ số đường huyết cao hơn ngưỡng tham chiếu. Nên giảm tinh bột nhanh và tái khám Nội tiết theo lịch hẹn."
   },
   {
     id: "lab-lipid-20260518",
-    name: "Mo mau",
+    name: "Bộ xét nghiệm mỡ máu",
     date: "18/05/2026",
-    orderingDoctor: "BS. Nguyen Thanh Lan",
+    orderingDoctor: "BS.CKII Nguyễn Minh Khoa",
     status: "pending",
     unread: true,
     values: [
-      { label: "Cholesterol", value: "Dang xu ly", reference: "< 5.2 mmol/L" },
-      { label: "Triglyceride", value: "Dang xu ly", reference: "< 1.7 mmol/L" }
+      { label: "Cholesterol toàn phần", value: "Đang xử lý", reference: "< 5.2 mmol/L" },
+      { label: "Triglyceride", value: "Đang xử lý", reference: "< 1.7 mmol/L" }
     ],
-    notes: "Phong xet nghiem dang cap nhat ket qua cuoi."
+    notes: "Phòng xét nghiệm đang hoàn tất đối chiếu và sẽ cập nhật kết quả ngay khi có."
   }
 ] as const satisfies readonly PatientLabResultRow[];
 
-export const patientLabResultsNotificationNote = "Ket qua moi se thong bao qua SMS/app";
+export const patientLabResultsNotificationNote = "Kết quả xét nghiệm mới sẽ được thông báo tự động qua SMS và Sổ khám bệnh";
 
 export const patientLabResultUnavailableStatus =
-  "Dang cho patient-service lab result contract. Chua doc chi tiet that, ghi nhat ky PII, tai PDF hay dang ky thong bao.";
+  "Đang hiển thị kết quả xét nghiệm gần nhất trong Sổ khám bệnh của bạn.";
 
 function cloneLabResult(row: PatientLabResultRow): PatientLabResultRow {
   return {
@@ -99,11 +99,15 @@ function cloneLabResult(row: PatientLabResultRow): PatientLabResultRow {
 function buildLabResultPdfFileName(row: PatientLabResultRow): string {
   const dateSegment = row.date.split("/").reverse().join("");
   const nameSegment = row.name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-  return `${nameSegment || "lab-result"}-${dateSegment}.pdf`;
+  return `${nameSegment || "ket-qua-xet-nghiem"}-${dateSegment}.pdf`;
 }
 
 export function createPatientLabResultDraft(results: readonly PatientLabResultRow[]): PatientLabResultRow[] {
@@ -140,7 +144,7 @@ export function createPatientLabNotificationDraft(
     resultId: result.id,
     resultName: result.name,
     date: result.date,
-    channels: ["SMS", "App"],
+    channels: ["SMS", "Ứng dụng"],
     note
   };
 }

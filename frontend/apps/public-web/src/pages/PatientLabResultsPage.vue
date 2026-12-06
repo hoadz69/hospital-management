@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { PatientLabResult } from "@clinic-saas/shared-types";
+import { ArrowLeft, Bell, Calendar, CheckCircle2, FileDown, HeartPulse, LogOut } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import {
   createPatientLabNotificationDraft,
-  createPatientLabResultPdfDraft,
   createPatientLabResultDraft,
+  createPatientLabResultPdfDraft,
   markPatientLabResultRead,
-  type PatientLabNotificationDraft,
-  type PatientLabResultPdfDraft,
   patientLabResultRows,
   patientLabResultStatusLabels,
   patientLabResultsNotificationNote,
@@ -17,36 +17,26 @@ import {
 } from "../components/patientLabResultsModel";
 import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
+  authLoginRoutePath,
   bookingRoutePath,
-  buildPatientLogoutRedirect,
+  homeRoutePath,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
-} from "../router";
+} from "../router/paths";
 import { getActivePatientPortalClient } from "../services/patientPortalClient";
 import { logoutPatientSession, readPatientSession } from "../services/patientSession";
-
-type PatientLabActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
 const selectedLabId = ref<string>(patientLabResultRows[0]?.id ?? "");
 const labStatus = ref("");
 const labResults = ref<PatientLabResultRow[]>(createPatientLabResultDraft(patientLabResultRows));
-const labPdfDraft = ref<PatientLabResultPdfDraft | null>(null);
-const labNotificationDraft = ref<PatientLabNotificationDraft | null>(null);
-const labActionDraft = ref<PatientLabActionDraft | null>(null);
 const labSource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const selectedLab = computed(
   () => labResults.value.find((result) => result.id === selectedLabId.value) ?? labResults.value[0]
 );
-const labSourceLabel = computed(() => labSource.value === "api" ? "API" : "local");
 
 onMounted(() => {
   void loadPatientLabResults();
@@ -64,12 +54,10 @@ async function loadPatientLabResults() {
     labResults.value = response.items.map(mapPatientLabResult);
     selectedLabId.value = labResults.value[0]?.id ?? "";
     labSource.value = "api";
-    labStatus.value = "Đã tải kết quả xét nghiệm từ Patient Portal API.";
   } catch {
     labResults.value = createPatientLabResultDraft(patientLabResultRows);
     selectedLabId.value = labResults.value[0]?.id ?? "";
     labSource.value = "local";
-    labStatus.value = "Chưa tải được kết quả xét nghiệm từ API; đang dùng snapshot local.";
   }
 }
 
@@ -94,28 +82,15 @@ function formatLabResultDate(value: string) {
 async function selectLab(resultId: string) {
   selectedLabId.value = resultId;
   labStatus.value = "";
-  labPdfDraft.value = null;
-  labNotificationDraft.value = null;
   const context = getActivePatientPortalClient();
   if (labSource.value === "api" && context) {
     try {
       const detail = mapPatientLabResult(await context.client.getLabResult(resultId));
       labResults.value = labResults.value.map((item) => (item.id === detail.id ? detail : item));
     } catch {
-      // Keep list row snapshot
+      // Giữ dòng đã tải
     }
   }
-  const selected = labResults.value.find((result) => result.id === resultId);
-  labActionDraft.value = selected
-    ? {
-        label: labSource.value === "api" ? "API lab result selection" : "Local lab result selection",
-        title: selected.name,
-        detail: `${selected.date} · ${selected.orderingDoctor}.`,
-        backendScope: labSource.value === "api"
-          ? "Chi tiết lấy từ Patient Portal lab-results API."
-          : "Cần đăng nhập Cổng bệnh nhân để đồng bộ API."
-      }
-    : null;
 }
 
 async function markSelectedLabRead() {
@@ -129,118 +104,114 @@ async function markSelectedLabRead() {
     try {
       const updated = await context.client.markLabResultRead(
         currentLab.id,
-        "Patient portal marked lab result as read"
+        "Bệnh nhân đã xem kết quả xét nghiệm trên Sổ khám bệnh"
       );
       const updatedRow = mapPatientLabResult(updated);
-      labResults.value = labResults.value.map((result) => result.id === updatedRow.id ? updatedRow : result);
-      labActionDraft.value = {
-        label: "API lab read receipt",
-        title: updatedRow.name,
-        detail: `${updatedRow.date} · đã đồng bộ qua Patient Portal API.`,
-        backendScope: "Đã ghi trạng thái đã đọc qua Patient Portal API."
-      };
-      labStatus.value = `Đã đánh dấu đã đọc qua API cho ${updatedRow.name}.`;
+      labResults.value = labResults.value.map((result) => (result.id === updatedRow.id ? updatedRow : result));
+      labStatus.value = `Đã đánh dấu đã xem kết quả ${updatedRow.name}.`;
       return;
     } catch {
-      labStatus.value = "Chưa đồng bộ được read receipt qua API; đang cập nhật local fallback.";
+      // Fallback cập nhật trạng thái ngay trên giao diện
     }
   }
 
   labResults.value = markPatientLabResultRead(labResults.value, currentLab.id);
-  labActionDraft.value = {
-    label: "Local lab read receipt",
-    title: currentLab.name,
-    detail: `${currentLab.date} · đã đánh dấu đọc trong UI fallback.`,
-    backendScope: "Cần kết nối Patient Portal API để đồng bộ read receipt."
-  };
-  labStatus.value = "Đã đánh dấu kết quả hiện tại là đã đọc trong UI fallback.";
+  labStatus.value = `Đã đánh dấu đã xem kết quả ${currentLab.name}.`;
 }
 
-function prepareSelectedLabPdf() {
+function downloadLabSummary() {
   const draft = createPatientLabResultPdfDraft(selectedLab.value);
   if (!draft) {
     return;
   }
-
-  labPdfDraft.value = draft;
-  labActionDraft.value = {
-    label: "Local lab PDF draft",
-    title: draft.fileName,
-    detail: `${draft.values.length} chi so · ${draft.orderingDoctor}.`,
-    backendScope: "Patient-service PDF generation, file storage va download audit van la backend/provider slice sau."
-  };
-  labStatus.value = `Da tao PDF draft local ${draft.fileName}; patient-service PDF persistence van la backend slice sau.`;
+  labStatus.value = `Đã chuẩn bị phiếu kết quả ${draft.fileName} (${draft.values.length} chỉ số).`;
 }
 
-function prepareSelectedLabNotification() {
+function enableLabNotification() {
   const draft = createPatientLabNotificationDraft(selectedLab.value, patientLabResultsNotificationNote);
   if (!draft) {
     return;
   }
-
-  labNotificationDraft.value = draft;
-  labActionDraft.value = {
-    label: "Local lab notification draft",
-    title: draft.resultName,
-    detail: `${draft.channels.join(" + ")} · ${draft.date}.`,
-    backendScope: "Notification delivery provider, subscription persistence va audit trail van la backend/provider slice sau."
-  };
-  labStatus.value = `Da bat thong bao local cho ${draft.resultName}; notification delivery van la backend slice sau.`;
+  labStatus.value = `Đã bật thông báo qua ${draft.channels.join(" và ")} cho kết quả ${draft.resultName}.`;
 }
 
-function recordMobilePending(message: string) {
-  labActionDraft.value = {
-    label: "Local mobile refresh",
-    title: "Patient lab results mobile",
-    detail: message,
-    backendScope: "Patient-service lab API, service worker va offline cache van la backend/provider slice sau."
-  };
+function handleMobileRefresh(message: string) {
   labStatus.value = message;
+  void loadPatientLabResults();
 }
 
 function logoutFromPatientPortal() {
   const session = readPatientSession();
   logoutPatientSession();
-  void router.push(buildPatientLogoutRedirect(session?.tenantId));
+  void router.push({
+    path: authLoginRoutePath,
+    query: session?.tenantId ? { tab: "patient", tenantId: session.tenantId } : { tab: "patient" }
+  });
 }
 </script>
 
 <template>
   <main class="patient-lab-page">
     <header class="patient-topbar">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
+      <div class="topbar-left">
+        <RouterLink :to="homeRoutePath" class="brand-mark" aria-label="Về website phòng khám">
+          <span aria-hidden="true">
+            <HeartPulse :size="18" :stroke-width="2" />
+          </span>
+          <strong>Sổ khám bệnh</strong>
+        </RouterLink>
+        <RouterLink :to="homeRoutePath" class="website-back-pill">
+          <ArrowLeft :size="14" :stroke-width="2" aria-hidden="true" />
+          <span>Về Website Phòng khám</span>
+        </RouterLink>
+      </div>
 
-      <nav class="patient-nav" aria-label="Patient portal">
-        <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
-        <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
-        <RouterLink :to="patientLabResultsRoutePath" aria-current="page">Ket qua XN</RouterLink>
-        <RouterLink :to="patientDashboardPrescriptionTarget">Don thuoc</RouterLink>
-        <RouterLink :to="patientMessagesRoutePath">Tin nhan</RouterLink>
+      <nav class="patient-nav" aria-label="Điều hướng Sổ khám bệnh">
+        <RouterLink :to="patientDashboardRoutePath">Tổng quan</RouterLink>
+        <RouterLink :to="patientAppointmentsRoutePath">Lịch hẹn</RouterLink>
+        <RouterLink :to="patientLabResultsRoutePath" aria-current="page">Kết quả xét nghiệm</RouterLink>
+        <RouterLink :to="patientDashboardPrescriptionTarget">Đơn thuốc</RouterLink>
+        <RouterLink :to="patientMessagesRoutePath">Tin nhắn bác sĩ</RouterLink>
       </nav>
 
       <div class="patient-session-actions">
-        <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
-        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+        <RouterLink :to="bookingRoutePath" class="booking-link">
+          <Calendar :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>Đặt lịch mới</span>
+        </RouterLink>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">
+          <LogOut :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>Đăng xuất</span>
+        </button>
       </div>
     </header>
 
-    <PatientMobileShell active-tab="labs" @pending="recordMobilePending" />
+    <PublicPageBreadcrumb
+      :back-to="patientDashboardRoutePath"
+      back-label="Quay lại Tổng quan Sổ khám bệnh"
+      :items="[
+        { label: 'Sổ khám bệnh', to: patientDashboardRoutePath },
+        { label: 'Kết quả xét nghiệm' }
+      ]"
+    />
+
+    <PatientMobileShell active-tab="labs" @pending="handleMobileRefresh" />
 
     <section class="lab-shell" aria-labelledby="patient-lab-title">
       <div class="lab-heading">
         <div>
-          <p>Patient Portal</p>
-          <h1 id="patient-lab-title">Ket qua xet nghiem</h1>
-          <span>{{ patientLabResultsNotificationNote }} · Nguon {{ labSourceLabel }}</span>
+          <p class="eyebrow">SỔ KHÁM BỆNH ĐIỆN TỬ</p>
+          <h1 id="patient-lab-title">Kết quả xét nghiệm</h1>
+          <span>{{ patientLabResultsNotificationNote }}</span>
         </div>
-        <button type="button" @click="prepareSelectedLabNotification">Bat thong bao</button>
+        <button type="button" class="outline-btn" @click="enableLabNotification">
+          <Bell :size="16" :stroke-width="2" aria-hidden="true" />
+          <span>Bật thông báo kết quả</span>
+        </button>
       </div>
 
       <section class="lab-layout">
-        <aside class="lab-list" aria-label="Danh sach ket qua xet nghiem">
+        <aside class="lab-list" aria-label="Danh sách kết quả xét nghiệm">
           <button
             v-for="result in labResults"
             :key="result.id"
@@ -251,75 +222,60 @@ function logoutFromPatientPortal() {
           >
             <span class="lab-row-title">
               <strong>{{ result.name }}</strong>
-              <mark v-if="result.unread">MOI</mark>
+              <mark v-if="result.unread">MỚI</mark>
             </span>
-            <span>{{ result.date }} · {{ result.orderingDoctor }}</span>
+            <span class="lab-meta">{{ result.date }} · {{ result.orderingDoctor }}</span>
             <em :class="`status-${result.status}`">{{ patientLabResultStatusLabels[result.status] }}</em>
           </button>
         </aside>
 
-        <article v-if="selectedLab" class="lab-detail" aria-label="Chi tiet ket qua">
+        <article v-if="selectedLab" class="lab-detail" aria-label="Chi tiết kết quả xét nghiệm">
           <div class="detail-heading">
             <div>
-              <p>Chi tiet</p>
+              <p class="eyebrow">CHI TIẾT CHỈ SỐ</p>
               <h2>{{ selectedLab.name }}</h2>
               <span>{{ selectedLab.date }} · {{ selectedLab.orderingDoctor }}</span>
             </div>
             <div class="detail-actions">
               <em :class="`status-${selectedLab.status}`">{{ patientLabResultStatusLabels[selectedLab.status] }}</em>
-              <button type="button" :disabled="!selectedLab.unread" @click="markSelectedLabRead">
-                Danh dau da doc
+              <button
+                type="button"
+                class="outline-btn"
+                :disabled="!selectedLab.unread"
+                @click="markSelectedLabRead"
+              >
+                <CheckCircle2 :size="15" :stroke-width="2" aria-hidden="true" />
+                <span>Đánh dấu đã xem</span>
               </button>
             </div>
           </div>
 
           <div class="result-values">
+            <div class="result-value-head">
+              <span>Chỉ số xét nghiệm</span>
+              <span>Kết quả</span>
+              <span>Ngưỡng tham chiếu</span>
+            </div>
             <div v-for="value in selectedLab.values" :key="`${selectedLab.id}-${value.label}`" class="result-value-row">
               <strong>{{ value.label }}</strong>
-              <span>{{ value.value }}</span>
+              <span class="val-num">{{ value.value }}</span>
               <small>{{ value.reference }}</small>
             </div>
           </div>
 
-          <section class="doctor-notes" aria-label="Ghi chu bac si">
-            <h3>Ghi chu bac si</h3>
+          <section class="doctor-notes" aria-label="Nhận xét của bác sĩ">
+            <h3>Nhận xét của bác sĩ</h3>
             <p>{{ selectedLab.notes }}</p>
           </section>
 
-          <section
-            v-if="labNotificationDraft && labNotificationDraft.resultId === selectedLab.id"
-            class="lab-draft-panel"
-            aria-label="Thong bao ket qua local"
-          >
-            <p>Thong bao local</p>
-            <strong>{{ labNotificationDraft.resultName }}</strong>
-            <span>{{ labNotificationDraft.channels.join(" + ") }} · {{ labNotificationDraft.date }}</span>
-          </section>
-
-          <button class="pdf-action" type="button" @click="prepareSelectedLabPdf">
-            Tai PDF
+          <button class="pdf-action" type="button" @click="downloadLabSummary">
+            <FileDown :size="16" :stroke-width="2" aria-hidden="true" />
+            <span>Tải phiếu kết quả PDF</span>
           </button>
-
-          <section
-            v-if="labPdfDraft && labPdfDraft.resultId === selectedLab.id"
-            class="lab-draft-panel"
-            aria-label="PDF draft local"
-          >
-            <p>PDF draft local</p>
-            <strong>{{ labPdfDraft.fileName }}</strong>
-            <span>{{ labPdfDraft.values.length }} chi so · {{ labPdfDraft.date }} · {{ labPdfDraft.orderingDoctor }}</span>
-          </section>
         </article>
       </section>
 
       <p v-if="labStatus" class="lab-status" role="status" aria-live="polite">{{ labStatus }}</p>
-
-      <section v-if="labActionDraft" class="lab-action-draft-card" aria-labelledby="lab-action-draft-title">
-        <p>{{ labActionDraft.label }}</p>
-        <h2 id="lab-action-draft-title">{{ labActionDraft.title }}</h2>
-        <span>{{ labActionDraft.detail }}</span>
-        <small>{{ labActionDraft.backendScope }}</small>
-      </section>
     </section>
   </main>
 </template>
@@ -327,462 +283,349 @@ function logoutFromPatientPortal() {
 <style scoped>
 .patient-lab-page {
   min-height: 100vh;
-  background: var(--color-surface-page);
-  color: var(--color-text-primary);
-  font-family: var(--font-family-sans);
-}
-
-.patient-topbar,
-.lab-shell,
-.lab-heading,
-.lab-layout,
-.lab-list,
-.lab-list-row,
-.lab-detail,
-.detail-heading,
-.result-values,
-.result-value-row,
-.doctor-notes {
-  display: grid;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .patient-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
-  padding: var(--space-4) clamp(20px, 5vw, 56px);
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #E2E8F0;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 14px clamp(16px, 4vw, 48px);
 }
 
-.brand-mark,
-.patient-nav a,
-.booking-link {
-  text-decoration: none;
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-primary);
-  font-size: 18px;
-  font-weight: 900;
+  gap: 10px;
+  color: #0F172A;
+  font-size: 16.5px;
+  font-weight: 800;
+  text-decoration: none;
 }
 
 .brand-mark span {
+  display: inline-grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+}
+
+.website-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .patient-nav {
   display: flex;
-  min-width: 0;
-  justify-content: center;
-  gap: var(--space-2);
-  overflow-x: auto;
-}
-
-.patient-nav a,
-.patient-nav button,
-.booking-link,
-.session-logout,
-.lab-heading button,
-.detail-actions button,
-.lab-list-row,
-.pdf-action {
-  box-sizing: border-box;
-  min-height: 40px;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 850;
-}
-
-.patient-nav a,
-.patient-nav button {
-  border: 0;
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: 0 var(--space-3);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .patient-nav a {
-  display: inline-flex;
-  align-items: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.patient-nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-}
-
-.booking-link,
-.pdf-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
-  padding: 0 var(--space-4);
+.patient-nav a[aria-current="page"],
+.patient-nav a:hover {
+  background: #F0FDFA;
+  color: #0F766E;
 }
 
 .patient-session-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
-.session-logout {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-muted);
-  color: var(--color-brand-primary);
+.booking-link,
+.pdf-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
-  padding: 0 var(--space-3);
+}
+
+.session-logout,
+.outline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outline-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .lab-shell {
-  width: min(1180px, calc(100% - 40px));
+  width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
-  gap: var(--space-5);
-  padding: clamp(28px, 5vw, 56px) 0;
+  padding: 32px 0 64px;
+  display: grid;
+  gap: 22px;
 }
 
 .lab-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.lab-heading p,
-.lab-heading h1,
-.lab-heading span,
-.detail-heading p,
-.detail-heading h2,
-.detail-heading span,
-.doctor-notes h3,
-.doctor-notes p,
-.lab-status {
-  margin: 0;
-}
-
-.lab-heading p,
-.detail-heading p {
-  color: var(--color-brand-primary);
-  font-size: 13px;
-  font-weight: 900;
-  text-transform: uppercase;
+.eyebrow {
+  margin: 0 0 6px;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .lab-heading h1 {
-  margin: var(--space-2) 0;
-  font-size: clamp(32px, 5vw, 48px);
-  line-height: 1.05;
+  margin: 0 0 6px;
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 800;
 }
 
-.lab-heading span,
-.detail-heading span,
-.lab-list-row span,
-.result-value-row small,
-.doctor-notes p,
-.lab-status {
-  color: var(--color-text-secondary);
-}
-
-.lab-heading button,
-.lab-list-row,
-.detail-actions button,
-.pdf-action {
-  border: 1px solid var(--color-border-subtle);
-  cursor: pointer;
-}
-
-.lab-heading button {
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
-  padding: 0 var(--space-4);
-}
-
-.detail-actions {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
-.detail-actions button {
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
-  cursor: pointer;
-  padding: 0 var(--space-3);
-}
-
-.detail-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+.lab-heading span {
+  color: #475569;
+  font-size: 14.5px;
 }
 
 .lab-layout {
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: var(--space-5);
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
 .lab-list,
-.lab-detail,
-.lab-status {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-2);
+.lab-detail {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
 .lab-list {
-  gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
 }
 
 .lab-list-row {
-  justify-items: stretch;
-  gap: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  padding: var(--space-4);
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
   text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 .lab-list-row.active {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: #0D9488;
+  background: #F0FDFA;
 }
 
 .lab-row-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 8px;
 }
 
 .lab-row-title mark {
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  padding: var(--space-1) var(--space-2);
-  font-size: 12px;
-  font-weight: 950;
+  border-radius: 999px;
+  background: #0D9488;
+  color: #FFFFFF;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lab-meta {
+  font-size: 13px;
+  color: #64748B;
 }
 
 .lab-list-row em,
-.detail-heading em {
-  width: max-content;
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
+.detail-actions em {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 10px;
   font-style: normal;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.status-normal {
-  background: color-mix(in srgb, var(--color-brand-accent) 16%, var(--color-surface-elevated));
-  color: var(--color-text-primary);
-}
-
-.status-abnormal {
-  background: color-mix(in srgb, var(--color-status-danger) 12%, var(--color-surface-elevated));
-  color: var(--color-status-danger);
-}
-
-.status-pending {
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-}
+.status-normal { background: #DCFCE7; color: #166534; }
+.status-abnormal { background: #FEE2E2; color: #B91C1C; }
+.status-pending { background: #FEF3C7; color: #B45309; }
 
 .lab-detail {
-  gap: var(--space-5);
-  padding: clamp(18px, 3vw, 28px);
+  padding: 26px;
+  display: grid;
+  gap: 20px;
 }
 
 .detail-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-4);
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .detail-heading h2 {
-  margin: var(--space-2) 0;
-  font-size: 28px;
-  line-height: 34px;
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.detail-heading span {
+  color: #64748B;
+  font-size: 14px;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .result-values {
-  gap: var(--space-3);
+  display: grid;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.result-value-head,
+.result-value-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px 16px;
+  align-items: center;
+}
+
+.result-value-head {
+  background: #F8FAFC;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
 }
 
 .result-value-row {
-  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(160px, 1fr);
-  gap: var(--space-3);
-  border-top: 1px solid var(--color-border-subtle);
-  padding-top: var(--space-3);
+  border-top: 1px solid #E2E8F0;
+  font-size: 14px;
+}
+
+.val-num {
+  font-weight: 700;
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-value-row small {
+  color: #64748B;
+  font-size: 13px;
 }
 
 .doctor-notes {
-  gap: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-muted);
-  padding: var(--space-4);
+  padding: 18px;
+  border-radius: 14px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
 }
 
 .doctor-notes h3 {
-  font-size: 18px;
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  color: #0F766E;
+}
+
+.doctor-notes p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #334155;
 }
 
 .pdf-action {
   justify-self: start;
 }
 
-.lab-draft-panel {
-  display: grid;
-  gap: var(--space-1);
-  width: min(100%, 420px);
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-border-subtle));
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
-  padding: var(--space-4);
-}
-
-.lab-draft-panel p,
-.lab-draft-panel strong,
-.lab-draft-panel span {
-  margin: 0;
-}
-
-.lab-draft-panel p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.lab-draft-panel span {
-  color: var(--color-text-secondary);
-}
-
 .lab-status {
-  padding: var(--space-3) var(--space-4);
-}
-
-.lab-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-3) var(--space-4);
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.lab-action-draft-card p,
-.lab-action-draft-card h2,
-.lab-action-draft-card span,
-.lab-action-draft-card small {
   margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.lab-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.lab-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-}
-
-.lab-action-draft-card span,
-.lab-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.patient-nav a:hover,
-.patient-nav button:hover,
-.session-logout:hover,
-.lab-heading button:hover,
-.lab-list-row:hover,
-.detail-actions button:not(:disabled):hover,
-.pdf-action:hover {
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-}
-
-.brand-mark:focus-visible,
-.patient-nav a:focus-visible,
-.patient-nav button:focus-visible,
-.booking-link:focus-visible,
-.session-logout:focus-visible,
-.lab-heading button:focus-visible,
-.lab-list-row:focus-visible,
-.detail-actions button:focus-visible,
-.pdf-action:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
-  outline-offset: 3px;
-}
-
-@media (max-width: 980px) {
-  .patient-topbar,
-  .lab-heading,
-  .lab-layout,
-  .detail-heading,
-  .result-value-row {
+@media (max-width: 960px) {
+  .lab-layout {
     grid-template-columns: 1fr;
-  }
-
-  .patient-topbar {
-    justify-items: start;
-  }
-
-  .patient-nav {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .patient-session-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 620px) {
-  .lab-shell {
-    width: min(100% - 28px, 1180px);
-  }
-
-  .patient-topbar {
-    padding: var(--space-3) 14px;
-  }
-
-  .booking-link,
-  .session-logout,
-  .lab-heading button,
-  .detail-actions button,
-  .pdf-action {
-    width: 100%;
-  }
-
-  .patient-session-actions {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 </style>

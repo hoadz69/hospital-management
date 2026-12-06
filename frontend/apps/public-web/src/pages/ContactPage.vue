@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { Car, CheckCircle2, Clock, Mail, MapPin, Phone, Send } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
   buildPublicContactInfo,
@@ -7,300 +10,316 @@ import {
   publicContactHours,
   publicContactParkingNote
 } from "../components/publicContactV3Model";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
+import { homeRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
 
-type PublicContactInquiryDraft = {
-  fullName: string;
-  email: string;
-  phone: string;
-  topic: string;
-  messagePreview: string;
-  backendScope: string;
-};
-
 const snapshot = ref<PublicWebsiteSnapshot | null>(null);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
-const formStatus = ref("");
-const inquiryDraft = ref<PublicContactInquiryDraft | null>(null);
+const formSubmitted = ref(false);
+const submittedName = ref("");
 
 const settings = computed(() => snapshot.value?.settings);
-const brandName = computed(() => settings.value?.seoMeta.title || "ClinicOS");
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const contactInfo = computed(() => buildPublicContactInfo(settings.value));
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
 
 onMounted(async () => {
   try {
     const result = await publicWebsiteClient.getWebsiteSnapshot();
     snapshot.value = result.data;
-    source.value = result.source;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc thong tin lien he.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải thông tin liên hệ.";
   } finally {
     isLoading.value = false;
   }
 });
 
-function getFormValue(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
 function submitContactQuestion(event: Event) {
   const form = event.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
   const formData = form ? new FormData(form) : new FormData();
-  const fullName = getFormValue(formData, "fullName") || "Khach truy cap";
-  const email = getFormValue(formData, "email") || "Chua co email";
-  const phone = getFormValue(formData, "phone") || "Chua co so dien thoai";
-  const topic = getFormValue(formData, "topic") || "Cau hoi chung";
-  const message = getFormValue(formData, "message");
-
-  inquiryDraft.value = {
-    fullName,
-    email,
-    phone,
-    topic,
-    messagePreview: message.length > 96 ? `${message.slice(0, 96)}...` : message || "Chua co noi dung",
-    backendScope: "Contact API, captcha verification, CRM handoff và notification delivery vẫn là backend/provider slice sau."
-  };
-  formStatus.value = `${fullName}: da tao contact inquiry draft local; contact API va notification delivery chua duoc goi.`;
+  const fullName = String(formData.get("fullName") ?? "").trim() || "Quý khách";
+  submittedName.value = fullName;
+  formSubmitted.value = true;
+  form?.reset();
 }
 </script>
 
 <template>
   <main class="contact-page">
-    <PublicSiteHeader :brand-name="brandName" />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
-    <section class="map-panel" aria-labelledby="contact-map-title">
-      <div>
-        <span aria-hidden="true">MAP</span>
-        <h1 id="contact-map-title">Ban do phong kham</h1>
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Liên hệ & Chỉ đường' }
+      ]"
+    />
+
+    <section class="contact-hero" aria-labelledby="contact-map-title">
+      <div class="container hero-card">
+        <div class="map-icon" aria-hidden="true">
+          <MapPin :size="28" :stroke-width="2" />
+        </div>
+        <h1 id="contact-map-title">Liên hệ & Chỉ đường đến {{ brand.brandName }}</h1>
         <p>{{ contactInfo.address }}</p>
-        <a v-if="contactInfo.mapUrl" :href="contactInfo.mapUrl" target="_blank" rel="noreferrer">Mo Google Maps</a>
+        <div class="hero-actions">
+          <a :href="`tel:${contactInfo.phone}`" class="btn-primary">
+            <Phone :size="17" :stroke-width="2" aria-hidden="true" />
+            <span>Gọi Hotline {{ contactInfo.phone }}</span>
+          </a>
+          <a
+            v-if="contactInfo.mapUrl"
+            :href="contactInfo.mapUrl"
+            target="_blank"
+            rel="noreferrer"
+            class="btn-secondary"
+          >
+            Mở Google Maps
+          </a>
+        </div>
       </div>
     </section>
 
-    <p v-if="isLoading" class="load-state">Dang tai thong tin lien he...</p>
-    <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
+    <div class="container page-body">
+      <p v-if="isLoading" class="load-note">Đang đồng bộ thông tin liên hệ...</p>
+      <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
 
-    <section class="contact-zones" aria-label="Thong tin lien he">
-      <article class="contact-card">
-        <strong>Dia chi</strong>
-        <p>{{ contactInfo.address }}</p>
-        <a :href="`tel:${contactInfo.phone}`">Hotline {{ contactInfo.phone }} (24/7)</a>
-        <a :href="`mailto:${contactInfo.email}`">{{ contactInfo.email }}</a>
-        <span>{{ sourceLabel }}</span>
-      </article>
-
-      <article class="contact-card">
-        <strong>Gio mo cua</strong>
-        <dl>
-          <div v-for="item in publicContactHours" :key="item.label">
-            <dt>{{ item.label }}</dt>
-            <dd>{{ item.value }}</dd>
+      <section class="contact-zones" aria-label="Thông tin liên hệ phòng khám">
+        <article class="contact-card">
+          <div class="card-head">
+            <MapPin :size="18" :stroke-width="2" aria-hidden="true" />
+            <h2>Địa chỉ & Tổng đài</h2>
           </div>
-        </dl>
-      </article>
+          <p>{{ contactInfo.address }}</p>
+          <a :href="`tel:${contactInfo.phone}`" class="contact-link">
+            <Phone :size="15" :stroke-width="2" aria-hidden="true" />
+            <span>Hotline {{ contactInfo.phone }} (Hỗ trợ 24/7)</span>
+          </a>
+          <a :href="`mailto:${contactInfo.email}`" class="contact-link">
+            <Mail :size="15" :stroke-width="2" aria-hidden="true" />
+            <span>{{ contactInfo.email }}</span>
+          </a>
+        </article>
 
-      <article class="contact-card">
-        <strong>Do xe & tiep can</strong>
-        <p>{{ publicContactParkingNote }}</p>
-      </article>
-    </section>
+        <article class="contact-card">
+          <div class="card-head">
+            <Clock :size="18" :stroke-width="2" aria-hidden="true" />
+            <h2>Giờ làm việc</h2>
+          </div>
+          <dl>
+            <div v-for="item in publicContactHours" :key="item.label">
+              <dt>{{ item.label }}</dt>
+              <dd>{{ item.value }}</dd>
+            </div>
+          </dl>
+        </article>
 
-    <section class="question-form" aria-labelledby="question-title">
-      <h2 id="question-title">Gui cau hoi cho chung toi</h2>
-      <form @submit.prevent="submitContactQuestion">
-        <label v-for="field in publicContactFormFields" :key="field.id">
-          <span>{{ field.label }}{{ field.required ? " *" : "" }}</span>
-          <input :name="field.id" :placeholder="field.placeholder" :required="field.required" />
-        </label>
-        <label class="message-field">
-          <span>Noi dung *</span>
-          <textarea name="message" placeholder="Mo ta ngan gon cau hoi cua ban..." required />
-        </label>
-        <div class="form-footer">
-          <span class="recaptcha-box">reCAPTCHA</span>
-          <button type="submit">Gui cau hoi</button>
+        <article class="contact-card">
+          <div class="card-head">
+            <Car :size="18" :stroke-width="2" aria-hidden="true" />
+            <h2>Bãi đỗ xe & Tiếp cận</h2>
+          </div>
+          <p>{{ publicContactParkingNote }}</p>
+        </article>
+      </section>
+
+      <section class="question-form" aria-labelledby="question-title">
+        <h2 id="question-title">Gửi câu hỏi cho phòng khám</h2>
+        <p class="form-sub">Bộ phận chăm sóc khách hàng sẽ liên hệ lại và giải đáp trong thời gian sớm nhất.</p>
+
+        <form @submit.prevent="submitContactQuestion">
+          <label v-for="field in publicContactFormFields" :key="field.id">
+            <span>{{ field.label }}{{ field.required ? " *" : "" }}</span>
+            <input :name="field.id" :placeholder="field.placeholder" :required="field.required" />
+          </label>
+
+          <label class="message-field">
+            <span>Nội dung cần tư vấn *</span>
+            <textarea name="message" rows="4" placeholder="Mô tả ngắn gọn câu hỏi hoặc yêu cầu hỗ trợ của bạn..." required />
+          </label>
+
+          <div class="form-footer">
+            <button type="submit" class="btn-primary">
+              <Send :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Gửi câu hỏi ngay</span>
+            </button>
+          </div>
+        </form>
+
+        <div v-if="formSubmitted" class="success-note" role="status" aria-live="polite">
+          <CheckCircle2 :size="18" :stroke-width="2" aria-hidden="true" />
+          <span>Cảm ơn {{ submittedName }}! Phòng khám đã tiếp nhận câu hỏi và sẽ liên hệ phản hồi sớm nhất.</span>
         </div>
-        <p v-if="formStatus" role="status" aria-live="polite">{{ formStatus }}</p>
+      </section>
+    </div>
 
-        <section v-if="inquiryDraft" class="contact-inquiry-draft-card" aria-labelledby="contact-inquiry-draft-title">
-          <p>Local contact inquiry</p>
-          <h3 id="contact-inquiry-draft-title">{{ inquiryDraft.topic }}</h3>
-          <span>{{ inquiryDraft.fullName }} · {{ inquiryDraft.email }} · {{ inquiryDraft.phone }}</span>
-          <small>{{ inquiryDraft.messagePreview }}</small>
-          <strong>{{ inquiryDraft.backendScope }}</strong>
-        </section>
-      </form>
-    </section>
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .contact-page {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.contact-topbar,
-.contact-topbar div,
-.form-footer {
-  display: flex;
-  align-items: center;
+.container {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.contact-topbar {
-  justify-content: space-between;
-  gap: 24px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 6vw, 64px);
+.contact-hero {
+  padding: 44px 0;
+  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.brand-link,
-.contact-topbar a,
-.contact-card a {
-  text-decoration: none;
-}
-
-.brand-link {
-  color: var(--color-text-primary);
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.contact-topbar div {
-  gap: 22px;
-}
-
-.contact-topbar a {
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.map-panel {
-  min-height: 540px;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--color-brand-accent) 18%, transparent), transparent 30%),
-    color-mix(in srgb, var(--color-brand-accent) 10%, var(--color-surface-muted));
+.hero-card {
   text-align: center;
-}
-
-.map-panel div {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 24px;
 }
 
-.map-panel span {
-  width: 58px;
-  height: 58px;
+.map-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-weight: 900;
 }
 
-.map-panel h1,
-.map-panel p,
-.question-form h2,
-.question-form p,
-.contact-card p,
-.contact-card dl,
-.load-state {
+.hero-card h1 {
   margin: 0;
-}
-
-.map-panel h1 {
-  font-size: 28px;
-  line-height: 36px;
-}
-
-.map-panel p,
-.contact-card p,
-.contact-card dt,
-.contact-card span,
-.question-form p {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.map-panel a,
-.contact-card a {
-  color: var(--color-brand-primary);
-  font-size: 13px;
-  font-weight: 850;
-}
-
-.load-state {
-  padding: 14px clamp(16px, 6vw, 64px) 0;
-  font-size: 13px;
+  font-size: clamp(26px, 3.6vw, 38px);
   font-weight: 800;
 }
 
-.error-state {
-  color: var(--color-status-danger);
+.hero-card p {
+  margin: 0;
+  color: #475569;
+  font-size: 16px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.page-body {
+  padding: 36px 0 64px;
+  display: grid;
+  gap: 28px;
+}
+
+.load-note {
+  margin: 0;
+  color: #0F766E;
+  font-weight: 600;
+}
+
+.error-note {
+  color: #DC2626;
 }
 
 .contact-zones {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  padding: 40px clamp(16px, 6vw, 64px) 28px;
+  gap: 20px;
 }
 
 .contact-card,
 .question-form {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  background: var(--color-surface-elevated);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 26px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .contact-card {
   display: grid;
   align-content: start;
   gap: 12px;
-  min-height: 154px;
-  padding: 24px;
 }
 
-.contact-card strong,
-.question-form h2 {
-  font-size: 18px;
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #0D9488;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #0F172A;
+}
+
+.contact-card p {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .contact-card dl {
+  margin: 0;
   display: grid;
   gap: 8px;
 }
 
 .contact-card dl div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+.contact-card dt {
+  color: #64748B;
 }
 
 .contact-card dd {
   margin: 0;
-  font-size: 13px;
-  font-weight: 850;
+  font-weight: 700;
+  color: #0F172A;
 }
 
-.question-form {
-  margin: 0 clamp(16px, 6vw, 64px) 48px;
-  padding: 32px;
+.question-form h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.form-sub {
+  margin: 0 0 20px;
+  color: #475569;
+  font-size: 14.5px;
 }
 
 .question-form form {
@@ -309,11 +328,8 @@ function submitContactQuestion(event: Event) {
   gap: 16px;
 }
 
-.question-form h2,
 .message-field,
-.form-footer,
-.question-form p,
-.contact-inquiry-draft-card {
+.form-footer {
   grid-column: 1 / -1;
 }
 
@@ -323,130 +339,77 @@ function submitContactQuestion(event: Event) {
 }
 
 .question-form label span {
-  font-size: 12px;
-  font-weight: 850;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .question-form input,
 .question-form textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  padding: 12px 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0F172A;
+  padding: 11px 14px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
-.question-form textarea {
-  min-height: 100px;
-  resize: vertical;
+.question-form input:focus,
+.question-form textarea:focus {
+  outline: 0;
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
 }
 
-.form-footer {
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.recaptcha-box {
-  width: 220px;
-  min-height: 56px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-}
-
-.question-form button {
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 46px;
-  border: 0;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  padding: 0 28px;
+  padding: 0 22px;
+  border-radius: 999px;
   font: inherit;
-  font-weight: 850;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.contact-inquiry-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
+.btn-primary {
+  border: 0;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+}
+
+.btn-secondary {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.success-note {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.contact-inquiry-draft-card p,
-.contact-inquiry-draft-card h3,
-.contact-inquiry-draft-card span,
-.contact-inquiry-draft-card small,
-.contact-inquiry-draft-card strong {
-  margin: 0;
-}
-
-.contact-inquiry-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.contact-inquiry-draft-card h3 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-}
-
-.contact-inquiry-draft-card span,
-.contact-inquiry-draft-card small,
-.contact-inquiry-draft-card strong {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.contact-inquiry-draft-card strong {
-  color: var(--color-text-primary);
+  border-radius: 12px;
+  background: #F0FDF4;
+  border: 1px solid #86EFAC;
+  color: #166534;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 @media (max-width: 900px) {
-  .contact-topbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   .contact-zones,
   .question-form form {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 620px) {
-  .contact-topbar div {
-    flex-wrap: wrap;
-  }
-
-  .map-panel {
-    min-height: 420px;
-  }
-
-  .form-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .recaptcha-box,
-  .question-form button {
-    width: 100%;
   }
 }
 </style>

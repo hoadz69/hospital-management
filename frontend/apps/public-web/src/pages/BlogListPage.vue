@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ArrowRight, CheckCircle2 } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import type { StaffMember, WebsitePage, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
@@ -10,7 +12,7 @@ import {
   resolveClinicBrandInfo,
   type BlogCategory
 } from "../components/publicEditorialV3Model";
-import { bookingRoutePath } from "../router/paths";
+import { bookingRoutePath, homeRoutePath } from "../router/paths";
 import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const settings = ref<WebsiteSettings | null>(null);
@@ -84,6 +86,15 @@ onMounted(async () => {
   <main class="v3-blog-list-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Cẩm nang sức khỏe' }
+      ]"
+    />
+
     <!-- Eyebrow + H1 + Search + 7 Category Pills -->
     <section class="blog-hero">
       <div class="v3-container">
@@ -140,7 +151,10 @@ onMounted(async () => {
             <div class="doctor-badge">
               <span class="doc-avatar" aria-hidden="true">{{ featuredArticle.doctorInitials }}</span>
               <div>
-                <strong>{{ featuredArticle.doctorName }} ✓</strong>
+                <strong class="verified-doc">
+                  {{ featuredArticle.doctorName }}
+                  <CheckCircle2 :size="14" :stroke-width="2.2" aria-hidden="true" />
+                </strong>
                 <small>{{ featuredArticle.doctorTitle }}</small>
               </div>
             </div>
@@ -151,7 +165,8 @@ onMounted(async () => {
             <div class="featured-meta">
               <span>{{ featuredArticle.publishedAt }} · {{ featuredArticle.readTime }}</span>
               <RouterLink :to="`/blog/${encodeURIComponent(featuredArticle.slug)}`" class="read-more-btn">
-                Đọc bài viết →
+                <span>Đọc bài viết</span>
+                <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
               </RouterLink>
             </div>
           </div>
@@ -186,7 +201,8 @@ onMounted(async () => {
                 </div>
               </div>
               <RouterLink :to="`/blog/${encodeURIComponent(article.slug)}`" class="card-link">
-                Đọc tiếp →
+                <span>Đọc tiếp</span>
+                <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
               </RouterLink>
             </div>
           </article>
@@ -233,7 +249,17 @@ onMounted(async () => {
   min-height: 100vh;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
+}
+
+.verified-doc {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+}
+
+.verified-doc svg {
+  color: #0D9488;
 }
 
 .v3-container {
@@ -281,7 +307,7 @@ onMounted(async () => {
 }
 
 .hero-top h1 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(30px, 3.8vw, 42px);
   margin: 0 0 10px;
   max-width: 720px;
@@ -432,7 +458,7 @@ onMounted(async () => {
 
 .featured-content h2 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(22px, 2.5vw, 28px);
   line-height: 1.3;
 }
@@ -517,7 +543,7 @@ onMounted(async () => {
 
 .card-body h3 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: 17.5px;
   line-height: 24px;
 }
@@ -594,7 +620,7 @@ onMounted(async () => {
 }
 
 .newsletter-copy h2 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   margin: 0 0 10px;
   font-size: 24px;
 }

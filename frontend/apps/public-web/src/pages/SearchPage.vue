@@ -1,41 +1,35 @@
 <script setup lang="ts">
+import { ArrowRight, Check, Search, SlidersHorizontal } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import type { ClinicService, StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
-import { StatusPill } from "@clinic-saas/ui";
-import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import {
   buildPublicSearchResults,
   buildPublicSearchSpecialties,
   filterPublicSearchResults,
   publicSearchTabs,
-  type PublicSearchResultCard,
   type PublicSearchTab
 } from "../components/publicSearchResultsModel";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { blogListRoutePath, homeRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const router = useRouter();
 
-type SearchActionDraft = {
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
+const settings = ref<WebsiteSettings | null>(null);
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const searchQuery = ref(resolveQuery(route.query.q));
 const activeTab = ref<PublicSearchTab>(resolveTab(route.query.tab));
 const selectedSpecialties = ref<string[]>([]);
-const searchActionStatus = ref("");
-const searchActionDraft = ref<SearchActionDraft | null>(null);
 
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
-const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const allResults = computed(() => buildPublicSearchResults(services.value, staff.value));
 const specialties = computed(() => buildPublicSearchSpecialties(allResults.value));
 const filteredResults = computed(() =>
@@ -45,16 +39,17 @@ const filteredResults = computed(() =>
     specialties: selectedSpecialties.value
   })
 );
+
 const resultLabel = computed(() => {
   const count = filteredResults.value.length;
   const total = allResults.value.length;
-  if (activeTab.value === "Bai viet") {
-    return "Bai viet se hien thi trong dot cap nhat noi dung tiep theo.";
+  if (activeTab.value === "Bài viết") {
+    return "Bạn có thể xem toàn bộ bài viết chuyên môn tại Cẩm nang sức khỏe.";
   }
 
   return count > 0
-    ? `Hien thi 1-${count} trong ${total} ket qua`
-    : `Khong tim thay ket qua cho "${searchQuery.value || "tu khoa hien tai"}". Thu tu khoa khac.`;
+    ? `Hiển thị ${count} trên tổng số ${total} kết quả`
+    : `Không tìm thấy kết quả cho "${searchQuery.value || "từ khóa hiện tại"}".`;
 });
 
 watch(
@@ -67,15 +62,16 @@ watch(
 
 onMounted(async () => {
   try {
-    const [serviceResult, staffResult] = await Promise.all([
+    const [snapshotRes, serviceResult, staffResult] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
       publicWebsiteClient.listServices(),
       publicWebsiteClient.listStaff()
     ]);
+    settings.value = snapshotRes.data.settings;
     services.value = serviceResult.items;
     staff.value = staffResult.items;
-    source.value = serviceResult.source === "api" && staffResult.source === "api" ? "api" : "mock";
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc ket qua tim kiem.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải dữ liệu tìm kiếm.";
   } finally {
     isLoading.value = false;
   }
@@ -86,36 +82,12 @@ function resolveQuery(value: unknown) {
 }
 
 function resolveTab(value: unknown): PublicSearchTab {
-  return publicSearchTabs.includes(value as PublicSearchTab) ? value as PublicSearchTab : "Tat ca";
-}
-
-function recordSearchAction(
-  title: string,
-  detail: string,
-  backendScope = "Public search index, ranking, article search va server-side facets van la backend/CMS slice sau."
-) {
-  searchActionDraft.value = {
-    title,
-    detail,
-    backendScope
-  };
-  searchActionStatus.value = `${title}: ${detail}`;
-}
-
-function recordSearchBookingIntent() {
-  recordSearchAction(
-    "Search booking intent draft",
-    `${filteredResults.value.length} ket qua dang hien thi voi tab ${activeTab.value}; giu nguyen dieu huong /booking.`,
-    "Booking intent attribution tu public search, campaign source va abandoned-booking recovery van la backend/provider slice sau."
-  );
-}
-
-function recordSearchResultIntent(item: PublicSearchResultCard) {
-  recordSearchAction(
-    item.kind === "doctor" ? "Doctor result click draft" : "Service result click draft",
-    `${item.title}: da ghi nhan click local tu search result truoc khi dieu huong ${item.href}.`,
-    "Search click analytics, ranking feedback, result attribution va conversion audit persistence van la backend/CMS slice sau."
-  );
+  if (typeof value !== "string") return "Tất cả";
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "bác sĩ" || normalized === "bac si") return "Bác sĩ";
+  if (normalized === "dịch vụ" || normalized === "dich vu") return "Dịch vụ";
+  if (normalized === "bài viết" || normalized === "bai viet") return "Bài viết";
+  return publicSearchTabs.includes(value as PublicSearchTab) ? (value as PublicSearchTab) : "Tất cả";
 }
 
 function submitSearch() {
@@ -124,393 +96,292 @@ function submitSearch() {
     path: "/search",
     query: {
       q: query || undefined,
-      tab: activeTab.value === "Tat ca" ? undefined : activeTab.value
+      tab: activeTab.value === "Tất cả" ? undefined : activeTab.value
     }
   });
-  recordSearchAction(
-    query ? "Search query draft" : "Search reset draft",
-    query
-      ? `${query}: da cap nhat query local va URL; public search index/ranking API chua duoc goi.`
-      : "Da reset query search local; public search index/ranking API chua duoc goi."
-  );
 }
 
 function setTab(tab: PublicSearchTab) {
   activeTab.value = tab;
   submitSearch();
-  recordSearchAction(
-    "Search tab draft",
-    `${tab}: da chon tab search local; content index va article search API chua duoc goi.`
-  );
 }
 
 function toggleSpecialty(label: string) {
   selectedSpecialties.value = selectedSpecialties.value.includes(label)
     ? selectedSpecialties.value.filter((item) => item !== label)
     : [...selectedSpecialties.value, label];
-  recordSearchAction(
-    "Specialty facet draft",
-    `${label}: da cap nhat specialty filter local; server-side search facets chua duoc goi.`
-  );
 }
 
 function clearSearchFilters() {
   selectedSpecialties.value = [];
-  recordSearchAction(
-    "Clear facet draft",
-    "Da xoa specialty filters local; server-side search facets chua duoc goi."
-  );
+  searchQuery.value = "";
+  submitSearch();
 }
 </script>
 
 <template>
   <main class="search-page">
-    <PublicSiteHeader @booking-click="recordSearchBookingIntent()" />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
+
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Tìm kiếm' }
+      ]"
+    />
 
     <section class="search-hero" aria-labelledby="public-search-title">
-      <div class="heading-kicker">
-        <p>Tim kiem phong kham</p>
-        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+      <div class="container">
+        <span class="eyebrow">TÌM KIẾM NHANH · {{ brand.brandName }}</span>
+        <h1 id="public-search-title">Tìm bác sĩ, dịch vụ và chuyên khoa</h1>
+
+        <form class="search-box" role="search" @submit.prevent="submitSearch">
+          <Search :size="19" :stroke-width="2" class="search-icon" aria-hidden="true" />
+          <label for="public-search-input" class="sr-only">Từ khóa tìm kiếm</label>
+          <input
+            id="public-search-input"
+            v-model="searchQuery"
+            name="q"
+            placeholder="Nhập tên bác sĩ, dịch vụ hoặc chuyên khoa (ví dụ: Tim mạch, Nhi khoa)..."
+          />
+          <button type="submit">Tìm kiếm</button>
+        </form>
+
+        <p v-if="isLoading" class="load-note">Đang tìm kiếm dữ liệu...</p>
+        <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
       </div>
-      <h1 id="public-search-title">Tim bac si, dich vu, chuyen khoa</h1>
-      <form class="search-box" role="search" @submit.prevent="submitSearch">
-        <label for="public-search-input">Tu khoa</label>
-        <input
-          id="public-search-input"
-          v-model="searchQuery"
-          name="q"
-          placeholder="Tim bac si, dich vu, chuyen khoa..."
-        />
-        <button type="submit">Tim kiem</button>
-      </form>
-      <p v-if="isLoading" class="load-state">Dang tai ket qua...</p>
-      <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
     </section>
 
-    <section class="search-body">
-      <aside class="filter-rail" aria-label="Bo loc tim kiem">
-        <h2>Bo loc</h2>
-        <div class="filter-group">
-          <p>Chuyen khoa</p>
-          <button
-            v-for="specialty in specialties"
-            :key="specialty"
-            type="button"
-            class="filter-option"
-            :class="{ selected: selectedSpecialties.includes(specialty) }"
-            :aria-pressed="selectedSpecialties.includes(specialty)"
-            @click="toggleSpecialty(specialty)"
-          >
-            <span class="checkmark" aria-hidden="true"></span>
-            <span>{{ specialty }}</span>
-          </button>
-        </div>
-        <div class="filter-group">
-          <p>Ngon ngu</p>
-          <span class="filter-note">Tieng Viet</span>
-          <span class="filter-note">Tieng Anh</span>
-        </div>
-        <div class="filter-group">
-          <p>BHYT</p>
-          <span class="filter-note">Co ho tro tai phong kham</span>
-        </div>
-        <div class="filter-group">
-          <p>Gio trong</p>
-          <span class="filter-note">Hom nay</span>
-        </div>
-      </aside>
+    <section class="search-section">
+      <div class="container search-layout">
+        <aside class="filter-rail" aria-label="Bộ lọc tìm kiếm">
+          <div class="filter-head">
+            <SlidersHorizontal :size="17" :stroke-width="2" aria-hidden="true" />
+            <h2>Lọc theo chuyên khoa</h2>
+          </div>
 
-      <div class="results-panel">
-        <div class="tabs" role="tablist" aria-label="Loai ket qua">
-          <button
-            v-for="tab in publicSearchTabs"
-            :key="tab"
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === tab"
-            :class="{ active: activeTab === tab }"
-            @click="setTab(tab)"
-          >
-            {{ tab }}
-          </button>
-        </div>
+          <div class="filter-group">
+            <button
+              v-for="specialty in specialties"
+              :key="specialty"
+              type="button"
+              class="filter-option"
+              :class="{ selected: selectedSpecialties.includes(specialty) }"
+              :aria-pressed="selectedSpecialties.includes(specialty)"
+              @click="toggleSpecialty(specialty)"
+            >
+              <span class="checkmark" aria-hidden="true">
+                <Check v-if="selectedSpecialties.includes(specialty)" :size="12" :stroke-width="3" />
+              </span>
+              <span>{{ specialty }}</span>
+            </button>
+          </div>
+        </aside>
 
-        <div class="result-row" aria-live="polite">
-          <p>{{ resultLabel }}</p>
-          <button
-            v-if="selectedSpecialties.length > 0"
-            type="button"
-            @click="clearSearchFilters"
-          >
-            Xoa bo loc
-          </button>
-        </div>
-        <p v-if="searchActionStatus" class="search-action-status" role="status" aria-live="polite">
-          {{ searchActionStatus }}
-        </p>
-        <section
-          v-if="searchActionDraft"
-          class="search-action-draft-card"
-          aria-labelledby="search-action-draft-title"
-        >
-          <p>Local search draft</p>
-          <h2 id="search-action-draft-title">{{ searchActionDraft.title }}</h2>
-          <span>{{ searchActionDraft.detail }}</span>
-          <small>{{ searchActionDraft.backendScope }}</small>
-        </section>
+        <div class="results-panel">
+          <div class="tabs" role="tablist" aria-label="Phân loại kết quả">
+            <button
+              v-for="tab in publicSearchTabs"
+              :key="tab"
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === tab"
+              :class="{ active: activeTab === tab }"
+              @click="setTab(tab)"
+            >
+              {{ tab }}
+            </button>
+          </div>
 
-        <div v-if="activeTab === 'Bai viet'" class="article-panel">
-          <strong>Bai viet sap duoc cap nhat</strong>
-          <p>Hien tai ban co the tim theo bac si, dich vu va chuyen khoa de dat lich nhanh hon.</p>
-        </div>
+          <div class="result-row" aria-live="polite">
+            <p>{{ resultLabel }}</p>
+            <button
+              v-if="selectedSpecialties.length > 0 || searchQuery.trim()"
+              type="button"
+              class="clear-btn"
+              @click="clearSearchFilters"
+            >
+              Xóa bộ lọc
+            </button>
+          </div>
 
-        <div v-else class="result-grid" aria-label="Ket qua tim kiem">
-          <article v-for="item in filteredResults" :key="item.id" class="result-card" :class="item.kind">
-            <span>{{ item.kind === "doctor" ? "Bac si" : "Dich vu" }}</span>
-            <h2>{{ item.title }}</h2>
-            <p>{{ item.subtitle }}</p>
-            <p>{{ item.description }}</p>
-            <div class="meta-row">
-              <small v-for="meta in item.meta" :key="meta">{{ meta }}</small>
+          <div v-if="activeTab === 'Bài viết'" class="article-panel">
+            <h3>Khám phá Cẩm nang sức khỏe</h3>
+            <p>Xem hàng loạt bài viết kiến thức y khoa được kiểm duyệt trực tiếp bởi đội ngũ bác sĩ phòng khám.</p>
+            <RouterLink :to="blogListRoutePath" class="article-link">
+              <span>Mở Cẩm nang sức khỏe</span>
+              <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
+            </RouterLink>
+          </div>
+
+          <div v-else class="result-grid" aria-label="Kết quả tìm kiếm">
+            <article v-for="item in filteredResults" :key="item.id" class="result-card" :class="item.kind">
+              <span class="kind-pill">{{ item.kind === "doctor" ? "Bác sĩ" : "Dịch vụ" }}</span>
+              <h2>{{ item.title }}</h2>
+              <p class="subtitle">{{ item.subtitle }}</p>
+              <p class="desc">{{ item.description }}</p>
+              <div class="meta-row">
+                <small v-for="meta in item.meta" :key="meta">{{ meta }}</small>
+              </div>
+              <RouterLink :to="item.href" class="card-cta">
+                <span>{{ item.actionLabel }}</span>
+                <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+              </RouterLink>
+            </article>
+
+            <div v-if="!isLoading && filteredResults.length === 0" class="empty-box">
+              <p>Không tìm thấy kết quả phù hợp. Vui lòng thử từ khóa khác.</p>
+              <button type="button" class="clear-btn" @click="clearSearchFilters">Xem toàn bộ danh mục</button>
             </div>
-            <RouterLink :to="item.href" @click="recordSearchResultIntent(item)">{{ item.actionLabel }} &gt;</RouterLink>
-          </article>
-
-          <p v-if="!isLoading && filteredResults.length === 0" class="empty-state">
-            Khong tim thay ket qua cho "{{ searchQuery || "tu khoa hien tai" }}". Thu tu khoa khac.
-          </p>
+          </div>
         </div>
       </div>
     </section>
+
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .search-page {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.site-nav,
-.brand-mark,
-.nav-links,
-.heading-kicker,
-.search-box,
-.search-body,
-.filter-option,
-.tabs,
-.result-row,
-.meta-row {
-  display: flex;
-  align-items: center;
-}
-
-.site-nav {
-  justify-content: space-between;
-  gap: 32px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 7vw, 64px);
-}
-
-.brand-mark,
-.nav-links a,
-.topbar-cta,
-.result-card a {
-  text-decoration: none;
-}
-
-.brand-mark {
-  gap: 8px;
-  color: var(--color-text-primary);
-}
-
-.brand-mark span {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-}
-
-.brand-mark strong {
-  font-size: 18px;
-  font-weight: 900;
-}
-
-.nav-links {
-  flex: 1;
-  justify-content: center;
-  gap: 24px;
-}
-
-.nav-links a {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.nav-links a.router-link-active {
-  color: var(--color-brand-primary);
-  font-weight: 850;
-}
-
-.topbar-cta {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 8px;
-  background: var(--color-brand-primary);
-  padding: 0 22px;
-  color: var(--color-on-brand);
-  font-size: 14px;
-  font-weight: 850;
+.container {
+  width: min(1240px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
 .search-hero {
-  display: grid;
-  gap: 16px;
-  padding: 56px clamp(16px, 7vw, 64px) 28px;
+  padding: 40px 0 32px;
+  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.heading-kicker {
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.heading-kicker p,
-.search-hero h1,
-.load-state,
-.filter-rail h2,
-.filter-group p,
-.result-row p,
-.result-card h2,
-.result-card p,
-.article-panel p,
-.empty-state {
-  margin: 0;
-}
-
-.heading-kicker p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 0;
-  text-transform: uppercase;
+.eyebrow {
+  display: inline-block;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
 }
 
 .search-hero h1 {
-  max-width: 760px;
-  font-size: 40px;
-  line-height: 48px;
+  margin: 0 0 18px;
+  font-size: clamp(28px, 3.6vw, 38px);
+  font-weight: 800;
 }
 
 .search-box {
-  max-width: 860px;
+  max-width: 780px;
+  display: flex;
+  align-items: center;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 16px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
 }
 
-.search-box label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+.search-icon {
+  color: #64748B;
+  flex-shrink: 0;
 }
 
 .search-box input {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
-  color: var(--color-text-primary);
   font: inherit;
   font-size: 15px;
-  outline: none;
-  padding: 0 8px;
-}
-
-.search-box button,
-.result-row button {
-  border: 0;
-  border-radius: 8px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 850;
-  cursor: pointer;
+  color: #0F172A;
+  outline: 0;
 }
 
 .search-box button {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.load-state {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 750;
+.load-note {
+  margin: 12px 0 0;
+  color: #0F766E;
+  font-size: 13.5px;
+  font-weight: 600;
 }
 
-.error-state {
-  color: var(--color-status-danger);
+.error-note {
+  color: #DC2626;
 }
 
-.search-body {
-  align-items: flex-start;
+.search-section {
+  padding: 36px 0 64px;
+}
+
+.search-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 28px;
-  padding: 0 clamp(16px, 7vw, 64px) 56px;
-}
-
-.filter-rail,
-.result-card,
-.article-panel {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
+  align-items: start;
 }
 
 .filter-rail {
-  width: 280px;
-  flex: 0 0 280px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 22px;
   display: grid;
-  gap: 20px;
-  padding: 24px;
+  gap: 14px;
 }
 
-.filter-rail h2 {
+.filter-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0F766E;
+}
+
+.filter-head h2 {
+  margin: 0;
   font-size: 16px;
-  line-height: 22px;
+  color: #0F172A;
 }
 
 .filter-group {
   display: grid;
-  gap: 10px;
-}
-
-.filter-group p {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 850;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  gap: 6px;
 }
 
 .filter-option {
+  display: flex;
+  align-items: center;
   gap: 10px;
   border: 0;
   background: transparent;
-  padding: 4px 0;
-  color: var(--color-text-primary);
+  padding: 6px 0;
+  color: #334155;
   font: inherit;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
@@ -518,136 +389,74 @@ function clearSearchFilters() {
 .checkmark {
   width: 18px;
   height: 18px;
-  display: inline-grid;
-  flex: 0 0 18px;
+  border-radius: 5px;
+  border: 1.5px solid #CBD5E1;
+  display: grid;
   place-items: center;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .filter-option.selected .checkmark {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-}
-
-.filter-option.selected .checkmark::after {
-  width: 8px;
-  height: 4px;
-  border-bottom: 2px solid var(--color-on-brand);
-  border-left: 2px solid var(--color-on-brand);
-  content: "";
-  transform: translateY(-1px) rotate(-45deg);
-}
-
-.filter-note {
-  border-radius: 999px;
-  background: var(--color-surface-muted);
-  padding: 7px 10px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .results-panel {
-  min-width: 0;
-  flex: 1;
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .tabs {
+  display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
 .tabs button {
-  min-height: 36px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #475569;
   font: inherit;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .tabs button.active {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .result-row {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  align-items: center;
+  gap: 10px;
 }
 
-.result-row p,
-.result-card p,
-.article-panel p {
-  color: var(--color-text-secondary);
+.result-row p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.clear-btn {
+  border: 1px solid #CBD5E1;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0F766E;
+  padding: 7px 14px;
+  font: inherit;
   font-size: 13px;
-  line-height: 20px;
-}
-
-.result-row button {
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
-  border: 1px solid var(--color-border-subtle);
-  padding: 8px 12px;
-}
-
-.search-action-status {
-  margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 10px 12px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 18px;
-}
-
-.search-action-draft-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 28%, var(--color-border-subtle));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
-  padding: 14px 16px;
-}
-
-.search-action-draft-card p,
-.search-action-draft-card h2,
-.search-action-draft-card span,
-.search-action-draft-card small {
-  margin: 0;
-}
-
-.search-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.search-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.search-action-draft-card span,
-.search-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 18px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .result-grid {
@@ -656,107 +465,97 @@ function clearSearchFilters() {
   gap: 16px;
 }
 
-.result-card {
+.result-card,
+.article-panel {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 22px;
   display: grid;
   gap: 10px;
-  padding: 22px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
-.result-card > span {
+.kind-pill {
   width: fit-content;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-elevated));
-  padding: 5px 9px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 850;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.result-card.doctor > span {
-  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-}
-
-.result-card h2 {
+.result-card h2,
+.article-panel h3 {
+  margin: 0;
   font-size: 18px;
-  line-height: 24px;
+}
+
+.subtitle {
+  margin: 0;
+  color: #0D9488;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.desc,
+.article-panel p {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .meta-row {
+  display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .meta-row small {
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--color-surface-muted);
-  padding: 5px 8px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 750;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.result-card a {
+.card-cta,
+.article-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
-  color: var(--color-brand-primary);
-  font-size: 13px;
-  font-weight: 850;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.article-panel,
-.empty-state {
-  padding: 22px;
-}
-
-.article-panel {
-  display: grid;
-  gap: 8px;
-}
-
-.article-panel strong {
-  font-size: 16px;
-}
-
-.empty-state {
+.empty-box {
   grid-column: 1 / -1;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 750;
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 18px;
+  padding: 36px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
 }
 
 @media (max-width: 900px) {
-  .nav-links,
-  .topbar-cta {
-    display: none;
-  }
-
-  .search-body {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .filter-rail {
-    width: auto;
-    max-width: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .search-hero h1 {
-    font-size: 32px;
-    line-height: 40px;
-  }
-
-  .search-box {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .result-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
+  .search-layout,
   .result-grid {
     grid-template-columns: 1fr;
   }

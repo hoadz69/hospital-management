@@ -1,5 +1,5 @@
 import type { ClinicService, ServiceCategory, StaffMember } from "@clinic-saas/shared-types";
-import { formatPublicServicePrice, toPublicServiceSlug } from "./publicServicesV3Model";
+import { formatPublicServicePrice, serviceCategoryLabels, toPublicServiceSlug } from "./publicServicesV3Model";
 
 export { toPublicServiceSlug } from "./publicServicesV3Model";
 
@@ -34,18 +34,6 @@ export type PublicServiceDetail = {
   relatedServices: PublicServiceRelatedCard[];
 };
 
-const categoryLabels: Record<ServiceCategory, string> = {
-  general: "Tong quat",
-  specialist: "Chuyen khoa",
-  dental: "Rang ham mat",
-  dermatology: "Da lieu",
-  nutrition: "Dinh duong",
-  rehabilitation: "Vat ly tri lieu",
-  laboratory: "Xet nghiem",
-  imaging: "Chan doan hinh anh",
-  other: "Khac"
-};
-
 const categoryImages: Record<ServiceCategory, string> = {
   general: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1200&q=80",
   specialist: "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80",
@@ -63,54 +51,57 @@ function multiplyPrice(service: ClinicService, multiplier: number) {
 }
 
 function formatDoctorCount(service: ClinicService, staff: StaffMember[]) {
-  const assigned = staff.filter((member) =>
-    member.status === "active" && member.assignedServices.includes(service.id)
+  const assigned = staff.filter(
+    (member) => member.status === "active" && member.assignedServices.includes(service.id)
   );
 
   if (assigned.length === 0) {
-    return "Theo lich phong kham";
+    return "Theo lịch bác sĩ chuyên khoa";
   }
 
-  return `${assigned.length} BS phu trach`;
+  return `${assigned.length} bác sĩ phụ trách`;
 }
 
 export function findPublicServiceBySlug(services: ClinicService[], slug: string) {
-  return services.find((service) =>
-    service.status === "active" && (toPublicServiceSlug(service) === slug || service.id === slug)
-  ) ?? null;
+  return (
+    services.find(
+      (service) => service.status === "active" && (toPublicServiceSlug(service) === slug || service.id === slug)
+    ) ?? null
+  );
 }
 
 export function buildPublicServiceDetail(service: ClinicService, staff: StaffMember[]): PublicServiceDetail {
+  const categoryLabel = serviceCategoryLabels[service.category] ?? serviceCategoryLabels.other;
   return {
     slug: toPublicServiceSlug(service),
-    categoryLabel: categoryLabels[service.category] ?? categoryLabels.other,
+    categoryLabel,
     priceLabel: formatPublicServicePrice(service.price, service.currency),
-    durationLabel: `${service.duration} phut`,
+    durationLabel: `${service.duration} phút`,
     doctorCountLabel: formatDoctorCount(service, staff),
     imageUrl: categoryImages[service.category] ?? categoryImages.other,
     sections: [
       {
         id: "overview",
-        title: "Tong quan",
-        body: `${service.description} Quy trinh duoc thiet ke cho lich kham cong khai, co xac nhan lai truoc khi den phong kham.`,
+        title: "Tổng quan dịch vụ",
+        body: `${service.description || "Khám lâm sàng và tư vấn chuyên sâu cùng bác sĩ chuyên khoa."} Quy trình thăm khám được chuẩn hóa nhằm giảm thời gian chờ đợi và đảm bảo theo dõi liên tục.`,
         tone: "primary"
       },
       {
         id: "indications",
-        title: "Chi dinh",
-        body: `Phu hop khi can danh gia ${categoryLabels[service.category] ?? categoryLabels.other} theo hen, theo doi trieu chung hoac tam soat dinh ky.`,
+        title: "Đối tượng chỉ định",
+        body: `Phù hợp cho khách hàng cần thăm khám ${categoryLabel.toLowerCase()}, đánh giá triệu chứng hiện tại hoặc tầm soát sức khỏe định kỳ.`,
         tone: "accent"
       },
       {
         id: "preparation",
-        title: "Chuan bi",
-        body: "Mang theo giay to tuy than, the bao hiem neu co, toa thuoc dang dung va ket qua kham gan nhat de bac si co du thong tin.",
+        title: "Chuẩn bị trước khi khám",
+        body: "Vui lòng mang theo giấy tờ tùy thân, thẻ BHYT hoặc thẻ bảo hiểm tư nhân (nếu có), đơn thuốc đang sử dụng và kết quả xét nghiệm gần nhất.",
         tone: "secondary"
       },
       {
         id: "procedure",
-        title: "Quy trinh",
-        body: `Tiep nhan tai quay, xac nhan ho so, thuc hien dich vu trong khoang ${service.duration} phut, sau do nhan tu van va huong dan tiep theo.`,
+        title: "Quy trình thực hiện",
+        body: `Tiếp đón tại quầy ưu tiên cho khách đã đặt lịch, thăm khám chuyên sâu trong khoảng ${service.duration} phút, nhận tư vấn kết quả và lưu hồ sơ vào Sổ khám bệnh điện tử.`,
         tone: "specialty"
       }
     ],
@@ -120,11 +111,11 @@ export function buildPublicServiceDetail(service: ClinicService, staff: StaffMem
         priceLabel: formatPublicServicePrice(service.price, service.currency)
       },
       {
-        label: `${service.name} nang cao`,
+        label: `${service.name} nâng cao`,
         priceLabel: formatPublicServicePrice(multiplyPrice(service, 1.3), service.currency)
       },
       {
-        label: `Goi tam soat + tu van ${categoryLabels[service.category] ?? categoryLabels.other}`,
+        label: `Gói tầm soát + tư vấn chuyên sâu (${categoryLabel})`,
         priceLabel: formatPublicServicePrice(multiplyPrice(service, 1.6), service.currency)
       }
     ],

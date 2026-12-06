@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ArrowRight, ShieldCheck, Stethoscope, Zap } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import type { StaffMember, WebsitePage, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
@@ -10,7 +12,7 @@ import {
   getCmsSectionText,
   resolveClinicBrandInfo
 } from "../components/publicEditorialV3Model";
-import { bookingRoutePath, contactRoutePath, doctorsRoutePath } from "../router/paths";
+import { bookingRoutePath, contactRoutePath, doctorsRoutePath, homeRoutePath } from "../router/paths";
 import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const settings = ref<WebsiteSettings | null>(null);
@@ -50,17 +52,17 @@ const missionCopy = computed(() =>
 
 const pillars = [
   {
-    icon: "🩺",
+    icon: Stethoscope,
     title: "Bác sĩ chuyên khoa sâu",
     detail: "100% bác sĩ có chứng chỉ hành nghề, nhiều năm kinh nghiệm tại các bệnh viện tuyến cuối."
   },
   {
-    icon: "⚡",
+    icon: Zap,
     title: "Quy trình không chờ đợi",
-    detail: "Đặt lịch trong 60 giây, check-in QR và nhận kết quả xét nghiệm trực tuyến."
+    detail: "Đặt lịch trong 60 giây không cần đăng nhập và nhận kết quả xét nghiệm trực tuyến."
   },
   {
-    icon: "🛡️",
+    icon: ShieldCheck,
     title: "Minh bạch & bảo mật",
     detail: "Niêm yết giá rõ ràng trước khi khám, bảo mật hồ sơ bệnh án đa lớp."
   }
@@ -146,6 +148,15 @@ onMounted(async () => {
   <main class="v3-about-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Giới thiệu phòng khám' }
+      ]"
+    />
+
     <!-- Hero 2-col -->
     <section class="about-hero">
       <div class="v3-container hero-grid">
@@ -160,7 +171,7 @@ onMounted(async () => {
         </div>
 
         <div class="hero-visual-card">
-          <div class="visual-badge">Tiêu chuẩn Calm Clinical Care</div>
+          <div class="visual-badge">Tiêu chuẩn chăm sóc y khoa hiện đại</div>
           <h2>Hệ sinh thái y khoa lấy người bệnh làm trung tâm</h2>
           <p>
             {{ isLoading ? "Đang đồng bộ hồ sơ phòng khám..." : `Hoạt động tại ${brand.address} · Hotline ${brand.phone}` }}
@@ -184,7 +195,9 @@ onMounted(async () => {
       <div class="v3-container">
         <div class="pillars-grid">
           <article v-for="pillar in pillars" :key="pillar.title" class="pillar-card">
-            <span class="pillar-icon" aria-hidden="true">{{ pillar.icon }}</span>
+            <span class="pillar-icon" aria-hidden="true">
+              <component :is="pillar.icon" :size="24" :stroke-width="2" />
+            </span>
             <h3>{{ pillar.title }}</h3>
             <p>{{ pillar.detail }}</p>
           </article>
@@ -246,7 +259,10 @@ onMounted(async () => {
             <span class="eyebrow">BAN CHUYÊN MÔN</span>
             <h2>Đội ngũ lãnh đạo & Bác sĩ nòng cốt</h2>
           </div>
-          <RouterLink :to="doctorsRoutePath" class="link-arrow">Xem tất cả bác sĩ →</RouterLink>
+          <RouterLink :to="doctorsRoutePath" class="link-arrow">
+            <span>Xem tất cả bác sĩ</span>
+            <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+          </RouterLink>
         </div>
 
         <div class="team-grid">
@@ -298,7 +314,7 @@ onMounted(async () => {
   min-height: 100vh;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .v3-container {
@@ -347,7 +363,7 @@ onMounted(async () => {
 .section-heading h2,
 .mission-header h2,
 .cta-box h2 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   margin: 0 0 16px;
 }
 
@@ -418,7 +434,7 @@ onMounted(async () => {
   margin: 0;
   font-size: 22px;
   line-height: 30px;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .hero-visual-card p {
@@ -464,7 +480,13 @@ onMounted(async () => {
 }
 
 .pillar-icon {
-  font-size: 28px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #CCFBF1;
+  color: #0F766E;
+  display: grid;
+  place-items: center;
 }
 
 .pillar-card h3 {
@@ -549,7 +571,10 @@ onMounted(async () => {
 }
 
 .link-arrow {
-  color: #0D7A72;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #0F766E;
   font-weight: 700;
   text-decoration: none;
 }
@@ -684,7 +709,7 @@ onMounted(async () => {
 
 .stat-item strong {
   display: block;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(28px, 3.6vw, 40px);
   color: #5EEAD4;
   font-weight: 800;

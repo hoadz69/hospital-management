@@ -44,8 +44,8 @@ const doctor = {
 const results: PublicSearchResultCard[] = buildPublicSearchResults([service], [doctor]);
 const filtered = filterPublicSearchResults(results, {
   query: "kham",
-  tab: "Tat ca",
-  specialties: ["Tong quat"]
+  tab: "Tất cả",
+  specialties: ["Nội tổng quát"]
 });
 const tabs: readonly string[] = publicSearchTabs;
 

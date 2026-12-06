@@ -99,7 +99,7 @@ export const defaultBlogArticles: readonly BlogArticle[] = [
         heading: "3. Kế hoạch theo dõi và phòng ngừa cá thể hóa",
         paragraphs: [
           "Sau khi có kết quả, hồ sơ bệnh án điện tử sẽ tổng hợp điểm nguy cơ tim mạch 10 năm và đề xuất lịch tái khám, chế độ dinh dưỡng giảm natri (< 2g/ngày) cùng ngưỡng theo dõi tại nhà.",
-          "Bệnh nhân có thể đồng bộ kết quả đo huyết áp tại nhà trực tiếp trên Cổng bệnh nhân để bác sĩ hiệu chỉnh phác đồ kịp thời."
+          "Bệnh nhân có thể đồng bộ kết quả đo huyết áp tại nhà trực tiếp trên Sổ khám bệnh điện tử để bác sĩ hiệu chỉnh phác đồ kịp thời."
         ]
       }
     ]
@@ -319,17 +319,19 @@ export const defaultBlogArticles: readonly BlogArticle[] = [
         heading: "2. Chuẩn bị trước buổi khám tổng quát",
         paragraphs: [
           "Nhịn ăn sáng 8 tiếng (chỉ uống nước lọc), mang theo danh sách thuốc đang dùng và kết quả khám năm trước.",
-          "Kết quả xét nghiệm được trả tự động lên Cổng bệnh nhân kèm nhận xét chi tiết của bác sĩ phụ trách."
+          "Kết quả xét nghiệm được trả tự động lên Sổ khám bệnh kèm nhận xét chi tiết của bác sĩ phụ trách."
         ]
       }
     ]
   }
 ];
 
+export type FaqCategoryIconKey = "calendar" | "credit-card" | "stethoscope" | "book-heart" | "file-text" | "shield";
+
 export type FaqCategoryItem = {
   id: string;
   label: string;
-  icon: string;
+  icon: FaqCategoryIconKey;
 };
 
 export type FaqEntry = {
@@ -340,28 +342,28 @@ export type FaqEntry = {
 };
 
 export const defaultFaqCategories: readonly FaqCategoryItem[] = [
-  { id: "booking", label: "Đặt lịch & Tiếp đón", icon: "📅" },
-  { id: "pricing", label: "Chi phí & Bảo hiểm", icon: "💳" },
-  { id: "services", label: "Dịch vụ & Xét nghiệm", icon: "🩺" },
-  { id: "portal", label: "Cổng bệnh nhân", icon: "📱" },
-  { id: "records", label: "Hồ sơ & Đơn thuốc", icon: "📋" },
-  { id: "safety", label: "Bảo mật & Quy định", icon: "🛡️" }
+  { id: "booking", label: "Đặt lịch & Tiếp đón", icon: "calendar" },
+  { id: "pricing", label: "Chi phí & Bảo hiểm", icon: "credit-card" },
+  { id: "services", label: "Dịch vụ & Xét nghiệm", icon: "stethoscope" },
+  { id: "portal", label: "Sổ khám bệnh điện tử", icon: "book-heart" },
+  { id: "records", label: "Hồ sơ & Đơn thuốc", icon: "file-text" },
+  { id: "safety", label: "Bảo mật & Quy định", icon: "shield" }
 ];
 
 export const defaultFaqEntries: readonly FaqEntry[] = [
   {
     id: "faq-1",
     categoryId: "booking",
-    question: "Tôi cần đặt lịch khám trước bao lâu và có mất phí giữ chỗ không?",
+    question: "Tôi cần đặt lịch khám trước bao lâu và có cần đăng nhập tài khoản không?",
     answer:
-      "Bạn có thể đặt lịch trực tuyến bất cứ lúc nào, kể cả trước giờ khám 60 phút. Hệ thống hoàn toàn miễn phí giữ lịch và gửi xác nhận ngay qua Cổng bệnh nhân."
+      "Bạn có thể đặt lịch trực tuyến bất cứ lúc nào chỉ trong 60 giây mà KHÔNG cần tạo tài khoản hay đặt cọc. Hệ thống xác nhận mã lịch hẹn ngay lập tức."
   },
   {
     id: "faq-2",
     categoryId: "booking",
-    question: "Nếu bận đột xuất, tôi có thể đổi giờ hoặc hủy lịch hẹn online không?",
+    question: "Nếu bận đột xuất, tôi có thể đổi giờ hoặc hủy lịch hẹn trực tuyến không?",
     answer:
-      "Có. Bạn chỉ cần đăng nhập Cổng bệnh nhân → mục Lịch hẹn, chọn 'Đặt lại / Đổi lịch' hoặc 'Hủy lịch' trước giờ hẹn tối thiểu 2 giờ để phòng khám sắp xếp lại khung giờ."
+      "Có. Bạn chỉ cần mở Sổ khám bệnh → mục Lịch hẹn, chọn 'Đổi lịch' hoặc 'Hủy lịch' trước giờ hẹn tối thiểu 2 giờ, hoặc gọi hotline phòng khám để được hỗ trợ ngay."
   },
   {
     id: "faq-3",
@@ -389,35 +391,35 @@ export const defaultFaqEntries: readonly FaqEntry[] = [
     categoryId: "services",
     question: "Bao lâu thì có kết quả xét nghiệm và chẩn đoán hình ảnh?",
     answer:
-      "Xét nghiệm huyết học và sinh hóa cơ bản có kết quả sau 45–60 phút. Các xét nghiệm chuyên sâu được trả trong 24 giờ và thông báo trực tiếp trên Cổng bệnh nhân."
+      "Xét nghiệm huyết học và sinh hóa cơ bản có kết quả sau 45–60 phút. Các xét nghiệm chuyên sâu được trả trong 24 giờ và thông báo trực tiếp trên Sổ khám bệnh điện tử."
   },
   {
     id: "faq-7",
     categoryId: "portal",
-    question: "Làm thế nào để kích hoạt tài khoản Cổng bệnh nhân?",
+    question: "Sổ khám bệnh điện tử dùng để làm gì và kích hoạt như thế nào?",
     answer:
-      "Chọn 'Cổng bệnh nhân' → 'Đăng ký', nhập họ tên, email và số điện thoại. Hệ thống gửi mã OTP 6 chữ số để xác thực và tự động liên kết với hồ sơ khám của bạn."
+      "Sổ khám bệnh giúp bạn xem kết quả xét nghiệm, đơn thuốc, đổi/hủy lịch hẹn và nhắn tin bác sĩ. Chọn 'Sổ khám bệnh' → 'Đăng ký' và nhập mã OTP 6 chữ số để kích hoạt."
   },
   {
     id: "faq-8",
     categoryId: "portal",
     question: "Tôi có thể nhắn tin hỏi bác sĩ sau khi đã về nhà không?",
     answer:
-      "Có. Trong mục Tin nhắn của Cổng bệnh nhân, bạn có thể gửi câu hỏi theo dõi sau khám hoặc phản hồi tác dụng phụ thuốc trực tiếp tới bác sĩ điều trị."
+      "Có. Trong mục Tin nhắn của Sổ khám bệnh, bạn có thể gửi câu hỏi theo dõi sau khám hoặc phản hồi tác dụng phụ thuốc trực tiếp tới bác sĩ điều trị."
   },
   {
     id: "faq-9",
     categoryId: "records",
     question: "Tôi có thể xem lại đơn thuốc và chỉ số xét nghiệm cũ ở đâu?",
     answer:
-      "Toàn bộ lịch sử khám, đơn thuốc điện tử và chỉ số xét nghiệm qua các lần khám đều được lưu trữ có hệ thống trong mục 'Kết quả XN' và 'Tổng quan' trên Cổng bệnh nhân."
+      "Toàn bộ lịch sử khám, đơn thuốc điện tử và chỉ số xét nghiệm qua các lần khám đều được lưu trữ có hệ thống trong mục 'Kết quả xét nghiệm' và 'Tổng quan' trên Sổ khám bệnh."
   },
   {
     id: "faq-10",
     categoryId: "safety",
     question: "Thông tin bệnh án của tôi được bảo mật như thế nào?",
     answer:
-      "Dữ liệu y tế được mã hóa theo từng phòng khám độc lập (multi-tenant isolation), phân quyền truy cập nghiêm ngặt và tuân thủ quy định bảo vệ dữ liệu cá nhân."
+      "Dữ liệu y tế được mã hóa riêng biệt cho từng phòng khám, phân quyền truy cập nghiêm ngặt và tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân."
   }
 ];
 
@@ -455,8 +457,8 @@ export const defaultAboutMilestones: readonly AboutTimelineMilestone[] = [
   },
   {
     year: "2025",
-    title: "Nền tảng ClinicOS thế hệ mới",
-    description: "Kết nối liền mạch từ đặt lịch 60 giây đến Cổng bệnh nhân thời gian thực."
+    title: "Nền tảng phòng khám số toàn diện",
+    description: "Kết nối liền mạch từ đặt lịch nhanh 60 giây không cần đăng nhập đến Sổ khám bệnh thời gian thực."
   }
 ];
 
@@ -483,29 +485,29 @@ export type PricingTier = {
 export const defaultPricingTiers: readonly PricingTier[] = [
   {
     id: "starter",
-    name: "Starter",
-    description: "Phù hợp khám sức khỏe cá nhân định kỳ hàng năm.",
+    name: "Gói Cơ bản",
+    description: "Phù hợp khám sức khỏe cá nhân định kỳ hằng năm.",
     monthlyPriceVnd: 350000,
     annualPriceVnd: 290000,
-    ctaLabel: "Chọn gói Starter",
+    ctaLabel: "Chọn Gói Cơ bản",
     features: [
       "Khám Nội tổng quát với bác sĩ chuyên khoa",
       "Đo huyết áp, BMI & tư vấn chỉ số sinh tồn",
       "Công thức máu 18 thông số & đường huyết đói",
-      "Trả kết quả trực tuyến trên Cổng bệnh nhân"
+      "Trả kết quả trực tuyến trên Sổ khám bệnh"
     ]
   },
   {
     id: "standard",
-    name: "Standard",
+    name: "Gói Tiêu chuẩn",
     badge: "PHỔ BIẾN NHẤT",
     description: "Tầm soát toàn diện tim mạch, chuyển hóa và chức năng cơ quan.",
     monthlyPriceVnd: 890000,
     annualPriceVnd: 740000,
     highlighted: true,
-    ctaLabel: "Đặt gói Standard",
+    ctaLabel: "Đặt Gói Tiêu chuẩn",
     features: [
-      "Tất cả quyền lợi của gói Starter",
+      "Tất cả quyền lợi của Gói Cơ bản",
       "Bilan mỡ máu đầy đủ, men gan (AST/ALT), chức năng thận",
       "Điện tâm đồ ECG 12 chuyển đạo & Siêu âm bụng tổng quát",
       "Tư vấn 1-1 đọc kết quả và lộ trình dinh dưỡng cá nhân",
@@ -514,13 +516,13 @@ export const defaultPricingTiers: readonly PricingTier[] = [
   },
   {
     id: "premium",
-    name: "Premium",
-    description: "Chăm sóc chuyên sâu VIP dành cho gia đình & tầm soát sớm đa chuyên khoa.",
+    name: "Gói Chuyên sâu",
+    description: "Chăm sóc toàn diện dành cho gia đình & tầm soát sớm đa chuyên khoa.",
     monthlyPriceVnd: 1850000,
     annualPriceVnd: 1550000,
-    ctaLabel: "Chọn gói Premium",
+    ctaLabel: "Chọn Gói Chuyên sâu",
     features: [
-      "Tất cả quyền lợi của gói Standard",
+      "Tất cả quyền lợi của Gói Tiêu chuẩn",
       "Siêu âm tim Doppler, tuyến giáp & X-quang ngực thẳng",
       "Tầm soát chỉ số HbA1c, acid uric & dấu ấn ung thư cơ bản",
       "Nhắn tin theo dõi trực tiếp với bác sĩ trong 30 ngày",
@@ -549,8 +551,8 @@ export const defaultPricingComparisonRows = [
     premium: "ECG + Tim + Bụng + Tuyến giáp"
   },
   {
-    feature: "Theo dõi bác sĩ qua Cổng bệnh nhân",
-    starter: "Xem kết quả online",
+    feature: "Theo dõi bác sĩ qua Sổ khám bệnh",
+    starter: "Xem kết quả trực tuyến",
     standard: "Tư vấn đọc kết quả",
     premium: "Nhắn tin trực tiếp 30 ngày"
   },
@@ -647,17 +649,31 @@ export function extractDynamicFaqEntries(page: WebsitePage | null | undefined): 
 }
 
 export function resolveClinicBrandInfo(settings: WebsiteSettings | null | undefined) {
+  const rawTitle = settings?.seoMeta.title?.trim() || "";
+  const brandName =
+    !rawTitle || rawTitle.toLowerCase() === "demo clinic" || rawTitle.toLowerCase().includes("smoke clinic")
+      ? "Phòng khám Đa khoa An Tâm"
+      : rawTitle;
+  const rawAddress = settings?.contactInfo.address?.trim() || "";
+  const address =
+    !rawAddress || rawAddress.toLowerCase().includes("123 clinic street")
+      ? "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
+      : rawAddress;
+
   return {
-    brandName: settings?.seoMeta.title || "ClinicOS",
+    brandName,
     logoUrl: settings?.logoUrl ?? null,
-    phone: settings?.contactInfo.phone || "1900 6688",
-    email: settings?.contactInfo.email || "care@clinicos.vn",
-    address: settings?.contactInfo.address || "123 Lê Lợi, Quận 1, TP.HCM"
+    phone: settings?.contactInfo.phone || "1900 6868",
+    email: settings?.contactInfo.email || "lienhe@antamclinic.vn",
+    address
   };
 }
 
 export function formatVndCurrency(amount: number): string {
-  return `${new Intl.NumberFormat("vi-VN").format(amount)} đ`;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return "Liên hệ";
+  }
+  return `${new Intl.NumberFormat("vi-VN").format(Math.round(amount))} ₫`;
 }
 
 export function mapActiveCatalogServices(services: readonly ClinicService[]) {

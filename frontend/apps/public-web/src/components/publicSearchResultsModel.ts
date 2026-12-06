@@ -1,10 +1,11 @@
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import {
   formatPublicServicePrice,
+  serviceCategoryLabels,
   toPublicServiceSlug
 } from "./publicServicesV3Model";
 
-export type PublicSearchTab = "Tat ca" | "Bac si" | "Dich vu" | "Bai viet";
+export type PublicSearchTab = "Tất cả" | "Bác sĩ" | "Dịch vụ" | "Bài viết";
 
 export type PublicSearchResultKind = "doctor" | "service";
 
@@ -26,29 +27,19 @@ export type PublicSearchFilterInput = {
   specialties: ReadonlyArray<string>;
 };
 
-export const publicSearchTabs = ["Tat ca", "Bac si", "Dich vu", "Bai viet"] as const;
-
-const categoryLabels = new Map<string, string>([
-  ["general", "Tong quat"],
-  ["specialist", "Chuyen khoa"],
-  ["dental", "Rang ham mat"],
-  ["dermatology", "Da lieu"],
-  ["nutrition", "Dinh duong"],
-  ["rehabilitation", "Vat ly tri lieu"],
-  ["laboratory", "Xet nghiem"],
-  ["imaging", "Chan doan hinh anh"],
-  ["other", "Khac"]
-]);
+export const publicSearchTabs = ["Tất cả", "Bác sĩ", "Dịch vụ", "Bài viết"] as const;
 
 function normalizeSearchText(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
     .toLowerCase();
 }
 
 function getServiceSpecialty(service: ClinicService) {
-  return categoryLabels.get(service.category) ?? "Khac";
+  return serviceCategoryLabels[service.category] ?? serviceCategoryLabels.other;
 }
 
 function matchesQuery(card: PublicSearchResultCard, query: string) {
@@ -67,12 +58,11 @@ function matchesQuery(card: PublicSearchResultCard, query: string) {
 }
 
 function matchesTab(card: PublicSearchResultCard, tab: PublicSearchTab) {
-  if (tab === "Tat ca") {
+  if (tab === "Tất cả") {
     return true;
   }
 
-  return (tab === "Bac si" && card.kind === "doctor")
-    || (tab === "Dich vu" && card.kind === "service");
+  return (tab === "Bác sĩ" && card.kind === "doctor") || (tab === "Dịch vụ" && card.kind === "service");
 }
 
 function matchesSpecialty(card: PublicSearchResultCard, specialties: ReadonlyArray<string>) {
@@ -90,16 +80,16 @@ export function buildPublicSearchResults(
   const doctorCards = staff
     .filter((member) => member.status === "active" && member.role === "doctor")
     .map((doctor): PublicSearchResultCard => {
-      const specialty = doctor.specialization || "Bac si da khoa";
+      const specialty = doctor.specialization || "Bác sĩ đa khoa";
       return {
         id: `doctor:${doctor.id}`,
         kind: "doctor",
         title: doctor.fullName,
         subtitle: specialty,
-        description: "Ho so bac si, lich kham gan nhat va duong dat lich cong khai.",
+        description: "Xem hồ sơ chuyên môn, lịch khám gần nhất và đặt lịch trực tuyến cùng bác sĩ.",
         href: `/doctors/${doctor.id}`,
-        actionLabel: "Xem ho so",
-        meta: ["4.9 danh gia", "Lich trong hom nay", "BHYT"],
+        actionLabel: "Xem hồ sơ bác sĩ",
+        meta: ["4.9/5 đánh giá", "Có lịch khám tuần này", "Hỗ trợ BHYT"],
         specialties: [specialty]
       };
     });
@@ -113,13 +103,13 @@ export function buildPublicSearchResults(
         kind: "service",
         title: service.name,
         subtitle: specialty,
-        description: service.description,
+        description: service.description || "Khám lâm sàng và tư vấn chuyên sâu cùng bác sĩ chuyên khoa.",
         href: `/services/${toPublicServiceSlug(service)}`,
-        actionLabel: "Xem dich vu",
+        actionLabel: "Xem chi tiết dịch vụ",
         meta: [
-          `${service.duration} phut`,
+          `${service.duration} phút`,
           formatPublicServicePrice(service.price, service.currency),
-          "Dat lich online"
+          "Đặt lịch trực tuyến"
         ],
         specialties: [specialty]
       };
@@ -138,13 +128,14 @@ export function filterPublicSearchResults(
   results: ReadonlyArray<PublicSearchResultCard>,
   filters: PublicSearchFilterInput
 ) {
-  if (filters.tab === "Bai viet") {
+  if (filters.tab === "Bài viết") {
     return [];
   }
 
-  return results.filter((card) =>
-    matchesTab(card, filters.tab)
-    && matchesQuery(card, filters.query)
-    && matchesSpecialty(card, filters.specialties)
+  return results.filter(
+    (card) =>
+      matchesTab(card, filters.tab)
+      && matchesQuery(card, filters.query)
+      && matchesSpecialty(card, filters.specialties)
   );
 }

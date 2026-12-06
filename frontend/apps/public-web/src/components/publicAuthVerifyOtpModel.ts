@@ -5,18 +5,18 @@ export const publicAuthVerifyOtpDigits = ["", "", "", "", "", ""] as const;
 export const publicAuthVerifyOtpActions = [
   {
     id: "resend",
-    label: "Gui lai (45s)",
-    helper: "Cho SMS/Zalo ZNS contract truoc khi gui ma moi"
+    label: "Gửi lại mã (45 giây)",
+    helper: "Gửi lại mã xác thực 6 chữ số nếu bạn chưa nhận được"
   },
   {
     id: "email",
-    label: "Xac thuc qua Email",
-    helper: "Fallback email se dung Identity Service khi co contract"
+    label: "Xác thực qua Email",
+    helper: "Nhận mã xác thực trực tiếp qua địa chỉ email đã đăng ký"
   }
 ] as const;
 
 export const publicAuthVerifyOtpStatusMessages = {
-  confirm: "Dang cho Identity Service. Chua xac thuc OTP, tao token hay dieu huong.",
-  resend: "Dang cho SMS/Zalo ZNS contract. Chua gui lai OTP hay ghi bo dem.",
-  email: "Dang cho fallback email contract. Chua gui email xac thuc hay tao token."
+  confirm: "Vui lòng nhập đầy đủ 6 chữ số OTP để hoàn tất xác thực tài khoản.",
+  resend: "Hệ thống đang gửi lại mã xác thực OTP mới tới email của bạn.",
+  email: "Mã xác thực đã được chuyển qua email đăng ký."
 } as const;

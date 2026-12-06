@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { Check } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import type { ClinicService, WebsitePage, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
@@ -12,7 +14,8 @@ import {
   mapActiveCatalogServices,
   resolveClinicBrandInfo
 } from "../components/publicEditorialV3Model";
-import { bookingRoutePath, contactRoutePath } from "../router/paths";
+import { serviceCategoryLabels } from "../components/publicServicesV3Model";
+import { bookingRoutePath, contactRoutePath, homeRoutePath } from "../router/paths";
 import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const billingCycle = ref<"annual" | "monthly">("annual");
@@ -61,6 +64,15 @@ onMounted(async () => {
 <template>
   <main class="v3-pricing-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
+
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Bảng giá dịch vụ' }
+      ]"
+    />
 
     <section class="pricing-hero">
       <div class="v3-container centered">
@@ -116,7 +128,7 @@ onMounted(async () => {
 
             <ul class="tier-features">
               <li v-for="feat in tier.features" :key="feat">
-                <span aria-hidden="true">✓</span>
+                <Check :size="16" :stroke-width="2.4" class="feat-check" aria-hidden="true" />
                 <span>{{ feat }}</span>
               </li>
             </ul>
@@ -145,9 +157,9 @@ onMounted(async () => {
             <thead>
               <tr>
                 <th>Hạng mục chuyên môn</th>
-                <th>Starter</th>
-                <th class="highlight-col">Standard</th>
-                <th>Premium</th>
+                <th>Gói Cơ bản</th>
+                <th class="highlight-col">Gói Tiêu chuẩn</th>
+                <th>Gói Chuyên sâu</th>
               </tr>
             </thead>
             <tbody>
@@ -175,7 +187,7 @@ onMounted(async () => {
         <div class="catalog-grid">
           <article v-for="service in activeServices" :key="service.id" class="catalog-card">
             <div>
-              <span class="cat-badge">{{ service.category }}</span>
+              <span class="cat-badge">{{ serviceCategoryLabels[service.category] ?? "Chuyên khoa" }}</span>
               <h3>{{ service.name }}</h3>
               <p>{{ service.description || "Khám và tư vấn trực tiếp với bác sĩ chuyên khoa." }}</p>
             </div>
@@ -221,7 +233,7 @@ onMounted(async () => {
   min-height: 100vh;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .v3-container {
@@ -258,7 +270,7 @@ onMounted(async () => {
 .pricing-hero h1,
 .section-heading h2,
 .cta-banner h2 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   margin: 0 0 12px;
 }
 
@@ -346,7 +358,7 @@ onMounted(async () => {
 
 .tier-head h2 {
   margin: 0 0 8px;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: 22px;
 }
 
@@ -373,7 +385,7 @@ onMounted(async () => {
 
 .tier-price strong {
   display: block;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: 32px;
   font-weight: 800;
 }
@@ -403,12 +415,13 @@ onMounted(async () => {
   line-height: 21px;
 }
 
-.tier-features li span:first-child {
-  color: #0D7A72;
-  font-weight: 800;
+.feat-check {
+  color: #0D9488;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.tier-card.highlighted .tier-features li span:first-child {
+.tier-card.highlighted .feat-check {
   color: #5EEAD4;
 }
 

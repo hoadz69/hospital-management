@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ArrowRight, CheckCircle2 } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import type { StaffMember, WebsitePage, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
@@ -53,19 +55,23 @@ onMounted(async () => {
   <main class="v3-blog-detail-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
+    <PublicPageBreadcrumb
+      :back-to="blogListRoutePath"
+      back-label="Quay lại Cẩm nang sức khỏe"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Cẩm nang sức khỏe', to: blogListRoutePath },
+        { label: article?.category ?? 'Bài viết chuyên môn' }
+      ]"
+    />
+
     <article v-if="article" class="article-shell">
       <div class="v3-container">
-        <!-- Breadcrumb + Reviewed Pill -->
         <div class="article-top-bar">
-          <nav class="breadcrumb" aria-label="Đường dẫn">
-            <RouterLink :to="homeRoutePath">Trang chủ</RouterLink>
-            <span>/</span>
-            <RouterLink :to="blogListRoutePath">Blog sức khỏe</RouterLink>
-            <span>/</span>
-            <strong>{{ article.category }}</strong>
-          </nav>
-
-          <span class="reviewed-pill">✓ Đã kiểm duyệt chuyên môn</span>
+          <span class="reviewed-pill">
+            <CheckCircle2 :size="15" :stroke-width="2.2" aria-hidden="true" />
+            Đã kiểm duyệt chuyên môn bởi bác sĩ
+          </span>
         </div>
 
         <header class="article-header">
@@ -153,7 +159,10 @@ onMounted(async () => {
         <section v-if="relatedArticles.length > 0" class="related-section" aria-labelledby="related-title">
           <div class="related-head">
             <h2 id="related-title">Bài viết chuyên môn liên quan</h2>
-            <RouterLink :to="blogListRoutePath">Xem tất cả →</RouterLink>
+            <RouterLink :to="blogListRoutePath" class="inline-arrow">
+              <span>Xem tất cả</span>
+              <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
+            </RouterLink>
           </div>
 
           <div class="related-grid">
@@ -170,7 +179,7 @@ onMounted(async () => {
         <section class="bottom-cta">
           <div>
             <h2>Chủ động bảo vệ sức khỏe ngay hôm nay</h2>
-            <p>Đặt lịch khám nhanh chóng — chọn bác sĩ, chọn giờ khám và theo dõi kết quả trên Cổng bệnh nhân.</p>
+            <p>Đặt lịch khám nhanh chóng không cần đăng nhập — chọn bác sĩ, chọn giờ khám và theo dõi kết quả trên Sổ khám bệnh.</p>
           </div>
           <RouterLink :to="bookingRoutePath" class="btn-primary">Đặt lịch khám</RouterLink>
         </section>
@@ -191,7 +200,13 @@ onMounted(async () => {
   min-height: 100vh;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
+}
+
+.inline-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .v3-container {
@@ -228,11 +243,14 @@ onMounted(async () => {
 }
 
 .reviewed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
   background: #F0FDFA;
   border: 1px solid #99F6E4;
-  color: #0D7A72;
+  color: #0F766E;
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -243,7 +261,7 @@ onMounted(async () => {
 }
 
 .article-header h1 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(28px, 3.8vw, 42px);
   line-height: 1.2;
   margin: 0 0 14px;
@@ -309,7 +327,7 @@ onMounted(async () => {
 
 .cover-headline strong {
   display: block;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: 22px;
 }
 
@@ -378,7 +396,7 @@ onMounted(async () => {
 }
 
 .article-section h2 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   margin: 0 0 12px;
   font-size: 22px;
 }
@@ -496,7 +514,7 @@ onMounted(async () => {
 
 .related-head h2 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: 24px;
 }
 
@@ -567,7 +585,7 @@ onMounted(async () => {
 
 .bottom-cta h2 {
   margin: 0 0 6px;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .bottom-cta p {

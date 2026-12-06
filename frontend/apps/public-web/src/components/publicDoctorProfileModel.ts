@@ -13,49 +13,51 @@ export type PublicDoctorProfile = {
   focusAreas: ReadonlyArray<string>;
 };
 
-export const publicDoctorProfileTabs = ["Tong quan", "Chuyen mon", "Lich kham", "Danh gia"];
+export const publicDoctorProfileTabs = ["Tổng quan", "Chuyên môn", "Lịch khám", "Đánh giá"];
 
 export const publicDoctorScheduleDays = [
-  { label: "T2", date: "12/05", slots: ["09:00", "14:00", "16:30"] },
-  { label: "T3", date: "13/05", slots: ["09:00"] },
-  { label: "T4", date: "14/05", slots: ["09:00", "14:00", "16:30"] },
-  { label: "T5", date: "15/05", slots: ["09:00", "14:00", "16:30"] },
-  { label: "T6", date: "16/05", slots: ["09:00", "14:00", "16:30"] },
-  { label: "T7", date: "17/05", slots: ["09:00", "14:00", "16:30"] },
-  { label: "CN", date: "18/05", slots: ["09:00", "14:00", "16:30"] }
+  { label: "Thứ 2", date: "12/05", slots: ["09:00", "14:00", "16:30"] },
+  { label: "Thứ 3", date: "13/05", slots: ["09:00", "14:30"] },
+  { label: "Thứ 4", date: "14/05", slots: ["09:00", "14:00", "16:30"] },
+  { label: "Thứ 5", date: "15/05", slots: ["09:00", "14:00", "16:30"] },
+  { label: "Thứ 6", date: "16/05", slots: ["09:00", "14:00", "16:30"] },
+  { label: "Thứ 7", date: "17/05", slots: ["09:00", "14:00"] },
+  { label: "Chủ nhật", date: "18/05", slots: ["09:00"] }
 ];
 
 export function findPublicDoctorById(staff: StaffMember[], doctorId: string) {
-  return staff.find((member) =>
-    member.status === "active" && member.role === "doctor" && member.id === doctorId
-  ) ?? null;
+  return (
+    staff.find(
+      (member) => member.status === "active" && member.role === "doctor" && member.id === doctorId
+    ) ?? null
+  );
 }
 
 export function buildPublicDoctorProfile(doctor: StaffMember): PublicDoctorProfile {
-  const specialty = doctor.specialization || "Bac si da khoa";
+  const specialty = doctor.specialization || "Bác sĩ đa khoa";
 
   return {
     id: doctor.id,
     name: doctor.fullName,
-    title: `${doctor.fullName}, CK II`,
+    title: doctor.fullName,
     specialty,
     rating: "4.9",
     reviewCount: 184,
     bookingHref: `/booking?doctor=${doctor.id}`,
-    bio: `${doctor.fullName} la bac si ${specialty.toLocaleLowerCase("vi-VN")} voi 12 nam kinh nghiem. Bac si uu tien giai thich ro chan doan, ke hoach dieu tri va cac buoc theo doi sau kham cho tung benh nhan.`,
+    bio: `${doctor.fullName} là bác sĩ chuyên khoa ${specialty.toLocaleLowerCase("vi-VN")} với hơn 12 năm kinh nghiệm lâm sàng. Bác sĩ luôn chú trọng giải thích cặn kẽ chẩn đoán, phác đồ điều trị và hướng dẫn theo dõi sau khám cho từng người bệnh.`,
     facts: [
-      { label: "Nam kinh nghiem", value: "12 nam" },
-      { label: "Tot nghiep", value: "DH Y Duoc TP.HCM 2012" },
-      { label: "Hoc vi", value: "Tien si chuyen khoa (Phap 2018)" },
-      { label: "Ngon ngu", value: "Viet · Anh · Phap" },
-      { label: "Benh vien hop tac", value: "Tam Duc · Vinmec" },
-      { label: "BHYT chap nhan", value: "Co" }
+      { label: "Kinh nghiệm lâm sàng", value: "12+ năm" },
+      { label: "Đào tạo chuyên môn", value: "ĐH Y Dược TP.HCM" },
+      { label: "Học vị & Chứng chỉ", value: "Chứng chỉ hành nghề Bộ Y Tế" },
+      { label: "Ngôn ngữ tư vấn", value: "Tiếng Việt · Tiếng Anh" },
+      { label: "Đơn vị hợp tác", value: "Hệ thống Bệnh viện tuyến cuối" },
+      { label: "Thanh toán bảo hiểm", value: "Hỗ trợ BHYT & Bảo hiểm tư nhân" }
     ],
     focusAreas: [
       specialty,
-      "Can thiep chuyen sau",
-      "Theo doi dinh ky",
-      "Tang huyet ap kho kiem soat"
+      "Tầm soát & phòng ngừa sớm",
+      "Theo dõi bệnh lý mạn tính",
+      "Tư vấn phác đồ cá thể hóa"
     ]
   };
 }

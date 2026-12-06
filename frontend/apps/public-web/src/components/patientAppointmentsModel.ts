@@ -1,10 +1,10 @@
 import { bookingRoutePath } from "../router/paths";
 
 export const patientAppointmentFilters = [
-  { id: "all", label: "Tat ca" },
-  { id: "upcoming", label: "Sap toi" },
-  { id: "done", label: "Da kham" },
-  { id: "cancelled", label: "Da huy" }
+  { id: "all", label: "Tất cả" },
+  { id: "upcoming", label: "Sắp tới" },
+  { id: "done", label: "Đã khám" },
+  { id: "cancelled", label: "Đã hủy" }
 ] as const;
 
 export type PatientAppointmentFilterId = (typeof patientAppointmentFilters)[number]["id"];
@@ -35,10 +35,10 @@ export const patientAppointmentRows = [
     id: "appt-upcoming-01",
     date: "24/05/2026",
     time: "09:30",
-    doctorName: "BS. Nguyen Thanh Lan",
-    doctorInitials: "NL",
-    service: "Tai kham noi tong quat",
-    status: "Sap toi",
+    doctorName: "BS.CKII Nguyễn Minh Khoa",
+    doctorInitials: "MK",
+    service: "Tái khám Nội tổng quát",
+    status: "Sắp tới",
     statusGroup: "upcoming",
     actions: ["detail", "rebook"]
   },
@@ -46,10 +46,10 @@ export const patientAppointmentRows = [
     id: "appt-done-01",
     date: "10/05/2026",
     time: "08:15",
-    doctorName: "BS. Nguyen Thanh Lan",
-    doctorInitials: "NL",
-    service: "Kham tong quat",
-    status: "Da kham",
+    doctorName: "BS.CKII Nguyễn Minh Khoa",
+    doctorInitials: "MK",
+    service: "Khám tổng quát chuyên sâu",
+    status: "Đã khám",
     statusGroup: "done",
     actions: ["detail", "rebook", "rate"]
   },
@@ -57,10 +57,10 @@ export const patientAppointmentRows = [
     id: "appt-done-02",
     date: "18/04/2026",
     time: "14:00",
-    doctorName: "BS. Tran Minh",
-    doctorInitials: "TM",
-    service: "Sieu am bung",
-    status: "Da kham",
+    doctorName: "BS.CKI Võ Thanh Tùng",
+    doctorInitials: "TT",
+    service: "Siêu âm ổ bụng tổng quát",
+    status: "Đã khám",
     statusGroup: "done",
     actions: ["detail", "rebook", "rate"]
   },
@@ -68,25 +68,25 @@ export const patientAppointmentRows = [
     id: "appt-done-03",
     date: "02/04/2026",
     time: "07:45",
-    doctorName: "BS. Le Ha",
-    doctorInitials: "LH",
-    service: "Xet nghiem mau",
-    status: "Da kham",
+    doctorName: "ThS.BS Trần Bảo Ngọc",
+    doctorInitials: "BN",
+    service: "Xét nghiệm sinh hóa & Mỡ máu",
+    status: "Đã khám",
     statusGroup: "done",
     actions: ["detail", "rebook", "rate"]
   }
 ] as const;
 
 export const patientAppointmentActionLabels: Record<PatientAppointmentAction, string> = {
-  detail: "Xem chi tiet",
-  rebook: "Dat lai",
-  rate: "Danh gia"
+  detail: "Xem chi tiết",
+  rebook: "Đặt lại lịch",
+  rate: "Đánh giá"
 };
 
 export const patientAppointmentRebookTarget = bookingRoutePath;
 
 export const patientAppointmentUnavailableStatus =
-  "Dang cho booking-service patient history contract. Chua doc chi tiet, dat lai, danh gia hay ghi phan trang.";
+  "Đang hiển thị lịch hẹn đã lưu trong Sổ khám bệnh của bạn.";
 
 function cloneAppointment(row: PatientAppointmentRow): PatientAppointmentRow {
   return {

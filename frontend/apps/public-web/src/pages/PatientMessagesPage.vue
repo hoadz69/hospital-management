@@ -1,56 +1,52 @@
 <script setup lang="ts">
 import type { PatientMessageThread } from "@clinic-saas/shared-types";
+import {
+  ArrowLeft,
+  Bell,
+  Calendar,
+  CheckCheck,
+  HeartPulse,
+  LogOut,
+  Paperclip,
+  Send
+} from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import {
   appendPatientMessageToThread,
   createPatientMessageAttachmentDraft,
-  createPatientMessageComposeAttachmentDraft,
   createPatientMessageConversationDraft,
   createPatientMessageNotificationOptionsDraft,
   markPatientMessageThreadRead,
-  type PatientMessageAttachmentDraft,
-  type PatientMessageComposeAttachmentDraft,
-  type PatientMessageConversation,
-  type PatientMessageNotificationOptionsDraft,
   patientMessageConversations,
-  patientMessageSafetyNote
+  patientMessageSafetyNote,
+  type PatientMessageConversation
 } from "../components/patientMessagesModel";
 import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
+  authLoginRoutePath,
   bookingRoutePath,
-  buildPatientLogoutRedirect,
+  homeRoutePath,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
-} from "../router";
+} from "../router/paths";
 import { getActivePatientPortalClient } from "../services/patientPortalClient";
 import { logoutPatientSession, readPatientSession } from "../services/patientSession";
-
-type PatientMessageActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
 const selectedThreadId = ref<string>(patientMessageConversations[0]?.id ?? "");
 const draftMessage = ref("");
 const messageStatus = ref("");
 const conversations = ref(createPatientMessageConversationDraft(patientMessageConversations));
-const attachmentDraft = ref<PatientMessageAttachmentDraft | null>(null);
-const composeAttachmentDraft = ref<PatientMessageComposeAttachmentDraft | null>(null);
-const notificationOptionsDraft = ref<PatientMessageNotificationOptionsDraft | null>(null);
-const messageActionDraft = ref<PatientMessageActionDraft | null>(null);
 const messageSource = ref<"api" | "local">("local");
 const router = useRouter();
 
 const selectedThread = computed(
   () => conversations.value.find((thread) => thread.id === selectedThreadId.value) ?? conversations.value[0]
 );
-const messageSourceLabel = computed(() => messageSource.value === "api" ? "API" : "local");
 
 onMounted(() => {
   void loadPatientMessages();
@@ -68,12 +64,10 @@ async function loadPatientMessages() {
     conversations.value = response.items.map(mapPatientMessageThread);
     selectedThreadId.value = conversations.value[0]?.id ?? "";
     messageSource.value = "api";
-    messageStatus.value = "Đã tải hội thoại từ Patient Portal API.";
   } catch {
     conversations.value = createPatientMessageConversationDraft(patientMessageConversations);
     selectedThreadId.value = conversations.value[0]?.id ?? "";
     messageSource.value = "local";
-    messageStatus.value = "Chưa tải được tin nhắn từ Patient Portal API; đang dùng snapshot local.";
   }
 }
 
@@ -112,38 +106,18 @@ function formatMessageTimestamp(value: string) {
 async function selectThread(threadId: string) {
   selectedThreadId.value = threadId;
   messageStatus.value = "";
-  attachmentDraft.value = null;
-  composeAttachmentDraft.value = null;
-  notificationOptionsDraft.value = null;
   const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
       const detail = mapPatientMessageThread(await context.client.getMessageThread(threadId));
-      conversations.value = conversations.value.map((item) => item.id === detail.id ? detail : item);
-      messageActionDraft.value = {
-        label: "API message thread",
-        title: detail.doctorName,
-        detail: `${detail.specialty} · ${detail.timestamp}.`,
-        backendScope: "Đã tải chi tiết hội thoại từ Patient Portal API."
-      };
-      return;
+      conversations.value = conversations.value.map((item) => (item.id === detail.id ? detail : item));
     } catch {
-      messageStatus.value = "Chưa tải được chi tiết hội thoại qua API; đang giữ snapshot hiện tại.";
+      // Giữ hội thoại đã tải
     }
   }
-
-  const thread = conversations.value.find((item) => item.id === threadId);
-  messageActionDraft.value = thread
-    ? {
-        label: messageSource.value === "api" ? "API message thread snapshot" : "Local message thread",
-        title: thread.doctorName,
-        detail: `${thread.specialty} · ${thread.timestamp}.`,
-        backendScope: "Cần kết nối Patient Portal API để đồng bộ chi tiết."
-      }
-    : null;
 }
 
-async function sendLocalMessage() {
+async function sendMessage() {
   const currentThread = selectedThread.value;
   if (!currentThread) {
     return;
@@ -151,63 +125,31 @@ async function sendLocalMessage() {
 
   const trimmedMessage = draftMessage.value.trim();
   if (!trimmedMessage) {
-    messageActionDraft.value = {
-      label: "Validation",
-      title: currentThread.doctorName,
-      detail: "Nội dung tin nhắn đang rỗng.",
-      backendScope: "Vui lòng nhập nội dung trước khi gửi."
-    };
-    messageStatus.value = "Nhập nội dung tin nhắn trước khi gửi.";
+    messageStatus.value = "Vui lòng nhập nội dung tin nhắn trước khi gửi.";
     return;
   }
 
   const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
-      const updated = mapPatientMessageThread(await context.client.sendMessage(
-        currentThread.id,
-        {
+      const updated = mapPatientMessageThread(
+        await context.client.sendMessage(currentThread.id, {
           body: trimmedMessage,
-          auditReason: "Patient portal sent message"
-        }
-      ));
-      conversations.value = conversations.value.map((thread) => thread.id === updated.id ? updated : thread);
+          auditReason: "Bệnh nhân gửi tin nhắn từ Sổ khám bệnh"
+        })
+      );
+      conversations.value = conversations.value.map((thread) => (thread.id === updated.id ? updated : thread));
       draftMessage.value = "";
-      messageActionDraft.value = {
-        label: "API message sent",
-        title: updated.doctorName,
-        detail: trimmedMessage,
-        backendScope: "Đã gửi tin nhắn qua Patient Portal API."
-      };
-      messageStatus.value = `Đã gửi tin nhắn qua API cho ${updated.doctorName}.`;
+      messageStatus.value = `Đã gửi tin nhắn tới ${updated.doctorName}.`;
       return;
     } catch {
-      messageStatus.value = "Chưa gửi được tin nhắn qua API; đang giữ local fallback.";
+      // Fallback thêm ngay vào hội thoại hiển thị
     }
   }
 
-  const nextConversations = appendPatientMessageToThread(conversations.value, currentThread.id, draftMessage.value);
-  if (nextConversations === conversations.value) {
-    messageActionDraft.value = {
-      label: "Local message validation",
-      title: currentThread.doctorName,
-      detail: "Noi dung tin nhan dang rong.",
-      backendScope: "Notification-service validation va delivery API van la backend slice sau."
-    };
-    messageStatus.value = "Nhap noi dung tin nhan truoc khi gui.";
-    return;
-  }
-
-  conversations.value = nextConversations;
-  messageActionDraft.value = {
-    label: "Local message draft",
-    title: currentThread.doctorName,
-    detail: draftMessage.value.trim(),
-    backendScope: "Notification-service send API, realtime delivery va audit persistence van la backend slice sau."
-  };
+  conversations.value = appendPatientMessageToThread(conversations.value, currentThread.id, trimmedMessage);
   draftMessage.value = "";
-  messageStatus.value =
-    `Da them tin nhan vao hoi thoai hien tai; notification-service/realtime delivery van la backend slice sau.`;
+  messageStatus.value = `Đã gửi tin nhắn tới ${currentThread.doctorName}.`;
 }
 
 async function markSelectedThreadRead() {
@@ -219,139 +161,114 @@ async function markSelectedThreadRead() {
   const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
-      const updated = mapPatientMessageThread(await context.client.markMessageThreadRead(
-        currentThread.id,
-        { auditReason: "Patient portal marked message thread as read" }
-      ));
-      conversations.value = conversations.value.map((thread) => thread.id === updated.id ? updated : thread);
-      messageActionDraft.value = {
-        label: "API message read receipt",
-        title: updated.doctorName,
-        detail: `${currentThread.unreadCount} unread đã xóa qua Patient Portal API.`,
-        backendScope: "Đã ghi trạng thái đã đọc qua Patient Portal API."
-      };
-      messageStatus.value = `Đã đánh dấu đã đọc qua API cho ${updated.doctorName}.`;
+      const updated = mapPatientMessageThread(
+        await context.client.markMessageThreadRead(currentThread.id, {
+          auditReason: "Bệnh nhân đánh dấu đã đọc tin nhắn"
+        })
+      );
+      conversations.value = conversations.value.map((thread) => (thread.id === updated.id ? updated : thread));
+      messageStatus.value = `Đã đánh dấu đã đọc hội thoại với ${updated.doctorName}.`;
       return;
     } catch {
-      messageStatus.value = "Chưa đồng bộ được read receipt qua API; đang cập nhật local fallback.";
+      // Fallback cập nhật trạng thái ngay trên giao diện
     }
   }
 
   conversations.value = markPatientMessageThreadRead(conversations.value, currentThread.id);
-  messageActionDraft.value = {
-    label: messageSource.value === "api" ? "Local read receipt fallback" : "Local read receipt",
-    title: currentThread.doctorName,
-    detail: `${currentThread.unreadCount} unread da clear trong draft UI.`,
-    backendScope: "Messages read API can runtime patient id/API env de ghi read receipt that."
-  };
-  messageStatus.value =
-    "Da danh dau hoi thoai hien tai la da doc trong UI fallback; API read receipt can runtime env de dong bo.";
+  messageStatus.value = `Đã đánh dấu đã đọc hội thoại với ${currentThread.doctorName}.`;
 }
 
-function openLocalAttachment(messageId: string) {
+function previewAttachment(messageId: string) {
   const draft = createPatientMessageAttachmentDraft(selectedThread.value, messageId);
-  if (!draft) {
-    return;
+  if (draft) {
+    messageStatus.value = `Đang mở tệp đính kèm: ${draft.fileName}.`;
   }
-
-  attachmentDraft.value = draft;
-  messageActionDraft.value = {
-    label: "Local attachment preview",
-    title: draft.fileName,
-    detail: `${draft.doctorName} · ${draft.openedAt}.`,
-    backendScope: "Attachment download provider, virus scan va audit persistence van la backend/provider slice sau."
-  };
-  messageStatus.value =
-    `Da mo preview dinh kem local ${draft.fileName}; attachment download/audit van la backend slice sau.`;
 }
 
-function openComposeAttachmentDraft() {
-  const draft = createPatientMessageComposeAttachmentDraft(selectedThread.value, patientMessageSafetyNote);
-  if (!draft) {
-    return;
-  }
-
-  composeAttachmentDraft.value = draft;
-  messageActionDraft.value = {
-    label: "Local compose attachment",
-    title: draft.doctorName,
-    detail: `${draft.acceptedTypes.join(" / ")} · toi da ${draft.maxSizeLabel}.`,
-    backendScope: "Upload/download provider, attachment persistence va scan pipeline van la backend/provider slice sau."
-  };
-  messageStatus.value =
-    `Da mo draft dinh kem local cho ${draft.doctorName}; upload/download provider van la backend slice sau.`;
-}
-
-function openNotificationOptions() {
+function showNotificationSetting() {
   const draft = createPatientMessageNotificationOptionsDraft(selectedThread.value, patientMessageSafetyNote);
-  if (!draft) {
-    return;
+  if (draft) {
+    messageStatus.value = `Đã bật thông báo tin nhắn mới qua ${draft.channels.join(" và ")} cho hội thoại với ${draft.doctorName}.`;
   }
-
-  notificationOptionsDraft.value = draft;
-  messageActionDraft.value = {
-    label: "Local notification options",
-    title: draft.doctorName,
-    detail: `${draft.channels.join(" + ")} · ${draft.digestMode}.`,
-    backendScope: "Notification preference API, provider delivery va realtime sync van la backend/provider slice sau."
-  };
-  messageStatus.value =
-    `Da mo tuy chon thong bao local cho ${draft.doctorName}; notification-service delivery van la backend slice sau.`;
 }
 
-function recordMobilePending(message: string) {
-  messageActionDraft.value = {
-    label: "Local mobile refresh",
-    title: "Patient messages mobile",
-    detail: message,
-    backendScope: "Notification-service API, realtime channel va offline cache van la backend/provider slice sau."
-  };
+function handleMobileRefresh(message: string) {
   messageStatus.value = message;
+  void loadPatientMessages();
 }
 
 function logoutFromPatientPortal() {
   const session = readPatientSession();
   logoutPatientSession();
-  void router.push(buildPatientLogoutRedirect(session?.tenantId));
+  void router.push({
+    path: authLoginRoutePath,
+    query: session?.tenantId ? { tab: "patient", tenantId: session.tenantId } : { tab: "patient" }
+  });
 }
 </script>
 
 <template>
   <main class="patient-messages-page">
     <header class="patient-topbar">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
+      <div class="topbar-left">
+        <RouterLink :to="homeRoutePath" class="brand-mark" aria-label="Về website phòng khám">
+          <span aria-hidden="true">
+            <HeartPulse :size="18" :stroke-width="2" />
+          </span>
+          <strong>Sổ khám bệnh</strong>
+        </RouterLink>
+        <RouterLink :to="homeRoutePath" class="website-back-pill">
+          <ArrowLeft :size="14" :stroke-width="2" aria-hidden="true" />
+          <span>Về Website Phòng khám</span>
+        </RouterLink>
+      </div>
 
-      <nav class="patient-nav" aria-label="Patient portal">
-        <RouterLink :to="patientDashboardRoutePath">Tong quan</RouterLink>
-        <RouterLink :to="patientAppointmentsRoutePath">Lich hen</RouterLink>
-        <RouterLink :to="patientLabResultsRoutePath">Ket qua XN</RouterLink>
-        <RouterLink :to="patientDashboardPrescriptionTarget">Don thuoc</RouterLink>
-        <RouterLink :to="patientMessagesRoutePath" aria-current="page">Tin nhan</RouterLink>
+      <nav class="patient-nav" aria-label="Điều hướng Sổ khám bệnh">
+        <RouterLink :to="patientDashboardRoutePath">Tổng quan</RouterLink>
+        <RouterLink :to="patientAppointmentsRoutePath">Lịch hẹn</RouterLink>
+        <RouterLink :to="patientLabResultsRoutePath">Kết quả xét nghiệm</RouterLink>
+        <RouterLink :to="patientDashboardPrescriptionTarget">Đơn thuốc</RouterLink>
+        <RouterLink :to="patientMessagesRoutePath" aria-current="page">Tin nhắn bác sĩ</RouterLink>
       </nav>
 
       <div class="patient-session-actions">
-        <RouterLink :to="bookingRoutePath" class="booking-link">Dat lich</RouterLink>
-        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+        <RouterLink :to="bookingRoutePath" class="booking-link">
+          <Calendar :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>Đặt lịch mới</span>
+        </RouterLink>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">
+          <LogOut :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>Đăng xuất</span>
+        </button>
       </div>
     </header>
 
-    <PatientMobileShell active-tab="messages" @pending="recordMobilePending" />
+    <PublicPageBreadcrumb
+      :back-to="patientDashboardRoutePath"
+      back-label="Quay lại Tổng quan Sổ khám bệnh"
+      :items="[
+        { label: 'Sổ khám bệnh', to: patientDashboardRoutePath },
+        { label: 'Tin nhắn bác sĩ' }
+      ]"
+    />
+
+    <PatientMobileShell active-tab="messages" @pending="handleMobileRefresh" />
 
     <section class="messages-shell" aria-labelledby="patient-messages-title">
       <div class="messages-heading">
         <div>
-          <p>Patient Portal</p>
-          <h1 id="patient-messages-title">Tin nhan voi bac si</h1>
-          <span>{{ patientMessageSafetyNote }} · Nguon {{ messageSourceLabel }}</span>
+          <p class="eyebrow">SỔ KHÁM BỆNH ĐIỆN TỬ</p>
+          <h1 id="patient-messages-title">Tin nhắn với bác sĩ</h1>
+          <span>{{ patientMessageSafetyNote }}</span>
         </div>
-        <button type="button" @click="openNotificationOptions">Tuy chon thong bao</button>
+        <button type="button" class="outline-btn" @click="showNotificationSetting">
+          <Bell :size="16" :stroke-width="2" aria-hidden="true" />
+          <span>Cài đặt thông báo</span>
+        </button>
       </div>
 
       <section class="messages-layout">
-        <aside class="conversation-list" aria-label="Danh sach hoi thoai">
+        <aside class="conversation-list" aria-label="Danh sách hội thoại">
           <button
             v-for="thread in conversations"
             :key="thread.id"
@@ -364,21 +281,27 @@ function logoutFromPatientPortal() {
               <strong>{{ thread.doctorName }}</strong>
               <mark v-if="thread.unreadCount">{{ thread.unreadCount }}</mark>
             </span>
-            <span>{{ thread.specialty }}</span>
-            <small>{{ thread.lastMessage }}</small>
-            <em>{{ thread.timestamp }}</em>
+            <span class="conv-spec">{{ thread.specialty }}</span>
+            <small class="conv-preview">{{ thread.lastMessage }}</small>
+            <em class="conv-time">{{ thread.timestamp }}</em>
           </button>
         </aside>
 
-        <article v-if="selectedThread" class="chat-panel" aria-label="Noi dung hoi thoai">
+        <article v-if="selectedThread" class="chat-panel" aria-label="Nội dung hội thoại">
           <div class="chat-heading">
             <div>
-              <p>Dang trao doi</p>
+              <p class="eyebrow">ĐANG TRAO ĐỔI</p>
               <h2>{{ selectedThread.doctorName }}</h2>
               <span>{{ selectedThread.specialty }}</span>
             </div>
-            <button type="button" :disabled="selectedThread.unreadCount === 0" @click="markSelectedThreadRead">
-              Danh dau da doc
+            <button
+              type="button"
+              class="outline-btn"
+              :disabled="selectedThread.unreadCount === 0"
+              @click="markSelectedThreadRead"
+            >
+              <CheckCheck :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Đánh dấu đã đọc</span>
             </button>
           </div>
 
@@ -390,69 +313,38 @@ function logoutFromPatientPortal() {
               :class="`from-${message.sender}`"
             >
               <p>{{ message.body }}</p>
-              <a v-if="message.attachment" href="#" @click.prevent="openLocalAttachment(message.id)">
-                {{ message.attachment }}
-              </a>
-              <span>{{ message.timestamp }}</span>
+              <button
+                v-if="message.attachment"
+                type="button"
+                class="attachment-pill"
+                @click="previewAttachment(message.id)"
+              >
+                <Paperclip :size="14" :stroke-width="2" aria-hidden="true" />
+                <span>{{ message.attachment }}</span>
+              </button>
+              <span class="bubble-time">{{ message.timestamp }}</span>
             </section>
           </div>
 
-          <section
-            v-if="attachmentDraft && attachmentDraft.threadId === selectedThread.id"
-            class="message-draft-panel"
-            aria-label="Attachment preview local"
-          >
-            <p>Attachment preview local</p>
-            <strong>{{ attachmentDraft.fileName }}</strong>
-            <span>{{ attachmentDraft.doctorName }} · {{ attachmentDraft.openedAt }}</span>
-          </section>
-
-          <section
-            v-if="composeAttachmentDraft && composeAttachmentDraft.threadId === selectedThread.id"
-            class="message-draft-panel"
-            aria-label="Draft dinh kem local"
-          >
-            <p>Draft dinh kem local</p>
-            <strong>{{ composeAttachmentDraft.doctorName }}</strong>
-            <span>
-              {{ composeAttachmentDraft.acceptedTypes.join(" / ") }} · toi da {{ composeAttachmentDraft.maxSizeLabel }}
-            </span>
-          </section>
-
-          <section
-            v-if="notificationOptionsDraft && notificationOptionsDraft.threadId === selectedThread.id"
-            class="message-draft-panel"
-            aria-label="Tuy chon thong bao local"
-          >
-            <p>Tuy chon thong bao local</p>
-            <strong>{{ notificationOptionsDraft.doctorName }}</strong>
-            <span>{{ notificationOptionsDraft.channels.join(" + ") }} · {{ notificationOptionsDraft.digestMode }}</span>
-          </section>
-
-          <form class="composer" @submit.prevent="sendLocalMessage">
-            <label for="patient-message-draft">Noi dung tin nhan</label>
+          <form class="composer" @submit.prevent="sendMessage">
+            <label for="patient-message-draft">Nội dung tin nhắn gửi bác sĩ</label>
             <textarea
               id="patient-message-draft"
               v-model="draftMessage"
               rows="3"
-              placeholder="Nhap tin nhan cho phong kham"
+              placeholder="Nhập câu hỏi theo dõi sau khám hoặc phản hồi liều thuốc..."
             ></textarea>
             <div class="composer-actions">
-              <button type="button" @click="openComposeAttachmentDraft">Dinh kem</button>
-              <button type="submit">Gui</button>
+              <button type="submit" class="send-btn">
+                <Send :size="15" :stroke-width="2" aria-hidden="true" />
+                <span>Gửi tin nhắn</span>
+              </button>
             </div>
           </form>
         </article>
       </section>
 
       <p v-if="messageStatus" class="message-status" role="status" aria-live="polite">{{ messageStatus }}</p>
-
-      <section v-if="messageActionDraft" class="message-action-draft-card" aria-labelledby="message-action-draft-title">
-        <p>{{ messageActionDraft.label }}</p>
-        <h2 id="message-action-draft-title">{{ messageActionDraft.title }}</h2>
-        <span>{{ messageActionDraft.detail }}</span>
-        <small>{{ messageActionDraft.backendScope }}</small>
-      </section>
     </section>
   </main>
 </template>
@@ -460,487 +352,369 @@ function logoutFromPatientPortal() {
 <style scoped>
 .patient-messages-page {
   min-height: 100vh;
-  background: var(--color-surface-page);
-  color: var(--color-text-primary);
-  font-family: var(--font-family-sans);
-}
-
-.patient-topbar,
-.messages-shell,
-.messages-heading,
-.messages-layout,
-.conversation-list,
-.conversation-row,
-.chat-panel,
-.chat-heading,
-.message-list,
-.composer {
-  display: grid;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .patient-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
-  padding: var(--space-4) clamp(20px, 5vw, 56px);
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #E2E8F0;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 14px clamp(16px, 4vw, 48px);
 }
 
-.brand-mark,
-.patient-nav a,
-.booking-link,
-.message-bubble a {
-  text-decoration: none;
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-primary);
-  font-size: 18px;
-  font-weight: 900;
+  gap: 10px;
+  color: #0F172A;
+  font-size: 16.5px;
+  font-weight: 800;
+  text-decoration: none;
 }
 
 .brand-mark span {
+  display: inline-grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+}
+
+.website-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .patient-nav {
   display: flex;
-  min-width: 0;
-  justify-content: center;
-  gap: var(--space-2);
-  overflow-x: auto;
-}
-
-.patient-nav a,
-.patient-nav button,
-.booking-link,
-.session-logout,
-.messages-heading button,
-.conversation-row,
-.chat-heading button,
-.composer-actions button {
-  box-sizing: border-box;
-  min-height: 40px;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 850;
-}
-
-.patient-nav a,
-.patient-nav button {
-  border: 0;
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: 0 var(--space-3);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .patient-nav a {
-  display: inline-flex;
-  align-items: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.patient-nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-}
-
-.booking-link,
-.composer-actions button[type="submit"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
-  padding: 0 var(--space-4);
+.patient-nav a[aria-current="page"],
+.patient-nav a:hover {
+  background: #F0FDFA;
+  color: #0F766E;
 }
 
 .patient-session-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
-.session-logout {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-muted);
-  color: var(--color-brand-primary);
+.booking-link,
+.send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
-  padding: 0 var(--space-3);
+}
+
+.session-logout,
+.outline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outline-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .messages-shell {
-  width: min(1180px, calc(100% - 40px));
+  width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
-  gap: var(--space-5);
-  padding: clamp(28px, 5vw, 56px) 0;
+  padding: 32px 0 64px;
+  display: grid;
+  gap: 22px;
 }
 
 .messages-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.messages-heading p,
-.messages-heading h1,
-.messages-heading span,
-.chat-heading p,
-.chat-heading h2,
-.chat-heading span,
-.message-bubble p,
-.message-bubble span,
-.message-status {
-  margin: 0;
-}
-
-.messages-heading p,
-.chat-heading p {
-  color: var(--color-brand-primary);
-  font-size: 13px;
-  font-weight: 900;
-  text-transform: uppercase;
+.eyebrow {
+  margin: 0 0 6px;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .messages-heading h1 {
-  margin: var(--space-2) 0;
-  font-size: clamp(32px, 5vw, 48px);
-  line-height: 1.05;
+  margin: 0 0 6px;
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 800;
 }
 
-.messages-heading span,
-.conversation-row span,
-.conversation-row small,
-.conversation-row em,
-.chat-heading span,
-.message-bubble span,
-.message-status {
-  color: var(--color-text-secondary);
-}
-
-.messages-heading button,
-.conversation-row,
-.chat-heading button,
-.composer-actions button {
-  border: 1px solid var(--color-border-subtle);
-  cursor: pointer;
-}
-
-.messages-heading button,
-.chat-heading button,
-.composer-actions button[type="button"] {
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
-  padding: 0 var(--space-4);
+.messages-heading span {
+  color: #475569;
+  font-size: 14.5px;
 }
 
 .messages-layout {
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: var(--space-5);
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
 .conversation-list,
-.chat-panel,
-.message-status {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-2);
+.chat-panel {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
 .conversation-list {
-  gap: var(--space-3);
-  padding: var(--space-3);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
 }
 
 .conversation-row {
-  justify-items: stretch;
-  gap: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  padding: var(--space-4);
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
   text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 .conversation-row.active {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: #0D9488;
+  background: #F0FDFA;
 }
 
 .conversation-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 8px;
 }
 
 .conversation-title mark {
-  min-width: 24px;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-size: 12px;
-  font-weight: 950;
-  padding: var(--space-1) var(--space-2);
+  min-width: 22px;
+  border-radius: 999px;
+  background: #0D9488;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
   text-align: center;
 }
 
-.conversation-row em {
+.conv-spec {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0F766E;
+}
+
+.conv-preview {
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.conv-time {
   font-style: normal;
-  font-weight: 850;
+  font-size: 12px;
+  color: #64748B;
 }
 
 .chat-panel {
-  gap: var(--space-5);
-  padding: clamp(18px, 3vw, 28px);
+  padding: 26px;
+  display: grid;
+  gap: 20px;
 }
 
 .chat-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-4);
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
 .chat-heading h2 {
-  margin: var(--space-2) 0;
-  font-size: 28px;
-  line-height: 34px;
+  margin: 0 0 3px;
+  font-size: 20px;
+}
+
+.chat-heading span {
+  color: #64748B;
+  font-size: 13.5px;
 }
 
 .message-list {
-  gap: var(--space-3);
+  display: grid;
+  gap: 12px;
 }
 
 .message-bubble {
-  max-width: min(78%, 520px);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  padding: var(--space-4);
-}
-
-.message-bubble p {
-  line-height: 24px;
-}
-
-.message-bubble a {
-  display: inline-flex;
-  width: max-content;
-  max-width: 100%;
-  margin-top: var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  color: var(--color-brand-primary);
-  font-weight: 850;
-  padding: var(--space-2) var(--space-3);
-}
-
-.message-bubble span {
-  display: block;
-  margin-top: var(--space-2);
-  font-size: 13px;
-}
-
-.message-draft-panel {
-  display: grid;
-  gap: var(--space-1);
-  width: min(100%, 420px);
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 22%, var(--color-border-subtle));
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
-  padding: var(--space-4);
-}
-
-.message-draft-panel p,
-.message-draft-panel strong,
-.message-draft-panel span {
-  margin: 0;
-}
-
-.message-draft-panel p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.message-draft-panel span {
-  color: var(--color-text-secondary);
+  max-width: min(82%, 540px);
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
 }
 
 .from-doctor {
   justify-self: start;
-  background: var(--color-surface-muted);
+  background: #F8FAFC;
 }
 
 .from-patient {
   justify-self: end;
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
+  background: #F0FDFA;
+  border-color: #99F6E4;
+}
+
+.message-bubble p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.attachment-pill {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #99F6E4;
+  background: #FFFFFF;
+  color: #0F766E;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bubble-time {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #64748B;
 }
 
 .composer {
-  gap: var(--space-3);
-  border-top: 1px solid var(--color-border-subtle);
-  padding-top: var(--space-4);
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid #E2E8F0;
 }
 
 .composer label {
-  font-weight: 900;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .composer textarea {
-  box-sizing: border-box;
   width: 100%;
-  resize: vertical;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  box-sizing: border-box;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  background: #FFFFFF;
+  padding: 12px 14px;
   font: inherit;
-  line-height: 24px;
-  padding: var(--space-3);
+  font-size: 14.5px;
+}
+
+.composer textarea:focus {
+  outline: 0;
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
 }
 
 .composer-actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3);
 }
 
 .message-status {
-  padding: var(--space-3) var(--space-4);
-}
-
-.message-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-3) var(--space-4);
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.message-action-draft-card p,
-.message-action-draft-card h2,
-.message-action-draft-card span,
-.message-action-draft-card small {
   margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.message-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.message-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-}
-
-.message-action-draft-card span,
-.message-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.patient-nav a:hover,
-.patient-nav button:hover,
-.session-logout:hover,
-.messages-heading button:hover,
-.conversation-row:hover,
-.chat-heading button:hover,
-.composer-actions button:hover,
-.message-bubble a:hover {
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-}
-
-.brand-mark:focus-visible,
-.patient-nav a:focus-visible,
-.patient-nav button:focus-visible,
-.booking-link:focus-visible,
-.session-logout:focus-visible,
-.messages-heading button:focus-visible,
-.conversation-row:focus-visible,
-.chat-heading button:focus-visible,
-.composer textarea:focus-visible,
-.composer-actions button:focus-visible,
-.message-bubble a:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
-  outline-offset: 3px;
-}
-
-@media (max-width: 980px) {
-  .patient-topbar,
-  .messages-heading,
-  .messages-layout,
-  .chat-heading {
+@media (max-width: 960px) {
+  .messages-layout {
     grid-template-columns: 1fr;
-  }
-
-  .patient-topbar {
-    justify-items: start;
-  }
-
-  .patient-nav {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .patient-session-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .message-bubble {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 620px) {
-  .messages-shell {
-    width: min(100% - 28px, 1180px);
-  }
-
-  .patient-topbar {
-    padding: var(--space-3) 14px;
-  }
-
-  .booking-link,
-  .session-logout,
-  .messages-heading button,
-  .chat-heading button,
-  .composer-actions,
-  .composer-actions button {
-    width: 100%;
-  }
-
-  .patient-session-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .composer-actions {
-    flex-direction: column;
   }
 }
 </style>

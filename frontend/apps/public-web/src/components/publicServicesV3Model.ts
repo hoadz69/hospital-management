@@ -1,5 +1,16 @@
 import type { ServiceCategory } from "@clinic-saas/shared-types";
 
+export type PublicServiceIconKey =
+  | "stethoscope"
+  | "heart"
+  | "smile"
+  | "sparkles"
+  | "apple"
+  | "activity"
+  | "flask"
+  | "scan"
+  | "shield";
+
 export type PublicServiceCard = {
   id: string;
   slug: string;
@@ -8,7 +19,7 @@ export type PublicServiceCard = {
   description: string;
   durationLabel: string;
   priceLabel: string;
-  icon: string;
+  icon: PublicServiceIconKey;
   iconTone: string;
 };
 
@@ -17,31 +28,36 @@ export type PublicServiceFilter = {
   count: number;
 };
 
-const categoryLabels: Record<ServiceCategory, string> = {
-  general: "Tong quat",
-  specialist: "Chuyen khoa",
-  dental: "Rang ham mat",
-  dermatology: "Da lieu",
-  nutrition: "Dinh duong",
-  rehabilitation: "Vat ly tri lieu",
-  laboratory: "Xet nghiem",
-  imaging: "Chan doan hinh anh",
-  other: "Khac"
+export const serviceCategoryLabels: Record<ServiceCategory, string> = {
+  general: "Nội tổng quát",
+  specialist: "Chuyên khoa",
+  dental: "Răng hàm mặt",
+  dermatology: "Da liễu",
+  nutrition: "Dinh dưỡng",
+  rehabilitation: "Vật lý trị liệu",
+  laboratory: "Xét nghiệm",
+  imaging: "Chẩn đoán hình ảnh",
+  other: "Chuyên khoa khác"
 };
 
-const visualSequence = [
-  { icon: "+", tone: "service-tone-blue" },
-  { icon: "/", tone: "service-tone-amber" },
-  { icon: "*", tone: "service-tone-coral" },
-  { icon: "o", tone: "service-tone-teal" },
-  { icon: "O", tone: "service-tone-sky" },
-  { icon: "#", tone: "service-tone-violet" }
-];
+const categoryVisualMap: Record<ServiceCategory, { icon: PublicServiceIconKey; tone: string }> = {
+  general: { icon: "stethoscope", tone: "service-tone-teal" },
+  specialist: { icon: "heart", tone: "service-tone-rose" },
+  dental: { icon: "smile", tone: "service-tone-violet" },
+  dermatology: { icon: "sparkles", tone: "service-tone-amber" },
+  nutrition: { icon: "apple", tone: "service-tone-emerald" },
+  rehabilitation: { icon: "activity", tone: "service-tone-sky" },
+  laboratory: { icon: "flask", tone: "service-tone-teal" },
+  imaging: { icon: "scan", tone: "service-tone-sky" },
+  other: { icon: "shield", tone: "service-tone-teal" }
+};
 
 export function toPublicServiceSlug(service: { id: string; name: string }) {
   const slug = service.name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
@@ -49,33 +65,53 @@ export function toPublicServiceSlug(service: { id: string; name: string }) {
   return slug || service.id;
 }
 
-export function formatPublicServicePrice(price: number, currency: string) {
-  const value = price >= 1_000_000
-    ? `${Number((price / 1_000_000).toFixed(1))}M`
-    : `${Math.round(price / 1000)}K`;
+export function formatPublicServicePrice(price: number, currency = "VND") {
+  if (!Number.isFinite(price) || price <= 0) {
+    return "Liên hệ";
+  }
 
-  return currency === "VND" ? `Tu ${value}` : `Tu ${value} ${currency}`;
+  const formatted = new Intl.NumberFormat("vi-VN").format(Math.round(price));
+  if (!currency || currency.toUpperCase() === "VND") {
+    return `${formatted} ₫`;
+  }
+
+  return `${formatted} ${currency}`;
 }
 
-export function toPublicServiceCard(service: {
-  id: string;
-  name: string;
-  category: ServiceCategory;
-  description: string;
-  duration: number;
-  price: number;
-  currency: string;
-}, index: number): PublicServiceCard {
-  const visual = visualSequence[index % visualSequence.length];
+export function resolveServiceIconKey(category: string, name = ""): PublicServiceIconKey {
+  const lower = `${category} ${name}`.toLowerCase();
+  if (lower.includes("tim")) return "heart";
+  if (lower.includes("nha") || lower.includes("răng") || lower.includes("dental")) return "smile";
+  if (lower.includes("da") || lower.includes("dermatology")) return "sparkles";
+  if (lower.includes("dinh") || lower.includes("nutrition")) return "apple";
+  if (lower.includes("xét") || lower.includes("laboratory")) return "flask";
+  if (lower.includes("siêu âm") || lower.includes("hình ảnh") || lower.includes("imaging")) return "scan";
+  if (lower.includes("trị liệu") || lower.includes("rehabilitation")) return "activity";
+  return categoryVisualMap[category as ServiceCategory]?.icon ?? "stethoscope";
+}
+
+export function toPublicServiceCard(
+  service: {
+    id: string;
+    name: string;
+    category: ServiceCategory;
+    description: string;
+    duration: number;
+    price: number;
+    currency: string;
+  },
+  _index: number
+): PublicServiceCard {
+  const visual = categoryVisualMap[service.category] ?? categoryVisualMap.other;
   return {
     id: service.id,
     slug: toPublicServiceSlug(service),
     name: service.name,
-    categoryLabel: categoryLabels[service.category] ?? categoryLabels.other,
-    description: service.description,
-    durationLabel: `${service.duration} phut`,
+    categoryLabel: serviceCategoryLabels[service.category] ?? serviceCategoryLabels.other,
+    description: service.description || "Khám và tư vấn chuyên sâu cùng đội ngũ bác sĩ chuyên khoa.",
+    durationLabel: `${service.duration} phút`,
     priceLabel: formatPublicServicePrice(service.price, service.currency),
-    icon: visual.icon,
+    icon: resolveServiceIconKey(service.category, service.name),
     iconTone: visual.tone
   };
 }

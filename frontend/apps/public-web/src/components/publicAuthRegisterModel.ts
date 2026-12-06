@@ -10,11 +10,11 @@ export type PublicAuthRegisterField = {
 export const publicAuthRegisterFields: PublicAuthRegisterField[] = [
   {
     id: "fullName",
-    label: "Ho ten",
+    label: "Họ và tên",
     type: "text",
     required: true,
     autocomplete: "name",
-    placeholder: "Nguyen Mai Lan"
+    placeholder: "Nguyễn Mai Lan"
   },
   {
     id: "email",
@@ -22,11 +22,11 @@ export const publicAuthRegisterFields: PublicAuthRegisterField[] = [
     type: "email",
     required: true,
     autocomplete: "email",
-    placeholder: "admin@clinic.test"
+    placeholder: "benhnhan@email.com"
   },
   {
     id: "phone",
-    label: "So dien thoai",
+    label: "Số điện thoại",
     type: "tel",
     required: true,
     autocomplete: "tel",
@@ -34,34 +34,34 @@ export const publicAuthRegisterFields: PublicAuthRegisterField[] = [
   },
   {
     id: "password",
-    label: "Mat khau",
+    label: "Mật khẩu",
     type: "password",
     required: true,
     autocomplete: "new-password",
-    placeholder: "Toi thieu 8 ky tu"
+    placeholder: "Tối thiểu 8 ký tự"
   },
   {
     id: "confirmPassword",
-    label: "Xac nhan mat khau",
+    label: "Xác nhận mật khẩu",
     type: "password",
     required: true,
     autocomplete: "new-password",
-    placeholder: "Nhap lai mat khau"
+    placeholder: "Nhập lại mật khẩu"
   },
   {
     id: "clinicName",
-    label: "Ten phong kham",
+    label: "Tên phòng khám",
     type: "text",
     required: false,
     autocomplete: "organization",
-    placeholder: "Phong kham An Tam"
+    placeholder: "Phòng khám Đa khoa An Tâm"
   }
 ];
 
-export const publicAuthRegisterPlanChip = "Trial 14 ngay";
+export const publicAuthRegisterPlanChip = "Miễn phí cho mọi bệnh nhân";
 
 export const publicAuthRegisterTrustNotes = [
-  "Tu tao tenant Draft va subdomain mac dinh khi Identity Service san sang",
-  "Email verify bat buoc truoc khi kich hoat tai khoan Clinic Admin",
-  "Owner phe duyet truoc khi phong kham chuyen sang Active"
+  "Xem kết quả xét nghiệm và đơn thuốc điện tử mọi lúc, mọi nơi",
+  "Chủ động đổi giờ, hủy lịch hẹn hoặc đặt tái khám chỉ với 1 chạm",
+  "Nhắn tin hỏi bác sĩ sau khám và lưu trữ hồ sơ sức khỏe cá nhân an toàn"
 ];

@@ -39,7 +39,7 @@ export type PatientMessageNotificationOptionsDraft = {
   threadId: string;
   doctorName: string;
   specialty: string;
-  channels: readonly ["App", "Email"];
+  channels: readonly ["Ứng dụng", "Email"];
   digestMode: "per-message";
   safetyNote: string;
 };
@@ -47,54 +47,54 @@ export type PatientMessageNotificationOptionsDraft = {
 export const patientMessageConversations = [
   {
     id: "thread-lan",
-    doctorName: "BS. Nguyen Thanh Lan",
-    specialty: "Noi tong quat",
-    lastMessage: "Neu dau bung tang hoac sot, vui long dat lich tai kham som.",
+    doctorName: "BS.CKII Nguyễn Minh Khoa",
+    specialty: "Nội Tổng Quát",
+    lastMessage: "Nếu có biểu hiện đau bụng tăng hoặc sốt, vui lòng đặt lịch tái khám sớm nhé.",
     timestamp: "08:20",
     unreadCount: 2,
     messages: [
       {
         id: "lan-1",
         sender: "doctor",
-        body: "Chi da xem ket qua xet nghiem moi. Duong huyet can theo doi them.",
+        body: "Bác sĩ đã xem kết quả xét nghiệm mới của anh/chị. Chỉ số đường huyết cần theo dõi thêm trong 2 tuần tới.",
         timestamp: "08:12",
         attachment: undefined
       },
       {
         id: "lan-2",
         sender: "patient",
-        body: "Em can dieu chinh thuc don hay dung them thuoc khong bac si?",
+        body: "Em có cần điều chỉnh thực đơn hằng ngày hay uống thêm thuốc gì không ạ thưa bác sĩ?",
         timestamp: "08:16",
         attachment: undefined
       },
       {
         id: "lan-3",
         sender: "doctor",
-        body: "Tam thoi giu don hien tai, han che do ngot va dat lich tai kham trong 2 tuan.",
+        body: "Tạm thời giữ nguyên đơn thuốc hiện tại, hạn chế đồ ngọt và đặt lịch tái khám sau 2 tuần nhé.",
         timestamp: "08:20",
-        attachment: "Huong dan an uong.pdf"
+        attachment: "Hướng dẫn dinh dưỡng.pdf"
       }
     ]
   },
   {
     id: "thread-ha",
-    doctorName: "BS. Le Ha",
-    specialty: "Xet nghiem",
-    lastMessage: "Ket qua mo mau se co trong chieu nay.",
-    timestamp: "Hom qua",
+    doctorName: "ThS.BS Trần Bảo Ngọc",
+    specialty: "Tim Mạch",
+    lastMessage: "Kết quả xét nghiệm mỡ máu sẽ được cập nhật trong chiều nay.",
+    timestamp: "Hôm qua",
     unreadCount: 0,
     messages: [
       {
         id: "ha-1",
         sender: "patient",
-        body: "Bac si cho em hoi ket qua mo mau da co chua?",
+        body: "Bác sĩ cho em hỏi kết quả xét nghiệm mỡ máu sáng nay đã có chưa ạ?",
         timestamp: "14:05",
         attachment: undefined
       },
       {
         id: "ha-2",
         sender: "doctor",
-        body: "Phong xet nghiem dang xu ly. Ket qua du kien cap nhat trong chieu nay.",
+        body: "Phòng xét nghiệm đang hoàn tất đối chiếu. Kết quả dự kiến sẽ hiển thị trên Sổ khám bệnh trong chiều nay.",
         timestamp: "14:18",
         attachment: undefined
       }
@@ -102,27 +102,27 @@ export const patientMessageConversations = [
   },
   {
     id: "thread-minh",
-    doctorName: "BS. Tran Minh",
-    specialty: "Chan doan hinh anh",
-    lastMessage: "Da gui lai phieu sieu am de chi luu trong ho so.",
+    doctorName: "BS.CKI Võ Thanh Tùng",
+    specialty: "Chẩn Đoán Hình Ảnh",
+    lastMessage: "Bác sĩ đã gửi lại phiếu siêu âm để anh/chị lưu trong hồ sơ sức khỏe.",
     timestamp: "18/05",
     unreadCount: 1,
     messages: [
       {
         id: "minh-1",
         sender: "doctor",
-        body: "Da gui lai phieu sieu am de chi luu trong ho so.",
+        body: "Bác sĩ đã gửi lại phiếu siêu âm ổ bụng để anh/chị tiện lưu trữ và đối chiếu cho lần khám sau.",
         timestamp: "18/05",
-        attachment: "Phieu sieu am bung.pdf"
+        attachment: "Phiếu siêu âm bụng.pdf"
       }
     ]
   }
 ] as const;
 
-export const patientMessageSafetyNote = "Tin nhan duoc ma hoa dau cuoi. Khong dung cho cap cuu.";
+export const patientMessageSafetyNote = "Tin nhắn được bảo mật riêng tư giữa bạn và bác sĩ. Với tình huống cấp cứu, vui lòng gọi 115 hoặc hotline phòng khám.";
 
 export const patientMessageUnavailableStatus =
-  "Dang cho notification-service, realtime messaging va bao mat dau cuoi. Chua gui tin, dinh kem tep, luu da doc hay mo ket noi thoi gian thuc.";
+  "Đang hiển thị hội thoại gần nhất trong Sổ khám bệnh của bạn.";
 
 function cloneConversation(thread: PatientMessageConversation): PatientMessageConversation {
   return {
@@ -156,14 +156,14 @@ export function appendPatientMessageToThread(
       id: `${thread.id}-local-${thread.messages.length + 1}`,
       sender: "patient",
       body: trimmedBody,
-      timestamp: "Vua xong",
+      timestamp: "Vừa xong",
       attachment: undefined
     };
 
     return {
       ...cloneConversation(thread),
       lastMessage: trimmedBody,
-      timestamp: "Vua xong",
+      timestamp: "Vừa xong",
       unreadCount: 0,
       messages: [...thread.messages.map((message) => ({ ...message })), nextMessage]
     };
@@ -184,7 +184,7 @@ export function createPatientMessageAttachmentDraft(
     messageId: message.id,
     doctorName: thread.doctorName,
     fileName: message.attachment,
-    openedAt: "Vua xong"
+    openedAt: "Vừa xong"
   };
 }
 
@@ -218,7 +218,7 @@ export function createPatientMessageNotificationOptionsDraft(
     threadId: thread.id,
     doctorName: thread.doctorName,
     specialty: thread.specialty,
-    channels: ["App", "Email"],
+    channels: ["Ứng dụng", "Email"],
     digestMode: "per-message",
     safetyNote
   };

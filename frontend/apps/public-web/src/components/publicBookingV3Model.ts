@@ -1,8 +1,16 @@
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
+import { formatPublicServicePrice, resolveServiceIconKey, type PublicServiceIconKey } from "./publicServicesV3Model";
 
 export type BookingStepDefinition = {
   id: "service" | "doctor" | "time" | "patient" | "confirm";
   label: string;
+};
+
+export type BookingQuickStepDefinition = {
+  step: 1 | 2 | 3;
+  id: "service" | "schedule" | "confirm";
+  label: string;
+  helper: string;
 };
 
 export type BookingSpecialtyCard = {
@@ -10,7 +18,7 @@ export type BookingSpecialtyCard = {
   name: string;
   category: string;
   description: string;
-  icon: string;
+  icon: PublicServiceIconKey;
   tone: string;
   durationLabel: string;
   priceLabel: string;
@@ -52,35 +60,28 @@ export const bookingStepDefinitions = [
   { id: "confirm", label: "Xác nhận" }
 ] as const satisfies readonly BookingStepDefinition[];
 
-const categoryPresentation: Record<string, { icon: string; tone: string; label: string }> = {
-  dental: { icon: "🦷", tone: "violet", label: "Nha khoa" },
-  eye: { icon: "👁", tone: "blue", label: "Mắt + LASIK" },
-  dermatology: { icon: "🌿", tone: "peach", label: "Da liễu" },
-  pediatric: { icon: "👶", tone: "mint", label: "Nhi khoa" },
-  general: { icon: "🩺", tone: "green", label: "Tổng quát" },
-  maternity: { icon: "🤰", tone: "amber", label: "Sản phụ khoa" },
-  cardio: { icon: "♥", tone: "red", label: "Tim mạch" },
-  default: { icon: "✚", tone: "blue", label: "Tổng quát" }
+export const bookingQuickSteps = [
+  { step: 1, id: "service", label: "Chọn dịch vụ", helper: "Chuyên khoa & mức giá minh bạch" },
+  { step: 2, id: "schedule", label: "Chọn bác sĩ & giờ khám", helper: "Lịch trống theo ngày thực tế" },
+  { step: 3, id: "confirm", label: "Thông tin & Xác nhận", helper: "Không cần đăng nhập tài khoản" }
+] as const satisfies readonly BookingQuickStepDefinition[];
+
+const categoryToneMap: Record<string, string> = {
+  general: "teal",
+  specialist: "rose",
+  dental: "violet",
+  dermatology: "amber",
+  nutrition: "emerald",
+  rehabilitation: "sky",
+  laboratory: "teal",
+  imaging: "sky",
+  other: "teal"
 };
 
-const doctorTones = ["red", "peach", "mint", "blue", "violet", "amber"] as const;
-
-function presentationForCategory(category: string) {
-  return categoryPresentation[category] ?? categoryPresentation.default;
-}
-
-function normalizeCurrency(currency: string) {
-  return currency || "VND";
-}
+const doctorTones = ["teal", "sky", "emerald", "violet", "amber", "rose"] as const;
 
 export function formatBookingPrice(value: number, currency: string) {
-  if (value <= 0) return "Liên hệ";
-
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: normalizeCurrency(currency),
-    maximumFractionDigits: 0
-  }).format(value);
+  return formatPublicServicePrice(value, currency);
 }
 
 export function maskBookingPhone(phone: string) {
@@ -93,20 +94,16 @@ export function maskBookingPhone(phone: string) {
 export function toBookingSpecialtyCards(services: ClinicService[]): BookingSpecialtyCard[] {
   return services
     .filter((service) => service.status === "active")
-    .map((service) => {
-      const presentation = presentationForCategory(service.category);
-
-      return {
-        id: service.id,
-        name: service.name || presentation.label,
-        category: service.category,
-        description: service.description || presentation.label,
-        icon: presentation.icon,
-        tone: presentation.tone,
-        durationLabel: `${service.duration} phút`,
-        priceLabel: formatBookingPrice(service.price, service.currency)
-      };
-    });
+    .map((service) => ({
+      id: service.id,
+      name: service.name || "Khám tổng quát",
+      category: service.category,
+      description: service.description || "Khám và tư vấn trực tiếp cùng bác sĩ chuyên khoa.",
+      icon: resolveServiceIconKey(service.category, service.name),
+      tone: categoryToneMap[service.category] ?? "teal",
+      durationLabel: `${service.duration} phút`,
+      priceLabel: formatBookingPrice(service.price, service.currency)
+    }));
 }
 
 export function toBookingDoctorCards(doctors: StaffMember[]): BookingDoctorCard[] {
@@ -116,15 +113,16 @@ export function toBookingDoctorCards(doctors: StaffMember[]): BookingDoctorCard[
       id: doctor.id,
       name: doctor.fullName,
       specialty: doctor.specialization || "Bác sĩ đa khoa",
-      ratingLabel: `★ ${(4.8 + (index % 2) / 10).toFixed(1)} (${120 + index * 18})`,
-      nextSlot: index % 2 === 0 ? "Hôm nay 14:30" : "Mai 09:00",
-      initials: doctor.fullName
-        .split(" ")
-        .filter(Boolean)
-        .slice(-2)
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase(),
+      ratingLabel: `${(4.8 + (index % 2) / 10).toFixed(1)} (${120 + index * 18} đánh giá)`,
+      nextSlot: index % 2 === 0 ? "Hôm nay · 14:30" : "Ngày mai · 09:00",
+      initials:
+        doctor.fullName
+          .split(" ")
+          .filter(Boolean)
+          .slice(-2)
+          .map((part) => part[0])
+          .join("")
+          .toUpperCase() || "BS",
       tone: doctorTones[index % doctorTones.length]
     }));
 }
@@ -140,15 +138,21 @@ export function buildBookingSummaryRows(input: {
 }): BookingSummaryRow[] {
   const serviceName = input.service?.name ?? "Chưa chọn";
   const doctorName = input.doctor?.fullName ?? "Chưa chọn";
-  const price = input.service ? formatBookingPrice(input.service.price, input.service.currency) : "Chưa có";
+  const price = input.service ? formatBookingPrice(input.service.price, input.service.currency) : "Chưa chọn";
 
   return [
-    { label: "Dịch vụ", value: serviceName },
-    { label: "Bác sĩ", value: doctorName },
-    { label: "Thời gian", value: input.selectedDate && input.selectedTime ? `${input.selectedTime} · ${input.selectedDate}` : "Chưa chọn" },
-    { label: "Bệnh nhân", value: `${input.patientName || "Chưa nhập"} · ${input.patientPhone ? maskBookingPhone(input.patientPhone) : "Chưa nhập"}` },
-    { label: "BHYT", value: input.usesInsurance ? "Có sử dụng" : "Không sử dụng" },
-    { label: "Tổng phí", value: price, strong: true }
+    { label: "Dịch vụ khám", value: serviceName },
+    { label: "Bác sĩ phụ trách", value: doctorName },
+    {
+      label: "Ngày & giờ khám",
+      value: input.selectedDate && input.selectedTime ? `${input.selectedTime} · ${input.selectedDate}` : "Chưa chọn"
+    },
+    {
+      label: "Người bệnh",
+      value: `${input.patientName || "Chưa nhập"} · ${input.patientPhone ? maskBookingPhone(input.patientPhone) : "Chưa nhập"}`
+    },
+    { label: "Bảo hiểm y tế", value: input.usesInsurance ? "Có sử dụng" : "Không sử dụng" },
+    { label: "Chi phí dự kiến", value: price, strong: true }
   ];
 }
 
@@ -166,7 +170,7 @@ export function createBookingManagementRequestDraft(input: {
 
   return {
     action: input.action,
-    actionLabel: input.action === "reschedule" ? "Chuyen lich" : "Huy lich",
+    actionLabel: input.action === "reschedule" ? "Chuyển lịch" : "Hủy lịch",
     appointmentId,
     requestedSlot: input.action === "reschedule" ? input.requestedSlot : undefined,
     cancelReason: input.action === "cancel" ? input.cancelReason : undefined,

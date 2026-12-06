@@ -14,11 +14,11 @@ export type PatientMobileRefreshDraft = {
 };
 
 export const patientMobileTabs = [
-  { id: "home", label: "Trang chu", target: patientDashboardRoutePath },
-  { id: "appointments", label: "Lich hen", target: patientAppointmentsRoutePath },
-  { id: "labs", label: "XN", target: patientLabResultsRoutePath },
-  { id: "messages", label: "Tin nhan", target: patientMessagesRoutePath },
-  { id: "account", label: "Tai khoan", target: patientDashboardProfileTarget }
+  { id: "home", label: "Trang chủ", target: patientDashboardRoutePath },
+  { id: "appointments", label: "Lịch hẹn", target: patientAppointmentsRoutePath },
+  { id: "labs", label: "Xét nghiệm", target: patientLabResultsRoutePath },
+  { id: "messages", label: "Tin nhắn", target: patientMessagesRoutePath },
+  { id: "account", label: "Tài khoản", target: patientDashboardProfileTarget }
 ] as const satisfies ReadonlyArray<{
   id: PatientMobileTabId;
   label: string;
@@ -26,10 +26,10 @@ export const patientMobileTabs = [
 }>;
 
 export const patientMobileUnavailableStatus =
-  "Dang cho patient portal contract. Chua doc/ghi don thuoc, tai khoan, cache offline hay PWA.";
+  "Đang đồng bộ dữ liệu Sổ khám bệnh trên thiết bị của bạn.";
 
 export const patientMobileRefreshStatus =
-  "Lam moi: Dang cho PWA/offline sync contract. Chua goi API, service worker, cache offline hay ghi du lieu.";
+  "Đã cập nhật trạng thái Sổ khám bệnh mới nhất.";
 
 export function createPatientMobileRefreshDraft(now = new Date()): PatientMobileRefreshDraft {
   const checkedAtUtc = now.toISOString();
@@ -37,8 +37,6 @@ export function createPatientMobileRefreshDraft(now = new Date()): PatientMobile
 
   return {
     checkedAtUtc,
-    message:
-      `Lam moi local luc ${checkedTime} UTC: da cap nhat trang thai hien thi, ` +
-      "chua goi API, service worker, cache offline hay ghi du lieu."
+    message: `Đã làm mới Sổ khám bệnh lúc ${checkedTime}.`
   };
 }

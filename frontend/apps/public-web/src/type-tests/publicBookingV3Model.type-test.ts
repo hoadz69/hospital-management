@@ -96,6 +96,6 @@ assert(rescheduleDraft?.action === "reschedule", "Reschedule draft should keep m
 assert(rescheduleDraft?.appointmentId === "appt-public-01", "Reschedule draft should keep appointment id.");
 assert(rescheduleDraft?.requestedSlot === "09:00", "Reschedule draft should keep requested slot.");
 assert(rescheduleDraft?.patientPhoneMasked === "0901***567", "Management draft should mask patient phone.");
-assert(cancelDraft?.actionLabel === "Huy lich", "Cancel draft should expose action label.");
+assert(cancelDraft?.actionLabel === "Hủy lịch", "Cancel draft should expose action label.");
 assert(cancelDraft?.cancelReason === "Có việc đột xuất", "Cancel draft should keep selected cancel reason.");
 assert(missingDraft === null, "Missing appointment id should not create a management draft.");

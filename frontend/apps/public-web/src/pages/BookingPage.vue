@@ -1,30 +1,63 @@
 <script setup lang="ts">
+import {
+  Activity,
+  Apple,
+  ArrowLeft,
+  ArrowRight,
+  BookHeart,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  HeartPulse,
+  Info,
+  ScanLine,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  Star,
+  Stethoscope
+} from "lucide-vue-next";
+import type { Component } from "vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import type { Appointment, ClinicService, StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
-import { mockTenant } from "@clinic-saas/shared-types";
-import type { Appointment, ClinicService, StaffMember } from "@clinic-saas/shared-types";
-import { AppButton, StatusPill, StatePanel } from "@clinic-saas/ui";
 import {
-  bookingStepDefinitions,
+  bookingQuickSteps,
   buildBookingSummaryRows,
-  createBookingManagementRequestDraft,
   toBookingDoctorCards,
-  toBookingSpecialtyCards,
-  type BookingManagementAction,
-  type BookingManagementRequestDraft
+  toBookingSpecialtyCards
 } from "../components/publicBookingV3Model";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
+import type { PublicServiceIconKey } from "../components/publicServicesV3Model";
+import { authLoginRoutePath, homeRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 
+const settings = ref<WebsiteSettings | null>(null);
 const services = ref<ClinicService[]>([]);
 const doctors = ref<StaffMember[]>([]);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const submitError = ref("");
 const isSubmitting = ref(false);
+
+const serviceIconMap: Record<PublicServiceIconKey, Component> = {
+  stethoscope: Stethoscope,
+  heart: HeartPulse,
+  smile: Smile,
+  sparkles: Sparkles,
+  apple: Apple,
+  activity: Activity,
+  flask: FlaskConical,
+  scan: ScanLine,
+  shield: ShieldCheck
+};
 
 const timeSlots = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30",
@@ -32,15 +65,18 @@ const timeSlots = [
 ];
 const unavailableSlots = new Set(["09:30", "16:00"]);
 
-const routeService = Array.isArray(route.query.service) ? route.query.service[0] : route.query.service;
-const routeDoctor = Array.isArray(route.query.doctor) ? route.query.doctor[0] : route.query.doctor;
+const routeService = readQueryParam(route.query.service ?? route.query.serviceId);
+const routeDoctor = readQueryParam(route.query.doctor);
+const routeTime = readQueryParam(route.query.time);
 
-const hasStarted = ref(Boolean(routeService || routeDoctor));
-const step = ref(routeDoctor && !routeService ? 2 : 1);
-const selectedService = ref(typeof routeService === "string" ? routeService : "");
-const selectedDoctor = ref(typeof routeDoctor === "string" ? routeDoctor : "");
-const selectedDate = ref("");
-const selectedTime = ref("");
+// Luồng đặt lịch 3 bước tinh gọn (60 giây — không cần đăng nhập)
+const currentStep = ref<1 | 2 | 3>(routeService ? 2 : 1);
+const selectedService = ref<string>(routeService);
+const selectedDoctor = ref<string>(routeDoctor);
+const dateOptions = computed(() => buildDateOptions());
+const selectedDate = ref<string>(buildDateOptions()[0]?.value ?? "");
+const selectedTime = ref<string>(routeTime && !unavailableSlots.has(routeTime) ? routeTime : "");
+
 const patientName = ref("");
 const patientPhone = ref("");
 const patientBirthDate = ref("");
@@ -48,94 +84,101 @@ const patientNote = ref("");
 const usesInsurance = ref(false);
 const insuranceProvider = ref("Bảo Việt");
 const insuranceCode = ref("");
-const insurancePlan = ref("Gói An Tâm 365");
-const insuranceNote = ref("");
-const doctorFilterMode = ref<"all" | "earliest" | "rating">("all");
-const doctorFilterStatus = ref("");
-const managementStatus = ref("");
-const selectedManagementSlot = ref("09:00");
-const cancelReason = ref("Có việc đột xuất");
-const managementDraft = ref<BookingManagementRequestDraft | null>(null);
-type BookingActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
-const bookingActionDraft = ref<BookingActionDraft | null>(null);
+const doctorFilterMode = ref<"all" | "earliest" | "rating">("all");
 const submitted = ref(false);
 const submittedAppointment = ref<Appointment | null>(null);
 
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const activeServices = computed(() => services.value.filter((service) => service.status === "active"));
 const activeDoctors = computed(() => doctors.value.filter((doctor) => doctor.status === "active" && doctor.role === "doctor"));
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
-const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
+
 const serviceCards = computed(() => toBookingSpecialtyCards(activeServices.value));
 const doctorCards = computed(() => toBookingDoctorCards(activeDoctors.value));
+
 const visibleDoctorCards = computed(() => {
   if (doctorFilterMode.value === "earliest") {
     return [...doctorCards.value].sort((left, right) => left.nextSlot.localeCompare(right.nextSlot, "vi"));
   }
-
   if (doctorFilterMode.value === "rating") {
     return [...doctorCards.value].sort((left, right) => extractRating(right.ratingLabel) - extractRating(left.ratingLabel));
   }
-
   return doctorCards.value;
 });
+
 const selectedServiceItem = computed(() => activeServices.value.find((service) => service.id === selectedService.value));
 const selectedDoctorItem = computed(() => activeDoctors.value.find((doctor) => doctor.id === selectedDoctor.value));
-const selectedServiceName = computed(() => selectedServiceItem.value?.name ?? "Chưa chọn dịch vụ");
-const selectedDoctorName = computed(() => selectedDoctorItem.value?.fullName ?? "Chưa chọn bác sĩ");
-const activeStep = computed(() => bookingStepDefinitions[step.value - 1]);
-const progressLabel = computed(() => `${step.value}/${bookingStepDefinitions.length}`);
-const canProceedStep1 = computed(() => Boolean(selectedServiceItem.value));
-const canProceedStep2 = computed(() => Boolean(selectedDoctorItem.value));
-const canProceedStep3 = computed(() => Boolean(selectedDate.value && selectedTime.value));
-const canProceedStep4 = computed(() => Boolean(patientName.value.trim() && patientPhone.value.trim()));
+
+const canGoStep2 = computed(() => Boolean(selectedServiceItem.value));
+const canGoStep3 = computed(() => Boolean(selectedDoctorItem.value && selectedDate.value && selectedTime.value));
 const canSubmit = computed(() =>
-  Boolean(selectedServiceItem.value && selectedDoctorItem.value && selectedDate.value && selectedTime.value && canProceedStep4.value)
+  Boolean(
+    selectedServiceItem.value
+    && selectedDoctorItem.value
+    && selectedDate.value
+    && selectedTime.value
+    && patientName.value.trim()
+    && patientPhone.value.trim()
+  )
 );
-const summaryRows = computed(() => buildBookingSummaryRows({
-  service: selectedServiceItem.value,
-  doctor: selectedDoctorItem.value,
-  selectedDate: selectedDate.value,
-  selectedTime: selectedTime.value,
-  patientName: patientName.value.trim(),
-  patientPhone: patientPhone.value.trim(),
-  usesInsurance: usesInsurance.value
-}));
-const dateOptions = computed(() => buildDateOptions());
+
+const summaryRows = computed(() =>
+  buildBookingSummaryRows({
+    service: selectedServiceItem.value,
+    doctor: selectedDoctorItem.value,
+    selectedDate: selectedDate.value,
+    selectedTime: selectedTime.value,
+    patientName: patientName.value.trim(),
+    patientPhone: patientPhone.value.trim(),
+    usesInsurance: usesInsurance.value
+  })
+);
 
 watch(activeServices, (items) => {
   if (selectedService.value && !items.some((service) => service.id === selectedService.value)) {
     selectedService.value = "";
+    currentStep.value = 1;
   }
 });
 
 watch(activeDoctors, (items) => {
   if (selectedDoctor.value && !items.some((doctor) => doctor.id === selectedDoctor.value)) {
     selectedDoctor.value = "";
+  } else if (!selectedDoctor.value && items.length > 0 && currentStep.value === 2) {
+    selectedDoctor.value = items[0].id;
   }
 });
 
 onMounted(async () => {
   try {
-    const [serviceResult, staffResult] = await Promise.all([
+    const [snapshotRes, serviceResult, staffResult] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
       publicWebsiteClient.listServices(),
       publicWebsiteClient.listStaff()
     ]);
 
+    settings.value = snapshotRes.data.settings;
     services.value = serviceResult.items;
     doctors.value = staffResult.items;
-    source.value = serviceResult.source === "api" && staffResult.source === "api" ? "api" : "mock";
+    if (!selectedDoctor.value && activeDoctors.value.length > 0) {
+      selectedDoctor.value = activeDoctors.value[0].id;
+    }
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Không tải được dữ liệu đặt lịch.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải danh sách dịch vụ và bác sĩ.";
   } finally {
     isLoading.value = false;
   }
 });
+
+function readQueryParam(value: unknown): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function extractRating(ratingLabel: string) {
+  const match = ratingLabel.match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
 
 function buildDateOptions() {
   const formatter = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" });
@@ -155,119 +198,39 @@ function buildDateOptions() {
   });
 }
 
-function startBooking(mode: "service" | "doctor") {
-  hasStarted.value = true;
-  step.value = mode === "doctor" ? 2 : 1;
-  bookingActionDraft.value = {
-    label: "Local booking start draft",
-    title: mode === "doctor" ? "Doctor-first flow" : "Service-first flow",
-    detail: `Bắt đầu luồng đặt lịch từ ${mode === "doctor" ? "bác sĩ" : "dịch vụ"} trong UI local.`,
-    backendScope: "Booking intent analytics, campaign attribution và abandoned-booking recovery vẫn là backend/provider scope sau."
-  };
-}
-
-function startBookingWithService(serviceId: string) {
-  chooseService(serviceId);
-  hasStarted.value = true;
-}
-
-function startBookingWithDoctor(doctorId: string) {
-  chooseDoctor(doctorId);
-  hasStarted.value = true;
-}
-
 function chooseService(serviceId: string) {
   selectedService.value = serviceId;
-  bookingActionDraft.value = {
-    label: "Local service selection draft",
-    title: selectedServiceName.value,
-    detail: "Dịch vụ được chọn trong booking flow local; chưa khóa slot hay tính eligibility trên backend.",
-    backendScope: "Booking eligibility, service availability search và cache invalidation vẫn là backend/provider scope sau."
-  };
-  if (!selectedDoctor.value) {
-    step.value = 2;
+  if (!selectedDoctor.value && activeDoctors.value.length > 0) {
+    selectedDoctor.value = activeDoctors.value[0].id;
   }
+  currentStep.value = 2;
 }
 
 function chooseDoctor(doctorId: string) {
   selectedDoctor.value = doctorId;
-  bookingActionDraft.value = {
-    label: "Local doctor selection draft",
-    title: selectedDoctorName.value,
-    detail: "Bác sĩ được chọn trong booking flow local; ranking/filter vẫn dựa trên dữ liệu public staff hiện có.",
-    backendScope: "Provider ranking, real availability search và conflict check vẫn là backend/provider scope sau."
-  };
-  if (selectedService.value) {
-    step.value = 3;
-  }
-}
-
-function extractRating(ratingLabel: string) {
-  const ratingMatch = ratingLabel.match(/\d+(?:\.\d+)?/);
-  return ratingMatch ? Number(ratingMatch[0]) : 0;
-}
-
-function selectDoctorFilterMode(mode: "all" | "earliest" | "rating") {
-  doctorFilterMode.value = mode;
-  doctorFilterStatus.value = mode === "all"
-    ? "Dang hien thi tat ca bac si trong draft dat lich local."
-    : `${mode === "earliest" ? "Som nhat" : "Rating cao"}: da sap xep danh sach bac si local; Booking API provider ranking van la scope sau.`;
 }
 
 function chooseDate(date: string) {
   selectedDate.value = date;
-  bookingActionDraft.value = {
-    label: "Local booking date draft",
-    title: date,
-    detail: "Ngày hẹn được chọn trong UI local; unavailable slots vẫn là fixture phía client.",
-    backendScope: "Real slot search, timezone handling và provider conflict window vẫn là backend/API scope sau."
-  };
 }
 
-function chooseTime(time: string) {
-  if (unavailableSlots.has(time)) return;
-  selectedTime.value = time;
-  bookingActionDraft.value = {
-    label: "Local booking time draft",
-    title: time,
-    detail: `${selectedDate.value || "Chưa chọn ngày"} ${time}: slot được chọn trong UI local.`,
-    backendScope: "Slot hold, concurrent booking lock và conflict audit vẫn là backend/provider scope sau."
-  };
+function chooseTime(slot: string) {
+  if (unavailableSlots.has(slot)) return;
+  selectedTime.value = slot;
 }
 
-function toggleInsuranceDraft() {
-  usesInsurance.value = !usesInsurance.value;
-  bookingActionDraft.value = {
-    label: "Local insurance draft",
-    title: usesInsurance.value ? "Insurance enabled" : "Insurance disabled",
-    detail: usesInsurance.value
-      ? `${insuranceProvider.value}: thông tin bảo hiểm được nhập trong booking form local.`
-      : "Booking flow đã tắt bảo hiểm trong form local.",
-    backendScope: "Insurance eligibility verification, payer policy mapping và audit trail vẫn là backend/provider scope sau."
-  };
-}
-
-function canProceedCurrentStep() {
-  if (step.value === 1) return canProceedStep1.value;
-  if (step.value === 2) return canProceedStep2.value;
-  if (step.value === 3) return canProceedStep3.value;
-  if (step.value === 4) return canProceedStep4.value;
-  return canSubmit.value;
-}
-
-function nextStep() {
-  if (step.value < bookingStepDefinitions.length && canProceedCurrentStep()) {
-    step.value++;
+function goNextStep() {
+  if (currentStep.value === 1 && canGoStep2.value) {
+    currentStep.value = 2;
+  } else if (currentStep.value === 2 && canGoStep3.value) {
+    currentStep.value = 3;
   }
 }
 
-function prevStep() {
-  if (step.value > 1) {
-    step.value--;
-    return;
+function goPrevStep() {
+  if (currentStep.value > 1) {
+    currentStep.value = (currentStep.value - 1) as 1 | 2 | 3;
   }
-
-  hasStarted.value = false;
 }
 
 function normalizeTimeForApi(time: string) {
@@ -307,28 +270,26 @@ async function submitBooking() {
       source: "online",
       notes: [
         patientNote.value.trim(),
-        usesInsurance.value ? `BHYT: ${insuranceProvider.value} ${insuranceCode.value}` : ""
-      ].filter(Boolean).join(" | ")
+        usesInsurance.value ? `BHYT/Bảo hiểm: ${insuranceProvider.value} ${insuranceCode.value}`.trim() : ""
+      ]
+        .filter(Boolean)
+        .join(" | ")
     });
 
     submittedAppointment.value = result.data;
-    source.value = result.source;
     submitted.value = true;
-    managementStatus.value = "";
-    managementDraft.value = null;
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : "Không thể tạo lịch hẹn.";
+    submitError.value = error instanceof Error ? error.message : "Không thể xác nhận lịch hẹn lúc này. Vui lòng thử lại.";
   } finally {
     isSubmitting.value = false;
   }
 }
 
 function resetBooking() {
-  hasStarted.value = false;
-  step.value = 1;
+  currentStep.value = 1;
   selectedService.value = "";
-  selectedDoctor.value = "";
-  selectedDate.value = "";
+  selectedDoctor.value = activeDoctors.value[0]?.id ?? "";
+  selectedDate.value = dateOptions.value[0]?.value ?? "";
   selectedTime.value = "";
   patientName.value = "";
   patientPhone.value = "";
@@ -336,1034 +297,995 @@ function resetBooking() {
   patientNote.value = "";
   usesInsurance.value = false;
   insuranceCode.value = "";
-  insuranceNote.value = "";
   submitError.value = "";
   submittedAppointment.value = null;
   submitted.value = false;
-  managementStatus.value = "";
-  selectedManagementSlot.value = "09:00";
-  cancelReason.value = "Có việc đột xuất";
-  managementDraft.value = null;
-}
-
-function selectManagementSlot(slot: string) {
-  selectedManagementSlot.value = slot;
-  managementStatus.value = "";
-}
-
-function markManagementDraft(action: BookingManagementAction) {
-  const draft = createBookingManagementRequestDraft({
-    action,
-    appointmentId: submittedAppointment.value?.id,
-    patientPhone: patientPhone.value,
-    requestedSlot: selectedManagementSlot.value,
-    cancelReason: cancelReason.value
-  });
-
-  if (!draft) {
-    managementStatus.value = "Chua co ma lich hen de tao yeu cau quan ly local.";
-    return;
-  }
-
-  managementDraft.value = draft;
-  managementStatus.value = action === "reschedule"
-    ? `Da tao draft chuyen lich local sang ${draft.requestedSlot}; Booking API doi lich la backend slice sau.`
-    : `Da tao draft huy lich local voi ly do ${draft.cancelReason}; Booking API huy lich la backend slice sau.`;
 }
 </script>
 
 <template>
   <main class="booking-public">
-    <PublicSiteHeader />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
-    <section v-if="!hasStarted && !submitted" class="entry-hero" aria-labelledby="booking-entry-title">
-      <div class="hero-pill">Đặt lịch 5 bước đơn giản</div>
-      <h1 id="booking-entry-title">Chỉ 60 giây để đặt lịch khám với bác sĩ</h1>
-      <p>Bắt đầu bằng cách chọn dịch vụ hoặc bác sĩ. Bạn có thể đổi lựa chọn trong các bước sau.</p>
-      <p v-if="isLoading" class="load-state">Đang tải dịch vụ và bác sĩ...</p>
-      <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Đặt lịch khám nhanh' }
+      ]"
+    />
 
-      <div class="entry-actions">
-        <button type="button" class="entry-card primary" @click="startBooking('service')">
-          <span aria-hidden="true">🩺</span>
-          <strong>Đặt theo dịch vụ</strong>
-          <small>Tôi biết mình cần khám gì</small>
-          <b aria-hidden="true">→</b>
-        </button>
-        <button type="button" class="entry-card" @click="startBooking('doctor')">
-          <span aria-hidden="true">👨‍⚕</span>
-          <strong>Đặt theo bác sĩ</strong>
-          <small>Tôi muốn chọn bác sĩ trước</small>
-          <b aria-hidden="true">→</b>
-        </button>
-      </div>
-    </section>
-
-    <section v-if="!hasStarted && !submitted" class="entry-quick">
-      <div class="quick-section">
-        <h2>Dịch vụ phổ biến</h2>
-        <div class="chip-row">
-          <button
-            v-for="service in serviceCards.slice(0, 8)"
-            :key="service.id"
-            type="button"
-            class="quick-chip"
-            @click="startBookingWithService(service.id)"
-          >
-            <span aria-hidden="true">{{ service.icon }}</span>
-            {{ service.name }}
-          </button>
-        </div>
-      </div>
-
-      <div class="quick-section">
-        <div class="section-row">
-          <h2>Bác sĩ vừa xem</h2>
-          <span aria-hidden="true">‹ ›</span>
-        </div>
-        <div class="recent-doctor-grid">
-          <button
-            v-for="doctor in doctorCards.slice(0, 4)"
-            :key="doctor.id"
-            type="button"
-            class="recent-doctor-card"
-            @click="startBookingWithDoctor(doctor.id)"
-          >
-            <span class="avatar" :class="doctor.tone">{{ doctor.initials }}</span>
-            <strong>{{ doctor.name }}</strong>
-            <small>{{ doctor.specialty }}</small>
-            <em>{{ doctor.nextSlot }}</em>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="submitted" class="booking-result">
-      <StatePanel
-        title="Yêu cầu đặt lịch đã được ghi nhận"
-        :description="source === 'api' ? 'Booking API đã tạo lịch hẹn và trả về mã lịch.' : 'Đang dùng mock fallback; phòng khám sẽ xác nhận thật khi Booking API được wire.'"
-        :tone="source === 'api' ? 'success' : 'info'"
-      />
-      <div class="confirm-card">
-        <div class="result-title">
-          <h1>Xác nhận đặt lịch</h1>
-          <p v-if="submittedAppointment">Mã lịch: {{ submittedAppointment.id }}</p>
-        </div>
-        <div class="summary-list">
-          <div v-for="row in summaryRows" :key="row.label" class="summary-row" :class="{ strong: row.strong }">
-            <span>{{ row.label }}</span>
-            <strong>{{ row.value }}</strong>
-          </div>
-        </div>
-        <AppButton label="Đặt lịch mới" @click="resetBooking" />
-      </div>
-
-      <div class="management-grid" aria-label="Quản lý lịch hẹn">
-        <article class="management-card reschedule">
-          <h2>Chuyển lịch hẹn</h2>
-          <p>Lịch gốc sẽ được giữ cho đến khi phòng khám xác nhận khung giờ mới.</p>
-          <div class="mini-slot-row">
-            <button
-              v-for="slot in ['08:00', '09:00', '14:30']"
-              :key="slot"
-              type="button"
-              :class="{ selected: selectedManagementSlot === slot }"
-              :aria-pressed="selectedManagementSlot === slot"
-              @click="selectManagementSlot(slot)"
-            >
-              {{ slot }}
-            </button>
-          </div>
-          <button type="button" class="text-action" @click="markManagementDraft('reschedule')">Xác nhận chuyển</button>
-        </article>
-        <article class="management-card cancel">
-          <h2>Hủy lịch hẹn?</h2>
-          <p>Chọn lý do hủy và liên hệ phòng khám nếu lịch đã sát giờ hẹn.</p>
-          <label>
-            <input v-model="cancelReason" type="radio" value="Có việc đột xuất" />
-            Có việc đột xuất
-          </label>
-          <label>
-            <input v-model="cancelReason" type="radio" value="Đặt nhầm dịch vụ" />
-            Đặt nhầm dịch vụ
-          </label>
-          <button type="button" class="danger-action" @click="markManagementDraft('cancel')">Xác nhận hủy</button>
-        </article>
-      </div>
-      <section v-if="managementDraft" class="management-draft-panel" aria-label="Yeu cau quan ly lich hen local">
-        <p>Management draft local</p>
-        <strong>{{ managementDraft.actionLabel }} · {{ managementDraft.appointmentId }}</strong>
-        <span v-if="managementDraft.action === 'reschedule'">
-          Khung moi {{ managementDraft.requestedSlot }} · SDT {{ managementDraft.patientPhoneMasked }}
+    <!-- Banner tiêu đề -->
+    <section class="booking-hero" aria-labelledby="booking-main-title">
+      <div class="container hero-center">
+        <span class="hero-pill">
+          <Calendar :size="15" :stroke-width="2" aria-hidden="true" />
+          Đặt lịch 3 bước trong 60 giây · Không cần đăng nhập
         </span>
-        <span v-else>
-          Ly do {{ managementDraft.cancelReason }} · SDT {{ managementDraft.patientPhoneMasked }}
-        </span>
-      </section>
-      <p v-if="managementStatus" class="management-status" role="status">{{ managementStatus }}</p>
+        <h1 id="booking-main-title">Đặt lịch khám trực tuyến</h1>
+        <p>Chọn dịch vụ, bác sĩ và khung giờ thuận tiện. Bạn sẽ nhận được mã xác nhận lịch hẹn ngay lập tức.</p>
+      </div>
     </section>
 
-    <section v-if="hasStarted && !submitted" class="flow-shell" aria-labelledby="booking-flow-title">
-      <div class="desktop-stepper" aria-label="Tiến trình đặt lịch">
-        <div
-          v-for="(item, index) in bookingStepDefinitions"
-          :key="item.id"
-          class="step-token"
-          :class="{ done: index + 1 < step, active: index + 1 === step }"
-        >
-          <span>{{ index + 1 < step ? "✓" : index + 1 }}</span>
-          <strong>{{ item.label }}</strong>
-        </div>
-      </div>
-
-      <div class="mobile-topbar">
-        <button type="button" aria-label="Quay lại" @click="prevStep">‹</button>
-        <div class="mobile-progress" aria-hidden="true">
-          <span :style="{ width: `${(step / bookingStepDefinitions.length) * 100}%` }"></span>
-        </div>
-        <strong>{{ progressLabel }}</strong>
-      </div>
-
-      <div class="flow-card">
-        <div class="flow-heading">
-          <p>{{ progressLabel }} · {{ activeStep.label }}</p>
-          <h1 id="booking-flow-title">
-            <template v-if="step === 1">Bạn cần khám gì?</template>
-            <template v-else-if="step === 2">Chọn bác sĩ</template>
-            <template v-else-if="step === 3">Chọn ngày và giờ</template>
-            <template v-else-if="step === 4">Thông tin bệnh nhân</template>
-            <template v-else>Xác nhận đặt lịch</template>
-          </h1>
-          <span v-if="isLoading" class="load-state">Đang tải dữ liệu...</span>
-          <span v-if="loadError" class="load-state error-state">{{ loadError }}</span>
-        </div>
-
-        <section v-if="bookingActionDraft" class="booking-action-draft-card" aria-labelledby="booking-action-draft-title">
-          <p>{{ bookingActionDraft.label }}</p>
-          <h2 id="booking-action-draft-title">{{ bookingActionDraft.title }}</h2>
-          <span>{{ bookingActionDraft.detail }}</span>
-          <small>{{ bookingActionDraft.backendScope }}</small>
-        </section>
-
-        <div v-if="step === 1" class="specialty-grid" aria-label="Chọn dịch vụ">
-          <button
-            v-for="service in serviceCards"
-            :key="service.id"
-            type="button"
-            class="specialty-card"
-            :class="[service.tone, { selected: selectedService === service.id }]"
-            :aria-pressed="selectedService === service.id"
-            @click="chooseService(service.id)"
-          >
-            <span class="service-icon" aria-hidden="true">{{ service.icon }}</span>
-            <strong>{{ service.name }}</strong>
-            <small>{{ service.durationLabel }} · {{ service.priceLabel }}</small>
-          </button>
-          <p v-if="!isLoading && serviceCards.length === 0" class="empty-state">
-            Chưa có dịch vụ công khai để đặt lịch cho tenant này.
-          </p>
-        </div>
-
-        <div v-if="step === 2" class="doctor-step">
-          <div class="filter-pills" aria-label="Bộ lọc bác sĩ">
-            <button
-              type="button"
-              :class="{ active: doctorFilterMode === 'all' }"
-              :aria-pressed="doctorFilterMode === 'all'"
-              @click="selectDoctorFilterMode('all')"
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              :class="{ active: doctorFilterMode === 'earliest' }"
-              :aria-pressed="doctorFilterMode === 'earliest'"
-              @click="selectDoctorFilterMode('earliest')"
-            >
-              ⏰ Sớm nhất
-            </button>
-            <button
-              type="button"
-              :class="{ active: doctorFilterMode === 'rating' }"
-              :aria-pressed="doctorFilterMode === 'rating'"
-              @click="selectDoctorFilterMode('rating')"
-            >
-              ★ Rating cao
-            </button>
+    <!-- Màn hình xác nhận thành công -->
+    <section v-if="submitted" class="section-wrap">
+      <div class="container result-shell">
+        <div class="success-banner">
+          <div class="success-icon" aria-hidden="true">
+            <CheckCircle2 :size="32" :stroke-width="2" />
           </div>
-          <p v-if="doctorFilterStatus" class="doctor-filter-status" role="status">{{ doctorFilterStatus }}</p>
-          <div class="doctor-list" aria-label="Chọn bác sĩ">
-            <button
-              v-for="doctor in visibleDoctorCards"
-              :key="doctor.id"
-              type="button"
-              class="doctor-select-card"
-              :class="{ selected: selectedDoctor === doctor.id }"
-              :aria-pressed="selectedDoctor === doctor.id"
-              @click="chooseDoctor(doctor.id)"
-            >
-              <span class="avatar" :class="doctor.tone">{{ doctor.initials }}</span>
-              <span>
-                <strong>{{ doctor.name }} ✓</strong>
-                <small>{{ doctor.specialty }}</small>
-                <em>{{ doctor.ratingLabel }} · {{ doctor.nextSlot }}</em>
-              </span>
-              <b aria-hidden="true"></b>
-            </button>
-            <p v-if="!isLoading && visibleDoctorCards.length === 0" class="empty-state">
-              Chưa có bác sĩ công khai để đặt lịch cho tenant này.
-            </p>
+          <div>
+            <h2>Đặt lịch khám thành công!</h2>
+            <p>Phòng khám đã ghi nhận lịch hẹn của bạn và sẽ gửi nhắc lịch trước giờ khám.</p>
+            <span v-if="submittedAppointment" class="booking-code">
+              Mã lịch hẹn: <strong>{{ submittedAppointment.id }}</strong>
+            </span>
           </div>
         </div>
 
-        <div v-if="step === 3" class="schedule-step">
-          <div class="date-scroll" aria-label="Chọn ngày">
-            <button
-              v-for="item in dateOptions"
-              :key="item.value"
-              type="button"
-              :class="{ selected: selectedDate === item.value }"
-              @click="chooseDate(item.value)"
-            >
-              <span>{{ item.weekday }}</span>
-              <strong>{{ item.label }}</strong>
-            </button>
-          </div>
-          <div class="slot-grid" aria-label="Chọn giờ">
-            <button
-              v-for="slot in timeSlots"
-              :key="slot"
-              type="button"
-              :class="{ selected: selectedTime === slot, unavailable: unavailableSlots.has(slot) }"
-              :disabled="unavailableSlots.has(slot)"
-              @click="chooseTime(slot)"
-            >
-              {{ slot }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="step === 4" class="patient-step">
-          <div class="field-grid">
-            <label>
-              <span>Họ tên *</span>
-              <input v-model="patientName" type="text" autocomplete="name" placeholder="Nguyễn Mai Lan" />
-            </label>
-            <label>
-              <span>Số điện thoại *</span>
-              <input v-model="patientPhone" type="tel" autocomplete="tel" placeholder="0901 234 567" />
-            </label>
-            <label>
-              <span>Ngày sinh</span>
-              <input v-model="patientBirthDate" type="date" autocomplete="bday" />
-            </label>
-          </div>
-
-          <div class="insurance-box">
-            <button type="button" class="toggle-row" :aria-pressed="usesInsurance" @click="toggleInsuranceDraft">
-              <span>🛡 Sử dụng BHYT</span>
-              <b :class="{ enabled: usesInsurance }" aria-hidden="true"></b>
-            </button>
-            <div v-if="usesInsurance" class="insurance-fields">
-              <label>
-                <span>Hãng bảo hiểm</span>
-                <select v-model="insuranceProvider">
-                  <option>Bảo Việt</option>
-                  <option>BHYT</option>
-                  <option>Manulife</option>
-                </select>
-              </label>
-              <label>
-                <span>Mã hợp đồng</span>
-                <input v-model="insuranceCode" type="text" placeholder="BV-2026-..." />
-              </label>
-              <label class="wide">
-                <span>Gói bảo hiểm chi tiết</span>
-                <input v-model="insurancePlan" type="text" />
-              </label>
-              <label class="wide">
-                <span>Bảo hiểm phụ</span>
-                <textarea v-model="insuranceNote" placeholder="Mô tả nếu có bảo hiểm phụ khác..."></textarea>
-              </label>
-              <p class="insurance-valid">✓ Phòng khám sẽ xác minh bảo hiểm trước khi tiếp nhận.</p>
-            </div>
-          </div>
-
-          <label class="note-field">
-            <span>Ghi chú thêm</span>
-            <textarea v-model="patientNote" placeholder="Triệu chứng, lưu ý cho bác sĩ..."></textarea>
-          </label>
-        </div>
-
-        <div v-if="step === 5" class="confirm-step">
+        <div class="confirm-card">
+          <h3>Chi tiết lịch hẹn đã xác nhận</h3>
           <div class="summary-list">
             <div v-for="row in summaryRows" :key="row.label" class="summary-row" :class="{ strong: row.strong }">
               <span>{{ row.label }}</span>
               <strong>{{ row.value }}</strong>
             </div>
           </div>
-          <div class="payment-note">
-            <strong>ℹ</strong>
-            <span>Thanh toán tại quầy. Nếu dùng bảo hiểm, phòng khám sẽ xác minh trước khi tiếp nhận.</span>
+
+          <div class="result-actions">
+            <RouterLink :to="homeRoutePath" class="btn-secondary">
+              <ArrowLeft :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Về Trang chủ</span>
+            </RouterLink>
+            <button type="button" class="btn-primary" @click="resetBooking">
+              <Calendar :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Đặt thêm lịch mới</span>
+            </button>
           </div>
-          <p v-if="submitError" class="load-state error-state">{{ submitError }}</p>
         </div>
 
-        <div class="flow-actions">
-          <AppButton label="Quay lại" variant="secondary" @click="prevStep" />
-          <AppButton
-            v-if="step < bookingStepDefinitions.length"
-            label="Tiếp tục →"
-            :disabled="!canProceedCurrentStep()"
-            @click="nextStep"
-          />
-          <AppButton
-            v-else
-            label="Xác nhận đặt lịch ✓"
-            :disabled="!canSubmit || isSubmitting"
-            @click="submitBooking"
-          />
+        <aside class="portal-hint-card">
+          <div class="portal-hint-icon" aria-hidden="true">
+            <BookHeart :size="22" :stroke-width="2" />
+          </div>
+          <div>
+            <h3>Muốn xem kết quả xét nghiệm & đơn thuốc trực tuyến?</h3>
+            <p>Kích hoạt Sổ khám bệnh điện tử để lưu lịch sử khám, đổi/hủy lịch nhanh và nhắn tin hỏi bác sĩ sau khám.</p>
+          </div>
+          <RouterLink :to="`${authLoginRoutePath}?tab=patient`" class="portal-hint-link">
+            <span>Mở Sổ khám bệnh</span>
+            <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
+          </RouterLink>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Luồng 3 bước đặt lịch -->
+    <section v-else class="section-wrap">
+      <div class="container">
+        <!-- Thanh tiến trình 3 bước -->
+        <ol class="stepper" aria-label="Tiến trình đặt lịch 3 bước">
+          <li
+            v-for="item in bookingQuickSteps"
+            :key="item.id"
+            class="stepper-item"
+            :class="{ done: item.step < currentStep, active: item.step === currentStep }"
+          >
+            <button
+              type="button"
+              class="stepper-btn"
+              :disabled="item.step > currentStep"
+              @click="item.step < currentStep && (currentStep = item.step)"
+            >
+              <span class="step-circle">
+                <Check v-if="item.step < currentStep" :size="16" :stroke-width="2.4" aria-hidden="true" />
+                <template v-else>{{ item.step }}</template>
+              </span>
+              <span class="step-meta">
+                <strong>Bước {{ item.step }}: {{ item.label }}</strong>
+                <small>{{ item.helper }}</small>
+              </span>
+            </button>
+          </li>
+        </ol>
+
+        <p v-if="isLoading" class="state-msg">Đang tải danh sách dịch vụ và bác sĩ...</p>
+        <p v-if="loadError" class="state-msg error-msg">{{ loadError }}</p>
+
+        <div class="booking-workspace">
+          <!-- Khu vực chính -->
+          <div class="booking-card">
+            <!-- BƯỚC 1: Chọn dịch vụ / chuyên khoa -->
+            <div v-if="currentStep === 1" class="step-panel">
+              <div class="panel-head">
+                <h2>Bước 1: Chọn dịch vụ hoặc chuyên khoa</h2>
+                <p>Giá khám và thời lượng được niêm yết rõ ràng trước khi bạn đặt lịch.</p>
+              </div>
+
+              <div class="service-grid" role="list" aria-label="Danh sách dịch vụ đặt lịch">
+                <button
+                  v-for="service in serviceCards"
+                  :key="service.id"
+                  type="button"
+                  class="service-option"
+                  :class="{ selected: selectedService === service.id }"
+                  :aria-pressed="selectedService === service.id"
+                  @click="chooseService(service.id)"
+                >
+                  <div class="service-option-top">
+                    <span class="service-icon" :class="`tone-${service.tone}`" aria-hidden="true">
+                      <component :is="serviceIconMap[service.icon]" :size="20" :stroke-width="2" />
+                    </span>
+                    <span class="duration-chip">
+                      <Clock :size="13" :stroke-width="2" aria-hidden="true" />
+                      {{ service.durationLabel }}
+                    </span>
+                  </div>
+                  <strong>{{ service.name }}</strong>
+                  <p>{{ service.description }}</p>
+                  <div class="service-option-foot">
+                    <span class="price-text">{{ service.priceLabel }}</span>
+                    <span class="select-cue">
+                      {{ selectedService === service.id ? "Đã chọn" : "Chọn dịch vụ" }}
+                      <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+                    </span>
+                  </div>
+                </button>
+              </div>
+
+              <p v-if="!isLoading && serviceCards.length === 0" class="empty-msg">
+                Hiện chưa có dịch vụ mở đặt lịch trực tuyến. Vui lòng gọi {{ brand.phone }} để được hỗ trợ.
+              </p>
+            </div>
+
+            <!-- BƯỚC 2: Chọn bác sĩ & ngày giờ khám -->
+            <div v-if="currentStep === 2" class="step-panel">
+              <div class="panel-head">
+                <h2>Bước 2: Chọn bác sĩ và khung giờ khám</h2>
+                <p>Chọn bác sĩ bạn mong muốn cùng ngày giờ phù hợp để không phải chờ đợi.</p>
+              </div>
+
+              <div class="sub-block">
+                <div class="sub-block-head">
+                  <h3>1. Chọn bác sĩ phụ trách</h3>
+                  <div class="filter-pills" role="group" aria-label="Sắp xếp danh sách bác sĩ">
+                    <button
+                      type="button"
+                      :class="{ active: doctorFilterMode === 'all' }"
+                      @click="doctorFilterMode = 'all'"
+                    >
+                      Tất cả
+                    </button>
+                    <button
+                      type="button"
+                      :class="{ active: doctorFilterMode === 'earliest' }"
+                      @click="doctorFilterMode = 'earliest'"
+                    >
+                      <Clock :size="13" :stroke-width="2" aria-hidden="true" />
+                      Sớm nhất
+                    </button>
+                    <button
+                      type="button"
+                      :class="{ active: doctorFilterMode === 'rating' }"
+                      @click="doctorFilterMode = 'rating'"
+                    >
+                      <Star :size="13" :stroke-width="2" aria-hidden="true" />
+                      Đánh giá cao
+                    </button>
+                  </div>
+                </div>
+
+                <div class="doctor-list">
+                  <button
+                    v-for="doctor in visibleDoctorCards"
+                    :key="doctor.id"
+                    type="button"
+                    class="doctor-option"
+                    :class="{ selected: selectedDoctor === doctor.id }"
+                    :aria-pressed="selectedDoctor === doctor.id"
+                    @click="chooseDoctor(doctor.id)"
+                  >
+                    <span class="doc-avatar">{{ doctor.initials }}</span>
+                    <span class="doc-info">
+                      <strong>{{ doctor.name }}</strong>
+                      <small>{{ doctor.specialty }}</small>
+                      <em>
+                        <Star :size="12" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                        {{ doctor.ratingLabel }} · {{ doctor.nextSlot }}
+                      </em>
+                    </span>
+                    <span class="check-radio" aria-hidden="true">
+                      <Check v-if="selectedDoctor === doctor.id" :size="14" :stroke-width="2.5" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="sub-block">
+                <h3>2. Chọn ngày khám</h3>
+                <div class="date-row" role="group" aria-label="Chọn ngày khám">
+                  <button
+                    v-for="item in dateOptions"
+                    :key="item.value"
+                    type="button"
+                    class="date-chip"
+                    :class="{ selected: selectedDate === item.value }"
+                    :aria-pressed="selectedDate === item.value"
+                    @click="chooseDate(item.value)"
+                  >
+                    <span>{{ item.weekday }}</span>
+                    <strong>{{ item.label }}</strong>
+                  </button>
+                </div>
+              </div>
+
+              <div class="sub-block">
+                <h3>3. Chọn khung giờ còn trống</h3>
+                <div class="slot-grid" role="group" aria-label="Chọn giờ khám">
+                  <button
+                    v-for="slot in timeSlots"
+                    :key="slot"
+                    type="button"
+                    class="slot-chip"
+                    :class="{ selected: selectedTime === slot, unavailable: unavailableSlots.has(slot) }"
+                    :disabled="unavailableSlots.has(slot)"
+                    :aria-pressed="selectedTime === slot"
+                    @click="chooseTime(slot)"
+                  >
+                    {{ slot }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- BƯỚC 3: Thông tin người bệnh & Xác nhận ngay -->
+            <div v-if="currentStep === 3" class="step-panel">
+              <div class="panel-head">
+                <h2>Bước 3: Nhập thông tin & Xác nhận đặt lịch</h2>
+                <p>Chỉ cần Họ tên và Số điện thoại để phòng khám xác nhận lịch hẹn — hoàn toàn không cần đăng nhập.</p>
+              </div>
+
+              <form class="patient-form" @submit.prevent="submitBooking">
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Họ và tên người khám *</span>
+                    <input
+                      v-model="patientName"
+                      type="text"
+                      autocomplete="name"
+                      placeholder="Ví dụ: Nguyễn Minh Anh"
+                      required
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Số điện thoại liên hệ *</span>
+                    <input
+                      v-model="patientPhone"
+                      type="tel"
+                      autocomplete="tel"
+                      placeholder="Ví dụ: 0901 234 567"
+                      required
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Ngày sinh (không bắt buộc)</span>
+                    <input v-model="patientBirthDate" type="date" autocomplete="bday" />
+                  </label>
+                </div>
+
+                <div class="insurance-card">
+                  <button
+                    type="button"
+                    class="insurance-toggle"
+                    :aria-pressed="usesInsurance"
+                    @click="usesInsurance = !usesInsurance"
+                  >
+                    <span class="ins-label">
+                      <ShieldCheck :size="18" :stroke-width="2" aria-hidden="true" />
+                      <span>Sử dụng thẻ BHYT hoặc Bảo hiểm sức khỏe</span>
+                    </span>
+                    <span class="switch-pill" :class="{ on: usesInsurance }" aria-hidden="true"></span>
+                  </button>
+
+                  <div v-if="usesInsurance" class="insurance-fields">
+                    <label class="field">
+                      <span>Đơn vị bảo hiểm</span>
+                      <select v-model="insuranceProvider">
+                        <option>BHYT</option>
+                        <option>Bảo Việt</option>
+                        <option>Manulife</option>
+                        <option>PVI Care</option>
+                        <option>Prudential</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Mã số thẻ / Hợp đồng</span>
+                      <input v-model="insuranceCode" type="text" placeholder="Nhập mã thẻ bảo hiểm (nếu có)" />
+                    </label>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span>Triệu chứng hoặc lưu ý cho bác sĩ (không bắt buộc)</span>
+                  <textarea
+                    v-model="patientNote"
+                    rows="3"
+                    placeholder="Mô tả ngắn triệu chứng đang gặp hoặc yêu cầu đặc biệt..."
+                  ></textarea>
+                </label>
+
+                <div class="payment-note">
+                  <Info :size="18" :stroke-width="2" aria-hidden="true" />
+                  <span>Không cần đặt cọc trước. Bạn thanh toán trực tiếp tại quầy sau khi hoàn tất khám.</span>
+                </div>
+
+                <p v-if="submitError" class="state-msg error-msg" role="alert">{{ submitError }}</p>
+              </form>
+            </div>
+
+            <!-- Thanh điều hướng bước -->
+            <div class="step-actions">
+              <button v-if="currentStep > 1" type="button" class="btn-secondary" @click="goPrevStep">
+                <ArrowLeft :size="16" :stroke-width="2" aria-hidden="true" />
+                <span>Quay lại bước trước</span>
+              </button>
+              <RouterLink v-else :to="homeRoutePath" class="btn-secondary">
+                <ArrowLeft :size="16" :stroke-width="2" aria-hidden="true" />
+                <span>Quay lại Trang chủ</span>
+              </RouterLink>
+
+              <button
+                v-if="currentStep === 1"
+                type="button"
+                class="btn-primary"
+                :disabled="!canGoStep2"
+                @click="goNextStep"
+              >
+                <span>Tiếp tục chọn bác sĩ & giờ</span>
+                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </button>
+
+              <button
+                v-else-if="currentStep === 2"
+                type="button"
+                class="btn-primary"
+                :disabled="!canGoStep3"
+                @click="goNextStep"
+              >
+                <span>Tiếp tục nhập thông tin</span>
+                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </button>
+
+              <button
+                v-else
+                type="button"
+                class="btn-primary"
+                :disabled="!canSubmit || isSubmitting"
+                @click="submitBooking"
+              >
+                <CheckCircle2 :size="17" :stroke-width="2" aria-hidden="true" />
+                <span>{{ isSubmitting ? "Đang xác nhận lịch hẹn..." : "Xác nhận đặt lịch ngay" }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cột tóm tắt lịch hẹn -->
+          <aside class="summary-sidebar" aria-label="Tóm tắt lịch hẹn">
+            <div class="summary-box">
+              <h3>Tóm tắt lịch hẹn</h3>
+              <div class="summary-list">
+                <div v-for="row in summaryRows" :key="row.label" class="summary-row" :class="{ strong: row.strong }">
+                  <span>{{ row.label }}</span>
+                  <strong>{{ row.value }}</strong>
+                </div>
+              </div>
+              <div class="summary-guarantees">
+                <span>
+                  <CheckCircle2 :size="15" :stroke-width="2" aria-hidden="true" />
+                  Không cần tạo tài khoản
+                </span>
+                <span>
+                  <ShieldCheck :size="15" :stroke-width="2" aria-hidden="true" />
+                  Miễn phí đổi/hủy trước 2 giờ
+                </span>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
+
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .booking-public {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: var(--color-surface-page, #F8FAFC);
+  color: var(--color-text-primary, #0F172A);
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.site-nav,
-.brand-mark,
-.nav-links,
-.entry-actions,
-.section-row,
-.desktop-stepper,
-.step-token,
-.mobile-topbar,
-.flow-actions,
-.toggle-row,
-.management-grid {
-  display: flex;
-  align-items: center;
+.container {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.site-nav {
-  justify-content: space-between;
-  gap: 24px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 7vw, 64px);
+.booking-hero {
+  padding: 40px 0 32px;
+  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.brand-mark,
-.nav-links a {
-  color: var(--color-text-primary);
-  text-decoration: none;
-}
-
-.brand-mark {
-  gap: 8px;
-}
-
-.brand-mark span {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-}
-
-.brand-mark strong {
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.nav-links {
-  flex: 1;
-  justify-content: center;
-  gap: 24px;
-}
-
-.nav-links a {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.nav-links a.router-link-active {
-  color: var(--color-brand-primary);
-}
-
-.entry-hero {
+.hero-center {
+  text-align: center;
   display: grid;
   justify-items: center;
-  gap: 20px;
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
-  padding: 64px clamp(16px, 7vw, 64px) 56px;
-  text-align: center;
-}
-
-.hero-pill {
-  border-radius: 999px;
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
-  padding: 6px 14px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-.entry-hero h1 {
-  max-width: 820px;
-  margin: 0;
-  font-size: clamp(32px, 4vw, 44px);
-  line-height: 1.18;
-}
-
-.entry-hero p,
-.load-state,
-.entry-card small,
-.recent-doctor-card small,
-.recent-doctor-card em,
-.empty-state,
-.payment-note,
-.management-card p,
-.management-status {
-  color: var(--color-text-secondary);
-}
-
-.entry-hero p {
-  margin: 0;
-  font-size: 16px;
-}
-
-.entry-actions {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
-  padding-top: 10px;
-}
-
-.entry-card {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 8px 12px;
-  width: min(360px, calc(100vw - 32px));
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  padding: 24px 28px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.entry-card.primary {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.entry-card span {
-  font-size: 24px;
-}
-
-.entry-card strong {
-  font-size: 18px;
-}
-
-.entry-card small {
-  grid-column: 2 / 4;
-  font-size: 13px;
-  font-style: normal;
-}
-
-.entry-card.primary small {
-  color: color-mix(in srgb, var(--color-on-brand) 78%, transparent);
-}
-
-.entry-quick,
-.flow-shell,
-.booking-result {
-  display: grid;
-  gap: 32px;
-  padding: 32px clamp(16px, 7vw, 64px) 56px;
-}
-
-.quick-section {
-  display: grid;
-  gap: 16px;
-}
-
-.quick-section h2,
-.management-card h2 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.section-row {
-  justify-content: space-between;
-}
-
-.chip-row,
-.recent-doctor-grid,
-.specialty-grid,
-.slot-grid,
-.date-scroll,
-.doctor-list,
-.field-grid,
-.insurance-fields,
-.summary-list {
-  display: grid;
-  gap: 12px;
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
-.quick-chip,
-.filter-pills button {
-  min-height: 38px;
-  border: 1px solid var(--color-border-subtle);
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  padding: 8px 16px;
-  font-weight: 750;
-  cursor: pointer;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.recent-doctor-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.recent-doctor-card,
-.specialty-card,
-.doctor-select-card,
-.confirm-card,
-.management-card,
-.flow-card {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  background: var(--color-surface-elevated);
-}
-
-.recent-doctor-card {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding: 16px;
-  color: var(--color-text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-
-.recent-doctor-card em {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-elevated));
-  color: var(--color-status-success);
-  padding: 4px 8px;
-  font-size: 11px;
-  font-style: normal;
+.hero-center h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.8vw, 40px);
+  line-height: 1.25;
   font-weight: 800;
 }
 
-.avatar {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-weight: 900;
-}
-
-.avatar.red {
-  background: var(--color-status-danger);
-}
-
-.avatar.peach {
-  background: var(--color-brand-secondary);
-  color: var(--color-text-primary);
-}
-
-.avatar.mint {
-  background: var(--color-brand-accent);
-}
-
-.avatar.blue {
-  background: var(--color-brand-primary);
-}
-
-.avatar.violet {
-  background: var(--color-status-specialty);
-}
-
-.avatar.amber {
-  background: var(--color-status-warning);
-  color: var(--color-text-primary);
-}
-
-.desktop-stepper {
-  justify-content: space-between;
-  gap: 12px;
-  overflow-x: auto;
-}
-
-.step-token {
-  flex: 1;
-  min-width: 120px;
-  gap: 8px;
-  color: var(--color-text-secondary);
-}
-
-.step-token span {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-surface-elevated);
-  font-size: 13px;
-  font-weight: 900;
-}
-
-.step-token.done span,
-.step-token.active span {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.step-token.active strong {
-  color: var(--color-brand-primary);
-}
-
-.mobile-topbar {
-  display: none;
-}
-
-.flow-card {
-  display: grid;
-  gap: 24px;
-  padding: clamp(18px, 4vw, 40px);
-}
-
-.flow-heading {
-  display: grid;
-  gap: 6px;
-}
-
-.flow-heading p,
-.flow-heading h1 {
+.hero-center p {
   margin: 0;
+  max-width: 620px;
+  color: #475569;
+  font-size: 15.5px;
+  line-height: 1.6;
 }
 
-.flow-heading p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
+.section-wrap {
+  padding: 36px 0 64px;
 }
 
-.flow-heading h1,
-.confirm-card h1 {
-  font-size: clamp(24px, 3vw, 30px);
-  line-height: 1.2;
-}
-
-.booking-action-draft-card {
+/* 3-Step Stepper */
+.stepper {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
   display: grid;
-  gap: 6px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 8px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
-}
-
-.booking-action-draft-card p,
-.booking-action-draft-card h2,
-.booking-action-draft-card span,
-.booking-action-draft-card small {
-  margin: 0;
-}
-
-.booking-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.booking-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.booking-action-draft-card span,
-.booking-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.specialty-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.specialty-card {
-  display: grid;
+.stepper-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
   gap: 12px;
-  min-height: 150px;
-  padding: 18px;
-  color: var(--color-text-primary);
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
   text-align: left;
+  font: inherit;
   cursor: pointer;
 }
 
-.specialty-card.selected,
-.doctor-select-card.selected {
-  border-width: 2px;
-  border-color: var(--color-brand-primary);
-  box-shadow: var(--shadow-elevation-2);
+.stepper-btn:disabled {
+  cursor: default;
+}
+
+.stepper-item.active .stepper-btn {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  box-shadow: 0 6px 18px rgba(13, 148, 136, 0.12);
+}
+
+.stepper-item.done .stepper-btn {
+  border-color: #99F6E4;
+  background: #FFFFFF;
+}
+
+.step-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.stepper-item.active .step-circle,
+.stepper-item.done .step-circle {
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.step-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.step-meta strong {
+  font-size: 14px;
+  color: #0F172A;
+}
+
+.step-meta small {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.booking-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.booking-card,
+.summary-box,
+.confirm-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 32px);
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+}
+
+.step-panel {
+  display: grid;
+  gap: 24px;
+}
+
+.panel-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.panel-head p {
+  margin: 0;
+  color: #475569;
+  font-size: 14.5px;
+}
+
+/* Step 1 Services */
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.service-option {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.service-option:hover {
+  border-color: #5EEAD4;
+  background: #F8FAFC;
+}
+
+.service-option.selected {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.12);
+}
+
+.service-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .service-icon {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-muted));
-  font-size: 22px;
-}
-
-.specialty-card.peach .service-icon {
-  background: color-mix(in srgb, var(--color-brand-secondary) 28%, var(--color-surface-muted));
-}
-
-.specialty-card.mint .service-icon,
-.specialty-card.green .service-icon {
-  background: color-mix(in srgb, var(--color-brand-accent) 18%, var(--color-surface-muted));
-}
-
-.specialty-card.amber .service-icon {
-  background: color-mix(in srgb, var(--color-status-warning) 18%, var(--color-surface-muted));
-}
-
-.specialty-card.violet .service-icon {
-  background: color-mix(in srgb, var(--color-status-specialty) 16%, var(--color-surface-muted));
-}
-
-.specialty-card.red .service-icon {
-  background: color-mix(in srgb, var(--color-status-danger) 12%, var(--color-surface-muted));
-}
-
-.doctor-step {
   display: grid;
-  gap: 16px;
+  place-items: center;
+  background: #CCFBF1;
+  color: #0F766E;
 }
 
-.doctor-filter-status {
-  margin: -6px 0 0;
-  color: var(--color-text-secondary);
+.service-icon.tone-rose { background: #FFE4E6; color: #BE123C; }
+.service-icon.tone-violet { background: #EDE9FE; color: #6D28D9; }
+.service-icon.tone-amber { background: #FEF3C7; color: #B45309; }
+.service-icon.tone-emerald { background: #D1FAE5; color: #047857; }
+.service-icon.tone-sky { background: #E0F2FE; color: #0369A1; }
+
+.duration-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.service-option strong {
+  font-size: 16px;
+  color: #0F172A;
+}
+
+.service-option p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.service-option-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.price-text {
+  font-size: 16px;
   font-weight: 800;
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
+}
+
+.select-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0D9488;
+}
+
+/* Step 2 Doctor & Schedule */
+.sub-block {
+  display: grid;
+  gap: 12px;
+}
+
+.sub-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sub-block h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0F172A;
 }
 
 .filter-pills {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.filter-pills .active {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.filter-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #475569;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pills button.active {
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .doctor-list {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.doctor-select-card {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+.doctor-option {
+  display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 100px;
-  padding: 12px;
-  color: var(--color-text-primary);
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
   text-align: left;
+  font: inherit;
   cursor: pointer;
 }
 
-.doctor-select-card span:not(.avatar) {
+.doctor-option.selected {
+  border-color: #0D9488;
+  background: #F0FDFA;
+}
+
+.doc-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
   display: grid;
-  gap: 3px;
-}
-
-.doctor-select-card small,
-.doctor-select-card em {
-  color: var(--color-text-secondary);
-  font-style: normal;
-}
-
-.doctor-select-card em {
-  color: var(--color-brand-accent);
+  place-items: center;
   font-weight: 800;
+  flex-shrink: 0;
 }
 
-.doctor-select-card b {
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--color-border-subtle);
+.doc-info {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.doc-info strong {
+  font-size: 14.5px;
+  color: #0F172A;
+}
+
+.doc-info small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0F766E;
+}
+
+.doc-info em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-style: normal;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.doc-info em svg {
+  color: #F59E0B;
+}
+
+.check-radio {
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
+  border: 2px solid #CBD5E1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
 }
 
-.doctor-select-card.selected b {
-  border: 5px solid var(--color-brand-primary);
+.doctor-option.selected .check-radio {
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
-.date-scroll {
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(96px, 1fr);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
+.date-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.date-scroll button,
-.slot-grid button {
-  min-height: 44px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-weight: 850;
+.date-chip {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 12px 6px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  font: inherit;
   cursor: pointer;
 }
 
-.date-scroll button {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  padding: 10px 8px;
-  scroll-snap-align: start;
+.date-chip span {
+  font-size: 11.5px;
+  color: #64748B;
 }
 
-.date-scroll span {
-  color: var(--color-text-secondary);
-  font-size: 11px;
+.date-chip strong {
+  font-size: 14px;
+  color: #0F172A;
 }
 
-.date-scroll .selected,
-.slot-grid .selected {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.date-chip.selected {
+  border-color: #0D9488;
+  background: #0D9488;
 }
 
-.date-scroll .selected span {
-  color: var(--color-on-brand);
+.date-chip.selected span,
+.date-chip.selected strong {
+  color: #FFFFFF;
 }
 
 .slot-grid {
-  grid-template-columns: repeat(6, minmax(76px, 1fr));
-}
-
-.slot-grid .unavailable {
-  color: var(--color-text-muted);
-  cursor: not-allowed;
-  text-decoration: line-through;
-}
-
-.field-grid,
-.insurance-fields {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-label,
-.note-field {
   display: grid;
-  gap: 6px;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 850;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
 }
 
-input,
-select,
-textarea {
-  width: 100%;
-  min-height: 48px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  padding: 12px 14px;
+.slot-chip {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
-textarea {
-  min-height: 84px;
-  resize: vertical;
+.slot-chip:hover:not(:disabled) {
+  border-color: #0D9488;
+  background: #F0FDFA;
 }
 
-input:focus,
-select:focus,
-textarea:focus,
-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  outline-offset: 2px;
+.slot-chip.selected {
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
-.patient-step {
+.slot-chip.unavailable {
+  background: #F1F5F9;
+  border-color: #E2E8F0;
+  color: #94A3B8;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* Step 3 Patient Form */
+.patient-form {
   display: grid;
   gap: 18px;
 }
 
-.insurance-box {
+.form-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 14px;
-  padding: 16px;
-  background: color-mix(in srgb, var(--color-surface-muted) 58%, var(--color-surface-elevated));
 }
 
-.toggle-row {
-  justify-content: space-between;
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field span {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-input-border, #CBD5E1);
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font: inherit;
+  font-size: 14.5px;
+  padding: 11px 14px;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: 0;
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+}
+
+.insurance-card {
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background: #F8FAFC;
+  padding: 14px 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.insurance-toggle {
   width: 100%;
   border: 0;
   background: transparent;
-  color: var(--color-text-primary);
   padding: 0;
-  font-size: 14px;
-  font-weight: 850;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: inherit;
   cursor: pointer;
 }
 
-.toggle-row b {
-  width: 42px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--color-border-subtle);
-  position: relative;
+.ins-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
 }
 
-.toggle-row b::after {
+.ins-label svg {
+  color: #0D9488;
+}
+
+.switch-pill {
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  position: relative;
+  transition: background-color 150ms ease;
+}
+
+.switch-pill::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -1371,296 +1293,316 @@ button:focus-visible {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: var(--color-surface-elevated);
-  transition: transform 180ms ease-out;
+  background: #FFFFFF;
+  transition: transform 150ms ease;
 }
 
-.toggle-row b.enabled {
-  background: var(--color-brand-primary);
+.switch-pill.on {
+  background: #0D9488;
 }
 
-.toggle-row b.enabled::after {
-  transform: translateX(18px);
+.switch-pill.on::after {
+  transform: translateX(20px);
 }
 
-.insurance-fields .wide,
-.note-field {
-  grid-column: 1 / -1;
+.insurance-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.insurance-valid,
 .payment-note {
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--color-status-success) 10%, var(--color-surface-elevated));
-  color: var(--color-status-success);
-  padding: 12px 14px;
-  font-size: 13px;
-  font-weight: 800;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.payment-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Actions */
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  border: 0;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+}
+
+.btn-secondary:hover {
+  border-color: #0D9488;
+  color: #0F766E;
+}
+
+/* Summary Sidebar */
+.summary-sidebar {
+  position: sticky;
+  top: 96px;
+}
+
+.summary-box {
+  display: grid;
+  gap: 16px;
+}
+
+.summary-box h3,
+.confirm-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .summary-list {
-  border-radius: 12px;
-  background: var(--color-surface-muted);
-  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
 }
 
 .summary-row {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 13.5px;
+}
+
+.summary-row span {
+  color: #64748B;
 }
 
 .summary-row strong {
-  color: var(--color-text-primary);
+  color: #0F172A;
   text-align: right;
 }
 
+.summary-row.strong {
+  border-bottom: 0;
+  padding-top: 4px;
+  font-size: 15.5px;
+}
+
 .summary-row.strong strong {
-  color: var(--color-brand-primary);
-  font-size: 15px;
+  color: #0F766E;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
-.payment-note {
-  display: flex;
+.summary-guarantees {
+  display: grid;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.summary-guarantees span {
+  display: inline-flex;
   align-items: center;
-  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
-  color: var(--color-status-warning);
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
 }
 
-.flow-actions {
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 8px;
+.summary-guarantees svg {
+  color: #0D9488;
 }
 
-.booking-result {
-  max-width: 1120px;
-  margin: 0 auto;
-}
-
-.confirm-card {
+/* Result Page */
+.result-shell {
+  max-width: 740px;
   display: grid;
   gap: 20px;
-  padding: 28px;
 }
 
-.result-title h1,
-.result-title p {
-  margin: 0;
-}
-
-.result-title {
-  display: grid;
-  gap: 4px;
-}
-
-.management-grid {
-  align-items: stretch;
+.success-banner {
+  display: flex;
+  align-items: flex-start;
   gap: 16px;
+  padding: 24px;
+  border-radius: 20px;
+  background: #F0FDFA;
+  border: 1px solid #5EEAD4;
 }
 
-.management-card {
-  flex: 1;
+.success-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #0D9488;
+  color: #FFFFFF;
   display: grid;
-  gap: 12px;
-  padding: 20px;
+  place-items: center;
+  flex-shrink: 0;
 }
 
-.management-card.reschedule {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+.success-banner h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #0F172A;
 }
 
-.management-card.cancel {
-  border-color: color-mix(in srgb, var(--color-status-danger) 28%, var(--color-border-subtle));
+.success-banner p {
+  margin: 0 0 10px;
+  color: #334155;
+  font-size: 14.5px;
 }
 
-.mini-slot-row {
+.booking-code {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 13px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.result-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+  margin-top: 20px;
 }
 
-.mini-slot-row button,
-.text-action,
-.danger-action {
-  min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  padding: 8px 14px;
-  font-weight: 850;
-}
-
-.mini-slot-row button.selected {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.text-action {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.danger-action {
-  border-color: var(--color-status-danger);
-  background: var(--color-status-danger);
-  color: var(--color-on-brand);
-}
-
-.management-status {
-  margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
-  padding: 12px 14px;
-  font-weight: 800;
-}
-
-.management-draft-panel {
+.portal-hint-card {
   display: grid;
-  gap: 4px;
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 26%, var(--color-border-subtle));
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+}
+
+.portal-hint-icon {
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-  padding: 14px 16px;
+  background: #EFF8FF;
+  color: #0284C7;
+  display: grid;
+  place-items: center;
 }
 
-.management-draft-panel p,
-.management-draft-panel strong,
-.management-draft-panel span {
+.portal-hint-card h3 {
+  margin: 0 0 4px;
+  font-size: 15.5px;
+}
+
+.portal-hint-card p {
   margin: 0;
+  font-size: 13.5px;
+  color: #475569;
 }
 
-.management-draft-panel p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
+.portal-hint-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #0F766E;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.management-draft-panel span {
-  color: var(--color-text-secondary);
-  font-weight: 750;
+.state-msg {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F766E;
 }
 
-.error-state {
-  color: var(--color-status-danger);
+.error-msg {
+  color: #DC2626;
 }
 
-@media (max-width: 900px) {
-  .nav-links {
-    display: none;
-  }
+.empty-msg {
+  margin: 0;
+  color: #64748B;
+}
 
-  .entry-hero {
-    padding-top: 36px;
-  }
-
-  .recent-doctor-grid,
-  .specialty-grid,
-  .doctor-list,
-  .field-grid,
-  .insurance-fields,
-  .management-grid {
+@media (max-width: 980px) {
+  .booking-workspace {
     grid-template-columns: 1fr;
   }
 
-  .desktop-stepper {
-    display: none;
+  .summary-sidebar {
+    position: static;
   }
 
-  .mobile-topbar {
-    display: flex;
-    gap: 10px;
-  }
-
-  .mobile-topbar button {
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--color-surface-elevated);
-    color: var(--color-text-primary);
-    font-size: 20px;
-    font-weight: 900;
-  }
-
-  .mobile-progress {
-    flex: 1;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--color-border-subtle);
-    overflow: hidden;
-  }
-
-  .mobile-progress span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-brand-primary);
-  }
-
-  .flow-shell {
-    padding: 16px 12px 96px;
-  }
-
-  .flow-card {
-    border-radius: 24px;
-    padding: 20px 16px;
-  }
-
-  .specialty-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .slot-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .flow-actions {
-    position: sticky;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 5;
-    margin: 0 -16px -20px;
-    border-top: 1px solid var(--color-border-subtle);
-    background: var(--color-surface-elevated);
-    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  .stepper {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 480px) {
-  .site-nav {
-    padding: 14px 16px;
+@media (max-width: 680px) {
+  .service-grid,
+  .doctor-list,
+  .form-grid,
+  .insurance-fields {
+    grid-template-columns: 1fr;
   }
 
-  .brand-mark strong {
-    font-size: 14px;
-  }
-
-  .entry-actions {
-    width: 100%;
-  }
-
-  .entry-card {
-    width: 100%;
-  }
-
-  .entry-quick,
-  .booking-result {
-    padding: 24px 16px 56px;
+  .date-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .slot-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .portal-hint-card {
+    grid-template-columns: 1fr;
+    justify-items: start;
   }
 }
 </style>

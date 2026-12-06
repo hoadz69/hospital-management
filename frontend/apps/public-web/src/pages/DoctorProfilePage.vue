@@ -1,359 +1,313 @@
 <script setup lang="ts">
+import { Calendar, CheckCircle2, Star } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import type { StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
-import type { StaffMember } from "@clinic-saas/shared-types";
 import {
   buildPublicDoctorProfile,
   findPublicDoctorById,
   publicDoctorProfileTabs,
   publicDoctorScheduleDays
 } from "../components/publicDoctorProfileModel";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
+import { doctorsRoutePath, homeRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
+const settings = ref<WebsiteSettings | null>(null);
 const staff = ref<StaffMember[]>([]);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const activeProfileTab = ref(publicDoctorProfileTabs[0]);
-const profileTabStatus = ref("");
-const doctorProfileActionDraft = ref<{
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
 
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const doctorId = computed(() => String(route.params.doctorId ?? ""));
 const doctor = computed(() => findPublicDoctorById(staff.value, doctorId.value));
-const profile = computed(() => doctor.value ? buildPublicDoctorProfile(doctor.value) : null);
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
+const profile = computed(() => (doctor.value ? buildPublicDoctorProfile(doctor.value) : null));
+const initials = computed(() => {
+  const parts = (profile.value?.name || "BS").split(/\s+/).filter(Boolean).slice(-2);
+  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "BS";
+});
 
 onMounted(async () => {
   try {
-    const result = await publicWebsiteClient.listStaff();
-    staff.value = result.items;
-    source.value = result.source;
+    const [snapshotRes, staffRes] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
+      publicWebsiteClient.listStaff()
+    ]);
+    settings.value = snapshotRes.data.settings;
+    staff.value = staffRes.items;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc ho so bac si.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải hồ sơ bác sĩ lúc này.";
   } finally {
     isLoading.value = false;
   }
 });
-
-function selectProfileTab(tab: string) {
-  activeProfileTab.value = tab;
-  doctorProfileActionDraft.value = {
-    title: `${tab} tab draft`,
-    detail: `${profile.value?.name ?? doctorId.value}: da chon tab local tren public doctor profile.`,
-    backendScope: "Public doctor detail sections, analytics/audit va CMS profile read-model van la backend/API slice sau."
-  };
-  profileTabStatus.value = `${tab}: da chon tab local; public doctor detail sections/audit analytics van la backend/API slice sau.`;
-}
-
-function recordDoctorProfileBookingIntent(source: string, slot?: string) {
-  const currentProfile = profile.value;
-  doctorProfileActionDraft.value = {
-    title: source,
-    detail: slot
-      ? `${currentProfile?.name ?? doctorId.value}: chon slot ${slot}; giu nguyen booking route voi time query.`
-      : `${currentProfile?.name ?? doctorId.value}: giu nguyen booking route ${currentProfile?.bookingHref ?? "/booking"}.`,
-    backendScope:
-      "Doctor availability precheck, slot hold, booking attribution va conflict audit van la Booking/Catalog backend slice sau."
-  };
-  profileTabStatus.value = slot
-    ? `${slot}: da ghi nhan booking slot intent local.`
-    : `${source}: da ghi nhan doctor booking intent local.`;
-}
 </script>
 
 <template>
   <main class="doctor-profile-page">
-    <PublicSiteHeader @booking-click="recordDoctorProfileBookingIntent('Topbar booking')" />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
-    <p class="breadcrumb">
-      <RouterLink to="/">Trang chu</RouterLink> / <RouterLink to="/doctors">Bac si</RouterLink> / {{ profile?.name ?? doctorId }}
-    </p>
+    <PublicPageBreadcrumb
+      :back-to="doctorsRoutePath"
+      back-label="Quay lại Đội ngũ Bác sĩ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Đội ngũ bác sĩ', to: doctorsRoutePath },
+        { label: profile?.name ?? 'Hồ sơ bác sĩ' }
+      ]"
+    />
 
-    <p v-if="isLoading" class="load-state">Dang tai ho so bac si...</p>
-    <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
+    <div class="container page-wrap">
+      <p v-if="isLoading" class="load-note">Đang tải hồ sơ bác sĩ...</p>
+      <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
 
-    <section v-if="profile" class="profile-body" :aria-labelledby="`doctor-${profile.id}-title`">
-      <aside class="profile-card">
-        <div class="portrait" aria-hidden="true">{{ profile.name.slice(0, 2).toUpperCase() }}</div>
-        <h1 :id="`doctor-${profile.id}-title`">{{ profile.title }}</h1>
-        <p>{{ profile.specialty }}</p>
-        <div class="rating-row">
-          <strong>{{ profile.rating }}</strong>
-          <span>({{ profile.reviewCount }} danh gia)</span>
-          <span>{{ sourceLabel }}</span>
-        </div>
-        <dl>
-          <div v-for="fact in profile.facts" :key="fact.label">
-            <dt>{{ fact.label }}</dt>
-            <dd>{{ fact.value }}</dd>
+      <section v-if="profile" class="profile-body" :aria-labelledby="`doctor-${profile.id}-title`">
+        <aside class="profile-card">
+          <div class="portrait" aria-hidden="true">{{ initials }}</div>
+          <span class="verified-pill">
+            <CheckCircle2 :size="14" :stroke-width="2" aria-hidden="true" />
+            Bác sĩ đã xác thực chứng chỉ hành nghề
+          </span>
+          <h1 :id="`doctor-${profile.id}-title`">{{ profile.title }}</h1>
+          <p class="spec">{{ profile.specialty }}</p>
+          <div class="rating-row">
+            <Star :size="16" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+            <strong>{{ profile.rating }} / 5.0</strong>
+            <span>({{ profile.reviewCount }} đánh giá từ người bệnh)</span>
           </div>
-        </dl>
-        <RouterLink
-          :to="profile.bookingHref"
-          class="booking-cta"
-          @click="recordDoctorProfileBookingIntent('Doctor profile booking CTA')"
-        >
-          Dat lich voi bac si nay
-        </RouterLink>
-      </aside>
 
-      <div class="profile-detail">
-        <div class="tabs" role="tablist" aria-label="Noi dung ho so bac si">
-          <button
-            v-for="(tab, index) in publicDoctorProfileTabs"
-            :key="tab"
-            type="button"
-            role="tab"
-            :aria-selected="activeProfileTab === tab"
-            :class="{ active: activeProfileTab === tab }"
-            @click="selectProfileTab(tab)"
-          >
-            {{ tab }}
-          </button>
-        </div>
-        <p v-if="profileTabStatus" class="profile-tab-status" role="status">{{ profileTabStatus }}</p>
-
-        <article class="detail-card">
-          <h2>Tieu su</h2>
-          <p>{{ profile.bio }}</p>
-          <h3>Linh vuc chuyen sau</h3>
-          <div class="focus-list">
-            <span v-for="area in profile.focusAreas" :key="area">{{ area }}</span>
-          </div>
-        </article>
-
-        <article class="schedule-card">
-          <h2>Lich trong 7 ngay toi</h2>
-          <div class="schedule-grid">
-            <div v-for="day in publicDoctorScheduleDays" :key="day.label" class="schedule-day">
-              <strong>{{ day.label }}</strong>
-              <span>{{ day.date }}</span>
-              <RouterLink
-                v-for="slot in day.slots"
-                :key="slot"
-                :to="`${profile.bookingHref}&time=${slot}`"
-                @click="recordDoctorProfileBookingIntent(`${day.label} ${day.date}`, slot)"
-              >
-                {{ slot }}
-              </RouterLink>
+          <dl class="facts-list">
+            <div v-for="fact in profile.facts" :key="fact.label">
+              <dt>{{ fact.label }}</dt>
+              <dd>{{ fact.value }}</dd>
             </div>
-          </div>
-        </article>
-        <section
-          v-if="doctorProfileActionDraft"
-          class="doctor-profile-action-draft-card"
-          aria-labelledby="doctor-profile-action-draft-title"
-        >
-          <p>Local doctor profile draft</p>
-          <h2 id="doctor-profile-action-draft-title">{{ doctorProfileActionDraft.title }}</h2>
-          <span>{{ doctorProfileActionDraft.detail }}</span>
-          <small>{{ doctorProfileActionDraft.backendScope }}</small>
-        </section>
-      </div>
-    </section>
+          </dl>
 
-    <section v-else-if="!isLoading" class="not-found">
-      <h1>Khong tim thay bac si</h1>
-      <p>Ho so nay chua co trong danh sach nhan su cong khai.</p>
-      <RouterLink to="/doctors">Quay lai danh sach bac si</RouterLink>
-    </section>
+          <RouterLink :to="profile.bookingHref" class="booking-cta">
+            <Calendar :size="17" :stroke-width="2" aria-hidden="true" />
+            <span>Đặt lịch khám với bác sĩ này</span>
+          </RouterLink>
+        </aside>
+
+        <div class="profile-detail">
+          <div class="tabs" role="tablist" aria-label="Nội dung hồ sơ bác sĩ">
+            <button
+              v-for="tab in publicDoctorProfileTabs"
+              :key="tab"
+              type="button"
+              role="tab"
+              :aria-selected="activeProfileTab === tab"
+              :class="{ active: activeProfileTab === tab }"
+              @click="activeProfileTab = tab"
+            >
+              {{ tab }}
+            </button>
+          </div>
+
+          <article class="detail-card">
+            <h2>Giới thiệu chuyên môn</h2>
+            <p>{{ profile.bio }}</p>
+            <h3>Lĩnh vực chuyên sâu</h3>
+            <div class="focus-list">
+              <span v-for="area in profile.focusAreas" :key="area">{{ area }}</span>
+            </div>
+          </article>
+
+          <article class="schedule-card">
+            <h2>Lịch khám trống trong 7 ngày tới</h2>
+            <p class="schedule-hint">Chọn trực tiếp một khung giờ bên dưới để chuyển nhanh sang trang đặt lịch (không cần đăng nhập).</p>
+            <div class="schedule-grid">
+              <div v-for="day in publicDoctorScheduleDays" :key="day.label" class="schedule-day">
+                <strong>{{ day.label }}</strong>
+                <span>{{ day.date }}</span>
+                <RouterLink
+                  v-for="slot in day.slots"
+                  :key="slot"
+                  :to="`${profile.bookingHref}&time=${slot}`"
+                >
+                  {{ slot }}
+                </RouterLink>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section v-else-if="!isLoading" class="not-found-box">
+        <h1>Không tìm thấy hồ sơ bác sĩ</h1>
+        <p>Hồ sơ bác sĩ này hiện chưa công khai hoặc đã được cập nhật.</p>
+        <RouterLink :to="doctorsRoutePath" class="booking-cta">Quay lại danh sách bác sĩ</RouterLink>
+      </section>
+    </div>
+
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .doctor-profile-page {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.profile-topbar,
-.profile-topbar div,
-.rating-row,
-.tabs,
-.schedule-grid {
-  display: flex;
-  align-items: center;
+.container {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.profile-topbar {
-  justify-content: space-between;
-  gap: 24px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 6vw, 64px);
+.page-wrap {
+  padding: 32px 0 64px;
 }
 
-.brand-link,
-.profile-topbar a,
-.breadcrumb a,
-.booking-cta,
-.schedule-day a,
-.not-found a {
-  text-decoration: none;
+.load-note {
+  margin: 0 0 16px;
+  color: #0F766E;
+  font-weight: 600;
 }
 
-.brand-link {
-  color: var(--color-text-primary);
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.profile-topbar div {
-  gap: 22px;
-}
-
-.profile-topbar a,
-.breadcrumb,
-.breadcrumb a {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.breadcrumb {
-  margin: 0;
-  padding: 16px clamp(16px, 6vw, 64px) 0;
-}
-
-.load-state {
-  margin: 0;
-  padding: 14px clamp(16px, 6vw, 64px) 0;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.error-state {
-  color: var(--color-status-danger);
+.error-note {
+  color: #DC2626;
 }
 
 .profile-body {
   display: grid;
-  grid-template-columns: minmax(320px, 500px) minmax(0, 1fr);
-  gap: 32px;
-  padding: 24px clamp(16px, 6vw, 64px) 48px;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
 }
 
 .profile-card,
 .detail-card,
 .schedule-card,
-.not-found {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  background: var(--color-surface-elevated);
+.not-found-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 26px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .profile-card {
   display: grid;
-  gap: 16px;
-  align-content: start;
-  padding: 28px;
+  gap: 14px;
 }
 
 .portrait {
-  min-height: 360px;
+  min-height: 220px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
   display: grid;
   place-items: center;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--color-status-danger) 86%, var(--color-surface-muted));
-  color: var(--color-on-brand);
-  font-size: 32px;
-  font-weight: 900;
+  font-size: 44px;
+  font-weight: 800;
 }
 
-.profile-card h1,
-.profile-card p,
-.detail-card h2,
-.detail-card h3,
-.detail-card p,
-.schedule-card h2,
-.not-found h1,
-.not-found p {
-  margin: 0;
+.verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .profile-card h1 {
-  font-size: 26px;
-  line-height: 32px;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
 }
 
-.profile-card p,
-.detail-card p,
-.not-found p {
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  line-height: 24px;
+.spec {
+  margin: 0;
+  color: #0F766E;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .rating-row {
-  gap: 8px;
-  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
 }
 
-.rating-row strong {
-  color: var(--color-status-warning);
+.rating-row svg {
+  color: #F59E0B;
 }
 
 .rating-row span {
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  color: #64748B;
+  font-size: 13px;
 }
 
-.profile-card dl {
+.facts-list {
+  margin: 0;
   display: grid;
   gap: 8px;
-  margin: 0;
 }
 
-.profile-card dl div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.facts-list div {
+  display: flex;
+  justify-content: space-between;
   gap: 12px;
-  padding: 8px 0;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 13.5px;
 }
 
-.profile-card dt {
-  color: var(--color-text-secondary);
-  font-size: 12px;
+.facts-list dt {
+  color: #64748B;
 }
 
-.profile-card dd {
+.facts-list dd {
   margin: 0;
-  font-size: 13px;
-  font-weight: 850;
+  font-weight: 600;
+  text-align: right;
 }
 
-.booking-cta,
-.not-found a {
-  min-height: 48px;
+.booking-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  padding: 0 24px;
-  font-weight: 850;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .profile-detail {
   display: grid;
-  align-content: start;
-  gap: 16px;
+  gap: 20px;
 }
 
 .tabs {
-  gap: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
+  display: flex;
+  gap: 6px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
   padding: 6px;
 }
 
@@ -361,78 +315,43 @@ function recordDoctorProfileBookingIntent(source: string, slot?: string) {
   flex: 1;
   min-height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: #475569;
   font: inherit;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .tabs button.active {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.profile-tab-status {
-  margin: -6px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.doctor-profile-action-draft-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 12px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.doctor-profile-action-draft-card p,
-.doctor-profile-action-draft-card h2,
-.doctor-profile-action-draft-card span,
-.doctor-profile-action-draft-card small {
-  margin: 0;
-}
-
-.doctor-profile-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.doctor-profile-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.doctor-profile-action-draft-card span,
-.doctor-profile-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 18px;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .detail-card,
 .schedule-card {
   display: grid;
-  gap: 14px;
-  padding: 24px 28px;
+  gap: 12px;
 }
 
 .detail-card h2,
 .schedule-card h2 {
+  margin: 0;
   font-size: 20px;
 }
 
 .detail-card h3 {
-  font-size: 14px;
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+
+.detail-card p,
+.schedule-hint {
+  margin: 0;
+  color: #475569;
+  font-size: 14.5px;
+  line-height: 1.65;
 }
 
 .focus-list {
@@ -442,57 +361,66 @@ function recordDoctorProfileBookingIntent(source: string, slot?: string) {
 }
 
 .focus-list span {
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .schedule-grid {
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  overflow-x: auto;
 }
 
 .schedule-day {
-  min-width: 104px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 10px 8px;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 6px;
-  border-radius: 12px;
-  background: var(--color-surface-muted);
-  padding: 12px;
 }
 
 .schedule-day strong {
-  color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  color: #64748B;
 }
 
 .schedule-day span {
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
 .schedule-day a {
   width: 100%;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 6px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  padding: 5px 0;
-  font-size: 11px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 12.5px;
+  font-weight: 700;
   text-align: center;
+  text-decoration: none;
 }
 
-.not-found {
+.schedule-day a:hover {
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.not-found-box {
+  text-align: center;
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 12px;
-  margin: 24px clamp(16px, 6vw, 64px);
-  padding: 28px;
 }
 
 @media (max-width: 980px) {
@@ -500,29 +428,8 @@ function recordDoctorProfileBookingIntent(source: string, slot?: string) {
     grid-template-columns: 1fr;
   }
 
-  .portrait {
-    min-height: 260px;
-  }
-}
-
-@media (max-width: 620px) {
-  .profile-topbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .profile-topbar div,
-  .tabs {
-    width: 100%;
-    overflow-x: auto;
-  }
-
-  .tabs button {
-    min-width: 112px;
-  }
-
-  .profile-card dl div {
-    grid-template-columns: 1fr;
+  .schedule-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 </style>

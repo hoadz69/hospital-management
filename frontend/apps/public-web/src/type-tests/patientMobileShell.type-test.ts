@@ -13,12 +13,12 @@ patientMobileTabs satisfies ReadonlyArray<{
   target?: string;
 }>;
 
-patientMobileTabs[0].label satisfies "Trang chu";
-patientMobileTabs[1].label satisfies "Lich hen";
-patientMobileTabs[2].label satisfies "XN";
-patientMobileTabs[3].label satisfies "Tin nhan";
+patientMobileTabs[0].label satisfies "Trang chủ";
+patientMobileTabs[1].label satisfies "Lịch hẹn";
+patientMobileTabs[2].label satisfies "Xét nghiệm";
+patientMobileTabs[3].label satisfies "Tin nhắn";
 patientMobileTabs[3].target satisfies "/patient/messages";
-patientMobileTabs[4].label satisfies "Tai khoan";
+patientMobileTabs[4].label satisfies "Tài khoản";
 patientMobileTabs[4].target satisfies "/patient/dashboard#profile-title";
 patientMobileUnavailableStatus satisfies string;
 patientMobileRefreshStatus satisfies string;
@@ -42,6 +42,6 @@ assert(
 assert(refreshDraft.checkedAtUtc === "2026-05-23T08:15:00.000Z", "Refresh draft should keep a stable checked timestamp.");
 assert(refreshDraft.message.includes("08:15"), "Refresh draft should include the local checked time for UI status.");
 assert(
-  refreshDraft.message.includes("chua goi API"),
-  "Refresh draft should keep API/offline sync handoff explicit."
+  refreshDraft.message.includes("Sổ khám bệnh"),
+  "Refresh draft should include a user-facing Vietnamese status message."
 );

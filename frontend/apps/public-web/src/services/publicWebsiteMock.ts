@@ -15,20 +15,20 @@ const mockWebsiteSettings: WebsiteSettings = {
   logoUrl: null,
   faviconUrl: null,
   brandColors: {
-    primary: "#0e7c86",
-    accent: "#14b8a6"
+    primary: "#0D9488",
+    accent: "#14B8A6"
   },
   contactInfo: {
-    phone: "1900 6688",
-    email: mockTenant.contactEmail,
-    address: "12 Nguyen Hue, Quan 1, TP.HCM",
+    phone: "1900 6868",
+    email: "lienhe@antamclinic.vn",
+    address: "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     mapUrl: null
   },
   socialLinks: {},
   seoMeta: {
-    title: mockTenant.displayName,
-    description: `Website dat lich va gioi thieu dich vu cua ${mockTenant.clinicName}.`,
-    keywords: ["clinic", "booking", "healthcare"],
+    title: "Phòng khám Đa khoa An Tâm",
+    description: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn với đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm và đặt lịch khám không cần đăng nhập.",
+    keywords: ["phòng khám", "đặt lịch khám", "chăm sóc sức khỏe"],
     ogImageUrl: null
   },
   customDomain: mockTenant.defaultDomainName,
@@ -47,7 +47,7 @@ const mockWebsiteSettings: WebsiteSettings = {
     },
     {
       moduleKey: "doctors",
-      label: "Bác sĩ phụ trách",
+      label: "Đội ngũ bác sĩ",
       order: 3,
       isEnabled: true
     }
@@ -55,7 +55,7 @@ const mockWebsiteSettings: WebsiteSettings = {
   navigationItems: [
     {
       itemKey: "home",
-      label: "Home",
+      label: "Trang chủ",
       order: 1,
       level: 0,
       showInNav: true,
@@ -64,7 +64,7 @@ const mockWebsiteSettings: WebsiteSettings = {
     },
     {
       itemKey: "services",
-      label: "Services",
+      label: "Dịch vụ",
       order: 2,
       level: 0,
       showInNav: true,
@@ -73,7 +73,7 @@ const mockWebsiteSettings: WebsiteSettings = {
     },
     {
       itemKey: "doctors",
-      label: "Doctors",
+      label: "Bác sĩ",
       order: 3,
       level: 0,
       showInNav: true,
@@ -88,10 +88,10 @@ const mockWebsiteSliders: WebsiteSlider[] = [
   {
     id: "slide-001",
     tenantId: mockTenant.id,
-    title: mockTenant.displayName,
-    subtitle: `Dat lich kham nhanh va theo doi dich vu tai ${mockTenant.clinicName}.`,
+    title: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn",
+    subtitle: "Đặt lịch khám trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ chuyên khoa và nhận xác nhận tức thì.",
     imageUrl: "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80",
-    ctaText: "Dat lich kham",
+    ctaText: "Đặt lịch khám ngay",
     ctaUrl: "/booking",
     order: 1,
     isEnabled: true
@@ -107,8 +107,8 @@ const mockWebsitePages: WebsitePage[] = [
         sectionKey: "hero",
         componentType: "HeroPrimary",
         content: {
-          title: mockTenant.displayName,
-          subtitle: `Dat lich kham nhanh va theo doi dich vu tai ${mockTenant.clinicName}.`
+          title: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn",
+          subtitle: "Đặt lịch khám trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ chuyên khoa và nhận xác nhận tức thì."
         }
       }
     ],
@@ -121,9 +121,9 @@ const mockServices: ClinicService[] = [
   {
     id: "svc-001",
     tenantId: mockTenant.id,
-    name: "Kham tong quat",
+    name: "Khám tổng quát chuyên sâu",
     category: "general",
-    description: "Sang loc suc khoe dinh ky, do huyet ap, xet nghiem co ban va tu van phong benh.",
+    description: "Sàng lọc sức khỏe định kỳ, đo huyết áp, xét nghiệm cơ bản và tư vấn phòng bệnh.",
     duration: 30,
     price: 350000,
     currency: "VND",
@@ -134,11 +134,11 @@ const mockServices: ClinicService[] = [
   {
     id: "svc-002",
     tenantId: mockTenant.id,
-    name: "Nha khoa - Lay cao rang",
-    category: "dental",
-    description: "Lay cao rang sieu am, danh bong men rang, kiem tra suc khoe rang mieng.",
+    name: "Siêu âm & Tư vấn Tim mạch",
+    category: "specialist",
+    description: "Đo điện tâm đồ 12 chuyển đạo, siêu âm Doppler tim mạch và tư vấn huyết áp.",
     duration: 45,
-    price: 250000,
+    price: 550000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -147,11 +147,24 @@ const mockServices: ClinicService[] = [
   {
     id: "svc-003",
     tenantId: mockTenant.id,
-    name: "Tu van dinh duong",
+    name: "Khám Nha khoa tổng quát & Cạo vôi răng",
+    category: "dental",
+    description: "Cạo vôi răng siêu âm, đánh bóng men răng và kiểm tra sức khỏe răng miệng toàn diện.",
+    duration: 45,
+    price: 400000,
+    currency: "VND",
+    status: "active",
+    createdAt: now,
+    updatedAt: now
+  },
+  {
+    id: "svc-004",
+    tenantId: mockTenant.id,
+    name: "Tư vấn dinh dưỡng & Kiểm soát bệnh mạn tính",
     category: "nutrition",
-    description: "Tu van che do an, lap thuc don theo tinh trang suc khoe va muc tieu ca nhan.",
+    description: "Xây dựng thực đơn cá thể hóa theo chỉ số xét nghiệm và mục tiêu sức khỏe.",
     duration: 40,
-    price: 200000,
+    price: 300000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -163,11 +176,11 @@ const mockStaff: StaffMember[] = [
   {
     id: "staff-001",
     tenantId: mockTenant.id,
-    fullName: "BS. Nguyen Thanh Lan",
+    fullName: "BS.CKII Nguyễn Minh Khoa",
     role: "doctor",
-    specialization: "Noi tong quat",
+    specialization: "Nội Tổng Quát",
     phone: "0901234567",
-    email: "lan.nguyen@clinic.local",
+    email: "khoa.nguyen@antamclinic.vn",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 1, startTime: "08:00", endTime: "17:00", isAvailable: true }],
@@ -178,15 +191,15 @@ const mockStaff: StaffMember[] = [
   {
     id: "staff-002",
     tenantId: mockTenant.id,
-    fullName: "BS. Tran Quoc Huy",
+    fullName: "ThS.BS Trần Bảo Ngọc",
     role: "doctor",
-    specialization: "Tim mach",
+    specialization: "Tim Mạch",
     phone: "0912345678",
-    email: "huy.tran@clinic.local",
+    email: "ngoc.tran@antamclinic.vn",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 3, startTime: "08:00", endTime: "17:00", isAvailable: true }],
-    assignedServices: ["svc-001"],
+    assignedServices: ["svc-002"],
     createdAt: now,
     updatedAt: now
   }

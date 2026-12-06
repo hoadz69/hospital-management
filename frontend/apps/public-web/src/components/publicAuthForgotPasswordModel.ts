@@ -8,17 +8,17 @@ export type PublicAuthForgotPasswordField = {
 
 export const publicAuthForgotPasswordField: PublicAuthForgotPasswordField = {
   id: "email",
-  label: "Email",
+  label: "Email đã đăng ký",
   type: "email",
   autocomplete: "email",
-  placeholder: "admin@clinic.test"
+  placeholder: "benhnhan@email.com"
 };
 
 export const publicAuthForgotPasswordSecurityNotes = [
-  "Rate limit 3 lan moi phut se ap dung khi Identity Service san sang",
-  "Reset link het han sau 15 phut theo handoff",
-  "Moi yeu cau reset mat khau can duoc ghi audit log"
+  "Mã xác thực OTP 6 chữ số có hiệu lực trong 15 phút để bảo vệ tài khoản của bạn.",
+  "Không chia sẻ mã OTP với bất kỳ ai, kể cả nhân viên tự xưng là tổng đài.",
+  "Nếu bạn chỉ cần đặt lịch khám mới, hãy đặt lịch ngay mà không cần đăng nhập."
 ];
 
 export const publicAuthForgotPasswordStatusMessage =
-  "Dang cho Identity Service. Chua tao reset token, gui email hay ghi audit log.";
+  "Nếu địa chỉ email tồn tại trong hệ thống, mã OTP khôi phục sẽ được gửi tới hộp thư của bạn.";

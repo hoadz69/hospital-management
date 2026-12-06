@@ -1,8 +1,30 @@
 <script setup lang="ts">
+import {
+  Activity,
+  Apple,
+  ArrowRight,
+  Award,
+  BookHeart,
+  Calendar,
+  CalendarCheck,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  Clock,
+  FlaskConical,
+  HeartPulse,
+  Phone,
+  ScanLine,
+  Search,
+  ShieldCheck,
+  Smile,
+  Sparkles,
+  Star,
+  Stethoscope
+} from "lucide-vue-next";
+import type { Component } from "vue";
 import { computed, onMounted, ref } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
 import type { ClinicService, StaffMember, WebsiteHomepageModule, WebsitePage, WebsitePageSection } from "@clinic-saas/shared-types";
-import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
@@ -15,35 +37,54 @@ import {
   homepageTestimonials,
   homepageTrustPartners
 } from "../components/publicHomepageV3Model";
+import type { PublicServiceIconKey } from "../components/publicServicesV3Model";
 import {
-  publicWebsiteClient,
-  selectPublicHomePageSection,
-  type PublicWebsiteSource
-} from "../services/publicWebsiteClient";
+  authLoginRoutePath,
+  bookingRoutePath,
+  doctorsRoutePath,
+  searchRoutePath,
+  servicesRoutePath
+} from "../router/paths";
+import { publicWebsiteClient, selectPublicHomePageSection } from "../services/publicWebsiteClient";
 import type { PublicWebsiteSnapshot } from "../services/publicWebsiteMock";
-
-type HomepageDoctorCard = ReturnType<typeof buildHomepageDoctorCards>[number];
 
 const snapshot = ref<PublicWebsiteSnapshot | null>(null);
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
-const websiteSource = ref<PublicWebsiteSource>("mock");
-const servicesSource = ref<PublicWebsiteSource>("mock");
-const staffSource = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
+const heroImageFailed = ref(false);
 const expandedFaq = ref(homepageFaqItems[0]?.question ?? "");
-const faqActionDraft = ref<{
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
-const homeBookingActionDraft = ref<{
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
+
+const serviceIconMap: Record<PublicServiceIconKey, Component> = {
+  stethoscope: Stethoscope,
+  heart: HeartPulse,
+  smile: Smile,
+  sparkles: Sparkles,
+  apple: Apple,
+  activity: Activity,
+  flask: FlaskConical,
+  scan: ScanLine,
+  shield: ShieldCheck
+};
+
+const stepIconMap: Record<"clipboard" | "calendar" | "check", Component> = {
+  clipboard: ClipboardList,
+  calendar: CalendarCheck,
+  check: CheckCircle2
+};
+
+function isPlaceholderCopy(value: string | undefined | null): boolean {
+  if (!value) return true;
+  const lower = value.trim().toLowerCase();
+  return (
+    lower === ""
+    || lower === "demo clinic"
+    || lower.includes("smoke clinic")
+    || lower.includes("website cms default settings")
+    || lower.includes("123 clinic street")
+  );
+}
 
 const heroSlide = computed(() => snapshot.value?.sliders.find((slider) => slider.isEnabled) ?? snapshot.value?.sliders[0]);
 const settings = computed(() => snapshot.value?.settings);
@@ -64,25 +105,14 @@ const homeHeroSection = computed(
     ?? homeSectionMap.value.get("intro")
     ?? selectPublicHomePageSection(snapshot.value?.pages ?? [])
 );
-const brandThemeStyle = computed(() => {
-  const primary = settings.value?.brandColors.primary;
-  const accent = settings.value?.brandColors.secondary ?? settings.value?.brandColors.accent;
-  const styles: Record<string, string> = {};
-  if (primary && !primary.startsWith("var(")) {
-    styles["--color-brand-primary"] = primary;
-  }
-  if (accent && !accent.startsWith("var(")) {
-    styles["--color-brand-accent"] = accent;
-  }
-  return styles;
-});
+
 const configuredModules = computed<WebsiteHomepageModule[]>(() => {
   const raw = settings.value?.homepageModules ?? [];
   if (raw.length === 0) {
     return [
       { moduleKey: "intro", label: "Giới thiệu phòng khám", order: 1, isEnabled: true },
       { moduleKey: "services", label: "Dịch vụ nổi bật", order: 2, isEnabled: true },
-      { moduleKey: "doctors", label: "Bác sĩ phụ trách", order: 3, isEnabled: true }
+      { moduleKey: "doctors", label: "Đội ngũ bác sĩ", order: 3, isEnabled: true }
     ];
   }
   return [...raw].sort((left, right) => left.order - right.order);
@@ -95,45 +125,69 @@ const showFooterModule = computed(() => {
 });
 const showStandaloneTestimonials = computed(() => !configuredModuleKeySet.value.has("testimonials"));
 const showStandaloneFaq = computed(() => !configuredModuleKeySet.value.has("faq"));
-const brandName = computed(() => settings.value?.seoMeta.title || mockTenant.clinicName);
-const heroTitle = computed(
-  () => homeHeroSection.value?.content.title
-    || heroSlide.value?.title
-    || `Cham soc suc khoe phong kham cua ban, chuyen nghiep & hien dai`
-);
-const heroDescription = computed(
-  () => homeHeroSection.value?.content.subtitle
+
+const brandName = computed(() => {
+  const title = settings.value?.seoMeta.title;
+  return isPlaceholderCopy(title) ? "Phòng khám Đa khoa An Tâm" : title!.trim();
+});
+
+const heroTitle = computed(() => {
+  const candidate = homeHeroSection.value?.content.title || heroSlide.value?.title;
+  return isPlaceholderCopy(candidate)
+    ? "Chăm sóc sức khỏe nhanh hơn, an tâm hơn"
+    : candidate!.trim();
+});
+
+const heroDescription = computed(() => {
+  const candidate =
+    homeHeroSection.value?.content.subtitle
     || heroSlide.value?.subtitle
-    || settings.value?.seoMeta.description
-    || "Dat lich online, chon bac si va nhan xac nhan ro rang cho tung lan kham."
-);
-const heroCtaLabel = computed(() => homeHeroSection.value?.content.ctaLabel || "Dat lich ngay");
-const heroCtaUrl = computed(() => homeHeroSection.value?.content.ctaUrl || "/booking");
-const heroBadgeText = computed(() => homeHeroSection.value?.content.badgeText || "Som nhat hom nay 14:30");
-const heroImageAlt = computed(
-  () => homeHeroSection.value?.content.imageAlt || "Bac si tu van cho benh nhan tai phong kham"
+    || settings.value?.seoMeta.description;
+  return isPlaceholderCopy(candidate)
+    ? "Đặt lịch khám trực tuyến trong 60 giây không cần tài khoản — Chọn đúng bác sĩ chuyên khoa, bảng giá công khai và nhận kết quả ngay trên Sổ khám bệnh."
+    : candidate!.trim();
+});
+
+const heroCtaLabel = computed(() => {
+  const candidate = homeHeroSection.value?.content.ctaLabel;
+  return isPlaceholderCopy(candidate) ? "Đặt lịch khám ngay" : candidate!.trim();
+});
+const heroCtaUrl = computed(() => homeHeroSection.value?.content.ctaUrl || bookingRoutePath);
+const heroBadgeText = computed(() => {
+  const candidate = homeHeroSection.value?.content.badgeText;
+  return isPlaceholderCopy(candidate) ? "Không cần đăng nhập · Xác nhận lịch tức thì" : candidate!.trim();
+});
+const heroImageAlt = computed(() =>
+  homeHeroSection.value?.content.imageAlt || "Bác sĩ tư vấn tận tâm cho người bệnh tại phòng khám"
 );
 const heroImageUrl = computed(
   () => heroSlide.value?.imageUrl || "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80"
 );
-const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 6688");
-const contactEmail = computed(() => settings.value?.contactInfo.email || mockTenant.contactEmail);
-const contactAddress = computed(() => settings.value?.contactInfo.address || "123 Le Loi, Q1, TP.HCM");
-const sourceLabel = computed(() =>
-  websiteSource.value === "api" && servicesSource.value === "api" && staffSource.value === "api"
-    ? "API-backed"
-    : "Mock fallback"
-);
-const sourceTone = computed(() => (sourceLabel.value === "API-backed" ? "success" : "info"));
+
+const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 6868");
+const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@antamclinic.vn");
+const contactAddress = computed(() => {
+  const addr = settings.value?.contactInfo.address;
+  return isPlaceholderCopy(addr)
+    ? "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
+    : addr!.trim();
+});
+
 const specialtyCards = computed(() => buildHomepageSpecialtyCards(services.value));
 const doctorCards = computed(() => buildHomepageDoctorCards(staff.value, settings.value));
-const activeDoctorCount = computed(() => staff.value.filter((member) => member.status === "active" && member.role === "doctor").length || 4);
-const activeServiceCount = computed(() => services.value.filter((service) => service.status === "active").length || 6);
-const heroStats = computed(() => [
-  { value: "1.200+", label: "benh nhan moi thang" },
-  { value: `${activeServiceCount.value}`, label: "chuyen khoa phuc vu" },
-  { value: `${activeDoctorCount.value}`, label: "bac si tiep nhan" }
-]);
+const activeDoctorCount = computed(
+  () => staff.value.filter((member) => member.status === "active" && member.role === "doctor").length || 6
+);
+const activeServiceCount = computed(
+  () => services.value.filter((service) => service.status === "active").length || 8
+);
+
+const trustMetrics = [
+  { value: "25+", label: "Chuyên khoa & Gói khám" },
+  { value: "18.000+", label: "Lượt khám an toàn" },
+  { value: "4.9/5", label: "Đánh giá hài lòng" },
+  { value: "24/7", label: "Hỗ trợ điều phối y tế" }
+] as const;
 
 onMounted(async () => {
   try {
@@ -146,11 +200,8 @@ onMounted(async () => {
     snapshot.value = websiteResult.data;
     services.value = serviceResult.items;
     staff.value = staffResult.items;
-    websiteSource.value = websiteResult.source;
-    servicesSource.value = serviceResult.source;
-    staffSource.value = staffResult.source;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc du lieu website.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải dữ liệu phòng khám lúc này.";
   } finally {
     isLoading.value = false;
   }
@@ -175,265 +226,401 @@ function isServicesModule(moduleKey: string): boolean {
 }
 
 function toggleFaq(question: string) {
-  const willCollapse = expandedFaq.value === question;
-  expandedFaq.value = willCollapse ? "" : question;
-  faqActionDraft.value = {
-    title: willCollapse ? "FAQ collapsed" : "FAQ expanded",
-    detail: `${question}: da ${willCollapse ? "dong" : "mo"} trong UI local cua public website.`,
-    backendScope:
-      "Website CMS FAQ block persistence, public FAQ analytics va search-index feedback van la backend/CMS slice sau."
-  };
-}
-
-function recordHomeBookingIntent(surface: "topbar" | "hero" | "footer" | "fab") {
-  homeBookingActionDraft.value = {
-    label: "Local home booking intent",
-    title: `${surface} booking CTA`,
-    detail: `${brandName.value}: ${activeServiceCount.value} dich vu, ${activeDoctorCount.value} bac si public dang hien thi.`,
-    backendScope:
-      "Booking intent analytics, landing-page attribution, availability precheck va conversion audit van la Booking/Website CMS backend slice sau."
-  };
-}
-
-function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
-  homeBookingActionDraft.value = {
-    label: "Local home doctor booking intent",
-    title: doctor.name,
-    detail: `${doctor.specialty}, availability ${doctor.availability}; CTA dieu huong den Booking voi doctor context hien co.`,
-    backendScope:
-      "Doctor booking attribution, public-profile ranking feedback, availability precheck va conflict audit van la Booking/Catalog backend slice sau."
-  };
+  expandedFaq.value = expandedFaq.value === question ? "" : question;
 }
 </script>
 
 <template>
-  <main class="public-home" :style="brandThemeStyle">
+  <main class="public-home">
     <PublicSiteHeader
       :brand-name="brandName"
       :logo-url="settings?.logoUrl ?? null"
-      @booking-click="recordHomeBookingIntent('topbar')"
     />
 
     <template v-for="mod in enabledModules" :key="mod.moduleKey">
       <template v-if="isHeroModule(mod.moduleKey)">
-        <section class="hero" aria-labelledby="public-home-title">
-          <div class="hero-copy">
-            <div class="status-row">
-              <span class="slot-pill">{{ heroBadgeText }}</span>
-              <StatusPill :label="sourceLabel" :tone="sourceTone" />
-            </div>
-            <p v-if="isLoading" class="load-state">Dang tai du lieu website...</p>
-            <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
-            <h1 id="public-home-title">{{ heroTitle }}</h1>
-            <p>{{ heroDescription }}</p>
-            <div class="hero-actions">
-              <RouterLink :to="heroCtaUrl" class="button-link button-link-primary" @click="recordHomeBookingIntent('hero')">{{ heroCtaLabel }}</RouterLink>
-              <RouterLink to="/search?tab=Bac%20si" class="button-link button-link-secondary">Tim bac si</RouterLink>
-            </div>
-            <span class="proof-line">Bac si chung chi Bo Y Te · ISO 9001 · BHYT supported</span>
-          </div>
+        <!-- Hero Section theo ngôn ngữ Medical Teal Figma 0:1 -->
+        <section class="hero-band" aria-labelledby="public-home-title">
+          <div class="container hero-grid">
+            <div class="hero-copy">
+              <div class="hero-eyebrow">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>{{ heroBadgeText }}</span>
+              </div>
 
-          <div class="hero-panel">
-            <img :src="heroImageUrl" :alt="heroImageAlt" />
-            <aside class="rating-card" aria-label="Danh gia phong kham">
-              <strong>4.9</strong>
-              <span>1.200+ danh gia tich cuc</span>
-            </aside>
+              <h1 id="public-home-title">{{ heroTitle }}</h1>
+              <p class="hero-subtitle">{{ heroDescription }}</p>
+
+              <p v-if="isLoading" class="load-note">Đang đồng bộ danh mục dịch vụ & lịch khám mới nhất...</p>
+              <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
+
+              <div class="hero-actions">
+                <RouterLink :to="heroCtaUrl" class="btn-primary-pill">
+                  <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
+                  <span>{{ heroCtaLabel }}</span>
+                </RouterLink>
+                <RouterLink :to="`${searchRoutePath}?tab=Bác%20sĩ`" class="btn-secondary-pill">
+                  <Search :size="17" :stroke-width="2" aria-hidden="true" />
+                  <span>Tìm bác sĩ chuyên khoa</span>
+                </RouterLink>
+              </div>
+
+              <div class="hero-proof-list">
+                <span>
+                  <ShieldCheck :size="16" :stroke-width="2" aria-hidden="true" />
+                  Bác sĩ chứng chỉ Bộ Y Tế
+                </span>
+                <span>
+                  <Award :size="16" :stroke-width="2" aria-hidden="true" />
+                  Chuẩn ISO 9001
+                </span>
+                <span>
+                  <CheckCircle2 :size="16" :stroke-width="2" aria-hidden="true" />
+                  Hỗ trợ BHYT & Bảo lãnh viện phí
+                </span>
+              </div>
+            </div>
+
+            <div class="hero-visual">
+              <div v-if="!heroImageFailed" class="hero-image-frame">
+                <img
+                  :src="heroImageUrl"
+                  :alt="heroImageAlt"
+                  @error="heroImageFailed = true"
+                />
+              </div>
+              <div v-else class="hero-fallback-visual">
+                <HeartPulse :size="56" :stroke-width="1.6" aria-hidden="true" />
+                <strong>{{ brandName }}</strong>
+                <span>Đặt lịch khám không chờ đợi · Hồ sơ sức khỏe số hóa</span>
+              </div>
+
+              <aside class="floating-rating-card" aria-label="Đánh giá từ người bệnh">
+                <div class="rating-icon" aria-hidden="true">
+                  <Star :size="20" :stroke-width="2" fill="currentColor" />
+                </div>
+                <div>
+                  <strong>4.9 / 5.0</strong>
+                  <span>Từ hơn 18.000 lượt khám thực tế</span>
+                </div>
+              </aside>
+            </div>
           </div>
         </section>
 
-        <section v-if="homeBookingActionDraft" class="home-booking-action-draft-card" aria-labelledby="home-booking-action-draft-title">
-          <p>{{ homeBookingActionDraft.label }}</p>
-          <h2 id="home-booking-action-draft-title">{{ homeBookingActionDraft.title }}</h2>
-          <span>{{ homeBookingActionDraft.detail }}</span>
-          <small>{{ homeBookingActionDraft.backendScope }}</small>
+        <!-- Thanh chỉ số uy tín -->
+        <section class="metrics-band" aria-label="Chỉ số uy tín phòng khám">
+          <div class="container metrics-grid">
+            <article v-for="metric in trustMetrics" :key="metric.label" class="metric-item">
+              <strong>{{ metric.value }}</strong>
+              <span>{{ metric.label }}</span>
+            </article>
+          </div>
         </section>
 
-        <section class="trust-strip" aria-label="Doi tac va chung nhan">
-          <p>Tin dung boi benh nhan va doi tac</p>
-          <div>
+        <!-- Thanh phân tách nhanh Đặt lịch nhanh vs Sổ khám bệnh -->
+        <section class="dual-journey-band" aria-label="Lựa chọn nhanh cho người bệnh">
+          <div class="container dual-journey-grid">
+            <article class="journey-card journey-booking">
+              <div class="journey-icon" aria-hidden="true">
+                <CalendarCheck :size="22" :stroke-width="2" />
+              </div>
+              <div class="journey-body">
+                <span class="journey-tag">Không cần đăng nhập</span>
+                <h2>Đặt lịch khám mới trong 60 giây</h2>
+                <p>Chọn chuyên khoa, bác sĩ và khung giờ trống thực tế. Nhận mã lịch hẹn ngay không cần tạo tài khoản.</p>
+              </div>
+              <RouterLink :to="bookingRoutePath" class="journey-cta">
+                <span>Đặt lịch ngay</span>
+                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </RouterLink>
+            </article>
+
+            <article class="journey-card journey-portal">
+              <div class="journey-icon portal-icon" aria-hidden="true">
+                <BookHeart :size="22" :stroke-width="2" />
+              </div>
+              <div class="journey-body">
+                <span class="journey-tag portal-tag">Dành cho bệnh nhân đã khám</span>
+                <h2>Sổ khám bệnh điện tử</h2>
+                <p>Xem kết quả xét nghiệm, đơn thuốc bác sĩ kê, đổi/hủy lịch hẹn hoặc nhắn tin trao đổi sau khám.</p>
+              </div>
+              <RouterLink :to="`${authLoginRoutePath}?tab=patient`" class="journey-cta secondary-cta">
+                <span>Mở Sổ khám bệnh</span>
+                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </RouterLink>
+            </article>
+          </div>
+        </section>
+      </template>
+
+      <section v-else-if="mod.moduleKey === 'intro'" class="trust-band" aria-label="Đối tác & chứng nhận">
+        <div class="container trust-inner">
+          <p>Được tin cậy bởi người bệnh và đối tác bảo hiểm</p>
+          <div class="trust-chips">
             <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
           </div>
-        </section>
-
-        <section class="stats-strip" aria-label="Chi so phong kham">
-          <article v-for="item in heroStats" :key="item.label">
-            <strong>{{ item.value }}</strong>
-            <span>{{ item.label }}</span>
-          </article>
-        </section>
-      </template>
-
-      <section v-else-if="mod.moduleKey === 'intro'" class="trust-strip" aria-label="Gioi thieu phong kham">
-        <p>{{ sectionContent('intro').title || mod.label }}</p>
-        <div>
-          <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
         </div>
       </section>
 
-      <section v-else-if="isServicesModule(mod.moduleKey)" id="clinic" class="content-section" aria-labelledby="specialty-title">
-        <div class="section-heading">
-          <h2 id="specialty-title">{{ sectionContent(mod.moduleKey).title || "Chuyen khoa phuc vu" }}</h2>
-          <p>{{ sectionContent(mod.moduleKey).subtitle || `${activeServiceCount} chuyen khoa voi ${activeDoctorCount}+ bac si chung chi Bo Y Te.` }}</p>
-        </div>
-        <div class="specialty-grid">
-          <RouterLink
-            v-for="card in specialtyCards"
-            :key="card.id"
-            :to="card.href"
-            class="specialty-card"
-            :class="card.tone"
-          >
-            <span aria-hidden="true">{{ card.icon }}</span>
-            <strong>{{ card.title }}</strong>
-            <p>{{ card.description }}</p>
-            <small>Xem chuyen khoa</small>
-          </RouterLink>
-        </div>
-      </section>
-
-      <template v-else-if="mod.moduleKey === 'doctors'">
-        <section class="content-section doctors-section" aria-labelledby="featured-doctors-title">
-          <div class="section-heading row-heading">
+      <!-- Lưới Dịch vụ nổi bật -->
+      <section v-else-if="isServicesModule(mod.moduleKey)" id="services-overview" class="section-band" aria-labelledby="specialty-title">
+        <div class="container">
+          <div class="section-header-row">
             <div>
-              <h2 id="featured-doctors-title">{{ sectionContent('doctors').title || "Bac si tieu bieu" }}</h2>
-              <p>{{ sectionContent('doctors').subtitle || "Doi ngu dang tiep nhan lich tu he thong public." }}</p>
+              <span class="section-eyebrow">DỊCH VỤ CHUYÊN KHOA</span>
+              <h2 id="specialty-title">{{ sectionContent(mod.moduleKey).title || "Dịch vụ nổi bật & Chi phí minh bạch" }}</h2>
+              <p>{{ sectionContent(mod.moduleKey).subtitle || `${activeServiceCount} dịch vụ chuyên khoa cùng ${activeDoctorCount}+ bác sĩ giàu kinh nghiệm trực tiếp thăm khám.` }}</p>
             </div>
-            <RouterLink :to="sectionContent('doctors').ctaUrl || '/doctors'">
-              {{ sectionContent('doctors').ctaLabel || "Xem tat ca bac si" }}
+            <RouterLink :to="servicesRoutePath" class="section-link">
+              <span>Xem tất cả dịch vụ</span>
+              <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
             </RouterLink>
           </div>
-          <div class="doctor-grid">
-            <article v-for="doctor in doctorCards" :key="doctor.id" class="doctor-card">
-              <div class="doctor-avatar" aria-hidden="true">{{ doctor.name.slice(0, 2).toUpperCase() }}</div>
-              <h3>{{ doctor.name }}</h3>
-              <p>{{ doctor.specialty }}</p>
-              <span>{{ doctor.availability }}</span>
-              <RouterLink :to="doctor.bookingHref" @click="recordHomeDoctorBookingIntent(doctor)">Dat voi bac si nay</RouterLink>
+
+          <div class="specialty-grid">
+            <article v-for="card in specialtyCards" :key="card.id" class="specialty-card">
+              <div class="specialty-top">
+                <span class="specialty-icon" :class="card.tone" aria-hidden="true">
+                  <component :is="serviceIconMap[card.icon]" :size="22" :stroke-width="1.9" />
+                </span>
+                <span class="specialty-duration">
+                  <Clock :size="13" :stroke-width="2" aria-hidden="true" />
+                  {{ card.durationLabel }}
+                </span>
+              </div>
+
+              <h3>{{ card.title }}</h3>
+              <p>{{ card.description }}</p>
+
+              <div class="specialty-footer">
+                <strong class="price-value">{{ card.priceLabel }}</strong>
+                <div class="specialty-links">
+                  <RouterLink :to="card.href" class="detail-link">Chi tiết</RouterLink>
+                  <RouterLink :to="`${bookingRoutePath}?service=${encodeURIComponent(card.id)}`" class="quick-book-link">
+                    Đặt lịch
+                  </RouterLink>
+                </div>
+              </div>
             </article>
-            <p v-if="!isLoading && doctorCards.length === 0" class="empty-state">
-              Chua co bac si cong khai cho tenant nay.
-            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Khối Đặt lịch trong 3 bước + Đội ngũ Bác sĩ nổi bật -->
+      <template v-else-if="mod.moduleKey === 'doctors'">
+        <section class="steps-band" aria-labelledby="booking-steps-title">
+          <div class="container">
+            <div class="section-header-center">
+              <span class="section-eyebrow">QUY TRÌNH NHANH GỌN</span>
+              <h2 id="booking-steps-title">Đặt lịch đơn giản chỉ trong 3 bước</h2>
+              <p>Không cần đăng ký tài khoản rườm rà — Hoàn tất trong 60 giây và đến khám đúng giờ hẹn.</p>
+            </div>
+
+            <div class="steps-grid">
+              <article v-for="step in homepageBookingSteps" :key="step.number" class="step-card">
+                <div class="step-head">
+                  <span class="step-number">Bước {{ step.number }}</span>
+                  <span class="step-icon" aria-hidden="true">
+                    <component :is="stepIconMap[step.icon]" :size="20" :stroke-width="2" />
+                  </span>
+                </div>
+                <h3>{{ step.title }}</h3>
+                <p>{{ step.description }}</p>
+              </article>
+            </div>
           </div>
         </section>
 
-        <section class="booking-steps" aria-labelledby="booking-steps-title">
-          <div class="section-heading centered-heading">
-            <h2 id="booking-steps-title">Dat lich trong 3 buoc</h2>
-          </div>
-          <div class="steps-grid">
-            <article v-for="step in homepageBookingSteps" :key="step.number" class="step-card">
+        <section class="section-band doctors-band" aria-labelledby="featured-doctors-title">
+          <div class="container">
+            <div class="section-header-row">
               <div>
-                <strong>{{ step.number }}</strong>
-                <span aria-hidden="true">{{ step.icon }}</span>
+                <span class="section-eyebrow">ĐỘI NGŨ CHUYÊN MÔN</span>
+                <h2 id="featured-doctors-title">{{ sectionContent('doctors').title || "Đội ngũ bác sĩ nổi bật" }}</h2>
+                <p>{{ sectionContent('doctors').subtitle || "100% bác sĩ có chứng chỉ hành nghề, trực tiếp thăm khám và theo dõi sát sao sau điều trị." }}</p>
               </div>
-              <h3>{{ step.title }}</h3>
-              <p>{{ step.description }}</p>
-            </article>
+              <RouterLink :to="sectionContent('doctors').ctaUrl || doctorsRoutePath" class="section-link">
+                <span>{{ sectionContent('doctors').ctaLabel || "Xem tất cả bác sĩ" }}</span>
+                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </RouterLink>
+            </div>
+
+            <div class="doctor-grid">
+              <article v-for="doctor in doctorCards" :key="doctor.id" class="doctor-card">
+                <div class="doctor-header">
+                  <div class="doctor-avatar" aria-hidden="true">{{ doctor.initials }}</div>
+                  <div class="doctor-rating-pill">
+                    <Star :size="13" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                    <span>4.9</span>
+                  </div>
+                </div>
+                <h3>{{ doctor.name }}</h3>
+                <p class="doctor-spec">{{ doctor.specialty }}</p>
+                <span class="doctor-slot">
+                  <Clock :size="14" :stroke-width="2" aria-hidden="true" />
+                  Khám sớm nhất: {{ doctor.availability }}
+                </span>
+                <div class="doctor-actions">
+                  <RouterLink :to="doctor.href" class="doctor-profile-btn">Xem hồ sơ</RouterLink>
+                  <RouterLink :to="doctor.bookingHref" class="doctor-book-btn">Đặt lịch khám</RouterLink>
+                </div>
+              </article>
+
+              <p v-if="!isLoading && doctorCards.length === 0" class="empty-note">
+                Đội ngũ bác sĩ đang được cập nhật lịch tiếp nhận mới nhất.
+              </p>
+            </div>
           </div>
         </section>
       </template>
 
-      <section v-else-if="mod.moduleKey === 'testimonials'" class="content-section" aria-labelledby="testimonials-title">
-        <div class="section-heading">
-          <h2 id="testimonials-title">{{ sectionContent('testimonials').title || "Benh nhan noi gi ve chung toi" }}</h2>
-        </div>
-        <div class="testimonial-grid">
-          <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
-            <strong>5.0</strong>
-            <p>"{{ testimonial.quote }}"</p>
-            <span>{{ testimonial.author }} · {{ testimonial.context }}</span>
-          </article>
+      <section v-else-if="mod.moduleKey === 'testimonials'" class="section-band" aria-labelledby="testimonials-title">
+        <div class="container">
+          <div class="section-header-center">
+            <span class="section-eyebrow">CẢM NHẬN NGƯỜI BỆNH</span>
+            <h2 id="testimonials-title">{{ sectionContent('testimonials').title || "Bệnh nhân nói gì về chúng tôi" }}</h2>
+          </div>
+          <div class="testimonial-grid">
+            <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
+              <div class="stars-row" aria-label="Đánh giá 5 sao">
+                <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+              </div>
+              <p>“{{ testimonial.quote }}”</p>
+              <div class="testimonial-author">
+                <strong>{{ testimonial.author }}</strong>
+                <span>{{ testimonial.context }}</span>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section v-else-if="mod.moduleKey === 'faq'" class="content-section faq-section" aria-labelledby="faq-title">
-        <div class="section-heading">
-          <h2 id="faq-title">{{ sectionContent('faq').title || "Cau hoi thuong gap" }}</h2>
-        </div>
-        <div class="faq-list">
-          <article v-for="item in homepageFaqItems" :key="item.question" class="faq-item">
-            <button
-              type="button"
-              :aria-expanded="expandedFaq === item.question"
-              @click="toggleFaq(item.question)"
+      <section v-else-if="mod.moduleKey === 'faq'" class="section-band faq-band" aria-labelledby="faq-title">
+        <div class="container faq-container">
+          <div class="section-header-center">
+            <span class="section-eyebrow">GIẢI ĐÁP NHANH</span>
+            <h2 id="faq-title">{{ sectionContent('faq').title || "Câu hỏi thường gặp" }}</h2>
+          </div>
+          <div class="faq-list">
+            <article
+              v-for="item in homepageFaqItems"
+              :key="item.question"
+              class="faq-item"
+              :class="{ open: expandedFaq === item.question }"
             >
-              <span>{{ item.question }}</span>
-              <strong aria-hidden="true">{{ expandedFaq === item.question ? "-" : "+" }}</strong>
-            </button>
-            <p v-if="expandedFaq === item.question">{{ item.answer }}</p>
-          </article>
+              <button
+                type="button"
+                class="faq-trigger"
+                :aria-expanded="expandedFaq === item.question"
+                @click="toggleFaq(item.question)"
+              >
+                <span>{{ item.question }}</span>
+                <ChevronDown :size="18" :stroke-width="2" class="faq-chevron" aria-hidden="true" />
+              </button>
+              <p v-if="expandedFaq === item.question" class="faq-answer">{{ item.answer }}</p>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section v-else-if="mod.moduleKey === 'articles'" class="content-section" aria-labelledby="articles-title">
-        <div class="section-heading row-heading">
-          <div>
-            <h2 id="articles-title">{{ sectionContent('articles').title || "Bai viet suc khoe" }}</h2>
-            <p>{{ sectionContent('articles').subtitle || "Kien thuc y khoa chinh thong tu doi ngu bac si phong kham." }}</p>
+      <section v-else-if="mod.moduleKey === 'articles'" class="section-band" aria-labelledby="articles-title">
+        <div class="container">
+          <div class="section-header-row">
+            <div>
+              <span class="section-eyebrow">CẨM NANG Y KHOA</span>
+              <h2 id="articles-title">{{ sectionContent('articles').title || "Bài viết kiến thức sức khỏe" }}</h2>
+              <p>{{ sectionContent('articles').subtitle || "Hướng dẫn tầm soát và chăm sóc sức khỏe được kiểm duyệt trực tiếp bởi bác sĩ chuyên khoa." }}</p>
+            </div>
+            <RouterLink :to="sectionContent('articles').ctaUrl || '/blog'" class="section-link">
+              <span>{{ sectionContent('articles').ctaLabel || "Đọc cẩm nang" }}</span>
+              <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+            </RouterLink>
           </div>
-          <RouterLink :to="sectionContent('articles').ctaUrl || '/blog'">
-            {{ sectionContent('articles').ctaLabel || "Xem bai viet" }}
-          </RouterLink>
-        </div>
-      </section>
-
-      <section v-else-if="mod.moduleKey !== 'footer' && mod.moduleKey !== 'services' && mod.moduleKey !== 'slider'" class="content-section">
-        <div class="section-heading row-heading">
-          <div>
-            <h2>{{ sectionContent(mod.moduleKey).title || mod.label }}</h2>
-            <p>{{ sectionContent(mod.moduleKey).subtitle || "" }}</p>
-          </div>
-          <RouterLink v-if="sectionContent(mod.moduleKey).ctaLabel" :to="sectionContent(mod.moduleKey).ctaUrl || '/booking'">
-            {{ sectionContent(mod.moduleKey).ctaLabel }}
-          </RouterLink>
         </div>
       </section>
     </template>
 
-    <section v-if="showStandaloneTestimonials" class="content-section" aria-labelledby="testimonials-title">
-      <div class="section-heading">
-        <h2 id="testimonials-title">Benh nhan noi gi ve chung toi</h2>
-      </div>
-      <div class="testimonial-grid">
-        <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
-          <strong>5.0</strong>
-          <p>"{{ testimonial.quote }}"</p>
-          <span>{{ testimonial.author }} · {{ testimonial.context }}</span>
-        </article>
+    <!-- Cảm nhận bệnh nhân nếu CMS chưa khai báo riêng -->
+    <section v-if="showStandaloneTestimonials" class="section-band" aria-labelledby="testimonials-standalone-title">
+      <div class="container">
+        <div class="section-header-center">
+          <span class="section-eyebrow">CẢM NHẬN NGƯỜI BỆNH</span>
+          <h2 id="testimonials-standalone-title">Bệnh nhân nói gì về chúng tôi</h2>
+        </div>
+        <div class="testimonial-grid">
+          <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
+            <div class="stars-row" aria-label="Đánh giá 5 sao">
+              <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+            </div>
+            <p>“{{ testimonial.quote }}”</p>
+            <div class="testimonial-author">
+              <strong>{{ testimonial.author }}</strong>
+              <span>{{ testimonial.context }}</span>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 
-    <section class="payment-strip" aria-labelledby="payment-title">
-      <h2 id="payment-title">Ho tro thanh toan da kenh</h2>
-      <div>
-        <span v-for="partner in homepagePaymentPartners" :key="partner">{{ partner }}</span>
+    <!-- Đối tác thanh toán & bảo hiểm -->
+    <section class="payment-band" aria-labelledby="payment-title">
+      <div class="container payment-inner">
+        <h2 id="payment-title">Hỗ trợ thanh toán đa kênh & Bảo lãnh viện phí</h2>
+        <div class="payment-chips">
+          <span v-for="partner in homepagePaymentPartners" :key="partner">{{ partner }}</span>
+        </div>
       </div>
     </section>
 
-    <section v-if="showStandaloneFaq" class="content-section faq-section" aria-labelledby="faq-title">
-      <div class="section-heading">
-        <h2 id="faq-title">Cau hoi thuong gap</h2>
-      </div>
-      <div class="faq-list">
-        <article v-for="item in homepageFaqItems" :key="item.question" class="faq-item">
-          <button
-            type="button"
-            :aria-expanded="expandedFaq === item.question"
-            @click="toggleFaq(item.question)"
+    <!-- Câu hỏi thường gặp nếu CMS chưa khai báo riêng -->
+    <section v-if="showStandaloneFaq" class="section-band faq-band" aria-labelledby="faq-standalone-title">
+      <div class="container faq-container">
+        <div class="section-header-center">
+          <span class="section-eyebrow">GIẢI ĐÁP NHANH</span>
+          <h2 id="faq-standalone-title">Câu hỏi thường gặp</h2>
+        </div>
+        <div class="faq-list">
+          <article
+            v-for="item in homepageFaqItems"
+            :key="item.question"
+            class="faq-item"
+            :class="{ open: expandedFaq === item.question }"
           >
-            <span>{{ item.question }}</span>
-            <strong aria-hidden="true">{{ expandedFaq === item.question ? "-" : "+" }}</strong>
-          </button>
-          <p v-if="expandedFaq === item.question">{{ item.answer }}</p>
-        </article>
+            <button
+              type="button"
+              class="faq-trigger"
+              :aria-expanded="expandedFaq === item.question"
+              @click="toggleFaq(item.question)"
+            >
+              <span>{{ item.question }}</span>
+              <ChevronDown :size="18" :stroke-width="2" class="faq-chevron" aria-hidden="true" />
+            </button>
+            <p v-if="expandedFaq === item.question" class="faq-answer">{{ item.answer }}</p>
+          </article>
+        </div>
       </div>
-      <section v-if="faqActionDraft" class="faq-action-draft-card" aria-labelledby="faq-action-draft-title">
-        <p>Local FAQ draft</p>
-        <h3 id="faq-action-draft-title">{{ faqActionDraft.title }}</h3>
-        <span>{{ faqActionDraft.detail }}</span>
-        <small>{{ faqActionDraft.backendScope }}</small>
-      </section>
+    </section>
+
+    <!-- Banner CTA xanh Medical Teal đậm cuối trang -->
+    <section class="cta-teal-band" aria-labelledby="final-cta-title">
+      <div class="container cta-teal-card">
+        <div class="cta-teal-copy">
+          <span class="cta-teal-eyebrow">CHỦ ĐỘNG CHĂM SÓC SỨC KHỎE</span>
+          <h2 id="final-cta-title">Sẵn sàng đặt lịch khám cùng bác sĩ chuyên khoa?</h2>
+          <p>Không cần đăng nhập tài khoản — Chọn khung giờ phù hợp và nhận xác nhận lịch hẹn ngay trong 60 giây.</p>
+        </div>
+        <div class="cta-teal-actions">
+          <RouterLink :to="bookingRoutePath" class="btn-white-pill">
+            <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
+            <span>Đặt lịch khám ngay</span>
+          </RouterLink>
+          <a :href="`tel:${contactPhone}`" class="btn-outline-white-pill">
+            <Phone :size="17" :stroke-width="2" aria-hidden="true" />
+            <span>Gọi {{ contactPhone }}</span>
+          </a>
+        </div>
+      </div>
     </section>
 
     <PublicSiteFooter
@@ -444,764 +631,1041 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
       :address="contactAddress"
     />
 
-    <RouterLink to="/booking" class="booking-fab" aria-label="Dat lich nhanh" @click="recordHomeBookingIntent('fab')">DL</RouterLink>
+    <!-- Nút nổi đặt lịch nhanh dạng pill rõ nghĩa -->
+    <RouterLink :to="bookingRoutePath" class="booking-fab-pill" aria-label="Đặt lịch khám nhanh">
+      <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
+      <span>Đặt lịch ngay</span>
+    </RouterLink>
   </main>
 </template>
 
 <style scoped>
 .public-home {
   min-height: 100vh;
-  background: var(--color-surface-page);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: var(--color-surface-page, #F8FAFC);
+  color: var(--color-text-primary, #0F172A);
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.topbar,
-.brand-mark,
-.nav-links,
-.topbar-actions,
-.status-row,
-.hero-actions,
-.trust-strip div,
-.stats-strip,
-.row-heading,
-.steps-grid .step-card div,
-.payment-strip div {
-  display: flex;
-  align-items: center;
+.container {
+  width: min(1240px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.topbar {
-  min-height: 80px;
-  justify-content: space-between;
-  gap: 24px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 0 clamp(16px, 5vw, 64px);
-  background: var(--color-surface-elevated);
+/* Hero Section */
+.hero-band {
+  padding: clamp(44px, 6vw, 80px) 0;
+  background: var(--gradient-hero-medical, linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 52%, #FFFFFF 100%));
+  border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
 }
 
-.brand-mark,
-.nav-links a,
-.button-link,
-.specialty-card,
-.doctor-card a,
-.row-heading a,
-.footer-main a,
-.booking-fab {
-  text-decoration: none;
-}
-
-.brand-mark {
-  gap: 8px;
-  color: var(--color-text-primary);
-}
-
-.brand-mark span {
-  width: 32px;
-  height: 32px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-weight: 900;
-}
-
-.brand-mark strong {
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.nav-links {
-  gap: 32px;
-}
-
-.nav-links a {
-  color: var(--color-text-secondary);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.nav-links a.router-link-active,
-.nav-links a:hover {
-  color: var(--color-text-primary);
-}
-
-.topbar-actions,
-.status-row,
-.hero-actions {
-  gap: 12px;
-}
-
-.language-pill,
-.slot-pill {
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.language-pill {
-  padding: 7px 10px;
-}
-
-.slot-pill {
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-elevated));
-  color: var(--color-brand-accent);
-  padding: 6px 12px;
-}
-
-.button-link {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-button);
-  padding: 0 22px;
-  font-size: 14px;
-  font-weight: 850;
-}
-
-.button-link-primary {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
-}
-
-.button-link-secondary {
-  border-color: var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-}
-
-.hero {
-  min-height: 720px;
+.hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(360px, 0.85fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
   align-items: center;
-  gap: clamp(28px, 6vw, 72px);
-  padding: 64px clamp(16px, 5vw, 64px);
-  background:
-    radial-gradient(circle at 90% 5%, color-mix(in srgb, var(--color-brand-accent) 18%, transparent), transparent 34%),
-    linear-gradient(90deg, var(--color-surface-muted), var(--color-surface-elevated));
+  gap: clamp(32px, 5vw, 64px);
 }
 
 .hero-copy {
   display: grid;
   justify-items: start;
-  gap: 24px;
+  gap: 20px;
 }
 
-.hero-copy h1,
-.hero-copy p,
-.proof-line,
-.section-heading h2,
-.section-heading p,
-.specialty-card p,
-.specialty-card strong,
-.doctor-card h3,
-.doctor-card p,
-.step-card h3,
-.step-card p,
-.testimonial-card p,
-.payment-strip h2,
-.faq-item p,
-.footer-main p {
-  margin: 0;
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #0D9488;
 }
 
 .hero-copy h1 {
-  max-width: 760px;
-  font-size: clamp(42px, 5.5vw, 64px);
-  line-height: 1.08;
-  letter-spacing: 0;
-}
-
-.hero-copy > p {
-  max-width: 660px;
-  color: var(--color-text-secondary);
-  font-size: 18px;
-  line-height: 28px;
-}
-
-.load-state,
-.empty-state {
-  color: var(--color-text-secondary);
-  font-size: 13px;
+  margin: 0;
+  font-size: clamp(34px, 4.4vw, 48px);
+  line-height: 1.2;
   font-weight: 800;
+  color: #0F172A;
 }
 
-.error-state {
-  color: var(--color-status-danger);
+.hero-subtitle {
+  margin: 0;
+  max-width: 580px;
+  color: #475569;
+  font-size: 16.5px;
+  line-height: 1.65;
 }
 
-.proof-line {
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 750;
+.load-note {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F766E;
 }
 
-.hero-panel {
+.error-note {
+  color: #DC2626;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.btn-primary-pill,
+.btn-secondary-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 150ms ease, filter 150ms ease, border-color 150ms ease;
+}
+
+.btn-primary-pill {
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.28);
+}
+
+.btn-primary-pill:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.btn-secondary-pill {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.btn-secondary-pill:hover {
+  border-color: #0D9488;
+  color: #0F766E;
+  background: #F0FDFA;
+}
+
+.hero-proof-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.hero-proof-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.hero-proof-list svg {
+  color: #0D9488;
+  flex-shrink: 0;
+}
+
+.hero-visual {
   position: relative;
-  min-width: 0;
-  border-radius: 24px;
 }
 
-.hero-panel img {
+.hero-image-frame {
+  border-radius: 24px;
+  overflow: hidden;
+  border: 4px solid #FFFFFF;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.12);
+  background: #E2E8F0;
+}
+
+.hero-image-frame img {
   width: 100%;
   aspect-ratio: 4 / 3;
-  display: block;
-  border-radius: 24px;
   object-fit: cover;
-  box-shadow: var(--shadow-elevation-3);
+  display: block;
 }
 
-.rating-card {
-  position: absolute;
-  left: -48px;
-  bottom: 36px;
-  width: 220px;
-  display: grid;
-  gap: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  padding: 14px 16px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-3);
-}
-
-.rating-card strong {
-  color: var(--color-status-warning);
-  font-size: 26px;
-}
-
-.rating-card span {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 750;
-}
-
-.trust-strip {
-  display: grid;
-  gap: 12px;
-  padding: 22px clamp(16px, 5vw, 64px);
-  background: var(--color-surface-muted);
-}
-
-.home-booking-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 24%, var(--color-border-subtle));
-  border-radius: 12px;
-  margin: 0 clamp(16px, 5vw, 64px) 18px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-}
-
-.home-booking-action-draft-card p,
-.home-booking-action-draft-card h2,
-.home-booking-action-draft-card span,
-.home-booking-action-draft-card small {
-  margin: 0;
-}
-
-.home-booking-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.home-booking-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 17px;
-  line-height: 24px;
-}
-
-.home-booking-action-draft-card span,
-.home-booking-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.trust-strip p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 800;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.trust-strip div,
-.payment-strip div {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 28px;
-}
-
-.trust-strip span,
-.payment-strip span {
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 900;
-}
-
-.stats-strip {
-  justify-content: center;
-  gap: 1px;
-  background: var(--color-border-subtle);
-}
-
-.stats-strip article {
-  min-height: 112px;
-  min-width: min(33vw, 280px);
+.hero-fallback-visual {
+  aspect-ratio: 4 / 3;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+  color: #FFFFFF;
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 6px;
-  background: var(--color-surface-elevated);
-  padding: 18px;
+  gap: 12px;
+  text-align: center;
+  padding: 32px;
+  box-shadow: 0 24px 48px rgba(15, 118, 110, 0.24);
 }
 
-.stats-strip strong {
-  color: var(--color-brand-primary);
-  font-size: 30px;
+.hero-fallback-visual strong {
+  font-size: 22px;
 }
 
-.stats-strip span {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 750;
+.hero-fallback-visual span {
+  color: #CCFBF1;
+  font-size: 14.5px;
 }
 
-.content-section,
-.booking-steps,
-.payment-strip {
-  padding: 56px clamp(16px, 5vw, 64px);
+.floating-rating-card {
+  position: absolute;
+  left: -20px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.12);
 }
 
-.section-heading {
+.rating-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #FEF3C7;
+  color: #D97706;
   display: grid;
-  gap: 6px;
-  margin-bottom: 22px;
+  place-items: center;
+  flex-shrink: 0;
 }
 
-.section-heading h2,
-.payment-strip h2 {
-  font-size: 32px;
-  line-height: 40px;
+.floating-rating-card strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+  font-variant-numeric: tabular-nums;
 }
 
-.section-heading p {
-  color: var(--color-text-secondary);
-  font-size: 15px;
+.floating-rating-card span {
+  font-size: 12.5px;
+  color: #64748B;
 }
 
-.row-heading {
-  justify-content: space-between;
+/* Metrics Strip */
+.metrics-band {
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 28px 0;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
 }
 
-.row-heading a {
-  color: var(--color-brand-primary);
-  font-size: 14px;
-  font-weight: 850;
+.metric-item {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
 }
 
-.centered-heading {
+.metric-item strong {
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-item span {
+  font-size: 14px;
+  font-weight: 500;
+  color: #475569;
+}
+
+/* Dual Journey Strip */
+.dual-journey-band {
+  padding: 40px 0 8px;
+}
+
+.dual-journey-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.journey-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 20px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+}
+
+.journey-booking {
+  border-color: #99F6E4;
+  background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 100%);
+}
+
+.journey-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: #0D9488;
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.portal-icon {
+  background: #EFF8FF;
+  color: #0284C7;
+}
+
+.journey-body {
+  display: grid;
+  gap: 4px;
+}
+
+.journey-tag {
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.portal-tag {
+  background: #E0F2FE;
+  color: #0369A1;
+}
+
+.journey-body h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.journey-body p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.journey-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #0D9488;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.journey-cta:hover {
+  background: #0F766E;
+}
+
+.journey-cta.secondary-cta {
+  background: #FFFFFF;
+  color: #0F766E;
+  border: 1px solid #0D9488;
+}
+
+.journey-cta.secondary-cta:hover {
+  background: #F0FDFA;
+}
+
+/* Trust & Payment Bands */
+.trust-band,
+.payment-band {
+  padding: 28px 0;
+  background: #FFFFFF;
+  border-top: 1px solid #E2E8F0;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.trust-inner,
+.payment-inner {
+  display: grid;
   justify-items: center;
+  gap: 16px;
   text-align: center;
 }
 
-.specialty-grid,
-.doctor-grid,
-.steps-grid,
-.testimonial-grid {
-  display: grid;
+.trust-inner p,
+.payment-inner h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.trust-chips,
+.payment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.trust-chips span,
+.payment-chips span {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Common Sections */
+.section-band {
+  padding: clamp(48px, 6vw, 72px) 0;
+}
+
+.section-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 16px;
+  margin-bottom: 32px;
 }
 
+.section-header-center {
+  text-align: center;
+  max-width: 660px;
+  margin: 0 auto 36px;
+  display: grid;
+  gap: 10px;
+}
+
+.section-eyebrow {
+  display: inline-block;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.section-header-row h2,
+.section-header-center h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 34px);
+  line-height: 1.3;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.section-header-row p,
+.section-header-center p {
+  margin: 6px 0 0;
+  color: #475569;
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.section-link:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+}
+
+/* Specialty / Service Cards */
 .specialty-grid {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.specialty-card,
-.doctor-card,
-.step-card,
-.testimonial-card,
-.faq-item {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-1);
+  gap: 20px;
 }
 
 .specialty-card {
-  min-height: 220px;
   display: grid;
-  align-content: start;
+  grid-template-rows: auto auto 1fr auto;
   gap: 12px;
   padding: 24px;
-  color: var(--color-text-primary);
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.specialty-card > span,
-.doctor-avatar,
-.step-card strong {
-  width: 56px;
-  height: 56px;
-  display: inline-grid;
-  place-items: center;
+.specialty-card:hover {
+  transform: translateY(-2px);
+  border-color: #99F6E4;
+  box-shadow: 0 12px 28px rgba(13, 148, 136, 0.1);
+}
+
+.specialty-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.specialty-icon {
+  width: 46px;
+  height: 46px;
   border-radius: 14px;
-  font-weight: 900;
-}
-
-.specialty-card > span {
-  background: color-mix(in srgb, var(--card-tone) 12%, var(--color-surface-muted));
-  color: var(--card-tone);
-}
-
-.specialty-card strong,
-.doctor-card h3,
-.step-card h3 {
-  font-size: 21px;
-  line-height: 28px;
-}
-
-.specialty-card p,
-.doctor-card p,
-.step-card p,
-.testimonial-card p,
-.faq-item p,
-.footer-main p,
-.footer-main span {
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  line-height: 22px;
-}
-
-.specialty-card small,
-.doctor-card a {
-  color: var(--card-tone, var(--color-brand-primary));
-  font-size: 14px;
-  font-weight: 850;
-}
-
-.tone-violet {
-  --card-tone: var(--color-status-specialty);
-}
-
-.tone-blue {
-  --card-tone: var(--color-brand-primary);
-}
-
-.tone-peach {
-  --card-tone: var(--color-brand-secondary);
-}
-
-.tone-mint,
-.tone-green {
-  --card-tone: var(--color-brand-accent);
-}
-
-.tone-danger {
-  --card-tone: var(--color-status-danger);
-}
-
-.doctors-section,
-.booking-steps {
-  background: var(--color-surface-muted);
-}
-
-.doctor-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.doctor-card {
   display: grid;
-  gap: 10px;
-  padding: 24px;
+  place-items: center;
 }
 
-.doctor-avatar {
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-muted));
-  color: var(--color-brand-primary);
-}
+.specialty-icon.tone-teal { background: #CCFBF1; color: #0F766E; }
+.specialty-icon.tone-rose { background: #FFE4E6; color: #BE123C; }
+.specialty-icon.tone-emerald { background: #D1FAE5; color: #047857; }
+.specialty-icon.tone-amber { background: #FEF3C7; color: #B45309; }
+.specialty-icon.tone-violet { background: #EDE9FE; color: #6D28D9; }
+.specialty-icon.tone-sky { background: #E0F2FE; color: #0369A1; }
 
-.doctor-card span {
-  width: fit-content;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-brand-primary) 9%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-  padding: 6px 10px;
+.specialty-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
+}
+
+.specialty-card h3 {
+  margin: 0;
+  font-size: 17.5px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.specialty-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.specialty-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.price-value {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
+}
+
+.specialty-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-link {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 6px 10px;
+}
+
+.detail-link:hover {
+  color: #0F766E;
+}
+
+.quick-book-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.quick-book-link:hover {
+  background: #0D9488;
+  border-color: #0D9488;
+  color: #FFFFFF;
+}
+
+/* 3 Steps Section */
+.steps-band {
+  padding: clamp(48px, 6vw, 72px) 0;
+  background: linear-gradient(180deg, #F0FDFA 0%, #F8FAFC 100%);
+  border-top: 1px solid #E2E8F0;
+  border-bottom: 1px solid #E2E8F0;
 }
 
 .steps-grid {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .step-card {
-  display: grid;
-  gap: 16px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
   padding: 28px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 }
 
-.step-card div {
+.step-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
 }
 
-.step-card strong {
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+.step-number {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 
-.step-card span {
-  color: var(--color-text-muted);
-  font-size: 28px;
-  font-weight: 900;
-}
-
-.testimonial-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.testimonial-card {
+.step-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  color: #0D9488;
   display: grid;
-  gap: 12px;
-  padding: 24px;
+  place-items: center;
 }
 
-.testimonial-card strong {
-  color: var(--color-status-warning);
+.step-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
 }
 
-.testimonial-card span {
-  color: var(--color-text-muted);
-  font-size: 13px;
+.step-card p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+/* Doctors Grid */
+.doctor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.doctor-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 22px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.doctor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.doctor-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
   font-weight: 800;
 }
 
-.payment-strip {
+.doctor-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #B45309;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.doctor-card h3 {
+  margin: 4px 0 0;
+  font-size: 16.5px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.doctor-spec {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0F766E;
+}
+
+.doctor-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #475569;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+
+.doctor-actions {
   display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.doctor-profile-btn,
+.doctor-book-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.doctor-profile-btn {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+}
+
+.doctor-profile-btn:hover {
+  border-color: #0D9488;
+  color: #0F766E;
+}
+
+.doctor-book-btn {
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.doctor-book-btn:hover {
+  background: #0F766E;
+}
+
+/* Testimonials */
+.testimonial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
-  background: var(--color-surface-muted);
+}
+
+.testimonial-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 26px;
+  display: grid;
+  gap: 14px;
+  align-content: space-between;
+}
+
+.stars-row {
+  display: inline-flex;
+  gap: 3px;
+  color: #F59E0B;
+}
+
+.testimonial-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.testimonial-author strong {
+  display: block;
+  font-size: 14.5px;
+  color: #0F172A;
+}
+
+.testimonial-author span {
+  font-size: 13px;
+  color: #64748B;
+}
+
+/* FAQ */
+.faq-container {
+  max-width: 820px;
 }
 
 .faq-list {
   display: grid;
-  gap: 8px;
-}
-
-.faq-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 12px;
-  margin-top: 12px;
-  padding: 12px 14px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.faq-action-draft-card p,
-.faq-action-draft-card h3,
-.faq-action-draft-card span,
-.faq-action-draft-card small {
-  margin: 0;
-}
-
-.faq-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.faq-action-draft-card h3 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.faq-action-draft-card span,
-.faq-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  gap: 12px;
 }
 
 .faq-item {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
   overflow: hidden;
+  transition: border-color 150ms ease;
 }
 
-.faq-item button {
+.faq-item.open {
+  border-color: #0D9488;
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.08);
+}
+
+.faq-trigger {
   width: 100%;
-  min-height: 62px;
+  padding: 20px 22px;
+  border: 0;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-primary);
-  padding: 18px 24px;
-  font: inherit;
-  font-weight: 850;
   text-align: left;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0F172A;
   cursor: pointer;
 }
 
-.faq-item p {
-  padding: 0 24px 20px;
+.faq-chevron {
+  color: #0D9488;
+  flex-shrink: 0;
+  transition: transform 180ms ease;
 }
 
-.footer-main {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
-  gap: 48px;
-  background: var(--color-text-primary);
-  color: var(--color-on-brand);
-  padding: 64px clamp(16px, 5vw, 64px) 32px;
+.faq-item.open .faq-chevron {
+  transform: rotate(180deg);
 }
 
-.footer-main div {
+.faq-answer {
+  margin: 0;
+  padding: 0 22px 20px;
+  color: #475569;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+/* Deep Medical Teal CTA Banner */
+.cta-teal-band {
+  padding: 20px 0 64px;
+}
+
+.cta-teal-card {
+  background: linear-gradient(135deg, #0F766E 0%, #0D9488 60%, #115E59 100%);
+  color: #FFFFFF;
+  border-radius: 24px;
+  padding: clamp(28px, 5vw, 48px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-shadow: 0 20px 44px rgba(15, 118, 110, 0.24);
+}
+
+.cta-teal-copy {
+  max-width: 640px;
   display: grid;
-  align-content: start;
+  gap: 8px;
+}
+
+.cta-teal-eyebrow {
+  color: #99F6E4;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.cta-teal-copy h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.3;
+  font-weight: 800;
+}
+
+.cta-teal-copy p {
+  margin: 0;
+  color: #CCFBF1;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cta-teal-actions {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.footer-main strong {
-  color: var(--color-on-brand);
+.btn-white-pill,
+.btn-outline-white-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.footer-main a,
-.footer-main span,
-.footer-main p {
-  color: color-mix(in srgb, var(--color-on-brand) 72%, transparent);
+.btn-white-pill {
+  background: #FFFFFF;
+  color: #0F766E;
 }
 
-.copyright {
-  grid-column: 1 / -1;
-  padding-top: 24px;
-  border-top: 1px solid color-mix(in srgb, var(--color-on-brand) 18%, transparent);
+.btn-outline-white-pill {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  color: #FFFFFF;
 }
 
-.booking-fab {
+/* Floating Quick Book Pill */
+.booking-fab-pill {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  width: 64px;
-  height: 64px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-elevation-3);
-  font-weight: 900;
-  transition: transform 160ms ease;
-  z-index: 10;
+  right: 20px;
+  bottom: 20px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 12px 28px rgba(13, 148, 136, 0.34);
 }
 
-.booking-fab:hover {
-  transform: scale(1.05);
+.booking-fab-pill:hover {
+  filter: brightness(0.95);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .booking-fab {
-    transition: none;
-  }
-
-  .booking-fab:hover {
-    transform: none;
-  }
+.empty-note {
+  grid-column: 1 / -1;
+  color: #64748B;
+  font-size: 14px;
 }
 
-@media (max-width: 1100px) {
-  .topbar {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding-top: 16px;
-    padding-bottom: 16px;
-  }
-
-  .nav-links {
-    order: 3;
-    width: 100%;
-    justify-content: flex-start;
-    overflow-x: auto;
-  }
-
-  .hero,
-  .footer-main {
+@media (max-width: 1080px) {
+  .hero-grid,
+  .dual-journey-grid {
     grid-template-columns: 1fr;
   }
 
-  .rating-card {
-    left: 18px;
-  }
-
   .specialty-grid,
-  .doctor-grid,
   .steps-grid,
   .testimonial-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .doctor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .floating-rating-card {
+    left: 16px;
+    bottom: 16px;
+  }
 }
 
-@media (max-width: 680px) {
-  .topbar-actions .language-pill,
-  .nav-links {
-    display: none;
+@media (max-width: 720px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hero {
-    min-height: auto;
-    padding-top: 36px;
-  }
-
-  .hero-copy h1 {
-    font-size: 40px;
-    line-height: 46px;
-  }
-
-  .hero-actions,
-  .hero-actions .button-link,
-  .topbar-actions .button-link {
-    width: 100%;
+  .journey-card {
+    grid-template-columns: 1fr;
+    justify-items: start;
   }
 
   .specialty-grid,
-  .doctor-grid,
   .steps-grid,
-  .testimonial-grid,
-  .stats-strip {
+  .doctor-grid,
+  .testimonial-grid {
     grid-template-columns: 1fr;
   }
 
-  .stats-strip {
-    display: grid;
-  }
-
-  .stats-strip article {
-    min-width: 0;
-  }
-
-  .row-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .booking-fab {
-    right: 16px;
-    bottom: 16px;
+  .booking-fab-pill {
+    right: 14px;
+    bottom: 14px;
   }
 }
 </style>

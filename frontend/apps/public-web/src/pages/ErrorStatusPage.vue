@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import type { WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
@@ -57,7 +58,7 @@ const statusConfig = computed(() => {
       };
     case "tenant-suspended":
       return {
-        code: "SUSPENDED",
+        code: "TẠM NGƯNG",
         pill: "Trạng thái phòng khám",
         title: "Phòng khám tạm ngừng tiếp nhận trực tuyến",
         description: `${tenantStatus.value?.displayName || brand.value.brandName} hiện đang tạm ngừng hoạt động trên nền tảng. Vui lòng liên hệ trực tiếp bộ phận hỗ trợ của phòng khám.`,
@@ -108,6 +109,15 @@ onUnmounted(() => {
 <template>
   <main class="v3-status-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
+
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: statusConfig.pill }
+      ]"
+    />
 
     <section class="status-section">
       <div class="status-card">
@@ -176,10 +186,10 @@ onUnmounted(() => {
 .v3-status-page {
   min-height: 100vh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .status-section {
@@ -212,7 +222,7 @@ onUnmounted(() => {
 }
 
 .status-code {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(44px, 7vw, 68px);
   font-weight: 900;
   color: #0D7A72;
@@ -221,7 +231,7 @@ onUnmounted(() => {
 
 .status-card h1 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(22px, 3vw, 28px);
 }
 

@@ -1,33 +1,31 @@
 <script setup lang="ts">
+import { ArrowRight, Calendar, Clock, Phone, ShieldCheck, Stethoscope } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import type { ClinicService, StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
-import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
-import { StatusPill } from "@clinic-saas/ui";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import {
   buildPublicRelatedServices,
   buildPublicServiceDetail,
   findPublicServiceBySlug,
   type PublicServiceDetail
 } from "../components/publicServiceDetailModel";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { bookingRoutePath, homeRoutePath, servicesRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
+const settings = ref<WebsiteSettings | null>(null);
 const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
-const serviceDetailActionDraft = ref<{
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
+const imageFailed = ref(false);
 
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const slug = computed(() => String(route.params.slug ?? ""));
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
-const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
 const activeService = computed(() => findPublicServiceBySlug(services.value, slug.value));
 const detail = computed<PublicServiceDetail | null>(() => {
   if (!activeService.value) {
@@ -41,57 +39,21 @@ const detail = computed<PublicServiceDetail | null>(() => {
   };
 });
 const bookingUrl = computed(() =>
-  activeService.value ? `/booking?service=${encodeURIComponent(activeService.value.id)}` : "/booking"
+  activeService.value ? `${bookingRoutePath}?service=${encodeURIComponent(activeService.value.id)}` : bookingRoutePath
 );
-
-function recordBookingIntent(surface: "topbar" | "hero" | "pricing-nav") {
-  const serviceName = activeService.value?.name ?? "Dich vu dang xem";
-  const surfaceLabel = surface === "hero"
-    ? "Hero"
-    : surface === "pricing-nav"
-      ? "Bang gia nav"
-      : "Topbar";
-  serviceDetailActionDraft.value = {
-    label: "Local service booking intent",
-    title: serviceName,
-    detail: `${surfaceLabel} CTA da chuyen sang Booking voi service id hien tai.`,
-    backendScope:
-      "Booking intent analytics, service eligibility, pricing snapshot va attribution audit van la backend/provider slice sau."
-  };
-}
-
-function recordPhoneIntent() {
-  const serviceName = activeService.value?.name ?? "Dich vu dang xem";
-  serviceDetailActionDraft.value = {
-    label: "Local service phone intent",
-    title: serviceName,
-    detail: "Nguoi dung chon goi hotline tu trang chi tiet dich vu.",
-    backendScope:
-      "Call tracking, CRM lead capture, notification handoff va conversion audit van la provider/API slice sau."
-  };
-}
-
-function recordRelatedServiceIntent(service: PublicServiceDetail["relatedServices"][number]) {
-  serviceDetailActionDraft.value = {
-    label: "Local related service intent",
-    title: service.name,
-    detail: `Chuyen sang dich vu lien quan voi gia hien thi ${service.priceLabel}.`,
-    backendScope:
-      "Related-service ranking, recommendation analytics va click attribution persistence van la Website CMS/search API slice sau."
-  };
-}
 
 onMounted(async () => {
   try {
-    const [serviceResult, staffResult] = await Promise.all([
+    const [snapshotRes, serviceResult, staffResult] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
       publicWebsiteClient.listServices(),
       publicWebsiteClient.listStaff()
     ]);
+    settings.value = snapshotRes.data.settings;
     services.value = serviceResult.items;
     staff.value = staffResult.items;
-    source.value = serviceResult.source === "api" ? "api" : staffResult.source;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc chi tiet dich vu.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải thông tin chi tiết dịch vụ.";
   } finally {
     isLoading.value = false;
   }
@@ -100,641 +62,486 @@ onMounted(async () => {
 
 <template>
   <main class="service-detail-public">
-    <PublicSiteHeader @booking-click="recordBookingIntent('topbar')" />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
-    <div class="breadcrumb" aria-label="Duong dan">
-      <RouterLink to="/">Trang chu</RouterLink>
-      <span>/</span>
-      <RouterLink to="/services">Dich vu</RouterLink>
-      <span>/</span>
-      <strong>{{ activeService?.name ?? "Chi tiet dich vu" }}</strong>
-      <StatusPill :label="sourceLabel" :tone="sourceTone" />
-    </div>
+    <PublicPageBreadcrumb
+      :back-to="servicesRoutePath"
+      back-label="Quay lại Danh sách Dịch vụ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Dịch vụ khám', to: servicesRoutePath },
+        { label: activeService?.name ?? 'Chi tiết dịch vụ' }
+      ]"
+    />
 
-    <p v-if="isLoading" class="load-state">Dang tai chi tiet dich vu...</p>
-    <p v-else-if="loadError" class="load-state error-state">{{ loadError }}</p>
-    <section v-else-if="!detail || !activeService" class="not-found-state" aria-live="polite">
-      <h1>Khong tim thay dich vu</h1>
-      <p>Dich vu nay chua cong khai hoac da duoc cap nhat. Vui long quay lai danh sach dich vu.</p>
-      <RouterLink to="/services">Xem tat ca dich vu</RouterLink>
-    </section>
+    <div class="container page-wrap">
+      <p v-if="isLoading" class="load-note">Đang tải thông tin dịch vụ...</p>
+      <p v-else-if="loadError" class="load-note error-note">{{ loadError }}</p>
 
-    <template v-else>
-      <section class="hero-section" aria-labelledby="service-detail-title">
-        <div class="hero-copy">
-          <img :src="detail.imageUrl" :alt="activeService.name" class="procedure-image" />
-          <h1 id="service-detail-title">{{ activeService.name }}</h1>
-          <div class="meta-grid" aria-label="Thong tin nhanh">
-            <div class="meta-card">
-              <span>Gia tu</span>
-              <strong>{{ detail.priceLabel }}</strong>
-            </div>
-            <div class="meta-card accent">
-              <span>Thoi gian</span>
-              <strong>{{ detail.durationLabel }}</strong>
-            </div>
-            <div class="meta-card secondary">
-              <span>Bac si phu trach</span>
-              <strong>{{ detail.doctorCountLabel }}</strong>
-            </div>
-          </div>
-        </div>
-
-        <aside class="booking-card" aria-label="Dat lich dich vu">
-          <span class="sticky-chip">Uu tien dat lich</span>
-          <h2>Dat lich dich vu nay</h2>
-          <p>Chon khung gio phu hop, phong kham se xac nhan lai thong tin truoc khi den kham.</p>
-          <RouterLink :to="bookingUrl" class="primary-action" @click="recordBookingIntent('hero')">Dat lich ngay &gt;</RouterLink>
-          <a href="tel:19006688" class="secondary-action" @click="recordPhoneIntent">Goi 1900 6688</a>
-        </aside>
+      <section v-else-if="!detail || !activeService" class="not-found-box" aria-live="polite">
+        <h1>Không tìm thấy dịch vụ</h1>
+        <p>Dịch vụ này hiện chưa được công khai hoặc đã cập nhật tên mới. Vui lòng xem danh sách dịch vụ đang mở.</p>
+        <RouterLink :to="servicesRoutePath" class="btn-primary">Xem tất cả dịch vụ</RouterLink>
       </section>
 
-      <section
-        v-if="serviceDetailActionDraft"
-        class="service-detail-action-draft-card"
-        aria-labelledby="service-detail-action-draft-title"
-      >
-        <p>{{ serviceDetailActionDraft.label }}</p>
-        <h2 id="service-detail-action-draft-title">{{ serviceDetailActionDraft.title }}</h2>
-        <span>{{ serviceDetailActionDraft.detail }}</span>
-        <small>{{ serviceDetailActionDraft.backendScope }}</small>
-      </section>
-
-      <section class="detail-body">
-        <aside class="side-nav" aria-label="Muc trong trang">
-          <p>Tren trang</p>
-          <a v-for="section in detail.sections" :key="section.id" :href="`#${section.id}`">
-            {{ section.title }}
-          </a>
-          <a href="#pricing">Chi phi</a>
-          <a href="#related">Dich vu lien quan</a>
-        </aside>
-
-        <div class="content-stack">
-          <article
-            v-for="section in detail.sections"
-            :id="section.id"
-            :key="section.id"
-            class="content-block"
-          >
-            <div class="block-title">
-              <span :class="`tone-${section.tone}`" aria-hidden="true"></span>
-              <h2>{{ section.title }}</h2>
+      <template v-else>
+        <section class="hero-section" aria-labelledby="service-detail-title">
+          <div class="hero-main">
+            <div v-if="!imageFailed" class="image-wrap">
+              <img :src="detail.imageUrl" :alt="activeService.name" @error="imageFailed = true" />
             </div>
-            <p>{{ section.body }}</p>
-          </article>
+            <div v-else class="image-fallback">
+              <Stethoscope :size="48" :stroke-width="1.6" aria-hidden="true" />
+              <strong>{{ activeService.name }}</strong>
+            </div>
 
-          <article id="pricing" class="content-block pricing-block">
-            <h2>Chi phi</h2>
-            <div class="pricing-list">
-              <div v-for="row in detail.pricingRows" :key="row.label" class="pricing-row">
-                <span>{{ row.label }}</span>
-                <strong>{{ row.priceLabel }}</strong>
+            <span class="cat-badge">{{ detail.categoryLabel }}</span>
+            <h1 id="service-detail-title">{{ activeService.name }}</h1>
+
+            <div class="meta-grid" aria-label="Thông tin nhanh">
+              <div class="meta-card">
+                <span>Chi phí tham khảo</span>
+                <strong>{{ detail.priceLabel }}</strong>
+              </div>
+              <div class="meta-card">
+                <span>Thời lượng dự kiến</span>
+                <strong>{{ detail.durationLabel }}</strong>
+              </div>
+              <div class="meta-card">
+                <span>Bác sĩ phụ trách</span>
+                <strong>{{ detail.doctorCountLabel }}</strong>
               </div>
             </div>
-          </article>
-        </div>
-      </section>
+          </div>
 
-      <section id="related" class="related-section" aria-labelledby="related-title">
-        <h2 id="related-title">Dich vu lien quan</h2>
-        <div class="related-grid">
-          <RouterLink
-            v-for="service in detail.relatedServices"
-            :key="service.id"
-            :to="`/services/${service.slug}`"
-            class="related-card"
-            @click="recordRelatedServiceIntent(service)"
-          >
-            <strong>{{ service.name }}</strong>
-            <span>{{ service.priceLabel }}</span>
-          </RouterLink>
-          <p v-if="detail.relatedServices.length === 0" class="empty-related">
-            Chua co dich vu lien quan cong khai.
-          </p>
-        </div>
-      </section>
-    </template>
+          <aside class="booking-card" aria-label="Đặt lịch dịch vụ">
+            <span class="sticky-chip">
+              <ShieldCheck :size="14" :stroke-width="2" aria-hidden="true" />
+              Không cần đăng nhập · Không cần đặt cọc
+            </span>
+            <h2>Đặt lịch dịch vụ này</h2>
+            <p>Chọn khung giờ khám phù hợp và nhận xác nhận lịch hẹn ngay trong 60 giây.</p>
+            <RouterLink :to="bookingUrl" class="btn-primary">
+              <Calendar :size="17" :stroke-width="2" aria-hidden="true" />
+              <span>Đặt lịch khám ngay</span>
+            </RouterLink>
+            <a :href="`tel:${brand.phone}`" class="btn-secondary">
+              <Phone :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Gọi tư vấn {{ brand.phone }}</span>
+            </a>
+            <span class="booking-footnote">
+              <Clock :size="14" :stroke-width="2" aria-hidden="true" />
+              Tiếp nhận Thứ 2 – Chủ nhật (07:30 – 20:00)
+            </span>
+          </aside>
+        </section>
+
+        <section class="detail-body">
+          <aside class="side-nav" aria-label="Mục lục nội dung">
+            <p>Nội dung trên trang</p>
+            <a v-for="section in detail.sections" :key="section.id" :href="`#${section.id}`">
+              {{ section.title }}
+            </a>
+            <a href="#pricing">Bảng chi phí tham khảo</a>
+            <a href="#related">Dịch vụ liên quan</a>
+          </aside>
+
+          <div class="content-stack">
+            <article
+              v-for="section in detail.sections"
+              :id="section.id"
+              :key="section.id"
+              class="content-block"
+            >
+              <div class="block-title">
+                <span class="dot" aria-hidden="true"></span>
+                <h2>{{ section.title }}</h2>
+              </div>
+              <p>{{ section.body }}</p>
+            </article>
+
+            <article id="pricing" class="content-block">
+              <h2>Bảng chi phí tham khảo</h2>
+              <div class="pricing-list">
+                <div v-for="row in detail.pricingRows" :key="row.label" class="pricing-row">
+                  <span>{{ row.label }}</span>
+                  <strong>{{ row.priceLabel }}</strong>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="related" class="related-section" aria-labelledby="related-title">
+          <h2 id="related-title">Dịch vụ liên quan</h2>
+          <div class="related-grid">
+            <RouterLink
+              v-for="service in detail.relatedServices"
+              :key="service.id"
+              :to="`/services/${service.slug}`"
+              class="related-card"
+            >
+              <strong>{{ service.name }}</strong>
+              <div class="related-foot">
+                <span>{{ service.priceLabel }}</span>
+                <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
+              </div>
+            </RouterLink>
+          </div>
+        </section>
+      </template>
+    </div>
+
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .service-detail-public {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.site-nav,
-.brand-mark,
-.nav-links,
-.breadcrumb,
-.hero-section,
-.meta-grid,
-.detail-body,
-.side-nav a,
-.block-title,
-.pricing-row,
-.related-grid {
-  display: flex;
+.container {
+  width: min(1200px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.site-nav {
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 7vw, 64px);
-}
-
-.brand-mark,
-.nav-links a,
-.topbar-cta,
-.breadcrumb a,
-.primary-action,
-.secondary-action,
-.side-nav a,
-.related-card {
-  text-decoration: none;
-}
-
-.brand-mark {
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-primary);
-}
-
-.brand-mark span {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-}
-
-.brand-mark strong {
-  font-size: 18px;
-  font-weight: 900;
-}
-
-.nav-links {
-  flex: 1;
-  justify-content: center;
-  gap: 24px;
-}
-
-.nav-links a {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.nav-links a.router-link-active {
-  color: var(--color-brand-primary);
-  font-weight: 850;
-}
-
-.topbar-cta,
-.primary-action,
-.secondary-action {
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  font-weight: 850;
-}
-
-.topbar-cta {
-  display: inline-flex;
-  background: var(--color-brand-primary);
-  padding: 0 22px;
-  color: var(--color-on-brand);
-  font-size: 14px;
-}
-
-.breadcrumb {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 16px clamp(16px, 7vw, 64px) 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.breadcrumb a {
-  color: var(--color-text-secondary);
-}
-
-.breadcrumb span {
-  color: var(--color-text-muted);
-}
-
-.breadcrumb strong {
-  color: var(--color-text-primary);
-}
-
-.load-state,
-.not-found-state,
-.hero-section,
-.service-detail-action-draft-card,
-.detail-body,
-.related-section {
-  margin: 0;
-  padding-right: clamp(16px, 7vw, 64px);
-  padding-left: clamp(16px, 7vw, 64px);
-}
-
-.load-state,
-.not-found-state {
-  padding-top: 40px;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.error-state {
-  color: var(--color-status-danger);
-}
-
-.not-found-state {
+.page-wrap {
+  padding: 32px 0 64px;
   display: grid;
+  gap: 32px;
+}
+
+.load-note {
+  margin: 0;
+  color: #0F766E;
+  font-weight: 600;
+}
+
+.error-note {
+  color: #DC2626;
+}
+
+.not-found-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 40px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
   gap: 12px;
 }
 
-.not-found-state h1,
-.not-found-state p,
-.hero-copy h1,
-.booking-card h2,
-.booking-card p,
-.content-block h2,
-.content-block p,
-.related-section h2,
-.service-detail-action-draft-card p,
-.service-detail-action-draft-card h2,
-.service-detail-action-draft-card span,
-.service-detail-action-draft-card small,
-.empty-related {
-  margin: 0;
-}
-
-.not-found-state a {
-  width: fit-content;
-  border-radius: 8px;
-  background: var(--color-brand-primary);
-  padding: 12px 18px;
-  color: var(--color-on-brand);
-  text-decoration: none;
-}
-
 .hero-section {
-  align-items: flex-start;
-  gap: 32px;
-  padding-top: 24px;
-  padding-bottom: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 28px;
+  align-items: start;
 }
 
-.hero-copy {
-  min-width: 0;
-  flex: 1;
+.hero-main {
   display: grid;
   gap: 16px;
 }
 
-.procedure-image {
-  width: 100%;
-  height: 320px;
-  display: block;
-  border-radius: 8px;
-  object-fit: cover;
+.image-wrap {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #E2E8F0;
 }
 
-.hero-copy h1 {
-  color: var(--color-text-primary);
-  font-size: 36px;
-  line-height: 44px;
+.image-wrap img {
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+  display: block;
+}
+
+.image-fallback {
+  height: 260px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+}
+
+.cat-badge {
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.hero-main h1 {
+  margin: 0;
+  font-size: clamp(26px, 3.6vw, 36px);
+  line-height: 1.25;
+  font-weight: 800;
 }
 
 .meta-grid {
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .meta-card {
-  min-width: 0;
-  flex: 1;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px 16px;
   display: grid;
   gap: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 12px 16px;
 }
 
-.meta-card span,
-.side-nav p {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0;
-  text-transform: uppercase;
+.meta-card span {
+  font-size: 12px;
+  color: #64748B;
+  font-weight: 600;
 }
 
 .meta-card strong {
-  color: var(--color-brand-primary);
   font-size: 16px;
-}
-
-.meta-card.accent strong {
-  color: var(--color-brand-accent);
-}
-
-.meta-card.secondary strong {
-  color: var(--color-brand-secondary);
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
 }
 
 .booking-card {
   position: sticky;
-  top: 20px;
-  width: 360px;
-  flex: 0 0 360px;
-  display: grid;
-  gap: 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
+  top: 96px;
+  background: #FFFFFF;
+  border: 1.5px solid #99F6E4;
+  border-radius: 20px;
   padding: 24px;
+  display: grid;
+  gap: 14px;
+  box-shadow: 0 12px 28px rgba(13, 148, 136, 0.08);
 }
 
 .sticky-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-elevated));
-  padding: 6px 10px;
-  color: var(--color-brand-accent);
-  font-size: 11px;
-  font-weight: 850;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .booking-card h2 {
-  font-size: 18px;
-  line-height: 24px;
+  margin: 0;
+  font-size: 20px;
 }
 
 .booking-card p {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
 }
 
-.primary-action,
-.secondary-action {
+.btn-primary,
+.btn-secondary {
   display: inline-flex;
-  width: 100%;
-}
-
-.primary-action {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.secondary-action {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-}
-
-.service-detail-action-draft-card {
-  display: grid;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding-top: 0;
-  padding-bottom: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.service-detail-action-draft-card {
-  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 18%, var(--color-border-subtle));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface-elevated));
-  margin: 0 clamp(16px, 7vw, 64px);
-  padding: 16px 18px;
+.btn-primary {
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
 }
 
-.service-detail-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 850;
-  text-transform: uppercase;
+.btn-secondary {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
 }
 
-.service-detail-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 18px;
-  line-height: 24px;
-}
-
-.service-detail-action-draft-card span,
-.service-detail-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
+.booking-footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #64748B;
 }
 
 .detail-body {
-  align-items: flex-start;
-  gap: 32px;
-  padding-top: 24px;
-  padding-bottom: 24px;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
 }
 
 .side-nav {
   position: sticky;
-  top: 20px;
-  width: 220px;
-  flex: 0 0 220px;
+  top: 96px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 18px;
   display: grid;
   gap: 6px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 16px;
 }
 
 .side-nav p {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
 }
 
 .side-nav a {
-  align-items: center;
-  border-radius: 8px;
   padding: 8px 10px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.side-nav a:hover,
-.side-nav a:focus-visible {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+.side-nav a:hover {
+  background: #F0FDFA;
+  color: #0F766E;
 }
 
 .content-stack {
-  min-width: 0;
-  flex: 1;
   display: grid;
-  gap: 24px;
+  gap: 20px;
 }
 
 .content-block {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 24px 28px;
   display: grid;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 24px 28px;
 }
 
 .block-title {
+  display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.block-title span {
-  width: 8px;
-  height: 8px;
+.dot {
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
-}
-
-.tone-primary {
-  background: var(--color-brand-primary);
-}
-
-.tone-accent {
-  background: var(--color-brand-accent);
-}
-
-.tone-secondary {
-  background: var(--color-brand-secondary);
-}
-
-.tone-specialty {
-  background: var(--color-status-specialty);
+  background: #0D9488;
 }
 
 .content-block h2,
 .related-section h2 {
-  color: var(--color-text-primary);
-  font-size: 22px;
-  line-height: 28px;
+  margin: 0;
+  font-size: 20px;
 }
 
 .content-block p {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 24px;
+  margin: 0;
+  color: #334155;
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 .pricing-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .pricing-row {
-  align-items: center;
+  display: flex;
   justify-content: space-between;
-  gap: 16px;
-  border-radius: 8px;
-  background: var(--color-surface-muted);
-  padding: 12px 16px;
-}
-
-.pricing-row span {
-  color: var(--color-text-primary);
-  font-size: 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
 }
 
 .pricing-row strong {
-  color: var(--color-brand-primary);
-  font-size: 16px;
+  color: #0F766E;
+  font-variant-numeric: tabular-nums;
 }
 
 .related-section {
   display: grid;
-  gap: 12px;
-  padding-top: 32px;
-  padding-bottom: 48px;
+  gap: 16px;
 }
 
 .related-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
 .related-card {
-  min-width: 0;
-  flex: 1;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px;
   display: grid;
-  gap: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 16px 18px;
+  gap: 12px;
+  text-decoration: none;
+  color: #0F172A;
 }
 
-.related-card strong {
-  color: var(--color-text-primary);
-  font-size: 15px;
+.related-card:hover {
+  border-color: #0D9488;
 }
 
-.related-card span,
-.empty-related {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
+.related-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #0F766E;
+  font-weight: 700;
 }
 
-.empty-related {
-  width: 100%;
-}
-
-@media (max-width: 980px) {
+@media (max-width: 960px) {
   .hero-section,
-  .detail-body {
-    display: grid;
+  .detail-body,
+  .related-grid {
     grid-template-columns: 1fr;
   }
 
   .booking-card,
   .side-nav {
     position: static;
-    width: auto;
-    max-width: none;
-    flex: none;
   }
 }
 
-@media (max-width: 760px) {
-  .nav-links,
-  .topbar-cta {
-    display: none;
-  }
-
-  .meta-grid,
-  .related-grid {
-    display: grid;
+@media (max-width: 640px) {
+  .meta-grid {
     grid-template-columns: 1fr;
-  }
-
-  .procedure-image {
-    height: 240px;
-  }
-
-  .hero-copy h1 {
-    font-size: 30px;
-    line-height: 38px;
-  }
-
-  .pricing-row {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 </style>

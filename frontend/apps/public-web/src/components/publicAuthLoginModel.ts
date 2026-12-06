@@ -14,24 +14,25 @@ export type PublicAuthTrustMetric = {
 export const publicAuthLoginFormFields: PublicAuthLoginField[] = [
   {
     id: "email",
-    label: "Email",
+    label: "Email đăng nhập",
     type: "email",
     autocomplete: "email",
-    placeholder: "admin@clinic.test"
+    placeholder: "benhnhan@email.com"
   },
   {
     id: "password",
-    label: "Mat khau",
+    label: "Mật khẩu",
     type: "password",
     autocomplete: "current-password",
-    placeholder: "Nhap mat khau"
+    placeholder: "Nhập mật khẩu của bạn"
   }
 ];
 
 export const publicAuthLoginTrustMetrics: PublicAuthTrustMetric[] = [
-  { label: "Phong kham", value: "248" },
-  { label: "Benh nhan", value: "1200+" },
-  { label: "SLA", value: "99.9%" }
+  { label: "Lượt khám an toàn", value: "18.000+" },
+  { label: "Đánh giá hài lòng", value: "4.9/5" },
+  { label: "Bảo mật hồ sơ", value: "24/7" }
 ];
 
-export const publicAuthRoleRedirectNote = "Owner -> Owner Admin · Admin -> Clinic Admin · Patient -> Patient Portal";
+export const publicAuthRoleRedirectNote =
+  "Sổ khám bệnh điện tử dành cho bệnh nhân muốn xem kết quả xét nghiệm, đơn thuốc, đổi/hủy lịch hẹn hoặc nhắn tin bác sĩ. Nếu bạn chỉ cần đặt lịch khám mới, hãy bấm 'Đặt lịch khám ngay — Không cần đăng nhập'!";

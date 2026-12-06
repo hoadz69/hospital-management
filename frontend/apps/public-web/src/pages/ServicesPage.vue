@@ -1,35 +1,58 @@
 <script setup lang="ts">
+import {
+  Activity,
+  Apple,
+  ArrowRight,
+  Check,
+  Clock,
+  FlaskConical,
+  HeartPulse,
+  ScanLine,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smile,
+  Sparkles,
+  Stethoscope
+} from "lucide-vue-next";
+import type { Component } from "vue";
 import { computed, onMounted, ref } from "vue";
-import { mockTenant } from "@clinic-saas/shared-types";
-import type { ClinicService } from "@clinic-saas/shared-types";
-import { StatusPill } from "@clinic-saas/ui";
+import type { ClinicService, WebsiteSettings } from "@clinic-saas/shared-types";
 import { RouterLink } from "vue-router";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import {
   buildPublicServiceFilters,
   filterPublicServiceCards,
-  toPublicServiceCard
+  toPublicServiceCard,
+  type PublicServiceIconKey
 } from "../components/publicServicesV3Model";
-import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
+import { bookingRoutePath, homeRoutePath } from "../router/paths";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
-type PublicServiceCard = ReturnType<typeof toPublicServiceCard>;
-
+const settings = ref<WebsiteSettings | null>(null);
 const services = ref<ClinicService[]>([]);
-const source = ref<PublicWebsiteSource>("mock");
 const isLoading = ref(true);
 const loadError = ref("");
 const selectedCategories = ref<string[]>([]);
 const selectedInsuranceProviders = ref<string[]>([]);
-const serviceFilterDraft = ref("");
-const serviceActionDraft = ref<{
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
 
-const sourceLabel = computed(() => (source.value === "api" ? "API-backed" : "Mock fallback"));
-const sourceTone = computed(() => (source.value === "api" ? "success" : "info"));
+const serviceIconMap: Record<PublicServiceIconKey, Component> = {
+  stethoscope: Stethoscope,
+  heart: HeartPulse,
+  smile: Smile,
+  sparkles: Sparkles,
+  apple: Apple,
+  activity: Activity,
+  flask: FlaskConical,
+  scan: ScanLine,
+  shield: ShieldCheck
+};
+
+const insuranceOptions = ["BHYT", "Bảo Việt", "Manulife", "Prudential"] as const;
+
+const brand = computed(() => resolveClinicBrandInfo(settings.value));
 const serviceCards = computed(() =>
   services.value
     .filter((service) => service.status === "active")
@@ -37,23 +60,22 @@ const serviceCards = computed(() =>
 );
 const filters = computed(() => buildPublicServiceFilters(serviceCards.value));
 const visibleCards = computed(() => filterPublicServiceCards(serviceCards.value, selectedCategories.value));
+
 const resultText = computed(() => {
   const count = visibleCards.value.length;
-  return count > 0 ? `Hien thi ${count} dich vu cong khai` : "Chua co dich vu phu hop";
+  return count > 0 ? `Hiển thị ${count} dịch vụ chuyên khoa` : "Chưa có dịch vụ phù hợp bộ lọc";
 });
-const insuranceSummary = computed(() =>
-  selectedInsuranceProviders.value.length > 0
-    ? `Bao hiem: ${selectedInsuranceProviders.value.join(", ")}`
-    : "Chua chon bao hiem"
-);
 
 onMounted(async () => {
   try {
-    const result = await publicWebsiteClient.listServices();
-    services.value = result.items;
-    source.value = result.source;
+    const [snapshotRes, serviceRes] = await Promise.all([
+      publicWebsiteClient.getWebsiteSnapshot(),
+      publicWebsiteClient.listServices()
+    ]);
+    settings.value = snapshotRes.data.settings;
+    services.value = serviceRes.items;
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Khong tai duoc danh sach dich vu.";
+    loadError.value = error instanceof Error ? error.message : "Không thể tải danh sách dịch vụ lúc này.";
   } finally {
     isLoading.value = false;
   }
@@ -63,607 +85,508 @@ function toggleCategory(label: string) {
   selectedCategories.value = selectedCategories.value.includes(label)
     ? selectedCategories.value.filter((item) => item !== label)
     : [...selectedCategories.value, label];
-  serviceFilterDraft.value = `${label}: da cap nhat filter chuyen khoa local; service catalog API filter audit van la backend slice sau.`;
 }
 
 function toggleInsuranceProvider(provider: string) {
   selectedInsuranceProviders.value = selectedInsuranceProviders.value.includes(provider)
     ? selectedInsuranceProviders.value.filter((item) => item !== provider)
     : [...selectedInsuranceProviders.value, provider];
-  serviceFilterDraft.value = `${provider}: da ghi nhan filter bao hiem local; insurance acceptance matrix API van la provider/backend slice sau.`;
 }
 
 function clearFilters() {
   selectedCategories.value = [];
   selectedInsuranceProviders.value = [];
-  serviceFilterDraft.value = "Da xoa filter local; API-side filter/pagination van la backend slice sau.";
-}
-
-function recordBookingIntent(surface: "topbar" | "pricing-nav" = "topbar") {
-  const surfaceLabel = surface === "pricing-nav" ? "Bang gia nav" : "Topbar";
-  serviceActionDraft.value = {
-    label: "Local services booking intent",
-    title: "Dat lich tu danh sach dich vu",
-    detail: `${surfaceLabel}: ${resultText.value}; ${insuranceSummary.value}.`,
-    backendScope:
-      "Booking intent analytics, selected filter attribution, eligibility precheck va pricing snapshot van la backend/provider slice sau."
-  };
-}
-
-function recordServiceDetailIntent(service: PublicServiceCard) {
-  serviceActionDraft.value = {
-    label: "Local service detail intent",
-    title: service.name,
-    detail: `Mo chi tiet dich vu voi gia hien thi ${service.priceLabel} va thoi luong ${service.durationLabel}.`,
-    backendScope:
-      "Service detail analytics, CMS click attribution, ranking feedback va pricing audit persistence van la Website CMS/search API slice sau."
-  };
 }
 </script>
 
 <template>
   <main class="services-public">
-    <PublicSiteHeader @booking-click="recordBookingIntent()" />
+    <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
-    <section class="page-heading" aria-labelledby="public-services-title">
-      <div class="heading-kicker">
-        <p>Dich vu y te</p>
-        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Dịch vụ khám' }
+      ]"
+    />
+
+    <section class="page-hero" aria-labelledby="public-services-title">
+      <div class="container">
+        <span class="eyebrow">DỊCH VỤ Y KHOA · {{ brand.brandName }}</span>
+        <h1 id="public-services-title">Tất cả dịch vụ chuyên khoa</h1>
+        <p>Lọc theo chuyên khoa, mức phí công khai và chế độ bảo hiểm hỗ trợ tại {{ brand.brandName }}.</p>
+        <p v-if="isLoading" class="load-note">Đang tải danh sách dịch vụ...</p>
+        <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
       </div>
-      <h1 id="public-services-title">Tat ca dich vu tai ClinicOS</h1>
-      <p>Loc theo chuyen khoa, muc gia va bao hiem ap dung tai {{ mockTenant.clinicName }}.</p>
-      <p v-if="isLoading" class="load-state">Dang tai danh sach dich vu...</p>
-      <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
     </section>
 
-    <section class="services-body">
-      <aside class="filter-rail" aria-label="Bo loc dich vu">
-        <h2>Bo loc</h2>
+    <section class="services-section">
+      <div class="container services-layout">
+        <aside class="filter-rail" aria-label="Bộ lọc dịch vụ">
+          <div class="filter-title">
+            <SlidersHorizontal :size="17" :stroke-width="2" aria-hidden="true" />
+            <h2>Bộ lọc dịch vụ</h2>
+          </div>
 
-        <div class="filter-group">
-          <p>Chuyen khoa</p>
-          <button
-            v-for="filter in filters"
-            :key="filter.label"
-            type="button"
-            class="filter-option"
-            :class="{ selected: selectedCategories.includes(filter.label) }"
-            :aria-pressed="selectedCategories.includes(filter.label)"
-            @click="toggleCategory(filter.label)"
-          >
-            <span class="checkmark" aria-hidden="true"></span>
-            <span>{{ filter.label }}</span>
-            <small>{{ filter.count }}</small>
-          </button>
-        </div>
+          <div class="filter-group">
+            <p>Chuyên khoa</p>
+            <button
+              v-for="filter in filters"
+              :key="filter.label"
+              type="button"
+              class="filter-option"
+              :class="{ selected: selectedCategories.includes(filter.label) }"
+              :aria-pressed="selectedCategories.includes(filter.label)"
+              @click="toggleCategory(filter.label)"
+            >
+              <span class="checkmark" aria-hidden="true">
+                <Check v-if="selectedCategories.includes(filter.label)" :size="12" :stroke-width="3" />
+              </span>
+              <span class="filter-label">{{ filter.label }}</span>
+              <small>{{ filter.count }}</small>
+            </button>
+          </div>
 
-        <div class="filter-group">
-          <p>Khoang gia (VND)</p>
-          <div class="price-track" aria-hidden="true"></div>
-          <div class="price-range">
-            <span>200K</span>
-            <span>5M</span>
+          <div class="filter-group">
+            <p>Bảo hiểm hỗ trợ</p>
+            <button
+              v-for="item in insuranceOptions"
+              :key="item"
+              type="button"
+              class="filter-option"
+              :class="{ selected: selectedInsuranceProviders.includes(item) }"
+              :aria-pressed="selectedInsuranceProviders.includes(item)"
+              @click="toggleInsuranceProvider(item)"
+            >
+              <span class="checkmark" aria-hidden="true">
+                <Check v-if="selectedInsuranceProviders.includes(item)" :size="12" :stroke-width="3" />
+              </span>
+              <span class="filter-label">{{ item }}</span>
+            </button>
+          </div>
+
+          <div class="filter-help">
+            <strong>Cần tư vấn chọn gói khám?</strong>
+            <span>Gọi ngay hotline {{ brand.phone }} hoặc đặt lịch trực tuyến, bác sĩ sẽ tư vấn chi tiết tại phòng khám.</span>
+          </div>
+        </aside>
+
+        <div class="services-panel">
+          <div class="result-bar" aria-live="polite">
+            <p>{{ resultText }}</p>
+            <button
+              v-if="selectedCategories.length > 0 || selectedInsuranceProviders.length > 0"
+              type="button"
+              class="clear-btn"
+              @click="clearFilters"
+            >
+              Xóa bộ lọc
+            </button>
+          </div>
+
+          <div class="service-grid" aria-label="Danh sách dịch vụ">
+            <article v-for="service in visibleCards" :key="service.id" class="service-card">
+              <div class="card-top">
+                <span class="service-icon" :class="service.iconTone" aria-hidden="true">
+                  <component :is="serviceIconMap[service.icon]" :size="20" :stroke-width="2" />
+                </span>
+                <span class="duration-pill">
+                  <Clock :size="13" :stroke-width="2" aria-hidden="true" />
+                  {{ service.durationLabel }}
+                </span>
+              </div>
+
+              <span class="cat-tag">{{ service.categoryLabel }}</span>
+              <h2>{{ service.name }}</h2>
+              <p>{{ service.description }}</p>
+
+              <div class="card-footer">
+                <strong>{{ service.priceLabel }}</strong>
+                <div class="card-actions">
+                  <RouterLink :to="`/services/${service.slug}`" class="detail-link">
+                    <span>Chi tiết</span>
+                    <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+                  </RouterLink>
+                  <RouterLink :to="`${bookingRoutePath}?service=${encodeURIComponent(service.id)}`" class="book-pill">
+                    Đặt lịch
+                  </RouterLink>
+                </div>
+              </div>
+            </article>
+
+            <div v-if="!isLoading && visibleCards.length === 0" class="empty-box">
+              <h3>Không có dịch vụ khớp bộ lọc hiện tại</h3>
+              <p>Hãy bỏ chọn một vài tiêu chí lọc để xem đầy đủ danh mục dịch vụ khám.</p>
+              <button type="button" class="clear-btn" @click="clearFilters">Xem tất cả dịch vụ</button>
+            </div>
           </div>
         </div>
-
-        <div class="filter-group">
-          <p>Bao hiem</p>
-          <button
-            v-for="item in ['BHYT', 'Bao Viet', 'Manulife', 'Prudential']"
-            :key="item"
-            type="button"
-            class="filter-option"
-            :class="{ selected: selectedInsuranceProviders.includes(item) }"
-            :aria-pressed="selectedInsuranceProviders.includes(item)"
-            @click="toggleInsuranceProvider(item)"
-          >
-            <span class="checkmark" aria-hidden="true"></span>
-            <span>{{ item }}</span>
-          </button>
-        </div>
-
-        <div class="filter-help">
-          <strong>Can tu van?</strong>
-          <span>Chon dich vu va dat lich, phong kham se xac nhan lai khung gio phu hop.</span>
-        </div>
-      </aside>
-
-      <div class="services-panel">
-        <div class="result-row" aria-live="polite">
-          <p>{{ resultText }} · {{ insuranceSummary }}</p>
-          <button v-if="selectedCategories.length > 0 || selectedInsuranceProviders.length > 0" type="button" @click="clearFilters">
-            Xoa bo loc
-          </button>
-        </div>
-        <section v-if="serviceFilterDraft" class="service-filter-draft-card" aria-label="Service filter draft local">
-          <p>Local service filter draft</p>
-          <strong>{{ serviceFilterDraft }}</strong>
-        </section>
-        <section v-if="serviceActionDraft" class="service-action-draft-card" aria-labelledby="service-action-draft-title">
-          <p>{{ serviceActionDraft.label }}</p>
-          <h2 id="service-action-draft-title">{{ serviceActionDraft.title }}</h2>
-          <span>{{ serviceActionDraft.detail }}</span>
-          <small>{{ serviceActionDraft.backendScope }}</small>
-        </section>
-
-        <div class="service-grid" aria-label="Danh sach dich vu">
-          <article v-for="service in visibleCards" :key="service.id" class="service-card">
-            <div class="service-icon" :class="service.iconTone" aria-hidden="true">{{ service.icon }}</div>
-            <h2>{{ service.name }}</h2>
-            <p>{{ service.description }} · {{ service.durationLabel }}</p>
-            <div class="card-footer">
-              <strong>{{ service.priceLabel }}</strong>
-              <RouterLink :to="`/services/${service.slug}`" @click="recordServiceDetailIntent(service)">Xem chi tiet &gt;</RouterLink>
-            </div>
-          </article>
-
-          <p v-if="!isLoading && visibleCards.length === 0" class="empty-state">
-            Chua co dich vu cong khai phu hop voi bo loc hien tai.
-          </p>
-        </div>
       </div>
     </section>
+
+    <PublicSiteFooter
+      :brand-name="brand.brandName"
+      :phone="brand.phone"
+      :email="brand.email"
+      :address="brand.address"
+    />
   </main>
 </template>
 
 <style scoped>
 .services-public {
   min-height: 100vh;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.site-nav,
-.brand-mark,
-.nav-links,
-.heading-kicker,
-.services-body,
-.filter-option,
-.price-range,
-.result-row,
-.card-footer {
-  display: flex;
-  align-items: center;
+.container {
+  width: min(1240px, calc(100% - 32px));
+  margin: 0 auto;
 }
 
-.site-nav {
-  justify-content: space-between;
-  gap: 32px;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  padding: 18px clamp(16px, 7vw, 64px);
+.page-hero {
+  padding: 40px 0 32px;
+  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.brand-mark,
-.nav-links a,
-.topbar-cta,
-.card-footer a {
-  text-decoration: none;
-}
-
-.brand-mark {
-  gap: 8px;
-  color: var(--color-text-primary);
-}
-
-.brand-mark span {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-}
-
-.brand-mark strong {
-  font-size: 18px;
-  font-weight: 900;
-}
-
-.nav-links {
-  flex: 1;
-  justify-content: center;
-  gap: 24px;
-}
-
-.nav-links a {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.nav-links a.router-link-active {
-  color: var(--color-brand-primary);
-  font-weight: 850;
-}
-
-.topbar-cta {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 8px;
-  background: var(--color-brand-primary);
-  padding: 0 22px;
-  color: var(--color-on-brand);
-  font-size: 14px;
-  font-weight: 850;
-}
-
-.page-heading {
-  display: grid;
-  gap: 8px;
-  padding: 56px clamp(16px, 7vw, 64px) 32px;
-}
-
-.heading-kicker,
-.result-row,
-.card-footer {
-  gap: 10px;
-}
-
-.heading-kicker {
-  flex-wrap: wrap;
-}
-
-.heading-kicker p,
-.page-heading h1,
-.page-heading > p,
-.filter-rail h2,
-.filter-group p,
-.result-row p,
-.service-card h2,
-.service-card p,
-.empty-state {
-  margin: 0;
-}
-
-.heading-kicker p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 0;
+.eyebrow {
+  display: inline-block;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  margin-bottom: 8px;
 }
 
-.page-heading h1 {
-  color: var(--color-text-primary);
-  font-size: 40px;
-  line-height: 48px;
+.page-hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 3.8vw, 40px);
+  font-weight: 800;
 }
 
-.page-heading > p,
-.load-state,
-.result-row p,
-.service-card p {
-  color: var(--color-text-secondary);
-  font-size: 15px;
+.page-hero p {
+  margin: 0;
+  color: #475569;
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.load-note {
+  margin-top: 10px !important;
+  font-size: 13.5px !important;
   font-weight: 600;
+  color: #0F766E !important;
 }
 
-.load-state {
-  font-size: 13px;
-  font-weight: 750;
+.error-note {
+  color: #DC2626 !important;
 }
 
-.error-state {
-  color: var(--color-status-danger);
+.services-section {
+  padding: 36px 0 64px;
 }
 
-.services-body {
-  align-items: flex-start;
-  gap: 32px;
-  padding: 0 clamp(16px, 7vw, 64px) 48px;
-}
-
-.filter-rail,
-.service-filter-draft-card,
-.service-action-draft-card,
-.service-card {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
+.services-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
 }
 
 .filter-rail {
-  width: 280px;
-  flex: 0 0 280px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 22px;
   display: grid;
   gap: 20px;
-  padding: 24px;
 }
 
-.filter-rail h2 {
-  color: var(--color-text-primary);
+.filter-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0F766E;
+}
+
+.filter-title h2 {
+  margin: 0;
   font-size: 16px;
-  line-height: 22px;
+  color: #0F172A;
 }
 
 .filter-group {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .filter-group p {
-  color: var(--color-text-secondary);
+  margin: 0;
   font-size: 12px;
-  font-weight: 850;
-  letter-spacing: 0;
+  font-weight: 700;
+  color: #64748B;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .filter-option {
-  width: 100%;
+  display: flex;
+  align-items: center;
   gap: 10px;
+  width: 100%;
   border: 0;
   background: transparent;
   padding: 6px 0;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 650;
+  color: #334155;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
+.filter-label {
+  flex: 1;
+}
+
 .filter-option small {
-  color: var(--color-text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #64748B;
   font-size: 12px;
+  font-weight: 700;
 }
 
 .checkmark {
   width: 18px;
   height: 18px;
-  display: inline-grid;
-  flex: 0 0 18px;
+  border-radius: 5px;
+  border: 1.5px solid #CBD5E1;
+  display: grid;
   place-items: center;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 4px;
-  color: var(--color-on-brand);
-  font-size: 11px;
-  font-weight: 900;
+  flex-shrink: 0;
 }
 
 .filter-option.selected .checkmark {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-}
-
-.filter-option.selected .checkmark::after {
-  width: 8px;
-  height: 4px;
-  border-bottom: 2px solid var(--color-on-brand);
-  border-left: 2px solid var(--color-on-brand);
-  content: "";
-  transform: translateY(-1px) rotate(-45deg);
-}
-
-.price-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-surface-muted);
-}
-
-.price-range {
-  justify-content: space-between;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
+  border-color: #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .filter-help {
+  padding: 14px;
+  border-radius: 12px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
   display: grid;
-  gap: 4px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-brand-secondary) 44%, var(--color-surface-elevated));
-  padding: 10px 12px;
+  gap: 6px;
 }
 
 .filter-help strong {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  font-size: 13.5px;
+  color: #0F766E;
 }
 
 .filter-help span {
-  color: var(--color-text-primary);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #475569;
 }
 
 .services-panel {
-  min-width: 0;
-  flex: 1;
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
-.service-filter-draft-card,
-.service-action-draft-card {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-}
-
-.service-filter-draft-card p,
-.service-filter-draft-card strong,
-.service-action-draft-card p,
-.service-action-draft-card h2,
-.service-action-draft-card span,
-.service-action-draft-card small {
-  margin: 0;
-}
-
-.service-filter-draft-card p,
-.service-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.service-filter-draft-card strong,
-.service-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 850;
-}
-
-.service-action-draft-card h2 {
-  font-size: 16px;
-  line-height: 22px;
-}
-
-.service-action-draft-card span,
-.service-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.result-row {
+.result-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
-.result-row button {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  padding: 8px 12px;
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 850;
+.result-bar p {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.clear-btn {
+  border: 1px solid #CBD5E1;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #0F766E;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .service-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .service-card {
-  min-height: 170px;
   display: grid;
-  align-content: start;
-  gap: 12px;
-  overflow: hidden;
-  padding: 24px;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 10px;
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .service-icon {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  color: var(--color-text-primary);
-  font-size: 18px;
-  font-weight: 900;
+  background: #CCFBF1;
+  color: #0F766E;
 }
 
-.service-tone-blue {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.service-icon.service-tone-rose { background: #FFE4E6; color: #BE123C; }
+.service-icon.service-tone-violet { background: #EDE9FE; color: #6D28D9; }
+.service-icon.service-tone-amber { background: #FEF3C7; color: #B45309; }
+.service-icon.service-tone-emerald { background: #D1FAE5; color: #047857; }
+.service-icon.service-tone-sky { background: #E0F2FE; color: #0369A1; }
+
+.duration-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.service-tone-amber {
-  background: var(--color-status-warning);
-  color: var(--color-on-brand);
-}
-
-.service-tone-coral {
-  background: var(--color-brand-secondary);
-}
-
-.service-tone-teal {
-  background: var(--color-brand-accent);
-}
-
-.service-tone-sky {
-  background: var(--color-status-info);
-  color: var(--color-on-brand);
-}
-
-.service-tone-violet {
-  background: var(--color-status-specialty);
-  color: var(--color-on-brand);
+.cat-tag {
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0D9488;
 }
 
 .service-card h2 {
-  color: var(--color-text-primary);
-  font-size: 16px;
-  line-height: 22px;
+  margin: 0;
+  font-size: 17.5px;
+  line-height: 1.4;
 }
 
 .service-card p {
-  font-size: 13px;
-  line-height: 20px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #475569;
 }
 
 .card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  padding-top: 8px;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid #F1F5F9;
 }
 
 .card-footer strong {
-  color: var(--color-brand-primary);
+  color: #0F766E;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detail-link:hover {
+  color: #0F766E;
+}
+
+.book-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #0D9488;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.book-pill:hover {
+  background: #0F766E;
+}
+
+.empty-box {
+  grid-column: 1 / -1;
+  background: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 18px;
+  padding: 36px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
+.empty-box h3,
+.empty-box p {
+  margin: 0;
+}
+
+.empty-box p {
+  color: #475569;
   font-size: 14px;
 }
 
-.card-footer a {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 850;
-}
-
-.empty-state {
-  grid-column: 1 / -1;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 750;
-}
-
-@media (max-width: 1180px) {
-  .service-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 860px) {
-  .nav-links,
-  .topbar-cta {
-    display: none;
-  }
-
-  .services-body {
-    display: grid;
+@media (max-width: 960px) {
+  .services-layout {
     grid-template-columns: 1fr;
   }
-
-  .filter-rail {
-    width: auto;
-    max-width: none;
-  }
 }
 
-@media (max-width: 560px) {
-  .page-heading h1 {
-    font-size: 32px;
-    line-height: 40px;
-  }
-
-  .result-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
+@media (max-width: 640px) {
   .service-grid {
     grid-template-columns: 1fr;
-  }
-
-  .card-footer {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 </style>

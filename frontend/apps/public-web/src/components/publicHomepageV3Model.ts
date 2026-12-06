@@ -1,11 +1,18 @@
 import type { ClinicService, StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
-import { formatPublicServicePrice, toPublicServiceSlug } from "./publicServicesV3Model";
+import {
+  formatPublicServicePrice,
+  resolveServiceIconKey,
+  toPublicServiceSlug,
+  type PublicServiceIconKey
+} from "./publicServicesV3Model";
 
 export type HomepageSpecialtyCard = {
   id: string;
-  icon: string;
+  icon: PublicServiceIconKey;
   title: string;
   description: string;
+  priceLabel: string;
+  durationLabel: string;
   tone: string;
   href: string;
 };
@@ -15,13 +22,14 @@ export type HomepageDoctorCard = {
   name: string;
   specialty: string;
   availability: string;
+  initials: string;
   href: string;
   bookingHref: string;
 };
 
 export type HomepageStep = {
   number: string;
-  icon: string;
+  icon: "clipboard" | "calendar" | "check";
   title: string;
   description: string;
 };
@@ -34,123 +42,135 @@ export type HomepageTestimonial = {
 
 const fallbackSpecialties: HomepageSpecialtyCard[] = [
   {
+    id: "general",
+    icon: "stethoscope",
+    title: "Khám tổng quát chuyên sâu",
+    description: "Sàng lọc sức khỏe định kỳ, đo sinh hiệu và tư vấn phác đồ cá thể hóa cùng bác sĩ nội khoa.",
+    priceLabel: "350.000 ₫",
+    durationLabel: "30 phút",
+    tone: "tone-teal",
+    href: "/services"
+  },
+  {
+    id: "cardio",
+    icon: "heart",
+    title: "Siêu âm & Tư vấn Tim mạch",
+    description: "Đo điện tâm đồ 12 chuyển đạo, siêu âm Doppler tim mạch và kiểm soát huyết áp toàn diện.",
+    priceLabel: "550.000 ₫",
+    durationLabel: "45 phút",
+    tone: "tone-rose",
+    href: "/services"
+  },
+  {
+    id: "pediatric",
+    icon: "shield",
+    title: "Khám Nhi khoa & Phát triển",
+    description: "Theo dõi tăng trưởng, dinh dưỡng, hô hấp và tư vấn lịch tiêm chủng cho trẻ em.",
+    priceLabel: "320.000 ₫",
+    durationLabel: "30 phút",
+    tone: "tone-emerald",
+    href: "/services"
+  },
+  {
+    id: "dermatology",
+    icon: "sparkles",
+    title: "Khám Da liễu & Soi da",
+    description: "Chẩn đoán và điều trị bệnh lý da liễu, soi da chuyên sâu bằng công nghệ hiện đại.",
+    priceLabel: "380.000 ₫",
+    durationLabel: "30 phút",
+    tone: "tone-amber",
+    href: "/services"
+  },
+  {
     id: "dental",
-    icon: "DN",
-    title: "Nha khoa",
-    description: "Giam 30% thoi gian cho voi quy trinh hen ro rang.",
+    icon: "smile",
+    title: "Nha khoa tổng quát",
+    description: "Cạo vôi răng siêu âm, kiểm tra sức khỏe răng miệng và phòng ngừa viêm nướu.",
+    priceLabel: "400.000 ₫",
+    durationLabel: "45 phút",
     tone: "tone-violet",
     href: "/services"
   },
   {
-    id: "eye",
-    icon: "EY",
-    title: "Mat",
-    description: "Kham thi luc, LASIK va theo doi can thi theo lich.",
-    tone: "tone-blue",
-    href: "/services"
-  },
-  {
-    id: "skin",
-    icon: "SK",
-    title: "Da lieu",
-    description: "Tu van dieu tri mun, tham my va cham soc da.",
-    tone: "tone-peach",
-    href: "/services"
-  },
-  {
-    id: "kids",
-    icon: "KD",
-    title: "Nhi khoa",
-    description: "Tu van dinh duong, tiem chung va theo doi phat trien.",
-    tone: "tone-mint",
-    href: "/services"
-  },
-  {
-    id: "general",
-    icon: "GN",
-    title: "Tong quat",
-    description: "Kham tong quat, xet nghiem va tu van suc khoe dinh ky.",
-    tone: "tone-green",
-    href: "/services"
-  },
-  {
-    id: "women",
-    icon: "WM",
-    title: "San phu khoa",
-    description: "Theo doi thai ky, sieu am va cham soc phu khoa.",
-    tone: "tone-danger",
+    id: "lab",
+    icon: "flask",
+    title: "Xét nghiệm sinh hóa & Mỡ máu",
+    description: "Hệ thống xét nghiệm tự động chuẩn quốc tế, trả kết quả trực tuyến nhanh chóng.",
+    priceLabel: "950.000 ₫",
+    durationLabel: "30 phút",
+    tone: "tone-sky",
     href: "/services"
   }
 ];
 
-const specialtyToneSequence = ["tone-violet", "tone-blue", "tone-peach", "tone-mint", "tone-green", "tone-danger"];
+const specialtyToneSequence = ["tone-teal", "tone-rose", "tone-emerald", "tone-amber", "tone-violet", "tone-sky"];
 
 export const homepageTrustPartners = [
-  "Benh vien Bach Mai",
-  "Benh vien Viet Duc",
-  "Vinmec",
-  "Hong Ngoc",
-  "BHYT",
-  "ISO 9001"
+  "Bộ Y Tế cấp phép",
+  "ISO 9001:2015",
+  "Bảo hiểm Y tế (BHYT)",
+  "Bảo Việt Care",
+  "Manulife",
+  "PVI & Prudential"
 ];
 
 export const homepageBookingSteps: HomepageStep[] = [
   {
-    number: "1",
-    icon: "SR",
-    title: "Chon dich vu",
-    description: "Chon chuyen khoa hoac dich vu phu hop voi nhu cau kham."
+    number: "01",
+    icon: "clipboard",
+    title: "Chọn dịch vụ khám",
+    description: "Chọn chuyên khoa hoặc gói khám phù hợp với giá niêm yết minh bạch, không cần đăng nhập."
   },
   {
-    number: "2",
-    icon: "DR",
-    title: "Chon bac si & lich",
-    description: "Xem lich tiep nhan va khung gio gan nhat dang mo."
+    number: "02",
+    icon: "calendar",
+    title: "Chọn bác sĩ & khung giờ",
+    description: "Xem lịch trống thực tế của bác sĩ chuyên khoa và chọn ngày giờ thuận tiện nhất."
   },
   {
-    number: "3",
-    icon: "OK",
-    title: "Xac nhan & den kham",
-    description: "Nhan xac nhan lich hen va reminder truoc gio kham."
+    number: "03",
+    icon: "check",
+    title: "Xác nhận & đến khám",
+    description: "Nhập Họ tên và Số điện thoại để nhận mã đặt lịch tức thì, không phải chờ đợi tại quầy."
   }
 ];
 
 export const homepageTestimonials: HomepageTestimonial[] = [
   {
-    quote: "Bac si tan tam, giai thich ro quy trinh. Dat lich online rat tien.",
-    author: "Chi Mai Lan",
-    context: "Nha khoa"
+    quote: "Bác sĩ rất tận tâm, giải thích rõ từng chỉ số xét nghiệm. Đặt lịch trực tuyến chỉ mất chưa đầy một phút.",
+    author: "Chị Nguyễn Mai Lan",
+    context: "Khám Nội tổng quát"
   },
   {
-    quote: "Toi dat lich trong 2 phut, den dung gio va khong phai cho lau.",
-    author: "Anh Tuan Anh",
-    context: "Kham tong quat"
+    quote: "Không cần tạo tài khoản phức tạp khi đặt lịch, đến đúng giờ là được vào khám ngay, rất chuyên nghiệp.",
+    author: "Anh Trần Tuấn Anh",
+    context: "Siêu âm & Tư vấn Tim mạch"
   },
   {
-    quote: "Reminder truoc lich kham giup gia dinh toi khong bi lo hen.",
-    author: "Chi Ha Phuong",
-    context: "Nhi khoa"
+    quote: "Kết quả xét nghiệm và đơn thuốc được lưu gọn trong Sổ khám bệnh, lần tái khám rất tiện đối chiếu.",
+    author: "Chị Lê Hà Phương",
+    context: "Khám Nhi khoa"
   }
 ];
 
-export const homepagePaymentPartners = ["BHYT", "Bao Viet", "Manulife", "Prudential", "MoMo", "ZaloPay"];
+export const homepagePaymentPartners = ["BHYT", "Bảo Việt", "Manulife", "Prudential", "MoMo", "Chuyển khoản QR"];
 
 export const homepageFaqItems = [
   {
-    question: "Dat lich online can dat coc khong?",
-    answer: "Khong can dat coc. Phong kham se xac nhan lai lich qua dien thoai hoac tin nhan."
+    question: "Đặt lịch khám trực tuyến có cần đăng ký tài khoản hay đặt cọc không?",
+    answer: "Hoàn toàn không cần. Bạn chỉ cần chọn dịch vụ, bác sĩ, giờ khám và nhập Họ tên cùng Số điện thoại để nhận mã hẹn ngay."
   },
   {
-    question: "Toi co dung duoc BHYT khong?",
-    answer: "Mot so dich vu ho tro BHYT hoac bao hiem tu nhan tuy goi kham va chinh sach phong kham."
+    question: "Sổ khám bệnh điện tử dùng để làm gì?",
+    answer: "Sổ khám bệnh dành cho bệnh nhân muốn xem kết quả xét nghiệm, đơn thuốc bác sĩ kê, đổi/hủy lịch hẹn hoặc nhắn tin trao đổi sau khám."
   },
   {
-    question: "Co the huy hoac doi lich da dat khong?",
-    answer: "Co. Ban co the lien he phong kham de doi lich truoc gio hen."
+    question: "Phòng khám có áp dụng BHYT và bảo hiểm tư nhân không?",
+    answer: "Có. Phòng khám hỗ trợ thanh toán BHYT theo quy định và bảo lãnh viện phí trực tiếp với hơn 20 hãng bảo hiểm sức khỏe."
   },
   {
-    question: "Phong kham co nhan tre em khong?",
-    answer: "Co. Lich nhi khoa va tiem chung duoc tiep nhan theo khung gio rieng."
+    question: "Tôi có thể đổi giờ hoặc hủy lịch hẹn đã đặt không?",
+    answer: "Có. Bạn có thể đăng nhập Sổ khám bệnh hoặc gọi hotline phòng khám trước giờ hẹn tối thiểu 2 tiếng để được hỗ trợ đổi lịch miễn phí."
   }
 ];
 
@@ -162,9 +182,11 @@ export function buildHomepageSpecialtyCards(services: ClinicService[]): Homepage
 
   return activeServices.map((service, index) => ({
     id: service.id,
-    icon: service.name.slice(0, 2).toUpperCase(),
+    icon: resolveServiceIconKey(service.category, service.name),
     title: service.name,
-    description: `${formatPublicServicePrice(service.price, service.currency)} · ${service.duration} phut · ${service.description}`,
+    description: service.description || "Khám lâm sàng và tư vấn chuyên sâu cùng bác sĩ chuyên khoa.",
+    priceLabel: formatPublicServicePrice(service.price, service.currency),
+    durationLabel: `${service.duration} phút`,
     tone: specialtyToneSequence[index % specialtyToneSequence.length],
     href: `/services/${toPublicServiceSlug(service)}`
   }));
@@ -174,12 +196,17 @@ export function buildHomepageDoctorCards(staff: StaffMember[], _settings?: Websi
   return staff
     .filter((member) => member.status === "active" && member.role === "doctor")
     .slice(0, 4)
-    .map((member, index) => ({
-      id: member.id,
-      name: member.fullName,
-      specialty: member.specialization || "Bac si da khoa",
-      availability: index % 2 === 0 ? "Hom nay 14:30" : "Mai 09:00",
-      href: "/doctors",
-      bookingHref: `/booking?doctor=${member.id}`
-    }));
+    .map((member, index) => {
+      const parts = member.fullName.split(/\s+/).filter(Boolean).slice(-2);
+      const initials = parts.map((part) => part[0]?.toUpperCase() ?? "").join("") || "BS";
+      return {
+        id: member.id,
+        name: member.fullName,
+        specialty: member.specialization || "Bác sĩ đa khoa",
+        availability: index % 2 === 0 ? "Hôm nay · 14:30" : "Ngày mai · 09:00",
+        initials,
+        href: `/doctors/${member.id}`,
+        bookingHref: `/booking?doctor=${member.id}`
+      };
+    });
 }

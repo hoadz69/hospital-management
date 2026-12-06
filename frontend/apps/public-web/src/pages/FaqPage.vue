@@ -1,16 +1,38 @@
 <script setup lang="ts">
+import {
+  ArrowRight,
+  BookHeart,
+  Calendar,
+  ChevronDown,
+  CreditCard,
+  FileText,
+  ShieldCheck,
+  Stethoscope
+} from "lucide-vue-next";
+import type { Component } from "vue";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import type { WebsitePage, WebsiteSettings } from "@clinic-saas/shared-types";
+import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
   defaultFaqCategories,
   extractDynamicFaqEntries,
-  resolveClinicBrandInfo
+  resolveClinicBrandInfo,
+  type FaqCategoryIconKey
 } from "../components/publicEditorialV3Model";
-import { bookingRoutePath, contactRoutePath } from "../router/paths";
+import { bookingRoutePath, contactRoutePath, homeRoutePath } from "../router/paths";
 import { publicWebsiteClient } from "../services/publicWebsiteClient";
+
+const faqIconMap: Record<FaqCategoryIconKey, Component> = {
+  calendar: Calendar,
+  "credit-card": CreditCard,
+  stethoscope: Stethoscope,
+  "book-heart": BookHeart,
+  "file-text": FileText,
+  shield: ShieldCheck
+};
 
 const settings = ref<WebsiteSettings | null>(null);
 const faqPage = ref<WebsitePage | null>(null);
@@ -74,12 +96,21 @@ onMounted(async () => {
   <main class="v3-faq-page">
     <PublicSiteHeader :brand-name="brand.brandName" :logo-url="brand.logoUrl" />
 
+    <PublicPageBreadcrumb
+      :back-to="homeRoutePath"
+      back-label="Quay lại Trang chủ"
+      :items="[
+        { label: 'Trang chủ', to: homeRoutePath },
+        { label: 'Câu hỏi thường gặp' }
+      ]"
+    />
+
     <!-- Centered Search Bar -->
     <section class="faq-hero">
       <div class="v3-container centered">
         <span class="eyebrow">HỎI ĐÁP THƯỜNG GẶP · {{ brand.brandName }}</span>
         <h1>Chúng tôi có thể hỗ trợ gì cho bạn?</h1>
-        <p>Tìm nhanh câu trả lời về đặt lịch, bảng giá, bảo hiểm, xét nghiệm và Cổng bệnh nhân.</p>
+        <p>Tìm nhanh câu trả lời về đặt lịch không cần tài khoản, bảng giá, bảo hiểm, xét nghiệm và Sổ khám bệnh điện tử.</p>
 
         <div class="search-wrap">
           <label for="faq-search-input" class="sr-only">Tìm kiếm câu hỏi</label>
@@ -115,14 +146,20 @@ onMounted(async () => {
             :class="{ active: selectedCategory === cat.id }"
             @click="selectCategory(cat.id)"
           >
-            <span>{{ cat.icon }} {{ cat.label }}</span>
+            <span class="cat-label-wrap">
+              <component :is="faqIconMap[cat.icon]" :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>{{ cat.label }}</span>
+            </span>
             <small>{{ cat.count }}</small>
           </button>
 
           <div class="sidebar-help">
             <strong>Cần giải đáp trực tiếp?</strong>
             <p>Đội ngũ điều phối viên luôn sẵn sàng hỗ trợ qua hotline {{ brand.phone }}.</p>
-            <RouterLink :to="contactRoutePath">Liên hệ phòng khám →</RouterLink>
+            <RouterLink :to="contactRoutePath" class="help-link">
+              <span>Liên hệ phòng khám</span>
+              <ArrowRight :size="15" :stroke-width="2" aria-hidden="true" />
+            </RouterLink>
           </div>
         </aside>
 
@@ -147,7 +184,7 @@ onMounted(async () => {
                 @click="toggleFaq(entry.id)"
               >
                 <span>{{ entry.question }}</span>
-                <strong aria-hidden="true">{{ openFaqId === entry.id ? "−" : "+" }}</strong>
+                <ChevronDown :size="18" :stroke-width="2" class="faq-chevron" aria-hidden="true" />
               </button>
               <div v-if="openFaqId === entry.id" class="accordion-body">
                 <p>{{ entry.answer }}</p>
@@ -180,7 +217,24 @@ onMounted(async () => {
   min-height: 100vh;
   background: #F8FAFC;
   color: #0F172A;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
+}
+
+.cat-label-wrap,
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.faq-chevron {
+  color: #0D9488;
+  flex-shrink: 0;
+  transition: transform 180ms ease;
+}
+
+.accordion-item.open .faq-chevron {
+  transform: rotate(180deg);
 }
 
 .v3-container {
@@ -214,7 +268,7 @@ onMounted(async () => {
 }
 
 .faq-hero h1 {
-  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(30px, 4vw, 42px);
   margin: 0 0 12px;
 }
