@@ -1,6 +1,9 @@
 using ApiGateway.Application.Domains;
+using ApiGateway.Application.Security;
+using ApiGateway.Application.Tenants;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Observability.Correlation;
+using Microsoft.AspNetCore.Mvc;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
 namespace ApiGateway.Api.Endpoints;
@@ -39,9 +42,36 @@ public static class PublicTenantResolverEndpoints
                 return await ToGatewayResultAsync(response, httpContext, cancellationToken);
             })
             .AllowPlatformScope()
+            .AllowAnonymous()
+            .WithMetadata(new PublicAnonymousForwardingMetadata())
             .WithTags("Public Tenant Resolver")
             .WithName("ApiGatewayResolvePublicTenant")
             .WithSummary("Forwards public domain/subdomain tenant resolver requests to Domain Service.");
+
+        endpoints.MapGet("/api/public/tenants/{tenantId:guid}/status", async (
+            Guid tenantId,
+            [FromServices] ITenantServiceClient tenantServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                if (tenantId == Guid.Empty)
+                {
+                    return HttpResults.BadRequest(new { error = "Tenant id is required." });
+                }
+
+                using var response = await tenantServiceClient.GetPublicTenantStatusAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .AllowPlatformScope()
+            .AllowAnonymous()
+            .WithMetadata(new PublicAnonymousForwardingMetadata())
+            .WithTags("Public Tenant Resolver")
+            .WithName("ApiGatewayGetPublicTenantStatus")
+            .WithSummary("Forwards anonymous public tenant lifecycle status checks to Tenant Service.");
 
         return endpoints;
     }

@@ -857,6 +857,9 @@ public sealed class ClinicOperationsGatewayEndpointTests
         public Task<HttpResponseMessage> CreateAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");
 
+        public Task<HttpResponseMessage> CreatePublicAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");
+
         public Task<HttpResponseMessage> UpdateAppointmentStatusAsync(Guid tenantId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken)
             => throw new NotSupportedException("Gateway HTTP test only invokes appointment list.");
     }

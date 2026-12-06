@@ -1,3 +1,4 @@
+using ApiGateway.Application.Security;
 using Microsoft.AspNetCore.Http;
 
 namespace ApiGateway.Infrastructure.Http;
@@ -28,10 +29,15 @@ public sealed class GatewayForwardingHeadersHandler(IHttpContextAccessor httpCon
         var httpContext = httpContextAccessor.HttpContext;
         if (httpContext is not null)
         {
-            CopyHeaderIfMissing(httpContext, request, AuthorizationHeaderName);
+            var isPublicAnonymousRoute = httpContext.GetEndpoint()?.Metadata.GetMetadata<PublicAnonymousForwardingMetadata>() is not null;
+            if (!isPublicAnonymousRoute)
+            {
+                CopyHeaderIfMissing(httpContext, request, AuthorizationHeaderName);
+                CopyHeaderIfMissing(httpContext, request, ClinicRoleHeaderName);
+                CopyHeaderIfMissing(httpContext, request, OwnerRoleHeaderName);
+            }
+
             CopyHeaderIfMissing(httpContext, request, TenantIdHeaderName);
-            CopyHeaderIfMissing(httpContext, request, ClinicRoleHeaderName);
-            CopyHeaderIfMissing(httpContext, request, OwnerRoleHeaderName);
 
             if (!request.Headers.Contains(CorrelationIdHeaderName))
             {

@@ -778,11 +778,34 @@ public static class OwnerBillingGatewayEndpoints
     {
         var httpContext = context.HttpContext;
         var ownerRoleHeader = GetOwnerRole(httpContext);
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
         var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
 
-        if (IsOwnerSuperAdmin(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
+        if (!string.IsNullOrWhiteSpace(clinicRoleHeader) && !IsOwnerSuperAdmin(clinicRoleHeader))
+        {
+            return ForbiddenOwnerResult();
+        }
+
+        if (userContext is not null && userContext.Roles.Count > 0)
+        {
+            if (!userContext.HasRole(RoleNames.OwnerSuperAdmin)
+                || userContext.HasRole(RoleNames.Patient)
+                || (!string.IsNullOrWhiteSpace(ownerRoleHeader) && !IsOwnerSuperAdmin(ownerRoleHeader)))
+            {
+                return ForbiddenOwnerResult();
+            }
+
+            return next(context);
+        }
+
+        if (IsOwnerSuperAdmin(ownerRoleHeader))
             return next(context);
 
+        return ForbiddenOwnerResult();
+    }
+
+    private static ValueTask<object?> ForbiddenOwnerResult()
+    {
         return ValueTask.FromResult<object?>(HttpResults.Problem(
             detail: "Owner Super Admin role is required for tenant billing.",
             statusCode: StatusCodes.Status403Forbidden,

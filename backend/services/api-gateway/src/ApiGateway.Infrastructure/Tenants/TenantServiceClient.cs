@@ -90,6 +90,18 @@ public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnbo
         return _httpClient.SendAsync(message, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> GetPublicTenantStatusAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Get, $"/api/public/tenants/{tenantId}/status");
+        AddCorrelationId(message, correlationId);
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
     /// <summary>
     /// Forward request đổi trạng thái tenant tới Tenant Service.
     /// </summary>

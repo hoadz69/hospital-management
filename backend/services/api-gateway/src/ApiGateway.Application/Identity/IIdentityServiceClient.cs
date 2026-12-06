@@ -30,4 +30,40 @@ public interface IIdentityServiceClient
         ClinicAdminLoginRequest request,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request đăng ký tài khoản bệnh nhân theo tenant sang Identity Service.
+    /// </summary>
+    Task<HttpResponseMessage> PatientRegisterAsync(
+        Guid tenantId,
+        PatientRegisterRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request đăng nhập tài khoản bệnh nhân theo tenant sang Identity Service.
+    /// </summary>
+    Task<HttpResponseMessage> PatientLoginAsync(
+        Guid tenantId,
+        PatientLoginRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request quên mật khẩu bệnh nhân theo tenant sang Identity Service.
+    /// </summary>
+    Task<HttpResponseMessage> PatientForgotPasswordAsync(
+        Guid tenantId,
+        PatientForgotPasswordRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request xác thực OTP bệnh nhân theo tenant sang Identity Service.
+    /// </summary>
+    Task<HttpResponseMessage> PatientVerifyOtpAsync(
+        Guid tenantId,
+        PatientVerifyOtpRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

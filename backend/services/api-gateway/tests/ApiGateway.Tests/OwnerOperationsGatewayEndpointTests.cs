@@ -521,6 +521,7 @@ public sealed class OwnerOperationsGatewayEndpointTests
         public Task<HttpResponseMessage> CreateTenantAsync(CreateTenantRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListTenantsAsync(string? status, string? search, int? limit, int? offset, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetTenantByIdAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetPublicTenantStatusAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> UpdateTenantStatusAsync(Guid tenantId, UpdateTenantStatusRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListTenantDomainDnsSslStatesAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> RetryTenantDomainDnsAsync(Guid tenantId, Guid domainId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();

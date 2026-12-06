@@ -23,7 +23,8 @@ public static class TenantEndpoints
         var group = endpoints.MapGroup("/api/tenants")
             .WithTags("Tenants")
             .AllowPlatformScope()
-            .RequireRole(RoleNames.OwnerSuperAdmin);
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireOwnerWhenRoleIsPresentAsync);
 
         group.MapPost("/", async (
             CreateTenantRequest request,

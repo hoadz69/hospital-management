@@ -345,6 +345,12 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
 
+        public Task<HttpResponseMessage> GetPublicTenantStatusAsync(
+            Guid tenantId,
+            string? correlationId,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException("Metadata test does not invoke Tenant Service client.");
+
         public Task<HttpResponseMessage> UpdateTenantStatusAsync(
             Guid tenantId,
             UpdateTenantStatusRequest request,

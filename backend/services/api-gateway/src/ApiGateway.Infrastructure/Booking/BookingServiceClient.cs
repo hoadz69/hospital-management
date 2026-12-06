@@ -171,6 +171,15 @@ public sealed class BookingServiceClient : IBookingServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    public async Task<HttpResponseMessage> CreatePublicAppointmentAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/public/tenants/{tenantId}/appointments");
+        request.Content = new StreamContent(body);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     public async Task<HttpResponseMessage> UpdateAppointmentStatusAsync(Guid tenantId, Guid appointmentId, Stream body, string? correlationId, CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/tenants/{tenantId}/appointments/{appointmentId}/status");

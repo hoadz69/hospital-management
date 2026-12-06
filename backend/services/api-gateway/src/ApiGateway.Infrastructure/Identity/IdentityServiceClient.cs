@@ -57,4 +57,78 @@ public sealed class IdentityServiceClient : IIdentityServiceClient
 
         return _httpClient.SendAsync(message, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> PatientRegisterAsync(
+        Guid tenantId,
+        PatientRegisterRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendPublicPatientAuthAsync(
+            $"/api/public/tenants/{tenantId:D}/auth/register",
+            request,
+            correlationId,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> PatientLoginAsync(
+        Guid tenantId,
+        PatientLoginRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendPublicPatientAuthAsync(
+            $"/api/public/tenants/{tenantId:D}/auth/login",
+            request,
+            correlationId,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> PatientForgotPasswordAsync(
+        Guid tenantId,
+        PatientForgotPasswordRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendPublicPatientAuthAsync(
+            $"/api/public/tenants/{tenantId:D}/auth/forgot-password",
+            request,
+            correlationId,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> PatientVerifyOtpAsync(
+        Guid tenantId,
+        PatientVerifyOtpRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendPublicPatientAuthAsync(
+            $"/api/public/tenants/{tenantId:D}/auth/verify-otp",
+            request,
+            correlationId,
+            cancellationToken);
+    }
+
+    private Task<HttpResponseMessage> SendPublicPatientAuthAsync<TRequest>(
+        string path,
+        TRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = JsonContent.Create(request)
+        };
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            message.Headers.TryAddWithoutValidation(CorrelationIdHeaderName, correlationId);
+        }
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
 }

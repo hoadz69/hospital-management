@@ -43,6 +43,8 @@ app.MapOwnerBillingGatewayEndpoints();
 app.MapOwnerTenantOnboardingGatewayEndpoints();
 app.MapOwnerOperationsGatewayEndpoints();
 app.MapPublicIdentityGatewayEndpoints();
+app.MapPublicWebsiteGatewayEndpoints();
+app.MapPatientPortalGatewayEndpoints();
 app.MapPhase5PublicTenantResolverEndpoints();
 
 app.Run();

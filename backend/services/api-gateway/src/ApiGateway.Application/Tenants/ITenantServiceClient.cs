@@ -50,6 +50,14 @@ public interface ITenantServiceClient
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Forward request đọc trạng thái công khai của một tenant sang Tenant Service.
+    /// </summary>
+    Task<HttpResponseMessage> GetPublicTenantStatusAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Gửi request đổi trạng thái tenant sang Tenant Service.
     /// </summary>
     /// <param name="tenantId">Định danh tenant cần cập nhật.</param>

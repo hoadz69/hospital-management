@@ -217,6 +217,7 @@ public static class Phase4ContractEndpoints
     {
         var templates = endpoints.MapGroup("/api/templates")
             .WithTags("Phase 4 Template Contract")
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireOwnerWhenRoleIsPresentAsync)
             .AllowPlatformScope()
             .RequireRole(RoleNames.OwnerSuperAdmin);
 

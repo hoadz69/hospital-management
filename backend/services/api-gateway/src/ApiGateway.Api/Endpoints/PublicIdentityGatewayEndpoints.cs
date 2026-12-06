@@ -1,4 +1,5 @@
 using ApiGateway.Application.Identity;
+using ApiGateway.Application.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Identity;
 using ClinicSaaS.Observability.Correlation;
@@ -53,6 +54,84 @@ public static class PublicIdentityGatewayEndpoints
             .WithTags("Public Identity")
             .WithName("ApiGatewayClinicAdminLogin")
             .WithSummary("Forwards provider-free Clinic Admin login to Identity Service.");
+
+        var patientAuth = endpoints.MapGroup("/api/public/tenants/{tenantId:guid}/auth")
+            .AllowPlatformScope()
+            .AllowAnonymous()
+            .WithMetadata(new PublicAnonymousForwardingMetadata())
+            .WithTags("Public Patient Auth");
+
+        patientAuth.MapPost("/register", async (
+            Guid tenantId,
+            PatientRegisterRequest request,
+            IIdentityServiceClient identityServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await identityServiceClient.PatientRegisterAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("ApiGatewayPatientRegister")
+            .WithSummary("Forwards patient registration and OTP issuance to Identity Service.");
+
+        patientAuth.MapPost("/login", async (
+            Guid tenantId,
+            PatientLoginRequest request,
+            IIdentityServiceClient identityServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await identityServiceClient.PatientLoginAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("ApiGatewayPatientLogin")
+            .WithSummary("Forwards patient login to Identity Service.");
+
+        patientAuth.MapPost("/forgot-password", async (
+            Guid tenantId,
+            PatientForgotPasswordRequest request,
+            IIdentityServiceClient identityServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await identityServiceClient.PatientForgotPasswordAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("ApiGatewayPatientForgotPassword")
+            .WithSummary("Forwards patient forgot-password OTP generation to Identity Service.");
+
+        patientAuth.MapPost("/verify-otp", async (
+            Guid tenantId,
+            PatientVerifyOtpRequest request,
+            IIdentityServiceClient identityServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await identityServiceClient.PatientVerifyOtpAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("ApiGatewayPatientVerifyOtp")
+            .WithSummary("Forwards patient OTP verification to Identity Service.");
 
         return endpoints;
     }

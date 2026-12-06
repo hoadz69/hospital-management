@@ -141,6 +141,18 @@ public sealed class PublicIdentityGatewayEndpointTests
                     ClaimsMode: "none"))
             });
         }
+
+        public Task<HttpResponseMessage> PatientRegisterAsync(Guid tenantId, PatientRegisterRequest request, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> PatientLoginAsync(Guid tenantId, PatientLoginRequest request, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> PatientForgotPasswordAsync(Guid tenantId, PatientForgotPasswordRequest request, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> PatientVerifyOtpAsync(Guid tenantId, PatientVerifyOtpRequest request, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     private sealed record GatewayFixture(
