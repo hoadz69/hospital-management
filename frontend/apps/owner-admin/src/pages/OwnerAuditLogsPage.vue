@@ -27,7 +27,7 @@ let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let latestRequestId = 0;
 
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+  dataSource.value === "api" ? "Đang đồng bộ nhật ký" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -189,15 +189,15 @@ onBeforeUnmount(() => {
   <div class="audit-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Figma V3 126:300</p>
-        <h2>Nhật ký bảo mật & Kiểm toán Cross-Tenant</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Kiểm toán bảo mật</p>
+        <h2>Nhật ký bảo mật &amp; Kiểm toán đa phòng khám</h2>
         <p class="heading-copy">
-          Theo dõi toàn bộ sự kiện nhạy cảm xuyên tenant: tạo phòng khám, đổi gói, xác minh DNS, refund intent và kiểm toán truy cập dữ liệu PII.
+          Theo dõi toàn bộ sự kiện nhạy cảm trên toàn hệ thống: khởi tạo phòng khám, đổi gói dịch vụ, xác minh DNS, yêu cầu hoàn tiền và truy cập dữ liệu cá nhân.
         </p>
       </div>
       <div class="heading-actions">
         <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
-        <StatusPill label="Tự động che PII / Secret trong payload" tone="success" />
+        <StatusPill label="Tự động ẩn danh dữ liệu nhạy cảm" tone="success" />
         <AppButton
           :label="loading ? 'Đang tải...' : 'Làm mới'"
           variant="secondary"
@@ -215,10 +215,10 @@ onBeforeUnmount(() => {
     />
 
     <section class="kpi-grid" aria-label="Tổng hợp nhật ký bảo mật">
-      <KPITile label="Sự kiện kiểm toán" :value="totalCount" meta="Nhật ký cross-tenant theo bộ lọc" tone="info" />
-      <KPITile label="Mức nghiêm trọng" :value="criticalCount" meta="Refund intent & PII access" tone="danger" />
-      <KPITile label="Truy cập PII" :value="piiCount" meta="Lưu trữ lạnh HIPAA 6 năm" tone="warning" />
-      <KPITile label="Chính sách lưu trữ" value="90d / 6y" meta="90 ngày Linear · 6 năm HIPAA" tone="specialty" />
+      <KPITile label="Sự kiện kiểm toán" :value="totalCount" meta="Nhật ký toàn hệ thống theo bộ lọc" tone="info" />
+      <KPITile label="Mức nghiêm trọng" :value="criticalCount" meta="Hoàn tiền và truy cập hồ sơ y tế" tone="danger" />
+      <KPITile label="Truy cập dữ liệu cá nhân" :value="piiCount" meta="Lưu trữ bảo mật 6 năm" tone="warning" />
+      <KPITile label="Chính sách lưu trữ" value="90 ngày / 6 năm" meta="90 ngày tra cứu nhanh · 6 năm lưu trữ dài hạn" tone="specialty" />
     </section>
 
     <AppCard>
@@ -227,17 +227,17 @@ onBeforeUnmount(() => {
           v-model="searchQuery"
           type="search"
           class="filter-input"
-          placeholder="Tìm theo tenant, actor, correlationId hoặc nội dung..."
+          placeholder="Tìm theo phòng khám, người thực hiện, mã truy vết hoặc nội dung..."
           aria-label="Tìm nhật ký bảo mật"
         />
 
         <select v-model="actionFilter" class="filter-select" aria-label="Lọc theo hành động">
           <option value="all">Tất cả hành động</option>
-          <option value="tenant.created">Tạo tenant</option>
+          <option value="tenant.created">Tạo phòng khám mới</option>
           <option value="plan.changed">Đổi gói dịch vụ</option>
           <option value="domain.dns_verified">Xác minh DNS</option>
           <option value="billing.refund_intent">Yêu cầu hoàn tiền</option>
-          <option value="patient.pii_access">Truy cập dữ liệu PII</option>
+          <option value="patient.pii_access">Truy cập dữ liệu cá nhân</option>
           <option value="platform.settings_updated">Cập nhật cài đặt nền tảng</option>
         </select>
 
@@ -284,17 +284,17 @@ onBeforeUnmount(() => {
             <p class="audit-summary">{{ entry.summary }}</p>
 
             <div class="audit-meta">
-              <span>Tenant: <strong>{{ entry.tenantSlug }}</strong></span>
-              <span>Actor: <code>{{ entry.actor }}</code></span>
-              <span>Trace: <code>{{ entry.correlationId ?? "—" }}</code></span>
+              <span>Phòng khám: <strong>{{ entry.tenantSlug }}</strong></span>
+              <span>Người thực hiện: <code>{{ entry.actor }}</code></span>
+              <span>Mã truy vết: <code>{{ entry.correlationId ?? "—" }}</code></span>
             </div>
           </article>
         </div>
 
-        <aside v-if="selectedEntry" class="payload-panel" aria-label="Chi tiết payload JSON an toàn">
+        <aside v-if="selectedEntry" class="payload-panel" aria-label="Chi tiết dữ liệu JSON đã ẩn danh">
           <div class="payload-header">
             <div>
-              <p class="eyebrow">Sanitized JSON Payload</p>
+              <p class="eyebrow">Dữ liệu chi tiết đã ẩn danh</p>
               <h3>{{ selectedEntry.actionLabel }} · {{ selectedEntry.id }}</h3>
             </div>
             <AppButton label="Sao chép JSON" variant="secondary" @click="copyPayload" />
@@ -309,12 +309,12 @@ onBeforeUnmount(() => {
 
           <div class="payload-meta-grid">
             <div>
-              <span>Tenant</span>
+              <span>Phòng khám</span>
               <strong>{{ selectedEntry.tenantName }}</strong>
             </div>
             <div>
-              <span>Lưu trữ</span>
-              <strong>{{ selectedEntry.retentionPolicy === "6y-hipaa" ? "6 năm HIPAA WORM" : "90 ngày Linear" }}</strong>
+              <span>Chính sách lưu trữ</span>
+              <strong>{{ selectedEntry.retentionPolicy === "6y-hipaa" ? "6 năm lưu trữ dài hạn" : "90 ngày tra cứu nhanh" }}</strong>
             </div>
           </div>
 

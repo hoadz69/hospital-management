@@ -7,12 +7,14 @@ import type {
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel } from "@clinic-saas/ui";
+import { Check, Minus, RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import {
   buildOwnerPlanBulkChangeRequest,
   getBulkChangeTargetPlanState,
   shouldReloadPlanAssignmentsAfterBulkChange
 } from "../components/planModuleCatalogModel";
+import { formatVnd } from "../services/labels";
 import { planCatalogClient } from "../services/planCatalogClient";
 
 const planCatalog = ref<OwnerPlanCatalogItem[]>([]);
@@ -32,7 +34,7 @@ const selectedMrrDiff = computed(() =>
 const bulkChangeTargetState = computed(() => getBulkChangeTargetPlanState(assignments.value));
 
 function formatCurrency(value: number) {
-  return `$${value.toLocaleString("en-US")}`;
+  return formatVnd(value);
 }
 
 function planTone(planCode: TenantPlanCode) {
@@ -49,19 +51,7 @@ function planTone(planCode: TenantPlanCode) {
 
 function moduleSummary(planCode: TenantPlanCode) {
   const includedCount = moduleCatalog.value.filter((module) => module[planCode] !== false).length;
-  return `${includedCount}/${moduleCatalog.value.length} module`;
-}
-
-function formatCell(value: OwnerModuleEntitlement) {
-  if (value === true) {
-    return "✓";
-  }
-
-  if (value === false) {
-    return "—";
-  }
-
-  return value;
+  return `${includedCount}/${moduleCatalog.value.length} tính năng`;
 }
 
 function cellClass(value: OwnerModuleEntitlement) {
@@ -123,7 +113,7 @@ async function loadPlanCatalog() {
     moduleCatalog.value = modules;
     assignments.value = tenantAssignments.map((assignment) => ({ ...assignment }));
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Không tải được Plan & Module Catalog.";
+    loadError.value = error instanceof Error ? error.message : "Không tải được danh mục gói dịch vụ và tính năng.";
   } finally {
     isLoading.value = false;
   }
@@ -133,13 +123,13 @@ async function bulkChangePlan() {
   const selectedCount = selectedAssignments.value.length;
 
   if (selectedCount === 0) {
-    lastBulkAction.value = "Chưa chọn tenant nào để đổi gói.";
+    lastBulkAction.value = "Chưa chọn phòng khám nào để chuyển đổi gói.";
     return;
   }
 
   const request = buildOwnerPlanBulkChangeRequest(
     assignments.value,
-    "Owner Admin A9 plan catalog wiring smoke."
+    "Chuyển đổi gói dịch vụ từ trang Quản lý gói & tính năng."
   );
   if (request === null) {
     lastBulkAction.value = bulkChangeTargetState.value.message;
@@ -153,7 +143,7 @@ async function bulkChangePlan() {
     const response = await planCatalogClient.bulkChangeTenantPlans(request);
     const diffVerb = response.mrrDiff >= 0 ? "tăng" : "giảm";
 
-    lastBulkAction.value = `${response.message} MRR dự kiến ${diffVerb} ${formatCurrency(
+    lastBulkAction.value = `${response.message} Doanh thu định kỳ dự kiến ${diffVerb} ${formatCurrency(
       Math.abs(response.mrrDiff)
     )}.`;
 
@@ -161,7 +151,7 @@ async function bulkChangePlan() {
       await loadPlanCatalog();
     }
   } catch (error) {
-    lastBulkAction.value = error instanceof Error ? error.message : "Không đổi được gói tenant.";
+    lastBulkAction.value = error instanceof Error ? error.message : "Không chuyển đổi được gói dịch vụ.";
   } finally {
     isBulkChanging.value = false;
   }
@@ -176,16 +166,20 @@ onMounted(() => {
   <div class="plans-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Wave A9</p>
-        <h2>Plan & Module Catalog</h2>
+        <p class="eyebrow">Quản trị Nền tảng</p>
+        <h2>Danh mục Gói dịch vụ &amp; Tính năng</h2>
         <p class="heading-copy">
-          Real contract-first catalog cho gói dịch vụ, module entitlement và mock fallback khi API chưa sẵn sàng.
+          Quản lý các gói cước nền tảng, ma trận phân quyền tính năng theo gói và chuyển đổi gói hàng loạt cho các phòng khám.
         </p>
       </div>
-      <AppButton label="Tải lại" variant="secondary" :disabled="isLoading" @click="loadPlanCatalog" />
+      <AppButton label="Tải lại" variant="secondary" :disabled="isLoading" @click="loadPlanCatalog">
+        <template #icon>
+          <RefreshCw :size="15" :stroke-width="2" />
+        </template>
+      </AppButton>
     </section>
 
-    <StatePanel v-if="loadError" title="Không tải được catalog" :description="loadError" tone="danger">
+    <StatePanel v-if="loadError" title="Không tải được danh mục gói" :description="loadError" tone="danger">
       <template #action>
         <AppButton label="Thử lại" variant="secondary" @click="loadPlanCatalog" />
       </template>
@@ -193,33 +187,33 @@ onMounted(() => {
 
     <StatePanel
       v-else-if="isLoading"
-      title="Đang tải Plan & Module Catalog"
-      description="Owner Admin đang gọi BE A.2 contract hoặc mock fallback."
+      title="Đang tải danh mục gói dịch vụ"
+      description="Hệ thống đang đồng bộ danh sách gói cước, bảng quyền tính năng và phân bổ phòng khám."
       tone="loading"
       busy
     />
 
     <template v-else>
       <div class="kpi-grid">
-        <KPITile label="Tổng tenant" :value="totalTenants" meta="Theo plan catalog" tone="info" />
-        <KPITile label="Plan active" :value="planCatalog.length" meta="Starter, Growth, Premium" tone="neutral" />
-        <KPITile label="MRR bảng mẫu" :value="formatCurrency(totalMrr)" meta="Từ assignment contract" tone="warning" />
+        <KPITile label="Tổng phòng khám" :value="totalTenants" meta="Đang sử dụng các gói cước" tone="info" />
+        <KPITile label="Gói đang mở bán" :value="planCatalog.length" meta="Starter, Growth, Premium" tone="neutral" />
+        <KPITile label="Tổng doanh thu gói" :value="formatCurrency(totalMrr)" meta="Theo phân bổ phòng khám hiện tại" tone="primary" />
         <KPITile
-          label="Selected diff"
+          label="Chênh lệch dự kiến"
           :value="formatCurrency(selectedMrrDiff)"
-          meta="Hiệu lực kỳ gia hạn kế tiếp"
+          meta="Áp dụng từ kỳ gia hạn tiếp theo"
           tone="specialty"
         />
       </div>
 
-      <section class="plan-grid" aria-label="Plan cards">
+      <section class="plan-grid" aria-label="Danh sách gói dịch vụ">
         <AppCard
           v-for="plan in planCatalog"
           :key="plan.code"
           class="plan-card"
           :class="[`plan-card--${plan.code}`, { featured: plan.popular }]"
         >
-          <span v-if="plan.popular" class="popular-pill">Most popular</span>
+          <span v-if="plan.popular" class="popular-pill">Phổ biến nhất</span>
           <div class="plan-card__header">
             <h3>{{ plan.name }}</h3>
             <PlanBadge :label="plan.name" :tone="planTone(plan.code)" />
@@ -232,11 +226,11 @@ onMounted(() => {
           <div class="plan-card__footer">
             <span>
               <b>{{ plan.tenantCount }}</b>
-              tenants
+              phòng khám
             </span>
             <span>
               <b>{{ moduleSummary(plan.code) }}</b>
-              enabled
+              được bật
             </span>
           </div>
         </AppCard>
@@ -245,15 +239,15 @@ onMounted(() => {
       <AppCard class="matrix-card" :padded="false">
         <header class="section-heading">
           <div>
-            <h3>Module toggle matrix</h3>
-            <p>12 module x 3 plan, cell là check, giới hạn hoặc chưa bật.</p>
+            <h3>Bảng phân quyền tính năng theo gói</h3>
+            <p>So sánh chi tiết 12 tính năng trên 3 gói dịch vụ: bao gồm, giới hạn hoặc chưa mở.</p>
           </div>
         </header>
 
-        <div class="matrix-table" role="table" aria-label="Module toggle matrix">
+        <div class="matrix-table" role="table" aria-label="Bảng phân quyền tính năng theo gói">
           <div class="matrix-row matrix-row--head" role="row">
-            <span>Module</span>
-            <span>Category</span>
+            <span>Tính năng</span>
+            <span>Nhóm</span>
             <span>Starter</span>
             <span>Growth</span>
             <span>Premium</span>
@@ -261,9 +255,21 @@ onMounted(() => {
           <div v-for="module in moduleCatalog" :key="module.id" class="matrix-row" role="row">
             <strong>{{ module.name }}</strong>
             <span>{{ module.category }}</span>
-            <span :class="cellClass(module.starter)">{{ formatCell(module.starter) }}</span>
-            <span :class="cellClass(module.growth)">{{ formatCell(module.growth) }}</span>
-            <span :class="cellClass(module.premium)">{{ formatCell(module.premium) }}</span>
+            <span :class="cellClass(module.starter)">
+              <Check v-if="module.starter === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+              <Minus v-else-if="module.starter === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+              <template v-else>{{ module.starter }}</template>
+            </span>
+            <span :class="cellClass(module.growth)">
+              <Check v-if="module.growth === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+              <Minus v-else-if="module.growth === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+              <template v-else>{{ module.growth }}</template>
+            </span>
+            <span :class="cellClass(module.premium)">
+              <Check v-if="module.premium === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+              <Minus v-else-if="module.premium === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+              <template v-else>{{ module.premium }}</template>
+            </span>
           </div>
         </div>
       </AppCard>
@@ -271,25 +277,25 @@ onMounted(() => {
       <AppCard class="assignment-card" :padded="false">
         <header class="section-heading assignment-heading">
           <div>
-            <h3>Tenant plan assignment</h3>
+            <h3>Phân bổ &amp; chuyển đổi gói phòng khám</h3>
             <p>{{ bulkChangeTargetState.message }}</p>
           </div>
           <AppButton
-            :label="`Apply change (${bulkChangeTargetState.changedCount})`"
+            :label="`Áp dụng thay đổi (${bulkChangeTargetState.changedCount})`"
             :disabled="!bulkChangeTargetState.canSubmit"
             :loading="isBulkChanging"
             @click="bulkChangePlan"
           />
         </header>
 
-        <div class="assignment-table" role="table" aria-label="Tenant plan assignment">
+        <div class="assignment-table" role="table" aria-label="Bảng phân bổ gói cho phòng khám">
           <div class="assignment-row assignment-row--head" role="row">
-            <span>Tenant</span>
-            <span>Current plan</span>
-            <span>MRR</span>
-            <span>Next renewal</span>
-            <span>Change to</span>
-            <span>Diff</span>
+            <span>Phòng khám</span>
+            <span>Gói hiện tại</span>
+            <span>Doanh thu/tháng</span>
+            <span>Ngày gia hạn kế</span>
+            <span>Chuyển sang gói</span>
+            <span>Chênh lệch</span>
           </div>
           <div v-for="assignment in assignments" :key="assignment.id" class="assignment-row" role="row">
             <label class="tenant-check">
@@ -297,25 +303,17 @@ onMounted(() => {
               <span>{{ assignment.slug }}</span>
             </label>
             <PlanBadge :label="assignment.currentPlanName" :tone="planTone(assignment.currentPlan)" />
-            <strong>{{ formatCurrency(assignment.currentMrr) }}</strong>
+            <strong class="tabular">{{ formatCurrency(assignment.currentMrr) }}</strong>
             <span>{{ assignment.nextRenewal }}</span>
             <select v-model="assignment.targetPlan" :aria-label="`Đổi gói cho ${assignment.slug}`">
               <option v-for="plan in planCatalog" :key="plan.code" :value="plan.code">{{ plan.name }}</option>
             </select>
-            <b :data-tone="diffTone(assignment)">{{ diffLabel(assignment) }}</b>
+            <b :data-tone="diffTone(assignment)" class="tabular">{{ diffLabel(assignment) }}</b>
           </div>
         </div>
 
         <p v-if="lastBulkAction" class="bulk-result" role="status">{{ lastBulkAction }}</p>
       </AppCard>
-
-      <aside class="handoff-note">
-        <strong>BE A.2 contract</strong>
-        <span>
-          Trang này gọi `/api/owner/plans`, `/api/owner/modules`, `/api/owner/tenant-plan-assignments` và
-          bulk-change, vẫn fallback mock trong auto mode khi runtime backend chưa bật.
-        </span>
-      </aside>
     </template>
   </div>
 </template>
@@ -340,11 +338,11 @@ onMounted(() => {
 }
 
 .page-heading {
-  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-status-specialty));
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 75%, var(--color-brand-primary));
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-specialty) 10%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 46%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -355,15 +353,14 @@ onMounted(() => {
 .section-heading p,
 .plan-card h3,
 .plan-card p,
-.bulk-result,
-.handoff-note span {
+.bulk-result {
   margin: 0;
 }
 
 .eyebrow {
-  color: var(--color-status-specialty);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -371,29 +368,23 @@ onMounted(() => {
 .page-heading h2 {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
-  font-size: 30px;
-  font-weight: 900;
-  line-height: 38px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
 }
 
 .heading-copy,
 .section-heading p {
   margin-top: var(--space-1);
-  color: color-mix(in srgb, var(--color-text-secondary) 88%, var(--color-text-primary));
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 22px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
-}
-
-.kpi-grid :deep(.kpi-tile) {
-  min-height: 108px;
-  border-color: color-mix(in srgb, var(--color-border-subtle) 82%, var(--color-status-specialty));
 }
 
 .plan-grid {
@@ -408,51 +399,34 @@ onMounted(() => {
   display: grid;
   align-content: start;
   gap: var(--space-4);
-  border-width: 1.5px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-elevated) 94%, white), var(--color-surface-elevated));
-  box-shadow: 0 16px 36px rgba(16, 42, 67, 0.08);
-  transition:
-    border-color var(--motion-duration-xs) var(--motion-ease-standard),
-    transform var(--motion-duration-xs) var(--motion-ease-standard),
-    box-shadow var(--motion-duration-xs) var(--motion-ease-standard);
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
 .plan-card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-elevation-3);
+  box-shadow: var(--shadow-elevation-2);
 }
 
 .plan-card.featured {
-  border-color: color-mix(in srgb, var(--color-status-specialty) 58%, var(--color-admin-sidebar));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--color-admin-sidebar) 92%, var(--color-status-specialty)), var(--color-admin-sidebar));
-  color: var(--color-surface-elevated);
-  box-shadow: 0 22px 48px rgba(16, 42, 67, 0.22);
-}
-
-.plan-card--starter {
-  border-color: color-mix(in srgb, var(--color-status-info) 42%, var(--color-border-subtle));
-}
-
-.plan-card--premium {
-  border-color: color-mix(in srgb, var(--color-status-warning) 54%, var(--color-border-subtle));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-status-warning) 8%, var(--color-surface-elevated)), var(--color-surface-elevated));
+  border-color: var(--color-brand-primary);
+  background: linear-gradient(145deg, #0f172a, #0f766e);
+  color: #ffffff;
 }
 
 .popular-pill {
   justify-self: start;
   border-radius: var(--radius-pill);
   padding: 4px 10px;
-  background: var(--color-brand-accent);
-  color: var(--color-text-primary);
-  font-size: 10px;
-  font-weight: 900;
-  text-transform: uppercase;
+  background: #2dd4bf;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .plan-card h3 {
   color: inherit;
-  font-size: 24px;
-  font-weight: 900;
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .plan-price {
@@ -462,23 +436,26 @@ onMounted(() => {
 }
 
 .plan-price strong {
-  color: var(--color-brand-accent);
-  font-size: 34px;
-  font-weight: 950;
-  line-height: 40px;
+  color: var(--color-brand-primary);
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-card.featured .plan-price strong {
+  color: #5eead4;
 }
 
 .plan-price span {
-  color: color-mix(in srgb, currentColor 86%, transparent);
-  font-size: 14px;
-  font-weight: 850;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .plan-card p,
 .plan-card__footer span {
-  color: color-mix(in srgb, currentColor 86%, transparent);
+  color: color-mix(in srgb, currentColor 82%, transparent);
   font-size: 13px;
-  font-weight: 700;
   line-height: 20px;
 }
 
@@ -495,26 +472,25 @@ onMounted(() => {
 
 .plan-card__footer b {
   color: inherit;
-  font-size: 18px;
-  font-weight: 950;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .matrix-card,
 .assignment-card {
   overflow: hidden;
-  border: 1.5px solid color-mix(in srgb, var(--color-border-subtle) 80%, var(--color-text-secondary));
-  box-shadow: 0 18px 44px rgba(16, 42, 67, 0.08);
 }
 
 .section-heading {
   padding: var(--space-5) var(--space-6);
-  background: linear-gradient(180deg, var(--color-surface-elevated), color-mix(in srgb, var(--color-surface-muted) 70%, var(--color-surface-elevated)));
+  background: var(--color-surface-page);
 }
 
 .section-heading h3 {
   color: var(--color-text-primary);
-  font-size: 20px;
-  font-weight: 900;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .matrix-table,
@@ -529,38 +505,32 @@ onMounted(() => {
   display: grid;
   align-items: center;
   gap: var(--space-3);
-  border-top: 1px solid color-mix(in srgb, var(--color-border-subtle) 84%, var(--color-text-secondary));
+  border-top: 1px solid var(--color-border-subtle);
   padding: 14px var(--space-6);
-  color: color-mix(in srgb, var(--color-text-secondary) 92%, var(--color-text-primary));
+  color: var(--color-text-secondary);
   font-size: 13px;
-  font-weight: 700;
 }
 
 .matrix-row:not(.matrix-row--head):hover,
 .assignment-row:not(.assignment-row--head):hover {
-  background: color-mix(in srgb, var(--color-status-specialty) 7%, var(--color-surface-elevated));
-}
-
-.matrix-row:nth-child(even),
-.assignment-row:nth-child(even) {
-  background: color-mix(in srgb, var(--color-surface-muted) 45%, transparent);
+  background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
 .matrix-row {
-  grid-template-columns: minmax(180px, 1.35fr) minmax(120px, 0.8fr) repeat(3, minmax(110px, 1fr));
+  grid-template-columns: minmax(180px, 1.35fr) minmax(120px, 0.8fr) repeat(3, minmax(120px, 1fr));
 }
 
 .assignment-row {
-  grid-template-columns: minmax(180px, 1.35fr) minmax(120px, 0.85fr) minmax(80px, 0.6fr) minmax(110px, 0.8fr) minmax(120px, 0.8fr) minmax(80px, 0.6fr);
+  grid-template-columns: minmax(180px, 1.35fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) minmax(130px, 0.85fr) minmax(100px, 0.7fr);
 }
 
 .matrix-row--head,
 .assignment-row--head {
   border-top: 0;
-  background: color-mix(in srgb, var(--color-admin-sidebar) 9%, var(--color-surface-muted));
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 900;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -570,6 +540,10 @@ onMounted(() => {
   color: var(--color-text-primary);
 }
 
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 .matrix-row .is-included {
   width: 26px;
   height: 26px;
@@ -577,8 +551,7 @@ onMounted(() => {
   place-items: center;
   border-radius: var(--radius-pill);
   background: var(--color-status-success);
-  color: var(--color-surface-elevated);
-  font-weight: 900;
+  color: #ffffff;
 }
 
 .matrix-row .is-muted {
@@ -587,48 +560,47 @@ onMounted(() => {
   display: inline-grid;
   place-items: center;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-text-muted) 14%, transparent);
-  color: color-mix(in srgb, var(--color-text-muted) 82%, var(--color-text-primary));
-  font-size: 18px;
-  font-weight: 900;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
 }
 
 .matrix-row .is-limit {
   justify-self: start;
   border-radius: var(--radius-pill);
-  padding: 5px 10px;
-  background: color-mix(in srgb, var(--color-status-info) 13%, var(--color-surface-elevated));
-  color: color-mix(in srgb, var(--color-status-info) 74%, var(--color-text-primary));
-  font-weight: 900;
+  padding: 4px 10px;
+  background: var(--color-surface-teal-soft, #ccfbf1);
+  color: var(--color-brand-primary-strong, #0f766e);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .tenant-check {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .tenant-check input {
   width: 16px;
   height: 16px;
-  accent-color: var(--color-status-specialty);
+  accent-color: var(--color-brand-primary);
 }
 
 select {
-  min-height: 32px;
-  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 76%, var(--color-text-secondary));
+  min-height: 36px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
   border-radius: 8px;
   padding: 0 var(--space-2);
-  background: var(--color-surface-elevated);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 b[data-tone="positive"] {
-  color: color-mix(in srgb, var(--color-status-success) 76%, var(--color-text-primary));
+  color: var(--color-status-success);
 }
 
 b[data-tone="negative"] {
@@ -636,36 +608,16 @@ b[data-tone="negative"] {
 }
 
 b[data-tone="neutral"] {
-  color: color-mix(in srgb, var(--color-text-muted) 78%, var(--color-text-primary));
+  color: var(--color-text-muted);
 }
 
 .bulk-result {
-  border-top: 1px solid color-mix(in srgb, var(--color-status-specialty) 24%, var(--color-border-subtle));
+  border-top: 1px solid rgba(13, 148, 136, 0.2);
   padding: var(--space-4) var(--space-5);
-  background: color-mix(in srgb, var(--color-status-specialty) 13%, var(--color-surface-elevated));
-  color: color-mix(in srgb, var(--color-status-specialty) 76%, var(--color-text-primary));
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.handoff-note {
-  display: grid;
-  gap: var(--space-1);
-  border: 1px solid color-mix(in srgb, var(--color-status-warning) 42%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-4);
-  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-elevated));
-}
-
-.handoff-note strong {
-  color: var(--color-text-primary);
+  background: var(--color-surface-hero-mint, #f0fdfa);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 13px;
-}
-
-.handoff-note span {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  font-weight: 600;
 }
 
 @media (max-width: 1180px) {
@@ -688,76 +640,6 @@ b[data-tone="neutral"] {
 
   .kpi-grid {
     grid-template-columns: 1fr;
-  }
-
-  .page-heading h2 {
-    font-size: 26px;
-    line-height: 32px;
-  }
-
-  .page-heading :deep(.app-button),
-  .assignment-heading :deep(.app-button) {
-    width: 100%;
-  }
-
-  .plan-card {
-    min-height: 0;
-  }
-
-  .section-heading {
-    padding: var(--space-4);
-  }
-
-  .matrix-table,
-  .assignment-table {
-    overflow-x: visible;
-  }
-
-  .matrix-row--head,
-  .assignment-row--head {
-    display: none;
-  }
-
-  .matrix-row,
-  .assignment-row {
-    min-width: 0;
-    grid-template-columns: 1fr;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    font-size: 13px;
-  }
-
-  .matrix-row {
-    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, max-content));
-  }
-
-  .matrix-row strong,
-  .matrix-row > span:nth-child(2) {
-    grid-column: 1 / -1;
-  }
-
-  .matrix-row > span:nth-child(2) {
-    color: var(--color-text-secondary);
-    font-size: 12px;
-    font-weight: 800;
-  }
-
-  .assignment-row {
-    border: 1px solid color-mix(in srgb, var(--color-border-subtle) 84%, var(--color-text-secondary));
-    border-radius: var(--radius-card);
-    margin: var(--space-3) var(--space-4);
-    background: var(--color-surface-elevated);
-  }
-
-  .assignment-row > span,
-  .assignment-row > strong,
-  .assignment-row > b,
-  .assignment-row > select {
-    width: 100%;
-  }
-
-  .tenant-check {
-    justify-content: space-between;
   }
 }
 </style>

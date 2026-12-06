@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { AppButton, StatePanel, StatusPill, useFocusTrap } from "@clinic-saas/ui";
+import { X } from "lucide-vue-next";
 import { computed, nextTick, ref, watch } from "vue";
 
 export type TenantAuditEventType = "lifecycle" | "domain" | "plan" | "mock";
@@ -80,18 +81,18 @@ function matchesDateFilter(value: string, filter: DateFilter) {
 
 function eventTypeLabel(type: TenantAuditEventType) {
   if (type === "lifecycle") {
-    return "Lifecycle";
+    return "Vòng đời";
   }
 
   if (type === "domain") {
-    return "Domain";
+    return "Tên miền";
   }
 
   if (type === "plan") {
-    return "Plan";
+    return "Gói dịch vụ";
   }
 
-  return "Mock";
+  return "Hệ thống";
 }
 
 function eventTone(outcome: TenantAuditEvent["outcome"]) {
@@ -145,27 +146,29 @@ watch(
       <aside ref="drawerRef" class="audit-drawer" role="dialog" aria-modal="true" aria-labelledby="tenant-audit-title" tabindex="-1">
         <header class="audit-header">
           <div>
-            <p class="eyebrow">Audit log</p>
+            <p class="eyebrow">Nhật ký hoạt động</p>
             <h2 id="tenant-audit-title">{{ tenantName }}</h2>
-            <span>{{ tenantSlug }} · {{ events.length }} sự kiện mock</span>
+            <span>{{ tenantSlug }} · {{ events.length }} sự kiện gần đây</span>
           </div>
-          <button type="button" class="close-button" aria-label="Đóng audit log" @click="$emit('close')">×</button>
+          <button type="button" class="close-button" aria-label="Đóng nhật ký hoạt động" @click="$emit('close')">
+            <X :size="18" :stroke-width="2" aria-hidden="true" />
+          </button>
         </header>
 
         <div class="audit-toolbar">
           <label>
-            <span>Loại</span>
+            <span>Loại sự kiện</span>
             <select v-model="typeFilter">
               <option value="all">Tất cả</option>
-              <option value="lifecycle">Lifecycle</option>
-              <option value="domain">Domain</option>
-              <option value="plan">Plan</option>
-              <option value="mock">Mock</option>
+              <option value="lifecycle">Vòng đời phòng khám</option>
+              <option value="domain">Tên miền &amp; SSL</option>
+              <option value="plan">Gói dịch vụ</option>
+              <option value="mock">Hệ thống</option>
             </select>
           </label>
 
           <label>
-            <span>Actor</span>
+            <span>Người thực hiện</span>
             <select v-model="actorFilter">
               <option v-for="actor in actorOptions" :key="actor" :value="actor">
                 {{ actor === "all" ? "Tất cả" : actor }}
@@ -185,19 +188,19 @@ watch(
         </div>
 
         <div class="audit-actions">
-          <AppButton label="Refresh" variant="secondary" :loading="loading" @click="$emit('refresh')" />
-          <AppButton label="Xóa filter" variant="ghost" @click="resetFilters" />
+          <AppButton label="Làm mới" variant="secondary" :loading="loading" @click="$emit('refresh')" />
+          <AppButton label="Xóa bộ lọc" variant="ghost" @click="resetFilters" />
         </div>
 
         <StatePanel
           v-if="loading"
-          title="Đang tải audit log"
-          description="Owner Admin đang lấy mock tenant audit events từ local state."
+          title="Đang tải nhật ký hoạt động"
+          description="Hệ thống đang đồng bộ lịch sử thao tác của phòng khám."
           tone="loading"
           busy
         />
 
-        <StatePanel v-else-if="error" title="Không tải được audit log" :description="error" tone="danger">
+        <StatePanel v-else-if="error" title="Không tải được nhật ký hoạt động" :description="error" tone="danger">
           <template #action>
             <AppButton label="Thử lại" variant="secondary" @click="$emit('refresh')" />
           </template>
@@ -205,12 +208,12 @@ watch(
 
         <StatePanel
           v-else-if="filteredEvents.length === 0"
-          title="Không có audit event phù hợp"
-          description="Thay đổi filter để xem lifecycle, domain hoặc plan events khác."
+          title="Không có sự kiện phù hợp"
+          description="Thay đổi điều kiện lọc để xem các sự kiện về vòng đời, tên miền hoặc gói dịch vụ."
           tone="neutral"
         />
 
-        <ol v-else class="audit-list" aria-label="Tenant audit timeline">
+        <ol v-else class="audit-list" aria-label="Dòng thời gian nhật ký phòng khám">
           <li v-for="event in filteredEvents" :key="event.id" class="audit-event">
             <div class="event-marker" :data-tone="event.outcome" aria-hidden="true"></div>
             <article>

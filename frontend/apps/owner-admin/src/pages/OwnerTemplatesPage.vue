@@ -11,20 +11,26 @@ type TemplateApplyMode = "Full" | "Style-only" | "Content-only";
 const applyModes: { code: TemplateApplyMode; title: string; helper: string }[] = [
   {
     code: "Full",
-    title: "Full (Toàn phần)",
-    helper: "Áp dụng toàn bộ bảng màu, bố cục section, module mặc định và nội dung khung chuyên khoa."
+    title: "Toàn phần",
+    helper: "Áp dụng toàn bộ bảng màu, bố cục khối trang, tính năng mặc định và nội dung gợi ý theo chuyên khoa."
   },
   {
     code: "Style-only",
-    title: "Style-only (Chỉ giao diện)",
-    helper: "Chỉ cập nhật màu chủ đạo, typography và khoảng cách V3; giữ nguyên toàn bộ nội dung hiện tại."
+    title: "Chỉ giao diện",
+    helper: "Chỉ cập nhật màu chủ đạo, kiểu chữ và khoảng cách; giữ nguyên toàn bộ nội dung hiện tại của phòng khám."
   },
   {
     code: "Content-only",
-    title: "Content-only (Chỉ khung nội dung)",
-    helper: "Nạp cấu trúc trang và văn bản gợi ý theo chuyên khoa; giữ nguyên bộ nhận diện màu của phòng khám."
+    title: "Chỉ khung nội dung",
+    helper: "Nạp cấu trúc trang và nội dung gợi ý theo chuyên khoa; giữ nguyên bộ nhận diện thương hiệu của phòng khám."
   }
 ];
+
+function applyModeLabel(code: TemplateApplyMode): string {
+  if (code === "Full") return "Toàn phần";
+  if (code === "Style-only") return "Chỉ giao diện";
+  return "Chỉ khung nội dung";
+}
 
 const templates = ref<OwnerTemplateLibraryItem[]>([]);
 const totalTemplatesCount = ref(0);
@@ -39,7 +45,7 @@ const selectedTemplateKey = ref<string>("");
 const applyNotice = ref<string | null>(null);
 
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+  dataSource.value === "api" ? "Đang đồng bộ" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -109,7 +115,7 @@ async function loadTemplates() {
 
 function previewApplyTemplate(template: OwnerTemplateLibraryItem) {
   selectedTemplateKey.value = template.templateKey;
-  applyNotice.value = `Đã chọn mẫu "${template.name}" (${template.templateKey}) ở chế độ ${selectedApplyMode.value}. Sẵn sàng áp dụng khi tạo phòng khám mới hoặc cập nhật tenant trong Website Builder.`;
+  applyNotice.value = `Đã chọn mẫu "${template.name}" ở chế độ ${applyModeLabel(selectedApplyMode.value)}. Sẵn sàng áp dụng khi khởi tạo phòng khám mới hoặc cập nhật tại Thiết kế Website.`;
 }
 
 onMounted(() => {
@@ -121,10 +127,10 @@ onMounted(() => {
   <div class="templates-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Global Template Library</p>
-        <h2>Thư viện Mẫu giao diện chuyên khoa</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Kho giao diện mẫu</p>
+        <h2>Kho giao diện mẫu chuyên khoa y tế</h2>
         <p class="heading-copy">
-          Quản lý 6 mẫu giao diện chuẩn Design Tokens V3 cho hệ thống phòng khám đa chuyên khoa và kiểm soát chế độ áp dụng an toàn.
+          Quản lý 6 mẫu giao diện chuyên khoa chuẩn thiết kế y khoa và lựa chọn chế độ áp dụng an toàn cho từng phòng khám.
         </p>
       </div>
       <div class="heading-actions">
@@ -150,13 +156,13 @@ onMounted(() => {
 
     <section class="kpi-grid" aria-label="Thống kê thư viện mẫu">
       <KPITile
-        label="Tổng mẫu V3"
+        label="Tổng mẫu giao diện"
         :value="totalTemplatesCount || templates.length"
         meta="5 chuyên khoa + 1 tùy chỉnh"
         tone="info"
       />
       <KPITile
-        label="Tenant đang sử dụng"
+        label="Phòng khám đang dùng"
         :value="totalTenantsUsingTemplates"
         meta="Phủ toàn bộ phòng khám đang hoạt động"
         tone="success"
@@ -167,7 +173,7 @@ onMounted(() => {
         :meta="mostPopularTemplate ? `${mostPopularTemplate.activeTenantCount} phòng khám sử dụng` : 'Chưa có dữ liệu'"
         tone="specialty"
       />
-      <KPITile label="Chế độ áp dụng" :value="selectedApplyMode" meta="Full · Style-only · Content-only" tone="warning" />
+      <KPITile label="Chế độ áp dụng" :value="applyModeLabel(selectedApplyMode)" meta="Toàn phần · Giao diện · Nội dung" tone="warning" />
     </section>
 
     <AppCard>
@@ -176,7 +182,7 @@ onMounted(() => {
           v-model="searchQuery"
           type="search"
           class="search-input"
-          placeholder="Tìm mẫu theo tên chuyên khoa hoặc mã template..."
+          placeholder="Tìm mẫu theo tên chuyên khoa hoặc mã mẫu..."
           aria-label="Tìm mẫu giao diện"
         />
         <div class="mode-pills" role="radiogroup" aria-label="Chế độ áp dụng mẫu">
@@ -258,7 +264,7 @@ onMounted(() => {
               <p class="specialty">{{ template.specialty }}</p>
             </div>
             <PlanBadge
-              :label="`${template.activeTenantCount} tenants`"
+              :label="`${template.activeTenantCount} phòng khám`"
               :tone="template.featured ? 'primary' : 'neutral'"
             />
           </div>
@@ -266,7 +272,7 @@ onMounted(() => {
           <p class="tagline">{{ template.tagline }}</p>
 
           <div class="modules-block">
-            <span class="block-label">Modules mặc định ({{ template.defaultModules.length }})</span>
+            <span class="block-label">Tính năng mặc định ({{ template.defaultModules.length }})</span>
             <div class="chips">
               <StatusPill
                 v-for="moduleCode in template.defaultModules"
@@ -280,7 +286,7 @@ onMounted(() => {
           <div class="template-footer">
             <span class="version-label">Phiên bản {{ template.version }}</span>
             <AppButton
-              :label="selectedTemplate?.templateKey === template.templateKey ? 'Đang chọn xem trước' : `Chọn (${selectedApplyMode})`"
+              :label="selectedTemplate?.templateKey === template.templateKey ? 'Đang chọn xem trước' : `Chọn (${applyModeLabel(selectedApplyMode)})`"
               :variant="selectedTemplate?.templateKey === template.templateKey ? 'primary' : 'secondary'"
               @click="previewApplyTemplate(template)"
             />
@@ -293,7 +299,7 @@ onMounted(() => {
       <div class="detail-head">
         <div>
           <p class="eyebrow">Cấu trúc mẫu đang chọn</p>
-          <h3>{{ selectedTemplate.name }} · Chế độ {{ selectedApplyMode }}</h3>
+          <h3>{{ selectedTemplate.name }} · Chế độ {{ applyModeLabel(selectedApplyMode) }}</h3>
         </div>
         <StatusPill :label="`${selectedTemplate.activeTenantCount} phòng khám đang chạy`" tone="success" />
       </div>
@@ -302,7 +308,7 @@ onMounted(() => {
         <article v-for="(sectionName, index) in selectedTemplate.sections" :key="sectionName" class="section-tile">
           <span class="section-index">0{{ index + 1 }}</span>
           <strong>{{ sectionName }}</strong>
-          <small>Tương thích chế độ {{ selectedApplyMode }}</small>
+          <small>Tương thích chế độ {{ applyModeLabel(selectedApplyMode) }}</small>
         </article>
       </div>
     </AppCard>

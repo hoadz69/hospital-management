@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Full-screen Owner Admin onboarding theo V3 missing frame.
-// Tenant create chạy trước, các bước template/logo/domain/invite được ghi nhận bằng operation-intent provider-free.
+// Quy trình khởi tạo phòng khám mới toàn màn hình gồm 5 bước, luôn giữ nút quay lại và breadcrumb rõ ràng.
 import { isApiConflictError } from "@clinic-saas/api-client";
 import type { ApiConflictError, TenantConflictField, TenantPlanCode } from "@clinic-saas/shared-types";
 import { AppButton, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { ArrowLeft, Check, ChevronRight, HeartPulse } from "lucide-vue-next";
 import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
@@ -26,7 +26,7 @@ const submitting = ref(false);
 const conflict = ref<ApiConflictError | undefined>();
 const error = ref<string | null>(null);
 const statusMessage = ref(
-  "Tenant API tạo phòng khám; template, logo, custom domain và email invite sẽ được queue bằng onboarding operation intents."
+  "Hoàn tất 5 bước bên dưới để khởi tạo phòng khám mới, cấp tên miền phụ và gửi thư mời quản trị viên."
 );
 
 const activeStep = computed(() => ownerOnboardingSteps[activeStepIndex.value]);
@@ -36,6 +36,12 @@ const conflictFields = computed(() => conflict.value?.fields ?? []);
 const progressLabel = computed(() => `Bước ${activeStepIndex.value + 1}/${ownerOnboardingSteps.length} · ${activeStep.value.label}`);
 const canGoBack = computed(() => activeStepIndex.value > 0 && !submitting.value);
 const canGoNext = computed(() => isStepValid(activeStepIndex.value) && !submitting.value);
+
+const conflictFieldLabels: Record<TenantConflictField, string> = {
+  slug: "Mã định danh",
+  contactEmail: "Email liên hệ",
+  defaultDomainName: "Tên miền phụ mặc định"
+};
 
 function fieldHasConflict(field: TenantConflictField) {
   return conflictFields.value.includes(field);
@@ -57,13 +63,13 @@ function selectTemplate(templateId: string) {
 
 function skipTemplateStep() {
   draft.selectedTemplateId = "";
-  statusMessage.value = "Bỏ qua template: tenant sẽ dùng website draft trống cho tới khi template-service được wire.";
+  statusMessage.value = "Đã bỏ qua bước chọn mẫu: phòng khám sẽ bắt đầu với khung trang trống và có thể đổi mẫu bất cứ lúc nào.";
   next();
 }
 
 function skipCustomDomain() {
   draft.customDomainName = "";
-  statusMessage.value = "Bỏ qua custom domain: chỉ gửi default subdomain hiện tại vào Tenant API.";
+  statusMessage.value = "Đã bỏ qua tên miền riêng: phòng khám sẽ sử dụng tên miền phụ mặc định trước.";
   next();
 }
 
@@ -71,7 +77,7 @@ function handleLogoChange(event: Event) {
   const input = event.target as HTMLInputElement;
   draft.logoFileName = input.files?.[0]?.name ?? "";
   if (draft.logoFileName) {
-    statusMessage.value = `${draft.logoFileName}: logo chỉ được giữ trong UI draft, chưa upload media.`;
+    statusMessage.value = `Đã ghi nhận tệp logo ${draft.logoFileName} cho hồ sơ khởi tạo phòng khám.`;
   }
 }
 
@@ -124,11 +130,11 @@ function focusConflictStep(fields: TenantConflictField[]) {
 }
 
 function requestedBy() {
-  return "Owner Admin UI";
+  return "Quản trị viên Nền tảng";
 }
 
 function operationReason(action: string) {
-  return `${action} requested from Owner Admin onboarding wizard`;
+  return `Yêu cầu ${action} từ trình khởi tạo phòng khám mới`;
 }
 
 async function queueOnboardingOperations(tenantId: string) {
@@ -138,7 +144,7 @@ async function queueOnboardingOperations(tenantId: string) {
   if (draft.selectedTemplateId.trim() !== "") {
     operations.push(ownerOnboardingClient.requestTemplateApply(tenantId, {
       templateId: draft.selectedTemplateId.trim(),
-      reason: operationReason("Template apply"),
+      reason: operationReason("áp dụng mẫu giao diện"),
       requestedBy: requestedByValue
     }));
   }
@@ -146,7 +152,7 @@ async function queueOnboardingOperations(tenantId: string) {
   if (draft.logoFileName.trim() !== "") {
     operations.push(ownerOnboardingClient.requestLogoUpload(tenantId, {
       logoFileName: draft.logoFileName.trim(),
-      reason: operationReason("Logo metadata intake"),
+      reason: operationReason("tiếp nhận logo phòng khám"),
       requestedBy: requestedByValue
     }));
   }
@@ -154,7 +160,7 @@ async function queueOnboardingOperations(tenantId: string) {
   if (draft.customDomainName.trim() !== "") {
     operations.push(ownerOnboardingClient.requestCustomDomain(tenantId, {
       customDomainName: draft.customDomainName.trim(),
-      reason: operationReason("Custom domain intake"),
+      reason: operationReason("cấu hình tên miền riêng"),
       requestedBy: requestedByValue
     }));
   }
@@ -162,7 +168,7 @@ async function queueOnboardingOperations(tenantId: string) {
   if (draft.contactEmail.trim() !== "") {
     operations.push(ownerOnboardingClient.requestAdminInvite(tenantId, {
       inviteEmail: draft.contactEmail.trim(),
-      reason: operationReason("Clinic Admin invite"),
+      reason: operationReason("gửi thư mời quản trị viên phòng khám"),
       requestedBy: requestedByValue
     }));
   }
@@ -180,23 +186,23 @@ async function activateClinic() {
   submitting.value = true;
   conflict.value = undefined;
   error.value = null;
-  statusMessage.value = "Đang tạo tenant và queue onboarding operation intents.";
+  statusMessage.value = "Đang khởi tạo hồ sơ phòng khám và xếp lịch thiết lập tự động...";
 
   try {
     const tenant = await tenantClient.createTenant(buildTenantCreateRequest(draft));
     const operationCount = await queueOnboardingOperations(tenant.id);
-    statusMessage.value = `${tenant.displayName} đã được tạo. Đã queue ${operationCount} onboarding operation intents.`;
+    statusMessage.value = `Đã khởi tạo ${tenant.displayName} thành công cùng ${operationCount} tác vụ thiết lập ban đầu.`;
     await router.push(`/clinics/${tenant.id}`);
   } catch (createError) {
     if (isApiConflictError(createError)) {
       const apiConflict = createError as ApiConflictError;
       conflict.value = apiConflict;
       focusConflictStep(apiConflict.fields);
-      statusMessage.value = "Tenant API trả 409; dữ liệu wizard được giữ nguyên để Owner Admin chỉnh field trùng.";
+      statusMessage.value = "Thông tin bị trùng với phòng khám khác; dữ liệu đã nhập vẫn được giữ nguyên để bạn điều chỉnh.";
       return;
     }
 
-    error.value = createError instanceof Error ? createError.message : "Không kích hoạt hoặc queue onboarding được phòng khám.";
+    error.value = createError instanceof Error ? createError.message : "Không thể kích hoạt phòng khám mới. Vui lòng thử lại.";
   } finally {
     submitting.value = false;
   }
@@ -206,23 +212,40 @@ async function activateClinic() {
 <template>
   <main class="onboarding-page">
     <header class="onboarding-topbar">
-      <RouterLink to="/clinics" class="brand-link">
-        <span class="brand-mark">+</span>
-        <strong>ClinicOS Owner</strong>
-      </RouterLink>
-      <div class="topbar-actions">
-        <span class="progress-pill">{{ progressLabel }}</span>
-        <RouterLink to="/clinics">
-          <AppButton label="Thoát" variant="secondary" />
+      <div class="topbar-left">
+        <RouterLink to="/clinics" class="back-link">
+          <AppButton label="Quay lại Danh sách phòng khám" variant="secondary" size="sm">
+            <template #icon>
+              <ArrowLeft :size="15" :stroke-width="2" />
+            </template>
+          </AppButton>
         </RouterLink>
+
+        <nav class="topbar-breadcrumb" aria-label="Đường dẫn điều hướng">
+          <RouterLink to="/dashboard">Quản trị Nền tảng</RouterLink>
+          <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+          <RouterLink to="/clinics">Phòng khám</RouterLink>
+          <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+          <span aria-current="page">Tạo phòng khám mới</span>
+        </nav>
+      </div>
+
+      <div class="topbar-actions">
+        <RouterLink to="/dashboard" class="brand-link" aria-label="ClinicOS Quản trị Nền tảng">
+          <span class="brand-mark" aria-hidden="true">
+            <HeartPulse :size="16" :stroke-width="2.2" />
+          </span>
+          <strong>ClinicOS</strong>
+        </RouterLink>
+        <span class="progress-pill">{{ progressLabel }}</span>
       </div>
     </header>
 
     <section class="wizard-shell">
-      <aside class="wizard-rail" aria-label="Onboarding steps">
-        <p class="eyebrow">Clinic setup</p>
-        <h1>Onboarding Wizard</h1>
-        <p class="rail-copy">Thiết lập tenant mới trong 5 bước, chỉ persist các trường Tenant API hiện hỗ trợ.</p>
+      <aside class="wizard-rail" aria-label="Các bước khởi tạo phòng khám">
+        <p class="eyebrow">Khởi tạo cơ sở y tế</p>
+        <h1>Thiết lập phòng khám mới — 5 bước</h1>
+        <p class="rail-copy">Điền thông tin cơ sở, chọn gói dịch vụ, mẫu giao diện và tên miền để sẵn sàng vận hành.</p>
 
         <div class="stepper">
           <button
@@ -235,7 +258,10 @@ async function activateClinic() {
             :aria-label="`${step.label}: bước ${index + 1} trên ${ownerOnboardingSteps.length}`"
             @click="activeStepIndex = index"
           >
-            <span>{{ activeStepIndex > index ? "OK" : index + 1 }}</span>
+            <span class="step-badge">
+              <Check v-if="activeStepIndex > index" :size="16" :stroke-width="2.4" aria-hidden="true" />
+              <template v-else>{{ index + 1 }}</template>
+            </span>
             <strong>{{ step.label }}</strong>
             <small>{{ step.shortLabel }}</small>
           </button>
@@ -248,10 +274,10 @@ async function activateClinic() {
             <p class="eyebrow">{{ progressLabel }}</p>
             <h2>{{ activeStep.label }}</h2>
           </div>
-        <StatusPill label="API-backed onboarding" tone="success" />
+          <StatusPill label="Tự động đồng bộ" tone="success" />
         </div>
 
-        <StatePanel v-if="error" title="Không kích hoạt được phòng khám" :description="error" tone="danger">
+        <StatePanel v-if="error" title="Không thể kích hoạt phòng khám" :description="error" tone="danger">
           <template #action>
             <AppButton label="Đóng" variant="secondary" @click="error = null" />
           </template>
@@ -259,14 +285,14 @@ async function activateClinic() {
 
         <StatePanel
           v-if="conflict"
-          title="Trùng dữ liệu tenant"
-          :description="`Tenant API trả 409 cho field: ${conflict.fields.join(', ')}.`"
+          title="Thông tin phòng khám bị trùng"
+          :description="`Các trường sau đã tồn tại trên hệ thống: ${conflict.fields.map((field) => conflictFieldLabels[field] ?? field).join(', ')}.`"
           tone="warning"
         />
 
         <section v-if="activeStep.id === 'clinic'" class="form-grid">
           <label :class="{ conflict: fieldHasConflict('slug') }">
-            <span>Slug tenant</span>
+            <span>Mã định danh (đường dẫn)</span>
             <input
               :value="draft.slug"
               required
@@ -279,19 +305,19 @@ async function activateClinic() {
             <input v-model="draft.displayName" required />
           </label>
           <label>
-            <span>Tên phòng khám</span>
+            <span>Tên pháp lý phòng khám</span>
             <input v-model="draft.clinicName" required />
           </label>
           <label>
-            <span>Chuyên khoa</span>
+            <span>Chuyên khoa chính</span>
             <input v-model="draft.specialty" required />
           </label>
           <label>
-            <span>Chủ sở hữu</span>
+            <span>Người đại diện / Chủ phòng khám</span>
             <input v-model="draft.ownerName" required />
           </label>
           <label :class="{ conflict: fieldHasConflict('contactEmail') }">
-            <span>Email liên hệ</span>
+            <span>Email quản trị liên hệ</span>
             <input v-model="draft.contactEmail" type="email" required :aria-invalid="fieldHasConflict('contactEmail')" />
           </label>
           <label>
@@ -299,11 +325,11 @@ async function activateClinic() {
             <input v-model="draft.phoneNumber" required />
           </label>
           <label>
-            <span>Logo upload</span>
+            <span>Tải lên logo phòng khám</span>
             <input type="file" accept="image/png,image/jpeg,image/webp" @change="handleLogoChange" />
           </label>
           <label class="wide">
-            <span>Địa chỉ</span>
+            <span>Địa chỉ phòng khám</span>
             <input v-model="draft.addressLine" required />
           </label>
         </section>
@@ -327,8 +353,8 @@ async function activateClinic() {
 
         <section v-else-if="activeStep.id === 'template'" class="template-section">
           <div class="optional-row">
-            <p>Template selection sẽ queue operation-intent; template-service apply side effect vẫn là worker/provider bước sau.</p>
-            <AppButton label="Skip cấu hình" variant="secondary" @click="skipTemplateStep" />
+            <p>Chọn trước một mẫu giao diện theo chuyên khoa hoặc bỏ qua để phòng khám tự thiết kế sau.</p>
+            <AppButton label="Bỏ qua bước này" variant="secondary" @click="skipTemplateStep" />
           </div>
           <div class="template-grid">
             <button
@@ -350,20 +376,20 @@ async function activateClinic() {
 
         <section v-else-if="activeStep.id === 'domain'" class="form-grid">
           <label :class="{ conflict: fieldHasConflict('defaultDomainName') }">
-            <span>Auto subdomain</span>
+            <span>Tên miền phụ mặc định</span>
             <input v-model="draft.defaultDomainName" required :aria-invalid="fieldHasConflict('defaultDomainName')" />
           </label>
           <label>
-            <span>Custom domain tùy chọn</span>
-            <input v-model="draft.customDomainName" placeholder="clinic.example.com" />
+            <span>Tên miền riêng (tùy chọn)</span>
+            <input v-model="draft.customDomainName" placeholder="phongkhamcuaban.vn" />
           </label>
           <div class="domain-note wide">
-            <strong>Domain handoff</strong>
+            <strong>Hướng dẫn cấu hình tên miền</strong>
             <p>
-              Submit gửi default subdomain vào Tenant API và queue custom-domain operation-intent nếu có. DNS verify và SSL order
-              vẫn chờ worker/provider bước sau.
+              Hệ thống sẽ kích hoạt ngay tên miền phụ mặc định. Nếu bạn nhập thêm tên miền riêng, yêu cầu xác minh bản ghi DNS
+              và cấp chứng chỉ SSL sẽ được theo dõi tại mục Tên miền &amp; SSL.
             </p>
-            <AppButton label="Skip custom domain" variant="secondary" @click="skipCustomDomain" />
+            <AppButton label="Bỏ qua tên miền riêng" variant="secondary" @click="skipCustomDomain" />
           </div>
         </section>
 
@@ -374,26 +400,26 @@ async function activateClinic() {
             <p>{{ draft.addressLine }}</p>
           </article>
           <article>
-            <span>Gói</span>
+            <span>Gói dịch vụ</span>
             <PlanBadge :label="selectedPlan?.label ?? draft.planCode" :tone="draft.planCode === 'premium' ? 'warning' : 'info'" />
             <p>{{ draft.moduleCodes.map(formatModuleCode).join(", ") }}</p>
           </article>
           <article>
-            <span>Template</span>
-            <strong>{{ selectedTemplate?.name ?? "Bỏ qua template" }}</strong>
-            <p>{{ draft.logoFileName || "Chưa upload logo" }}</p>
+            <span>Mẫu giao diện</span>
+            <strong>{{ selectedTemplate?.name ?? "Chưa chọn mẫu" }}</strong>
+            <p>{{ draft.logoFileName || "Chưa tải lên logo" }}</p>
           </article>
           <article>
-            <span>Domain</span>
+            <span>Tên miền</span>
             <strong>{{ draft.defaultDomainName }}</strong>
-            <p>{{ draft.customDomainName || "Chưa cấu hình custom domain" }}</p>
+            <p>{{ draft.customDomainName || "Chưa đăng ký tên miền riêng" }}</p>
           </article>
         </section>
 
         <p class="status-line" aria-live="polite">{{ statusMessage }}</p>
 
         <div class="wizard-actions">
-          <AppButton label="Quay lại" variant="secondary" :disabled="!canGoBack" @click="back" />
+          <AppButton label="Quay lại bước trước" variant="secondary" :disabled="!canGoBack" @click="back" />
           <AppButton
             v-if="activeStep.id !== 'review'"
             label="Tiếp tục"
@@ -411,22 +437,22 @@ async function activateClinic() {
       </section>
 
       <aside class="summary-panel">
-        <p class="eyebrow">Review live</p>
+        <p class="eyebrow">Tóm tắt thiết lập</p>
         <h2>{{ draft.displayName }}</h2>
         <p>{{ draft.specialty }} · {{ draft.ownerName }}</p>
         <PlanBadge :label="selectedPlan?.label ?? draft.planCode" :tone="draft.planCode === 'premium' ? 'warning' : 'info'" />
         <dl>
           <div>
-            <dt>Domain</dt>
+            <dt>Tên miền chính</dt>
             <dd>{{ draft.defaultDomainName }}</dd>
           </div>
           <div>
-            <dt>Template</dt>
-            <dd>{{ selectedTemplate?.name ?? "Skipped" }}</dd>
+            <dt>Mẫu giao diện</dt>
+            <dd>{{ selectedTemplate?.name ?? "Đã bỏ qua" }}</dd>
           </div>
           <div>
-            <dt>Modules</dt>
-            <dd>{{ draft.moduleCodes.length }}</dd>
+            <dt>Số tính năng bật</dt>
+            <dd>{{ draft.moduleCodes.length }} tính năng</dd>
           </div>
         </dl>
       </aside>
@@ -441,8 +467,8 @@ async function activateClinic() {
   display: grid;
   grid-template-rows: auto 1fr;
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-brand-primary) 8%, transparent), transparent 38%),
-    var(--color-surface-muted);
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 42%),
+    var(--color-surface-page);
   color: var(--color-text-primary);
 }
 
@@ -453,6 +479,8 @@ async function activateClinic() {
 }
 
 .onboarding-topbar,
+.topbar-left,
+.topbar-breadcrumb,
 .wizard-shell,
 .main-heading,
 .topbar-actions,
@@ -465,10 +493,36 @@ async function activateClinic() {
 
 .onboarding-topbar {
   justify-content: space-between;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3);
   border-bottom: 1px solid var(--color-border-subtle);
-  padding: var(--space-4) var(--space-6);
-  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  padding: var(--space-3) var(--space-6);
+  background: var(--color-surface-elevated);
+}
+
+.topbar-left {
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.back-link {
+  text-decoration: none;
+}
+
+.topbar-breadcrumb {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.topbar-breadcrumb a {
+  color: var(--color-brand-primary);
+  text-decoration: none;
+}
+
+.topbar-breadcrumb a:hover {
+  text-decoration: underline;
 }
 
 .brand-link {
@@ -483,9 +537,8 @@ async function activateClinic() {
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--color-brand-primary);
-  color: var(--color-surface-elevated);
-  font-weight: 900;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  color: #ffffff;
 }
 
 .topbar-actions {
@@ -493,13 +546,13 @@ async function activateClinic() {
 }
 
 .progress-pill {
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid rgba(13, 148, 136, 0.25);
   border-radius: var(--radius-pill);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
+  padding: 6px 12px;
+  background: var(--color-surface-hero-mint, #f0fdfa);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 700;
 }
 
 .wizard-shell {
@@ -555,17 +608,18 @@ async function activateClinic() {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .wizard-rail h1,
 .summary-panel h2 {
   margin-top: var(--space-2);
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 21px;
+  line-height: 28px;
 }
 
 .rail-copy,
@@ -585,26 +639,27 @@ async function activateClinic() {
 .stepper button {
   display: grid;
   grid-template-columns: 36px 1fr;
-  gap: var(--space-2);
+  gap: 2px var(--space-3);
   align-items: center;
   min-height: 56px;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-input);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
   cursor: pointer;
   text-align: left;
+  font: inherit;
 }
 
 .stepper button[data-active="true"],
 .stepper button[data-done="true"] {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 42%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: rgba(13, 148, 136, 0.45);
+  background: var(--color-surface-hero-mint, #f0fdfa);
   color: var(--color-text-primary);
 }
 
-.stepper button span {
+.step-badge {
   grid-row: span 2;
   width: 34px;
   height: 34px;
@@ -613,24 +668,25 @@ async function activateClinic() {
   border-radius: var(--radius-pill);
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.stepper button[data-active="true"] span,
-.stepper button[data-done="true"] span {
+.stepper button[data-active="true"] .step-badge,
+.stepper button[data-done="true"] .step-badge {
   background: var(--color-brand-primary);
-  color: var(--color-surface-elevated);
+  color: #ffffff;
 }
 
 .stepper strong {
   color: inherit;
+  font-size: 13px;
 }
 
 .stepper small {
   color: var(--color-text-muted);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .main-heading {
@@ -640,8 +696,8 @@ async function activateClinic() {
 
 .main-heading h2 {
   margin-top: var(--space-1);
-  font-size: 26px;
-  line-height: 34px;
+  font-size: 24px;
+  line-height: 32px;
 }
 
 .form-grid,
@@ -658,22 +714,22 @@ async function activateClinic() {
 
 label {
   display: grid;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 label span {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 700;
 }
 
 input {
   width: 100%;
   min-height: 42px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-input-border, #cbd5e1);
   border-radius: var(--radius-input);
   padding: 0 var(--space-3);
-  background: var(--color-surface-elevated);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
 }
@@ -683,20 +739,22 @@ input[type="file"] {
 }
 
 input:focus {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 26%, transparent);
-  outline-offset: 2px;
+  border-color: var(--color-brand-primary);
+  box-shadow: var(--shadow-focus-ring);
+  outline: none;
 }
 
 label.conflict input {
   border-color: var(--color-status-danger);
-  background: color-mix(in srgb, var(--color-status-danger) 7%, var(--color-surface-elevated));
+  background: color-mix(in srgb, var(--color-status-danger) 6%, var(--color-surface-elevated));
 }
 
 .wide {
   grid-column: 1 / -1;
 }
 
-.plan-grid {
+.plan-grid,
+.template-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -711,20 +769,22 @@ label.conflict input {
   cursor: pointer;
   text-align: left;
   font: inherit;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
 }
 
 .plan-card[data-active="true"],
 .template-card[data-active="true"] {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 48%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: var(--color-brand-primary);
+  background: var(--color-surface-hero-mint, #f0fdfa);
   box-shadow: var(--shadow-elevation-1);
 }
 
 .plan-card span,
 .preview-strip {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 900;
+  color: var(--color-brand-primary-strong, #0f766e);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-card strong,
@@ -733,7 +793,7 @@ label.conflict input {
   display: block;
   margin-top: var(--space-2);
   color: var(--color-text-primary);
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .plan-card p,
@@ -750,7 +810,7 @@ label.conflict input {
   margin-top: var(--space-3);
   color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .template-section {
@@ -764,22 +824,16 @@ label.conflict input {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-input);
   padding: var(--space-3);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page);
   color: var(--color-text-secondary);
   font-size: 13px;
-}
-
-.template-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .preview-strip {
   display: block;
   border-radius: var(--radius-input);
-  padding: var(--space-3);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--color-brand-primary) 18%, transparent), transparent),
-    var(--color-surface-muted);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-teal-soft, #ccfbf1);
 }
 
 .domain-note,
@@ -787,12 +841,13 @@ label.conflict input {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   padding: var(--space-4);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page);
 }
 
 .domain-note {
   display: grid;
   gap: var(--space-3);
+  justify-items: start;
 }
 
 .domain-note p {
@@ -805,15 +860,15 @@ label.conflict input {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.review-grid span {
+.review-grid article span {
+  font-size: 11px;
+  font-weight: 700;
   color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 850;
+  text-transform: uppercase;
 }
 
-.review-grid p {
-  margin-top: var(--space-2);
-  overflow-wrap: anywhere;
+.review-grid article p {
+  margin-top: 6px;
   color: var(--color-text-secondary);
   font-size: 13px;
 }
@@ -821,10 +876,10 @@ label.conflict input {
 .status-line {
   border-radius: var(--radius-input);
   padding: var(--space-3);
-  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-muted));
-  color: var(--color-text-secondary);
+  background: var(--color-surface-hero-mint, #f0fdfa);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .wizard-actions {
@@ -835,72 +890,48 @@ label.conflict input {
 .summary-panel dl {
   display: grid;
   gap: var(--space-3);
-  margin: var(--space-5) 0 0;
-}
-
-.summary-panel div {
+  margin: var(--space-4) 0 0;
   border-top: 1px solid var(--color-border-subtle);
-  padding-top: var(--space-3);
+  padding-top: var(--space-4);
 }
 
 .summary-panel dt {
   color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 850;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .summary-panel dd {
-  margin: var(--space-1) 0 0;
-  overflow-wrap: anywhere;
+  margin: 4px 0 0;
   color: var(--color-text-primary);
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-a {
-  text-decoration: none;
-}
-
-@media (max-width: 1180px) {
+@media (max-width: 1160px) {
   .wizard-shell {
-    flex-wrap: wrap;
+    flex-direction: column;
   }
 
   .wizard-rail,
   .summary-panel {
-    flex: 1 1 100%;
-  }
-
-  .stepper {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .stepper button {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
+    flex: 1 1 auto;
   }
 }
 
 @media (max-width: 760px) {
-  .onboarding-topbar,
-  .topbar-actions,
-  .main-heading,
-  .optional-row,
-  .wizard-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .wizard-shell {
-    padding: var(--space-4);
-  }
-
   .form-grid,
   .plan-grid,
   .template-grid,
-  .review-grid,
-  .stepper {
+  .review-grid {
     grid-template-columns: 1fr;
+  }
+
+  .onboarding-topbar,
+  .wizard-shell {
+    padding: var(--space-4);
   }
 }
 </style>

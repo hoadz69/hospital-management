@@ -9,6 +9,7 @@ import type {
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
+import { formatVnd } from "../services/labels";
 import { ownerBillingClient } from "../services/ownerBillingClient";
 import { tenantClient } from "../services/tenantClient";
 
@@ -249,12 +250,12 @@ const filteredRows = computed(() => {
 
 const dataSourceLabel = computed(() => {
   if (dataSource.value === "mock") {
-    return "Dữ liệu mẫu offline";
+    return "Chế độ dữ liệu mẫu";
   }
   if (dataSource.value === "partial") {
-    return `Billing API · ${unavailableTenantCount.value} tenant chưa có dữ liệu`;
+    return `Đã đồng bộ · ${unavailableTenantCount.value} phòng khám chưa có hóa đơn`;
   }
-  return "Nguồn: Billing API";
+  return "Đã đồng bộ doanh thu";
 });
 
 const dataSourceTone = computed(() => {
@@ -265,7 +266,7 @@ const dataSourceTone = computed(() => {
 });
 
 function formatCurrency(value: number) {
-  return `$${value.toLocaleString("en-US")}`;
+  return formatVnd(value);
 }
 
 function invoiceStatusLabel(status: InvoicePaymentStatus) {
@@ -279,7 +280,7 @@ function invoiceStatusLabel(status: InvoicePaymentStatus) {
     case "refunding":
       return "Đang hoàn tiền";
     case "unavailable":
-      return "Chưa có dữ liệu billing";
+      return "Chưa có dữ liệu hóa đơn";
   }
 }
 
@@ -369,10 +370,10 @@ onMounted(() => {
   <div class="billing-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Figma V3 126:612</p>
-        <h2>Thanh toán & Doanh thu nền tảng</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Tài chính &amp; Thanh toán</p>
+        <h2>Thanh toán &amp; Doanh thu nền tảng</h2>
         <p class="heading-copy">
-          Tổng hợp MRR theo từng gói dịch vụ Starter, Growth, Premium, Enterprise và theo dõi hóa đơn mới nhất của từng phòng khám.
+          Tổng hợp doanh thu định kỳ theo từng gói dịch vụ Starter, Growth, Premium, Enterprise và theo dõi hóa đơn mới nhất của từng phòng khám.
         </p>
       </div>
       <div class="heading-actions">
@@ -394,12 +395,12 @@ onMounted(() => {
 
     <section class="kpi-grid" aria-label="KPI thanh toán nền tảng">
       <KPITile
-        label="Tổng MRR"
+        label="Tổng doanh thu tháng (MRR)"
         :value="formatCurrency(totalMrr)"
         :meta="`Tổng hợp từ ${billedRows.length} phòng khám có dữ liệu`"
         tone="primary"
       />
-      <KPITile label="ARR ước tính" :value="formatCurrency(estimatedArr)" meta="Quy đổi 12 tháng từ MRR thực" tone="success" />
+      <KPITile label="Doanh thu năm ước tính (ARR)" :value="formatCurrency(estimatedArr)" meta="Quy đổi 12 tháng từ doanh thu thực" tone="success" />
       <KPITile
         label="Tỷ lệ thu đúng hạn"
         :value="collectionRate"
@@ -439,7 +440,7 @@ onMounted(() => {
       <header class="section-header">
         <div>
           <h3>Danh sách hóa đơn phòng khám</h3>
-          <p>Nhấn "Chi tiết thanh toán" để đi thẳng tới hồ sơ hóa đơn, refund ledger và outbox của từng phòng khám.</p>
+          <p>Nhấn "Chi tiết thanh toán" để xem đầy đủ hóa đơn, lịch sử thanh toán và đối soát hoàn tiền của từng phòng khám.</p>
         </div>
       </header>
 
@@ -448,7 +449,7 @@ onMounted(() => {
           v-model="searchQuery"
           type="search"
           class="filter-input"
-          placeholder="Tìm phòng khám, slug hoặc mã hóa đơn..."
+          placeholder="Tìm phòng khám, mã định danh hoặc mã hóa đơn..."
           aria-label="Tìm hóa đơn phòng khám"
         />
         <select v-model="planFilter" class="filter-select" aria-label="Lọc theo gói dịch vụ">
@@ -464,7 +465,7 @@ onMounted(() => {
           <option value="pending">Chờ thanh toán</option>
           <option value="overdue">Quá hạn</option>
           <option value="refunding">Đang hoàn tiền</option>
-          <option value="unavailable">Chưa có dữ liệu billing</option>
+          <option value="unavailable">Chưa có dữ liệu hóa đơn</option>
         </select>
         <AppButton label="Xóa bộ lọc" variant="ghost" @click="resetFilters" />
       </div>
@@ -492,7 +493,7 @@ onMounted(() => {
           <span>Phòng khám</span>
           <span>Gói</span>
           <span>Hóa đơn mới nhất</span>
-          <span>MRR</span>
+          <span>Doanh thu/tháng</span>
           <span>Trạng thái</span>
           <span>Thao tác</span>
         </div>

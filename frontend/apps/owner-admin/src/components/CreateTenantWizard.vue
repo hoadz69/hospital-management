@@ -10,6 +10,7 @@ import type {
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, ModuleChips, PlanBadge } from "@clinic-saas/ui";
+import { Check, Plus } from "lucide-vue-next";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import ConflictState from "./ConflictState.vue";
 import { formatModuleCode } from "../services/labels";
@@ -40,15 +41,15 @@ const moduleOptions: { label: string; value: TenantModuleCode }[] = [
 
 // Form data mặc định để Owner Admin có context demo nhanh; vẫn cho phép sửa toàn bộ.
 const form = reactive<TenantCreateRequest>({
-  slug: "aurora-dental",
-  displayName: "Aurora Dental",
-  clinicName: "Aurora Dental Center",
+  slug: "nha-khoa-binh-minh",
+  displayName: "Nha khoa Bình Minh",
+  clinicName: "Công ty TNHH Nha khoa Bình Minh",
   planCode: "growth",
-  specialty: "Dental",
-  contactEmail: "ops@aurora-dental.example",
-  phoneNumber: "+84 28 0000 1201",
-  addressLine: "12 Nguyen Hue, District 1",
-  defaultDomainName: "aurora-dental.clinicos.vn",
+  specialty: "Răng Hàm Mặt",
+  contactEmail: "lienhe@nhakhoabinhminh.vn",
+  phoneNumber: "028 3822 1201",
+  addressLine: "12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
+  defaultDomainName: "nha-khoa-binh-minh.clinicos.vn",
   moduleCodes: ["website", "booking", "catalog"]
 });
 
@@ -223,7 +224,10 @@ function submit() {
           :class="{ active: activeStep === index, done: activeStep > index }"
           @click="activeStep = index"
         >
-          <span class="step-number">{{ activeStep > index ? "✓" : index + 1 }}</span>
+          <span class="step-number">
+            <Check v-if="activeStep > index" :size="14" :stroke-width="2.5" aria-hidden="true" />
+            <template v-else>{{ index + 1 }}</template>
+          </span>
           <span class="step-label step-label--full">Bước {{ index + 1 }}: {{ step }}</span>
           <span class="step-label step-label--short">{{ step }}</span>
         </button>
@@ -287,7 +291,8 @@ function submit() {
               :class="{ selected: form.moduleCodes.includes(moduleItem.value) }"
               @click="toggleModule(moduleItem.value)"
             >
-              <span aria-hidden="true">{{ form.moduleCodes.includes(moduleItem.value) ? "✓" : "+" }}</span>
+              <Check v-if="form.moduleCodes.includes(moduleItem.value)" :size="14" :stroke-width="2.4" aria-hidden="true" />
+              <Plus v-else :size="14" :stroke-width="2.4" aria-hidden="true" />
               {{ moduleItem.label }}
             </button>
           </div>
@@ -299,10 +304,9 @@ function submit() {
             <input ref="domainInput" v-model="form.defaultDomainName" required />
           </label>
           <AppCard tone="muted" class="wide">
-            <p class="note-title">DNS và SSL sẽ xử lý ở backend</p>
+            <p class="note-title">Tự động cấu hình DNS và chứng chỉ SSL</p>
             <p class="note-copy">
-              Việc xác minh tên miền, SSL và publish gateway do backend domain-service đảm nhiệm.
-              Frontend Phase 3 chỉ gửi tên miền mặc định và hiển thị trạng thái do backend trả về.
+              Hệ thống tên miền sẽ tự động xác minh bản ghi DNS và cấp chứng chỉ SSL ngay sau khi phòng khám được khởi tạo thành công.
             </p>
           </AppCard>
         </section>

@@ -32,33 +32,33 @@ export type OwnerOnboardingDraft = TenantCreateRequest & {
 };
 
 export const ownerOnboardingSteps: OwnerOnboardingStep[] = [
-  { id: "clinic", label: "Thông tin PK", shortLabel: "Thông tin" },
-  { id: "plan", label: "Chọn gói", shortLabel: "Gói" },
-  { id: "template", label: "Cấu hình", shortLabel: "Mẫu" },
-  { id: "domain", label: "Domain", shortLabel: "Domain" },
-  { id: "review", label: "Hoàn tất", shortLabel: "Xong" }
+  { id: "clinic", label: "Thông tin phòng khám", shortLabel: "Thông tin" },
+  { id: "plan", label: "Chọn gói dịch vụ", shortLabel: "Gói cước" },
+  { id: "template", label: "Chọn mẫu giao diện", shortLabel: "Giao diện" },
+  { id: "domain", label: "Cấu hình tên miền", shortLabel: "Tên miền" },
+  { id: "review", label: "Xác nhận & kích hoạt", shortLabel: "Hoàn tất" }
 ];
 
 export const ownerOnboardingPlans: OwnerOnboardingPlanCard[] = [
   {
     code: "starter",
-    label: "Starter",
-    price: "$199/mo",
-    helper: "Website giới thiệu và domain mặc định",
+    label: "Gói Cơ bản (Starter)",
+    price: "1.225.000 ₫/tháng",
+    helper: "Website giới thiệu phòng khám và tên miền phụ mặc định",
     modules: ["website"]
   },
   {
     code: "growth",
-    label: "Growth",
-    price: "$499/mo",
-    helper: "Booking, catalog và vận hành phòng khám",
+    label: "Gói Tăng trưởng (Growth)",
+    price: "3.225.000 ₫/tháng",
+    helper: "Đặt lịch trực tuyến, danh mục dịch vụ và vận hành phòng khám",
     modules: ["website", "booking", "catalog"]
   },
   {
     code: "premium",
-    label: "Premium",
-    price: "$899/mo",
-    helper: "Thanh toán, báo cáo và automation",
+    label: "Gói Chuyên nghiệp (Premium)",
+    price: "7.475.000 ₫/tháng",
+    helper: "Đầy đủ thu ngân, báo cáo phân tích và thông báo tự động",
     modules: ["website", "booking", "catalog", "payments", "reports", "notifications"]
   }
 ];
@@ -66,45 +66,45 @@ export const ownerOnboardingPlans: OwnerOnboardingPlanCard[] = [
 export const ownerOnboardingTemplates: OwnerOnboardingTemplate[] = [
   {
     id: "modern-dental",
-    name: "Modern Dental",
-    specialty: "Dental",
-    palette: "Clean blue",
-    sections: "Hero, doctors, booking, reviews"
+    name: "Nha khoa Hiện đại",
+    specialty: "Răng Hàm Mặt",
+    palette: "Xanh ngọc y khoa",
+    sections: "Trang đầu, bác sĩ, đặt lịch, đánh giá khách hàng"
   },
   {
     id: "skin-lab",
-    name: "Skin Lab",
-    specialty: "Dermatology",
-    palette: "Soft rose",
-    sections: "Services, before-after, pricing"
+    name: "Phòng khám Da liễu",
+    specialty: "Da liễu & Thẩm mỹ",
+    palette: "Hồng phấn dịu nhẹ",
+    sections: "Dịch vụ, liệu trình chuyên sâu, bảng giá"
   },
   {
     id: "eye-center",
-    name: "Eye Center",
-    specialty: "Ophthalmology",
-    palette: "Clinical teal",
-    sections: "Specialties, diagnostics, team"
+    name: "Trung tâm Nhãn khoa",
+    specialty: "Nhãn khoa",
+    palette: "Xanh ngọc lâm sàng",
+    sections: "Chuyên khoa, chẩn đoán khúc xạ, đội ngũ bác sĩ"
   },
   {
     id: "pediatric-care",
-    name: "Pediatric Care",
-    specialty: "Pediatrics",
-    palette: "Bright care",
-    sections: "Family booking, milestones, FAQ"
+    name: "Nhi khoa Thân thiện",
+    specialty: "Nhi khoa",
+    palette: "Sáng ấm gia đình",
+    sections: "Đặt lịch cho bé, tiêm chủng, hỏi đáp phụ huynh"
   },
   {
     id: "ent-clinic",
-    name: "ENT Clinic",
-    specialty: "ENT",
-    palette: "Neutral green",
-    sections: "Symptoms, procedures, insurance"
+    name: "Tai Mũi Họng Chuẩn mực",
+    specialty: "Tai Mũi Họng",
+    palette: "Xanh lá trung tính",
+    sections: "Triệu chứng, thủ thuật, hướng dẫn bảo hiểm"
   },
   {
     id: "multi-specialty",
-    name: "Multi-specialty",
-    specialty: "General clinic",
-    palette: "Platform slate",
-    sections: "Departments, doctors, package care"
+    name: "Đa khoa Tiêu chuẩn",
+    specialty: "Đa khoa",
+    palette: "Xanh ngọc nền tảng",
+    sections: "Chuyên khoa, bác sĩ, gói khám sức khỏe"
   }
 ];
 
@@ -114,16 +114,16 @@ export function modulesForPlan(planCode: TenantPlanCode): TenantModuleCode[] {
 
 export function createOwnerOnboardingDraft(): OwnerOnboardingDraft {
   return {
-    slug: "sunrise-clinic",
-    displayName: "Sunrise Clinic",
-    clinicName: "Sunrise Clinic Center",
-    ownerName: "Nguyen Minh Anh",
+    slug: "phong-kham-binh-minh",
+    displayName: "Phòng khám Đa khoa Bình Minh",
+    clinicName: "Công ty TNHH Phòng khám Đa khoa Bình Minh",
+    ownerName: "Nguyễn Minh Anh",
     planCode: "growth",
-    specialty: "General clinic",
-    contactEmail: "owner@sunrise-clinic.example",
-    phoneNumber: "+84 28 0000 2233",
-    addressLine: "24 Le Loi, District 1",
-    defaultDomainName: "sunrise-clinic.clinicos.vn",
+    specialty: "Đa khoa",
+    contactEmail: "lienhe@binhminhclinic.vn",
+    phoneNumber: "028 3822 2233",
+    addressLine: "24 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+    defaultDomainName: "phong-kham-binh-minh.clinicos.vn",
     moduleCodes: modulesForPlan("growth"),
     logoFileName: "",
     selectedTemplateId: "multi-specialty",
@@ -147,5 +147,5 @@ export function buildTenantCreateRequest(draft: OwnerOnboardingDraft): TenantCre
 }
 
 export function syncDomainFromSlug(slug: string) {
-  return `${slug.trim().toLowerCase() || "clinic"}.clinicos.vn`;
+  return `${slug.trim().toLowerCase() || "phong-kham"}.clinicos.vn`;
 }

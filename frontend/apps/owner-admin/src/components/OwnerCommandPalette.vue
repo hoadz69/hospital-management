@@ -16,33 +16,33 @@ type OwnerCommandItem = {
   label: string;
   meta?: string;
   hint?: string;
-  icon?: string;
   to: string;
 };
 
 const router = useRouter();
 const query = ref("");
 
-const recentTenants: OwnerCommandItem[] = [
-  { id: "tenant-mat-saigon", label: "mat-saigon", meta: "Tenant", icon: "▣", to: "/clinics" },
-  { id: "tenant-rhm-hadong", label: "rhm-hadong", meta: "Tenant", icon: "▣", to: "/clinics" }
+const recentClinics: OwnerCommandItem[] = [
+  { id: "clinic-an-tam", label: "Phòng khám Đa khoa An Tâm", meta: "Phòng khám", to: "/clinics" },
+  { id: "clinic-mat-saigon", label: "Bệnh viện Mắt Sài Gòn Clinic", meta: "Phòng khám", to: "/clinics" }
 ];
 
-// Danh sách lệnh tìm kiếm nhanh Ctrl+K bao phủ toàn bộ module Owner Admin V3.
+// Danh sách lệnh điều hướng nhanh (Ctrl+K) cho toàn bộ phân hệ Quản trị Nền tảng.
 const actions: OwnerCommandItem[] = [
-  { id: "platform-overview", label: "Toàn cảnh dự án (Dashboard Preview)", meta: "Panorama", hint: "G O", to: "/overview", icon: "◈" },
-  { id: "create-clinic", label: "Tạo phòng khám mới", meta: "Onboarding", hint: "Ctrl N", to: "/owner/tenants/onboard", icon: "+" },
-  { id: "plan-catalog", label: "Mở gói & module", meta: "Plans", hint: "Ctrl P", to: "/plans", icon: "▦" },
-  { id: "domains-ssl", label: "Quản lý Tên miền & SSL", meta: "DNS/SSL", hint: "Ctrl D", to: "/domains", icon: "◎" },
-  { id: "templates-library", label: "Thư viện Mẫu giao diện (6 mẫu)", meta: "Templates", hint: "G T", to: "/templates", icon: "◫" },
-  { id: "billing-overview", label: "Thanh toán nền tảng & MRR", meta: "Billing", hint: "G B", to: "/billing", icon: "▤" },
-  { id: "monitoring-health", label: "Báo cáo & Giám sát 13 Microservices", meta: "Monitoring", hint: "G M", to: "/monitoring", icon: "▧" },
-  { id: "audit-log", label: "Xem nhật ký bảo mật cross-tenant", meta: "Security", hint: "Ctrl L", to: "/audit-logs", icon: "☷" },
-  { id: "platform-settings", label: "Cài đặt nền tảng (Provider-free)", meta: "Settings", hint: "G S", to: "/settings", icon: "⚙" }
+  { id: "platform-overview", label: "Toàn cảnh dự án & Trung tâm Điều khiển", meta: "Toàn cảnh", hint: "G O", to: "/overview" },
+  { id: "dashboard", label: "Tổng quan vận hành nền tảng", meta: "Tổng quan", hint: "G D", to: "/dashboard" },
+  { id: "create-clinic", label: "Tạo phòng khám mới (5 bước)", meta: "Khởi tạo", hint: "Ctrl N", to: "/owner/tenants/onboard" },
+  { id: "plan-catalog", label: "Quản lý gói dịch vụ & tính năng", meta: "Gói cước", hint: "Ctrl P", to: "/plans" },
+  { id: "domains-ssl", label: "Quản lý tên miền & chứng chỉ SSL", meta: "DNS/SSL", hint: "Ctrl D", to: "/domains" },
+  { id: "templates-library", label: "Kho giao diện mẫu chuyên khoa (6 mẫu)", meta: "Giao diện", hint: "G T", to: "/templates" },
+  { id: "billing-overview", label: "Thanh toán & doanh thu nền tảng", meta: "Thanh toán", hint: "G B", to: "/billing" },
+  { id: "monitoring-health", label: "Báo cáo & giám sát 13 dịch vụ hệ thống", meta: "Giám sát", hint: "G M", to: "/monitoring" },
+  { id: "audit-log", label: "Xem nhật ký bảo mật đa phòng khám", meta: "Bảo mật", hint: "Ctrl L", to: "/audit-logs" },
+  { id: "platform-settings", label: "Cài đặt cấu hình nền tảng", meta: "Cài đặt", hint: "G S", to: "/settings" }
 ];
 
 const routesById = new Map<string, string>(
-  [...recentTenants, ...actions].map((item) => [item.id, item.to])
+  [...recentClinics, ...actions].map((item) => [item.id, item.to])
 );
 
 const sections = computed(() => {
@@ -58,12 +58,12 @@ const sections = computed(() => {
   return [
     {
       id: "recent",
-      label: "Recent",
-      items: recentTenants.filter(matchesQuery)
+      label: "Phòng khám truy cập gần đây",
+      items: recentClinics.filter(matchesQuery)
     },
     {
       id: "actions",
-      label: "Actions",
+      label: "Thao tác & điều hướng nhanh",
       items: actions.filter(matchesQuery)
     }
   ];
@@ -97,10 +97,11 @@ watch(
     :open="open"
     v-model:query="query"
     :sections="sections"
-    placeholder="Tìm phòng khám, tên miền, thao tác..."
+    placeholder="Tìm phòng khám, tên miền hoặc thao tác..."
     empty-label="Không tìm thấy lệnh phù hợp."
-    empty-helper="Thử tìm theo slug phòng khám hoặc thao tác cần làm."
-    @close="$emit('close')"
+    empty-helper="Thử tìm theo tên phòng khám, mã định danh hoặc chức năng cần mở."
+    close-label="ESC"
+    @close="emit('close')"
     @select="selectCommand"
   />
 </template>

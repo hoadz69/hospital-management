@@ -237,12 +237,12 @@ const MOCK_AUDIT_ENTRIES: OwnerAuditLogEntry[] = [
     actorRole: "OwnerBillingAdmin",
     correlationId: "corr-3c08a650",
     retentionPolicy: "6y-hipaa",
-    summary: "Tạo refund intent $29 cho hóa đơn INV-2026-05-005 ở chế độ provider-free outbox.",
+    summary: "Tạo yêu cầu hoàn tiền 725.000 ₫ cho hóa đơn INV-2026-05-005 vào hàng đợi phê duyệt.",
     payload: {
       eventType: "billing.refund_intent",
       invoiceCode: "INV-2026-05-005",
-      refundAmountUsd: 29,
-      providerMode: "provider-free-sandbox",
+      refundAmountVnd: 725000,
+      providerMode: "sandbox-outbox",
       outboxStatus: "queued-for-approval",
       maskedCardLast4: "****"
     }
@@ -375,7 +375,7 @@ const MOCK_SERVICES: OwnerMicroserviceHealth[] = [
     latencyMs: 31,
     errorRatePercent: 0.0,
     uptimePercent: 99.98,
-    note: "Global Template Library V3 & apply diff preview",
+    note: "Thư viện giao diện mẫu & xem trước thay đổi áp dụng",
     checkedAtUtc: "2026-05-10T07:30:00.000Z"
   },
   {
@@ -450,7 +450,7 @@ const MOCK_SERVICES: OwnerMicroserviceHealth[] = [
     latencyMs: 61,
     errorRatePercent: 0.04,
     uptimePercent: 99.94,
-    note: "Worker nhắc lịch & hóa đơn (mock/provider-free mode)",
+    note: "Dịch vụ gửi thông báo nhắc lịch & hóa đơn tự động",
     checkedAtUtc: "2026-05-10T07:30:00.000Z"
   },
   {
@@ -521,58 +521,58 @@ export function createDefaultPlatformSettings(): OwnerPlatformSettings {
         name: "VNPay QR / Gateway",
         channel: "Thanh toán nội địa VN",
         enabled: false,
-        modeNote: "Chế độ provider-free an toàn (Mock/Outbox) · Chưa nạp secret thật"
+        modeNote: "Chế độ kiểm soát an toàn · Chưa nạp khóa kết nối môi trường thật"
       },
       {
         id: "pay-momo",
         name: "Ví MoMo Business",
         channel: "Ví điện tử",
         enabled: false,
-        modeNote: "Chế độ provider-free an toàn (Mock/Outbox) · Chưa nạp secret thật"
+        modeNote: "Chế độ kiểm soát an toàn · Chưa nạp khóa kết nối môi trường thật"
       },
       {
         id: "pay-vietqr",
         name: "VietQR Napas 24/7",
         channel: "Chuyển khoản đối soát",
         enabled: true,
-        modeNote: "Bật mô phỏng đối soát nội bộ provider-free an toàn"
+        modeNote: "Bật đối soát nội bộ ở chế độ an toàn"
       },
       {
         id: "pay-stripe",
-        name: "Stripe Billing (Global)",
-        channel: "Thẻ quốc tế SaaS",
+        name: "Stripe Billing (Quốc tế)",
+        channel: "Thẻ quốc tế",
         enabled: false,
-        modeNote: "Chế độ provider-free an toàn · Chỉ chạy sandbox khi gắn khóa hạ tầng"
+        modeNote: "Chế độ kiểm soát an toàn · Chỉ kích hoạt khi gắn khóa hạ tầng"
       }
     ],
     notificationWorkers: [
       {
         id: "notif-email",
-        name: "Email Worker (SMTP / SendGrid)",
+        name: "Dịch vụ gửi Email",
         channel: "Hóa đơn & xác nhận lịch khám",
         enabled: true,
-        modeNote: "Provider-free an toàn · Ghi log outbox, không gửi email thật ra ngoài"
+        modeNote: "Chế độ an toàn · Ghi nhận hàng đợi nội bộ, không gửi thư thật ra ngoài"
       },
       {
         id: "notif-sms",
-        name: "SMS Brandname Worker",
-        channel: "OTP & nhắc lịch khám",
+        name: "Dịch vụ SMS Brandname",
+        channel: "Mã OTP & nhắc lịch khám",
         enabled: false,
-        modeNote: "Provider-free an toàn · Tắt gửi nhà mạng cho tới khi cấu hình môi trường prod"
+        modeNote: "Chế độ an toàn · Tắt gửi nhà mạng cho tới khi cấu hình môi trường vận hành"
       },
       {
         id: "notif-zns",
-        name: "Zalo OA ZNS Worker",
+        name: "Dịch vụ Zalo OA ZNS",
         channel: "Chăm sóc khách hàng phòng khám",
         enabled: false,
-        modeNote: "Provider-free an toàn · Chờ token OA từ từng tenant"
+        modeNote: "Chế độ an toàn · Chờ cấu hình kết nối OA từ từng phòng khám"
       },
       {
         id: "notif-realtime",
-        name: "SignalR Realtime Worker",
-        channel: "Đẩy thông báo nội bộ qua realtime-gateway",
+        name: "Thông báo thời gian thực (SignalR)",
+        channel: "Đẩy thông báo tức thì cho phòng khám",
         enabled: true,
-        modeNote: "Hoạt động nội bộ qua Redis backplane, không phụ thuộc bên thứ ba"
+        modeNote: "Hoạt động nội bộ qua Redis, không phụ thuộc nhà cung cấp bên ngoài"
       }
     ],
     updatedAtUtc: "2026-05-10T07:30:00.000Z",

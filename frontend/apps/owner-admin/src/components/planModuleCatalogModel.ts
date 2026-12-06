@@ -34,7 +34,7 @@ export function getBulkChangeTargetPlanState(assignments: OwnerTenantPlanAssignm
       changedCount: 0,
       targetPlan: null,
       canSubmit: false,
-      message: "Chua chon tenant nao de doi goi."
+      message: "Chưa chọn phòng khám nào để chuyển đổi gói dịch vụ."
     };
   }
 
@@ -46,7 +46,7 @@ export function getBulkChangeTargetPlanState(assignments: OwnerTenantPlanAssignm
       changedCount: 0,
       targetPlan: null,
       canSubmit: false,
-      message: "Chon it nhat mot tenant co target plan khac current plan."
+      message: "Hãy chọn ít nhất một phòng khám có gói mới khác với gói hiện tại."
     };
   }
 
@@ -58,7 +58,7 @@ export function getBulkChangeTargetPlanState(assignments: OwnerTenantPlanAssignm
       changedCount: changed.length,
       targetPlan: null,
       canSubmit: false,
-      message: "Chon cung mot goi dich cho cac tenant da tick; API bulk-change chi nhan mot targetPlan."
+      message: "Vui lòng chọn cùng một gói đích cho các phòng khám đã đánh dấu khi áp dụng hàng loạt."
     };
   }
 
@@ -70,7 +70,7 @@ export function getBulkChangeTargetPlanState(assignments: OwnerTenantPlanAssignm
     changedCount,
     targetPlan,
     canSubmit: targetPlan !== null,
-    message: `${changedCount}/${selected.length} tenant se doi goi · effective next renewal · target plan ${targetPlan ?? "unknown"}.`
+    message: `${changedCount}/${selected.length} phòng khám sẽ chuyển sang gói ${targetPlan ?? "mới"} từ kỳ gia hạn tiếp theo.`
   };
 }
 

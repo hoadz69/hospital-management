@@ -3,6 +3,7 @@
 // Component overlay-side, đóng được bằng click backdrop hoặc nút X, hỗ trợ Escape.
 import type { DomainDnsSslState, TenantDetail, TenantDomain, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, DomainStateRow, ModuleChips, PlanBadge, StatusPill } from "@clinic-saas/ui";
+import { HeartPulse, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import DomainDnsRetryState, { type DomainDnsRetryRow } from "./DomainDnsRetryState.vue";
 import SslPendingState, { type SslPendingRow } from "./SslPendingState.vue";
@@ -73,7 +74,7 @@ const domainCards = computed(() => {
 
   return domains.map((domain) => ({
     ...domain,
-    helper: domain.isPrimary ? "Default subdomain" : domain.status === "verified" ? "Custom · CNAME OK" : domainHint(domain.status),
+    helper: domain.isPrimary ? "Tên miền phụ mặc định" : domain.status === "verified" ? "Tên miền riêng · Đã trỏ CNAME" : domainHint(domain.status),
     action: domainAction(domain.status)
   }));
 });
@@ -83,7 +84,7 @@ const domainCountLabel = computed(() => {
   const primaryCount = domainCards.value.filter((domain) => domain.isPrimary).length;
   const customCount = Math.max(count - primaryCount, 0);
 
-  return `${count} domain · ${primaryCount} default + ${customCount} custom`;
+  return `${count} tên miền · ${primaryCount} mặc định + ${customCount} tên miền riêng`;
 });
 
 const moduleTotal = 6;
@@ -110,7 +111,7 @@ const dnsRetryRows = computed<DomainDnsRetryRow[]>(() =>
         tenantSlug: props.tenant?.slug ?? "unknown-tenant",
         recordType: record?.recordType ?? "TXT",
         host: record?.host ?? domain.domainName,
-        issue: domain.message ?? record?.message ?? "DNS verification pending",
+        issue: domain.message ?? record?.message ?? "Đang chờ xác minh DNS",
         lastCheck: formatDomainTimestamp(domain.lastCheckedAt),
         status: domain.dnsStatus,
         selected: domain.dnsStatus !== "verified",
@@ -129,7 +130,7 @@ const sslPendingRows = computed<SslPendingRow[]>(() =>
       tenantSlug: props.tenant?.slug ?? "unknown-tenant",
       orderId: domain.sslIssuer ? `${domain.sslIssuer}-${domain.domainId.slice(0, 8)}` : `ssl-${domain.domainId.slice(0, 8)}`,
       status: sslStatusLabel(domain.sslStatus),
-      eta: domain.nextRetryAt ? `Retry ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo doi backend",
+      eta: domain.nextRetryAt ? `Thử lại ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo dõi tự động",
       progress: sslProgress(domain.sslStatus, index)
     }))
 );
@@ -141,16 +142,16 @@ const domainOperationMessage = computed(() => {
   }
 
   if (props.domainOperationsLoading) {
-    return "Dang tai DNS/SSL state tu Tenant API.";
+    return "Đang tải trạng thái DNS và chứng chỉ SSL...";
   }
 
   if (props.retryingDomainId) {
-    return `Dang gui DNS retry cho ${props.retryingDomainId}.`;
+    return `Đang gửi yêu cầu xác minh lại DNS cho ${props.retryingDomainId}...`;
   }
 
   return props.domainStates && props.domainStates.length > 0
-    ? "DNS/SSL state duoc dong bo tu Tenant API."
-    : "Dang dung fallback tu tenant detail khi API domain state chua co du lieu.";
+    ? "Trạng thái DNS và SSL đã được đồng bộ mới nhất."
+    : "Đang hiển thị trạng thái tên miền từ hồ sơ phòng khám.";
 });
 
 function statusTone(status: TenantStatus) {
@@ -195,26 +196,26 @@ function planTone(planCode: TenantDetail["planCode"]) {
 
 function domainHint(status: TenantDomainStatus) {
   if (status === "pending") {
-    return "DNS đang propagate. Recheck khi bản ghi đã sẵn sàng.";
+    return "Bản ghi DNS đang cập nhật. Kiểm tra lại khi đã trỏ xong.";
   }
 
   if (status === "failed") {
-    return "CNAME/TXT chưa khớp. Cần rà soát bản ghi.";
+    return "Bản ghi CNAME/TXT chưa khớp. Cần rà soát lại cấu hình.";
   }
 
-  return "Chưa có dữ liệu DNS/SSL từ backend.";
+  return "Chưa có dữ liệu DNS/SSL từ hệ thống.";
 }
 
 function domainAction(status: TenantDomainStatus) {
   if (status === "verified") {
-    return "View cert";
+    return "Xem chứng chỉ";
   }
 
   if (status === "failed") {
-    return "View error";
+    return "Xem lỗi DNS";
   }
 
-  return "Recheck";
+  return "Kiểm tra lại";
 }
 
 function domainActionTone(status: TenantDomainStatus) {
@@ -243,40 +244,40 @@ function domainSurfaceState(rowCount: number): DomainOperationState {
 
 function formatDomainTimestamp(value: string | null) {
   if (!value) {
-    return "Chua co luot kiem tra";
+    return "Chưa có lượt kiểm tra";
   }
 
   const timestamp = new Date(value).getTime();
   if (Number.isNaN(timestamp)) {
-    return "Backend vua cap nhat";
+    return "Hệ thống vừa cập nhật";
   }
 
   const minutes = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
   if (minutes < 1) {
-    return "Vua xong";
+    return "Vừa xong";
   }
 
   if (minutes < 60) {
-    return `${minutes} phut truoc`;
+    return `${minutes} phút trước`;
   }
 
-  return `${Math.round(minutes / 60)} gio truoc`;
+  return `${Math.round(minutes / 60)} giờ trước`;
 }
 
 function sslStatusLabel(status: DomainDnsSslState["sslStatus"]) {
   if (status === "issued") {
-    return "Certificate issued";
+    return "Đã cấp chứng chỉ SSL";
   }
 
   if (status === "failed") {
-    return "SSL validation failed";
+    return "Lỗi xác thực SSL";
   }
 
   if (status === "none") {
-    return "No certificate order";
+    return "Chưa tạo yêu cầu SSL";
   }
 
-  return "SSL pending";
+  return "Đang chờ cấp SSL";
 }
 
 function sslProgress(status: DomainDnsSslState["sslStatus"], index: number) {
@@ -348,7 +349,7 @@ function lifecycleActionLabel(action: LifecycleAction) {
   }
 
   if (action === "archive") {
-    return "Lưu trữ tenant";
+    return "Lưu trữ phòng khám";
   }
 
   return "Tạm ngưng phòng khám";
@@ -377,12 +378,12 @@ function confirmLifecycle(action: LifecycleAction) {
 }
 
 function handleDomainAction(status: TenantDomainStatus, key: string) {
-  if (status === "failed" || key === "View error") {
+  if (status === "failed" || key === "Xem lỗi DNS") {
     activeDomainSurface.value = "dns";
     return;
   }
 
-  if (status === "pending" || key === "Recheck") {
+  if (status === "pending" || key === "Kiểm tra lại") {
     activeDomainSurface.value = "ssl";
   }
 }
@@ -427,24 +428,26 @@ onBeforeUnmount(() => {
       <aside class="drawer" aria-label="Drawer chi tiết phòng khám">
         <header class="drawer-header">
           <div class="drawer-title">
-            <div class="tenant-avatar" aria-hidden="true">✚</div>
+            <div class="tenant-avatar" aria-hidden="true">
+              <HeartPulse :size="22" :stroke-width="2" />
+            </div>
             <div>
               <h2>{{ tenant?.displayName ?? "Đang tải phòng khám..." }}</h2>
-              <p v-if="tenant">tenants/{{ tenant.slug }} · {{ tenant.defaultDomainName || "chưa có domain" }}</p>
-              <p v-else>Đang đồng bộ hồ sơ tenant</p>
+              <p v-if="tenant">{{ tenant.slug }} · {{ tenant.defaultDomainName || "chưa có tên miền" }}</p>
+              <p v-else>Đang đồng bộ hồ sơ phòng khám</p>
             </div>
           </div>
-          <button type="button" class="close-button" aria-label="Đóng drawer" @click="$emit('close')">
-            ×
+          <button type="button" class="close-button" aria-label="Đóng bảng chi tiết" @click="$emit('close')">
+            <X :size="18" :stroke-width="2" aria-hidden="true" />
           </button>
         </header>
 
-        <nav class="drawer-tabs" aria-label="Nhóm thông tin tenant">
-          <span>Overview</span>
-          <span class="active">Domains</span>
-          <span>Modules</span>
-          <span>Billing</span>
-          <span>Audit</span>
+        <nav class="drawer-tabs" aria-label="Nhóm thông tin phòng khám">
+          <span>Tổng quan</span>
+          <span class="active">Tên miền</span>
+          <span>Tính năng</span>
+          <span>Thanh toán</span>
+          <span>Nhật ký</span>
         </nav>
 
         <div v-if="loading" class="drawer-state">Đang tải hồ sơ phòng khám...</div>
@@ -458,7 +461,7 @@ onBeforeUnmount(() => {
           <AppCard class="summary-card">
             <dl class="detail-grid">
               <div>
-                <dt>Slug</dt>
+                <dt>Mã định danh</dt>
                 <dd>{{ tenant.slug }}</dd>
               </div>
               <div>
@@ -486,10 +489,10 @@ onBeforeUnmount(() => {
           <AppCard class="domain-section">
             <div class="section-heading">
               <div>
-                <h3>Domains</h3>
+                <h3>Tên miền</h3>
                 <p>{{ domainCountLabel }}</p>
               </div>
-              <AppButton label="+ Thêm domain" variant="primary" disabled />
+              <AppButton label="Thêm tên miền" variant="primary" disabled />
             </div>
 
             <div class="domain-list">
@@ -506,7 +509,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div v-if="activeDomainSurface" class="domain-state-preview">
-              <button type="button" class="state-close" @click="activeDomainSurface = null">Ẩn state surface</button>
+              <button type="button" class="state-close" @click="activeDomainSurface = null">Đóng bảng kiểm tra</button>
               <DomainDnsRetryState
                 v-if="activeDomainSurface === 'dns'"
                 :rows="dnsRetryRows"
@@ -528,8 +531,8 @@ onBeforeUnmount(() => {
           <AppCard class="module-card">
             <div class="section-heading compact">
               <div>
-                <h3>Module</h3>
-                <p>{{ tenant.moduleCodes.length }} module đang bật</p>
+                <h3>Tính năng</h3>
+                <p>{{ tenant.moduleCodes.length }} tính năng đang bật</p>
               </div>
             </div>
             <ModuleChips :items="moduleChipItems(tenant.moduleCodes)" :total="moduleTotal" />
@@ -546,7 +549,7 @@ onBeforeUnmount(() => {
             />
             <AppButton
               v-if="tenant.status !== 'Archived'"
-              label="Lưu trữ tenant"
+              label="Lưu trữ phòng khám"
               variant="danger"
               @click="openLifecycleModal('archive')"
             />

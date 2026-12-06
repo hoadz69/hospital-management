@@ -18,7 +18,7 @@ export const planCatalog: OwnerPlanCatalogItem[] = [
     code: "growth",
     name: "Growth",
     price: 129,
-    description: "Phổ biến nhất cho phòng khám 3-10 bác sĩ",
+    description: "Phổ biến nhất cho phòng khám 3–10 bác sĩ",
     tenantCount: 132,
     tone: "neutral",
     popular: true
@@ -34,24 +34,24 @@ export const planCatalog: OwnerPlanCatalogItem[] = [
 ];
 
 export const moduleCatalog: OwnerModuleCatalogRow[] = [
-  { id: "public-website", name: "Public Website", category: "Website", starter: "limit-3-pages", growth: "unlimited", premium: "unlimited" },
-  { id: "booking-online", name: "Booking Online", category: "Booking", starter: "100/month", growth: "1000/month", premium: "unlimited" },
-  { id: "doctor-schedule", name: "Doctor Schedule", category: "Clinic Ops", starter: true, growth: true, premium: true },
-  { id: "patient-records", name: "Patient Records", category: "Customer", starter: false, growth: true, premium: true },
-  { id: "apso-eprescribe", name: "APSO E-prescribe", category: "Records", starter: false, growth: false, premium: true },
-  { id: "custom-domain", name: "Custom domain", category: "Domain", starter: false, growth: true, premium: true },
-  { id: "ssl-auto-renew", name: "SSL auto-renew", category: "Domain", starter: true, growth: true, premium: true },
-  { id: "telehealth", name: "Telehealth", category: "Care", starter: false, growth: "limit-50/m", premium: "unlimited" },
-  { id: "reports-analytics", name: "Reports analytics", category: "Analytics", starter: "basic", growth: "advanced", premium: "advanced + export" },
-  { id: "multi-branch", name: "Multi-branch", category: "Operations", starter: false, growth: false, premium: true },
-  { id: "api-access", name: "API access", category: "Platform", starter: false, growth: false, premium: true },
-  { id: "priority-support", name: "Priority support", category: "Support", starter: false, growth: "email", premium: "phone+email 24/7" }
+  { id: "public-website", name: "Website phòng khám", category: "Website", starter: "Tối đa 3 trang", growth: "Không giới hạn", premium: "Không giới hạn" },
+  { id: "booking-online", name: "Đặt lịch trực tuyến", category: "Đặt lịch", starter: "100 lượt/tháng", growth: "1.000 lượt/tháng", premium: "Không giới hạn" },
+  { id: "doctor-schedule", name: "Lịch làm việc bác sĩ", category: "Vận hành", starter: true, growth: true, premium: true },
+  { id: "patient-records", name: "Hồ sơ bệnh nhân", category: "Bệnh nhân", starter: false, growth: true, premium: true },
+  { id: "apso-eprescribe", name: "Bệnh án EMR & Kê đơn", category: "Hồ sơ y tế", starter: false, growth: false, premium: true },
+  { id: "custom-domain", name: "Tên miền riêng", category: "Tên miền", starter: false, growth: true, premium: true },
+  { id: "ssl-auto-renew", name: "Tự động gia hạn SSL", category: "Tên miền", starter: true, growth: true, premium: true },
+  { id: "telehealth", name: "Tư vấn từ xa", category: "Chăm sóc", starter: false, growth: "Tối đa 50 lượt/tháng", premium: "Không giới hạn" },
+  { id: "reports-analytics", name: "Báo cáo & thống kê", category: "Phân tích", starter: "Cơ bản", growth: "Nâng cao", premium: "Nâng cao & xuất tệp" },
+  { id: "multi-branch", name: "Quản lý đa chi nhánh", category: "Vận hành", starter: false, growth: false, premium: true },
+  { id: "api-access", name: "Kết nối API mở rộng", category: "Nền tảng", starter: false, growth: false, premium: true },
+  { id: "priority-support", name: "Hỗ trợ ưu tiên", category: "Hỗ trợ", starter: false, growth: "Qua email", premium: "Điện thoại & email 24/7" }
 ];
 
 export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   {
     id: "tenant-aurora-dental",
-    slug: "aurora-dental",
+    slug: "nha-khoa-anh-duong",
     currentPlan: "premium",
     currentPlanName: "Premium",
     currentMrr: 299,
@@ -61,7 +61,7 @@ export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   },
   {
     id: "tenant-river-eye",
-    slug: "river-eye",
+    slug: "mat-sai-gon",
     currentPlan: "growth",
     currentPlanName: "Growth",
     currentMrr: 129,
@@ -71,7 +71,7 @@ export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   },
   {
     id: "tenant-ndtp-pediatric",
-    slug: "ndtp-pediatric",
+    slug: "nhi-khoa-an-binh",
     currentPlan: "premium",
     currentPlanName: "Premium",
     currentMrr: 299,
@@ -81,7 +81,7 @@ export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   },
   {
     id: "tenant-nova-skin",
-    slug: "nova-skin",
+    slug: "da-lieu-tam-duc",
     currentPlan: "starter",
     currentPlanName: "Starter",
     currentMrr: 49,
@@ -91,7 +91,7 @@ export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   },
   {
     id: "tenant-phuc-lam-ent",
-    slug: "phuc-lam-ent",
+    slug: "tai-mui-hong-phuc-lam",
     currentPlan: "growth",
     currentPlanName: "Growth",
     currentMrr: 129,
@@ -101,7 +101,7 @@ export const tenantPlanAssignments: OwnerTenantPlanAssignment[] = [
   },
   {
     id: "tenant-hongduc-obgyn",
-    slug: "hongduc-obgyn",
+    slug: "san-phu-khoa-hong-duc",
     currentPlan: "premium",
     currentPlanName: "Premium",
     currentMrr: 299,

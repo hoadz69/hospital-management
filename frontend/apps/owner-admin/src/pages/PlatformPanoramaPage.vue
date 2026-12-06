@@ -1,14 +1,29 @@
 <script setup lang="ts">
-// Trang Toàn cảnh dự án (Platform Panorama) nhúng Dashboard Preview HTML trực quan vào Owner Admin.
+// Trang Toàn cảnh dự án nhúng báo cáo trực quan kiêm Trung tâm Điều khiển hệ thống ngay trong Quản trị Nền tảng.
 import { AppButton, AppCard, KPITile, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { computed, ref } from "vue";
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  Layers,
+  LayoutDashboard,
+  Palette,
+  Plus,
+  RefreshCw,
+  Settings,
+  ShieldCheck
+} from "lucide-vue-next";
+import { type Component, computed, ref } from "vue";
 
 type PanoramaQuickLink = {
   title: string;
   description: string;
   to: string;
   badge: string;
-  icon: string;
+  icon: Component;
   tone: "info" | "success" | "warning" | "neutral";
 };
 
@@ -19,30 +34,30 @@ const iframeKey = ref(0);
 
 const platformKpis = [
   {
-    label: "Frontend Apps",
-    value: "3 Apps · 58 Trang",
-    meta: "Public Web (23) · Clinic Admin (21) · Owner Admin (14)",
-    tone: "info" as const,
+    label: "3 Phân hệ sản phẩm",
+    value: "58 màn hình",
+    meta: "Bệnh nhân (23) · Phòng khám (21) · Nền tảng (14)",
+    tone: "primary" as const,
     sparkline: [17, 21, 35, 52, 56, 58]
   },
   {
-    label: "Microservices",
-    value: "13 Services · 1,007/1,007 PASS",
-    meta: "API Gateway + Realtime Redis + 11 Domain Services (.NET 9)",
+    label: "Dịch vụ hệ thống",
+    value: "13 dịch vụ · 1.007 bài kiểm thử",
+    meta: "Cổng API, thời gian thực và 11 dịch vụ nghiệp vụ",
     tone: "success" as const,
     sparkline: [655, 780, 845, 910, 991, 1007]
   },
   {
-    label: "Thiết kế Figma",
-    value: "95 Frames Figma V3",
-    meta: "61/61 tracked slices (100%) · Blog Hi-Fi V3 đồng bộ",
+    label: "Hệ thống thiết kế",
+    value: "95 màn hình · 3 phân hệ",
+    meta: "Chuẩn màu xanh ngọc y khoa đồng nhất toàn hệ thống",
     tone: "specialty" as const,
     sparkline: [24, 42, 58, 74, 88, 95]
   },
   {
-    label: "Cơ sở dữ liệu",
-    value: "42 SQL + 5 Mongo + Redis",
-    meta: "9 PostgreSQL schemas (27+ tenants) + CMS + Backplane",
+    label: "Cơ sở dữ liệu thực tế",
+    value: "42 bản di trú · 5 bộ sưu tập",
+    meta: "PostgreSQL 16, MongoDB 7 và bộ nhớ đệm Redis 7",
     tone: "warning" as const,
     sparkline: [18, 26, 33, 37, 40, 42]
   }
@@ -51,74 +66,74 @@ const platformKpis = [
 const quickLinks: PanoramaQuickLink[] = [
   {
     title: "Tổng quan vận hành",
-    description: "Theo dõi KPI cross-tenant, tăng trưởng MRR và cảnh báo ưu tiên.",
+    description: "Theo dõi chỉ số đa phòng khám, tăng trưởng doanh thu định kỳ và cảnh báo ưu tiên.",
     to: "/dashboard",
-    badge: "Cockpit",
-    icon: "▥",
+    badge: "Điều hành",
+    icon: LayoutDashboard,
     tone: "info"
   },
   {
     title: "Quản lý phòng khám",
-    description: "Danh sách phòng khám, vòng đời tenant và hồ sơ chi tiết từng cơ sở.",
+    description: "Danh sách toàn bộ cơ sở y tế, trạng thái hoạt động và hồ sơ chi tiết từng phòng khám.",
     to: "/clinics",
-    badge: "Tenants",
-    icon: "▣",
+    badge: "Phòng khám",
+    icon: Building2,
     tone: "success"
   },
   {
-    title: "Gói & module",
-    description: "Quản trị plan catalog, ma trận quyền module và đổi gói hàng loạt.",
+    title: "Gói dịch vụ & tính năng",
+    description: "Quản trị danh mục gói cước, bảng phân quyền tính năng và chuyển đổi gói hàng loạt.",
     to: "/plans",
-    badge: "Catalog",
-    icon: "▦",
+    badge: "Gói dịch vụ",
+    icon: Layers,
     tone: "info"
   },
   {
-    title: "Tên miền & SSL",
-    description: "Hàng đợi DNS retry, bản ghi CNAME/TXT và tiến trình cấp chứng chỉ SSL.",
+    title: "Tên miền & chứng chỉ SSL",
+    description: "Theo dõi bản ghi CNAME/TXT, hàng đợi xác minh DNS và tiến trình cấp chứng chỉ SSL.",
     to: "/domains",
-    badge: "125:2 · 125:122",
-    icon: "◎",
+    badge: "Tên miền",
+    icon: Globe,
     tone: "warning"
   },
   {
-    title: "Mẫu giao diện",
-    description: "Thư viện 6 mẫu giao diện chuyên khoa với chế độ áp dụng Full/Style/Content.",
+    title: "Kho giao diện mẫu",
+    description: "Thư viện 6 mẫu giao diện chuyên khoa y tế với các chế độ áp dụng linh hoạt.",
     to: "/templates",
     badge: "6 Mẫu",
-    icon: "◫",
+    icon: Palette,
     tone: "neutral"
   },
   {
-    title: "Thanh toán nền tảng",
-    description: "Tổng hợp MRR theo gói, trạng thái hóa đơn và điều hướng billing từng tenant.",
+    title: "Thanh toán & doanh thu",
+    description: "Tổng hợp doanh thu định kỳ theo gói dịch vụ và theo dõi hóa đơn từng phòng khám.",
     to: "/billing",
-    badge: "126:612",
-    icon: "▤",
+    badge: "Doanh thu",
+    icon: CreditCard,
     tone: "success"
   },
   {
-    title: "Báo cáo & Giám sát",
-    description: "Theo dõi sức khỏe 13 Microservices .NET 9, hạ tầng DB và SLA 99.95%.",
+    title: "Giám sát hệ thống",
+    description: "Theo dõi tình trạng hoạt động của 13 dịch vụ backend, cơ sở dữ liệu và độ ổn định SLA.",
     to: "/monitoring",
-    badge: "126:458",
-    icon: "▧",
+    badge: "Giám sát",
+    icon: Activity,
     tone: "info"
   },
   {
     title: "Nhật ký bảo mật",
-    description: "Kiểm toán hành động cross-tenant, truy cập PII và kiểm tra payload JSON.",
+    description: "Kiểm toán thao tác quản trị đa phòng khám, truy cập dữ liệu nhạy cảm và lịch sử thay đổi.",
     to: "/audit-logs",
-    badge: "126:300",
-    icon: "☷",
+    badge: "Bảo mật",
+    icon: ShieldCheck,
     tone: "warning"
   },
   {
     title: "Cài đặt nền tảng",
-    description: "Subdomain mặc định, chính sách audit 90 ngày/6 năm và chế độ provider-free.",
+    description: "Cấu hình tên miền phụ mặc định, chính sách lưu trữ nhật ký và kết nối thanh toán, thông báo.",
     to: "/settings",
-    badge: "126:710",
-    icon: "⚙",
+    badge: "Hệ thống",
+    icon: Settings,
     tone: "neutral"
   }
 ];
@@ -143,10 +158,10 @@ function handleIframeLoad() {
   <div class="panorama-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Clinic SaaS · Platform Panorama</p>
-        <h2>Toàn cảnh kiến trúc & tiến độ nền tảng</h2>
+        <p class="eyebrow">Toàn cảnh nền tảng y tế</p>
+        <h2>Toàn cảnh kiến trúc &amp; Trung tâm Điều khiển</h2>
         <p class="heading-copy">
-          Báo cáo trực quan kiêm Trung tâm Điều khiển (:5199) và Live Showcase 4 Tab tích hợp ngay trong Owner Admin, kết nối giữa tổng quan Waves 1–5 và các phân hệ điều hành thực tế.
+          Báo cáo trực quan 3 phân hệ sản phẩm (Bệnh nhân, Phòng khám, Nền tảng), Trung tâm Điều khiển hệ thống và cửa sổ xem trực tiếp 4 cổng vận hành.
         </p>
       </div>
       <div class="heading-actions">
@@ -157,7 +172,7 @@ function handleIframeLoad() {
             :class="{ active: !isExpanded }"
             @click="toggleViewMode('embedded')"
           >
-            Xem nhúng
+            Xem vừa khung
           </button>
           <button
             type="button"
@@ -168,9 +183,17 @@ function handleIframeLoad() {
             Mở rộng khung
           </button>
         </div>
-        <AppButton label="Tải lại khung" variant="secondary" @click="reloadIframe" />
+        <AppButton label="Tải lại báo cáo" variant="secondary" @click="reloadIframe">
+          <template #icon>
+            <RefreshCw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
         <a :href="overviewUrl" target="_blank" rel="noopener noreferrer">
-          <AppButton label="Mở tab toàn màn hình ↗" />
+          <AppButton label="Mở tab toàn màn hình">
+            <template #icon>
+              <ExternalLink :size="15" :stroke-width="2" />
+            </template>
+          </AppButton>
         </a>
       </div>
     </section>
@@ -190,23 +213,24 @@ function handleIframeLoad() {
     <AppCard class="preview-card" :padded="false">
       <header class="preview-header">
         <div>
-          <h3>Dashboard Preview trực quan</h3>
+          <h3>Báo cáo toàn cảnh &amp; điều khiển trực tiếp</h3>
           <p>
-            Nguồn nhúng: <code>{{ overviewUrl }}</code> · Tự động co giãn theo màn hình Owner Admin.
+            Đường dẫn báo cáo: <code>{{ overviewUrl }}</code> · Tự động co giãn theo kích thước màn hình.
           </p>
         </div>
         <div class="preview-badges">
-          <StatusPill :label="iframeLoaded ? 'Đã nạp báo cáo' : 'Đang nạp iframe'" :tone="iframeLoaded ? 'success' : 'info'" />
+          <StatusPill :label="iframeLoaded ? 'Đã nạp báo cáo' : 'Đang nạp báo cáo'" :tone="iframeLoaded ? 'success' : 'info'" />
           <a class="inline-open-link" :href="overviewUrl" target="_blank" rel="noopener noreferrer">
-            Mở toàn màn hình ↗
+            <span>Mở toàn màn hình</span>
+            <ExternalLink :size="13" :stroke-width="2.1" aria-hidden="true" />
           </a>
         </div>
       </header>
 
       <div v-if="!iframeLoaded" class="loading-banner">
         <StatePanel
-          title="Đang nạp báo cáo toàn cảnh Clinic SaaS"
-          description="Nếu tệp báo cáo tĩnh đang được Team Lead đồng bộ, bạn có thể bấm Tải lại khung hoặc mở trực tiếp bằng tab toàn màn hình."
+          title="Đang nạp báo cáo toàn cảnh hệ thống"
+          description="Bạn có thể bấm Tải lại báo cáo hoặc mở trực tiếp ở tab toàn màn hình nếu cần không gian rộng hơn."
           tone="loading"
           busy
         />
@@ -223,26 +247,35 @@ function handleIframeLoad() {
       </div>
     </AppCard>
 
-    <section class="quick-links-section" aria-label="Điều hướng nhanh module Owner Admin">
+    <section class="quick-links-section" aria-label="Điều hướng nhanh các phân hệ quản trị nền tảng">
       <div class="section-header">
         <div>
-          <h3>Điều hướng nhanh các module Owner Admin</h3>
-          <p>Truy cập trực tiếp toàn bộ 9 phân hệ quản trị nền tảng và wizard khởi tạo phòng khám.</p>
+          <h3>Điều hướng nhanh các chức năng Quản trị Nền tảng</h3>
+          <p>Truy cập trực tiếp toàn bộ 9 phân hệ vận hành và trình khởi tạo phòng khám mới.</p>
         </div>
         <RouterLink to="/owner/tenants/onboard">
-          <AppButton label="+ Tạo phòng khám mới" variant="secondary" />
+          <AppButton label="Tạo phòng khám mới" variant="secondary">
+            <template #icon>
+              <Plus :size="16" :stroke-width="2.1" />
+            </template>
+          </AppButton>
         </RouterLink>
       </div>
 
       <div class="quick-links-grid">
         <RouterLink v-for="link in quickLinks" :key="link.to" :to="link.to" class="quick-link-card">
           <div class="quick-link-top">
-            <span class="quick-link-icon" aria-hidden="true">{{ link.icon }}</span>
+            <span class="quick-link-icon" aria-hidden="true">
+              <component :is="link.icon" :size="18" :stroke-width="1.9" />
+            </span>
             <StatusPill :label="link.badge" :tone="link.tone" />
           </div>
           <strong>{{ link.title }}</strong>
           <p>{{ link.description }}</p>
-          <span class="quick-link-cta">Mở phân hệ →</span>
+          <span class="quick-link-cta">
+            <span>Mở phân hệ</span>
+            <ArrowRight :size="14" :stroke-width="2.1" aria-hidden="true" />
+          </span>
         </RouterLink>
       </div>
     </section>
@@ -266,7 +299,7 @@ function handleIframeLoad() {
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-brand-primary) 11%, transparent), transparent 46%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.1), rgba(240, 253, 250, 0.5) 48%, transparent),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -282,10 +315,11 @@ function handleIframeLoad() {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .page-heading h2 {
@@ -327,13 +361,13 @@ function handleIframeLoad() {
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .mode-btn.active {
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  background: var(--color-brand-primary);
+  color: #ffffff;
   box-shadow: var(--shadow-elevation-1);
 }
 
@@ -374,8 +408,8 @@ function handleIframeLoad() {
   font-size: 12px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: var(--color-surface-muted);
-  color: var(--color-brand-primary);
+  background: var(--color-surface-teal-soft, #ccfbf1);
+  color: var(--color-brand-primary-strong, #0f766e);
 }
 
 .preview-badges {
@@ -385,9 +419,12 @@ function handleIframeLoad() {
 }
 
 .inline-open-link {
-  color: var(--color-brand-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -466,7 +503,7 @@ function handleIframeLoad() {
 
 .quick-link-card:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--color-brand-primary) 42%, var(--color-border-subtle));
+  border-color: var(--color-brand-primary);
   box-shadow: var(--shadow-elevation-2);
 }
 
@@ -478,14 +515,13 @@ function handleIframeLoad() {
 }
 
 .quick-link-icon {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
-  color: var(--color-brand-primary);
-  font-size: 16px;
+  background: var(--color-surface-teal-soft, #ccfbf1);
+  color: var(--color-brand-primary-strong, #0f766e);
 }
 
 .quick-link-card strong {
@@ -500,10 +536,13 @@ function handleIframeLoad() {
 }
 
 .quick-link-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-top: var(--space-1);
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 a {
@@ -511,10 +550,7 @@ a {
 }
 
 @media (max-width: 1180px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
+  .kpi-grid,
   .quick-links-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

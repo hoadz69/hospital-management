@@ -127,15 +127,15 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
         id: `${tenant.id}-pay-card`,
         date: addDays(baseDate, 43),
         amount: currentMrr,
-        method: "Visa ending 4242",
+        method: "Thẻ thanh toán (**** 4242)",
         status: tenant.status === "Draft" ? "Pending" : "Succeeded",
-        receipt: "Receipt pending billing-service"
+        receipt: "Đang chờ xuất biên lai"
       },
       {
         id: `${tenant.id}-pay-bank`,
         date: addDays(baseDate, 15),
         amount: Math.max(currentMrr - 120, 99),
-        method: "Bank transfer",
+        method: "Chuyển khoản ngân hàng",
         status: "Succeeded",
         receipt: "RCPT-2026-04"
       }
@@ -152,25 +152,25 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
     usage: [
       {
         id: `${tenant.id}-usage-api-calls`,
-        label: "API calls",
-        value: tenant.planCode === "premium" ? "1.2M" : "320K",
-        helper: "Tính theo usage metering contract"
+        label: "Lượt gọi API",
+        value: tenant.planCode === "premium" ? "1,2 triệu" : "320 nghìn",
+        helper: "Thống kê theo chu kỳ thanh toán hiện tại"
       },
       {
         id: `${tenant.id}-usage-storage`,
-        label: "Storage",
+        label: "Dung lượng lưu trữ",
         value: tenant.planCode === "starter" ? "18 GB" : "86 GB",
-        helper: "Bao gồm media website và hồ sơ đính kèm"
+        helper: "Bao gồm hình ảnh website và hồ sơ đính kèm"
       },
       {
         id: `${tenant.id}-usage-bandwidth`,
-        label: "Bandwidth",
+        label: "Băng thông truy cập",
         value: tenant.planCode === "premium" ? "920 GB" : "210 GB",
-        helper: "Public website + API egress"
+        helper: "Lưu lượng truy cập website công khai và API"
       },
       {
         id: `${tenant.id}-usage-modules`,
-        label: "Enabled modules",
+        label: "Tính năng đang bật",
         value: `${tenant.moduleCodes.length}`,
         helper: tenant.moduleCodes.join(", ")
       }

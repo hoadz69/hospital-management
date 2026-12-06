@@ -16,10 +16,10 @@ type ServiceGroupFilter = "all" | OwnerServiceGroup;
 
 const groupOptions: { value: ServiceGroupFilter; label: string }[] = [
   { value: "all", label: "Tất cả (13)" },
-  { value: "gateway", label: "Gateway & Realtime" },
-  { value: "core", label: "Core Tenant & Identity" },
-  { value: "clinical", label: "Clinical Operations" },
-  { value: "commerce", label: "Commerce & Engagement" }
+  { value: "gateway", label: "Cổng & Thời gian thực" },
+  { value: "core", label: "Nền tảng lõi & Định danh" },
+  { value: "clinical", label: "Nghiệp vụ lâm sàng" },
+  { value: "commerce", label: "Thương mại & Báo cáo" }
 ];
 
 const healthSnapshot = ref<OwnerMonitoringHealthResponse | null>(null);
@@ -32,7 +32,7 @@ const statusFilter = ref<"all" | OwnerServiceHealthStatus>("all");
 const searchQuery = ref("");
 
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+  dataSource.value === "api" ? "Đang giám sát trực tiếp" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -192,10 +192,10 @@ onMounted(() => {
   <div class="monitoring-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Figma V3 126:458</p>
-        <h2>Báo cáo & Giám sát sức khỏe nền tảng</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Giám sát hệ thống</p>
+        <h2>Báo cáo &amp; Giám sát sức khỏe nền tảng</h2>
         <p class="heading-copy">
-          Quan sát tập trung 13 Microservices .NET 9 (bao gồm API Gateway và Realtime Gateway), độ trễ /health, hạ tầng dữ liệu và trạng thái vận hành thực tế.
+          Quan sát tập trung 13 dịch vụ hệ thống (bao gồm Cổng API và Cổng Thời gian thực), độ trễ phản hồi, hạ tầng cơ sở dữ liệu và trạng thái vận hành thực tế.
         </p>
       </div>
       <div class="heading-actions">
@@ -218,19 +218,19 @@ onMounted(() => {
 
     <section class="kpi-grid" aria-label="Chỉ số giám sát hệ thống">
       <KPITile
-        label="SLA / Uptime hiện tại"
+        label="Độ ổn định hệ thống (SLA)"
         :value="platformSlaDisplay"
         :meta="checkedAtDisplay"
         :tone="healthSnapshot?.overallStatus === 'healthy' ? 'success' : 'warning'"
       />
       <KPITile
-        label="Microservices .NET 9"
+        label="Dịch vụ hoạt động"
         :value="`${healthyCount}/${totalCount}`"
-        meta="Bao gồm api-gateway & realtime-gateway"
+        meta="Bao gồm cổng API và cổng thời gian thực"
         tone="info"
       />
       <KPITile
-        label="API Gateway Latency"
+        label="Độ trễ Cổng API"
         :value="`${gatewayLatency} ms`"
         meta="Ngưỡng cảnh báo: > 500 ms"
         tone="primary"
@@ -246,8 +246,8 @@ onMounted(() => {
     <section class="infra-section" aria-label="Trạng thái hạ tầng dữ liệu và hàng đợi">
       <div class="section-header">
         <div>
-          <h3>Hạ tầng dữ liệu & Messaging</h3>
-          <p>Trạng thái probe của PostgreSQL, MongoDB, Redis và Kafka tại API Gateway.</p>
+          <h3>Hạ tầng Cơ sở dữ liệu &amp; Hàng đợi</h3>
+          <p>Trạng thái kết nối thực tế của PostgreSQL, MongoDB, Redis và Kafka.</p>
         </div>
         <StatusPill :label="infraSummaryBadge.label" :tone="infraSummaryBadge.tone" />
       </div>
@@ -273,7 +273,7 @@ onMounted(() => {
     <AppCard>
       <div class="section-header">
         <div>
-          <h3>Sức khỏe 13 Microservices (.NET 9)</h3>
+          <h3>Sức khỏe 13 Dịch vụ Hệ thống</h3>
           <p>Lọc theo nhóm chức năng hoặc trạng thái vận hành để khoanh vùng điểm nghẽn nhanh.</p>
         </div>
       </div>
@@ -297,10 +297,10 @@ onMounted(() => {
             v-model="searchQuery"
             type="search"
             class="filter-input"
-            placeholder="Tìm service hoặc port..."
-            aria-label="Tìm microservice"
+            placeholder="Tìm tên dịch vụ hoặc cổng..."
+            aria-label="Tìm dịch vụ"
           />
-          <select v-model="statusFilter" class="filter-select" aria-label="Lọc trạng thái service">
+          <select v-model="statusFilter" class="filter-select" aria-label="Lọc trạng thái dịch vụ">
             <option value="all">Mọi trạng thái</option>
             <option value="healthy">Ổn định</option>
             <option value="degraded">Cảnh báo độ trễ</option>
@@ -329,11 +329,11 @@ onMounted(() => {
 
       <div v-else-if="filteredServices.length > 0" class="service-table" role="table" aria-label="Bảng trạng thái 13 Microservices">
         <div class="service-row service-row--head" role="row">
-          <span>Service (.NET 9)</span>
-          <span>Nhóm & Cổng</span>
-          <span>Latency</span>
-          <span>Error Rate</span>
-          <span>Uptime</span>
+          <span>Dịch vụ hệ thống</span>
+          <span>Nhóm &amp; Cổng</span>
+          <span>Độ trễ</span>
+          <span>Tỷ lệ lỗi</span>
+          <span>Thời gian chạy</span>
           <span>Trạng thái</span>
         </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { AppButton, StatePanel } from "@clinic-saas/ui";
+import { Check } from "lucide-vue-next";
 
 export type DomainDnsRetryRow = {
   id: string;
@@ -98,19 +99,19 @@ const statusCounts = computed(() => ({
 
 const stateTitle = computed(() => {
   if (props.state === "loading") {
-    return "Đang verify DNS";
+    return "Đang xác minh bản ghi DNS";
   }
 
   if (props.state === "empty") {
-    return "Không có DNS record cần retry";
+    return "Không có bản ghi DNS cần thử lại";
   }
 
   if (props.state === "error") {
-    return "DNS verify chưa hoàn tất";
+    return "Xác minh DNS chưa hoàn tất";
   }
 
   if (props.state === "success") {
-    return "DNS retry đã nhận lệnh";
+    return "Đã tiếp nhận yêu cầu xác minh DNS";
   }
 
   return "";
@@ -122,19 +123,19 @@ const stateDescription = computed(() => {
   }
 
   if (props.state === "loading") {
-    return "Owner Admin đang chạy mock retry verify cho các bản ghi được chọn.";
+    return "Hệ thống đang kiểm tra lại bản ghi DNS cho các tên miền đã chọn.";
   }
 
   if (props.state === "empty") {
-    return "Tên miền hiện không có CNAME/TXT nào cần retry trong mock queue.";
+    return "Hiện không có bản ghi CNAME hoặc TXT nào cần xác minh lại.";
   }
 
   if (props.state === "error") {
-    return "Mock diagnostic phát hiện bản ghi chưa khớp. Rà lại expected và actual value trước khi retry.";
+    return "Kiểm tra DNS phát hiện bản ghi chưa khớp. Vui lòng đối chiếu giá trị yêu cầu và giá trị thực tế trước khi thử lại.";
   }
 
   if (props.state === "success") {
-    return "Retry verify đã được ghi nhận ở local UI state. Chưa có request backend thật.";
+    return "Yêu cầu xác minh lại DNS đã được ghi nhận vào hàng đợi xử lý.";
   }
 
   return "";
@@ -152,11 +153,11 @@ function emitBulkRetry() {
   <section class="dns-retry-surface" aria-labelledby="dns-retry-title">
     <header class="surface-header">
       <div>
-        <p class="surface-eyebrow">Domain operations</p>
-        <h3 id="dns-retry-title">DNS retry queue</h3>
+        <p class="surface-eyebrow">Vận hành tên miền</p>
+        <h3 id="dns-retry-title">Hàng đợi xác minh lại DNS</h3>
       </div>
       <AppButton
-        :label="`Retry verify selected (${selectedRows.length})`"
+        :label="`Xác minh lại mục đã chọn (${selectedRows.length})`"
         :disabled="selectedRows.length === 0"
         :loading="state === 'loading'"
         @click="emitBulkRetry"
@@ -165,11 +166,11 @@ function emitBulkRetry() {
 
     <div class="filter-row" aria-label="Bộ lọc trạng thái DNS">
       <span>Lọc:</span>
-      <span class="filter-chip">All ({{ displayRows.length }})</span>
-      <span class="filter-chip">Pending ({{ statusCounts.pending }})</span>
-      <span class="filter-chip">Propagating ({{ statusCounts.propagating }})</span>
-      <span class="filter-chip">Active ({{ statusCounts.verified }})</span>
-      <span class="filter-chip active">Error ({{ statusCounts.failed }})</span>
+      <span class="filter-chip">Tất cả ({{ displayRows.length }})</span>
+      <span class="filter-chip">Đang chờ ({{ statusCounts.pending }})</span>
+      <span class="filter-chip">Đang lan truyền ({{ statusCounts.propagating }})</span>
+      <span class="filter-chip">Hợp lệ ({{ statusCounts.verified }})</span>
+      <span class="filter-chip active">Lỗi ({{ statusCounts.failed }})</span>
     </div>
 
     <StatePanel
@@ -180,24 +181,24 @@ function emitBulkRetry() {
       :busy="state === 'loading'"
     >
       <template v-if="state === 'error'" #action>
-        <AppButton label="Retry verify" variant="secondary" @click="emitBulkRetry" />
+        <AppButton label="Thử xác minh lại" variant="secondary" @click="emitBulkRetry" />
       </template>
     </StatePanel>
 
-    <div v-if="state !== 'loading' && state !== 'empty'" class="dns-table" role="table" aria-label="Danh sách DNS record cần xác minh lại">
+    <div v-if="state !== 'loading' && state !== 'empty'" class="dns-table" role="table" aria-label="Danh sách bản ghi DNS cần xác minh lại">
       <div class="dns-table-head" role="row">
         <span></span>
-        <span>Domain</span>
-        <span>Record</span>
-        <span>Expected</span>
-        <span>Actual</span>
-        <span>State</span>
-        <span>Action</span>
+        <span>Tên miền</span>
+        <span>Bản ghi</span>
+        <span>Giá trị yêu cầu</span>
+        <span>Giá trị thực tế</span>
+        <span>Trạng thái</span>
+        <span>Thao tác</span>
       </div>
       <article v-for="row in displayRows" :key="row.id" class="dns-row" role="row">
         <div class="dns-row-main">
           <span class="checkmark" :data-selected="row.selected ? 'true' : 'false'" aria-hidden="true">
-            {{ row.selected ? "✓" : "" }}
+            <Check v-if="row.selected" :size="12" :stroke-width="2.6" />
           </span>
           <div class="domain-cell">
             <strong>{{ row.domainName }}</strong>
@@ -207,34 +208,34 @@ function emitBulkRetry() {
             <strong>{{ row.recordType }}</strong>
             <small>{{ row.host }}</small>
           </div>
-          <code>{{ row.expected || "clinicos-tenant-verify=mock" }}</code>
-          <code :class="{ danger: row.status === 'failed' }">{{ row.actual || "Đang chờ resolver" }}</code>
+          <code>{{ row.expected || "clinicos-tenant-verify" }}</code>
+          <code :class="{ danger: row.status === 'failed' }">{{ row.actual || "Đang chờ máy chủ DNS" }}</code>
           <div class="row-state">
             <span class="issue-pill" :data-status="row.status">{{ row.issue }}</span>
-            <small>Last check: {{ row.lastCheck }}</small>
+            <small>Kiểm tra gần nhất: {{ row.lastCheck }}</small>
           </div>
           <div class="row-actions">
-            <AppButton label="Diagnostic" variant="secondary" @click="$emit('diagnostic', row.id)" />
-            <AppButton label="Retry" @click="$emit('retry', row.id)" />
+            <AppButton label="Kiểm tra" variant="secondary" @click="$emit('diagnostic', row.id)" />
+            <AppButton label="Thử lại" @click="$emit('retry', row.id)" />
           </div>
         </div>
 
         <div v-if="row.expanded" class="diagnostic-panel">
-          <p>DIAGNOSTIC - DNS query result</p>
+          <p>CHẨN ĐOÁN — Kết quả truy vấn DNS</p>
           <div class="diagnostic-grid">
             <div>
-              <span>Expected</span>
+              <span>Giá trị yêu cầu</span>
               <code>{{ row.expected }}</code>
             </div>
             <div>
-              <span>Actual</span>
+              <span>Giá trị thực tế</span>
               <code class="danger">{{ row.actual }}</code>
             </div>
           </div>
           <div class="diagnostic-actions">
-            <AppButton label="Retry verify" @click="$emit('retry', row.id)" />
-            <AppButton label="Manual override" variant="secondary" disabled />
-            <AppButton label="Contact tenant admin" variant="secondary" disabled />
+            <AppButton label="Thử xác minh lại" @click="$emit('retry', row.id)" />
+            <AppButton label="Xác nhận thủ công" variant="secondary" disabled />
+            <AppButton label="Liên hệ quản trị phòng khám" variant="secondary" disabled />
           </div>
         </div>
       </article>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel, StatusPill, useFocusTrap } from "@clinic-saas/ui";
+import { Archive, ArrowRight, CheckCircle2, PauseCircle, RotateCcw } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { formatTenantStatus } from "../services/labels";
 
 type TenantLifecycleAction = "activate" | "suspend" | "archive" | "restore";
 type LifecycleModalState = "idle" | "loading" | "success" | "error";
@@ -39,35 +41,40 @@ const actionConfig = computed(() => {
   if (props.action === "activate") {
     return {
       tone: "success",
-      icon: "AC",
-      title: "Kích hoạt tenant?",
-      description: "Tenant draft sẽ chuyển sang Active bằng mock lifecycle action. DNS/SSL vẫn giữ trạng thái hiện tại.",
+      icon: CheckCircle2,
+      title: "Kích hoạt phòng khám?",
+      description: "Phòng khám đang ở trạng thái bản nháp sẽ chuyển sang Đang hoạt động. Trạng thái DNS/SSL hiện tại được giữ nguyên.",
       confirmLabel: "Xác nhận kích hoạt",
       reasonLabel: "",
       reasonPlaceholder: "",
       warning: "",
-      preview: "Tenant chuyển Active và Owner Admin có thể tiếp tục vận hành cấu hình.",
-      effects: ["Tenant status thành Active", "Clinic admin được phép đăng nhập", "Public site dùng domain state hiện có", "Không gọi API lifecycle mới"]
+      preview: "Phòng khám bắt đầu hoạt động và sẵn sàng tiếp nhận lịch hẹn trực tuyến.",
+      effects: [
+        "Trạng thái chuyển sang Đang hoạt động",
+        "Quản trị viên phòng khám được phép đăng nhập",
+        "Website công khai sử dụng tên miền hiện có",
+        "Mọi thay đổi được lưu vào nhật ký bảo mật"
+      ]
     };
   }
 
   if (props.action === "archive") {
     return {
       tone: "danger",
-      icon: "AR",
-      title: "Lưu trữ tenant?",
+      icon: Archive,
+      title: "Lưu trữ phòng khám?",
       description:
-        "Hành động này khóa tenant khỏi vận hành và đưa vào hàng đợi lưu trữ. Dữ liệu chỉ được xử lý tiếp khi backend lifecycle contract sẵn sàng.",
+        "Thao tác này sẽ tạm đóng toàn bộ hoạt động của phòng khám và chuyển hồ sơ sang trạng thái lưu trữ dài hạn.",
       confirmLabel: "Xác nhận lưu trữ",
       reasonLabel: "Lý do lưu trữ *",
-      reasonPlaceholder: "Vd: Tenant ngừng hợp đồng hoặc cần khóa dữ liệu...",
-      warning: "Archive là hành động rủi ro cao: public site bị dừng, admin tenant bị khóa, và domain release chỉ nên làm khi đã có quyết định vận hành rõ ràng.",
-      preview: "Tenant sẽ chuyển sang trạng thái lưu trữ và subdomain bị đóng băng.",
+      reasonPlaceholder: "Ví dụ: Phòng khám ngừng hợp đồng hoặc yêu cầu đóng cơ sở...",
+      warning: "Lưu trữ là thao tác ảnh hưởng lớn: website công khai ngừng hoạt động và tài khoản quản trị phòng khám bị khóa truy cập.",
+      preview: "Phòng khám sẽ chuyển sang trạng thái Đã lưu trữ và đóng băng tên miền phụ.",
       effects: [
-        "Tenant chuyển archived state",
-        "Subdomain freeze",
-        "Custom domain release sau 30 ngày",
-        "Backup retain 90 ngày theo chính sách platform"
+        "Chuyển trạng thái sang Đã lưu trữ",
+        "Đóng băng tên miền phụ mặc định",
+        "Giải phóng tên miền riêng sau 30 ngày",
+        "Giữ bản sao lưu dữ liệu trong 90 ngày theo chính sách nền tảng"
       ]
     };
   }
@@ -75,40 +82,40 @@ const actionConfig = computed(() => {
   if (props.action === "restore") {
     return {
       tone: "success",
-      icon: "RE",
-      title: "Khôi phục tenant?",
+      icon: RotateCcw,
+      title: "Khôi phục phòng khám?",
       description:
-        "Reactivate tenant từ trạng thái tạm ngừng hoặc lưu trữ. Public site sẽ resume sau khi DNS check hoàn tất.",
+        "Mở lại hoạt động của phòng khám từ trạng thái tạm ngưng hoặc lưu trữ. Website sẽ hoạt động lại ngay sau khi kiểm tra DNS.",
       confirmLabel: "Xác nhận khôi phục",
       reasonLabel: "",
       reasonPlaceholder: "",
       warning: "",
-      preview: "Tenant active trở lại, DNS recheck được đưa vào hàng đợi.",
+      preview: "Phòng khám hoạt động trở lại, hệ thống tự động kiểm tra lại bản ghi DNS.",
       effects: [
-        "Tenant active trở lại",
-        "DNS recheck triggered",
-        "Clinic admin email notify",
-        "Plan trở lại trạng thái cũ"
+        "Phòng khám chuyển lại trạng thái Đang hoạt động",
+        "Tự động kiểm tra lại bản ghi DNS & SSL",
+        "Gửi thông báo tới quản trị viên phòng khám",
+        "Giữ nguyên gói dịch vụ đã đăng ký trước đó"
       ]
     };
   }
 
   return {
     tone: "warning",
-    icon: "SP",
-    title: "Tạm ngừng tenant?",
+    icon: PauseCircle,
+    title: "Tạm ngưng phòng khám?",
     description:
-      "Public site sẽ chuyển sang fallback page. Clinic admin không truy cập được. Dữ liệu giữ nguyên.",
-    confirmLabel: "Xác nhận tạm ngừng",
-    reasonLabel: "Lý do tạm ngừng *",
-    reasonPlaceholder: "Vd: Tenant không thanh toán plan...",
-    warning: "Suspend sẽ chặn clinic admin và đưa public site về fallback page. Chỉ dùng khi có lý do vận hành rõ ràng.",
-    preview: "Tạm ngừng vận hành - vui lòng liên hệ chủ phòng khám.",
+      "Website công khai sẽ hiển thị trang tạm ngưng bảo trì. Quản trị viên phòng khám tạm thời không thể đăng nhập. Dữ liệu vẫn được giữ nguyên.",
+    confirmLabel: "Xác nhận tạm ngưng",
+    reasonLabel: "Lý do tạm ngưng *",
+    reasonPlaceholder: "Ví dụ: Phòng khám quá hạn thanh toán gói dịch vụ...",
+    warning: "Tạm ngưng sẽ chặn quyền đăng nhập của phòng khám và tạm ẩn website công khai. Vui lòng ghi rõ lý do nghiệp vụ.",
+    preview: "Phòng khám đang tạm ngưng hoạt động — vui lòng liên hệ quản trị viên.",
     effects: [
-      "Public site chuyển sang maintenance page",
-      "Clinic admin login bị block",
-      "Các webhook tenant bị disable",
-      "Booking flow auto-decline lịch mới"
+      "Website công khai chuyển sang trang thông báo tạm ngưng",
+      "Tạm khóa đăng nhập quản trị phòng khám",
+      "Tạm dừng các thông báo tự động",
+      "Tạm ngừng tiếp nhận lịch hẹn mới"
     ]
   };
 });
@@ -134,15 +141,15 @@ const statePanelTone = computed(() => {
 });
 const stateTitle = computed(() => {
   if (props.state === "loading") {
-    return "Đang xử lý lifecycle";
+    return "Đang cập nhật trạng thái phòng khám";
   }
 
   if (props.state === "success") {
-    return "Đã áp dụng lifecycle action";
+    return "Đã cập nhật trạng thái thành công";
   }
 
   if (props.state === "error") {
-    return "Không áp dụng được lifecycle action";
+    return "Không thể cập nhật trạng thái";
   }
 
   return "";
@@ -219,22 +226,24 @@ function confirmAction() {
         tabindex="-1"
       >
         <header class="lifecycle-header">
-          <span class="lifecycle-icon" aria-hidden="true">{{ actionConfig.icon }}</span>
+          <span class="lifecycle-icon" aria-hidden="true">
+            <component :is="actionConfig.icon" :size="20" :stroke-width="2" />
+          </span>
           <div>
             <h2 :id="`tenant-lifecycle-${action}`">{{ actionConfig.title }}</h2>
             <p>{{ tenantName }} · {{ tenantSlug }}</p>
           </div>
         </header>
 
-        <div class="status-strip" aria-label="Lifecycle status change">
+        <div class="status-strip" aria-label="Thay đổi trạng thái phòng khám">
           <div>
             <span>Hiện tại</span>
-            <StatusPill :label="currentStatus" :tone="statusTone" />
+            <StatusPill :label="formatTenantStatus(currentStatus)" :tone="statusTone" />
           </div>
-          <strong aria-hidden="true">→</strong>
+          <ArrowRight :size="16" :stroke-width="2" class="status-arrow" aria-hidden="true" />
           <div>
-            <span>Sau confirm</span>
-            <StatusPill :label="targetStatus" :tone="targetStatusTone" />
+            <span>Sau xác nhận</span>
+            <StatusPill :label="formatTenantStatus(targetStatus)" :tone="targetStatusTone" />
           </div>
         </div>
 
@@ -273,7 +282,7 @@ function confirmAction() {
         </label>
 
         <div class="preview-box">
-          <span>Public site preview sau {{ action }}</span>
+          <span>Trạng thái hiển thị dự kiến trên website</span>
           <strong>{{ actionConfig.preview }}</strong>
         </div>
 

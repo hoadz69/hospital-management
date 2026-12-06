@@ -1,12 +1,9 @@
 <script setup lang="ts">
-// Trang `/clinics/create` chứa wizard tạo tenant.
-// Trang giữ trách nhiệm:
-//  - Submit payload qua tenantClient.createTenant.
-//  - Bắt 409 conflict, đẩy vào component ConflictState/CreateTenantWizard để giữ nguyên data form và focus field lỗi.
-//  - Điều hướng sang trang detail khi tạo thành công.
+// Trang khởi tạo phòng khám mới, giữ nguyên dữ liệu khi trùng thông tin và chuyển sang trang chi tiết khi tạo thành công.
 import { isApiConflictError } from "@clinic-saas/api-client";
 import type { ApiConflictError, TenantCreateRequest } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel } from "@clinic-saas/ui";
+import { ArrowLeft, ChevronRight } from "lucide-vue-next";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import CreateTenantWizard from "../components/CreateTenantWizard.vue";
@@ -40,13 +37,25 @@ async function createTenant(payload: TenantCreateRequest) {
 
 <template>
   <div class="create-page">
+    <nav class="page-breadcrumb" aria-label="Đường dẫn điều hướng">
+      <RouterLink to="/dashboard">Quản trị Nền tảng</RouterLink>
+      <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+      <RouterLink to="/clinics">Quản lý phòng khám</RouterLink>
+      <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+      <span aria-current="page">Tạo phòng khám mới</span>
+    </nav>
+
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Luồng thêm phòng khám</p>
-        <h2>Wizard thêm phòng khám mới</h2>
+        <p class="eyebrow">Khởi tạo cơ sở y tế</p>
+        <h2>Thêm phòng khám mới</h2>
       </div>
       <RouterLink to="/clinics">
-        <AppButton label="Quay lại danh sách" variant="secondary" />
+        <AppButton label="Quay lại Danh sách phòng khám" variant="secondary">
+          <template #icon>
+            <ArrowLeft :size="16" :stroke-width="2" />
+          </template>
+        </AppButton>
       </RouterLink>
     </section>
 
@@ -67,6 +76,25 @@ async function createTenant(payload: TenantCreateRequest) {
   min-width: 0;
 }
 
+.page-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.page-breadcrumb a {
+  color: var(--color-brand-primary);
+  text-decoration: none;
+}
+
+.page-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
 .page-heading {
   display: flex;
   align-items: center;
@@ -76,7 +104,7 @@ async function createTenant(payload: TenantCreateRequest) {
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-success) 8%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 44%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -87,9 +115,9 @@ async function createTenant(payload: TenantCreateRequest) {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -110,9 +138,6 @@ a {
   .page-heading {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .page-heading {
     gap: var(--space-3);
   }
 

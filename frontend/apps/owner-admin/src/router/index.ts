@@ -7,6 +7,7 @@ import OwnerAuditLogsPage from "../pages/OwnerAuditLogsPage.vue";
 import OwnerBillingOverviewPage from "../pages/OwnerBillingOverviewPage.vue";
 import OwnerDomainsPage from "../pages/OwnerDomainsPage.vue";
 import OwnerMonitoringPage from "../pages/OwnerMonitoringPage.vue";
+import OwnerNotFoundPage from "../pages/OwnerNotFoundPage.vue";
 import OwnerOnboardingWizardPage from "../pages/OwnerOnboardingWizardPage.vue";
 import OwnerPlatformSettingsPage from "../pages/OwnerPlatformSettingsPage.vue";
 import OwnerTemplatesPage from "../pages/OwnerTemplatesPage.vue";
@@ -14,8 +15,7 @@ import PlanModuleCatalogPage from "../pages/PlanModuleCatalogPage.vue";
 import PlatformPanoramaPage from "../pages/PlatformPanoramaPage.vue";
 import TenantBillingDetailPage from "../pages/TenantBillingDetailPage.vue";
 
-// Khai báo meta chứa title/subtitle hiển thị ở topbar và cờ điều khiển hiển thị nút tạo tenant.
-// Việc tập trung tại router giúp Layout không phải hardcode mapping route -> tiêu đề.
+// Khai báo meta chứa tiêu đề, mô tả cho thanh trên cùng và cờ điều khiển nút tạo phòng khám.
 declare module "vue-router" {
   interface RouteMeta {
     title?: string;
@@ -54,8 +54,8 @@ export const router = createRouter({
       path: ownerTenantOnboardingRoutePath,
       component: OwnerOnboardingWizardPage,
       meta: {
-        title: "Owner onboarding wizard",
-        subtitle: "Thiết lập tenant mới bằng wizard full-screen."
+        title: "Tạo phòng khám mới",
+        subtitle: "Thiết lập phòng khám mới theo quy trình 5 bước."
       }
     },
     {
@@ -71,7 +71,7 @@ export const router = createRouter({
           component: PlatformPanoramaPage,
           meta: {
             title: "Toàn cảnh dự án",
-            subtitle: "Dashboard Preview trực quan kiến trúc Clinic SaaS, 13 microservices và điều hướng nhanh Owner Admin.",
+            subtitle: "Tổng quan 3 phân hệ sản phẩm, Trung tâm Điều khiển hệ thống và lối tắt quản trị nền tảng.",
             showCreateAction: false
           }
         },
@@ -79,8 +79,8 @@ export const router = createRouter({
           path: "dashboard",
           component: DashboardPage,
           meta: {
-            title: "Tổng quan",
-            subtitle: "Theo dõi sức khoẻ vận hành nền tảng và toàn bộ phòng khám."
+            title: "Tổng quan vận hành",
+            subtitle: "Theo dõi sức khỏe nền tảng, doanh thu định kỳ và toàn bộ phòng khám."
           }
         },
         {
@@ -88,7 +88,7 @@ export const router = createRouter({
           component: ClinicsPage,
           meta: {
             title: "Quản lý phòng khám",
-            subtitle: "Danh sách phòng khám đang vận hành, trạng thái và tên miền mặc định."
+            subtitle: "Danh sách phòng khám đang vận hành, gói dịch vụ và trạng thái tên miền."
           }
         },
         {
@@ -99,8 +99,8 @@ export const router = createRouter({
           path: "plans",
           component: PlanModuleCatalogPage,
           meta: {
-            title: "Gói & module",
-            subtitle: "Plan catalog, module entitlement và đổi gói tenant qua BE A.2 contract, có mock fallback.",
+            title: "Gói dịch vụ & Tính năng",
+            subtitle: "Quản lý danh mục gói cước, quyền bật tính năng và chuyển đổi gói cho phòng khám.",
             showCreateAction: false
           }
         },
@@ -108,8 +108,8 @@ export const router = createRouter({
           path: "domains",
           component: OwnerDomainsPage,
           meta: {
-            title: "Tên miền & SSL",
-            subtitle: "Quản lý bản ghi CNAME/TXT, hàng đợi DNS retry và tiến trình cấp chứng chỉ SSL.",
+            title: "Tên miền & Chứng chỉ SSL",
+            subtitle: "Quản lý bản ghi CNAME/TXT, hàng đợi xác minh DNS và tiến trình cấp chứng chỉ SSL.",
             showCreateAction: false
           }
         },
@@ -117,8 +117,8 @@ export const router = createRouter({
           path: "templates",
           component: OwnerTemplatesPage,
           meta: {
-            title: "Mẫu giao diện",
-            subtitle: "Thư viện 6 mẫu giao diện chuyên khoa chuẩn V3 và chế độ áp dụng Full/Style/Content.",
+            title: "Kho giao diện mẫu",
+            subtitle: "Thư viện 6 mẫu giao diện chuyên khoa y tế và tùy chọn áp dụng linh hoạt.",
             showCreateAction: false
           }
         },
@@ -126,8 +126,8 @@ export const router = createRouter({
           path: "billing",
           component: OwnerBillingOverviewPage,
           meta: {
-            title: "Thanh toán nền tảng",
-            subtitle: "Tổng hợp MRR theo gói Starter/Growth/Premium/Enterprise và hóa đơn phòng khám.",
+            title: "Thanh toán & Doanh thu",
+            subtitle: "Tổng hợp doanh thu định kỳ theo gói dịch vụ và trạng thái hóa đơn từng phòng khám.",
             showCreateAction: false
           }
         },
@@ -135,8 +135,8 @@ export const router = createRouter({
           path: "monitoring",
           component: OwnerMonitoringPage,
           meta: {
-            title: "Báo cáo & Giám sát",
-            subtitle: "Theo dõi sức khỏe 13 Microservices .NET 9, hạ tầng dữ liệu và cam kết SLA 99.95%.",
+            title: "Báo cáo & Giám sát hệ thống",
+            subtitle: "Theo dõi trạng thái hoạt động của 13 dịch vụ backend, cơ sở dữ liệu và độ ổn định SLA.",
             showCreateAction: false
           }
         },
@@ -145,7 +145,7 @@ export const router = createRouter({
           component: OwnerAuditLogsPage,
           meta: {
             title: "Nhật ký bảo mật",
-            subtitle: "Kiểm toán sự kiện cross-tenant, truy cập PII và kiểm tra payload JSON đã làm sạch.",
+            subtitle: "Kiểm toán thao tác quản trị đa phòng khám, truy cập dữ liệu nhạy cảm và dữ liệu đã ẩn danh.",
             showCreateAction: false
           }
         },
@@ -154,7 +154,7 @@ export const router = createRouter({
           component: OwnerPlatformSettingsPage,
           meta: {
             title: "Cài đặt nền tảng",
-            subtitle: "Cấu hình subdomain mặc định, lưu trữ audit 90 ngày/6 năm và chế độ provider-free an toàn.",
+            subtitle: "Cấu hình tên miền phụ mặc định, chính sách lưu trữ nhật ký và các kết nối hệ thống.",
             showCreateAction: false
           }
         },
@@ -164,7 +164,7 @@ export const router = createRouter({
           props: true,
           meta: {
             title: "Chi tiết phòng khám",
-            subtitle: "Hồ sơ chi tiết của phòng khám đang được quản trị viên theo dõi."
+            subtitle: "Hồ sơ vận hành, tên miền, gói dịch vụ và nhật ký của phòng khám."
           }
         },
         {
@@ -172,8 +172,17 @@ export const router = createRouter({
           component: TenantBillingDetailPage,
           props: true,
           meta: {
-            title: "Tenant billing detail",
-            subtitle: "Invoices, payment history, plan changes và usage theo tenant.",
+            title: "Chi tiết thanh toán phòng khám",
+            subtitle: "Hóa đơn, lịch sử thanh toán, thay đổi gói dịch vụ và mức sử dụng tài nguyên.",
+            showCreateAction: false
+          }
+        },
+        {
+          path: ":pathMatch(.*)*",
+          component: OwnerNotFoundPage,
+          meta: {
+            title: "Không tìm thấy trang",
+            subtitle: "Đường dẫn không tồn tại trong phân hệ Quản trị Nền tảng.",
             showCreateAction: false
           }
         }

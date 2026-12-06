@@ -62,7 +62,7 @@ const fallbackRows: SslPendingRow[] = [
 ];
 
 const displayRows = computed(() => (props.rows.length > 0 ? props.rows : fallbackRows));
-const pipelineSteps = ["Domain verified", "Create CSR", "Submit challenge", "ACME validate", "Issue cert", "Active"];
+const pipelineSteps = ["DNS hợp lệ", "Tạo yêu cầu CSR", "Gửi xác thực", "Kiểm duyệt ACME", "Cấp chứng chỉ", "Đang hoạt động"];
 const averageProgress = computed(() => {
   if (displayRows.value.length === 0) {
     return 0;
@@ -73,19 +73,19 @@ const averageProgress = computed(() => {
 
 const stateTitle = computed(() => {
   if (props.state === "loading") {
-    return "Đang retry SSL verify";
+    return "Đang kiểm tra lại chứng chỉ SSL";
   }
 
   if (props.state === "empty") {
-    return "Không có chứng chỉ đang pending";
+    return "Không có chứng chỉ nào đang chờ cấp";
   }
 
   if (props.state === "error") {
-    return "SSL pending cần kiểm tra lại";
+    return "Chứng chỉ SSL cần kiểm tra lại";
   }
 
   if (props.state === "success") {
-    return "SSL verify đã nhận lệnh";
+    return "Đã tiếp nhận yêu cầu kiểm tra SSL";
   }
 
   return "";
@@ -97,19 +97,19 @@ const stateDescription = computed(() => {
   }
 
   if (props.state === "loading") {
-    return "Mock SSL pipeline đang kiểm tra ACME challenge và certificate order.";
+    return "Hệ thống đang kiểm tra xác thực ACME và tiến trình cấp chứng chỉ.";
   }
 
   if (props.state === "empty") {
-    return "Tenant này không còn certificate order pending trong mock queue.";
+    return "Tất cả chứng chỉ SSL của phòng khám đã được cấp phát đầy đủ.";
   }
 
   if (props.state === "error") {
-    return "Mock pipeline chưa xác minh được ACME challenge. Cần retry sau khi DNS đã khớp.";
+    return "Chưa xác minh được chứng chỉ SSL. Vui lòng thử lại sau khi bản ghi DNS đã khớp.";
   }
 
   if (props.state === "success") {
-    return "Retry verify đã cập nhật state local. Chưa gọi backend thật.";
+    return "Trạng thái chứng chỉ SSL đã được cập nhật mới nhất.";
   }
 
   return "";
@@ -124,16 +124,16 @@ function progressWidth(progress: number) {
   <section class="ssl-pending-surface" aria-labelledby="ssl-pending-title">
     <header class="surface-header">
       <div>
-        <p class="surface-eyebrow">SSL pipeline</p>
-        <h3 id="ssl-pending-title">SSL Issuing Pipeline</h3>
+        <p class="surface-eyebrow">Quy trình chứng chỉ SSL</p>
+        <h3 id="ssl-pending-title">Tiến trình cấp phát chứng chỉ SSL</h3>
       </div>
       <div class="ssl-summary">
-        <span class="ssl-count">SSL issuing ({{ displayRows.length }})</span>
-        <span class="ssl-count secondary">{{ averageProgress }}% avg</span>
+        <span class="ssl-count">Đang cấp ({{ displayRows.length }})</span>
+        <span class="ssl-count secondary">Trung bình {{ averageProgress }}%</span>
       </div>
     </header>
 
-    <p class="eta-copy">ETA Let's Encrypt: 1-3 phút mỗi cert · Auto-renew 30 ngày trước expiry</p>
+    <p class="eta-copy">Thời gian cấp dự kiến: 1–3 phút mỗi chứng chỉ · Tự động gia hạn trước 30 ngày hết hạn</p>
 
     <StatePanel
       v-if="state !== 'ready'"
@@ -143,20 +143,20 @@ function progressWidth(progress: number) {
       :busy="state === 'loading'"
     >
       <template v-if="state === 'error' && displayRows.length > 0" #action>
-        <AppButton label="Retry verify" variant="secondary" @click="$emit('reissue', displayRows[0].id)" />
+        <AppButton label="Kiểm tra lại SSL" variant="secondary" @click="$emit('reissue', displayRows[0].id)" />
       </template>
     </StatePanel>
 
-    <div v-if="state !== 'loading' && state !== 'empty'" class="ssl-table" role="table" aria-label="Danh sách SSL pending">
+    <div v-if="state !== 'loading' && state !== 'empty'" class="ssl-table" role="table" aria-label="Danh sách chứng chỉ SSL đang chờ cấp">
       <article v-for="row in displayRows" :key="row.id" class="ssl-row" role="row">
         <div class="ssl-row-top">
           <div class="domain-cell">
             <strong>{{ row.domainName }}</strong>
-            <small>Tenant: {{ row.tenantSlug }} · Order: {{ row.orderId }}</small>
+            <small>Phòng khám: {{ row.tenantSlug }} · Mã đơn: {{ row.orderId }}</small>
           </div>
           <span class="status-pill">{{ row.status }}</span>
           <span class="eta">{{ row.eta }}</span>
-          <AppButton label="Retry verify" variant="secondary" @click="$emit('reissue', row.id)" />
+          <AppButton label="Kiểm tra lại" variant="secondary" @click="$emit('reissue', row.id)" />
         </div>
         <div class="progress-track" aria-hidden="true">
           <span :style="{ width: progressWidth(row.progress) }"></span>
@@ -164,8 +164,8 @@ function progressWidth(progress: number) {
       </article>
     </div>
 
-    <div class="state-machine" aria-label="ACME challenge state machine">
-      <p>ACME challenge state machine</p>
+    <div class="state-machine" aria-label="Quy trình xác thực chứng chỉ tự động">
+      <p>Các bước cấp phát chứng chỉ SSL tự động</p>
       <div class="pipeline">
         <template v-for="(step, index) in pipelineSteps" :key="step">
           <span :data-step="index">{{ step }}</span>

@@ -46,7 +46,7 @@ const feedbackState = ref<{
 } | null>(null);
 
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: API" : "Dữ liệu mẫu offline"
+  dataSource.value === "api" ? "Đã đồng bộ cấu hình" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -86,14 +86,14 @@ function applySettingsSnapshot(settings: OwnerPlatformSettings) {
 function validateBeforeSave(): string | null {
   const trimmedReason = auditReason.value.trim();
   if (!trimmedReason) {
-    return "Vui lòng nhập lý do kiểm toán (auditReason) trước khi lưu cấu hình nền tảng.";
+    return "Vui lòng nhập lý do cập nhật cấu hình trước khi lưu.";
   }
   if (trimmedReason.length > 500) {
-    return "Lý do kiểm toán (auditReason) tối đa 500 ký tự.";
+    return "Lý do cập nhật cấu hình tối đa 500 ký tự.";
   }
 
   if (!defaultSubdomainSuffix.value.trim()) {
-    return "Hậu tố subdomain mặc định không được để trống.";
+    return "Hậu tố tên miền phụ mặc định không được để trống.";
   }
   if (!cnameTarget.value.trim()) {
     return "Đích CNAME chuẩn không được để trống.";
@@ -107,7 +107,7 @@ function validateBeforeSave(): string | null {
     linearAuditDays.value < 30 ||
     linearAuditDays.value > 365
   ) {
-    return "Thời gian lưu trữ nóng tuyến tính (linearAuditDays) phải là số nguyên từ 30 đến 365 ngày.";
+    return "Thời gian lưu trữ tra cứu nhanh phải là số nguyên từ 30 đến 365 ngày.";
   }
 
   if (
@@ -115,7 +115,7 @@ function validateBeforeSave(): string | null {
     hipaaArchiveYears.value < 6 ||
     hipaaArchiveYears.value > 10
   ) {
-    return "Thời gian lưu trữ lạnh HIPAA (hipaaArchiveYears) phải là số nguyên từ 6 đến 10 năm.";
+    return "Thời gian lưu trữ dài hạn phải là số nguyên từ 6 đến 10 năm.";
   }
 
   return null;
@@ -227,10 +227,10 @@ onMounted(() => {
   <div class="settings-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Figma V3 126:710</p>
-        <h2>Cài đặt nền tảng Clinic SaaS</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Cấu hình hệ thống</p>
+        <h2>Cài đặt nền tảng ClinicOS</h2>
         <p class="heading-copy">
-          Quản trị cấu hình subdomain mặc định, chính sách lưu trữ nhật ký kiểm toán 90 ngày Linear / 6 năm HIPAA và công tắc vận hành provider-free an toàn.
+          Quản trị cấu hình tên miền phụ mặc định, chính sách lưu trữ nhật ký kiểm toán 90 ngày tra cứu nhanh / 6 năm dài hạn và công tắc kết nối thanh toán, thông báo an toàn.
         </p>
       </div>
       <div class="heading-actions">
@@ -256,8 +256,8 @@ onMounted(() => {
     </section>
 
     <StatePanel
-      title="Đang vận hành ở chế độ Provider-Free an toàn"
-      description="Mọi cổng thanh toán và worker gửi SMS/Email/ZNS bên thứ ba đều chạy qua lớp outbox/mock an toàn. Không có secret, API key hay thông tin kết nối thật nào được lưu trên trình duyệt."
+      title="Chế độ bảo vệ an toàn tích hợp ngoài"
+      description="Mọi cổng thanh toán và dịch vụ gửi SMS, Email, Zalo ZNS đều chạy qua lớp kiểm soát an toàn. Không có khóa bí mật hay thông tin kết nối nhạy cảm nào được lưu trên trình duyệt."
       tone="info"
     />
 
@@ -271,16 +271,16 @@ onMounted(() => {
     <AppCard class="audit-save-bar">
       <div class="audit-save-grid">
         <label class="field">
-          <span>Lý do kiểm toán (auditReason) *</span>
+          <span>Lý do thay đổi cấu hình *</span>
           <input
             v-model="auditReason"
             type="text"
             maxlength="500"
             class="text-input"
-            placeholder="Ví dụ: Điều chỉnh chính sách lưu trữ audit và bật worker nhắc lịch"
-            aria-label="Lý do kiểm toán"
+            placeholder="Ví dụ: Điều chỉnh chính sách lưu trữ nhật ký và bật dịch vụ nhắc lịch"
+            aria-label="Lý do thay đổi cấu hình"
           />
-          <small>Bắt buộc ghi nhận vào platform audit log mỗi lần cập nhật cài đặt nền tảng.</small>
+          <small>Bắt buộc ghi nhận vào nhật ký bảo mật mỗi lần cập nhật cài đặt nền tảng.</small>
         </label>
 
         <div class="audit-meta-summary">
@@ -304,15 +304,15 @@ onMounted(() => {
       <AppCard class="setting-card">
         <div class="card-head">
           <div>
-            <h3>Subdomain & Tên miền mặc định</h3>
-            <p>Áp dụng khi Owner khởi tạo phòng khám mới qua Onboarding Wizard.</p>
+            <h3>Tên miền phụ &amp; Định tuyến mặc định</h3>
+            <p>Áp dụng tự động khi khởi tạo phòng khám mới trên nền tảng.</p>
           </div>
-          <StatusPill label="DNS Automation" tone="info" />
+          <StatusPill label="Tự động hóa DNS" tone="info" />
         </div>
 
         <div class="form-grid">
           <label class="field">
-            <span>Hậu tố subdomain mặc định</span>
+            <span>Hậu tố tên miền phụ mặc định</span>
             <input v-model="defaultSubdomainSuffix" type="text" class="text-input" />
             <small>Ví dụ: <code>ten-phong-kham.{{ defaultSubdomainSuffix }}</code></small>
           </label>
@@ -320,19 +320,19 @@ onMounted(() => {
           <label class="field">
             <span>Đích CNAME chuẩn</span>
             <input v-model="cnameTarget" type="text" class="text-input" />
-            <small>Mọi custom domain trỏ về edge gateway này.</small>
+            <small>Mọi tên miền riêng của phòng khám sẽ trỏ về máy chủ cổng này.</small>
           </label>
 
           <label class="field">
             <span>Tiền tố TXT xác minh</span>
             <input v-model="txtVerifyPrefix" type="text" class="text-input" />
-            <small>Bản ghi mẫu: <code>{{ txtVerifyPrefix }}.domain.com</code></small>
+            <small>Bản ghi mẫu: <code>{{ txtVerifyPrefix }}.tenmien.vn</code></small>
           </label>
 
           <label class="toggle-row">
             <div>
-              <strong>Tự động cấp chứng chỉ SSL Let's Encrypt</strong>
-              <small>Tự động khởi chạy ACME challenge ngay sau khi DNS đạt trạng thái verified.</small>
+              <strong>Tự động cấp chứng chỉ SSL</strong>
+              <small>Tự động khởi chạy xác thực và cấp chứng chỉ ngay sau khi bản ghi DNS hợp lệ.</small>
             </div>
             <input v-model="autoSslEnabled" type="checkbox" class="toggle-checkbox" />
           </label>
@@ -342,37 +342,37 @@ onMounted(() => {
       <AppCard class="setting-card">
         <div class="card-head">
           <div>
-            <h3>Chính sách lưu trữ Audit & Tuân thủ</h3>
-            <p>Phân tầng lưu trữ nóng cho vận hành và lưu trữ lạnh cho dữ liệu y tế PII.</p>
+            <h3>Chính sách lưu trữ Nhật ký &amp; Tuân thủ</h3>
+            <p>Phân tầng lưu trữ tra cứu nhanh cho vận hành và lưu trữ dài hạn cho hồ sơ y tế.</p>
           </div>
-          <StatusPill :label="`${linearAuditDays}d Linear · ${hipaaArchiveYears}y HIPAA`" tone="success" />
+          <StatusPill :label="`${linearAuditDays} ngày · ${hipaaArchiveYears} năm`" tone="success" />
         </div>
 
         <div class="form-grid">
           <label class="field">
-            <span>Lưu trữ nóng tuyến tính (Linear - ngày)</span>
+            <span>Lưu trữ tra cứu nhanh (ngày)</span>
             <input v-model.number="linearAuditDays" type="number" min="30" max="365" class="text-input" />
-            <small>Hợp lệ: 30 đến 365 ngày truy vấn nhanh trên bảng audit cross-tenant.</small>
+            <small>Hợp lệ: từ 30 đến 365 ngày truy vấn nhanh trên bảng nhật ký bảo mật.</small>
           </label>
 
           <label class="field">
-            <span>Lưu trữ lạnh tuân thủ HIPAA (năm)</span>
+            <span>Lưu trữ dài hạn tuân thủ y tế (năm)</span>
             <input v-model.number="hipaaArchiveYears" type="number" min="6" max="10" class="text-input" />
-            <small>Hợp lệ: 6 đến 10 năm WORM mã hóa cho sự kiện truy cập hồ sơ bệnh nhân & hoàn tiền.</small>
+            <small>Hợp lệ: từ 6 đến 10 năm mã hóa chống sửa cho sự kiện hồ sơ bệnh nhân &amp; hoàn tiền.</small>
           </label>
 
           <label class="toggle-row">
             <div>
-              <strong>Che dữ liệu PII mặc định trong JSON Payload</strong>
-              <small>Tự động ẩn email, CCCD, số thẻ và token trước khi hiển thị cho quản trị viên.</small>
+              <strong>Tự động ẩn danh dữ liệu cá nhân trong nhật ký</strong>
+              <small>Tự động che email, CCCD, số thẻ và mã phiên trước khi hiển thị cho quản trị viên.</small>
             </div>
             <input v-model="maskPiiPayload" type="checkbox" class="toggle-checkbox" />
           </label>
 
           <label class="toggle-row">
             <div>
-              <strong>Bắt buộc nhập lý do kiểm toán (auditReason)</strong>
-              <small>Áp dụng cho đổi gói hàng loạt, tạm ngưng tenant và yêu cầu hoàn tiền.</small>
+              <strong>Bắt buộc nhập lý do kiểm toán</strong>
+              <small>Áp dụng cho đổi gói hàng loạt, tạm ngưng phòng khám và yêu cầu hoàn tiền.</small>
             </div>
             <input v-model="requireAuditReason" type="checkbox" class="toggle-checkbox" />
           </label>
@@ -382,10 +382,10 @@ onMounted(() => {
       <AppCard class="setting-card">
         <div class="card-head">
           <div>
-            <h3>Provider thanh toán (Payment Gateways)</h3>
-            <p>Điều khiển công tắc outbox ở chế độ provider-free an toàn.</p>
+            <h3>Cổng thanh toán tích hợp</h3>
+            <p>Điều khiển bật/tắt các kênh thanh toán ở chế độ kiểm soát an toàn.</p>
           </div>
-          <StatusPill label="Provider-free mode" tone="warning" />
+          <StatusPill label="Chế độ an toàn" tone="warning" />
         </div>
 
         <div class="integration-list">
@@ -393,7 +393,7 @@ onMounted(() => {
             <div class="integration-info">
               <div class="integration-title">
                 <strong>{{ provider.name }}</strong>
-                <StatusPill :label="provider.enabled ? 'Đang bật (An toàn)' : 'Đang tắt'" :tone="provider.enabled ? 'success' : 'neutral'" />
+                <StatusPill :label="provider.enabled ? 'Đang bật' : 'Đang tắt'" :tone="provider.enabled ? 'success' : 'neutral'" />
               </div>
               <small>{{ provider.channel }} · {{ provider.modeNote }}</small>
             </div>
@@ -405,10 +405,10 @@ onMounted(() => {
       <AppCard class="setting-card">
         <div class="card-head">
           <div>
-            <h3>Worker thông báo (Notification Workers)</h3>
-            <p>Quản lý hàng đợi nhắc lịch, hóa đơn và thông báo realtime.</p>
+            <h3>Dịch vụ gửi thông báo tự động</h3>
+            <p>Quản lý hàng đợi nhắc lịch khám, hóa đơn và thông báo thời gian thực.</p>
           </div>
-          <StatusPill label="Provider-free mode" tone="warning" />
+          <StatusPill label="Chế độ an toàn" tone="warning" />
         </div>
 
         <div class="integration-list">

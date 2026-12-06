@@ -50,6 +50,22 @@ export function formatDomainStatus(status: TenantDomainStatus): string {
 }
 
 /**
+ * Định dạng giá trị tiền tệ sang chuẩn VNĐ (`350.000 ₫`).
+ * Nếu giá trị gói SaaS lưu theo đơn vị nhỏ hơn 10.000 (quy ước USD từ bảng gói), tự động quy đổi sang VNĐ.
+ * @param amount Số tiền cần hiển thị trên giao diện.
+ * @returns Chuỗi tiền tệ VNĐ có dấu chấm phân tách hàng nghìn kèm ký hiệu `₫`.
+ */
+export function formatVnd(amount: number): string {
+  if (!Number.isFinite(amount) || amount === 0) {
+    return "0 ₫";
+  }
+
+  const abs = Math.abs(amount);
+  const vndValue = abs < 10_000 ? Math.round(amount * 25_000) : Math.round(amount);
+  return `${new Intl.NumberFormat("vi-VN").format(vndValue)} ₫`;
+}
+
+/**
  * Trả về nhãn tiếng Việt cho từng module mã hoá thương mại trong wizard và detail.
  * @param code Giá trị enum TenantModuleCode đại diện cho module bật/tắt cho tenant.
  * @returns Chuỗi tiếng Việt thương mại; fallback chính code khi gặp giá trị mới chưa map.
@@ -57,17 +73,17 @@ export function formatDomainStatus(status: TenantDomainStatus): string {
 export function formatModuleCode(code: TenantModuleCode): string {
   switch (code) {
     case "website":
-      return "Website";
+      return "Website phòng khám";
     case "booking":
-      return "Đặt lịch";
+      return "Đặt lịch trực tuyến";
     case "catalog":
       return "Danh mục dịch vụ";
     case "payments":
       return "Thanh toán";
     case "reports":
-      return "Báo cáo";
+      return "Báo cáo phân tích";
     case "notifications":
-      return "Thông báo";
+      return "Thông báo tự động";
     default:
       return code;
   }

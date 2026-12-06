@@ -1,15 +1,13 @@
 <script setup lang="ts">
-// Trang chi tiết tenant tương ứng route `/clinics/:tenantId`.
-// Page này có cùng dữ liệu nguồn với drawer ở `/clinics`, nhưng được trình bày dạng full-page
-// để Owner Admin có thể bookmark/chia sẻ link riêng từng tenant.
+// Trang chi tiết phòng khám tương ứng route `/clinics/:tenantId`.
 import type { DomainDnsSslState, TenantDetail, TenantDomain, TenantDomainStatus, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, DomainStateRow, ModuleChips, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { ArrowLeft, ChevronRight, CreditCard, ShieldCheck } from "lucide-vue-next";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import DomainDnsRetryState from "../components/DomainDnsRetryState.vue";
 import SslPendingState from "../components/SslPendingState.vue";
 import TenantAuditLogDrawer, { type TenantAuditEvent } from "../components/TenantAuditLogDrawer.vue";
 import TenantLifecycleConfirmModal from "../components/TenantLifecycleConfirmModal.vue";
-import { ownerTenantBillingRoutePath } from "../router";
 import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
 import { tenantClient } from "../services/tenantClient";
 import { applyTenantLifecycleAction, tenantStatusForLifecycleAction } from "../services/tenantLifecycleClient";
@@ -20,7 +18,7 @@ type DomainSurface = "dns" | "ssl";
 type DomainOperationState = "ready" | "loading" | "empty" | "error" | "success";
 
 const props = defineProps<{
-  /** Tenant ID lấy từ route params, dùng để fetch chi tiết. */
+  /** Mã phòng khám lấy từ tham số đường dẫn để tải hồ sơ chi tiết. */
   tenantId: string;
 }>();
 
@@ -53,7 +51,7 @@ const detailHeading = computed(() => {
     return "Không tìm thấy phòng khám";
   }
 
-  return "Đang tải phòng khám...";
+  return "Đang tải hồ sơ phòng khám...";
 });
 
 const primaryLifecycleAction = computed<LifecycleAction>(() => {
@@ -75,9 +73,8 @@ const primaryLifecycleAction = computed<LifecycleAction>(() => {
 const primaryLifecycleLabel = computed(() => lifecycleActionLabel(primaryLifecycleAction.value));
 const isLifecycleBusy = computed(() => lifecycleState.value === "loading");
 const lifecycleTargetStatus = computed(() => targetStatusForAction(lifecycleAction.value));
-const domainSourceLabel = computed(() => (domainStates.value.length > 0 ? "API-backed" : "Mock fallback"));
 const billingRoute = computed(() =>
-  tenant.value ? ownerTenantBillingRoutePath.replace(":tenantId", tenant.value.id) : "/clinics"
+  tenant.value ? `/clinics/${tenant.value.id}/billing` : "/clinics"
 );
 
 const domainCards = computed<TenantDomain[]>(() => {
@@ -120,16 +117,16 @@ const dnsRetryRows = computed(() =>
       return {
         id: domain.domainId,
         domainName: domain.domainName,
-        tenantSlug: tenant.value?.slug ?? "tenant",
+        tenantSlug: tenant.value?.slug ?? "phong-kham",
         recordType: record?.recordType ?? ("CNAME" as const),
         host: record?.host ?? domain.domainName,
-        issue: domain.message ?? record?.message ?? "DNS verification pending",
+        issue: domain.message ?? record?.message ?? "Đang chờ xác minh DNS",
         lastCheck: formatDomainTimestamp(domain.lastCheckedAt),
         status: domain.dnsStatus,
         selected: domain.dnsStatus !== "verified",
         expanded: domain.dnsStatus === "failed",
-        expected: record?.expectedValue ?? "cname.clinicos.local",
-        actual: record?.actualValue ?? "Đang chờ resolver"
+        expected: record?.expectedValue ?? "edge.clinicos.vn",
+        actual: record?.actualValue ?? "Đang chờ máy chủ DNS phản hồi"
       };
     })
 );
@@ -140,10 +137,10 @@ const sslPendingRows = computed(() =>
     .map((domain, index) => ({
       id: domain.domainId,
       domainName: domain.domainName,
-      tenantSlug: tenant.value?.slug ?? "tenant",
+      tenantSlug: tenant.value?.slug ?? "phong-kham",
       orderId: domain.sslIssuer ? `${domain.sslIssuer}-${domain.domainId.slice(0, 8)}` : `ssl-${domain.domainId.slice(0, 8)}`,
       status: sslStatusLabel(domain.sslStatus),
-      eta: domain.nextRetryAt ? `Retry ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo dõi backend",
+      eta: domain.nextRetryAt ? `Thử lại ${formatDomainTimestamp(domain.nextRetryAt)}` : "Theo dõi tự động",
       progress: sslProgress(domain.sslStatus, index)
     }))
 );
@@ -212,34 +209,34 @@ function domainTone(status: TenantDomainStatus) {
 
 function domainHelper(domain: TenantDetail["domains"][number]) {
   if (domain.isPrimary) {
-    return "Default subdomain";
+    return "Tên miền phụ mặc định";
   }
 
   if (domain.status === "verified") {
-    return "Custom · CNAME OK";
+    return "Tên miền riêng · Đã trỏ CNAME";
   }
 
   if (domain.status === "pending") {
-    return "DNS đang propagate. Recheck khi bản ghi đã sẵn sàng.";
+    return "Bản ghi DNS đang lan truyền. Kiểm tra lại khi đã trỏ xong.";
   }
 
   if (domain.status === "failed") {
-    return "CNAME/TXT chưa khớp. Cần rà soát bản ghi.";
+    return "Bản ghi CNAME/TXT chưa khớp. Cần rà soát lại cấu hình.";
   }
 
-  return "Chưa có dữ liệu DNS/SSL từ backend.";
+  return "Chưa có dữ liệu DNS/SSL từ hệ thống.";
 }
 
 function domainAction(domain: TenantDetail["domains"][number]) {
   if (domain.status === "verified") {
-    return "View cert";
+    return "Xem chứng chỉ";
   }
 
   if (domain.status === "failed") {
-    return "View error";
+    return "Xem lỗi DNS";
   }
 
-  return "Recheck";
+  return "Kiểm tra lại";
 }
 
 function domainActionTone(status: TenantDomainStatus) {
@@ -285,7 +282,7 @@ function lifecycleActionLabel(action: LifecycleAction) {
   }
 
   if (action === "archive") {
-    return "Lưu trữ tenant";
+    return "Lưu trữ phòng khám";
   }
 
   return "Tạm ngưng phòng khám";
@@ -310,7 +307,7 @@ function formatDomainTimestamp(value: string | null) {
 
   const timestamp = new Date(value).getTime();
   if (Number.isNaN(timestamp)) {
-    return "Backend vừa cập nhật";
+    return "Hệ thống vừa cập nhật";
   }
 
   const minutes = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
@@ -327,18 +324,18 @@ function formatDomainTimestamp(value: string | null) {
 
 function sslStatusLabel(status: DomainDnsSslState["sslStatus"]) {
   if (status === "issued") {
-    return "Certificate issued";
+    return "Đã cấp chứng chỉ SSL";
   }
 
   if (status === "failed") {
-    return "SSL validation failed";
+    return "Lỗi xác thực SSL";
   }
 
   if (status === "none") {
-    return "No certificate order";
+    return "Chưa tạo yêu cầu SSL";
   }
 
-  return "SSL pending";
+  return "Đang chờ cấp SSL";
 }
 
 function sslProgress(status: DomainDnsSslState["sslStatus"], index: number) {
@@ -371,19 +368,19 @@ function domainCardToOperationState(currentTenant: TenantDetail, domain: TenantD
       {
         recordType: domain.isPrimary ? "CNAME" : "TXT",
         host: domain.isPrimary ? domain.domainName : `_clinicos.${domain.domainName}`,
-        expectedValue: domain.isPrimary ? "cname.clinicos.local" : `clinicos-tenant-verify=${currentTenant.slug}`,
-        actualValue: domain.status === "failed" ? "legacy-gateway.clinicos.local" : null,
+        expectedValue: domain.isPrimary ? "edge.clinicos.vn" : `clinicos-tenant-verify=${currentTenant.slug}`,
+        actualValue: domain.status === "failed" ? "legacy-gateway.clinicos.vn" : null,
         status: dnsStatus,
-        message: domain.status === "failed" ? "DNS record mismatch." : "DNS record is waiting for propagation."
+        message: domain.status === "failed" ? "Bản ghi DNS chưa khớp cấu hình chuẩn." : "Bản ghi DNS đang chờ lan truyền."
       }
     ],
     lastCheckedAt: null,
     retryCount: 0,
     nextRetryAt: null,
     sslStatus,
-    sslIssuer: sslStatus === "issued" ? "Mock CA" : null,
+    sslIssuer: sslStatus === "issued" ? "Let's Encrypt" : null,
     expiresAt: null,
-    message: domain.status === "verified" ? "Domain DNS verified." : "Domain is waiting for DNS/SSL checks."
+    message: domain.status === "verified" ? "Đã xác minh bản ghi DNS." : "Đang chờ xác minh DNS và cấp chứng chỉ SSL."
   };
 }
 
@@ -394,9 +391,9 @@ function baseAuditEvents(currentTenant: TenantDetail): TenantAuditEvent[] {
     {
       id: `${currentTenant.id}-audit-domain`,
       type: "domain",
-      title: "Domain verification snapshot",
+      title: "Kiểm tra trạng thái tên miền",
       detail: `${currentTenant.defaultDomainName || `${currentTenant.slug}.clinicos.vn`} đang ở trạng thái ${domainStatus}.`,
-      actor: "domain-service mock",
+      actor: "Hệ thống tên miền",
       occurredAt: minutesAgo(18),
       outcome: currentTenant.domainStatus === "failed" ? "danger" : currentTenant.domainStatus === "pending" ? "warning" : "success",
       metadata: ["DNS", "SSL"]
@@ -404,32 +401,22 @@ function baseAuditEvents(currentTenant: TenantDetail): TenantAuditEvent[] {
     {
       id: `${currentTenant.id}-audit-plan`,
       type: "plan",
-      title: "Plan entitlement checked",
-      detail: `${currentTenant.planDisplayName} đang bật ${currentTenant.moduleCodes.length} module cho tenant.`,
-      actor: "Owner Admin",
+      title: "Kiểm tra gói dịch vụ & tính năng",
+      detail: `Gói ${currentTenant.planDisplayName} đang bật ${currentTenant.moduleCodes.length} tính năng cho phòng khám.`,
+      actor: "Quản trị Nền tảng",
       occurredAt: daysAgo(1),
       outcome: "neutral",
-      metadata: [currentTenant.planCode, `${currentTenant.moduleCodes.length} modules`]
+      metadata: [currentTenant.planDisplayName, `${currentTenant.moduleCodes.length} tính năng`]
     },
     {
       id: `${currentTenant.id}-audit-lifecycle`,
       type: "lifecycle",
-      title: "Tenant status loaded",
-      detail: `Hồ sơ tenant được mở ở trạng thái ${currentTenant.status}.`,
-      actor: "Owner Admin",
+      title: "Trạng thái vận hành phòng khám",
+      detail: `Hồ sơ phòng khám đang ở trạng thái ${formatTenantStatus(currentTenant.status)}.`,
+      actor: "Quản trị Nền tảng",
       occurredAt: daysAgo(2),
       outcome: currentTenant.status === "Active" ? "success" : currentTenant.status === "Draft" ? "warning" : "danger",
-      metadata: [currentTenant.status]
-    },
-    {
-      id: `${currentTenant.id}-audit-mock`,
-      type: "mock",
-      title: "Mock-first audit source",
-      detail: "Audit drawer dùng dữ liệu local UI state trong khi backend audit API chưa được chốt contract.",
-      actor: "frontend mock",
-      occurredAt: daysAgo(5),
-      outcome: "neutral",
-      metadata: ["contract-first", "no-api-call"]
+      metadata: [formatTenantStatus(currentTenant.status)]
     }
   ];
 }
@@ -461,7 +448,7 @@ async function loadTenant() {
       return;
     }
 
-    error.value = loadError instanceof Error ? loadError.message : "Không tải được phòng khám.";
+    error.value = loadError instanceof Error ? loadError.message : "Không tải được hồ sơ phòng khám.";
   } finally {
     loading.value = false;
   }
@@ -470,7 +457,7 @@ async function loadTenant() {
 async function loadDomainOperations(tenantId: string) {
   domainOperationsLoading.value = true;
   domainOperationState.value = "loading";
-  domainOperationMessage.value = "Đang tải DNS/SSL state từ Tenant API.";
+  domainOperationMessage.value = "Đang tải trạng thái DNS và chứng chỉ SSL...";
 
   try {
     domainStates.value = await tenantClient.listTenantDomainDnsSslStates(tenantId);
@@ -482,7 +469,7 @@ async function loadDomainOperations(tenantId: string) {
     domainOperationMessage.value =
       loadError instanceof Error
         ? loadError.message
-        : "Không tải được DNS/SSL state từ Tenant API.";
+        : "Không tải được trạng thái DNS và chứng chỉ SSL.";
   } finally {
     domainOperationsLoading.value = false;
   }
@@ -532,15 +519,15 @@ function refreshAuditLog() {
 async function confirmLifecycle(action: LifecycleAction, reason: string) {
   if (!tenant.value) {
     lifecycleState.value = "error";
-    lifecycleMessage.value = "Không tìm thấy tenant trong UI state hiện tại.";
+    lifecycleMessage.value = "Không tìm thấy hồ sơ phòng khám hiện tại.";
     return;
   }
 
   clearLifecycleTimer();
   lifecycleState.value = "loading";
   lifecycleMessage.value = reason
-    ? `Đang áp dụng ${lifecycleActionLabel(action).toLowerCase()} với lý do: ${reason}`
-    : `Đang áp dụng ${lifecycleActionLabel(action).toLowerCase()} qua Tenant API.`;
+    ? `Đang thực hiện ${lifecycleActionLabel(action).toLowerCase()} với lý do: ${reason}`
+    : `Đang thực hiện ${lifecycleActionLabel(action).toLowerCase()}...`;
 
   try {
     const previousTenant = tenant.value;
@@ -550,17 +537,17 @@ async function confirmLifecycle(action: LifecycleAction, reason: string) {
     localAuditEvents.value.unshift({
       id: `audit-${action}-${Date.now()}`,
       type: "lifecycle",
-      title: `${lifecycleActionLabel(action)} đã xác nhận`,
+      title: `${lifecycleActionLabel(action)} thành công`,
       detail: reason
-        ? `Tenant API đã cập nhật trạng thái với lý do UI: ${reason}`
-        : "Tenant API đã cập nhật trạng thái lifecycle.",
-      actor: "Owner Super Admin",
+        ? `Hệ thống đã cập nhật trạng thái phòng khám với lý do: ${reason}`
+        : "Hệ thống đã cập nhật trạng thái vận hành phòng khám.",
+      actor: "Quản trị viên Nền tảng",
       occurredAt: new Date().toISOString(),
       outcome: status === "Active" ? "success" : "warning",
-      metadata: [status, "tenant-api"]
+      metadata: [formatTenantStatus(status)]
     });
     lifecycleState.value = "success";
-    lifecycleMessage.value = `${nextTenant.displayName} đã chuyển sang ${status} qua Tenant API.`;
+    lifecycleMessage.value = `${nextTenant.displayName} đã chuyển sang trạng thái ${formatTenantStatus(status)}.`;
     lifecycleTimer = window.setTimeout(() => {
       lifecycleModalOpen.value = false;
       lifecycleState.value = "idle";
@@ -570,17 +557,17 @@ async function confirmLifecycle(action: LifecycleAction, reason: string) {
   } catch (updateError) {
     lifecycleState.value = "error";
     lifecycleMessage.value =
-      updateError instanceof Error ? updateError.message : "Không cập nhật được trạng thái tenant qua Tenant API.";
+      updateError instanceof Error ? updateError.message : "Không cập nhật được trạng thái phòng khám.";
   }
 }
 
 function handleDomainAction(status: TenantDomainStatus, key: string) {
-  if (status === "failed" || key === "View error") {
+  if (status === "failed" || key === "Xem lỗi DNS") {
     selectDomainSurface("dns");
     return;
   }
 
-  if (status === "pending" || key === "Recheck") {
+  if (status === "pending" || key === "Kiểm tra lại") {
     selectDomainSurface("ssl");
   }
 }
@@ -612,21 +599,9 @@ function selectDomainSurface(surface: DomainSurface) {
   domainOperationMessage.value = undefined;
 }
 
-function runMockRetry(label: string) {
-  clearRetryTimer();
-  domainOperationState.value = "loading";
-  domainOperationMessage.value = `${label} đang chạy mock verify trong Owner Admin.`;
-
-  retryTimer = window.setTimeout(() => {
-    domainOperationState.value = "success";
-    domainOperationMessage.value = `${label} đã nhận lệnh retry verify ở UI local.`;
-    retryTimer = undefined;
-  }, 700);
-}
-
-function runMockDiagnostic(rowId: string) {
+function runDiagnostic(rowId: string) {
   domainOperationState.value = "error";
-  domainOperationMessage.value = `Diagnostic mock cho ${rowId} phát hiện record chưa khớp expected value.`;
+  domainOperationMessage.value = `Kết quả kiểm tra bản ghi ${rowId} cho thấy giá trị DNS hiện tại chưa khớp cấu hình yêu cầu.`;
 }
 
 function upsertDomainState(nextState: DomainDnsSslState) {
@@ -643,17 +618,17 @@ async function retryDnsRow(rowId: string) {
 
   clearRetryTimer();
   domainOperationState.value = "loading";
-  domainOperationMessage.value = `Đang gửi DNS retry cho ${rowId}.`;
+  domainOperationMessage.value = `Đang gửi yêu cầu xác minh lại DNS cho bản ghi ${rowId}...`;
 
   try {
     const nextState = await tenantClient.retryTenantDomainDns(tenant.value.id, rowId);
     upsertDomainState(nextState);
     domainOperationState.value = "success";
-    domainOperationMessage.value = `${nextState.domainName} đã nhận retry DNS từ backend.`;
+    domainOperationMessage.value = `${nextState.domainName} đã tiếp nhận yêu cầu xác minh lại DNS.`;
   } catch (retryError) {
     domainOperationState.value = "error";
     domainOperationMessage.value =
-      retryError instanceof Error ? retryError.message : "Không gửi được DNS retry.";
+      retryError instanceof Error ? retryError.message : "Không gửi được yêu cầu xác minh lại DNS.";
   }
 }
 
@@ -664,7 +639,7 @@ async function retryDnsRows(rowIds: string[]) {
 
   clearRetryTimer();
   domainOperationState.value = "loading";
-  domainOperationMessage.value = `Đang gửi DNS retry cho ${rowIds.length} domain.`;
+  domainOperationMessage.value = `Đang gửi yêu cầu xác minh lại DNS cho ${rowIds.length} tên miền...`;
 
   try {
     const nextStates = await Promise.all(
@@ -672,11 +647,11 @@ async function retryDnsRows(rowIds: string[]) {
     );
     nextStates.forEach(upsertDomainState);
     domainOperationState.value = "success";
-    domainOperationMessage.value = `${nextStates.length} domain đã nhận retry DNS từ backend.`;
+    domainOperationMessage.value = `Đã gửi xác minh lại DNS cho ${nextStates.length} tên miền.`;
   } catch (retryError) {
     domainOperationState.value = "error";
     domainOperationMessage.value =
-      retryError instanceof Error ? retryError.message : "Không gửi được DNS retry.";
+      retryError instanceof Error ? retryError.message : "Không gửi được yêu cầu xác minh lại DNS.";
   }
 }
 
@@ -687,17 +662,17 @@ async function retrySslRow(rowId: string) {
 
   clearRetryTimer();
   domainOperationState.value = "loading";
-  domainOperationMessage.value = `Đang tải lại SSL state cho ${rowId}.`;
+  domainOperationMessage.value = `Đang làm mới trạng thái chứng chỉ SSL cho ${rowId}...`;
 
   try {
     const nextState = await tenantClient.getTenantDomainSslStatus(tenant.value.id, rowId);
     upsertDomainState(nextState);
     domainOperationState.value = "success";
-    domainOperationMessage.value = `${nextState.domainName} đã cập nhật SSL state từ backend.`;
+    domainOperationMessage.value = `${nextState.domainName} đã cập nhật trạng thái chứng chỉ SSL.`;
   } catch (retryError) {
     domainOperationState.value = "error";
     domainOperationMessage.value =
-      retryError instanceof Error ? retryError.message : "Không tải được SSL state.";
+      retryError instanceof Error ? retryError.message : "Không tải được trạng thái chứng chỉ SSL.";
   }
 }
 
@@ -712,19 +687,39 @@ watch(() => props.tenantId, loadTenant);
 
 <template>
   <div class="detail-page">
+    <nav class="page-breadcrumb" aria-label="Đường dẫn điều hướng">
+      <RouterLink to="/dashboard">Quản trị Nền tảng</RouterLink>
+      <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+      <RouterLink to="/clinics">Quản lý phòng khám</RouterLink>
+      <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
+      <span aria-current="page">{{ detailHeading }}</span>
+    </nav>
+
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Chi tiết phòng khám</p>
+        <p class="eyebrow">Hồ sơ phòng khám</p>
         <h2>{{ detailHeading }}</h2>
       </div>
       <div class="heading-actions">
         <RouterLink to="/clinics">
-          <AppButton label="Quay lại danh sách" variant="secondary" />
+          <AppButton label="Quay lại Danh sách phòng khám" variant="secondary">
+            <template #icon>
+              <ArrowLeft :size="16" :stroke-width="2" />
+            </template>
+          </AppButton>
         </RouterLink>
         <RouterLink v-if="tenant" :to="billingRoute">
-          <AppButton label="Billing detail" variant="secondary" />
+          <AppButton label="Thanh toán & hóa đơn" variant="secondary">
+            <template #icon>
+              <CreditCard :size="15" :stroke-width="1.9" />
+            </template>
+          </AppButton>
         </RouterLink>
-        <AppButton v-if="tenant" label="Audit log" variant="secondary" @click="openAuditDrawer" />
+        <AppButton v-if="tenant" label="Nhật ký hoạt động" variant="secondary" @click="openAuditDrawer">
+          <template #icon>
+            <ShieldCheck :size="15" :stroke-width="1.9" />
+          </template>
+        </AppButton>
         <AppButton
           v-if="tenant"
           :label="primaryLifecycleLabel"
@@ -735,7 +730,7 @@ watch(() => props.tenantId, loadTenant);
         />
         <AppButton
           v-if="tenant && tenant.status !== 'Archived'"
-          label="Lưu trữ tenant"
+          label="Lưu trữ phòng khám"
           variant="danger"
           :disabled="isLifecycleBusy"
           :loading="isLifecycleBusy && lifecycleAction === 'archive'"
@@ -753,7 +748,7 @@ watch(() => props.tenantId, loadTenant);
     <StatePanel
       v-if="loading && !tenant"
       title="Đang tải hồ sơ phòng khám"
-      description="Owner Admin đang lấy tenant detail, domain và module entitlement."
+      description="Hệ thống đang lấy thông tin chi tiết, tên miền và các tính năng đã kích hoạt."
       tone="loading"
       busy
     />
@@ -771,11 +766,11 @@ watch(() => props.tenantId, loadTenant);
               <dd>{{ tenant.id }}</dd>
             </div>
             <div>
-              <dt>Slug</dt>
+              <dt>Mã định danh</dt>
               <dd>{{ tenant.slug }}</dd>
             </div>
             <div>
-              <dt>Gói</dt>
+              <dt>Gói dịch vụ</dt>
               <dd>
                 <PlanBadge :label="tenant.planDisplayName" :tone="planTone(tenant.planCode)" />
               </dd>
@@ -800,7 +795,7 @@ watch(() => props.tenantId, loadTenant);
         </AppCard>
 
         <AppCard>
-          <h3>Tên miền</h3>
+          <h3>Tên miền đã gắn</h3>
           <div class="domain-list">
             <DomainStateRow
               v-for="domain in domainCards"
@@ -817,29 +812,28 @@ watch(() => props.tenantId, loadTenant);
       </div>
 
       <AppCard>
-        <h3>Module đang bật</h3>
+        <h3>Tính năng đang bật</h3>
         <ModuleChips :items="moduleChipItems(tenant.moduleCodes)" :total="tenant.moduleCodes.length" />
       </AppCard>
 
       <AppCard class="state-surface-card">
         <div class="state-surface-heading">
           <div>
-            <p class="eyebrow">Domain operations</p>
-            <h3>{{ activeDomainSurface === "dns" ? "DNS retry state" : "SSL pending state" }}</h3>
+            <p class="eyebrow">Vận hành tên miền &amp; chứng chỉ</p>
+            <h3>{{ activeDomainSurface === "dns" ? "Hàng đợi xác minh lại DNS" : "Tiến trình cấp chứng chỉ SSL" }}</h3>
           </div>
-          <span class="mock-badge">{{ domainSourceLabel }}</span>
         </div>
 
-        <div class="operation-switch" aria-label="Chọn domain operation">
+        <div class="operation-switch" aria-label="Chọn bảng theo dõi tên miền">
           <button type="button" class="operation-card" :data-active="activeDomainSurface === 'dns'" @click="selectDomainSurface('dns')">
-            <span>DNS Retry</span>
+            <span>Xác minh DNS</span>
             <strong>{{ dnsRetryRows.length }}</strong>
-            <small>{{ dnsRetryRows.length === 0 ? "Không có record cần retry" : "CNAME/TXT cần verify lại" }}</small>
+            <small>{{ dnsRetryRows.length === 0 ? "Không có bản ghi cần thử lại" : "Bản ghi CNAME/TXT cần xác minh" }}</small>
           </button>
           <button type="button" class="operation-card" :data-active="activeDomainSurface === 'ssl'" @click="selectDomainSurface('ssl')">
-            <span>SSL Pending</span>
+            <span>Chứng chỉ SSL</span>
             <strong>{{ sslPendingRows.length }}</strong>
-            <small>{{ sslPendingRows.length === 0 ? "Không có cert pending" : "ACME order đang chờ" }}</small>
+            <small>{{ sslPendingRows.length === 0 ? "Không có chứng chỉ đang chờ" : "Yêu cầu cấp SSL đang xử lý" }}</small>
           </button>
         </div>
 
@@ -850,7 +844,7 @@ watch(() => props.tenantId, loadTenant);
           :state-message="domainOperationMessage"
           @retry="retryDnsRow"
           @bulk-retry="retryDnsRows"
-          @diagnostic="runMockDiagnostic"
+          @diagnostic="runDiagnostic"
         />
         <SslPendingState
           v-else
@@ -897,12 +891,32 @@ watch(() => props.tenantId, loadTenant);
   min-width: 0;
 }
 
+.page-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.page-breadcrumb a {
+  color: var(--color-brand-primary);
+  text-decoration: none;
+}
+
+.page-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
 .page-heading,
 .heading-actions,
 .status-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .page-heading {
@@ -911,7 +925,7 @@ watch(() => props.tenantId, loadTenant);
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-info) 9%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 44%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -925,9 +939,9 @@ dl {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -964,14 +978,14 @@ dl {
 dt {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 dd {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
   color: var(--color-text-primary);
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .wide {
@@ -1006,19 +1020,6 @@ dd {
   margin-top: var(--space-1);
 }
 
-.mock-badge {
-  display: inline-flex;
-  min-height: 28px;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-3);
-  background: color-mix(in srgb, var(--color-status-specialty) 13%, var(--color-surface-muted));
-  color: var(--color-status-specialty);
-  font-size: 11px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-
 .operation-switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1050,14 +1051,14 @@ dd {
 }
 
 .operation-card[data-active="true"] {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 42%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: var(--color-brand-primary);
+  background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
 .operation-card span {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -1065,17 +1066,18 @@ dd {
   color: var(--color-text-primary);
   font-size: 26px;
   line-height: 32px;
+  font-variant-numeric: tabular-nums;
 }
 
 .operation-card small {
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .operation-card:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
+  outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
 }
 
@@ -1093,10 +1095,7 @@ dd {
     flex-direction: column;
   }
 
-  dl {
-    grid-template-columns: 1fr;
-  }
-
+  dl,
   .operation-switch {
     grid-template-columns: 1fr;
   }

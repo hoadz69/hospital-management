@@ -86,14 +86,14 @@ function exportFilteredTenants() {
   const rows = filteredTenants.value;
 
   if (rows.length === 0) {
-    exportStatus.value = "Không có tenant phù hợp để xuất file.";
+    exportStatus.value = "Không có phòng khám phù hợp để xuất tệp.";
     return;
   }
 
   const fileName = buildOwnerTenantListExportFileName();
   const csv = buildOwnerTenantListCsv(rows);
   downloadTextFile(fileName, csv, "text/csv;charset=utf-8");
-  exportStatus.value = `Đã xuất ${rows.length} tenant đang hiển thị vào ${fileName}.`;
+  exportStatus.value = `Đã xuất ${rows.length} phòng khám đang hiển thị vào tệp ${fileName}.`;
 }
 
 async function loadTenants() {
@@ -135,7 +135,7 @@ async function loadSelectedTenantDomainStates(tenantId: string) {
   } catch (loadError) {
     selectedDomainStates.value = [];
     domainOperationsError.value =
-      loadError instanceof Error ? loadError.message : "Khong tai duoc DNS/SSL state tu Tenant API.";
+      loadError instanceof Error ? loadError.message : "Không tải được trạng thái DNS/SSL từ hệ thống tên miền.";
   } finally {
     domainOperationsLoading.value = false;
   }
@@ -161,7 +161,7 @@ async function retrySelectedDomainDns(domainId: string) {
     upsertSelectedDomainState(nextState);
   } catch (retryError) {
     domainOperationsError.value =
-      retryError instanceof Error ? retryError.message : "Khong gui duoc DNS retry tu drawer.";
+      retryError instanceof Error ? retryError.message : "Không gửi được yêu cầu xác minh lại DNS.";
   } finally {
     retryingDomainId.value = null;
   }
@@ -269,12 +269,12 @@ onMounted(loadTenants);
       <AppCard class="conflict-card" tone="muted">
         <div class="footer-card">
           <div class="footer-card-head">
-            <strong>Trùng slug hoặc tên miền (HTTP 409)</strong>
-            <span class="status-tag">HTTP 409</span>
+            <strong>Kiểm tra trùng mã định danh hoặc tên miền</strong>
+            <span class="status-tag">Mã 409</span>
           </div>
           <p>
-            Khi tạo phòng khám trùng slug, tên miền hoặc email chủ sở hữu, hệ thống sẽ trả 409 và
-            wizard giữ nguyên dữ liệu đã nhập, đồng thời focus vào trường bị trùng đầu tiên.
+            Khi khởi tạo phòng khám bị trùng mã định danh, tên miền hoặc email chủ sở hữu, hệ thống sẽ cảnh báo và giữ nguyên dữ liệu đã nhập.
+            Con trỏ sẽ tự động di chuyển đến trường dữ liệu cần điều chỉnh đầu tiên.
           </p>
         </div>
       </AppCard>
@@ -282,12 +282,12 @@ onMounted(loadTenants);
       <AppCard>
         <div class="footer-card">
           <div class="footer-card-head">
-            <strong>Wizard tạo phòng khám</strong>
-            <span class="status-tag info">Xem trước</span>
+            <strong>Trình khởi tạo phòng khám 5 bước</strong>
+            <span class="status-tag info">Sẵn sàng</span>
           </div>
-          <p>5 bước: thông tin phòng khám, chọn gói, cấu hình template, domain và xác nhận kích hoạt.</p>
+          <p>5 bước: thông tin phòng khám, chọn gói dịch vụ, mẫu giao diện, tên miền và xác nhận kích hoạt.</p>
           <RouterLink to="/owner/tenants/onboard" class="footer-cta">
-            <AppButton label="Mở wizard tạo phòng khám" />
+            <AppButton label="Mở trình khởi tạo phòng khám" />
           </RouterLink>
         </div>
       </AppCard>

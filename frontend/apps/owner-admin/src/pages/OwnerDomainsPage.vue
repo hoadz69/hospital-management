@@ -311,12 +311,12 @@ const effectiveSslSurfaceState = computed<SurfaceState>(() => {
 
 const dataSourceLabel = computed(() => {
   if (dataSource.value === "partial") {
-    return `Cảnh báo: ${failedTenantCount.value} tenant lỗi tải domain`;
+    return `Cảnh báo: ${failedTenantCount.value} phòng khám chưa tải được tên miền`;
   }
   if (dataSource.value === "mock") {
-    return "Dữ liệu mẫu offline";
+    return "Chế độ dữ liệu mẫu";
   }
-  return "Nguồn: Tenant Domain API";
+  return "Đang đồng bộ";
 });
 
 const dataSourceTone = computed(() => {
@@ -572,10 +572,10 @@ onMounted(() => {
   <div class="domains-page">
     <section class="page-heading">
       <div>
-        <p class="eyebrow">Owner Admin · Figma V3 125:2 & 125:122</p>
-        <h2>Quản lý Tên miền & Chứng chỉ SSL</h2>
+        <p class="eyebrow">Quản trị Nền tảng · Tên miền &amp; Bảo mật</p>
+        <h2>Quản lý Tên miền &amp; Chứng chỉ SSL</h2>
         <p class="heading-copy">
-          Giám sát bản ghi CNAME/TXT, hàng đợi xác minh DNS thất bại và tiến trình cấp chứng chỉ Let's Encrypt tự động cho toàn bộ phòng khám.
+          Giám sát bản ghi CNAME/TXT, hàng đợi xác minh DNS và tiến trình cấp chứng chỉ SSL tự động cho toàn bộ phòng khám.
         </p>
       </div>
       <div class="heading-actions">
@@ -596,10 +596,10 @@ onMounted(() => {
     </StatePanel>
 
     <section class="kpi-grid" aria-label="Tổng hợp trạng thái tên miền và SSL">
-      <KPITile label="Tổng tên miền" :value="totalCount" meta="Subdomain & tên miền riêng" tone="info" />
+      <KPITile label="Tổng tên miền" :value="totalCount" meta="Tên miền phụ và tên miền riêng" tone="info" />
       <KPITile label="DNS hợp lệ" :value="verifiedCount" meta="Bản ghi DNS đã xác minh" tone="success" />
-      <KPITile label="Đang chờ xác minh" :value="pendingCount" meta="DNS pending / propagating" tone="warning" />
-      <KPITile label="Lỗi cần retry" :value="failedCount" meta="Cần kiểm tra CNAME / TXT" tone="danger" />
+      <KPITile label="Đang chờ xác minh" :value="pendingCount" meta="Đang chờ cập nhật DNS" tone="warning" />
+      <KPITile label="Lỗi cần kiểm tra" :value="failedCount" meta="Cần kiểm tra CNAME / TXT" tone="danger" />
     </section>
 
     <AppCard>
@@ -613,9 +613,9 @@ onMounted(() => {
         />
 
         <select v-model="typeFilter" class="filter-select" aria-label="Lọc loại tên miền">
-          <option value="all">Tất cả loại domain</option>
-          <option value="subdomain">Subdomain (*.clinicos.vn)</option>
-          <option value="custom">Tên miền riêng (Custom)</option>
+          <option value="all">Tất cả loại tên miền</option>
+          <option value="subdomain">Tên miền phụ (*.clinicos.vn)</option>
+          <option value="custom">Tên miền riêng</option>
         </select>
 
         <select v-model="statusFilter" class="filter-select" aria-label="Lọc trạng thái DNS">
@@ -671,7 +671,7 @@ onMounted(() => {
 
           <div>
             <StatusPill
-              :label="item.domainType === 'custom' ? 'Custom domain' : 'Subdomain'"
+              :label="item.domainType === 'custom' ? 'Tên miền riêng' : 'Tên miền phụ'"
               :tone="item.domainType === 'custom' ? 'info' : 'neutral'"
             />
           </div>
@@ -709,13 +709,13 @@ onMounted(() => {
       <div class="record-cards">
         <div class="record-box">
           <span>Bản ghi 1 · CNAME định tuyến</span>
-          <strong>Host: {{ selectedDomain.cnameHost }}</strong>
-          <code>Target: {{ selectedDomain.cnameTarget }} · TTL: 300s</code>
+          <strong>Tên máy chủ (Host): {{ selectedDomain.cnameHost }}</strong>
+          <code>Đích trỏ: {{ selectedDomain.cnameTarget }} · TTL: 300s</code>
         </div>
         <div class="record-box">
           <span>Bản ghi 2 · TXT xác minh chủ sở hữu</span>
-          <strong>Host: {{ selectedDomain.txtHost }}</strong>
-          <code>Value: {{ selectedDomain.txtValue }}</code>
+          <strong>Tên máy chủ (Host): {{ selectedDomain.txtHost }}</strong>
+          <code>Giá trị: {{ selectedDomain.txtValue }}</code>
         </div>
       </div>
     </AppCard>

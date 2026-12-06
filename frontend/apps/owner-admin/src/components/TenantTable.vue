@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TenantStatus, TenantSummary } from "@clinic-saas/shared-types";
 import { ModuleChips, PlanBadge, StatusPill } from "@clinic-saas/ui";
+import { ChevronRight } from "lucide-vue-next";
 import { formatModuleCode, formatTenantStatus } from "../services/labels";
 
 type DisplayTone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -61,14 +62,14 @@ function formatDate(value: string) {
 
 <template>
   <div class="table-shell">
-    <table aria-label="Danh sách tenant Owner Admin">
+    <table aria-label="Danh sách phòng khám trên nền tảng">
       <thead>
         <tr>
-          <th>Slug</th>
-          <th>Tên hiển thị</th>
+          <th>Mã định danh</th>
+          <th>Tên phòng khám</th>
           <th>Trạng thái</th>
-          <th>Gói</th>
-          <th>Modules</th>
+          <th>Gói dịch vụ</th>
+          <th>Tính năng</th>
           <th>Tên miền</th>
           <th>Ngày tạo</th>
           <th class="action-col"></th>
@@ -111,7 +112,9 @@ function formatDate(value: string) {
           </td>
           <td class="domain-cell">{{ tenant.defaultDomainName || "—" }}</td>
           <td>{{ formatDate(tenant.createdAt) }}</td>
-          <td class="action-col" aria-hidden="true">›</td>
+          <td class="action-col" aria-hidden="true">
+            <ChevronRight :size="16" :stroke-width="2" />
+          </td>
         </tr>
       </tbody>
     </table>
