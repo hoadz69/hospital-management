@@ -14,4 +14,9 @@ public static class OptionsSectionNames
     /// Section cau hinh MongoDB dung cho cac service so huu du lieu CMS/template JSON.
     /// </summary>
     public const string MongoDb = "MongoDb";
+
+    /// <summary>
+    /// Section cấu hình xác thực JWT HMAC-SHA256 và khóa header placeholder dùng chung.
+    /// </summary>
+    public const string JwtValidation = "JwtValidation";
 }

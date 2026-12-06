@@ -25,6 +25,7 @@ public sealed record ClinicAdminLoginRequest(
 /// <param name="TokenType">Loại token trả cho client, hiện là Bearer khi có access token.</param>
 /// <param name="ExpiresAtUtc">Thời điểm hết hạn access token theo UTC nếu có token.</param>
 /// <param name="ClaimsMode">Cách claim được đóng gói trong response, dùng để client/QA nhận biết trạng thái auth.</param>
+/// <param name="RefreshToken">Refresh token cấp kèm khi `jwt-internal` bật; null ở placeholder mode.</param>
 public sealed record ClinicAdminLoginResponse(
     Guid TenantId,
     Guid UserId,
@@ -36,4 +37,5 @@ public sealed record ClinicAdminLoginResponse(
     string? AccessToken,
     string? TokenType,
     DateTimeOffset? ExpiresAtUtc,
-    string ClaimsMode);
+    string ClaimsMode,
+    string? RefreshToken = null);

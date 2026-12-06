@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using ClinicSaaS.BuildingBlocks.Authorization;
 using Microsoft.AspNetCore.Http;
 
 namespace ClinicSaaS.BuildingBlocks.Tenancy;
@@ -49,9 +50,23 @@ public class TenantContextMiddleware(RequestDelegate next)
             return;
         }
 
+        var jwtOptions = ClinicJwtValidationPolicy.Resolve(context);
+        JwtValidationOutcome? validationOutcome = null;
+        if (jwtOptions.Enabled && context.User.Identity?.IsAuthenticated != true)
+        {
+            validationOutcome = ClinicJwtTokenValidator.ValidateRequestTokens(context, jwtOptions);
+            if (!validationOutcome.IsValid)
+            {
+                await ClinicJwtTokenValidator.WriteUnauthorizedProblemAsync(
+                    context,
+                    validationOutcome.FailureReason ?? "Invalid JWT token.");
+                return;
+            }
+        }
+
         var endpointScope = context.GetEndpoint()?.Metadata.GetMetadata<TenantScopeMetadata>()?.Scope
             ?? TenantEndpointScope.Unspecified;
-        var resolution = ResolveTenantContext(context);
+        var resolution = ResolveTenantContext(context, jwtOptions, validationOutcome);
 
         if (!string.IsNullOrWhiteSpace(resolution.FailureReason))
         {
@@ -82,15 +97,31 @@ public class TenantContextMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static TenantResolutionResult ResolveTenantContext(HttpContext context)
+    private static TenantResolutionResult ResolveTenantContext(
+        HttpContext context,
+        ClinicJwtValidationOptions jwtOptions,
+        JwtValidationOutcome? validationOutcome)
     {
         var headerTenantId = context.Request.Headers[TenantHeaderName].FirstOrDefault();
         var principalClaimTenantId = context.User.FindFirst(TenantClaimName)?.Value;
-        var bearerClaimTenantId = TryReadTenantIdFromBearerTokenPlaceholder(context);
-        // Chỉ đọc ?access_token= cho SignalR hub routes (/hubs*), tuyệt đối không đọc trên API thường hay ?tenantId=.
-        var accessTokenClaimTenantId = IsHubRequest(context)
-            ? TryReadTenantIdFromAccessTokenQueryPlaceholder(context)
-            : null;
+        string? bearerClaimTenantId;
+        string? accessTokenClaimTenantId;
+
+        if (jwtOptions.Enabled)
+        {
+            bearerClaimTenantId = validationOutcome?.BearerPrincipal?.FindFirst(TenantClaimName)?.Value;
+            accessTokenClaimTenantId = IsHubRequest(context)
+                ? validationOutcome?.HubAccessTokenPrincipal?.FindFirst(TenantClaimName)?.Value
+                : null;
+        }
+        else
+        {
+            bearerClaimTenantId = TryReadTenantIdFromBearerTokenPlaceholder(context);
+            // Chỉ đọc ?access_token= cho SignalR hub routes (/hubs*), tuyệt đối không đọc trên API thường hay ?tenantId=.
+            accessTokenClaimTenantId = IsHubRequest(context)
+                ? TryReadTenantIdFromAccessTokenQueryPlaceholder(context)
+                : null;
+        }
 
         if (!string.IsNullOrWhiteSpace(bearerClaimTenantId)
             && !string.IsNullOrWhiteSpace(accessTokenClaimTenantId)
@@ -120,21 +151,28 @@ public class TenantContextMiddleware(RequestDelegate next)
 
         if (!string.IsNullOrWhiteSpace(principalClaimTenantId))
         {
-            return TenantResolutionResult.Resolved(principalClaimTenantId.Trim(), $"jwt:{TenantClaimName}");
+            var source = context.User.Identity?.IsAuthenticated == true
+                ? $"jwt:{TenantClaimName}:validated"
+                : $"jwt:{TenantClaimName}";
+            return TenantResolutionResult.Resolved(principalClaimTenantId.Trim(), source);
         }
 
         if (!string.IsNullOrWhiteSpace(bearerClaimTenantId))
         {
             return TenantResolutionResult.Resolved(
                 bearerClaimTenantId.Trim(),
-                $"jwt:{TenantClaimName}:unvalidated-placeholder");
+                jwtOptions.Enabled
+                    ? $"jwt:{TenantClaimName}:validated"
+                    : $"jwt:{TenantClaimName}:unvalidated-placeholder");
         }
 
         if (!string.IsNullOrWhiteSpace(accessTokenClaimTenantId))
         {
             return TenantResolutionResult.Resolved(
                 accessTokenClaimTenantId.Trim(),
-                $"jwt:{TenantClaimName}:hub-access-token-placeholder");
+                jwtOptions.Enabled
+                    ? $"jwt:{TenantClaimName}:hub-access-token-validated"
+                    : $"jwt:{TenantClaimName}:hub-access-token-placeholder");
         }
 
         return TenantResolutionResult.Unresolved();

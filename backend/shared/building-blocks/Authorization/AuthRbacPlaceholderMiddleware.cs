@@ -53,6 +53,28 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             return;
         }
 
+        var jwtOptions = ClinicJwtValidationPolicy.Resolve(context);
+        var placeholderHeaderFallbackAllowed = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(context);
+
+        JwtValidationOutcome? validationOutcome = null;
+        if (jwtOptions.Enabled && context.User.Identity?.IsAuthenticated != true)
+        {
+            validationOutcome = ClinicJwtTokenValidator.ValidateRequestTokens(context, jwtOptions);
+            if (!validationOutcome.IsValid)
+            {
+                await ClinicJwtTokenValidator.WriteUnauthorizedProblemAsync(
+                    context,
+                    validationOutcome.FailureReason ?? "Invalid JWT token.");
+                return;
+            }
+        }
+        else if (jwtOptions.Enabled
+            && context.Items.TryGetValue(ClinicJwtTokenValidator.ValidationOutcomeItemKey, out var cachedOutcome)
+            && cachedOutcome is JwtValidationOutcome existingOutcome)
+        {
+            validationOutcome = existingOutcome;
+        }
+
         var endpoint = context.GetEndpoint();
         var requiredRoles = endpoint?.Metadata
             .GetOrderedMetadata<RequiredRoleMetadata>()
@@ -66,7 +88,13 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             .ToArray() ?? [];
         var tenantScope = endpoint?.Metadata.GetMetadata<TenantScopeMetadata>()?.Scope
             ?? TenantEndpointScope.Unspecified;
-        var userContext = ResolveUserContext(context, tenantContextAccessor.Current, out var roleConflictReason);
+        var userContext = ResolveUserContext(
+            context,
+            tenantContextAccessor.Current,
+            jwtOptions,
+            validationOutcome,
+            placeholderHeaderFallbackAllowed,
+            out var roleConflictReason);
 
         if (!string.IsNullOrWhiteSpace(roleConflictReason))
         {
@@ -87,7 +115,7 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             HasRequiredRoles: requiredRoles.Length == 0 || requiredRoles.All(userContext.HasRole),
             HasRequiredPermissions: requiredPermissions.Length == 0 || requiredPermissions.All(userContext.HasPermission),
             HasRequiredTenantContext: tenantScope != TenantEndpointScope.Tenant || tenantContextAccessor.HasTenant,
-            "metadata-only-placeholder-not-enforced");
+            jwtOptions.Enabled ? "jwt-validation-enabled" : "metadata-only-placeholder-not-enforced");
 
         await next(context);
     }
@@ -95,6 +123,9 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
     private static UserContext ResolveUserContext(
         HttpContext context,
         TenantContext tenantContext,
+        ClinicJwtValidationOptions jwtOptions,
+        JwtValidationOutcome? validationOutcome,
+        bool placeholderHeaderFallbackAllowed,
         out string? roleConflictReason)
     {
         roleConflictReason = null;
@@ -104,12 +135,19 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         var userId = FirstClaimValue(user, ClaimTypes.NameIdentifier, "sub", "user_id");
         var email = FirstClaimValue(user, ClaimTypes.Email, "email");
         var isHubRequest = IsHubRequest(context);
-        var source = "http-context-claims-placeholder";
+        var source = validationOutcome is { HasToken: true, IsValid: true }
+            ? "jwt-validated"
+            : "http-context-claims-placeholder";
 
         JwtPayloadClaims? bearerClaims = null;
         JwtPayloadClaims? accessTokenClaims = null;
 
-        if (user.Identity?.IsAuthenticated != true)
+        if (jwtOptions.Enabled)
+        {
+            bearerClaims = FromPrincipal(validationOutcome?.BearerPrincipal);
+            accessTokenClaims = isHubRequest ? FromPrincipal(validationOutcome?.HubAccessTokenPrincipal) : null;
+        }
+        else if (user.Identity?.IsAuthenticated != true)
         {
             bearerClaims = TryReadBearerPayloadClaims(context);
             // Chỉ đọc ?access_token= cho SignalR hub routes (/hubs*), tuyệt đối không đọc trên route thường.
@@ -136,7 +174,12 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
 
         if (isHubRequest)
         {
-            roleConflictReason = DetectHubRoleConflict(context, roles, bearerClaims, accessTokenClaims);
+            roleConflictReason = DetectHubRoleConflict(
+                context,
+                roles,
+                bearerClaims,
+                accessTokenClaims,
+                placeholderHeaderFallbackAllowed);
         }
 
         var tenant = tenantContext.HasTenant
@@ -160,6 +203,20 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
             permissions,
             user.Identity?.IsAuthenticated == true,
             Source: source);
+    }
+
+    private static JwtPayloadClaims? FromPrincipal(ClaimsPrincipal? principal)
+    {
+        if (principal is null)
+        {
+            return null;
+        }
+
+        return new JwtPayloadClaims(
+            FirstClaimValue(principal, ClaimTypes.NameIdentifier, "sub", "user_id"),
+            FirstClaimValue(principal, ClaimTypes.Email, "email"),
+            ReadClaimValues(principal, ClaimTypes.Role, "role", "roles").ToArray(),
+            ReadClaimValues(principal, "permission", "permissions", "scope", "scp").ToArray());
     }
 
     private static void ApplyFallbackClaims(
@@ -212,13 +269,20 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         HttpContext context,
         string[] resolvedJwtOrPrincipalRoles,
         JwtPayloadClaims? bearerClaims,
-        JwtPayloadClaims? accessTokenClaims)
+        JwtPayloadClaims? accessTokenClaims,
+        bool placeholderHeaderFallbackAllowed)
     {
         if (bearerClaims is { Roles.Length: > 0 }
             && accessTokenClaims is { Roles.Length: > 0 }
             && !AreRoleSetsEquivalent(bearerClaims.Roles, accessTokenClaims.Roles))
         {
             return "Bearer token and access_token query carry conflicting roles.";
+        }
+
+        if (!placeholderHeaderFallbackAllowed)
+        {
+            // Khi khóa header placeholder (Production hoặc AllowPlaceholderHeaderFallback=false), bỏ qua hoàn toàn X-Clinic-Role / X-Owner-Role.
+            return null;
         }
 
         var clinicHeaderRole = context.Request.Headers[ClinicRoleHeaderName].FirstOrDefault();

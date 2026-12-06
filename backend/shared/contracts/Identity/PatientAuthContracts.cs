@@ -61,6 +61,7 @@ public sealed record PatientLoginRequest(
 /// <param name="Role">Role chuẩn (`patient`).</param>
 /// <param name="AuthMode">Chế độ cấp JWT (`jwt-internal` hoặc `dev-sandbox-jwt`).</param>
 /// <param name="ClaimsMode">Cách đóng gói claim (`jwt-claims`).</param>
+/// <param name="RefreshToken">Refresh token cấp kèm để xoay vòng access token.</param>
 public sealed record PatientLoginResponse(
     string? AccessToken,
     string? TokenType,
@@ -72,7 +73,8 @@ public sealed record PatientLoginResponse(
     string Email,
     string Role,
     string AuthMode,
-    string ClaimsMode);
+    string ClaimsMode,
+    string? RefreshToken = null);
 
 /// <summary>
 /// Request quên mật khẩu bệnh nhân; luôn phản hồi anti-enumeration an toàn.
