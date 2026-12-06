@@ -8,13 +8,13 @@
 
 ## Tổng Quan 4 Section Trên Page `65:2`
 
-| # | Tên Section trên Figma (`65:2`) | Ứng dụng / Cổng | Số frame | Màu nền Section | Bố cục lưới |
-|---|---|---|---:|---|---|
-| 1 | `1. Website & Cổng Bệnh nhân (User · localhost:5173)` | `public-web` (`:5173`) | **33** | `#F0FDFA` (Mint Teal dịu) | 5 cột · 7 hàng (Cột trái) |
-| 2 | `2. Quản trị Phòng khám (Chủ phòng khám · localhost:5174)` | `clinic-admin` (`:5174`) | **29** | `#F0F9FF` (Clinical Sky dịu) | 5 cột · 6 hàng (Cột giữa) |
-| 3 | `3. Quản trị viên Nền tảng (Nền tảng SaaS · localhost:5175 & /overview)` | `owner-admin` (`:5175`) | **22** | `#F5F3FF` (Platform Indigo dịu) | 5 cột · 5 hàng (Cột phải) |
-| 4 | `4. Design System & Tài liệu (Medical Teal)` | Design System & Tài liệu lưu trữ | **11** | `#F8FAFC` (Neutral Slate dịu) | 6 cột · 2 hàng (Hàng dưới) |
-| | **Tổng cộng** | **3 Phân hệ sản phẩm + 1 Design System** | **95** | | **Khớp 95/95 frame gốc** |
+| # | Tên Section trên Figma (`65:2`) | Section Node ID | Ứng dụng / Cổng | Số frame | Màu nền Section | Bố cục lưới |
+|---|---|---|---|---:|---|---|
+| 1 | `1. Website & Cổng Bệnh nhân (User · localhost:5173)` | `373:4` | `public-web` (`:5173`) | **33** | `#F0FDFA` (Mint Teal dịu) | 5 cột · 7 hàng (Cột trái · `9660×17983`) |
+| 2 | `2. Quản trị Phòng khám (Chủ phòng khám · localhost:5174)` | `373:11` | `clinic-admin` (`:5174`) | **29** | `#F0F9FF` (Clinical Sky dịu) | 5 cột · 6 hàng (Cột giữa · `8240×10220`) |
+| 3 | `3. Quản trị viên Nền tảng (Nền tảng SaaS · localhost:5175 & /overview)` | `373:18` | `owner-admin` (`:5175`) | **22** | `#F5F3FF` (Platform Indigo dịu) | 5 cột · 5 hàng (Cột phải · `8240×7274`) |
+| 4 | `4. Design System & Tài liệu (Medical Teal)` | `373:25` | Design System & Tài liệu lưu trữ | **11** | `#F8FAFC` (Neutral Slate dịu) | 6 cột · 2 hàng (Hàng dưới · `10160×6020`) |
+| | **Tổng cộng** | `373:4/11/18/25` | **3 Phân hệ sản phẩm + 1 Design System** | **95** | | **Khớp 95/95 frame gốc · 0 unassigned · 0 errors** |
 
 ---
 
@@ -153,4 +153,4 @@
 
 - **Số lượng đối chiếu:** `33 + 29 + 22 + 11 = 95 / 95` frames (0 thiếu, 0 trùng lặp).
 - **Đồng bộ Medical Teal (`#0F766E` / `#0D9488`) & Tiếng Việt trên 7 frame đại diện:** `68:2`, `81:2`, `244:2`, `348:2`, `119:2`, `83:2`, `350:166` (cộng `66:2` Design Tokens).
-- **Ghi chú thực thi:** Chạy [reorganize-figma-3-groups.js](file:///d:/project/hospital-management/temp/reorganize-figma-3-groups.js) qua `use_figma` trên file `1nbJ5XkrlDgQ3BmzpXzhCC` (sau khi load skill `figma-use` & `figma-generate-design`), sau đó cập nhật `Section Node IDs` thực tế trả về từ `{ sectionIds, counts, errors }` và chụp ảnh toàn cảnh Page `65:2` + từng Section + các frame đại diện.
+- **Trạng thái thực thi (Slice 1 — 2026-12-07):** **ĐÃ HOÀN TẤT & CHỤP ẢNH KIỂM CHỨNG (`get_screenshot`)**. Đã chạy [reorganize-figma-3-groups.js](file:///d:/project/hospital-management/scripts/figma/reorganize-figma-3-groups.js) (Pass 1: `216` colorUpdates + `22` textUpdates) + Pass 2 tinh chỉnh sâu (`112` mutations, `0` lỗi, `0` cảnh báo) qua `use_figma` trên file `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2` (Page `0:1` & `36:2` bảo toàn nguyên vẹn). Đã xác nhận trực quan toàn cảnh 4 Section (`373:4`, `373:11`, `373:18`, `373:25`) và 7 frame chủ đạo (`68:2`, `81:2`, `244:2`, `348:2`, `83:2`, `119:2`, `350:166`) + `66:2`.

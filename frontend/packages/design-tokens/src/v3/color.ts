@@ -20,9 +20,15 @@ export const v3Colors = {
     heroMint: "#F0FDFA",
     heroSky: "#EFF8FF",
     tealSoft: "#CCFBF1",
+    glass: "rgba(255, 255, 255, 0.84)",
+    glassStrong: "rgba(255, 255, 255, 0.94)",
+    hover: "#F8FAFC",
+    active: "#F0FDFA",
+    tableHeader: "#F8FAFC",
     input: "#FFFFFF",
     inputHover: "#F8FAFC",
     borderSubtle: "#E2E8F0",
+    borderHairline: "#F1F5F9",
     borderInput: "#CBD5E1"
   },
   text: {
@@ -37,6 +43,38 @@ export const v3Colors = {
     info: "#0284C7",
     draft: "#64748B",
     specialty: "#0F766E"
+  },
+  statusSemantic: {
+    success: {
+      bg: "#ECFDF5",
+      border: "#A7F3D0",
+      text: "#047857"
+    },
+    warning: {
+      bg: "#FFFBEB",
+      border: "#FDE68A",
+      text: "#B45309"
+    },
+    danger: {
+      bg: "#FEF2F2",
+      border: "#FECACA",
+      text: "#B91C1C"
+    },
+    info: {
+      bg: "#F0F9FF",
+      border: "#BAE6FD",
+      text: "#0369A1"
+    },
+    neutral: {
+      bg: "#F8FAFC",
+      border: "#E2E8F0",
+      text: "#475569"
+    },
+    specialty: {
+      bg: "#F0FDFA",
+      border: "#99F6E4",
+      text: "#0F766E"
+    }
   },
   admin: {
     sidebar: "#0F172A",

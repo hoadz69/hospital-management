@@ -263,11 +263,17 @@ const emit = defineEmits<{
 
 @media (max-width: 640px) {
   .topbar {
-    min-height: 56px;
+    min-height: 60px;
     align-items: center;
     flex-wrap: nowrap;
     gap: var(--space-2);
     padding: 0 var(--space-4);
+  }
+
+  .hamburger {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .topbar-heading {
@@ -284,9 +290,9 @@ const emit = defineEmits<{
   }
 
   .search {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
     grid-template-columns: 1fr;
     place-items: center;
     padding: 0;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { ChevronDown } from "lucide-vue-next";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { Check, ChevronDown } from "lucide-vue-next";
 
 type TenantSwitcherItem = {
   id: string;
@@ -40,6 +40,7 @@ const emit = defineEmits<{
   "update:open": [open: boolean];
 }>();
 
+const rootRef = ref<HTMLElement | null>(null);
 const currentTenant = computed(() => props.tenants.find((tenant) => tenant.id === props.currentTenantId));
 
 function setOpen(open: boolean): void {
@@ -59,10 +60,51 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   emit("select", tenant.id);
   setOpen(false);
 }
+
+function handleDocumentPointerDown(event: PointerEvent): void {
+  const target = event.target as Node | null;
+  if (target && rootRef.value && !rootRef.value.contains(target)) {
+    setOpen(false);
+  }
+}
+
+function handleDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    setOpen(false);
+  }
+}
+
+function detachDocumentListeners(): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.removeEventListener("pointerdown", handleDocumentPointerDown);
+  document.removeEventListener("keydown", handleDocumentKeydown);
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    if (isOpen) {
+      document.addEventListener("pointerdown", handleDocumentPointerDown);
+      document.addEventListener("keydown", handleDocumentKeydown);
+    } else {
+      detachDocumentListeners();
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  detachDocumentListeners();
+});
 </script>
 
 <template>
-  <div class="tenant-switcher" :data-open="open">
+  <div ref="rootRef" class="tenant-switcher" :data-open="open">
     <button
       type="button"
       class="tenant-switcher__trigger"
@@ -106,10 +148,17 @@ function selectTenant(tenant: TenantSwitcherItem): void {
         <span class="tenant-switcher__avatar" aria-hidden="true">
           {{ tenant.avatarLabel ?? tenant.label.slice(0, 2) }}
         </span>
-        <span>
+        <span class="tenant-switcher__option-copy">
           <strong>{{ tenant.label }}</strong>
           <small>{{ tenant.slug ?? tenant.meta }}</small>
         </span>
+        <Check
+          v-if="tenant.id === currentTenantId"
+          :size="16"
+          :stroke-width="2.2"
+          class="tenant-switcher__check"
+          aria-hidden="true"
+        />
       </button>
     </div>
   </div>
@@ -128,14 +177,14 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   display: flex;
   align-items: center;
   gap: var(--space-3, 12px);
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  background: var(--color-surface-elevated, #FFFFFF);
   color: var(--color-text-primary);
   cursor: pointer;
   font: inherit;
   text-align: left;
   transition:
-    background var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
+    background-color var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
     border-color var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
     box-shadow var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease);
 }
@@ -150,13 +199,13 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 .tenant-switcher__trigger:hover,
 .tenant-switcher__trigger:focus-visible,
 .tenant-switcher[data-open="true"] .tenant-switcher__trigger {
-  border-color: var(--color-brand-primary);
+  border-color: var(--color-brand-primary, #0D9488);
   box-shadow: var(--shadow-elevation-2);
   outline: none;
 }
 
 .tenant-switcher__trigger:focus-visible {
-  box-shadow: var(--shadow-focus-ring);
+  box-shadow: var(--shadow-focus-ring-offset, var(--shadow-focus-ring));
 }
 
 .tenant-switcher__avatar {
@@ -165,8 +214,9 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: 10px;
-  background: var(--color-surface-teal-soft, #CCFBF1);
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--color-status-specialty-border, #99F6E4);
+  background: linear-gradient(135deg, #F0FDFA 0%, #CCFBF1 100%);
   color: var(--color-brand-primary-strong, #0F766E);
   font-size: 12px;
   font-weight: 700;
@@ -174,7 +224,8 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 }
 
 .tenant-switcher__copy,
-.tenant-switcher__option span:last-child {
+.tenant-switcher__option-copy {
+  flex: 1 1 auto;
   min-width: 0;
   display: grid;
   gap: 2px;
@@ -182,6 +233,10 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 
 .tenant-switcher__label,
 .tenant-switcher small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 600;
@@ -207,7 +262,7 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 
 .tenant-switcher__chevron.is-open {
   transform: rotate(180deg);
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary, #0D9488);
 }
 
 .tenant-switcher__menu {
@@ -215,13 +270,15 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   right: 0;
   left: 0;
   z-index: 30;
+  max-height: 280px;
+  overflow-y: auto;
   display: grid;
   gap: var(--space-1, 4px);
   margin-top: var(--space-2, 8px);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
   border-radius: var(--radius-card, 16px);
   padding: var(--space-2, 8px);
-  background: var(--color-surface-elevated);
+  background: var(--color-surface-elevated, #FFFFFF);
   box-shadow: var(--shadow-elevation-3);
 }
 
@@ -229,7 +286,7 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   min-height: 48px;
   border-color: transparent;
   border-radius: var(--radius-input, 12px);
-  padding: var(--space-2, 8px);
+  padding: var(--space-2, 8px) 10px;
 }
 
 .tenant-switcher__option:hover,
@@ -237,6 +294,16 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 .tenant-switcher__option[aria-selected="true"] {
   background: var(--color-surface-hero-mint, #F0FDFA);
   outline: none;
+}
+
+.tenant-switcher__option[aria-selected="true"] {
+  border-color: var(--color-status-specialty-border, #99F6E4);
+}
+
+.tenant-switcher__check {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--color-brand-primary, #0D9488);
 }
 
 .tenant-switcher__option:disabled {

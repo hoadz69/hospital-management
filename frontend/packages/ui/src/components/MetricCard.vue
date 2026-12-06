@@ -1,102 +1,123 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from "vue";
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2
+} from "lucide-vue-next";
+
+const props = defineProps<{
   label: string;
   value: string | number;
   meta?: string;
   tone?: "primary" | "success" | "warning" | "danger" | "neutral";
 }>();
+
+const resolvedTone = computed(() => props.tone ?? "primary");
+
+const toneIcon = computed(() => {
+  switch (resolvedTone.value) {
+    case "success":
+      return CheckCircle2;
+    case "warning":
+      return AlertTriangle;
+    case "danger":
+      return AlertCircle;
+    case "neutral":
+      return BarChart3;
+    case "primary":
+    default:
+      return Activity;
+  }
+});
 </script>
 
 <template>
-  <article class="metric-card" :data-tone="tone ?? 'primary'">
-    <div class="metric-mark" aria-hidden="true"></div>
-    <div>
+  <article class="metric-card" :data-tone="resolvedTone">
+    <div class="metric-card__header">
       <p class="metric-label">{{ label }}</p>
-      <strong class="metric-value">{{ value }}</strong>
-      <p v-if="meta" class="metric-meta">{{ meta }}</p>
+      <span class="metric-card__icon" aria-hidden="true">
+        <component :is="toneIcon" :size="18" :stroke-width="1.9" />
+      </span>
     </div>
+    <strong class="metric-value">{{ value }}</strong>
+    <p v-if="meta" class="metric-meta">{{ meta }}</p>
   </article>
 </template>
 
 <style scoped>
 .metric-card {
-  display: grid;
-  gap: var(--space-2, 8px);
   position: relative;
-  min-height: 112px;
-  border: 1px solid var(--color-border-subtle);
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2, 8px);
+  min-height: 116px;
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
   border-radius: var(--radius-card, 16px);
   padding: 18px 20px;
-  background: var(--color-surface-elevated);
+  background: var(--color-surface-elevated, #FFFFFF);
   box-shadow: var(--shadow-elevation-1);
   transition:
-    border-color var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
-    transform var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
-    box-shadow var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease);
+    border-color var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease),
+    transform var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease),
+    box-shadow var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease);
+}
+
+.metric-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2.5px;
+  background: var(--tone-color, var(--color-brand-primary));
+  opacity: 0;
+  transition: opacity var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease);
 }
 
 .metric-card:hover {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
-  box-shadow: var(--shadow-elevation-2);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 40%, var(--color-border-subtle, #E2E8F0));
+  box-shadow: var(--shadow-card-hover, var(--shadow-elevation-2));
+  transform: translateY(-2px);
 }
 
-.metric-card > div {
-  padding-right: 64px;
+.metric-card:hover::before {
+  opacity: 1;
 }
 
-.metric-mark {
-  position: absolute;
-  top: 18px;
-  right: 20px;
-  width: 48px;
-  height: 24px;
-  border-radius: 8px;
-  background:
-    linear-gradient(var(--color-brand-primary), var(--color-brand-primary)) 8px 15px / 32px 2.5px no-repeat,
-    color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+.metric-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
-.metric-card[data-tone="success"] .metric-mark {
-  background:
-    linear-gradient(var(--color-status-success), var(--color-status-success)) 8px 15px / 32px 2.5px no-repeat,
-    color-mix(in srgb, var(--color-status-success) 12%, transparent);
-}
-
-.metric-card[data-tone="warning"] .metric-mark {
-  background:
-    linear-gradient(var(--color-status-warning), var(--color-status-warning)) 8px 15px / 32px 2.5px no-repeat,
-    color-mix(in srgb, var(--color-status-warning) 12%, transparent);
-}
-
-.metric-card[data-tone="danger"] .metric-mark {
-  background:
-    linear-gradient(var(--color-status-danger), var(--color-status-danger)) 8px 15px / 32px 2.5px no-repeat,
-    color-mix(in srgb, var(--color-status-danger) 12%, transparent);
-}
-
-.metric-card[data-tone="neutral"] .metric-mark {
-  background:
-    linear-gradient(var(--color-status-draft), var(--color-status-draft)) 8px 15px / 32px 2.5px no-repeat,
-    color-mix(in srgb, var(--color-status-draft) 12%, transparent);
+.metric-card__icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--tone-border, var(--color-status-specialty-border, #99F6E4));
+  background: var(--tone-bg, var(--color-status-specialty-bg, #F0FDFA));
+  color: var(--tone-text, var(--color-brand-primary-strong, #0F766E));
 }
 
 .metric-label {
   margin: 0;
+  min-width: 0;
   color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 600;
-}
-
-.metric-meta {
-  margin: 6px 0 0;
-  color: var(--color-text-muted);
-  font-size: 12px;
+  line-height: 18px;
 }
 
 .metric-value {
   display: block;
-  margin-top: 6px;
+  margin: 0;
   color: var(--color-text-primary);
   font-size: 28px;
   font-weight: 700;
@@ -105,8 +126,51 @@ defineProps<{
   font-variant-numeric: tabular-nums;
 }
 
+.metric-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metric-card[data-tone="primary"] {
+  --tone-color: var(--color-brand-primary);
+  --tone-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --tone-border: var(--color-status-specialty-border, #99F6E4);
+  --tone-text: var(--color-brand-primary-strong, #0F766E);
+}
+
+.metric-card[data-tone="success"] {
+  --tone-color: var(--color-status-success);
+  --tone-bg: var(--color-status-success-bg, #ECFDF5);
+  --tone-border: var(--color-status-success-border, #A7F3D0);
+  --tone-text: var(--color-status-success-text, #047857);
+}
+
+.metric-card[data-tone="warning"] {
+  --tone-color: var(--color-status-warning);
+  --tone-bg: var(--color-status-warning-bg, #FFFBEB);
+  --tone-border: var(--color-status-warning-border, #FDE68A);
+  --tone-text: var(--color-status-warning-text, #B45309);
+}
+
+.metric-card[data-tone="danger"] {
+  --tone-color: var(--color-status-danger);
+  --tone-bg: var(--color-status-danger-bg, #FEF2F2);
+  --tone-border: var(--color-status-danger-border, #FECACA);
+  --tone-text: var(--color-status-danger-text, #B91C1C);
+}
+
+.metric-card[data-tone="neutral"] {
+  --tone-color: var(--color-status-draft);
+  --tone-bg: var(--color-status-neutral-bg, #F8FAFC);
+  --tone-border: var(--color-status-neutral-border, #E2E8F0);
+  --tone-text: var(--color-status-neutral-text, #475569);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .metric-card {
+  .metric-card,
+  .metric-card::before {
     transition: none;
   }
 

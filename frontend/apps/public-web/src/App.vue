@@ -5,3 +5,11 @@ import { RouterView } from "vue-router";
 <template>
   <RouterView />
 </template>
+
+<style>
+html,
+body {
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+</style>

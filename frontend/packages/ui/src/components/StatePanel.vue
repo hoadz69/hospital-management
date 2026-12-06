@@ -48,7 +48,12 @@ const iconComponent = computed(() => {
 </script>
 
 <template>
-  <section class="state-panel" :data-tone="props.tone" :aria-busy="props.busy || props.tone === 'loading'">
+  <section
+    class="state-panel"
+    :data-tone="props.tone"
+    :role="props.tone === 'danger' ? 'alert' : 'status'"
+    :aria-busy="props.busy || props.tone === 'loading'"
+  >
     <div class="state-panel__mark" aria-hidden="true">
       <component
         :is="iconComponent"
@@ -78,10 +83,14 @@ const iconComponent = computed(() => {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4, 16px);
-  border: 1px solid color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 22%, var(--color-border-subtle));
+  border: 1px solid var(--state-panel-border, var(--color-status-info-border, #BAE6FD));
   border-radius: var(--radius-card, 16px);
-  padding: var(--space-4, 16px) var(--space-5, 20px);
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 6%, var(--color-surface-elevated));
+  padding: var(--space-4, 16px) var(--space-5, 20px) var(--space-4, 16px) 22px;
+  background: linear-gradient(
+    95deg,
+    var(--state-panel-bg, var(--color-status-info-bg, #F0F9FF)) 0%,
+    var(--color-surface-elevated, #FFFFFF) 75%
+  );
   color: var(--color-text-primary);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -89,19 +98,23 @@ const iconComponent = computed(() => {
 .state-panel::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
+  inset: 10px auto 10px 0;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
   background: var(--state-panel-color, var(--color-brand-primary));
 }
 
 .state-panel__mark {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 12%, var(--color-surface-elevated));
-  color: var(--state-panel-color, var(--color-brand-primary));
+  border-radius: var(--radius-button, 12px);
+  border: 1px solid var(--state-panel-border, var(--color-border-subtle, #E2E8F0));
+  background: var(--color-surface-elevated, #FFFFFF);
+  color: var(--state-panel-text, var(--state-panel-color, var(--color-brand-primary)));
+  box-shadow: var(--shadow-elevation-1);
 }
 
 .state-panel__spin {
@@ -138,36 +151,58 @@ const iconComponent = computed(() => {
 
 .state-panel__action {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2, 8px);
 }
 
 .state-panel[data-tone="loading"] {
   --state-panel-color: var(--color-brand-primary);
+  --state-panel-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --state-panel-border: var(--color-status-specialty-border, #99F6E4);
+  --state-panel-text: var(--color-brand-primary-strong, #0F766E);
 }
 
 .state-panel[data-tone="info"] {
   --state-panel-color: var(--color-status-info);
+  --state-panel-bg: var(--color-status-info-bg, #F0F9FF);
+  --state-panel-border: var(--color-status-info-border, #BAE6FD);
+  --state-panel-text: var(--color-status-info-text, #0369A1);
 }
 
 .state-panel[data-tone="success"] {
   --state-panel-color: var(--color-status-success);
+  --state-panel-bg: var(--color-status-success-bg, #ECFDF5);
+  --state-panel-border: var(--color-status-success-border, #A7F3D0);
+  --state-panel-text: var(--color-status-success-text, #047857);
 }
 
 .state-panel[data-tone="warning"] {
   --state-panel-color: var(--color-status-warning);
+  --state-panel-bg: var(--color-status-warning-bg, #FFFBEB);
+  --state-panel-border: var(--color-status-warning-border, #FDE68A);
+  --state-panel-text: var(--color-status-warning-text, #B45309);
 }
 
 .state-panel[data-tone="danger"] {
   --state-panel-color: var(--color-status-danger);
+  --state-panel-bg: var(--color-status-danger-bg, #FEF2F2);
+  --state-panel-border: var(--color-status-danger-border, #FECACA);
+  --state-panel-text: var(--color-status-danger-text, #B91C1C);
 }
 
 .state-panel[data-tone="neutral"] {
   --state-panel-color: var(--color-status-draft);
+  --state-panel-bg: var(--color-status-neutral-bg, #F8FAFC);
+  --state-panel-border: var(--color-status-neutral-border, #E2E8F0);
+  --state-panel-text: var(--color-status-neutral-text, #475569);
 }
 
 .state-panel[data-tone="specialty"] {
   --state-panel-color: var(--color-status-specialty);
+  --state-panel-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --state-panel-border: var(--color-status-specialty-border, #99F6E4);
+  --state-panel-text: var(--color-status-specialty-text, #0F766E);
 }
 
 @keyframes state-panel-spin {
@@ -178,11 +213,16 @@ const iconComponent = computed(() => {
 
 @media (max-width: 640px) {
   .state-panel {
-    grid-template-columns: 1fr;
-    justify-items: start;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
   }
 
-  .state-panel__action,
+  .state-panel__action {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .state-panel__action :deep(.app-button) {
     width: 100%;
   }

@@ -57,6 +57,14 @@
   --color-surface-hero-sky: var(--v3-color-surface-hero-sky);
   --color-surface-teal-soft: var(--v3-color-surface-teal-soft);
 
+  /* Nhóm bề mặt kính mờ, trạng thái tương tác & bảng dữ liệu */
+  --color-surface-glass: rgba(255, 255, 255, 0.84);
+  --color-surface-glass-strong: rgba(255, 255, 255, 0.94);
+  --color-surface-hover: #F8FAFC;
+  --color-surface-active: #F0FDFA;
+  --color-surface-table-header: #F8FAFC;
+  --backdrop-blur-glass: blur(14px) saturate(160%);
+
   --color-input-bg: var(--v3-color-surface-input);
   --color-input-bg-hover: var(--v3-color-surface-input-hover);
   --color-input-border: var(--v3-color-border-input);
@@ -65,6 +73,7 @@
   --color-input-placeholder: #94A3B8;
 
   --color-border-subtle: var(--v3-color-border-subtle);
+  --color-border-hairline: #F1F5F9;
   --color-border-strong: #CBD5E1;
 
   --color-text-primary: var(--v3-color-text-primary);
@@ -78,6 +87,31 @@
   --color-status-draft: var(--v3-color-status-draft);
   --color-status-specialty: var(--v3-color-status-specialty);
 
+  /* Cặp màu ngữ nghĩa đạt chuẩn tương phản WCAG AA (>= 4.5:1) */
+  --color-status-success-bg: #ECFDF5;
+  --color-status-success-border: #A7F3D0;
+  --color-status-success-text: #047857;
+
+  --color-status-warning-bg: #FFFBEB;
+  --color-status-warning-border: #FDE68A;
+  --color-status-warning-text: #B45309;
+
+  --color-status-danger-bg: #FEF2F2;
+  --color-status-danger-border: #FECACA;
+  --color-status-danger-text: #B91C1C;
+
+  --color-status-info-bg: #F0F9FF;
+  --color-status-info-border: #BAE6FD;
+  --color-status-info-text: #0369A1;
+
+  --color-status-neutral-bg: #F8FAFC;
+  --color-status-neutral-border: #E2E8F0;
+  --color-status-neutral-text: #475569;
+
+  --color-status-specialty-bg: #F0FDFA;
+  --color-status-specialty-border: #99F6E4;
+  --color-status-specialty-text: #0F766E;
+
   --color-admin-sidebar: var(--v3-color-admin-sidebar);
   --color-admin-sidebar-hover: var(--v3-color-admin-sidebar-hover);
   --color-admin-sidebar-border: var(--v3-color-admin-sidebar-border);
@@ -87,6 +121,8 @@
 
   --gradient-hero-medical: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 52%, #FFFFFF 100%);
   --gradient-brand-teal: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  --gradient-brand-teal-hover: linear-gradient(135deg, #0F766E 0%, #115E59 100%);
+  --gradient-surface-mint: linear-gradient(180deg, #F8FAFC 0%, #F0FDFA 100%);
 
   /* Typography chuẩn Be Vietnam Pro tối ưu tiếng Việt có dấu */
   --font-family-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -123,7 +159,10 @@
   --space-18: 72px;
   --space-24: 96px;
 
-  /* Radius chuẩn Medical Teal (card 16-20px, button pill/12px) */
+  /* Radius chuẩn Medical Teal */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
   --radius-card: 16px;
   --radius-card-lg: 20px;
   --radius-button: 12px;
@@ -132,13 +171,17 @@
   --radius-pill: 999px;
   --radius-sheet-top: 24px;
 
-  /* Elevation & focus ring mềm, tinh tế */
+  /* Elevation & bóng đa tầng dịu mắt */
   --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --shadow-elevation-2: 0 6px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-  --shadow-elevation-3: 0 18px 42px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --shadow-elevation-2: 0 8px 24px -4px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-elevation-3: 0 20px 44px -10px rgba(15, 23, 42, 0.14), 0 6px 16px -4px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 12px 28px -6px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(13, 148, 136, 0.06);
   --shadow-brand-button: 0 2px 6px rgba(13, 148, 136, 0.22), 0 1px 2px rgba(15, 118, 110, 0.16);
+  --shadow-brand-button-hover: 0 8px 20px -4px rgba(13, 148, 136, 0.36), 0 2px 6px -1px rgba(15, 118, 110, 0.22);
   --shadow-button: var(--shadow-brand-button);
   --shadow-focus-ring: 0 0 0 3px rgba(13, 148, 136, 0.22);
+  --shadow-focus-ring-offset: 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(13, 148, 136, 0.52);
+  --shadow-focus-ring-danger: 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(220, 38, 38, 0.45);
 
   /* Motion */
   --motion-duration-xs: 120ms;
@@ -149,9 +192,15 @@
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Base defaults có độ ưu tiên 0 (:where) để áp dụng font Be Vietnam Pro & input trắng sắc nét mà không ghi đè scoped CSS */
+/* Base defaults có độ ưu tiên 0 (:where) để chuẩn hóa nền tảng mà không ghi đè scoped CSS */
+:where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+
 :where(html, body) {
   margin: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
   font-family: var(--font-family-sans);
   color: var(--color-text-primary);
   background-color: var(--color-surface-page);
@@ -160,12 +209,21 @@
   text-rendering: optimizeLegibility;
 }
 
+:where(img, video, canvas) {
+  max-width: 100%;
+}
+
+:where(::selection) {
+  background-color: var(--color-surface-teal-soft);
+  color: var(--color-brand-primary-strong);
+}
+
 :where(button, input, select, textarea) {
   font-family: inherit;
 }
 
 :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]),
     select,
     textarea
   ) {
@@ -180,7 +238,14 @@
 }
 
 :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):hover:not(:disabled),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"])::placeholder,
+    textarea::placeholder
+  ) {
+  color: var(--color-input-placeholder);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):hover:not(:disabled),
     select:hover:not(:disabled),
     textarea:hover:not(:disabled)
   ) {
@@ -188,11 +253,93 @@
 }
 
 :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):focus,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):focus,
     select:focus,
     textarea:focus
   ) {
   outline: none;
   border-color: var(--color-input-border-focus);
   box-shadow: var(--shadow-focus-ring);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):disabled,
+    select:disabled,
+    textarea:disabled
+  ) {
+  background-color: var(--color-surface-muted);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+:where(
+    input[aria-invalid="true"],
+    select[aria-invalid="true"],
+    textarea[aria-invalid="true"]
+  ) {
+  border-color: var(--color-status-danger);
+}
+
+:where(
+    input[aria-invalid="true"]:focus,
+    select[aria-invalid="true"]:focus,
+    textarea[aria-invalid="true"]:focus
+  ) {
+  border-color: var(--color-status-danger);
+  box-shadow: var(--shadow-focus-ring-danger);
+}
+
+/* Chuẩn bảng biểu gọn gàng kiểu Linear/Stripe */
+:where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(thead th) {
+  background-color: var(--color-surface-table-header);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+:where(tbody td) {
+  border-bottom: 1px solid var(--color-border-hairline);
+  color: var(--color-text-primary);
+}
+
+:where(tbody tr) {
+  transition: background-color var(--motion-duration-xs) var(--motion-ease-standard);
+}
+
+:where(tbody tr:hover) {
+  background-color: var(--color-surface-hover);
+}
+
+/* Scrollbar thanh mảnh, tinh tế */
+:where(html, body, *) {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.72);
 }

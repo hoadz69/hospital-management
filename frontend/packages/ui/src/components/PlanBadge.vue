@@ -29,13 +29,13 @@ withDefaults(
   min-height: 26px;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: 8px;
   max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--plan-color, var(--color-brand-primary)) 26%, transparent);
+  border: 1px solid var(--plan-border, var(--color-status-specialty-border, #99F6E4));
   border-radius: var(--radius-pill, 999px);
   padding: 3px 12px;
-  background: color-mix(in srgb, var(--plan-color, var(--color-brand-primary)) 10%, var(--color-surface-elevated));
-  color: var(--plan-color, var(--color-brand-primary-strong, var(--color-brand-primary)));
+  background: var(--plan-bg, var(--color-status-specialty-bg, #F0FDFA));
+  color: var(--plan-text, var(--color-status-specialty-text, #0F766E));
   font-size: 12px;
   font-weight: 600;
   line-height: 16px;
@@ -50,36 +50,47 @@ withDefaults(
 }
 
 .plan-badge__value {
-  color: var(--color-text-secondary);
-  font-weight: 600;
+  border-left: 1px solid color-mix(in srgb, var(--plan-text, #0F766E) 24%, transparent);
+  padding-left: 8px;
+  color: var(--color-text-primary, #0F172A);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.plan-badge[data-tone="primary"] {
-  --plan-color: var(--color-brand-primary-strong, var(--color-brand-primary));
+.plan-badge[data-tone="primary"],
+.plan-badge[data-tone="specialty"] {
+  --plan-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --plan-border: var(--color-status-specialty-border, #99F6E4);
+  --plan-text: var(--color-status-specialty-text, #0F766E);
 }
 
 .plan-badge[data-tone="success"] {
-  --plan-color: var(--color-status-success);
+  --plan-bg: var(--color-status-success-bg, #ECFDF5);
+  --plan-border: var(--color-status-success-border, #A7F3D0);
+  --plan-text: var(--color-status-success-text, #047857);
 }
 
 .plan-badge[data-tone="warning"] {
-  --plan-color: var(--color-status-warning);
+  --plan-bg: var(--color-status-warning-bg, #FFFBEB);
+  --plan-border: var(--color-status-warning-border, #FDE68A);
+  --plan-text: var(--color-status-warning-text, #B45309);
 }
 
 .plan-badge[data-tone="danger"] {
-  --plan-color: var(--color-status-danger);
+  --plan-bg: var(--color-status-danger-bg, #FEF2F2);
+  --plan-border: var(--color-status-danger-border, #FECACA);
+  --plan-text: var(--color-status-danger-text, #B91C1C);
 }
 
 .plan-badge[data-tone="info"] {
-  --plan-color: var(--color-status-info);
+  --plan-bg: var(--color-status-info-bg, #F0F9FF);
+  --plan-border: var(--color-status-info-border, #BAE6FD);
+  --plan-text: var(--color-status-info-text, #0369A1);
 }
 
 .plan-badge[data-tone="neutral"] {
-  --plan-color: var(--color-status-draft);
-}
-
-.plan-badge[data-tone="specialty"] {
-  --plan-color: var(--color-status-specialty);
+  --plan-bg: var(--color-status-neutral-bg, #F8FAFC);
+  --plan-border: var(--color-status-neutral-border, #E2E8F0);
+  --plan-text: var(--color-status-neutral-text, #475569);
 }
 </style>

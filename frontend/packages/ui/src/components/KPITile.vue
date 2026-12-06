@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useId } from "vue";
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Clock,
+  HeartPulse,
+  Layers,
+  TrendingUp
+} from "lucide-vue-next";
 
 type KPITone = "primary" | "success" | "warning" | "danger" | "info" | "neutral" | "specialty";
 
@@ -24,13 +33,14 @@ const props = withDefaults(
   }
 );
 
-const SPARKLINE_WIDTH = 64;
-const SPARKLINE_HEIGHT = 24;
-const SPARKLINE_PADDING = 2;
+const SPARKLINE_WIDTH = 72;
+const SPARKLINE_HEIGHT = 28;
+const SPARKLINE_PADDING = 3;
+const gradientId = `kpi-sparkline-${useId()}`;
 
-const sparklinePoints = computed(() => {
+const sparklineCoords = computed(() => {
   if (props.sparkline.length < 2) {
-    return "";
+    return [] as Array<{ x: number; y: number }>;
   }
 
   const min = Math.min(...props.sparkline);
@@ -38,15 +48,50 @@ const sparklinePoints = computed(() => {
   const range = max - min || 1;
   const step = (SPARKLINE_WIDTH - SPARKLINE_PADDING * 2) / (props.sparkline.length - 1);
 
-  return props.sparkline
-    .map((point, index) => {
-      const x = SPARKLINE_PADDING + index * step;
-      const normalized = (point - min) / range;
-      const y = SPARKLINE_HEIGHT - SPARKLINE_PADDING - normalized * (SPARKLINE_HEIGHT - SPARKLINE_PADDING * 2);
+  return props.sparkline.map((point, index) => {
+    const x = SPARKLINE_PADDING + index * step;
+    const normalized = (point - min) / range;
+    const y = SPARKLINE_HEIGHT - SPARKLINE_PADDING - normalized * (SPARKLINE_HEIGHT - SPARKLINE_PADDING * 2);
+    return { x, y };
+  });
+});
 
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(" ");
+const sparklinePoints = computed(() =>
+  sparklineCoords.value.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(" ")
+);
+
+const sparklineAreaPoints = computed(() => {
+  if (sparklineCoords.value.length < 2) {
+    return "";
+  }
+  const first = sparklineCoords.value[0];
+  const last = sparklineCoords.value[sparklineCoords.value.length - 1];
+  const baseline = (SPARKLINE_HEIGHT - 1).toFixed(2);
+  return `${first.x.toFixed(2)},${baseline} ${sparklinePoints.value} ${last.x.toFixed(2)},${baseline}`;
+});
+
+const sparklineLastPoint = computed(() =>
+  sparklineCoords.value.length >= 2 ? sparklineCoords.value[sparklineCoords.value.length - 1] : null
+);
+
+const toneIcon = computed(() => {
+  switch (props.tone) {
+    case "success":
+      return TrendingUp;
+    case "warning":
+      return Clock;
+    case "danger":
+      return AlertTriangle;
+    case "info":
+      return Layers;
+    case "specialty":
+      return HeartPulse;
+    case "neutral":
+      return BarChart3;
+    case "primary":
+    default:
+      return Activity;
+  }
 });
 </script>
 
@@ -62,9 +107,30 @@ const sparklinePoints = computed(() => {
           role="img"
           :aria-label="helper ?? label"
         >
-          <polyline :points="sparklinePoints" />
+          <defs>
+            <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="currentColor" stop-opacity="0.24" />
+              <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon
+            v-if="sparklineAreaPoints"
+            class="kpi-tile__sparkline-area"
+            :points="sparklineAreaPoints"
+            :fill="`url(#${gradientId})`"
+          />
+          <polyline class="kpi-tile__sparkline-line" :points="sparklinePoints" />
+          <circle
+            v-if="sparklineLastPoint"
+            class="kpi-tile__sparkline-dot"
+            :cx="sparklineLastPoint.x"
+            :cy="sparklineLastPoint.y"
+            r="2.5"
+          />
         </svg>
-        <span v-else class="kpi-tile__mark" aria-hidden="true"></span>
+        <span v-else class="kpi-tile__icon" aria-hidden="true">
+          <component :is="toneIcon" :size="18" :stroke-width="1.9" />
+        </span>
       </slot>
     </div>
 
@@ -82,7 +148,8 @@ const sparklinePoints = computed(() => {
 <style scoped>
 .kpi-tile {
   position: relative;
-  min-height: 116px;
+  overflow: hidden;
+  min-height: 118px;
   display: grid;
   align-content: start;
   gap: var(--space-2, 8px);
@@ -93,15 +160,29 @@ const sparklinePoints = computed(() => {
   box-shadow: var(--shadow-elevation-1);
   color: var(--color-text-primary);
   transition:
-    border-color var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
-    transform var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
-    box-shadow var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease);
+    border-color var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease),
+    transform var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease),
+    box-shadow var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease);
+}
+
+.kpi-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2.5px;
+  background: var(--tone-color, var(--color-brand-primary));
+  opacity: 0;
+  transition: opacity var(--motion-duration-sm, 180ms) var(--motion-ease-standard, ease);
 }
 
 .kpi-tile:hover {
-  border-color: color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 36%, var(--color-border-subtle));
-  box-shadow: var(--shadow-elevation-2);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 38%, var(--color-border-subtle));
+  box-shadow: var(--shadow-card-hover, var(--shadow-elevation-2));
+  transform: translateY(-2px);
+}
+
+.kpi-tile:hover::before {
+  opacity: 1;
 }
 
 .kpi-tile__header,
@@ -124,6 +205,7 @@ const sparklinePoints = computed(() => {
 
 .kpi-tile__label {
   font-weight: 600;
+  min-width: 0;
 }
 
 .kpi-tile__meta {
@@ -146,100 +228,144 @@ const sparklinePoints = computed(() => {
   font-size: 12px;
 }
 
-.kpi-tile__mark {
-  width: 44px;
-  height: 22px;
-  border-radius: 8px;
-  background:
-    linear-gradient(var(--tone-color, var(--color-brand-primary)), var(--tone-color, var(--color-brand-primary))) 8px 14px / 28px 2.5px no-repeat,
-    color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 12%, transparent);
+.kpi-tile__icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--tone-border, color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 22%, transparent));
+  background: var(--tone-bg, color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 10%, var(--color-surface-elevated)));
+  color: var(--tone-text, var(--tone-color, var(--color-brand-primary)));
 }
 
 .kpi-tile__sparkline {
-  width: 64px;
-  height: 24px;
+  width: 72px;
+  height: 28px;
+  flex: 0 0 auto;
   color: var(--tone-color, var(--color-brand-primary));
+  overflow: visible;
 }
 
-.kpi-tile__sparkline polyline {
+.kpi-tile__sparkline-line {
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2.2;
+  stroke-width: 2;
+}
+
+.kpi-tile__sparkline-dot {
+  fill: currentColor;
+  stroke: var(--color-surface-elevated, #FFFFFF);
+  stroke-width: 1.5;
 }
 
 .kpi-tile__trend {
   display: inline-flex;
   align-items: center;
   border-radius: var(--radius-pill, 999px);
-  padding: 2px 8px;
-  background: color-mix(in srgb, var(--trend-color, var(--color-status-success)) 12%, var(--color-surface-elevated));
-  color: var(--trend-color, var(--color-status-success));
+  padding: 2px 9px;
+  border: 1px solid var(--trend-border, var(--color-status-success-border, #A7F3D0));
+  background: var(--trend-bg, var(--color-status-success-bg, #ECFDF5));
+  color: var(--trend-text, var(--color-status-success-text, #047857));
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.kpi-tile__trend[data-tone="primary"] {
-  --trend-color: var(--color-brand-primary-strong, var(--color-brand-primary));
+.kpi-tile__trend[data-tone="primary"],
+.kpi-tile__trend[data-tone="specialty"] {
+  --trend-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --trend-border: var(--color-status-specialty-border, #99F6E4);
+  --trend-text: var(--color-status-specialty-text, #0F766E);
 }
 
 .kpi-tile__trend[data-tone="success"] {
-  --trend-color: var(--color-status-success);
+  --trend-bg: var(--color-status-success-bg, #ECFDF5);
+  --trend-border: var(--color-status-success-border, #A7F3D0);
+  --trend-text: var(--color-status-success-text, #047857);
 }
 
 .kpi-tile__trend[data-tone="warning"] {
-  --trend-color: var(--color-status-warning);
+  --trend-bg: var(--color-status-warning-bg, #FFFBEB);
+  --trend-border: var(--color-status-warning-border, #FDE68A);
+  --trend-text: var(--color-status-warning-text, #B45309);
 }
 
 .kpi-tile__trend[data-tone="danger"] {
-  --trend-color: var(--color-status-danger);
+  --trend-bg: var(--color-status-danger-bg, #FEF2F2);
+  --trend-border: var(--color-status-danger-border, #FECACA);
+  --trend-text: var(--color-status-danger-text, #B91C1C);
 }
 
 .kpi-tile__trend[data-tone="info"] {
-  --trend-color: var(--color-status-info);
+  --trend-bg: var(--color-status-info-bg, #F0F9FF);
+  --trend-border: var(--color-status-info-border, #BAE6FD);
+  --trend-text: var(--color-status-info-text, #0369A1);
 }
 
 .kpi-tile__trend[data-tone="neutral"] {
-  --trend-color: var(--color-status-draft);
-}
-
-.kpi-tile__trend[data-tone="specialty"] {
-  --trend-color: var(--color-status-specialty);
+  --trend-bg: var(--color-status-neutral-bg, #F8FAFC);
+  --trend-border: var(--color-status-neutral-border, #E2E8F0);
+  --trend-text: var(--color-status-neutral-text, #475569);
 }
 
 .kpi-tile[data-tone="primary"] {
   --tone-color: var(--color-brand-primary);
+  --tone-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --tone-border: var(--color-status-specialty-border, #99F6E4);
+  --tone-text: var(--color-brand-primary-strong, #0F766E);
 }
 
 .kpi-tile[data-tone="success"] {
   --tone-color: var(--color-status-success);
+  --tone-bg: var(--color-status-success-bg, #ECFDF5);
+  --tone-border: var(--color-status-success-border, #A7F3D0);
+  --tone-text: var(--color-status-success-text, #047857);
 }
 
 .kpi-tile[data-tone="warning"] {
   --tone-color: var(--color-status-warning);
+  --tone-bg: var(--color-status-warning-bg, #FFFBEB);
+  --tone-border: var(--color-status-warning-border, #FDE68A);
+  --tone-text: var(--color-status-warning-text, #B45309);
 }
 
 .kpi-tile[data-tone="danger"] {
   --tone-color: var(--color-status-danger);
+  --tone-bg: var(--color-status-danger-bg, #FEF2F2);
+  --tone-border: var(--color-status-danger-border, #FECACA);
+  --tone-text: var(--color-status-danger-text, #B91C1C);
 }
 
 .kpi-tile[data-tone="info"] {
   --tone-color: var(--color-status-info);
+  --tone-bg: var(--color-status-info-bg, #F0F9FF);
+  --tone-border: var(--color-status-info-border, #BAE6FD);
+  --tone-text: var(--color-status-info-text, #0369A1);
 }
 
 .kpi-tile[data-tone="neutral"] {
   --tone-color: var(--color-status-draft);
+  --tone-bg: var(--color-status-neutral-bg, #F8FAFC);
+  --tone-border: var(--color-status-neutral-border, #E2E8F0);
+  --tone-text: var(--color-status-neutral-text, #475569);
 }
 
 .kpi-tile[data-tone="specialty"] {
   --tone-color: var(--color-status-specialty);
+  --tone-bg: var(--color-status-specialty-bg, #F0FDFA);
+  --tone-border: var(--color-status-specialty-border, #99F6E4);
+  --tone-text: var(--color-status-specialty-text, #0F766E);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kpi-tile {
+  .kpi-tile,
+  .kpi-tile::before {
     transition: none;
   }
 

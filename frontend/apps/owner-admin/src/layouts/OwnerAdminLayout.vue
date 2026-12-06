@@ -153,8 +153,8 @@ onBeforeUnmount(() => {
   max-width: 100vw;
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
-  overflow-x: hidden;
-  background: var(--color-surface-muted);
+  overflow-x: clip;
+  background: var(--color-surface-page, #F8FAFC);
   color: var(--color-text-primary);
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
-import { Building2, ChevronDown, ChevronRight, ExternalLink, HeartPulse, Menu, X } from "lucide-vue-next";
+import { Building2, ChevronRight, ExternalLink, HeartPulse, Menu, X } from "lucide-vue-next";
 import { clinicAdminNavGroups, publicWebsitePreviewUrl } from "../components/clinicNavigation";
 import { clinicRealtimeService } from "../services/clinicRealtimeService";
 
@@ -116,16 +116,16 @@ watch(
             :class="`realtime-pill--${realtimeBadge.tone}`"
             role="status"
             aria-live="polite"
+            :aria-label="`Trạng thái kết nối: ${realtimeBadge.label}`"
             :title="`Trạng thái kết nối: ${realtimeBadge.label}`"
           >
             <span class="realtime-dot" aria-hidden="true"></span>
-            <span>{{ realtimeBadge.label }}</span>
+            <span class="realtime-label">{{ realtimeBadge.label }}</span>
           </span>
 
           <div class="tenant-pill" :title="clinicDisplayName">
             <Building2 :size="14" :stroke-width="2" aria-hidden="true" />
             <strong>{{ clinicDisplayName }}</strong>
-            <ChevronDown :size="13" :stroke-width="2" class="tenant-chevron" aria-hidden="true" />
           </div>
 
           <span class="user-avatar" title="Quản trị viên phòng khám" aria-label="Quản trị viên phòng khám">QT</span>
@@ -159,10 +159,11 @@ watch(
   background: var(--color-admin-sidebar, #0F172A);
   color: #F8FAFC;
   border-right: 1px solid rgba(148, 163, 184, 0.14);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .brand-block {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -220,10 +221,12 @@ watch(
 
 .sidebar-nav {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 8px 0;
+  padding: 8px 4px 8px 0;
 }
 
 .nav-group {
@@ -234,7 +237,7 @@ watch(
 .nav-group-title {
   margin: 0 0 4px;
   padding: 0 10px;
-  color: #64748B;
+  color: #94A3B8;
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -295,6 +298,7 @@ watch(
 }
 
 .sidebar-footer {
+  flex: 0 0 auto;
   padding-top: 12px;
   margin-top: 8px;
   border-top: 1px solid rgba(148, 163, 184, 0.16);
@@ -473,7 +477,7 @@ watch(
 
 .tenant-pill {
   min-height: 32px;
-  max-width: 240px;
+  max-width: 300px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -496,10 +500,6 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tenant-chevron {
-  color: #64748B !important;
 }
 
 .user-avatar {
@@ -526,6 +526,12 @@ watch(
   z-index: 40;
   background: rgba(15, 23, 42, 0.56);
   backdrop-filter: blur(2px);
+}
+
+@media (max-width: 1279px) {
+  .tenant-pill {
+    max-width: 220px;
+  }
 }
 
 @media (max-width: 1180px) {
@@ -570,6 +576,23 @@ watch(
 }
 
 @media (max-width: 720px) {
+  .clinic-topbar {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .menu-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .menu-button span {
+    display: none;
+  }
+
   .tenant-pill {
     display: none;
   }
@@ -581,6 +604,24 @@ watch(
   .topbar-heading h1 {
     font-size: 16px;
     line-height: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar-status-group {
+    gap: 8px;
+  }
+
+  .realtime-pill {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .realtime-label {
+    display: none;
   }
 }
 
