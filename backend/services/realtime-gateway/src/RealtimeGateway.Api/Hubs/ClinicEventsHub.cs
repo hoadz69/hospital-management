@@ -52,6 +52,11 @@ public sealed class ClinicEventsHub : Hub
 
         var tenantId = ResolveTenantId();
         var role = ResolveRole();
+        if (string.Equals(role, RoleNames.Patient, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HubException($"Role '{RoleNames.Patient}' is not allowed to subscribe to clinic realtime events.");
+        }
+
         var validation = _validator.Validate(tenantId, role);
 
         if (!validation.IsSuccess)

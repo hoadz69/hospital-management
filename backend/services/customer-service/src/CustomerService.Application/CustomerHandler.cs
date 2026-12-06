@@ -37,6 +37,56 @@ public sealed class CustomerHandler
         return _repo.GetByIdAsync(tenantId, patientId);
     }
 
+    /// <summary>
+    /// Tìm hoặc tạo hồ sơ bệnh nhân theo `(tenantId, email)` để Identity Service gắn `patient_id` vào tài khoản bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant sở hữu hồ sơ.</param>
+    /// <param name="fullName">Họ tên bệnh nhân khi cần tạo mới.</param>
+    /// <param name="email">Email dùng để tra cứu/liên kết tài khoản.</param>
+    /// <param name="phone">Số điện thoại liên hệ nếu có.</param>
+    /// <returns>ID bệnh nhân và cờ cho biết hồ sơ vừa được tạo mới hay đã tồn tại.</returns>
+    public async Task<(Guid PatientId, bool Created)> ResolvePatientForAccountAsync(
+        Guid tenantId,
+        string fullName,
+        string email,
+        string? phone)
+    {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Tenant context bat buoc.", nameof(tenantId));
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email bat buoc khi lien ket ho so benh nhan.", nameof(email));
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var existing = await _repo.FindByEmailAsync(tenantId, normalizedEmail);
+        if (existing is not null)
+        {
+            return (existing.Id, false);
+        }
+
+        var safeName = string.IsNullOrWhiteSpace(fullName) ? normalizedEmail : fullName.Trim();
+        var now = DateTime.UtcNow;
+        var entity = new PatientEntity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FullName = safeName,
+            Gender = "other",
+            DateOfBirth = new DateOnly(1990, 1, 1),
+            Phone = phone?.Trim() ?? string.Empty,
+            Email = normalizedEmail,
+            Address = string.Empty,
+            Status = "active",
+            TotalVisits = 0,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        await _repo.InsertAsync(entity);
+        return (entity.Id, true);
+
+
+    }
+
     public async Task<PatientEntity> CreatePatientAsync(
         Guid tenantId, string fullName, string gender, DateOnly dateOfBirth,
         string phone, string email, string address)

@@ -58,6 +58,7 @@ public sealed class RealtimeGatewayTests
     [InlineData("   ")]
     [InlineData("guest.anonymous")]
     [InlineData(RoleNames.PublicTenant)]
+    [InlineData(RoleNames.Patient)]
     public void SubscriptionValidator_InvalidRole_ReturnsValidationFailure(string? invalidRole)
     {
         var validator = new ClinicRealtimeSubscriptionValidator();
@@ -298,6 +299,8 @@ public sealed class RealtimeGatewayTests
     [Theory]
     [InlineData(RoleNames.PublicTenant, true)]
     [InlineData(RoleNames.PublicTenant, false)]
+    [InlineData(RoleNames.Patient, true)]
+    [InlineData(RoleNames.Patient, false)]
     [InlineData("guest.anonymous", true)]
     public async Task SignalRHubNegotiate_DisallowedOrUnknownRole_ReturnsForbidden(
         string role,
@@ -582,6 +585,52 @@ public sealed class RealtimeGatewayTests
 
         var joined = Assert.Single(groupManager.JoinedGroups);
         Assert.Equal(("conn-clinic", TenantRealtimeGroup.ForTenant(tenantId)), joined);
+    }
+
+    /// <summary>
+    /// Xác nhận ClinicEventsHub và /hubs/clinic-events/negotiate chặn RoleNames.Patient (403 / HubException),
+    /// kể cả khi cố giả mạo X-Clinic-Role header.
+    /// </summary>
+    [Fact]
+    public async Task PatientRole_HubNegotiateAndOnConnected_StrictlyBlockedWith403()
+    {
+        await using var fixture = await CreateGatewayFixtureAsync();
+        var tenantId = Guid.NewGuid();
+        var patientToken = CreateUnsignedJwt(new Dictionary<string, object?>
+        {
+            ["tenant_id"] = tenantId.ToString("D"),
+            ["patient_id"] = Guid.NewGuid().ToString("D"),
+            ["role"] = RoleNames.Patient,
+            ["sub"] = "patient-acc-1"
+        });
+
+        using var spoofReq = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/hubs/clinic-events/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(patientToken)}");
+        spoofReq.Headers.Add(AuthRbacPlaceholderMiddleware.ClinicRoleHeaderName, RoleNames.ClinicAdmin);
+        using var spoofRes = await fixture.Client.SendAsync(spoofReq);
+        Assert.Equal(HttpStatusCode.Forbidden, spoofRes.StatusCode);
+
+        var validator = new ClinicRealtimeSubscriptionValidator();
+        var tenantAccessor = new TenantContextAccessor();
+        tenantAccessor.SetCurrent(new TenantContext(tenantId.ToString("D"), "jwt:tenant_id"));
+        var userAccessor = new UserContextAccessor();
+        userAccessor.SetCurrent(new UserContext(
+            "patient-acc-1",
+            "patient@clinic.vn",
+            new TenantReference(tenantId.ToString("D"), tenantId.ToString("D")),
+            [RoleNames.Patient],
+            [],
+            IsAuthenticated: false,
+            Source: "jwt-hub-access-token-placeholder"));
+
+        var hub = new ClinicEventsHub(validator, tenantAccessor, userAccessor)
+        {
+            Context = new FakeHubCallerContext("conn-patient"),
+            Groups = new FakeGroupManager()
+        };
+
+        await Assert.ThrowsAsync<HubException>(() => hub.OnConnectedAsync());
     }
 
     /// <summary>

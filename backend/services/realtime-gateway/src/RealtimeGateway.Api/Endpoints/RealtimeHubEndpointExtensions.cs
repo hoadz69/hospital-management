@@ -95,6 +95,11 @@ public static class RealtimeHubEndpointExtensions
                 return $"Role '{RoleNames.PublicTenant}' is not allowed to subscribe to clinic realtime events.";
             }
 
+            if (resolvedRoles.Any(role => string.Equals(role, RoleNames.Patient, StringComparison.OrdinalIgnoreCase)))
+            {
+                return $"Role '{RoleNames.Patient}' is not allowed to subscribe to clinic realtime events.";
+            }
+
             if (resolvedRoles.Any(IsAllowedRealtimeRole))
             {
                 return null;

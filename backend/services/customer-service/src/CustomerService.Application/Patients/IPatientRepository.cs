@@ -9,6 +9,7 @@ public interface IPatientRepository
 {
     Task<IReadOnlyList<PatientEntity>> ListByTenantAsync(Guid tenantId, string? query = null, string? status = null, string? lastVisit = null);
     Task<PatientEntity?> GetByIdAsync(Guid tenantId, Guid patientId);
+    Task<PatientEntity?> FindByEmailAsync(Guid tenantId, string email);
     Task InsertAsync(PatientEntity entity);
     Task UpdateAsync(PatientEntity entity);
     Task UpdateInsuranceAsync(PatientEntity entity, PatientSensitiveWriteContext writeContext);

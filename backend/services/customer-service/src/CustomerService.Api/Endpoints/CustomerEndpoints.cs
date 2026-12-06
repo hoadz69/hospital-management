@@ -2,9 +2,11 @@ using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
+using ClinicSaaS.Contracts.Identity;
 using ClinicSaaS.Contracts.Security;
 using CustomerService.Application;
 using CustomerService.Application.Patients;
+using System.Text;
 using System.Text.Json;
 using HttpResults = Microsoft.AspNetCore.Http.Results;
 
@@ -45,6 +47,12 @@ public static class CustomerEndpoints
             .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
             .AddEndpointFilter(RequireClinicAdminWhenRoleIsPresentAsync);
 
+        var patientPortalGroup = app.MapGroup("/api/tenants/{tenantId:guid}/patients")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin, RoleNames.Patient)
+            .AddEndpointFilter(EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(RequireClinicAdminOrMatchingPatientAsync);
+
         group.MapGet("/", async (Guid tenantId, CustomerHandler handler, HttpContext httpContext) =>
         {
             var query = httpContext.Request.Query["query"].FirstOrDefault();
@@ -54,7 +62,28 @@ public static class CustomerEndpoints
             return Results.Ok(new { items, total = items.Count });
         });
 
-        group.MapGet("/{patientId:guid}", async (Guid tenantId, Guid patientId, CustomerHandler handler) =>
+        group.MapPost("/resolve-for-account", async (
+            Guid tenantId,
+            ResolvePatientForAccountRequest request,
+            CustomerHandler handler) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["email"] = ["Email is required."]
+                });
+            }
+
+            var (patientId, created) = await handler.ResolvePatientForAccountAsync(
+                tenantId,
+                request.FullName,
+                request.Email,
+                request.Phone);
+            return Results.Ok(new ResolvePatientForAccountResponse(tenantId, patientId, created));
+        });
+
+        patientPortalGroup.MapGet("/{patientId:guid}", async (Guid tenantId, Guid patientId, CustomerHandler handler) =>
         {
             var entity = await handler.GetPatientAsync(tenantId, patientId);
             return entity is null ? Results.NotFound() : Results.Ok(entity);
@@ -149,7 +178,7 @@ public static class CustomerEndpoints
         });
 
         // Đọc read-model audit hành động portal theo tenant/bệnh nhân; không expose PII ngoài audit context đã ghi.
-        group.MapGet("/{patientId:guid}/portal-actions", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
+        patientPortalGroup.MapGet("/{patientId:guid}/portal-actions", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
         {
             var entries = await handler.ListPatientPortalActionAuditsAsync(tenantId, patientId, limit ?? 20);
             return entries is null
@@ -162,7 +191,7 @@ public static class CustomerEndpoints
         });
 
         // Ghi audit provider-free cho hành động patient portal để thay local draft bằng persistence thật.
-        group.MapPost("/{patientId:guid}/portal-actions", async (Guid tenantId, Guid patientId, RegisterPatientPortalActionRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        patientPortalGroup.MapPost("/{patientId:guid}/portal-actions", async (Guid tenantId, Guid patientId, RegisterPatientPortalActionRequest request, CustomerHandler handler, HttpContext httpContext) =>
         {
             if (string.IsNullOrWhiteSpace(request.AuditReason))
                 return AuditReasonRequiredProblem();
@@ -185,7 +214,7 @@ public static class CustomerEndpoints
         });
 
         // Đọc read-model kết quả xét nghiệm theo tenant/bệnh nhân; không tạo PDF hay notification provider trong slice này.
-        group.MapGet("/{patientId:guid}/lab-results", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
+        patientPortalGroup.MapGet("/{patientId:guid}/lab-results", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
         {
             var items = await handler.ListPatientLabResultsAsync(tenantId, patientId, limit ?? 20);
             return items is null
@@ -198,14 +227,14 @@ public static class CustomerEndpoints
         });
 
         // Đọc chi tiết một kết quả xét nghiệm đã phát hành trong đúng tenant/bệnh nhân.
-        group.MapGet("/{patientId:guid}/lab-results/{labResultId:guid}", async (Guid tenantId, Guid patientId, Guid labResultId, CustomerHandler handler) =>
+        patientPortalGroup.MapGet("/{patientId:guid}/lab-results/{labResultId:guid}", async (Guid tenantId, Guid patientId, Guid labResultId, CustomerHandler handler) =>
         {
             var item = await handler.GetPatientLabResultAsync(tenantId, patientId, labResultId);
             return item is null ? Results.NotFound() : Results.Ok(PatientLabResultResponse.FromEntry(item));
         });
 
         // Đánh dấu kết quả xét nghiệm đã đọc và ghi audit portal; không tạo PDF/notification trong route này.
-        group.MapPut("/{patientId:guid}/lab-results/{labResultId:guid}/read", async (Guid tenantId, Guid patientId, Guid labResultId, MarkPatientLabResultReadRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        patientPortalGroup.MapPut("/{patientId:guid}/lab-results/{labResultId:guid}/read", async (Guid tenantId, Guid patientId, Guid labResultId, MarkPatientLabResultReadRequest request, CustomerHandler handler, HttpContext httpContext) =>
         {
             if (string.IsNullOrWhiteSpace(request.AuditReason))
                 return AuditReasonRequiredProblem();
@@ -221,7 +250,7 @@ public static class CustomerEndpoints
         });
 
         // Đọc read-model thread tin nhắn patient portal; không gửi realtime, attachment provider hoặc notification trong slice này.
-        group.MapGet("/{patientId:guid}/messages", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
+        patientPortalGroup.MapGet("/{patientId:guid}/messages", async (Guid tenantId, Guid patientId, int? limit, CustomerHandler handler) =>
         {
             var items = await handler.ListPatientMessageThreadsAsync(tenantId, patientId, limit ?? 20);
             return items is null
@@ -234,14 +263,14 @@ public static class CustomerEndpoints
         });
 
         // Đọc chi tiết một thread tin nhắn đã thuộc đúng tenant/bệnh nhân.
-        group.MapGet("/{patientId:guid}/messages/{threadId:guid}", async (Guid tenantId, Guid patientId, Guid threadId, CustomerHandler handler) =>
+        patientPortalGroup.MapGet("/{patientId:guid}/messages/{threadId:guid}", async (Guid tenantId, Guid patientId, Guid threadId, CustomerHandler handler) =>
         {
             var item = await handler.GetPatientMessageThreadAsync(tenantId, patientId, threadId);
             return item is null ? Results.NotFound() : Results.Ok(PatientMessageThreadResponse.FromEntry(item));
         });
 
         // Đánh dấu thread tin nhắn đã đọc và ghi audit portal; không gửi realtime/notification trong route này.
-        group.MapPut("/{patientId:guid}/messages/{threadId:guid}/read", async (Guid tenantId, Guid patientId, Guid threadId, MarkPatientMessageThreadReadRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        patientPortalGroup.MapPut("/{patientId:guid}/messages/{threadId:guid}/read", async (Guid tenantId, Guid patientId, Guid threadId, MarkPatientMessageThreadReadRequest request, CustomerHandler handler, HttpContext httpContext) =>
         {
             if (string.IsNullOrWhiteSpace(request.AuditReason))
                 return AuditReasonRequiredProblem();
@@ -257,7 +286,7 @@ public static class CustomerEndpoints
         });
 
         // Append tin nhắn patient vào read-model hiện tại và audit; realtime/provider delivery là slice riêng.
-        group.MapPost("/{patientId:guid}/messages/{threadId:guid}/messages", async (Guid tenantId, Guid patientId, Guid threadId, SendPatientMessageRequest request, CustomerHandler handler, HttpContext httpContext) =>
+        patientPortalGroup.MapPost("/{patientId:guid}/messages/{threadId:guid}/messages", async (Guid tenantId, Guid patientId, Guid threadId, SendPatientMessageRequest request, CustomerHandler handler, HttpContext httpContext) =>
         {
             if (string.IsNullOrWhiteSpace(request.Body))
                 return Results.Problem(
@@ -306,10 +335,16 @@ public static class CustomerEndpoints
     {
         var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
         var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
+        var isPatientRole = userContext.HasRole(RoleNames.Patient)
+            || string.Equals(clinicRoleHeader?.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ownerRoleHeader?.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase);
 
-        if ((headerHasRole && !headerIsClinicAdmin)
+        if (isPatientRole
+            || (headerHasRole && !headerIsClinicAdmin)
+            || (!string.IsNullOrWhiteSpace(ownerRoleHeader) && !IsClinicAdminRole(ownerRoleHeader))
             || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.ClinicAdmin)))
         {
             return ValueTask.FromResult<object?>(HttpResults.Problem(
@@ -319,6 +354,103 @@ public static class CustomerEndpoints
         }
 
         return next(context);
+    }
+
+    private static ValueTask<object?> RequireClinicAdminOrMatchingPatientAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var isPatientHeader = string.Equals(clinicRoleHeader?.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase);
+
+        if (userContext.HasRole(RoleNames.Patient) || isPatientHeader)
+        {
+            if (!string.IsNullOrWhiteSpace(clinicRoleHeader) && !isPatientHeader)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Patient role cannot spoof Clinic Admin header.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Patient role conflict"));
+            }
+
+            if (!string.IsNullOrWhiteSpace(ownerRoleHeader))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Owner role header is not allowed for patient portal routes.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Patient role conflict"));
+            }
+
+            var routePatientRaw = httpContext.Request.RouteValues["patientId"]?.ToString();
+            var claimPatientRaw = ExtractPatientIdClaim(httpContext);
+            if (!Guid.TryParse(routePatientRaw, out var routePatientId)
+                || !Guid.TryParse(claimPatientRaw, out var claimPatientId)
+                || routePatientId == Guid.Empty
+                || claimPatientId == Guid.Empty
+                || routePatientId != claimPatientId)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Patient token does not match the requested patient scope.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Patient scope mismatch"));
+            }
+
+            return next(context);
+        }
+
+        return RequireClinicAdminWhenRoleIsPresentAsync(context, next);
+    }
+
+    private static string? ExtractPatientIdClaim(HttpContext httpContext)
+    {
+        var fromPrincipal = httpContext.User.FindFirst("patient_id")?.Value;
+        if (!string.IsNullOrWhiteSpace(fromPrincipal))
+        {
+            return fromPrincipal.Trim();
+        }
+
+        var authorization = httpContext.Request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authorization)
+            || !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var token = authorization["Bearer ".Length..].Trim();
+        var parts = token.Split('.');
+        if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[1]))
+        {
+            return null;
+        }
+
+        try
+        {
+            var base64 = parts[1].Replace('-', '+').Replace('_', '/');
+            base64 = (base64.Length % 4) switch
+            {
+                0 => base64,
+                2 => base64 + "==",
+                3 => base64 + "=",
+                _ => throw new FormatException("Invalid base64url payload length.")
+            };
+
+            using var payload = JsonDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(base64)));
+            if (payload.RootElement.ValueKind == JsonValueKind.Object
+                && payload.RootElement.TryGetProperty("patient_id", out var patientElement)
+                && patientElement.ValueKind == JsonValueKind.String)
+            {
+                return patientElement.GetString()?.Trim();
+            }
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException or ArgumentException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     private static bool IsClinicAdminRole(string? role)

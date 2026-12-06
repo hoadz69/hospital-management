@@ -3,10 +3,13 @@ using IdentityService.Application.Auth;
 using IdentityService.Infrastructure.Auth;
 using IdentityService.Application.Invites;
 using IdentityService.Application.PasswordSetup;
+using IdentityService.Application.PatientAuth;
 using IdentityService.Infrastructure.Invites;
+using IdentityService.Infrastructure.PatientAuth;
 using IdentityService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace IdentityService.Infrastructure;
 
@@ -38,6 +41,8 @@ public static class DependencyInjection
             _ => new DapperPasswordSetupRepository(connectionString));
         services.AddScoped<IClinicAdminLoginRepository>(
             _ => new DapperClinicAdminLoginRepository(connectionString));
+        services.AddScoped<IPatientAuthRepository>(
+            _ => new DapperPatientAuthRepository(connectionString));
         services.AddOptions<ClinicAdminJwtOptions>()
             .Bind(configuration.GetSection(ClinicAdminJwtOptions.SectionName))
             .Validate(options =>
@@ -46,9 +51,35 @@ public static class DependencyInjection
                 return true;
             }, "IdentityService ClinicAdminJwt config phai hop le khi JWT issuer duoc bat.")
             .ValidateOnStart();
+        services.AddOptions<PatientOtpDeliveryOptions>()
+            .Bind(configuration.GetSection(PatientOtpDeliveryOptions.SectionName));
+        services.AddSingleton<IPatientOtpDeliveryPolicy>(
+            sp => sp.GetRequiredService<IOptions<PatientOtpDeliveryOptions>>().Value);
+        services.AddScoped<IPatientPasswordHasher, PatientPasswordHasher>();
+        services.AddScoped<IPatientTokenIssuer, PatientJwtTokenIssuer>();
         services.AddScoped<IClinicAdminTokenIssuer, ClinicAdminJwtTokenIssuer>();
         services.AddScoped<IPasswordSetupLinkBuilder, PasswordSetupLinkBuilder>();
         services.AddScoped<IClinicAdminInviteEmailSender, SmtpClinicAdminInviteEmailSender>();
+
+        var customerServiceUrl = Environment.GetEnvironmentVariable("CUSTOMER_SERVICE_URL");
+        if (string.IsNullOrWhiteSpace(customerServiceUrl))
+        {
+            customerServiceUrl = configuration["Services:CustomerService:BaseUrl"];
+        }
+
+        if (!string.IsNullOrWhiteSpace(customerServiceUrl)
+            && Uri.TryCreate(customerServiceUrl.Trim(), UriKind.Absolute, out var customerServiceUri))
+        {
+            services.AddHttpClient<ICustomerPatientLinker, HttpCustomerPatientLinker>(client =>
+            {
+                client.BaseAddress = customerServiceUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+            });
+        }
+        else
+        {
+            services.AddSingleton<ICustomerPatientLinker, InMemoryCustomerPatientLinker>();
+        }
 
         services.AddOptions<InviteEmailDeliveryWorkerOptions>()
             .Bind(configuration.GetSection(InviteEmailDeliveryWorkerOptions.SectionName))

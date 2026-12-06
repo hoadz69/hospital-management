@@ -164,6 +164,20 @@ public sealed class DapperPatientRepository : IPatientRepository
         return entity;
     }
 
+    public async Task<PatientEntity?> FindByEmailAsync(Guid tenantId, string email)
+    {
+        using var db = CreateConnection();
+        var entity = await db.QuerySingleOrDefaultAsync<PatientEntity>(
+            $"SELECT {PatientSelectColumns} FROM customer.patients WHERE tenant_id = @TenantId AND lower(email) = lower(@Email) ORDER BY created_at ASC LIMIT 1",
+            new { TenantId = tenantId, Email = email.Trim() });
+        if (entity is not null)
+        {
+            UnprotectSensitiveFields(entity);
+        }
+
+        return entity;
+    }
+
     public async Task InsertAsync(PatientEntity entity)
     {
         using var db = CreateConnection();

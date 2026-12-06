@@ -1,5 +1,6 @@
 using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Results;
+using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Tenancy;
@@ -23,7 +24,47 @@ public static class TenantEndpoints
         var group = endpoints.MapGroup("/api/tenants")
             .WithTags("Tenants")
             .AllowPlatformScope()
-            .RequireRole(RoleNames.OwnerSuperAdmin);
+            .RequireRole(RoleNames.OwnerSuperAdmin)
+            .AddEndpointFilter(RequireOwnerWhenRoleIsPresentAsync);
+
+        endpoints.MapGet("/api/public/tenants/{tenantId:guid}/status", async (
+            Guid tenantId,
+            GetTenantByIdHandler handler,
+            CancellationToken cancellationToken) =>
+            {
+                if (tenantId == Guid.Empty)
+                {
+                    return HttpResults.BadRequest(new { error = "Tenant id is required." });
+                }
+
+                var result = await handler.HandleAsync(tenantId, cancellationToken);
+                if (!result.IsSuccess || result.Value is null)
+                {
+                    return ToErrorResult(result.Error);
+                }
+
+                var tenant = result.Value;
+                var isSuspended = string.Equals(tenant.Status, TenantStatusCodes.Suspended, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(tenant.Status, TenantStatusCodes.Archived, StringComparison.OrdinalIgnoreCase);
+                var name = string.IsNullOrWhiteSpace(tenant.DisplayName)
+                    ? tenant.Profile.ClinicName
+                    : tenant.DisplayName;
+
+                return HttpResults.Ok(new
+                {
+                    tenantId = Guid.TryParse(tenant.Id, out var parsedId) ? parsedId : tenantId,
+                    slug = tenant.Slug,
+                    name,
+                    displayName = tenant.DisplayName,
+                    status = tenant.Status,
+                    isSuspended
+                });
+            })
+            .WithTags("Public Tenants")
+            .AllowPlatformScope()
+            .AllowAnonymous()
+            .WithName("TenantServiceGetPublicTenantStatus")
+            .WithSummary("Gets public tenant lifecycle status without requiring authentication.");
 
         group.MapPost("/", async (
             CreateTenantRequest request,
@@ -86,6 +127,35 @@ public static class TenantEndpoints
             .WithSummary("Updates tenant status without billing/domain side effects.");
 
         return endpoints;
+    }
+
+    private static ValueTask<object?> RequireOwnerWhenRoleIsPresentAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var hasOwnerHeader = !string.IsNullOrWhiteSpace(ownerRoleHeader);
+        var hasClinicHeader = !string.IsNullOrWhiteSpace(clinicRoleHeader);
+
+        if ((hasOwnerHeader && !IsOwnerRole(ownerRoleHeader))
+            || (hasClinicHeader && !IsOwnerRole(clinicRoleHeader))
+            || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.OwnerSuperAdmin)))
+        {
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Owner Super Admin role is required for platform tenant endpoints.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Owner role required"));
+        }
+
+        return next(context);
+    }
+
+    private static bool IsOwnerRole(string? role)
+    {
+        return string.Equals(role?.Trim(), RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)
+            || string.Equals(role?.Trim(), "OwnerSuperAdmin", StringComparison.Ordinal);
     }
 
     private static IResult ToErrorResult(Error error)
