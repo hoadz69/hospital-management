@@ -1,34 +1,36 @@
 # Current Task Frontend - Active Dashboard
 
-Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
+Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
 
-File nay chi giu trang thai frontend hien tai de resume nhanh. Chi tiet active plan nam trong `temp/plan.frontend.md`. History cu nam trong `docs/archive/frontend-history-2026-05.md` va `temp/archive/plan.frontend.history.md`.
+File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Chi tiết active plan nằm trong `temp/plan.frontend.md`. History cũ nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
-- **REALTIME-JWT-FE-01 (Phase C · 2026-12-06)**: **DONE / VERIFIED**.
-  - Thêm shared types (`frontend/packages/shared-types/src/realtime.ts`) và zero-dependency SignalR JSON Hub client (`frontend/packages/api-client/src/clinicRealtimeClient.ts`) hỗ trợ `accessTokenFactory`, negotiate v1, heartbeat ping, reconnect có backoff & graceful `offline`/`degraded` khi chưa bật hub hoặc chưa đăng nhập.
-  - Tích hợp vào `clinic-admin`: `clinicRealtimeService.ts`, status badge gọn trong `ClinicAdminLayout.vue` (giữ nguyên layout Figma V3), và hook tự động refresh dữ liệu thật ở `NotificationsPage.vue` (`notification.created`) & `AppointmentsPage.vue` (`appointment.updated`).
-  - Thêm `clinicRealtimeClient.type-test.ts`.
+- **WAVE-1 — Vite Proxy & Relative SignalR Alignment (`REAL-DB-AND-LAUNCHER-01`)**: **DONE / VERIFIED**.
+  - Cập nhật `owner-admin/vite.config.ts` trỏ mặc định `:5018`, thêm `/hubs` WebSocket proxy (`ws: true` -> `:5035`) vào `clinic-admin/vite.config.ts`, và chuẩn hóa `clinicRealtimeClient.ts` resolve URL tương đối theo `window.location.origin`.
 
-- **OWNER-OPS-FE-WIRE-01 (Phase B · 2026-12-06)**: **DONE / VERIFIED**.
-  - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`)**: Nâng cấp wireframe lên Hi-Fi V3 chuẩn token (`126:300` Audit Log, `126:458` Monitoring & Support, `126:612` Billing Tổng, `126:710` System Settings Platform) và đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2` (95 frames, screenshot-verified).
-  - **Shared + Owner Admin Wiring**: Thêm `@clinic-saas/shared-types/ownerOperations` + `@clinic-saas/api-client/ownerOperationsClient` + `owner-admin/src/services/ownerOperationsClient.ts` + `ownerOperationsClient.type-test.ts`.
-  - Nối API thật cho 4 trang `OwnerTemplatesPage.vue`, `OwnerAuditLogsPage.vue`, `OwnerMonitoringPage.vue`, `OwnerPlatformSettingsPage.vue`: tách biệt nghiêm ngặt `"Nguồn: API"` và `"Dữ liệu mẫu offline"` (zero mock mixing, `items: []` từ API giữ `EmptyState` với `"Nguồn: API"`), validation client-side (`auditReason`, `linearAuditDays`, `hipaaArchiveYears`) và lưu cài đặt thật lên server.
+- **WAVE-2 — 5 Clinic Admin Real-DB Pages & Home Sync (`CLINIC-ADMIN-REAL-DB-01`)**: **DONE / VERIFIED**.
+  - Bổ sung types/clients trong `@clinic-saas/shared-types` & `@clinic-saas/api-client`; nối API thật (giữ ranh giới rõ `"Nguồn: API"` vs `"Dữ liệu mẫu offline"`) cho `RecordsPage.vue` (EMR APSO + ký số + e-Prescribe + attachments), `BillingPage.vue` (hóa đơn + thu tiền + hoàn tiền + biểu đồ doanh thu), `DashboardPage.vue` (KPI thật + SignalR `dashboard.kpi_refreshed`), `SystemSettingsPage.vue` (9 mục cấu hình lưu PostgreSQL), và `WebsiteBuilderShellPage.vue` (cho phép sửa/publish MongoDB).
+  - Đồng bộ `public-web/src/pages/HomePage.vue` render thứ tự & trạng thái bật/tắt module động từ MongoDB `website_settings.homepageModules` + `website_pages("home")`.
 
-- **FULL-TEAM-FRONTEND-SYNC-01 (2026-12-05)**: **DONE / VERIFIED**.
-  - 3 Vue 3 apps (`public-web` 17, `clinic-admin` 21, `owner-admin` 14 = **52 trang**) + 5 packages dùng chung; tích hợp `/overview` (`PlatformPanoramaPage.vue` + `hospital_management_overview.html`).
+- **WAVE-3 — Public Website V3 Complete, Patient Auth/Portal & Blog Hi-Fi (`PUBLIC-WEB-COMPLETE-01`)**: **DONE / VERIFIED**.
+  - **Figma V3 (`1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2`)**: Nâng cấp 2 wireframe `109:2` (Blog List) và `109:70` (Blog Detail) lên Hi-Fi V3 chuẩn token `Calm Clinical Premium` (95 frames, screenshot-verified).
+  - **Patient Auth & Portal Guard**: Tạo `patientSession.ts`, bỏ phụ thuộc session admin trên `/patient/*`, nối thật `AuthLoginPage.vue` (2 tab Bệnh nhân / Quản trị), `AuthRegisterPage.vue`, `AuthForgotPasswordPage.vue`, `AuthVerifyOtpPage.vue` (banner `devSandboxOtp`), và 4 trang `PatientDashboardPage`, `PatientAppointmentsPage`, `PatientLabResultsPage`, `PatientMessagesPage`.
+  - **Anonymous Public APIs & 6 Public Pages mới**: Cập nhật `publicWebsiteClient.ts` gọi `/api/public/tenants/{id}/...` (ngừng gửi `X-Clinic-Role: clinic.admin`), bổ sung `AboutPage.vue`, `PricingPage.vue`, `FaqPage.vue`, `BlogListPage.vue`, `BlogDetailPage.vue`, `ErrorStatusPage.vue` (tự nhận diện tenant `Suspended`/`Archived` qua `/status`) cùng điều hướng header/footer đầy đủ.
+
+- **WAVE-4 — Bearer JWT & Refresh Token Rotation (`PHASE-8-HARDENING-01`)**: **DONE / VERIFIED**.
+  - `@clinic-saas/api-client` + `clinic-admin` + `owner-admin` tự động đính kèm `Authorization: Bearer <accessToken>` và hỗ trợ single-flight refresh token rotation (`POST /api/identity/token/refresh`) + login gate sạch khi bị `401`.
 
 ## Latest Verify Snapshot
 
-- `npm --prefix frontend run typecheck`: **PASS — 0 Errors** (`clinic-admin`, `owner-admin`, `public-web` và 5 shared packages).
-- `npm --prefix frontend run build`: **PASS — 0 Errors** (build `dist/` thành công cả 3 apps).
-- Figma V3 Page `65:2`: **95 Frames** (nâng cấp Hi-Fi V3 `126:300`, `126:458`, `126:612`, `126:710`; đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2`); tracker `docs/project-progress.md` đạt **53 / 53 = 100%** (`Remaining: 0`).
+- `npm --prefix frontend run typecheck`: **PASS — 0 Errors** (3 apps + 5 shared packages).
+- `npm --prefix frontend run build`: **PASS — 0 Errors** (`public-web` **23** trang, `clinic-admin` **21** trang, `owner-admin` **14** trang = **58 trang** + 5 packages).
+- Figma V3 Page `65:2`: **95 Frames** (bao gồm `109:2` & `109:70` Hi-Fi V3 screenshot-verified); tracker `docs/project-progress.md` đạt **61 / 61 = 100%** (`Remaining: 0`).
 
 ## Active Blockers / Caveats
 
-- Khi API Gateway / RealtimeGateway chưa chạy hoặc Docker/SSH đang offline, các trang hỗ trợ fallback offline hiển thị rõ `"Dữ liệu mẫu offline"` / `"Offline"` thay vì trộn dữ liệu giả vào API thật.
+- Khi backend chưa bật ở chế độ local, fallback offline chỉ đóng vai trò preview có nhãn rõ và không bao giờ trộn vào response API thật.
 
 ## Next
 
-- Chuyển sang Phase 8: chạy E2E Real API + SignalR browser smoke trên trình duyệt khi PostgreSQL/MongoDB, `api-gateway` và `realtime-gateway` online.
+- Verify live 3 apps (`:5173`, `:5174`, `:5175`) + Showcase trong `hospital_management_overview.html` qua Local Control Center (`:5199`) ở M5.2.

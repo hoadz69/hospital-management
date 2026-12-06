@@ -1,39 +1,39 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
+Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
-**Completed Slices: `OWNER-OPS-FE-WIRE-01` (Figma V3 Hi-Fi upgrade `126:300`, `126:458`, `126:612`, `126:710` + sync `354:2`, `350:166`, `104:2`, `357:41`, `357:2` + nối API thật 4 trang Owner Ops) & `REALTIME-JWT-FE-01` (SignalR JSON Hub client trong `@clinic-saas/api-client` + `clinic-admin` topbar badge & live refresh `NotificationsPage`/`AppointmentsPage`). Tracker `docs/project-progress.md`: 53/53 = 100%.**
-**Next Active Slice: `PHASE-8-FE-E2E-REAL-API-SMOKE-01` khi PostgreSQL/MongoDB, `api-gateway` và `realtime-gateway` runtime online.**
+**Completed Waves 1–4 & M5.1B: 3 Vue 3 apps (`public-web` 23, `clinic-admin` 21, `owner-admin` 14 = 58 pages) + 5 shared packages (`typecheck` & `build` PASS 0 lỗi); Figma V3 Page `65:2` đạt 95 frames (bao gồm `109:2` Blog List & `109:70` Blog Detail nâng cấp Hi-Fi V3, screenshot-verified); `docs/project-progress.md` = 61/61 (100%).**
+**Next Active Slice: `M5.2` — Live Daemon Verify trên Control Center (`:5199`) với `:5173`, `:5174`, `:5175` nối API Gateway (`:5018`) & DB thật.**
 
-Last stopping point: hoàn tất Phases B & C, đã chạm `frontend/packages/shared-types/**`, `frontend/packages/api-client/**`, `frontend/apps/owner-admin/**`, `frontend/apps/clinic-admin/**`, và Figma `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2`.
+Last stopping point: hoàn tất Waves 1–4 (`public-web`, `clinic-admin`, `owner-admin`, `@clinic-saas/api-client`, `@clinic-saas/shared-types`, Figma `109:2`/`109:70`) và đồng bộ docs Wave 5 (`M5.1B`).
 
 ## Progress Checklist
 
 | Milestone / Slice | Trạng thái | Ghi chú kiểm chứng |
 |---|---|---|
-| Vá 3 lỗi TypeScript (`websiteCmsClient` & 2 type-tests) | ✅ Done | `npm --prefix frontend run typecheck` PASS (0 errors) |
-| Figma V3 Page `65:2`: 95 Frames + Hi-Fi V3 Upgrade (`126:300`, `126:458`, `126:612`, `126:710`) | ✅ Done | 95 frames tổng cộng, đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2` screenshot-verified |
-| `OWNER-OPS-FE-WIRE-01`: `@clinic-saas/shared-types` + `@clinic-saas/api-client` + 4 trang Owner (`/templates`, `/audit-logs`, `/monitoring`, `/settings`) nối API thật | ✅ Done | Tách biệt `"Nguồn: API"` vs `"Dữ liệu mẫu offline"`, validation + server save, `ownerOperationsClient.type-test.ts` PASS |
-| `REALTIME-JWT-FE-01`: Zero-dependency SignalR JSON Hub client + `clinic-admin` topbar badge & live refresh (`NotificationsPage`, `AppointmentsPage`) | ✅ Done | `clinicRealtimeClient.type-test.ts` + `typecheck` + `build` PASS 0 lỗi |
-| Nhúng & Đồng bộ Visual Dashboard (`hospital_management_overview.html`) | ✅ Done | `scripts/docs/sync-overview.ps1 -Check` PASS |
-| Production Build toàn Workspace (3 Apps · 52 Trang + 5 Packages) | ✅ Done | `npm --prefix frontend run build` PASS (0 errors) |
-| Phase 8 E2E Browser Smoke kết nối API Gateway & RealtimeGateway thật | 🔜 Next | Chờ Docker local hoặc SSH server chạy DB |
+| Wave 1: Align Vite proxies (`owner-admin` `:5018`, `clinic-admin` `/hubs` WS `:5035`) + `clinicRealtimeClient` relative URL | ✅ Done | `typecheck` & `build` PASS |
+| Wave 2 (`CLINIC-ADMIN-REAL-DB-01`): 5 trang `clinic-admin` (`/records`, `/billing`, `/dashboard`, `/settings`, `/website/builder`) nối PostgreSQL/MongoDB thật + đồng bộ `public-web/HomePage.vue` | ✅ Done | Giữ layout Figma V3; hiển thị `"Nguồn: API"` rõ ràng; SignalR live dashboard |
+| Wave 3 (`PUBLIC-WEB-COMPLETE-01`): Figma Hi-Fi V3 `109:2` & `109:70` + `patientSession.ts` + Patient Auth/OTP & Portal + anonymous `/api/public/*` + 6 trang public mới (`About`, `Pricing`, `Faq`, `BlogList`, `BlogDetail`, `ErrorStatus`) | ✅ Done | Bỏ `X-Clinic-Role` trên `public-web`; Figma screenshots verified; **23** trang `public-web` |
+| Wave 4 (`PHASE-8-HARDENING-01`): Bearer JWT + single-flight refresh token rotation (`clinic-admin`, `owner-admin`, `@clinic-saas/api-client`) | ✅ Done | Tương thích cả local Dev & Production header lockdown |
+| Workspace Typecheck & Production Build (3 Apps · **58 Trang** + 5 Packages) | ✅ Done | `npm --prefix frontend run typecheck` & `build` PASS (0 errors) |
+| Wave 5 (`LIVE-CONTROL-AND-REPORT-01`): Overview Interactive Showcase + Live Daemon Smoke (`M5.2`) | 🟡 In Progress | Docs M5.1B Done; sẵn sàng M5.2 live boot |
 
 ## Implementation Rules
 
-- Mọi giao diện mới bám đúng V3 Design Tokens (`--color-*`, `--space-*`, `--radius-*`), không tạo UI tạm thay thế frame Figma.
-- Không bao giờ trộn dữ liệu mẫu vào phản hồi API thật; hiển thị rõ `"Nguồn: API"` vs `"Dữ liệu mẫu offline"` (API trả `items: []` giữ `EmptyState` với `"Nguồn: API"`).
-- Cập nhật `docs/project-progress.md` khi thêm hoặc hoàn tất UI tracked slice.
+- Mọi giao diện bám đúng V3 Design Tokens (`--color-*`, `--space-*`, `--radius-*`) và Figma Page `65:2` (`95` frames).
+- Không trộn dữ liệu mẫu vào phản hồi API thật; hiển thị rõ `"Nguồn: API"` vs `"Dữ liệu mẫu offline"`.
+- `public-web` tuyệt đối không gửi `X-Clinic-Role: clinic.admin`; route `/patient/*` chỉ dùng `patientSession.ts` (`role === "patient"`).
+- Cập nhật `docs/project-progress.md` khi thay đổi tracked UI/Figma slices.
 
 ## Acceptance & Verify Plan
 
-- Typecheck: `npm --prefix frontend run typecheck` -> 0 errors.
-- Build: `npm --prefix frontend run build` -> 0 errors trên cả 3 apps (`52` trang).
-- Tracker: `docs/project-progress.md` -> **53 / 53 = 100%**.
+- Typecheck: `npm --prefix frontend run typecheck` -> **0 errors** (3 apps + 5 packages).
+- Build: `npm --prefix frontend run build` -> **0 errors** (`public-web` **23**, `clinic-admin` **21**, `owner-admin` **14** = **58 pages**).
+- Tracker: `docs/project-progress.md` -> **61 / 61 = 100%** (`95` Figma V3 frames).
 
 ## Archive Index
 

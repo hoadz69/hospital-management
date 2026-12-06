@@ -1,48 +1,44 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
+Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
 
-File nay chi giu trang thai Backend/DevOps hien tai de resume nhanh. Chi tiet plan active nam trong `temp/plan.backend.md`. History cu nam trong `docs/archive/backend-history-2026-05.md` va `temp/archive/plan.backend.history.md`.
+File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nhanh. Chi tiết plan active nằm trong `temp/plan.backend.md`. History cũ nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Active State
 
-- **REMOTE-SHARED-DB-RUNTIME-01 (2026-12-06)**: **DONE / VERIFIED**.
-  - Dựng cụm shared database stack trên server đích (`/opt/shared-infra/docker-compose.yml`, external network `shared-infra-net`, chỉ bind nội bộ `127.0.0.1:5432/27017/6379`): `clinic-saas-postgres` (`postgres:16-alpine`), `clinic-saas-mongodb` (`mongo:7`), `clinic-saas-redis` (`redis:7-alpine`), kèm script `/opt/shared-infra/create-project-db.sh` để dùng chung PostgreSQL an toàn với các dự án khác trên cùng server.
-  - Sửa lỗi `base64` CRLF + thêm `set -o pipefail` và hỗ trợ `-RestoreMongoArchivePath` cho `-Mode RemoteSsh` trong `infrastructure/scripts/apply-migrations.ps1`; thêm `infrastructure/scripts/ssh-db-tunnel.ps1` (`Start`/`Stop`/`Status`).
-  - Chuẩn hóa `deploy.local.ps1` (gitignored, bổ sung `SSH_PORT`, localhost URLs và connection strings qua SSH tunnel) & OpenSSH config local.
-  - Đã khôi phục bản backup PostgreSQL (`27` tenants) + chạy thật **37/37 SQL migrations** (đủ `9` schemas, `51` bảng, bao gồm `platform.platform_audit_logs` & `platform.platform_settings`) + restore MongoDB CMS (`clinic_saas_cms_dev`).
-  - Runtime smoke local: `TenantService.Api` (`5006`) + `WebsiteCmsService.Api` (`5010`) nạp `deploy.local.ps1` chạy qua SSH tunnel trả `200 OK` cho `/health`, `/api/owner/platform-settings`, `/api/owner/plans`, `/api/tenants/{id}/domains` và `/api/tenants/{id}/website/settings`.
+- **WAVE-1 — Real DB Verification, Gateway CORS & Local Control Center (`REAL-DB-AND-LAUNCHER-01`)**: **DONE / VERIFIED**.
+  - Remote shared DB stack (`PostgreSQL 16`, `MongoDB 7`, `Redis 7`, bind loopback + `ssh-db-tunnel.ps1`) verified live: `9` PostgreSQL schemas, `27` tenants, `5` MongoDB CMS collections, Redis `:6379`.
+  - API Gateway CORS policy (`5173`–`5175` + `null` Dev) và miễn preflight `OPTIONS` trong `TenantContextMiddleware` & `AuthRbacPlaceholderMiddleware`.
+  - Local Control Center (`scripts/runtime/control-server.mjs` `:5199`, `scripts/runtime/start-control-center.ps1`, `scripts/runtime/stop-all.ps1`) điều phối `db-tunnel` + 13 BE + 3 FE, redact secret triệt để trên mọi log/API.
 
-- **REALTIME-JWT-FE-01 (Phase C · 2026-12-06)**: **DONE / VERIFIED**.
-  - Hỗ trợ browser `?access_token=` giới hạn chặt trên route `/hubs*` trong `TenantContextMiddleware` & `AuthRbacPlaceholderMiddleware` (route non-hub bỏ qua query `access_token`, xung đột `Bearer`/`?access_token=`/`X-Tenant-Id` trả `400`, xung đột role trả `403`).
-  - Tách `RealtimeHubEndpointExtensions.MapClinicRealtimeHubs()` dùng chung giữa `RealtimeGateway.Api/Program.cs` và test, kiểm tra role trên `/negotiate`, chặn `public.tenant`, bật CORS an toàn, `ClinicEventsHub` resolve qua DI scope (`IUserContextAccessor`).
-  - `RealtimeGateway.Tests`: **31/31 PASS** (tổng solution đạt **780/780 PASS**).
-  - *Ghi chú trung thực*: xác thực chữ ký JWT đầy đủ (full cryptographic signature validation) và Redis/Kafka backplane vẫn thuộc Phase 8.
+- **WAVE-2 — 5 Clinic Admin Features Real DB (`CLINIC-ADMIN-REAL-DB-01`)**: **DONE / VERIFIED**.
+  - Bổ sung `TenantContextMiddleware` cho `ReportService`, `BillingService`, `NotificationService`; đồng bộ đầy đủ bảng nền vào `infrastructure/postgres/init.sql`; chuyển tiếp chuẩn `X-Tenant-Id`, `X-Correlation-Id`, `Authorization` trên Gateway HTTP clients.
+  - EMR APSO & e-Prescribe (`customer-service` migration `0010`: `patient_clinical_records`, `patient_prescriptions`, `patient_record_attachments` + 7 endpoints + Gateway).
+  - Clinic Billing & Cashier (`billing-service` migration `0006`: `clinic_patient_invoices`, `clinic_patient_payments` + transactional collect/refund/revenue + Gateway).
+  - Clinic Dashboard Real KPI (`report-service` `GET /api/tenants/{tenantId}/dashboard/overview` + Gateway) & Tenant System Settings (`tenant-service` migration `0008`: `platform.tenant_system_settings` + audit + Gateway) & Website Builder MongoDB defaults/publish (`website-cms-service`).
 
-- **OWNER-OPS-API-01 (Phase A · 2026-12-06)**: **DONE / VERIFIED**.
-  - Triển khai đầy đủ 4 nhóm API Owner platform scope (`owner.super_admin`, anti-spoofing RBAC, forward-only qua `api-gateway`):
-    - `GET /api/owner/templates` (`template-service` + `api-gateway`)
-    - `GET /api/owner/audit-logs` (`tenant-service` + `api-gateway`, `AuditPayloadSanitizer` lọc đệ quy PII/secret trước ghi và khi đọc)
-    - `GET /api/owner/monitoring/health` (`api-gateway` BFF tổng hợp `/health` của 13 microservices, thêm `/health` `.AllowPlatformScope()` cho `booking-service`, `catalog-service`, `customer-service`; downstream offline trả `offline`/`degraded`, không crash 500)
-    - `GET /api/owner/platform-settings` & `PUT /api/owner/platform-settings` (`tenant-service` + `api-gateway`, transaction lưu `platform.platform_settings` + ghi audit vào `platform.platform_audit_logs`)
-  - SQL migration idempotent `tenant-service/0007_create_platform_audit_logs_and_settings.sql` + mirror sang `infrastructure/postgres/init.sql` (nâng tổng migrations lên **37 SQL** across 9 services).
+- **WAVE-3 — Patient Auth/OTP, RBAC Isolation & Anonymous Public APIs (`PUBLIC-WEB-COMPLETE-01`)**: **DONE / VERIFIED**.
+  - Thêm `RoleNames.Patient = "patient"` (`RoleNames.All`), chặn `403 Forbidden` trên mọi route `clinic-admin`, `owner-admin` và `RealtimeGateway` (`/hubs/*`).
+  - `identity-service` migration `0002` (`patient_accounts`, `patient_otp_challenges`) + `ICustomerPatientLinker` gọi `customer-service` `resolve-for-account` bảo đảm luôn có `patient_id` trước khi cấp JWT.
+  - `PublicIdentityGatewayEndpoints`, `PatientPortalGatewayEndpoints` (`RequireClinicAdminOrMatchingPatientAsync`), và anonymous public routes (`GET /api/public/tenants/{id}/status`, `/website/snapshot`, `/services`, `/staff`, `POST /appointments`) chấm dứt việc rò rỉ header `X-Clinic-Role` từ `public-web`.
 
-- **REVIEW-ROUND-2-BACKEND (2026-12-06)**: **DONE / VERIFIED**.
-  - `apply-migrations.ps1` hỗ trợ `-ResetDatabase` (lọc `CREATE/ALTER ROLE` + `\restrict` cho `pg_dumpall`), `-RestoreMongoArchivePath`, phát hiện thứ tự migration.
+- **WAVE-4 — Phase 8 Security Hardening, Redis SignalR Backplane & DevOps (`PHASE-8-HARDENING-01`)**: **DONE / VERIFIED**.
+  - `ClinicJwtValidationOptions` + `JwtSecurityTokenHandler.ValidateToken` (HMAC-SHA256, `iss`/`aud`/`exp`/`nbf`), production header lockdown (`AllowPlaceholderHeaderFallback == false` hoặc `IsProduction()` bỏ qua `X-Owner-Role`/`X-Clinic-Role`), refresh token rotation (`identity-service` migration `0003` + `POST /api/identity/token/refresh`).
+  - `realtime-gateway`: `POST /api/internal/realtime/publish` (`X-Internal-Realtime-Key`) + Redis SignalR Backplane (`StackExchangeRedis`) khi có `REDIS_CONNECTION_STRING`; fan-out non-blocking từ `booking-service`, `billing-service`, `notification-service`.
+  - API Gateway `AddRateLimiter` (`FixedWindowLimiter`) + Security Headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`).
+  - Multi-stage `backend/Dockerfile.service`, `frontend/Dockerfile.app`, 17-service `infrastructure/docker/docker-compose.prod.yml` (`${ENV_VAR}` only), `.github/workflows/ci.yml`.
 
 ## Latest Verify Snapshot
 
-- `dotnet restore backend/ClinicSaaS.Backend.sln`: **PASS** (68 projects).
-- `dotnet build backend/ClinicSaaS.Backend.sln`: **PASS — 0 Warning(s), 0 Error(s)**.
-- `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 test suites, 780/780 tests Passed, 0 Failed, 0 Skipped**:
-  - `ApiGateway.Tests` `214`, `TenantService.Tests` `176`, `WebsiteCmsService.Tests` `79`, `IdentityService.Tests` `64`, `BillingService.Tests` `59`, `CustomerService.Tests` `53`, `BookingService.Tests` `35`, `RealtimeGateway.Tests` `31`, `CatalogService.Tests` `26`, `TemplateService.Tests` `19`, `ReportService.Tests` `9`, `NotificationService.Tests` `8`, `DomainService.Tests` `7`.
-- `infrastructure/scripts/apply-migrations.ps1 -Mode RemoteSsh -RestoreBackupPath ... -ResetDatabase -RestoreMongoArchivePath ...`: **PASS** (khôi phục backup PostgreSQL `27` tenants + **37/37 SQL migrations** + MongoDB CMS thật trên server đích).
-- `infrastructure/scripts/ssh-db-tunnel.ps1` + runtime smoke (`TenantService.Api` `5006` + `WebsiteCmsService.Api` `5010`): **PASS** (`127.0.0.1:5432/27017/6379` OPEN, HTTP `200 OK` đọc DB thật qua SSH tunnel).
+- `dotnet build backend/ClinicSaaS.Backend.sln`: **PASS — 0 Warning(s), 0 Error(s)** (13/13 `.NET 9` microservices).
+- `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 suites, 1,007/1,007 tests Passed, 0 Failed, 0 Skipped**:
+  - `ApiGateway` `299`, `TenantService` `197`, `WebsiteCmsService` `85`, `IdentityService` `83`, `BillingService` `81`, `CustomerService` `78`, `RealtimeGateway` `49`, `BookingService` `47`, `CatalogService` `26`, `TemplateService` `19`, `ReportService` `21`, `NotificationService` `15`, `DomainService` `7`.
+- **Database**: **42** idempotent SQL migrations across 9 services (`tenant-service` 8, `identity-service` 3, `template-service` 1, `catalog-service` 3, `booking-service` 5, `customer-service` 10, `billing-service` 6, `notification-service` 5, `report-service` 1) applied live lên shared remote PostgreSQL (`27` tenants), kèm MongoDB CMS (`5` collections) & Redis (`6379`) qua `ssh-db-tunnel.ps1`.
 
 ## Active Blockers / Caveats
 
-- Full cryptographic JWT signature validation và các external provider thật (Stripe/VNPay webhook, SMTP/SMS/Zalo HTTP workers) giữ chế độ **Phase 8** / disabled by default an toàn.
+- External payment/messaging providers (VNPay/Stripe webhook, SMTP/SMS/Zalo HTTP workers) vẫn giữ chế độ sandbox provider-free an toàn cho tới khi cấp credentials production.
 
 ## Next
 
-- Chuyển sang Phase 8: bật full cryptographic JWT validation, live E2E runtime smoke toàn stack qua `api-gateway`, Redis/Kafka backplane cho `realtime-gateway` và kích hoạt provider thật khi owner duyệt.
+- Chạy live daemon verification toàn hệ thống (Control Center `:5199` + DB tunnel + 13 BE + 3 FE) và hoàn tất git commit/push (M5.2).

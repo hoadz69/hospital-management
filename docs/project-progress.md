@@ -1,6 +1,6 @@
 # Figma/UI Slice Progress - Figma V3 / Full Team Loop
 
-Ngay cap nhat: 2026-12-06 (Phase D · DOCS-OVERVIEW-QC-SYNC-01)
+Ngay cap nhat: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
 
 File nay la dashboard tri thuc tien do ngan cho Figma V3/UI/user-flow slice dang duoc track rieng. Day khong phai % hoan thanh toan bo project va khong thay the `docs/current-task.md` hoac lane plan.
 
@@ -30,33 +30,41 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 
 | Metric | Value |
 |---|---:|
-| Total tracked items | 53 |
-| Done / Verified | 53 |
+| Total tracked items | 61 |
+| Done / Verified | 61 |
 | Remaining | 0 |
 | Percent done | 100% |
 | Percent remaining | 0% |
-| Total Figma V3 Page `65:2` Frames | 95 (nang cap Hi-Fi V3 `126:300`, `126:458`, `126:612`, `126:710`; dong bo `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) |
+| Total Figma V3 Page `65:2` Frames | 95 (nâng cấp Hi-Fi V3 `109:2`, `109:70`, `126:300`, `126:458`, `126:612`, `126:710`; đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) |
 
-> Phase B (`OWNER-OPS-FE-WIRE-01`) + Phase C (`REALTIME-JWT-FE-01`): 4 trang Owner Admin (`/templates`, `/audit-logs`, `/monitoring`, `/settings`) da noi API that qua API Gateway voi phan tach nghiem ngat `"Nguồn: API"` vs `"Dữ liệu mẫu offline"` (khong tron mock), nang cap Figma V3 Hi-Fi + screenshot-verified, va hoan tat SignalR JSON Hub client trong `clinic-admin`.
+> Waves 1–5 (`REAL-DB-AND-LAUNCHER-01`, `CLINIC-ADMIN-REAL-DB-01`, `PUBLIC-WEB-COMPLETE-01`, `PHASE-8-HARDENING-01`, `LIVE-CONTROL-AND-REPORT-01`): Hoàn tất 5 trang Clinic Admin kết nối DB thật (`/records`, `/billing`, `/dashboard`, `/settings`, `/website/builder` + đồng bộ `public-web` `HomePage.vue`), 6 trang Public Website Figma V3 còn thiếu (`About`, `Pricing`, `FAQ`, `BlogList`, `BlogDetail`, `ErrorStatus`) kèm nâng cấp Hi-Fi V3 frame `109:2` & `109:70` (screenshot-verified), Patient Auth/OTP & Patient Portal session guard thật + anonymous `/api/public/*`, Bearer JWT + refresh token rotation trên `clinic-admin` & `owner-admin`, và Local Control Center (`:5199`) + Overview Showcase (`hospital_management_overview.html`).
 
 Last completed:
-- **Frame/slice**: `OWNER-OPS-FE-WIRE-01` (4 trang Owner Ops + Figma V3 Hi-Fi upgrade `126:300`, `126:458`, `126:612`, `126:710` & sync `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) + `REALTIME-JWT-FE-01` (`clinic-admin` SignalR live status & refresh hooks)
+- **Frame/slice**: `PUBLIC-WEB-COMPLETE-01` (6 trang Public V3 + Figma Hi-Fi V3 `109:2` Blog List & `109:70` Blog Detail + Patient Auth/Portal thật) + `CLINIC-ADMIN-REAL-DB-01` (5 trang Clinic Admin DB thật + `HomePage.vue` sync) + `PHASE-8-HARDENING-01` (Bearer JWT + refresh rotation) + `LIVE-CONTROL-AND-REPORT-01`
 - **Source**: Figma file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (95 frames)
-- **Route/app**: `owner-admin /templates`, `/audit-logs`, `/monitoring`, `/settings`, `/billing`, `/overview`; `clinic-admin` topbar + `/notifications` + `/appointments`
-- **Status**: Done/Verified (`npm --prefix frontend run typecheck` & `build` 0 errors, `dotnet test` 780/780 PASS, Figma screenshots verified)
+- **Route/app**: `public-web` (**23** trang: `/about`, `/pricing`, `/faq`, `/blog`, `/blog/:slug`, `/status/:code`, `/auth/*`, `/patient/*`, `/`), `clinic-admin` (**21** trang: `/records`, `/billing`, `/dashboard`, `/settings`, `/website/builder`), `owner-admin` (**14** trang: `/overview`, `/templates`, `/audit-logs`, `/monitoring`, `/settings`) — tổng **58 trang** + 5 packages
+- **Status**: Done/Verified (`npm --prefix frontend run typecheck` & `build` PASS 0 lỗi, `dotnet test` **1,007/1,007 PASS** across 13 suites, **42** SQL migrations + MongoDB 5 collections + Redis `6379` live qua `ssh-db-tunnel.ps1`, Figma screenshots verified)
 
 Current next candidate:
-- **Frame/slice**: Khong con hang muc UI/Figma V3 ton dong (`0 remaining`).
-- **Status**: San sang Phase 8 (chay `apply-migrations.ps1` + E2E browser smoke khi Docker/SSH san sang, bat full cryptographic JWT validation & external providers).
+- **Frame/slice**: Không còn hạng mục UI/Figma V3 tồn đọng (`0 remaining`).
+- **Status**: Toàn bộ Wave 1–5 hoàn tất; sẵn sàng kiểm thử runtime qua Local Control Center (`:5199`) và triển khai container (`docker-compose.prod.yml` / CI).
 
 ## Tracked Remaining Items
 
-_Khong con hang muc UI/Figma ton dong (`Remaining: 0 / 53`)._
+_Không còn hạng mục UI/Figma tồn đọng (`Remaining: 0 / 61`)._
 
 ## Recently Completed Figma/User-Flow Items (Đầy Đủ Figma Node IDs)
 
 | Item | Figma Node ID (Page `65:2`) | Target Route / App | Status |
 |---|---|---|---|
+| Public About Page (`PUBLIC-WEB-COMPLETE-01`) | `105:2` | `public-web /about` | Done/Verified |
+| Public Pricing Page (`PUBLIC-WEB-COMPLETE-01`) | `108:2` | `public-web /pricing` | Done/Verified |
+| Public FAQ Page (`PUBLIC-WEB-COMPLETE-01`) | `108:197` | `public-web /faq` | Done/Verified |
+| Public Blog List Page (`PUBLIC-WEB-COMPLETE-01`) | `109:2` (Hi-Fi V3, screenshot-verified) | `public-web /blog` | Done/Verified |
+| Public Blog Detail Page (`PUBLIC-WEB-COMPLETE-01`) | `109:70` (Hi-Fi V3, screenshot-verified) | `public-web /blog/:slug` | Done/Verified |
+| Public Error & Tenant Status Page (`PUBLIC-WEB-COMPLETE-01`) | `108:250` | `public-web /status/:code` + catch-all (`GET /api/public/tenants/{id}/status`) | Done/Verified |
+| Patient Auth/OTP & Portal Real API + Guard (`PUBLIC-WEB-COMPLETE-01`) | `244:2`, `347:*`, `348:*` | `public-web /auth/*` + `/patient/*` (`patientSession.ts`) | Done/Verified |
+| Clinic Admin Wave 2 Real-DB Wiring + Home Sync (`CLINIC-ADMIN-REAL-DB-01`) | `119:*`, `121:*`, `122:*`, `123:*`, `83:*`, `84:*`, `68:2` | `clinic-admin /records`, `/billing`, `/dashboard`, `/settings`, `/website/builder` + `public-web /` | Done/Verified |
 | Clinic Admin Realtime SignalR Status & Live Refresh Hooks (`REALTIME-JWT-FE-01`) | `119:*`, `121:*`, `123:*` (`ClinicAdminLayout`, `NotificationsPage`, `AppointmentsPage`) | `clinic-admin` topbar + `/notifications` + `/appointments` | Done/Verified |
 | Owner Global Template Library (`OWNER-OPS-FE-WIRE-01`) | `354:2` | `owner-admin /templates` + `GET /api/owner/templates` | Done/Verified |
 | Owner Audit Log (`OWNER-OPS-FE-WIRE-01`) | `126:300` (Hi-Fi V3) | `owner-admin /audit-logs` + `GET /api/owner/audit-logs` | Done/Verified |
