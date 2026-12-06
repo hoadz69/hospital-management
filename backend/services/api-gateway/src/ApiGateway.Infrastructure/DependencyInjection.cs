@@ -10,6 +10,7 @@ using ApiGateway.Infrastructure.Billing;
 using ApiGateway.Infrastructure.Booking;
 using ApiGateway.Infrastructure.Catalog;
 using ApiGateway.Infrastructure.Domains;
+using ApiGateway.Infrastructure.Http;
 using ApiGateway.Application.Customer;
 using ApiGateway.Infrastructure.Customer;
 using ApiGateway.Application.Identity;
@@ -44,6 +45,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.AddHttpContextAccessor();
+        services.AddTransient<GatewayForwardingHeadersHandler>();
+
         services.Configure<PostgreSqlOptions>(configuration.GetSection(PostgreSqlOptions.SectionName));
         services.Configure<TenantServiceClientOptions>(configuration.GetSection(TenantServiceClientOptions.SectionName));
         services.Configure<DomainServiceClientOptions>(configuration.GetSection(DomainServiceClientOptions.SectionName));
@@ -58,7 +62,7 @@ public static class DependencyInjection
                 "Domain Service",
                 "Services:DomainService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
         services.AddHttpClient<ITenantServiceClient, TenantServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TenantServiceClientOptions>>().Value;
@@ -68,7 +72,7 @@ public static class DependencyInjection
                 "Tenant Service",
                 "Services:TenantService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
         services.AddHttpClient<IOwnerTenantOnboardingServiceClient, TenantServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TenantServiceClientOptions>>().Value;
@@ -78,7 +82,7 @@ public static class DependencyInjection
                 "Tenant Service",
                 "Services:TenantService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
         services.AddHttpClient<ITemplateServiceClient, TemplateServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<TemplateServiceClientOptions>>().Value;
@@ -88,7 +92,7 @@ public static class DependencyInjection
                 "Template Service",
                 "Services:TemplateService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
         services.AddHttpClient<IWebsiteCmsServiceClient, WebsiteCmsServiceClient>((serviceProvider, httpClient) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<WebsiteCmsServiceClientOptions>>().Value;
@@ -98,7 +102,7 @@ public static class DependencyInjection
                 "Website CMS Service",
                 "Services:WebsiteCmsService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<BookingServiceClientOptions>(configuration.GetSection(BookingServiceClientOptions.SectionName));
         services.AddHttpClient<IBookingServiceClient, BookingServiceClient>((serviceProvider, httpClient) =>
@@ -110,7 +114,7 @@ public static class DependencyInjection
                 "Booking Service",
                 "Services:BookingService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<CatalogServiceClientOptions>(configuration.GetSection(CatalogServiceClientOptions.SectionName));
         services.AddHttpClient<ICatalogServiceClient, CatalogServiceClient>((serviceProvider, httpClient) =>
@@ -122,7 +126,7 @@ public static class DependencyInjection
                 "Catalog Service",
                 "Services:CatalogService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<CustomerServiceClientOptions>(configuration.GetSection(CustomerServiceClientOptions.SectionName));
         services.AddHttpClient<ICustomerServiceClient, CustomerServiceClient>((serviceProvider, httpClient) =>
@@ -134,7 +138,7 @@ public static class DependencyInjection
                 "Customer Service",
                 "Services:CustomerService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<BillingServiceClientOptions>(configuration.GetSection(BillingServiceClientOptions.SectionName));
         services.AddHttpClient<IBillingServiceClient, BillingServiceClient>((serviceProvider, httpClient) =>
@@ -146,7 +150,7 @@ public static class DependencyInjection
                 "Billing Service",
                 "Services:BillingService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<NotificationServiceClientOptions>(configuration.GetSection(NotificationServiceClientOptions.SectionName));
         services.AddHttpClient<INotificationServiceClient, NotificationServiceClient>((serviceProvider, httpClient) =>
@@ -158,7 +162,7 @@ public static class DependencyInjection
                 "Notification Service",
                 "Services:NotificationService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<ReportServiceClientOptions>(configuration.GetSection(ReportServiceClientOptions.SectionName));
         services.AddHttpClient<IReportServiceClient, ReportServiceClient>((serviceProvider, httpClient) =>
@@ -170,7 +174,7 @@ public static class DependencyInjection
                 "Report Service",
                 "Services:ReportService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.Configure<IdentityServiceClientOptions>(configuration.GetSection(IdentityServiceClientOptions.SectionName));
         services.AddHttpClient<IIdentityServiceClient, IdentityServiceClient>((serviceProvider, httpClient) =>
@@ -182,7 +186,7 @@ public static class DependencyInjection
                 "Identity Service",
                 "Services:IdentityService:BaseUrl");
             httpClient.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
-        });
+        }).AddHttpMessageHandler<GatewayForwardingHeadersHandler>();
 
         services.AddHttpClient(HttpPlatformMonitoringService.ProbeHttpClientName, client =>
         {

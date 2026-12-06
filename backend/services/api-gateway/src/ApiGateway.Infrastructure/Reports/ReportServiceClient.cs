@@ -27,7 +27,7 @@ public sealed class ReportServiceClient : IReportServiceClient
     {
         var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/reports/export-requests{query}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -39,7 +39,7 @@ public sealed class ReportServiceClient : IReportServiceClient
         CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/reports/export-requests/{exportRequestId}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -55,12 +55,24 @@ public sealed class ReportServiceClient : IReportServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
-    private static void AddCorrelation(HttpRequestMessage request, string? correlationId)
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> GetDashboardOverviewAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken)
     {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/dashboard/overview");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
+    {
+        request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());
         if (!string.IsNullOrWhiteSpace(correlationId))
         {
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);

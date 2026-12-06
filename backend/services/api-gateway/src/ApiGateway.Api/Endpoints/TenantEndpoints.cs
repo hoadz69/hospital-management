@@ -101,6 +101,47 @@ public static class TenantEndpoints
             .WithName("ApiGatewayUpdateTenantStatus")
             .WithSummary("Forwards tenant status updates to Tenant Service.");
 
+        var systemSettingsGroup = endpoints.MapGroup("/api/tenants/{tenantId:guid}/system-settings")
+            .WithTags("SystemSettings")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
+
+        systemSettingsGroup.MapGet("", async (
+            Guid tenantId,
+            ITenantServiceClient tenantServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await tenantServiceClient.GetTenantSystemSettingsAsync(
+                    tenantId,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("GatewayGetTenantSystemSettings")
+            .WithSummary("Forwards tenant system settings read requests to Tenant Service.");
+
+        systemSettingsGroup.MapPut("", async (
+            Guid tenantId,
+            UpsertTenantSystemSettingsRequest request,
+            ITenantServiceClient tenantServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await tenantServiceClient.UpdateTenantSystemSettingsAsync(
+                    tenantId,
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .WithName("GatewayUpdateTenantSystemSettings")
+            .WithSummary("Forwards tenant system settings update requests to Tenant Service.");
+
         return endpoints;
     }
 

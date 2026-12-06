@@ -274,6 +274,177 @@ public sealed class CustomerServiceClient : ICustomerServiceClient
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc danh sách hồ sơ khám bệnh APSO của tenant.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="patientId">ID bệnh nhân cần lọc nếu có.</param>
+    /// <param name="limit">Số hồ sơ tối đa cần forward trong query string.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> ListClinicalRecordsAsync(
+        Guid tenantId,
+        string? patientId,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var values = new List<string>();
+        AddQueryValue(values, "patientId", patientId);
+        if (limit.HasValue)
+        {
+            values.Add($"limit={limit.Value}");
+        }
+
+        var query = values.Count == 0 ? string.Empty : $"?{string.Join("&", values)}";
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinical-records{query}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi GET sang Customer Service để đọc chi tiết một hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần đọc.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> GetClinicalRecordAsync(
+        Guid tenantId,
+        Guid recordId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinical-records/{recordId}");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để tạo mới hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> CreateClinicalRecordAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/clinical-records")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi PUT sang Customer Service để cập nhật nội dung APSO của hồ sơ khám bệnh.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần cập nhật.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> UpdateClinicalRecordAsync(
+        Guid tenantId,
+        Guid recordId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/tenants/{tenantId}/clinical-records/{recordId}")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để ký xác nhận hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần ký.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> SignClinicalRecordAsync(
+        Guid tenantId,
+        Guid recordId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/clinical-records/{recordId}/sign")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để tạo đơn thuốc điện tử cho hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cha.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> CreateClinicalPrescriptionAsync(
+        Guid tenantId,
+        Guid recordId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/clinical-records/{recordId}/prescriptions")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gửi POST sang Customer Service để lưu metadata tệp đính kèm cho hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu hồ sơ khám bệnh.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cha.</param>
+    /// <param name="body">Request body JSON nhận từ client.</param>
+    /// <param name="correlationId">Correlation id cần forward sang downstream.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HttpResponseMessage do Customer Service trả về.</returns>
+    public async Task<HttpResponseMessage> CreateClinicalRecordAttachmentAsync(
+        Guid tenantId,
+        Guid recordId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenants/{tenantId}/clinical-records/{recordId}/attachments")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddHeaders(request, tenantId, correlationId);
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
     private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
     {
         request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());

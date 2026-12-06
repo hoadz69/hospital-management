@@ -249,6 +249,97 @@ public static class CustomerGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewaySendPatientMessage");
 
+        var clinicalRecordsGroup = endpoints.MapGroup("/api/tenants/{tenantId:guid}/clinical-records")
+            .WithTags("Customer")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
+
+        // Forward danh sách hồ sơ khám bệnh APSO theo tenant và bộ lọc patientId/limit.
+        clinicalRecordsGroup.MapGet("", async (
+            Guid tenantId,
+            string? patientId,
+            int? limit,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.ListClinicalRecordsAsync(tenantId, patientId, limit, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayListClinicalRecords");
+
+        // Forward chi tiết hồ sơ khám bệnh APSO kèm đơn thuốc và tệp đính kèm.
+        clinicalRecordsGroup.MapGet("/{recordId:guid}", async (
+            Guid tenantId,
+            Guid recordId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetClinicalRecordAsync(tenantId, recordId, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetClinicalRecord");
+
+        // Forward tạo mới hồ sơ khám bệnh APSO.
+        clinicalRecordsGroup.MapPost("", async (
+            Guid tenantId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.CreateClinicalRecordAsync(tenantId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayCreateClinicalRecord");
+
+        // Forward cập nhật nội dung APSO của hồ sơ khám bệnh.
+        clinicalRecordsGroup.MapPut("/{recordId:guid}", async (
+            Guid tenantId,
+            Guid recordId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.UpdateClinicalRecordAsync(tenantId, recordId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayUpdateClinicalRecord");
+
+        // Forward ký xác nhận hồ sơ khám bệnh APSO.
+        clinicalRecordsGroup.MapPost("/{recordId:guid}/sign", async (
+            Guid tenantId,
+            Guid recordId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.SignClinicalRecordAsync(tenantId, recordId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewaySignClinicalRecord");
+
+        // Forward phát hành đơn thuốc điện tử gắn với hồ sơ khám bệnh.
+        clinicalRecordsGroup.MapPost("/{recordId:guid}/prescriptions", async (
+            Guid tenantId,
+            Guid recordId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.CreateClinicalPrescriptionAsync(tenantId, recordId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayCreateClinicalPrescription");
+
+        // Forward lưu metadata tệp đính kèm cận lâm sàng cho hồ sơ khám bệnh.
+        clinicalRecordsGroup.MapPost("/{recordId:guid}/attachments", async (
+            Guid tenantId,
+            Guid recordId,
+            ICustomerServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.CreateClinicalRecordAttachmentAsync(tenantId, recordId, httpContext.Request.Body, GetCorrelationId(httpContext), ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayCreateClinicalRecordAttachment");
+
         return endpoints;
     }
 

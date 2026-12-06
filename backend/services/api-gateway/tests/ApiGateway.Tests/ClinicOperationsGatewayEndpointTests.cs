@@ -1079,6 +1079,27 @@ public sealed class ClinicOperationsGatewayEndpointTests
                 Content = JsonContent.Create(new ForwardedResponse(tenantId))
             });
         }
+
+        public Task<HttpResponseMessage> ListClinicalRecordsAsync(Guid tenantId, string? patientId, int? limit, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> GetClinicalRecordAsync(Guid tenantId, Guid recordId, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> CreateClinicalRecordAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> UpdateClinicalRecordAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> SignClinicalRecordAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> CreateClinicalPrescriptionAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
+
+        public Task<HttpResponseMessage> CreateClinicalRecordAttachmentAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException("Gateway HTTP test does not invoke clinical records.");
     }
 
     private sealed record ForwardedResponse(Guid TenantId);

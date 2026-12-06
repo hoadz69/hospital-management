@@ -368,4 +368,128 @@ public interface IBillingServiceClient
         string? ownerRole,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET danh sách hóa đơn bệnh nhân tại phòng khám (Clinic Billing).
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="status">Trạng thái hóa đơn cần lọc nếu có.</param>
+    /// <param name="search">Từ khóa tìm kiếm theo số hóa đơn hoặc tên bệnh nhân nếu có.</param>
+    /// <param name="limit">Số hóa đơn tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> ListClinicInvoicesAsync(
+        Guid tenantId,
+        string? status,
+        string? search,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET chi tiết một hóa đơn bệnh nhân tại phòng khám.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="invoiceId">ID hóa đơn cần đọc.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> GetClinicInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST tạo mới một hóa đơn bệnh nhân tại quầy thu ngân phòng khám.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="body">Request body JSON stream chứa thông tin hóa đơn.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> CreateClinicInvoiceAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET danh sách giao dịch thanh toán của bệnh nhân tại phòng khám.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="status">Trạng thái giao dịch cần lọc nếu có.</param>
+    /// <param name="limit">Số giao dịch tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> ListClinicPaymentsAsync(
+        Guid tenantId,
+        string? status,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST ghi nhận thu tiền cho một hóa đơn bệnh nhân.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="invoiceId">ID hóa đơn được thanh toán.</param>
+    /// <param name="body">Request body JSON stream chứa thông tin thanh toán.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> CollectClinicPaymentAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST yêu cầu hoàn tiền cho một giao dịch thanh toán tại phòng khám.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="paymentId">ID giao dịch thanh toán cần yêu cầu hoàn tiền.</param>
+    /// <param name="body">Request body JSON stream chứa lý do hoàn tiền.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> RequestClinicPaymentRefundAsync(
+        Guid tenantId,
+        Guid paymentId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST hoàn tất hoàn tiền cho giao dịch đang ở trạng thái chờ hoàn.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="paymentId">ID giao dịch thanh toán cần xác nhận hoàn tiền.</param>
+    /// <param name="body">Request body JSON stream chứa ghi chú đối soát hoàn tiền.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> CompleteClinicPaymentRefundAsync(
+        Guid tenantId,
+        Guid paymentId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET tổng hợp doanh thu thu ngân phòng khám theo khoảng thời gian.
+    /// </summary>
+    /// <param name="tenantId">ID tenant phòng khám.</param>
+    /// <param name="range">Khoảng thời gian thống kê (7d, 30d, 90d, 12m).</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ BillingService.</returns>
+    Task<HttpResponseMessage> GetClinicBillingRevenueAsync(
+        Guid tenantId,
+        string? range,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

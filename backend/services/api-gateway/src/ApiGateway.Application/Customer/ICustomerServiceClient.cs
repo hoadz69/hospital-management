@@ -210,4 +210,79 @@ public interface ICustomerServiceClient
     /// <param name="cancellationToken">Token hủy request.</param>
     /// <returns>HttpResponseMessage từ CustomerService.</returns>
     Task<HttpResponseMessage> SendPatientMessageAsync(Guid tenantId, Guid patientId, Guid threadId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET danh sách hồ sơ khám bệnh APSO của tenant (có thể lọc theo patientId và limit).
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="patientId">ID bệnh nhân cần lọc nếu có.</param>
+    /// <param name="limit">Số hồ sơ tối đa cần lấy.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> ListClinicalRecordsAsync(Guid tenantId, string? patientId, int? limit, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET chi tiết một hồ sơ khám bệnh APSO kèm đơn thuốc và tệp đính kèm.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần đọc.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> GetClinicalRecordAsync(Guid tenantId, Guid recordId, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST tạo mới một hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="body">Request body JSON stream chứa dữ liệu hồ sơ khám bệnh.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> CreateClinicalRecordAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward PUT cập nhật nội dung APSO của một hồ sơ khám bệnh.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần cập nhật.</param>
+    /// <param name="body">Request body JSON stream chứa nội dung cập nhật.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> UpdateClinicalRecordAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST ký xác nhận hoàn tất hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cần ký.</param>
+    /// <param name="body">Request body JSON stream chứa thông tin người ký và audit reason.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> SignClinicalRecordAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST kê đơn thuốc điện tử (e-Prescribe) gắn với hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cha.</param>
+    /// <param name="body">Request body JSON stream chứa thông tin đơn thuốc.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> CreateClinicalPrescriptionAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward POST lưu metadata tệp đính kèm cận lâm sàng cho hồ sơ khám bệnh APSO.
+    /// </summary>
+    /// <param name="tenantId">ID tenant.</param>
+    /// <param name="recordId">ID hồ sơ khám bệnh cha.</param>
+    /// <param name="body">Request body JSON stream chứa metadata tệp đính kèm.</param>
+    /// <param name="correlationId">Correlation ID cho tracing.</param>
+    /// <param name="cancellationToken">Token hủy request.</param>
+    /// <returns>HttpResponseMessage từ CustomerService.</returns>
+    Task<HttpResponseMessage> CreateClinicalRecordAttachmentAsync(Guid tenantId, Guid recordId, Stream body, string? correlationId, CancellationToken cancellationToken);
 }

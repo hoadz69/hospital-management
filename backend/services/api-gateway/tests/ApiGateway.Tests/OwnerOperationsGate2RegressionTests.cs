@@ -291,6 +291,8 @@ public sealed class OwnerOperationsGate2RegressionTests
         public Task<HttpResponseMessage> ListOwnerModulesAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> ListOwnerTenantPlanAssignmentsAsync(string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> BulkChangeOwnerTenantPlansAsync(BulkChangeTenantPlanRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetTenantSystemSettingsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpdateTenantSystemSettingsAsync(Guid tenantId, UpsertTenantSystemSettingsRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed record RealPipelineFixture(WebApplication App, HttpClient Client) : IAsyncDisposable

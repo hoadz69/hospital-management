@@ -38,6 +38,7 @@ app.MapBookingGatewayEndpoints();
 app.MapCustomerGatewayEndpoints();
 app.MapNotificationGatewayEndpoints();
 app.MapReportGatewayEndpoints();
+app.MapClinicBillingGatewayEndpoints();
 app.MapOwnerBillingGatewayEndpoints();
 app.MapOwnerTenantOnboardingGatewayEndpoints();
 app.MapOwnerOperationsGatewayEndpoints();

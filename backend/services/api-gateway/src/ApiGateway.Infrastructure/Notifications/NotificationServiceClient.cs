@@ -29,7 +29,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     {
         var query = BuildQuery(type, unreadOnly, limit);
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications{query}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -45,7 +45,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -58,7 +58,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     {
         var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/preferences{query}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -74,7 +74,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -87,7 +87,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
     {
         var query = limit.HasValue ? $"?limit={limit.Value}" : string.Empty;
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/test-probes{query}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -202,7 +202,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
 
         var query = parameters.Count == 0 ? string.Empty : $"?{string.Join("&", parameters)}";
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/delivery-outbox{query}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -213,7 +213,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/delivery-outbox/summary");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -225,7 +225,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/notifications/delivery-outbox/{outboxId}");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -242,7 +242,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -259,7 +259,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -275,7 +275,7 @@ public sealed class NotificationServiceClient : INotificationServiceClient
             Content = new StreamContent(body)
         };
         request.Content.Headers.ContentType = new("application/json");
-        AddCorrelation(request, correlationId);
+        AddHeaders(request, tenantId, correlationId);
         return await _httpClient.SendAsync(request, cancellationToken);
     }
 
@@ -291,8 +291,9 @@ public sealed class NotificationServiceClient : INotificationServiceClient
         return query.Count == 0 ? string.Empty : "?" + string.Join("&", query);
     }
 
-    private static void AddCorrelation(HttpRequestMessage request, string? correlationId)
+    private static void AddHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
     {
+        request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());
         if (!string.IsNullOrWhiteSpace(correlationId))
         {
             request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);

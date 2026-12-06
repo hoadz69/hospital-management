@@ -1,6 +1,7 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using ApiGateway.Application.Billing;
 using ClinicSaaS.Contracts.Billing;
-using System.Net.Http.Json;
 
 namespace ApiGateway.Infrastructure.Billing;
 
@@ -381,6 +382,165 @@ public sealed class BillingServiceClient : IBillingServiceClient
         AddForwardHeaders(message, ownerRole, correlationId);
 
         return await _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> ListClinicInvoicesAsync(
+        Guid tenantId,
+        string? status,
+        string? search,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQueryString(
+            ("status", status),
+            ("search", search),
+            ("limit", limit?.ToString()));
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/clinic-billing/invoices{query}");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> GetClinicInvoiceAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/clinic-billing/invoices/{invoiceId}");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> CreateClinicInvoiceAsync(
+        Guid tenantId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/clinic-billing/invoices")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> ListClinicPaymentsAsync(
+        Guid tenantId,
+        string? status,
+        int? limit,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQueryString(
+            ("status", status),
+            ("limit", limit?.ToString()));
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/clinic-billing/payments{query}");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> CollectClinicPaymentAsync(
+        Guid tenantId,
+        Guid invoiceId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/clinic-billing/invoices/{invoiceId}/payments")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> RequestClinicPaymentRefundAsync(
+        Guid tenantId,
+        Guid paymentId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/clinic-billing/payments/{paymentId}/refund-requests")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> CompleteClinicPaymentRefundAsync(
+        Guid tenantId,
+        Guid paymentId,
+        Stream body,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/tenants/{tenantId}/clinic-billing/payments/{paymentId}/refund-complete")
+        {
+            Content = new StreamContent(body)
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<HttpResponseMessage> GetClinicBillingRevenueAsync(
+        Guid tenantId,
+        string? range,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQueryString(("range", range));
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/clinic-billing/revenue{query}");
+        AddTenantHeaders(request, tenantId, correlationId);
+
+        return await _httpClient.SendAsync(request, cancellationToken);
+    }
+
+    private static void AddTenantHeaders(HttpRequestMessage request, Guid tenantId, string? correlationId)
+    {
+        request.Headers.TryAddWithoutValidation("X-Tenant-Id", tenantId.ToString());
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+        }
     }
 
     private static void AddForwardHeaders(HttpRequestMessage request, string? ownerRole, string? correlationId)

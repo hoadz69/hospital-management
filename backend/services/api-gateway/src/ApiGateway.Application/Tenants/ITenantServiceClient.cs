@@ -204,4 +204,30 @@ public interface ITenantServiceClient
         string? ownerActor,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request đọc cấu hình System Settings của một tenant phòng khám sang Tenant Service.
+    /// </summary>
+    /// <param name="tenantId">Định danh tenant cần đọc cấu hình.</param>
+    /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request forwarding.</param>
+    /// <returns>HTTP response gốc từ Tenant Service.</returns>
+    Task<HttpResponseMessage> GetTenantSystemSettingsAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request cập nhật cấu hình System Settings của một tenant phòng khám sang Tenant Service.
+    /// </summary>
+    /// <param name="tenantId">Định danh tenant cần lưu cấu hình.</param>
+    /// <param name="request">Payload cấu hình System Settings không chứa secret.</param>
+    /// <param name="correlationId">Correlation id cần propagate sang Tenant Service nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request forwarding.</param>
+    /// <returns>HTTP response gốc từ Tenant Service.</returns>
+    Task<HttpResponseMessage> UpdateTenantSystemSettingsAsync(
+        Guid tenantId,
+        UpsertTenantSystemSettingsRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

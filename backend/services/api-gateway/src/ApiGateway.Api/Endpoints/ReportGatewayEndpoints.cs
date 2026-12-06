@@ -73,6 +73,27 @@ public static class ReportGatewayEndpoints
             return await ToGatewayResultAsync(response, httpContext, ct);
         }).WithName("GatewayRegisterReportExportRequest");
 
+        var dashboardGroup = endpoints.MapGroup("/api/tenants/{tenantId:guid}/dashboard")
+            .WithTags("Dashboard")
+            .RequireTenantContext()
+            .RequireRole(RoleNames.ClinicAdmin)
+            .AddEndpointFilter(TenantRouteGuardFilters.EnsureTenantRouteMatchesContextAsync)
+            .AddEndpointFilter(TenantRouteGuardFilters.RequireClinicAdminWhenRoleIsPresentAsync);
+
+        // Forward tổng hợp KPI dashboard của Clinic Admin sang Report Service; Gateway không đọc DB.
+        dashboardGroup.MapGet("/overview", async (
+            Guid tenantId,
+            IReportServiceClient client,
+            HttpContext httpContext,
+            CancellationToken ct) =>
+        {
+            using var response = await client.GetDashboardOverviewAsync(
+                tenantId,
+                GetCorrelationId(httpContext),
+                ct);
+            return await ToGatewayResultAsync(response, httpContext, ct);
+        }).WithName("GatewayGetDashboardOverview");
+
         return endpoints;
     }
 

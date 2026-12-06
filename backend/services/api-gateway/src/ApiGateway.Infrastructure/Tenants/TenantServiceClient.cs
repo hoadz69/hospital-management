@@ -257,6 +257,37 @@ public sealed class TenantServiceClient : ITenantServiceClient, IOwnerTenantOnbo
     }
 
     /// <inheritdoc />
+    public Task<HttpResponseMessage> GetTenantSystemSettingsAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken)
+        => SendTenantScopedAsync(
+            HttpMethod.Get,
+            $"/api/tenants/{tenantId}/system-settings",
+            tenantId,
+            correlationId,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> UpdateTenantSystemSettingsAsync(
+        Guid tenantId,
+        UpsertTenantSystemSettingsRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var message = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"/api/tenants/{tenantId}/system-settings")
+        {
+            Content = JsonContent.Create(request)
+        };
+        AddCorrelationId(message, correlationId);
+        message.Headers.TryAddWithoutValidation(TenantHeaderName, tenantId.ToString());
+
+        return _httpClient.SendAsync(message, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<HttpResponseMessage> CreateOnboardingOperationAsync(
         Guid tenantId,
         string operationType,

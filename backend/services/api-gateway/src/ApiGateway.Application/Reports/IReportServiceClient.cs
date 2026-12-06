@@ -46,4 +46,16 @@ public interface IReportServiceClient
         Stream body,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward GET tổng hợp KPI, timeline lịch hẹn hôm nay và bệnh nhân mới cho Dashboard Clinic Admin.
+    /// </summary>
+    /// <param name="tenantId">Tenant sở hữu dữ liệu dashboard.</param>
+    /// <param name="correlationId">Correlation id cần truyền tiếp nếu có.</param>
+    /// <param name="cancellationToken">Token hủy request HTTP.</param>
+    /// <returns>HTTP response nguyên bản từ Report Service.</returns>
+    Task<HttpResponseMessage> GetDashboardOverviewAsync(
+        Guid tenantId,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

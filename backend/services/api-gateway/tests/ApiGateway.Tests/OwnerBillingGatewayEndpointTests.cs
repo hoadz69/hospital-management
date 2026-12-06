@@ -1004,6 +1004,30 @@ public sealed class OwnerBillingGatewayEndpointTests
                     new DateTimeOffset(2026, 5, 21, 10, 5, 0, TimeSpan.Zero)))
             });
         }
+
+        public Task<HttpResponseMessage> ListClinicInvoicesAsync(Guid tenantId, string? status, string? search, int? limit, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> GetClinicInvoiceAsync(Guid tenantId, Guid invoiceId, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> CreateClinicInvoiceAsync(Guid tenantId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> ListClinicPaymentsAsync(Guid tenantId, string? status, int? limit, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> CollectClinicPaymentAsync(Guid tenantId, Guid invoiceId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> RequestClinicPaymentRefundAsync(Guid tenantId, Guid paymentId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> CompleteClinicPaymentRefundAsync(Guid tenantId, Guid paymentId, Stream body, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<HttpResponseMessage> GetClinicBillingRevenueAsync(Guid tenantId, string? range, string? correlationId, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     private sealed record ForwardedBillingResponse(Guid TenantId);

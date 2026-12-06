@@ -219,6 +219,8 @@ public sealed class DomainManagementGatewayEndpointTests
         public Task<HttpResponseMessage> ListOwnerAuditLogsAsync(string? severity, string? action, string? tenant, string? search, int? limit, int? offset, string? ownerRole, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> GetOwnerPlatformSettingsAsync(string? ownerRole, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<HttpResponseMessage> UpdateOwnerPlatformSettingsAsync(UpdateOwnerPlatformSettingsRequest request, string? ownerRole, string? ownerActor, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> GetTenantSystemSettingsAsync(Guid tenantId, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HttpResponseMessage> UpdateTenantSystemSettingsAsync(Guid tenantId, UpsertTenantSystemSettingsRequest request, string? correlationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class ThrowingWebsiteCmsServiceClient : IWebsiteCmsServiceClient
