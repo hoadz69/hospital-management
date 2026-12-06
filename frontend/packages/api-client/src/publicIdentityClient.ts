@@ -32,9 +32,32 @@ export type {
   PublicTenantStatusResponse
 } from "@clinic-saas/shared-types";
 
+export type RefreshTokenRequest = {
+  refreshToken: string;
+};
+
+export type RefreshTokenResponse = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresAtUtc: string;
+  refreshTokenExpiresAtUtc: string;
+  tenantId: string;
+  subjectId: string;
+  subjectType: string;
+  role: string;
+  email?: string | null;
+  patientId?: string | null;
+};
+
+export type ClinicAdminLoginResponseWithRefresh = ClinicAdminLoginResponse & {
+  refreshToken?: string | null;
+};
+
 export type PublicIdentityClient = {
   completePasswordSetup(request: CompletePasswordSetupRequest): Promise<CompletePasswordSetupResponse>;
-  clinicAdminLogin(request: ClinicAdminLoginRequest): Promise<ClinicAdminLoginResponse>;
+  clinicAdminLogin(request: ClinicAdminLoginRequest): Promise<ClinicAdminLoginResponseWithRefresh>;
+  refreshToken(request: RefreshTokenRequest): Promise<RefreshTokenResponse>;
   patientRegister(tenantId: string, request: PatientRegisterRequest): Promise<PatientRegisterResponse>;
   patientLogin(tenantId: string, request: PatientLoginRequest): Promise<PatientLoginResponse>;
   patientForgotPassword(tenantId: string, request: PatientForgotPasswordRequest): Promise<PatientForgotPasswordResponse>;
@@ -53,7 +76,13 @@ export function createPublicIdentityClient(options: PublicHttpClientOptions): Pu
       });
     },
     clinicAdminLogin(request) {
-      return http.request<ClinicAdminLoginResponse>("/api/identity/clinic-admin/login", {
+      return http.request<ClinicAdminLoginResponseWithRefresh>("/api/identity/clinic-admin/login", {
+        method: "POST",
+        body: request
+      });
+    },
+    refreshToken(request) {
+      return http.request<RefreshTokenResponse>("/api/identity/token/refresh", {
         method: "POST",
         body: request
       });

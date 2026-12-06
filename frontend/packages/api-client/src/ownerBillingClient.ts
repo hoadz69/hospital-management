@@ -188,6 +188,7 @@ export type OwnerBillingClientOptions = {
   baseUrl: string;
   ownerRole: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type OwnerBillingClient = {

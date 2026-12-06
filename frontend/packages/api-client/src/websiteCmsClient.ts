@@ -35,6 +35,7 @@ type WebsiteCmsClientOptions = {
   tenantId: ClinicTenantContext;
   mode?: WebsiteCmsClientMode;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 type BackendWebsiteSettings = Partial<Record<keyof WebsiteSettings, unknown>> & {
@@ -398,7 +399,8 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
   const http = createClinicHttpClient({
     baseUrl: options.baseUrl,
     tenantId,
-    headers: options.headers
+    headers: options.headers,
+    refreshAccessToken: options.refreshAccessToken
   });
 
   async function uploadLogo(file: File): Promise<WebsiteLogoAssetResponse> {

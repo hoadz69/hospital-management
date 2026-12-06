@@ -7,6 +7,7 @@ export type HttpHeaderSource = HttpHeaders | (() => HttpHeaders);
 export type HttpClientOptions = {
   baseUrl: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type HttpRequestOptions = {
@@ -47,19 +48,54 @@ export function resolveHttpHeaders(source: HttpHeaderSource | undefined): Record
 
 export function createHttpClient(options: HttpClientOptions) {
   const baseUrl = options.baseUrl.replace(/\/$/, "");
+  let pendingRefresh: Promise<string | null> | null = null;
 
-  async function request<T>(path: string, requestOptions: HttpRequestOptions = {}): Promise<T> {
-    const headers = {
+  async function tryRefreshToken(): Promise<string | null> {
+    if (!options.refreshAccessToken) {
+      return null;
+    }
+
+    if (!pendingRefresh) {
+      pendingRefresh = options.refreshAccessToken().finally(() => {
+        pendingRefresh = null;
+      });
+    }
+
+    try {
+      const token = await pendingRefresh;
+      return token && token.trim() !== "" ? token.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function executeFetch(path: string, requestOptions: HttpRequestOptions, overrideBearerToken?: string) {
+    const headers: Record<string, string> = {
       "Content-Type": "application/json",
       ...resolveHttpHeaders(options.headers),
       ...resolveHttpHeaders(requestOptions.headers)
     };
 
-    const response = await fetch(`${baseUrl}${path}`, {
+    if (overrideBearerToken) {
+      headers.Authorization = `Bearer ${overrideBearerToken}`;
+    }
+
+    return fetch(`${baseUrl}${path}`, {
       method: requestOptions.method ?? "GET",
       headers,
       body: requestOptions.body === undefined ? undefined : JSON.stringify(requestOptions.body)
     });
+  }
+
+  async function request<T>(path: string, requestOptions: HttpRequestOptions = {}): Promise<T> {
+    let response = await executeFetch(path, requestOptions);
+
+    if (response.status === 401 && options.refreshAccessToken) {
+      const refreshedToken = await tryRefreshToken();
+      if (refreshedToken) {
+        response = await executeFetch(path, requestOptions, refreshedToken);
+      }
+    }
 
     const text = await response.text();
 

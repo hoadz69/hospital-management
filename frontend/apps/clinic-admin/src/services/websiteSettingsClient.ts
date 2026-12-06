@@ -17,7 +17,7 @@ import {
   type WebsiteSlider,
   type WebsiteSliderMutationRequest
 } from "@clinic-saas/api-client";
-import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
+import { buildClinicAuthHeaders, clinicApiContext, refreshClinicAccessToken, type ClinicApiMode } from "./clinicApiContext";
 import {
   applyMockWebsiteSettingsUpdate,
   createMockWebsitePublishDiff,
@@ -97,9 +97,8 @@ function createRealClient(options: ClinicWebsiteSettingsClientOptions): WebsiteC
     baseUrl: options.baseUrl!,
     tenantId: options.tenantId,
     mode: "real",
-    headers: {
-      "X-Clinic-Role": options.clinicRole
-    }
+    headers: () => buildClinicAuthHeaders(options.clinicRole),
+    refreshAccessToken: () => refreshClinicAccessToken(options.baseUrl)
   });
 }
 

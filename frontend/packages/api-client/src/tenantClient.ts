@@ -26,6 +26,7 @@ export type TenantClientOptions = {
   fallbackToMock?: boolean;
   ownerRole?: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type TenantClient = {
@@ -177,7 +178,8 @@ export function createTenantClient(options: TenantClientOptions = {}): TenantCli
   const http = createOwnerHttpClient({
     baseUrl: options.baseUrl,
     ownerRole: options.ownerRole ?? "",
-    headers: options.headers
+    headers: options.headers,
+    refreshAccessToken: options.refreshAccessToken
   });
   const fallbackToMock = options.fallbackToMock ?? mode === "auto";
 

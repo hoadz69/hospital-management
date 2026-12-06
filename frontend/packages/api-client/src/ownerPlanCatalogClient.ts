@@ -25,6 +25,7 @@ export type OwnerPlanCatalogClientOptions = {
   baseUrl: string;
   ownerRole: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type OwnerPlanCatalogClient = {

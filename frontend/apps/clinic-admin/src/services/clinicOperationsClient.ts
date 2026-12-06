@@ -66,8 +66,12 @@ import type {
   UpsertServiceRequest,
   UpsertTenantSystemSettingsRequest
 } from "@clinic-saas/shared-types";
-import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
-import { readClinicRealtimeAccessToken } from "./clinicRealtimeService";
+import {
+  buildClinicAuthHeaders,
+  clinicApiContext,
+  refreshClinicAccessToken,
+  type ClinicApiMode
+} from "./clinicApiContext";
 import {
   collectMockClinicPayment,
   completeMockClinicPaymentRefund,
@@ -229,13 +233,8 @@ function createRealClient(options: ClinicOperationsClientOptions): ApiClinicOper
   return createClinicOperationsApiClient({
     baseUrl: options.baseUrl!,
     tenantId: options.tenantId,
-    headers: () => {
-      const token = readClinicRealtimeAccessToken(import.meta.env.VITE_CLINIC_ACCESS_TOKEN);
-      return {
-        "X-Clinic-Role": options.clinicRole,
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      };
-    }
+    headers: () => buildClinicAuthHeaders(options.clinicRole),
+    refreshAccessToken: () => refreshClinicAccessToken(options.baseUrl)
   });
 }
 

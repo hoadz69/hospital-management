@@ -25,7 +25,7 @@ import type {
   OwnerTenantBillingDetail,
   OwnerTenantBillingDetailQuery
 } from "@clinic-saas/shared-types";
-import { ownerApiContext } from "./ownerApiContext";
+import { buildOwnerAuthHeaders, ownerApiContext, refreshOwnerAccessToken } from "./ownerApiContext";
 
 export type OwnerBillingClient = {
   getTenantBillingDetail(tenantId: string, query?: OwnerTenantBillingDetailQuery): Promise<OwnerTenantBillingDetail>;
@@ -156,7 +156,9 @@ function createAppOwnerBillingClient(options: {
 
   const realClient: RealOwnerBillingClient = createOwnerBillingClient({
     baseUrl: options.baseUrl,
-    ownerRole: options.ownerRole
+    ownerRole: options.ownerRole,
+    headers: () => buildOwnerAuthHeaders(),
+    refreshAccessToken: () => refreshOwnerAccessToken(options.baseUrl)
   });
 
   return {

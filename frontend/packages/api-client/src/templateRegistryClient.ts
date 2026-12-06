@@ -30,6 +30,7 @@ export type ClinicTemplateRegistryClientOptions = {
   tenantId: ClinicTenantContext;
   clinicRole?: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type ClinicTemplateRegistryClient = {
@@ -146,6 +147,7 @@ export function createClinicTemplateRegistryClient(
   const http = createClinicHttpClient({
     baseUrl: options.baseUrl,
     tenantId: options.tenantId,
+    refreshAccessToken: options.refreshAccessToken,
     headers: () => ({
       ...(typeof options.headers === "function" ? options.headers() : options.headers),
       "X-Clinic-Role": options.clinicRole

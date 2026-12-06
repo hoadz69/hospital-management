@@ -4,7 +4,7 @@ import type {
   OwnerOnboardingOperationList,
   OwnerOnboardingOperationRequest
 } from "@clinic-saas/shared-types";
-import { ownerApiContext } from "./ownerApiContext";
+import { buildOwnerAuthHeaders, ownerApiContext, refreshOwnerAccessToken } from "./ownerApiContext";
 
 export type OwnerOnboardingClient = {
   requestTemplateApply(tenantId: string, request: OwnerOnboardingOperationRequest): Promise<OwnerOnboardingOperation>;
@@ -40,7 +40,9 @@ function createAppOwnerOnboardingClient(options: {
 
   const realClient: RealOwnerOnboardingClient = createOwnerOnboardingClient({
     baseUrl: options.baseUrl,
-    ownerRole: options.ownerRole
+    ownerRole: options.ownerRole,
+    headers: () => buildOwnerAuthHeaders(),
+    refreshAccessToken: () => refreshOwnerAccessToken(options.baseUrl)
   });
 
   return {

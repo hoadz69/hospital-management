@@ -30,6 +30,7 @@ export type OwnerOperationsClientOptions = {
   baseUrl: string;
   ownerRole: string;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type OwnerOperationsClient = {

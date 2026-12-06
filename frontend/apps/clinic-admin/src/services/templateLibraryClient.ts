@@ -8,7 +8,12 @@ import {
   type TemplateDetail,
   type TemplateSummary
 } from "@clinic-saas/api-client";
-import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
+import {
+  buildClinicAuthHeaders,
+  clinicApiContext,
+  refreshClinicAccessToken,
+  type ClinicApiMode
+} from "./clinicApiContext";
 
 type TemplateLayoutStyle = "Modern" | "Classic" | "Minimal";
 type TemplateColorTheme = "Blue" | "Green" | "Pink" | "Purple" | "Dark";
@@ -266,7 +271,9 @@ function createRealClient(options: TemplateLibraryClientOptions): ClinicTemplate
   return createClinicTemplateRegistryClient({
     baseUrl: options.baseUrl!,
     tenantId: options.tenantId,
-    clinicRole: options.clinicRole
+    clinicRole: options.clinicRole,
+    headers: () => buildClinicAuthHeaders(options.clinicRole),
+    refreshAccessToken: () => refreshClinicAccessToken(options.baseUrl)
   });
 }
 

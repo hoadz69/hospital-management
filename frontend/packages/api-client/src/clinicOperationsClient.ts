@@ -126,6 +126,7 @@ type ClinicOperationsClientOptions = {
   baseUrl: string;
   tenantId: ClinicTenantContext;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 type ItemsEnvelope<T> = {
@@ -1484,7 +1485,8 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
   const http = createClinicHttpClient({
     baseUrl: options.baseUrl,
     tenantId,
-    headers: options.headers
+    headers: options.headers,
+    refreshAccessToken: options.refreshAccessToken
   });
 
   return {

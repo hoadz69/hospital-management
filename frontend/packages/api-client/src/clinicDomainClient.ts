@@ -6,6 +6,7 @@ type ClinicDomainClientOptions = {
   baseUrl: string;
   tenantId: ClinicTenantContext;
   headers?: HttpHeaderSource;
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 type DomainDnsSslStateListResponse = {
@@ -38,7 +39,8 @@ export function createClinicDomainClient(options: ClinicDomainClientOptions): Cl
   const http = createClinicHttpClient({
     baseUrl: options.baseUrl,
     tenantId,
-    headers: options.headers
+    headers: options.headers,
+    refreshAccessToken: options.refreshAccessToken
   });
 
   return {

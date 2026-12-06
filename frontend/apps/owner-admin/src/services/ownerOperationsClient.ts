@@ -16,7 +16,7 @@ import type {
   OwnerTemplateListResponse,
   UpdateOwnerPlatformSettingsRequest
 } from "@clinic-saas/shared-types";
-import { ownerApiContext } from "./ownerApiContext";
+import { buildOwnerAuthHeaders, ownerApiContext, refreshOwnerAccessToken } from "./ownerApiContext";
 
 export type OwnerOperationsClientMode = "auto" | "real" | "mock";
 
@@ -802,7 +802,9 @@ export function createAppOwnerOperationsClient(
 
   const realClient: RealOwnerOperationsClient = createOwnerOperationsClient({
     baseUrl: options.baseUrl,
-    ownerRole: options.ownerRole
+    ownerRole: options.ownerRole,
+    headers: () => buildOwnerAuthHeaders(),
+    refreshAccessToken: () => refreshOwnerAccessToken(options.baseUrl)
   });
   const fallbackToMock = options.fallbackToMock ?? mode === "auto";
 

@@ -15,7 +15,7 @@ import {
   planCatalog,
   tenantPlanAssignments
 } from "./planCatalogMock";
-import { ownerApiContext } from "./ownerApiContext";
+import { buildOwnerAuthHeaders, ownerApiContext, refreshOwnerAccessToken } from "./ownerApiContext";
 
 export type OwnerPlanCatalogClientMode = "auto" | "real" | "mock";
 
@@ -99,7 +99,9 @@ function createPlanCatalogClient(options: {
 
   const realClient = createOwnerPlanCatalogClient({
     baseUrl: options.baseUrl,
-    ownerRole: options.ownerRole
+    ownerRole: options.ownerRole,
+    headers: () => buildOwnerAuthHeaders(),
+    refreshAccessToken: () => refreshOwnerAccessToken(options.baseUrl)
   });
   const fallbackToMock = options.fallbackToMock ?? mode === "auto";
 

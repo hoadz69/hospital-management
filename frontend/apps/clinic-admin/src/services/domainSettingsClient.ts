@@ -1,6 +1,11 @@
 import { createClinicDomainClient, type ClinicDomainClient } from "@clinic-saas/api-client";
 import type { DomainDnsSslState, DomainResponse, RegisterDomainRequest } from "@clinic-saas/shared-types";
-import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
+import {
+  buildClinicAuthHeaders,
+  clinicApiContext,
+  refreshClinicAccessToken,
+  type ClinicApiMode
+} from "./clinicApiContext";
 
 export type DomainSettingsSource = "api" | "mock";
 
@@ -124,9 +129,8 @@ function createRealClient(options: DomainSettingsClientOptions): ClinicDomainCli
   return createClinicDomainClient({
     baseUrl,
     tenantId: options.tenantId,
-    headers: {
-      "X-Clinic-Role": options.clinicRole
-    }
+    headers: () => buildClinicAuthHeaders(options.clinicRole),
+    refreshAccessToken: () => refreshClinicAccessToken(options.baseUrl)
   });
 }
 
