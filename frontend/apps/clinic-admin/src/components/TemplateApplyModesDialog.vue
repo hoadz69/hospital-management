@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useFocusTrap, useReducedMotion } from "@clinic-saas/ui";
-import { Palette, X } from "lucide-vue-next";
+import { ArrowRight, Palette, X } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import {
   defaultTemplateApplyMode,
@@ -9,6 +9,7 @@ import {
   templateApplyModes,
   type TemplateApplyMode
 } from "./templateApplyModesDialogModel";
+import { translateTemplateDiffArea } from "./templateLibraryPresentation";
 
 const props = defineProps<{
   open: boolean;
@@ -16,6 +17,7 @@ const props = defineProps<{
   supportedModes?: readonly string[];
   previewAreas?: readonly string[];
   previewSource?: "api" | "mock";
+  palette?: readonly [string, string, string];
 }>();
 
 const emit = defineEmits<{
@@ -35,15 +37,23 @@ const selectedModeDefinition = computed(
 );
 
 const dialogTitle = computed(() => `Áp dụng mẫu giao diện ${props.templateName}`);
-const diffAreas = computed(() =>
-  props.previewAreas && props.previewAreas.length > 0
-    ? props.previewAreas
-    : selectedMode.value === "content"
-      ? ["Nội dung trang chủ", "Dịch vụ mẫu", "Bác sĩ mẫu"]
-      : selectedMode.value === "full"
-        ? ["Bố cục trang chủ", "Bảng màu thương hiệu", "Nội dung mẫu"]
-        : ["Bảng màu thương hiệu", "Phông chữ", "Khoảng cách bố cục"]
-);
+const afterPreviewStyle = computed(() => ({
+  "--preview-primary": props.palette?.[0] ?? "#0D9488",
+  "--preview-accent": props.palette?.[1] ?? "#14B8A6",
+  "--preview-soft": props.palette?.[2] ?? "#CCFBF1"
+}));
+const diffAreas = computed(() => {
+  const rawList =
+    props.previewAreas && props.previewAreas.length > 0
+      ? props.previewAreas.map(translateTemplateDiffArea)
+      : selectedMode.value === "content"
+        ? ["Nội dung trang chủ", "Dịch vụ mẫu", "Đội ngũ bác sĩ mẫu"]
+        : selectedMode.value === "full"
+          ? ["Bố cục trang chủ", "Bảng màu thương hiệu", "Nội dung mẫu"]
+          : ["Bảng màu thương hiệu", "Phông chữ", "Khoảng cách bố cục"];
+
+  return [...new Set(rawList)];
+});
 
 const focusTrap = useFocusTrap(panelRef, {
   restoreFocus: true,
@@ -122,7 +132,7 @@ onBeforeUnmount(() => {
           </button>
         </header>
 
-        <div class="template-apply-dialog__modes" role="radiogroup" aria-label="Chọn cách áp dụng template">
+        <div class="template-apply-dialog__modes" role="radiogroup" aria-label="Chọn cách áp dụng mẫu giao diện">
           <button
             v-for="mode in supportedApplyModes"
             :key="mode.id"
@@ -149,7 +159,7 @@ onBeforeUnmount(() => {
             <article class="template-apply-dialog__diff-card">
               <span>Trước (hiện tại)</span>
               <div class="template-apply-dialog__mini">
-                <strong>Banner hiện tại · Be Vietnam Pro</strong>
+                <strong>Biểu ngữ hiện tại · Be Vietnam Pro</strong>
                 <div>
                   <i></i>
                   <i></i>
@@ -158,7 +168,10 @@ onBeforeUnmount(() => {
               </div>
             </article>
 
-            <article class="template-apply-dialog__diff-card template-apply-dialog__diff-card--after">
+            <article
+              class="template-apply-dialog__diff-card template-apply-dialog__diff-card--after"
+              :style="afterPreviewStyle"
+            >
               <span>Sau ({{ selectedModeDefinition.title }})</span>
               <div class="template-apply-dialog__mini template-apply-dialog__mini--after">
                 <strong>{{ selectedMode === "content" ? "Giữ giao diện · Nạp nội dung mẫu" : "Bảng màu mới · Be Vietnam Pro" }}</strong>
@@ -178,7 +191,8 @@ onBeforeUnmount(() => {
         <footer class="template-apply-dialog__footer">
           <button type="button" class="template-apply-dialog__cancel" @click="$emit('close')">Hủy</button>
           <button type="button" class="template-apply-dialog__confirm" @click="confirmMode">
-            {{ selectedModeDefinition.actionLabel }}
+            <span>{{ selectedModeDefinition.actionLabel }}</span>
+            <ArrowRight :size="15" aria-hidden="true" />
           </button>
         </footer>
       </section>
@@ -221,13 +235,14 @@ onBeforeUnmount(() => {
 }
 
 .template-apply-dialog__icon {
-  width: 80px;
-  height: 80px;
+  width: 68px;
+  height: 68px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: var(--color-brand-secondary);
-  font-size: 28px;
+  border-radius: 16px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  color: #0d9488;
 }
 
 .template-apply-dialog h2,
@@ -257,11 +272,18 @@ onBeforeUnmount(() => {
   height: 40px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  background: #ffffff;
   color: var(--color-text-secondary);
-  font-size: 20px;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.template-apply-dialog__close:hover {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
 .template-apply-dialog__modes {
@@ -279,10 +301,17 @@ onBeforeUnmount(() => {
   gap: 12px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 16px;
-  padding: 24px;
+  padding: 22px;
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
   text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.template-apply-dialog__mode:hover:not(.template-apply-dialog__mode--selected) {
+  border-color: #99f6e4;
+  background: #f8fafc;
 }
 
 .template-apply-dialog__mode--selected {
@@ -374,8 +403,8 @@ onBeforeUnmount(() => {
 }
 
 .template-apply-dialog__diff-card--after {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 6%, var(--color-surface-elevated));
+  border-color: var(--preview-primary, #0d9488);
+  background: color-mix(in srgb, var(--preview-soft, #ccfbf1) 32%, #ffffff);
 }
 
 .template-apply-dialog__diff-card > span {
@@ -390,7 +419,7 @@ onBeforeUnmount(() => {
 }
 
 .template-apply-dialog__diff-card--after > span {
-  background: var(--color-brand-primary);
+  background: var(--preview-primary, #0d9488);
 }
 
 .template-apply-dialog__diff-list {
@@ -435,7 +464,8 @@ onBeforeUnmount(() => {
 }
 
 .template-apply-dialog__mini--after strong {
-  background: var(--color-brand-secondary);
+  background: var(--preview-primary, #0d9488);
+  color: #ffffff;
 }
 
 .template-apply-dialog__mini div {
@@ -451,7 +481,7 @@ onBeforeUnmount(() => {
 }
 
 .template-apply-dialog__mini--after i {
-  background: color-mix(in srgb, var(--color-brand-secondary) 16%, var(--color-surface-elevated));
+  background: var(--preview-soft, #ccfbf1);
 }
 
 .template-apply-dialog__footer {
@@ -465,20 +495,37 @@ onBeforeUnmount(() => {
   min-height: 44px;
   border-radius: 12px;
   padding: 0 24px;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .template-apply-dialog__cancel {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.template-apply-dialog__cancel:hover {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: #f0fdfa;
 }
 
 .template-apply-dialog__confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   border: 0;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
+}
+
+.template-apply-dialog__confirm:hover {
+  background: var(--color-brand-primary-strong, #0f766e);
 }
 
 @media (max-width: 900px) {

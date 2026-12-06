@@ -111,8 +111,8 @@ export const builderNavigationRows: readonly BuilderNavigationRow[] = [
 export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "live",
-    versionLabel: "ĐANG HIỂN THỊ",
-    publishedAt: "2026-05-10 14:32",
+    versionLabel: "Đang hiển thị",
+    publishedAt: "10/05/2026 14:32",
     actor: "Mai (Quản trị viên)",
     summary: "Cập nhật banner trang chủ và bổ sung 2 dịch vụ mới",
     isLive: true,
@@ -121,7 +121,7 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "v23",
     versionLabel: "v23",
-    publishedAt: "2026-05-09 10:18",
+    publishedAt: "09/05/2026 10:18",
     actor: "Mai (Quản trị viên)",
     summary: "Áp dụng giao diện mẫu Chuyên khoa Da liễu (Chỉ đổi giao diện)",
     isLive: false,
@@ -130,7 +130,7 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "v22",
     versionLabel: "v22",
-    publishedAt: "2026-05-07 16:45",
+    publishedAt: "07/05/2026 16:45",
     actor: "Hoa (Biên tập viên)",
     summary: "Cập nhật nội dung đầu trang và biểu tượng trang web",
     isLive: false,
@@ -139,7 +139,7 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "v21",
     versionLabel: "v21",
-    publishedAt: "2026-05-05 09:22",
+    publishedAt: "05/05/2026 09:22",
     actor: "Mai (Quản trị viên)",
     summary: "Bổ sung BS. Hà vào danh sách đội ngũ bác sĩ",
     isLive: false,
@@ -148,16 +148,16 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "v20",
     versionLabel: "v20",
-    publishedAt: "2026-05-03 11:10",
+    publishedAt: "03/05/2026 11:10",
     actor: "Mai (Quản trị viên)",
-    summary: "Liên kết tên miền riêng clinic-saigon.vn",
+    summary: "Liên kết tên miền riêng phongkhamantam.vn",
     isLive: false,
     canRestore: true
   }
 ] as const;
 
 export const builderPublishRetentionNote =
-  "Lưu trữ phiên bản trong 90 ngày gần nhất. Chỉ hỗ trợ khôi phục các phiên bản đã lưu bản sao đầy đủ.";
+  "Lưu trữ & khôi phục phiên bản trong 30 ngày gần nhất. Chỉ hỗ trợ khôi phục các phiên bản đã lưu bản sao đầy đủ.";
 
 const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHistoryDiffRow[]> = {
   live: [

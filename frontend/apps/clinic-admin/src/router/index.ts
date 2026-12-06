@@ -180,6 +180,7 @@ export const clinicAdminChildRoutes = [
   },
   {
     path: "website/domains",
+    alias: ["website/domain"],
     component: DomainSettingsPage,
     meta: {
       title: "Cài đặt Tên miền",
