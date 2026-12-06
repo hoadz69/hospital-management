@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import {
@@ -99,20 +100,7 @@ onMounted(async () => {
 
 <template>
   <main class="service-detail-public">
-    <nav class="site-nav" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chu</RouterLink>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking" @click="recordBookingIntent('pricing-nav')">Bang gia</RouterLink>
-      </div>
-      <RouterLink to="/booking" class="topbar-cta" @click="recordBookingIntent('topbar')">Dat lich ngay</RouterLink>
-    </nav>
+    <PublicSiteHeader @booking-click="recordBookingIntent('topbar')" />
 
     <div class="breadcrumb" aria-label="Duong dan">
       <RouterLink to="/">Trang chu</RouterLink>

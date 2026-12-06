@@ -4,6 +4,7 @@ import { mockTenant } from "@clinic-saas/shared-types";
 import type { StaffMember } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import { publicWebsiteClient, type PublicWebsiteSource } from "../services/publicWebsiteClient";
 
 type DoctorCard = {
@@ -196,19 +197,7 @@ function recordDoctorProfileIntent(doctor: DoctorCard) {
 
 <template>
   <main class="doctors-public">
-    <nav class="site-nav" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chu</RouterLink>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking" @click="recordDoctorTopbarBookingIntent">Dat lich</RouterLink>
-      </div>
-    </nav>
+    <PublicSiteHeader @booking-click="recordDoctorTopbarBookingIntent()" />
 
     <section class="page-heading" aria-labelledby="public-doctors-title">
       <div class="heading-kicker">

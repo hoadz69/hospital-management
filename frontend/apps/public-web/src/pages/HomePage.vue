@@ -4,6 +4,8 @@ import { mockTenant } from "@clinic-saas/shared-types";
 import type { ClinicService, StaffMember, WebsiteHomepageModule, WebsitePage, WebsitePageSection } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
+import PublicSiteFooter from "../components/PublicSiteFooter.vue";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
   buildHomepageDoctorCards,
   buildHomepageSpecialtyCards,
@@ -206,24 +208,11 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
 
 <template>
   <main class="public-home" :style="brandThemeStyle">
-    <nav class="topbar" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
-        <span aria-hidden="true">+</span>
-        <strong>{{ brandName }}</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chu</RouterLink>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <a href="#clinic">Phong kham</a>
-        <RouterLink to="/contact">Lien he</RouterLink>
-      </div>
-      <div class="topbar-actions">
-        <span class="language-pill">VN · EN</span>
-        <RouterLink to="/booking" class="button-link button-link-primary" @click="recordHomeBookingIntent('topbar')">Dat lich</RouterLink>
-      </div>
-    </nav>
+    <PublicSiteHeader
+      :brand-name="brandName"
+      :logo-url="settings?.logoUrl ?? null"
+      @booking-click="recordHomeBookingIntent('topbar')"
+    />
 
     <template v-for="mod in enabledModules" :key="mod.moduleKey">
       <template v-if="isHeroModule(mod.moduleKey)">
@@ -447,25 +436,13 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
       </section>
     </section>
 
-    <footer v-if="showFooterModule" id="contact" class="footer-main">
-      <div>
-        <strong>{{ brandName }}</strong>
-        <p>He thong dat lich online cho phong kham hien dai.</p>
-      </div>
-      <div>
-        <strong>Dich vu</strong>
-        <RouterLink to="/services">Danh sach dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking" @click="recordHomeBookingIntent('footer')">Dat lich</RouterLink>
-      </div>
-      <div>
-        <strong>Lien he</strong>
-        <a :href="`tel:${contactPhone}`">{{ contactPhone }}</a>
-        <a :href="`mailto:${contactEmail}`">{{ contactEmail }}</a>
-        <span>{{ contactAddress }}</span>
-      </div>
-      <p class="copyright">© 2026 ClinicOS · Multi-tenant Healthcare SaaS</p>
-    </footer>
+    <PublicSiteFooter
+      v-if="showFooterModule"
+      :brand-name="brandName"
+      :phone="contactPhone"
+      :email="contactEmail"
+      :address="contactAddress"
+    />
 
     <RouterLink to="/booking" class="booking-fab" aria-label="Dat lich nhanh" @click="recordHomeBookingIntent('fab')">DL</RouterLink>
   </main>

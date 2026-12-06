@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
   buildPublicContactInfo,
   publicContactFormFields,
@@ -71,15 +71,7 @@ function submitContactQuestion(event: Event) {
 
 <template>
   <main class="contact-page">
-    <nav class="contact-topbar" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-link">{{ brandName }} · Lien he</RouterLink>
-      <div>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Dat lich</RouterLink>
-      </div>
-    </nav>
+    <PublicSiteHeader :brand-name="brandName" />
 
     <section class="map-panel" aria-labelledby="contact-map-title">
       <div>

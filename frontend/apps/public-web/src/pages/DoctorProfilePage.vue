@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import type { StaffMember } from "@clinic-saas/shared-types";
 import {
   buildPublicDoctorProfile,
@@ -68,15 +69,7 @@ function recordDoctorProfileBookingIntent(source: string, slot?: string) {
 
 <template>
   <main class="doctor-profile-page">
-    <nav class="profile-topbar" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-link">ClinicOS · {{ profile?.name ?? "Ho so bac si" }}</RouterLink>
-      <div>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/booking" @click="recordDoctorProfileBookingIntent('Topbar booking')">Dat lich</RouterLink>
-      </div>
-    </nav>
+    <PublicSiteHeader @booking-click="recordDoctorProfileBookingIntent('Topbar booking')" />
 
     <p class="breadcrumb">
       <RouterLink to="/">Trang chu</RouterLink> / <RouterLink to="/doctors">Bac si</RouterLink> / {{ profile?.name ?? doctorId }}

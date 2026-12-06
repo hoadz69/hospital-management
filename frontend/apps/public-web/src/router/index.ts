@@ -1,37 +1,51 @@
 ﻿import { createRouter, createWebHistory } from "vue-router";
-import HomePage from "../pages/HomePage.vue";
-import ServicesPage from "../pages/ServicesPage.vue";
-import ServiceDetailPage from "../pages/ServiceDetailPage.vue";
-import BookingPage from "../pages/BookingPage.vue";
-import DoctorsPage from "../pages/DoctorsPage.vue";
-import DoctorProfilePage from "../pages/DoctorProfilePage.vue";
-import ContactPage from "../pages/ContactPage.vue";
-import SearchPage from "../pages/SearchPage.vue";
+import AboutPage from "../pages/AboutPage.vue";
+import AuthForgotPasswordPage from "../pages/AuthForgotPasswordPage.vue";
 import AuthLoginPage from "../pages/AuthLoginPage.vue";
 import AuthRegisterPage from "../pages/AuthRegisterPage.vue";
-import AuthForgotPasswordPage from "../pages/AuthForgotPasswordPage.vue";
 import AuthVerifyOtpPage from "../pages/AuthVerifyOtpPage.vue";
+import BlogDetailPage from "../pages/BlogDetailPage.vue";
+import BlogListPage from "../pages/BlogListPage.vue";
+import BookingPage from "../pages/BookingPage.vue";
+import ContactPage from "../pages/ContactPage.vue";
+import DoctorProfilePage from "../pages/DoctorProfilePage.vue";
+import DoctorsPage from "../pages/DoctorsPage.vue";
+import ErrorStatusPage from "../pages/ErrorStatusPage.vue";
+import FaqPage from "../pages/FaqPage.vue";
+import HomePage from "../pages/HomePage.vue";
 import PasswordSetupPage from "../pages/PasswordSetupPage.vue";
-import PatientDashboardPage from "../pages/PatientDashboardPage.vue";
 import PatientAppointmentsPage from "../pages/PatientAppointmentsPage.vue";
+import PatientDashboardPage from "../pages/PatientDashboardPage.vue";
 import PatientLabResultsPage from "../pages/PatientLabResultsPage.vue";
 import PatientMessagesPage from "../pages/PatientMessagesPage.vue";
+import PricingPage from "../pages/PricingPage.vue";
+import SearchPage from "../pages/SearchPage.vue";
+import ServiceDetailPage from "../pages/ServiceDetailPage.vue";
+import ServicesPage from "../pages/ServicesPage.vue";
 import { readClinicAdminSession } from "../services/clinicAdminSession";
+import { readPatientSession } from "../services/patientSession";
+import { getCachedPublicTenantStatus } from "../services/tenantStatusCache";
 import {
+  aboutRoutePath,
   authForgotPasswordRoutePath,
   authLoginRoutePath,
   authRegisterRoutePath,
   authVerifyOtpRoutePath,
+  blogDetailRoutePath,
+  blogListRoutePath,
   bookingRoutePath,
   contactRoutePath,
   doctorProfileRoutePath,
   doctorsRoutePath,
+  errorStatusRoutePath,
+  faqRoutePath,
   homeRoutePath,
   passwordSetupRoutePath,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath,
+  pricingRoutePath,
   searchRoutePath,
   serviceDetailRoutePath,
   servicesRoutePath
@@ -39,6 +53,7 @@ import {
 export * from "./paths";
 
 export const clinicAdminProtectedRouteMeta = { requiresClinicAdminSession: true } as const;
+export const patientProtectedRouteMeta = { requiresPatientSession: true } as const;
 
 export type ClinicAdminLoginRedirect = {
   path: typeof authLoginRoutePath;
@@ -51,6 +66,23 @@ export type ClinicAdminLoginRedirect = {
 export type ClinicAdminLogoutRedirect = {
   path: typeof authLoginRoutePath;
   query: {
+    tenantId?: string;
+  };
+};
+
+export type PatientLoginRedirect = {
+  path: typeof authLoginRoutePath;
+  query: {
+    tab: "patient";
+    redirect: string;
+    tenantId?: string;
+  };
+};
+
+export type PatientLogoutRedirect = {
+  path: typeof authLoginRoutePath;
+  query: {
+    tab: "patient";
     tenantId?: string;
   };
 };
@@ -69,6 +101,22 @@ export function buildClinicAdminLogoutRedirect(tenantId?: string): ClinicAdminLo
   };
 }
 
+export function buildPatientLoginRedirect(fullPath: string, tenantId?: string): PatientLoginRedirect {
+  return {
+    path: authLoginRoutePath,
+    query: tenantId
+      ? { tab: "patient", redirect: fullPath, tenantId }
+      : { tab: "patient", redirect: fullPath }
+  };
+}
+
+export function buildPatientLogoutRedirect(tenantId?: string): PatientLogoutRedirect {
+  return {
+    path: authLoginRoutePath,
+    query: tenantId ? { tab: "patient", tenantId } : { tab: "patient" }
+  };
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, _from, savedPosition) {
@@ -82,6 +130,10 @@ export const router = createRouter({
     {
       path: homeRoutePath,
       component: HomePage
+    },
+    {
+      path: aboutRoutePath,
+      component: AboutPage
     },
     {
       path: servicesRoutePath,
@@ -100,6 +152,22 @@ export const router = createRouter({
       component: DoctorProfilePage
     },
     {
+      path: pricingRoutePath,
+      component: PricingPage
+    },
+    {
+      path: blogListRoutePath,
+      component: BlogListPage
+    },
+    {
+      path: blogDetailRoutePath,
+      component: BlogDetailPage
+    },
+    {
+      path: faqRoutePath,
+      component: FaqPage
+    },
+    {
       path: bookingRoutePath,
       component: BookingPage
     },
@@ -110,6 +178,10 @@ export const router = createRouter({
     {
       path: searchRoutePath,
       component: SearchPage
+    },
+    {
+      path: errorStatusRoutePath,
+      component: ErrorStatusPage
     },
     {
       path: authLoginRoutePath,
@@ -134,40 +206,62 @@ export const router = createRouter({
     {
       path: patientDashboardRoutePath,
       component: PatientDashboardPage,
-      meta: clinicAdminProtectedRouteMeta
+      meta: patientProtectedRouteMeta
     },
     {
       path: patientAppointmentsRoutePath,
       component: PatientAppointmentsPage,
-      meta: clinicAdminProtectedRouteMeta
+      meta: patientProtectedRouteMeta
     },
     {
       path: patientLabResultsRoutePath,
       component: PatientLabResultsPage,
-      meta: clinicAdminProtectedRouteMeta
+      meta: patientProtectedRouteMeta
     },
     {
       path: patientMessagesRoutePath,
       component: PatientMessagesPage,
-      meta: clinicAdminProtectedRouteMeta
+      meta: patientProtectedRouteMeta
     },
     {
       path: "/:pathMatch(.*)*",
-      redirect: "/"
+      component: ErrorStatusPage
     }
   ]
 });
 
-router.beforeEach((to) => {
-  if (!to.meta.requiresClinicAdminSession) {
-    return true;
+router.beforeEach(async (to) => {
+  const isStatusOrAuthRoute = to.path.startsWith("/status") || to.path.startsWith("/auth");
+  if (!isStatusOrAuthRoute) {
+    try {
+      const tenantStatusEntry = await getCachedPublicTenantStatus();
+      if (tenantStatusEntry.source === "api" && tenantStatusEntry.status.isSuspended) {
+        return {
+          path: "/status/tenant-suspended"
+        };
+      }
+    } catch {
+      // Fail open to preserve local/offline rendering when status endpoint is unreachable
+    }
   }
 
-  if (readClinicAdminSession()) {
-    return true;
+  if (to.meta.requiresPatientSession) {
+    if (readPatientSession()) {
+      return true;
+    }
+
+    return buildPatientLoginRedirect(to.fullPath, readQueryValue(to.query.tenantId));
   }
 
-  return buildClinicAdminLoginRedirect(to.fullPath, readQueryValue(to.query.tenantId));
+  if (to.meta.requiresClinicAdminSession) {
+    if (readClinicAdminSession()) {
+      return true;
+    }
+
+    return buildClinicAdminLoginRedirect(to.fullPath, readQueryValue(to.query.tenantId));
+  }
+
+  return true;
 });
 
 function readQueryValue(value: unknown): string | undefined {

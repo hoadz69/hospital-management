@@ -1,64 +1,121 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
+import type { PatientRegisterResponse } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 import {
   publicAuthRegisterFields,
   publicAuthRegisterPlanChip,
   publicAuthRegisterTrustNotes
 } from "../components/publicAuthRegisterModel";
+import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
+import { publicIdentityClient } from "../services/publicIdentityClient";
 
-type RegisterDraft = {
-  fullName: string;
-  email: string;
-  phone: string;
-  clinicName: string;
-  acceptedTerms: boolean;
-  backendScope: string;
-};
-
+const route = useRoute();
 const formValues = ref<Record<string, string>>({
   fullName: "",
   email: "",
   phone: "",
   password: "",
-  confirmPassword: "",
-  clinicName: ""
+  confirmPassword: ""
 });
 const acceptedTerms = ref(false);
 const registerStatus = ref("");
-const registerDraft = ref<RegisterDraft | null>(null);
+const registerError = ref("");
+const isSubmitting = ref(false);
+const registerResult = ref<PatientRegisterResponse | null>(null);
+const resolvedTenantId = ref<string>(
+  (typeof route.query.tenantId === "string" ? route.query.tenantId.trim() : "")
+    || import.meta.env.VITE_PUBLIC_TENANT_ID
+    || import.meta.env.VITE_CLINIC_TENANT_ID
+    || ""
+);
 
-const requiredFields = computed(() => publicAuthRegisterFields.filter((field) => field.required).length);
+const patientFields = computed(() =>
+  publicAuthRegisterFields.filter((field) => field.id !== "clinicName")
+);
 
-function submitRegister() {
-  registerDraft.value = {
-    fullName: formValues.value.fullName.trim() || "Chua nhap ho ten",
-    email: formValues.value.email.trim() || "Chua nhap email",
-    phone: formValues.value.phone.trim() || "Chua nhap so dien thoai",
-    clinicName: formValues.value.clinicName.trim() || "Chua nhap ten phong kham",
-    acceptedTerms: acceptedTerms.value,
-    backendScope: "Identity registration, tenant provisioning, email verify va onboarding session van la backend/provider slice sau."
-  };
-  registerStatus.value =
-    "Dang cho Identity Service. Chua tao tenant, phien dang nhap, email verify hay chuyen trang.";
+const verifyOtpLink = computed(() => {
+  if (!registerResult.value) {
+    return "/auth/verify-otp";
+  }
+  const params = new URLSearchParams({
+    purpose: "register_verify",
+    email: registerResult.value.email
+  });
+  if (registerResult.value.devSandboxOtp) {
+    params.set("otp", registerResult.value.devSandboxOtp);
+  }
+  if (resolvedTenantId.value) {
+    params.set("tenantId", resolvedTenantId.value);
+  }
+  return `/auth/verify-otp?${params.toString()}`;
+});
+
+async function submitRegister() {
+  registerStatus.value = "";
+  registerError.value = "";
+
+  const password = formValues.value.password ?? "";
+  const confirmPassword = formValues.value.confirmPassword ?? "";
+  if (password.length < 8) {
+    registerError.value = "Mật khẩu phải có ít nhất 8 ký tự.";
+    return;
+  }
+  if (password !== confirmPassword) {
+    registerError.value = "Mật khẩu xác nhận không khớp.";
+    return;
+  }
+
+  const tenantId = resolvedTenantId.value || (await resolveAuthTenantId(route.query.tenantId));
+  resolvedTenantId.value = tenantId;
+  if (!tenantId) {
+    registerError.value = "Thiếu tenantId để đăng ký tài khoản bệnh nhân.";
+    return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    const response = await publicIdentityClient.patientRegister(tenantId, {
+      fullName: formValues.value.fullName.trim(),
+      email: formValues.value.email.trim(),
+      phone: formValues.value.phone.trim() || null,
+      password
+    });
+    registerResult.value = response;
+    registerStatus.value = `Đã tạo tài khoản cho ${response.email}. Vui lòng nhập mã OTP 6 chữ số để kích hoạt Cổng bệnh nhân.`;
+  } catch (error) {
+    registerError.value = extractApiErrorMessage(error, "Không thể đăng ký tài khoản lúc này.");
+  } finally {
+    isSubmitting.value = false;
+  }
 }
+
+onMounted(async () => {
+  if (!resolvedTenantId.value) {
+    try {
+      resolvedTenantId.value = await resolveAuthTenantId(route.query.tenantId);
+    } catch {
+      // Keep empty
+    }
+  }
+});
 </script>
 
 <template>
   <main class="auth-register-page">
     <section class="brand-panel" aria-labelledby="register-brand-title">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
-        <span aria-hidden="true"></span>
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chủ ClinicOS">
+        <span aria-hidden="true">+</span>
         <strong>ClinicOS</strong>
       </RouterLink>
 
       <div class="brand-copy">
-        <p>Clinic onboarding</p>
-        <h1 id="register-brand-title">Tao tai khoan moi trong 2 phut</h1>
-        <span>{{ publicAuthRegisterPlanChip }} cho phong kham moi, khong can cau hinh thanh toan truoc.</span>
+        <p>Cổng bệnh nhân trực tuyến</p>
+        <h1 id="register-brand-title">Tạo tài khoản bệnh nhân trong 60 giây</h1>
+        <span>{{ publicAuthRegisterPlanChip }} — Đặt lịch khám, xem kết quả xét nghiệm và nhắn tin với bác sĩ.</span>
       </div>
 
-      <div class="trust-list" aria-label="Dieu kien kich hoat">
+      <div class="trust-list" aria-label="Quyền lợi tài khoản">
         <article v-for="note in publicAuthRegisterTrustNotes" :key="note">
           <span aria-hidden="true"></span>
           <p>{{ note }}</p>
@@ -68,15 +125,15 @@ function submitRegister() {
 
     <section class="form-panel" aria-labelledby="register-title">
       <div class="form-shell">
-        <RouterLink to="/" class="back-link">Quay lai website</RouterLink>
+        <RouterLink to="/" class="back-link">← Quay lại website</RouterLink>
         <div class="form-heading">
-          <p>{{ publicAuthRegisterPlanChip }}</p>
-          <h2 id="register-title">Dang ky tai khoan</h2>
+          <p>Đăng ký thành viên</p>
+          <h2 id="register-title">Tạo tài khoản bệnh nhân</h2>
         </div>
 
         <form class="register-form" @submit.prevent="submitRegister">
           <div class="field-grid">
-            <label v-for="field in publicAuthRegisterFields" :key="field.id" :for="`auth-register-${field.id}`">
+            <label v-for="field in patientFields" :key="field.id" :for="`auth-register-${field.id}`">
               <span>{{ field.label }}{{ field.required ? " *" : "" }}</span>
               <input
                 :id="`auth-register-${field.id}`"
@@ -86,32 +143,46 @@ function submitRegister() {
                 :autocomplete="field.autocomplete"
                 :placeholder="field.placeholder"
                 :required="field.required"
+                :disabled="isSubmitting"
               />
             </label>
           </div>
 
           <label class="terms-row">
-            <input v-model="acceptedTerms" type="checkbox" required />
-            <span>Dong y Dieu khoan va Chinh sach bao mat</span>
+            <input v-model="acceptedTerms" type="checkbox" required :disabled="isSubmitting" />
+            <span>Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật dữ liệu y tế</span>
           </label>
 
-          <button type="submit" class="primary-action">Tao tai khoan</button>
+          <button type="submit" class="primary-action" :disabled="isSubmitting">
+            {{ isSubmitting ? "Đang tạo tài khoản..." : "Đăng ký & Nhận mã OTP" }}
+          </button>
         </form>
 
-        <p class="form-note">{{ requiredFields }} truong bat buoc duoc chuan bi cho Identity Service.</p>
-        <p v-if="registerStatus" class="register-status" role="status" aria-live="polite">{{ registerStatus }}</p>
+        <p v-if="registerStatus" class="register-status success" role="status" aria-live="polite">{{ registerStatus }}</p>
+        <p v-if="registerError" class="register-status error" role="alert">{{ registerError }}</p>
 
-        <section v-if="registerDraft" class="register-draft-card" aria-labelledby="register-draft-title">
-          <p>Local registration draft</p>
-          <h3 id="register-draft-title">{{ registerDraft.clinicName }}</h3>
-          <span>{{ registerDraft.fullName }} · {{ registerDraft.email }} · {{ registerDraft.phone }}</span>
-          <small>Terms: {{ registerDraft.acceptedTerms ? "accepted" : "not accepted" }}</small>
-          <strong>{{ registerDraft.backendScope }}</strong>
+        <!-- Dev Sandbox OTP Banner -->
+        <section v-if="registerResult" class="sandbox-otp-banner" aria-labelledby="sandbox-otp-title">
+          <div class="banner-head">
+            <span>{{ registerResult.deliveryMode === "dev-sandbox" ? "DEV SANDBOX OTP" : "XÁC THỰC OTP" }}</span>
+            <small>Hết hạn lúc {{ new Date(registerResult.expiresAtUtc).toLocaleTimeString("vi-VN") }}</small>
+          </div>
+          <h3 id="sandbox-otp-title">
+            {{
+              registerResult.devSandboxOtp
+                ? `Mã OTP dùng thử: ${registerResult.devSandboxOtp}`
+                : `Đã gửi mã OTP tới ${registerResult.email}`
+            }}
+          </h3>
+          <p>Email: <strong>{{ registerResult.email }}</strong> · Trạng thái: {{ registerResult.status }}</p>
+          <RouterLink :to="verifyOtpLink" class="otp-continue-btn">
+            Nhập OTP xác thực ngay →
+          </RouterLink>
         </section>
 
         <p class="login-link">
-          Da co tai khoan?
-          <RouterLink to="/auth/login">Dang nhap</RouterLink>
+          Đã có tài khoản?
+          <RouterLink to="/auth/login?tab=patient">Đăng nhập ngay</RouterLink>
         </p>
       </div>
     </section>
@@ -121,294 +192,266 @@ function submitRegister() {
 <style scoped>
 .auth-register-page {
   display: grid;
-  grid-template-columns: minmax(420px, 640px) minmax(0, 1fr);
+  grid-template-columns: minmax(400px, 560px) minmax(0, 1fr);
   min-height: 100vh;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  background: #F8FAFC;
+  color: #0F172A;
   font-family: var(--font-family-sans);
 }
 
-.brand-panel,
-.form-panel,
-.brand-copy,
-.form-shell,
-.form-heading,
-.register-form,
-.trust-list,
-.trust-list article,
-.field-grid label {
-  display: grid;
-}
-
 .brand-panel {
+  display: grid;
   align-content: space-between;
-  gap: var(--space-10);
-  padding: clamp(32px, 6vw, 72px);
-  background:
-    linear-gradient(145deg, var(--color-brand-primary), color-mix(in srgb, var(--color-brand-primary) 82%, var(--color-admin-sidebar))),
-    var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.brand-mark,
-.back-link,
-.login-link a {
-  text-decoration: none;
+  gap: 32px;
+  padding: clamp(32px, 5vw, 60px);
+  background: linear-gradient(145deg, #0D7A72, #0F172A);
+  color: #FFFFFF;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  width: fit-content;
-  color: var(--color-on-brand);
+  gap: 10px;
+  color: #FFFFFF;
   font-size: 18px;
   font-weight: 900;
+  text-decoration: none;
 }
 
-.brand-mark > span {
+.brand-mark span {
+  display: inline-grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--color-on-brand) 42%, transparent);
-  border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--color-on-brand) 18%, transparent);
-}
-
-.brand-copy {
-  gap: var(--space-4);
-  max-width: 520px;
-}
-
-.brand-copy p,
-.brand-copy h1,
-.brand-copy span,
-.trust-list p,
-.form-heading p,
-.form-heading h2,
-.form-note,
-.register-status,
-.register-draft-card p,
-.register-draft-card h3,
-.register-draft-card span,
-.register-draft-card small,
-.register-draft-card strong,
-.login-link {
-  margin: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .brand-copy p {
-  font-size: 14px;
-  font-weight: 850;
+  margin: 0 0 10px;
+  color: #5EEAD4;
+  font-size: 13px;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
 .brand-copy h1 {
-  font-size: clamp(34px, 4vw, var(--text-display-size));
-  line-height: 1.12;
-  font-weight: var(--text-display-weight);
+  margin: 0 0 12px;
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.15;
 }
 
-.brand-copy span,
-.trust-list p {
-  color: color-mix(in srgb, var(--color-on-brand) 78%, transparent);
+.brand-copy span {
+  color: rgba(255, 255, 255, 0.8);
   font-size: 15px;
-  line-height: 24px;
+  line-height: 23px;
 }
 
 .trust-list {
-  gap: var(--space-4);
+  display: grid;
+  gap: 12px;
 }
 
 .trust-list article {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--color-on-brand) 24%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-on-brand) 12%, transparent);
-  padding: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .trust-list article > span {
-  width: 12px;
-  height: 12px;
-  margin-top: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-accent);
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #5EEAD4;
+  flex-shrink: 0;
+}
+
+.trust-list p {
+  margin: 0;
+  font-size: 14px;
 }
 
 .form-panel {
-  align-items: center;
-  justify-items: center;
-  padding: clamp(24px, 6vw, 72px);
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 5vw, 56px);
 }
 
 .form-shell {
-  width: min(100%, 560px);
-  gap: var(--space-6);
+  width: min(100%, 540px);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: clamp(24px, 4vw, 36px);
+  display: grid;
+  gap: 20px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
 }
 
 .back-link,
 .login-link a {
-  color: var(--color-brand-primary);
+  color: #0D7A72;
+  font-weight: 700;
   font-size: 14px;
-  font-weight: 850;
+  text-decoration: none;
 }
 
-.form-heading {
-  gap: var(--space-2);
-}
-
-.form-heading p,
-.form-note,
-.register-status,
-.register-draft-card span,
-.register-draft-card small,
-.register-draft-card strong,
-.login-link {
-  color: var(--color-text-secondary);
-  font-size: 15px;
-  line-height: 24px;
+.form-heading p {
+  margin: 0 0 4px;
+  color: #64748B;
+  font-size: 14px;
 }
 
 .form-heading h2 {
-  font-size: var(--text-headline-size);
-  line-height: var(--text-headline-line-height);
+  margin: 0;
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-size: 28px;
 }
 
 .register-form {
-  gap: var(--space-4);
+  display: grid;
+  gap: 16px;
 }
 
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 14px;
 }
 
 .field-grid label {
-  gap: var(--space-2);
+  display: grid;
+  gap: 6px;
 }
 
-.field-grid label:last-child {
+.field-grid label:first-child {
   grid-column: 1 / -1;
 }
 
 .field-grid span,
 .terms-row span {
-  color: var(--color-text-secondary);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
+  color: #334155;
 }
 
 .field-grid input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
   font: inherit;
-  min-height: 48px;
-  padding: 0 var(--space-4);
 }
 
 .terms-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-}
-
-.terms-row input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--color-brand-primary);
-}
-
-.field-grid input:focus-visible,
-.terms-row input:focus-visible,
-.primary-action:focus-visible,
-.back-link:focus-visible,
-.login-link a:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
-  outline-offset: 3px;
+  gap: 10px;
 }
 
 .primary-action {
   min-height: 48px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
+  border-radius: 12px;
+  background: #0D7A72;
+  color: #FFFFFF;
   font: inherit;
-  font-weight: 900;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .register-status {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-muted);
-  padding: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
 }
 
-.register-draft-card {
+.register-status.success {
+  background: #F0FDF4;
+  border: 1px solid #86EFAC;
+  color: #166534;
+}
+
+.register-status.error {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+}
+
+.sandbox-otp-banner {
+  background: #F0FDFA;
+  border: 1px solid #5EEAD4;
+  border-radius: 14px;
+  padding: 16px 18px;
   display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-3) var(--space-4);
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+  gap: 8px;
 }
 
-.register-draft-card p {
-  color: var(--color-status-info);
+.banner-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.banner-head span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #0D7A72;
+  color: #FFFFFF;
   font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
+  font-weight: 800;
 }
 
-.register-draft-card h3 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-}
-
-.register-draft-card span,
-.register-draft-card small,
-.register-draft-card strong {
+.banner-head small {
+  color: #475569;
   font-size: 12px;
-  line-height: 18px;
 }
 
-.register-draft-card strong {
-  color: var(--color-text-primary);
+.sandbox-otp-banner h3 {
+  margin: 0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 18px;
+  color: #0F172A;
+}
+
+.sandbox-otp-banner p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #334155;
+}
+
+.otp-continue-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 10px;
+  background: #0D7A72;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  margin-top: 4px;
 }
 
 .login-link {
+  margin: 0;
   text-align: center;
+  color: #475569;
+  font-size: 14px;
 }
 
 @media (max-width: 860px) {
-  .auth-register-page {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-panel {
-    padding: 28px 20px;
-  }
-
-  .brand-copy h1 {
-    font-size: 30px;
-  }
-
-  .form-panel {
-    padding: 28px 20px 44px;
-  }
-
+  .auth-register-page,
   .field-grid {
     grid-template-columns: 1fr;
   }

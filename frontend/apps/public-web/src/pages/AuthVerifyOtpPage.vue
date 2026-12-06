@@ -1,107 +1,302 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { RouterLink } from "vue-router";
-import {
-  publicAuthVerifyOtpActions,
-  publicAuthVerifyOtpDigits,
-  publicAuthVerifyOtpRecipient,
-  publicAuthVerifyOtpStatusMessages
-} from "../components/publicAuthVerifyOtpModel";
+import type { PatientOtpPurpose } from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { publicAuthVerifyOtpDigits } from "../components/publicAuthVerifyOtpModel";
+import { patientDashboardRoutePath } from "../router/paths";
+import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
+import { publicIdentityClient } from "../services/publicIdentityClient";
+import { storePatientSession } from "../services/patientSession";
 
-type OtpActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
+const route = useRoute();
+const router = useRouter();
 
-const otpDigits = ref<string[]>([...publicAuthVerifyOtpDigits]);
+function readQueryString(key: string): string {
+  const val = route.query[key];
+  return typeof val === "string" ? val.trim() : "";
+}
+
+function initialPurpose(): PatientOtpPurpose {
+  const raw = readQueryString("purpose");
+  if (raw === "password_reset" || raw === "login_otp" || raw === "register_verify") {
+    return raw;
+  }
+  return "register_verify";
+}
+
+function initialOtpDigits(): string[] {
+  const prefill = readQueryString("otp").replace(/\D/g, "").slice(0, 6);
+  if (prefill.length === 6) {
+    return prefill.split("");
+  }
+  return [...publicAuthVerifyOtpDigits];
+}
+
+const purpose = ref<PatientOtpPurpose>(initialPurpose());
+const email = ref<string>(readQueryString("email"));
+const otpDigits = ref<string[]>(initialOtpDigits());
+const sandboxOtp = ref<string>(readQueryString("otp"));
+const newPassword = ref("");
+const confirmNewPassword = ref("");
 const otpStatus = ref("");
-const otpActionDraft = ref<OtpActionDraft | null>(null);
+const otpError = ref("");
+const isSubmitting = ref(false);
+const isResending = ref(false);
+const resolvedTenantId = ref<string>(
+  readQueryString("tenantId")
+    || import.meta.env.VITE_PUBLIC_TENANT_ID
+    || import.meta.env.VITE_CLINIC_TENANT_ID
+    || ""
+);
+
+const otpCode = computed(() => otpDigits.value.join(""));
 
 function updateDigit(index: number, value: string) {
-  otpDigits.value[index] = value.replace(/\D/g, "").slice(0, 1);
+  const clean = value.replace(/\D/g, "");
+  if (clean.length > 1) {
+    const chars = clean.slice(0, 6).split("");
+    for (let i = 0; i < 6; i += 1) {
+      otpDigits.value[i] = chars[i] ?? "";
+    }
+    return;
+  }
+  otpDigits.value[index] = clean.slice(0, 1);
 }
 
-function submitOtp() {
-  otpActionDraft.value = {
-    label: "Local OTP confirmation",
-    title: otpDigits.value.join(""),
-    detail: `Recipient ${publicAuthVerifyOtpRecipient}.`,
-    backendScope: "Identity OTP verify API, session issue va audit persistence van la backend slice sau."
-  };
-  otpStatus.value = publicAuthVerifyOtpStatusMessages.confirm;
+function applySandboxOtp() {
+  const digits = sandboxOtp.value.replace(/\D/g, "").slice(0, 6);
+  if (digits.length === 6) {
+    otpDigits.value = digits.split("");
+  }
 }
 
-function handleSecondaryAction(actionId: "resend" | "email") {
-  otpActionDraft.value = {
-    label: actionId === "resend" ? "Local OTP resend" : "Local email fallback",
-    title: publicAuthVerifyOtpStatusMessages[actionId],
-    detail: `Recipient ${publicAuthVerifyOtpRecipient}.`,
-    backendScope: "OTP resend/email fallback provider delivery van la Identity/provider slice sau."
-  };
-  otpStatus.value = publicAuthVerifyOtpStatusMessages[actionId];
+async function submitOtp() {
+  otpStatus.value = "";
+  otpError.value = "";
+
+  const cleanEmail = email.value.trim();
+  if (!cleanEmail) {
+    otpError.value = "Vui lòng nhập email tài khoản.";
+    return;
+  }
+  if (otpCode.value.length !== 6) {
+    otpError.value = "Vui lòng nhập đủ 6 chữ số OTP.";
+    return;
+  }
+  if (purpose.value === "password_reset") {
+    if (newPassword.value.length < 8) {
+      otpError.value = "Mật khẩu mới phải có ít nhất 8 ký tự.";
+      return;
+    }
+    if (newPassword.value !== confirmNewPassword.value) {
+      otpError.value = "Mật khẩu xác nhận không khớp.";
+      return;
+    }
+  }
+
+  const tenantId = resolvedTenantId.value || (await resolveAuthTenantId(route.query.tenantId));
+  resolvedTenantId.value = tenantId;
+  if (!tenantId) {
+    otpError.value = "Thiếu tenantId để xác thực OTP.";
+    return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    const response = await publicIdentityClient.patientVerifyOtp(tenantId, {
+      email: cleanEmail,
+      purpose: purpose.value,
+      otpCode: otpCode.value,
+      newPassword: purpose.value === "password_reset" ? newPassword.value : null
+    });
+
+    if (purpose.value === "password_reset") {
+      otpStatus.value = response.passwordUpdated
+        ? "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bây giờ."
+        : "Xác thực OTP thành công.";
+      setTimeout(() => {
+        void router.push("/auth/login?tab=patient");
+      }, 1200);
+      return;
+    }
+
+    const session = storePatientSession(response);
+    if (session) {
+      otpStatus.value = `Xác thực thành công cho ${session.email}. Đang chuyển vào Cổng bệnh nhân...`;
+      await router.push(patientDashboardRoutePath);
+      return;
+    }
+
+    otpStatus.value = "Xác thực OTP thành công. Vui lòng đăng nhập để vào Cổng bệnh nhân.";
+  } catch (error) {
+    otpError.value = extractApiErrorMessage(error, "Mã OTP không hợp lệ hoặc đã hết hạn.");
+  } finally {
+    isSubmitting.value = false;
+  }
 }
+
+async function resendResetOtp() {
+  otpStatus.value = "";
+  otpError.value = "";
+  const cleanEmail = email.value.trim();
+  if (!cleanEmail) {
+    otpError.value = "Nhập email trước khi gửi lại OTP.";
+    return;
+  }
+
+  const tenantId = resolvedTenantId.value || (await resolveAuthTenantId(route.query.tenantId));
+  resolvedTenantId.value = tenantId;
+  if (!tenantId) {
+    otpError.value = "Thiếu tenantId.";
+    return;
+  }
+
+  isResending.value = true;
+  try {
+    const res = await publicIdentityClient.patientForgotPassword(tenantId, { email: cleanEmail });
+    if (res.devSandboxOtp) {
+      sandboxOtp.value = res.devSandboxOtp;
+      applySandboxOtp();
+    }
+    otpStatus.value = res.message || "Đã tạo mã OTP mới.";
+  } catch (error) {
+    otpError.value = extractApiErrorMessage(error, "Không thể gửi lại OTP lúc này.");
+  } finally {
+    isResending.value = false;
+  }
+}
+
+onMounted(async () => {
+  if (!resolvedTenantId.value) {
+    try {
+      resolvedTenantId.value = await resolveAuthTenantId(route.query.tenantId);
+    } catch {
+      // Ignore
+    }
+  }
+});
 </script>
 
 <template>
   <main class="auth-otp-page">
     <section class="otp-card" aria-labelledby="otp-title">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
-        <span aria-hidden="true"></span>
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chủ ClinicOS">
+        <span aria-hidden="true">+</span>
         <strong>ClinicOS</strong>
       </RouterLink>
 
       <div class="otp-badge" aria-hidden="true">OTP</div>
 
       <div class="heading-copy">
-        <p>Bao mat tai khoan</p>
-        <h1 id="otp-title">Xac thuc OTP</h1>
-        <span>Ma da gui den {{ publicAuthVerifyOtpRecipient }}</span>
+        <p>Bảo mật tài khoản</p>
+        <h1 id="otp-title">Xác thực mã OTP</h1>
+        <span>
+          {{
+            purpose === "password_reset"
+              ? "Nhập mã OTP 6 chữ số và thiết lập mật khẩu mới."
+              : "Nhập mã OTP 6 chữ số để kích hoạt tài khoản Cổng bệnh nhân."
+          }}
+        </span>
       </div>
 
+      <!-- Dev Sandbox OTP Info Banner -->
+      <section v-if="sandboxOtp" class="sandbox-otp-banner" aria-label="Dev Sandbox OTP">
+        <div>
+          <strong>DEV SANDBOX OTP: {{ sandboxOtp }}</strong>
+          <span>Mã OTP dùng thử được cấp từ chế độ dev-sandbox (không cần SMS/SMTP).</span>
+        </div>
+        <button type="button" @click="applySandboxOtp">Điền nhanh OTP</button>
+      </section>
+
       <form class="otp-form" @submit.prevent="submitOtp">
+        <div class="purpose-row">
+          <button
+            type="button"
+            :class="{ active: purpose === 'register_verify' }"
+            @click="purpose = 'register_verify'"
+          >
+            Kích hoạt tài khoản
+          </button>
+          <button
+            type="button"
+            :class="{ active: purpose === 'password_reset' }"
+            @click="purpose = 'password_reset'"
+          >
+            Đặt lại mật khẩu
+          </button>
+        </div>
+
+        <label class="field-block" for="otp-email-input">
+          <span>Email tài khoản</span>
+          <input
+            id="otp-email-input"
+            v-model="email"
+            type="email"
+            placeholder="benhnhan@email.com"
+            required
+            :disabled="isSubmitting"
+          />
+        </label>
+
         <fieldset>
-          <legend>Nhap ma xac thuc gom 6 chu so</legend>
+          <legend>Nhập mã xác thực gồm 6 chữ số</legend>
           <div class="otp-grid">
             <input
               v-for="(_, index) in otpDigits"
               :key="index"
               :value="otpDigits[index]"
-              :aria-label="`Chu so OTP ${index + 1}`"
+              :aria-label="`Chữ số OTP ${index + 1}`"
               inputmode="numeric"
               autocomplete="one-time-code"
-              maxlength="1"
+              maxlength="6"
+              :disabled="isSubmitting"
               @input="updateDigit(index, ($event.target as HTMLInputElement).value)"
             />
           </div>
         </fieldset>
 
-        <button type="submit">Xac nhan</button>
+        <template v-if="purpose === 'password_reset'">
+          <label class="field-block" for="otp-new-password">
+            <span>Mật khẩu mới (tối thiểu 8 ký tự)</span>
+            <input
+              id="otp-new-password"
+              v-model="newPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Nhập mật khẩu mới"
+              required
+              :disabled="isSubmitting"
+            />
+          </label>
+          <label class="field-block" for="otp-confirm-password">
+            <span>Xác nhận mật khẩu mới</span>
+            <input
+              id="otp-confirm-password"
+              v-model="confirmNewPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Nhập lại mật khẩu mới"
+              required
+              :disabled="isSubmitting"
+            />
+          </label>
+        </template>
+
+        <button type="submit" class="submit-btn" :disabled="isSubmitting">
+          {{ isSubmitting ? "Đang xác thực..." : "Xác nhận OTP" }}
+        </button>
       </form>
 
-      <div class="secondary-actions" aria-label="Tuy chon xac thuc OTP">
-        <button
-          v-for="action in publicAuthVerifyOtpActions"
-          :key="action.id"
-          type="button"
-          @click="handleSecondaryAction(action.id)"
-        >
-          <span>{{ action.label }}</span>
-          <small>{{ action.helper }}</small>
+      <div v-if="purpose === 'password_reset'" class="secondary-actions">
+        <button type="button" :disabled="isResending" @click="resendResetOtp">
+          {{ isResending ? "Đang gửi lại..." : "Gửi lại mã OTP khôi phục" }}
         </button>
       </div>
 
-      <p v-if="otpStatus" class="otp-status" role="status" aria-live="polite">{{ otpStatus }}</p>
+      <p v-if="otpStatus" class="otp-status success" role="status" aria-live="polite">{{ otpStatus }}</p>
+      <p v-if="otpError" class="otp-status error" role="alert">{{ otpError }}</p>
 
-      <section v-if="otpActionDraft" class="otp-draft-card" aria-labelledby="otp-draft-title">
-        <p>{{ otpActionDraft.label }}</p>
-        <h2 id="otp-draft-title">{{ otpActionDraft.title }}</h2>
-        <span>{{ otpActionDraft.detail }}</span>
-        <small>{{ otpActionDraft.backendScope }}</small>
-      </section>
-
-      <RouterLink to="/auth/login" class="back-link">Quay lai dang nhap</RouterLink>
+      <RouterLink to="/auth/login?tab=patient" class="back-link">← Quay lại đăng nhập</RouterLink>
     </section>
   </main>
 </template>
@@ -111,30 +306,22 @@ function handleSecondaryAction(actionId: "resend" | "email") {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: clamp(24px, 6vw, 72px);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-brand-accent) 10%, var(--color-surface-page)), var(--color-surface-page)),
-    var(--color-surface-page);
-  color: var(--color-text-primary);
+  padding: clamp(24px, 6vw, 64px);
+  background: linear-gradient(180deg, #F0FDFA 0%, #F8FAFC 100%);
+  color: #0F172A;
   font-family: var(--font-family-sans);
 }
 
-.otp-card,
-.heading-copy,
-.otp-form,
-.secondary-actions {
-  display: grid;
-}
-
 .otp-card {
-  width: min(100%, 600px);
+  width: min(100%, 560px);
+  display: grid;
   justify-items: center;
-  gap: var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-2);
-  padding: clamp(28px, 5vw, 56px);
+  gap: 18px;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  background: #FFFFFF;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+  padding: clamp(28px, 5vw, 48px);
   text-align: center;
 }
 
@@ -146,218 +333,244 @@ function handleSecondaryAction(actionId: "resend" | "email") {
 .brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-primary);
+  gap: 10px;
+  color: #0F172A;
   font-size: 18px;
   font-weight: 900;
 }
 
 .brand-mark span {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #0D7A72;
+  color: #FFFFFF;
 }
 
 .otp-badge {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-brand-primary) 14%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-  font-size: 14px;
-  font-weight: 950;
-  letter-spacing: 0;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0D7A72;
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .heading-copy {
-  gap: var(--space-2);
-  max-width: 440px;
-}
-
-.heading-copy p,
-.heading-copy h1,
-.heading-copy span,
-.otp-status,
-.otp-form fieldset,
-.otp-form legend,
-.secondary-actions small {
-  margin: 0;
+  display: grid;
+  gap: 6px;
 }
 
 .heading-copy p {
-  color: var(--color-brand-primary);
-  font-size: 13px;
-  font-weight: 900;
+  margin: 0;
+  color: #0D7A72;
+  font-size: 12px;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
 .heading-copy h1 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
   font-size: 28px;
-  line-height: 36px;
 }
 
-.heading-copy span,
-.otp-status,
-.otp-draft-card span,
-.otp-draft-card small,
-.otp-form legend,
-.secondary-actions small {
-  color: var(--color-text-secondary);
+.heading-copy span {
+  color: #475569;
+  font-size: 14.5px;
+}
+
+.sandbox-otp-banner {
+  width: 100%;
+  box-sizing: border-box;
+  background: #F0FDFA;
+  border: 1px solid #5EEAD4;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+
+.sandbox-otp-banner strong {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
   font-size: 15px;
-  line-height: 24px;
+  color: #0F172A;
+}
+
+.sandbox-otp-banner span {
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.sandbox-otp-banner button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #0D7A72;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .otp-form {
   width: 100%;
-  gap: var(--space-4);
+  display: grid;
+  gap: 16px;
+}
+
+.purpose-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  background: #F1F5F9;
+  border-radius: 10px;
+}
+
+.purpose-row button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.purpose-row button.active {
+  background: #FFFFFF;
+  color: #0D7A72;
+}
+
+.field-block {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.field-block span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.field-block input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  font: inherit;
 }
 
 .otp-form fieldset {
-  display: grid;
-  gap: var(--space-4);
-  width: 100%;
-  min-inline-size: 0;
   border: 0;
   padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.otp-form legend {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
 }
 
 .otp-grid {
   display: grid;
-  grid-template-columns: repeat(6, 44px);
+  grid-template-columns: repeat(6, 46px);
   justify-content: center;
-  gap: var(--space-3);
+  gap: 8px;
 }
 
 .otp-grid input {
-  width: 44px;
-  height: 56px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  width: 46px;
+  height: 54px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
   font: inherit;
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 800;
   text-align: center;
 }
 
-.otp-form button,
-.secondary-actions button {
+.submit-btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: #0D7A72;
+  color: #FFFFFF;
   font: inherit;
+  font-weight: 800;
   cursor: pointer;
 }
 
-.otp-form button {
-  min-height: 48px;
-  border: 0;
-  border-radius: var(--radius-button);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
-  font-weight: 900;
-}
-
-.secondary-actions {
-  width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
 .secondary-actions button {
-  display: grid;
-  gap: var(--space-1);
-  min-height: 72px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  padding: var(--space-3);
-  text-align: left;
-}
-
-.secondary-actions span {
-  color: var(--color-brand-primary);
-  font-weight: 900;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0D7A72;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .otp-status {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-muted);
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-}
-
-.otp-draft-card {
-  width: 100%;
-  box-sizing: border-box;
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-3) var(--space-4);
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-  text-align: left;
-}
-
-.otp-draft-card p,
-.otp-draft-card h2,
-.otp-draft-card span,
-.otp-draft-card small {
   margin: 0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  text-align: left;
 }
 
-.otp-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
+.otp-status.success {
+  background: #F0FDF4;
+  border: 1px solid #86EFAC;
+  color: #166534;
 }
 
-.otp-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
+.otp-status.error {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
 }
 
 .back-link {
-  color: var(--color-brand-primary);
+  color: #0D7A72;
   font-size: 14px;
-  font-weight: 850;
+  font-weight: 700;
 }
 
-.otp-grid input:focus-visible,
-.otp-form button:focus-visible,
-.secondary-actions button:focus-visible,
-.brand-mark:focus-visible,
-.back-link:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
-  outline-offset: 3px;
-}
-
-@media (max-width: 560px) {
-  .auth-otp-page {
-    padding: 20px;
-  }
-
-  .otp-card {
-    padding: 28px 20px;
-  }
-
+@media (max-width: 480px) {
   .otp-grid {
-    gap: var(--space-2);
+    grid-template-columns: repeat(6, 40px);
+    gap: 6px;
   }
 
-  .secondary-actions {
-    grid-template-columns: 1fr;
+  .otp-grid input {
+    width: 40px;
+    height: 48px;
   }
 }
 </style>

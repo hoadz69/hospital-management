@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
 import type { PatientLabResult } from "@clinic-saas/shared-types";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
@@ -13,20 +12,20 @@ import {
   type PatientLabResultPdfDraft,
   patientLabResultRows,
   patientLabResultStatusLabels,
-  patientLabResultUnavailableStatus,
   patientLabResultsNotificationNote,
   type PatientLabResultRow
 } from "../components/patientLabResultsModel";
 import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
-  buildClinicAdminLogoutRedirect,
+  buildPatientLogoutRedirect,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
 } from "../router";
-import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
+import { getActivePatientPortalClient } from "../services/patientPortalClient";
+import { logoutPatientSession, readPatientSession } from "../services/patientSession";
 
 type PatientLabActionDraft = {
   label: string;
@@ -54,47 +53,24 @@ onMounted(() => {
 });
 
 async function loadPatientLabResults() {
-  const context = createPatientLabApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     labSource.value = "local";
     return;
   }
 
   try {
-    const response = await context.client.listPatientLabResults(context.patientId, 50);
+    const response = await context.client.listLabResults(50);
     labResults.value = response.items.map(mapPatientLabResult);
     selectedLabId.value = labResults.value[0]?.id ?? "";
     labSource.value = "api";
-    labStatus.value = "Da tai ket qua xet nghiem tu Patient lab-results API.";
+    labStatus.value = "Đã tải kết quả xét nghiệm từ Patient Portal API.";
   } catch {
     labResults.value = createPatientLabResultDraft(patientLabResultRows);
     selectedLabId.value = labResults.value[0]?.id ?? "";
     labSource.value = "local";
-    labStatus.value = "Chua tai duoc Patient lab-results API; dang dung snapshot local.";
+    labStatus.value = "Chưa tải được kết quả xét nghiệm từ API; đang dùng snapshot local.";
   }
-}
-
-function createPatientLabApiContext() {
-  const session = readClinicAdminSession();
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
-  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
-
-  if (!baseUrl || !tenantId || !patientId) {
-    return null;
-  }
-
-  return {
-    patientId,
-    client: createClinicOperationsApiClient({
-      baseUrl,
-      tenantId,
-      headers: () => ({
-        "X-Clinic-Role": "clinic.admin",
-        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
-      })
-    })
-  };
 }
 
 function mapPatientLabResult(item: PatientLabResult): PatientLabResultRow {
@@ -115,11 +91,20 @@ function formatLabResultDate(value: string) {
   return year && month && day ? `${day}/${month}/${year}` : value;
 }
 
-function selectLab(resultId: string) {
+async function selectLab(resultId: string) {
   selectedLabId.value = resultId;
   labStatus.value = "";
   labPdfDraft.value = null;
   labNotificationDraft.value = null;
+  const context = getActivePatientPortalClient();
+  if (labSource.value === "api" && context) {
+    try {
+      const detail = mapPatientLabResult(await context.client.getLabResult(resultId));
+      labResults.value = labResults.value.map((item) => (item.id === detail.id ? detail : item));
+    } catch {
+      // Keep list row snapshot
+    }
+  }
   const selected = labResults.value.find((result) => result.id === resultId);
   labActionDraft.value = selected
     ? {
@@ -127,20 +112,10 @@ function selectLab(resultId: string) {
         title: selected.name,
         detail: `${selected.date} · ${selected.orderingDoctor}.`,
         backendScope: labSource.value === "api"
-          ? "Chi tiet lay tu lab-results read-model; PDF/download provider va pagination van la slice sau."
-          : "Patient lab-results API can patient id runtime de thay snapshot local."
+          ? "Chi tiết lấy từ Patient Portal lab-results API."
+          : "Cần đăng nhập Cổng bệnh nhân để đồng bộ API."
       }
     : null;
-}
-
-function showPendingStatus(context: string) {
-  labActionDraft.value = {
-    label: "Local lab action",
-    title: context,
-    detail: "Lab result action duoc ghi nhan trong UI hien tai.",
-    backendScope: "Patient-service lab result API, PDF provider va notification delivery van la backend/provider slice sau."
-  };
-  labStatus.value = `${context}: ${patientLabResultUnavailableStatus}`;
 }
 
 async function markSelectedLabRead() {
@@ -149,11 +124,10 @@ async function markSelectedLabRead() {
     return;
   }
 
-  const context = createPatientLabApiContext();
+  const context = getActivePatientPortalClient();
   if (labSource.value === "api" && context) {
     try {
-      const updated = await context.client.markPatientLabResultRead(
-        context.patientId,
+      const updated = await context.client.markLabResultRead(
         currentLab.id,
         "Patient portal marked lab result as read"
       );
@@ -162,13 +136,13 @@ async function markSelectedLabRead() {
       labActionDraft.value = {
         label: "API lab read receipt",
         title: updatedRow.name,
-        detail: `${updatedRow.date} · synced qua lab-results read API.`,
-        backendScope: "Read receipt da ghi qua Customer patient lab-results endpoint; PDF/download provider van la slice sau."
+        detail: `${updatedRow.date} · đã đồng bộ qua Patient Portal API.`,
+        backendScope: "Đã ghi trạng thái đã đọc qua Patient Portal API."
       };
-      labStatus.value = `Da dong bo trang thai da doc qua API cho ${updatedRow.name}.`;
+      labStatus.value = `Đã đánh dấu đã đọc qua API cho ${updatedRow.name}.`;
       return;
     } catch {
-      labStatus.value = "Chua dong bo duoc read receipt qua API; dang cap nhat local fallback.";
+      labStatus.value = "Chưa đồng bộ được read receipt qua API; đang cập nhật local fallback.";
     }
   }
 
@@ -176,11 +150,10 @@ async function markSelectedLabRead() {
   labActionDraft.value = {
     label: "Local lab read receipt",
     title: currentLab.name,
-    detail: `${currentLab.date} · marked read trong draft UI.`,
-    backendScope: "Patient lab-results API can runtime patient id/API env de ghi read receipt that."
+    detail: `${currentLab.date} · đã đánh dấu đọc trong UI fallback.`,
+    backendScope: "Cần kết nối Patient Portal API để đồng bộ read receipt."
   };
-  labStatus.value =
-    "Da danh dau ket qua hien tai la da doc trong UI fallback; API read receipt can runtime env de dong bo.";
+  labStatus.value = "Đã đánh dấu kết quả hiện tại là đã đọc trong UI fallback.";
 }
 
 function prepareSelectedLabPdf() {
@@ -226,9 +199,9 @@ function recordMobilePending(message: string) {
 }
 
 function logoutFromPatientPortal() {
-  const session = readClinicAdminSession();
-  logoutClinicAdminSession();
-  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
+  const session = readPatientSession();
+  logoutPatientSession();
+  void router.push(buildPatientLogoutRedirect(session?.tenantId));
 }
 </script>
 

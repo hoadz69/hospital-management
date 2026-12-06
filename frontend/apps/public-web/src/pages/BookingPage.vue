@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import { mockTenant } from "@clinic-saas/shared-types";
 import type { Appointment, ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import { AppButton, StatusPill, StatePanel } from "@clinic-saas/ui";
@@ -373,20 +374,7 @@ function markManagementDraft(action: BookingManagementAction) {
 
 <template>
   <main class="booking-public">
-    <nav class="site-nav" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chủ">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS · Đặt lịch</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chủ</RouterLink>
-        <RouterLink to="/search">Tìm kiếm</RouterLink>
-        <RouterLink to="/services">Dịch vụ</RouterLink>
-        <RouterLink to="/doctors">Bác sĩ</RouterLink>
-        <RouterLink to="/booking">Đặt lịch</RouterLink>
-      </div>
-      <StatusPill :label="sourceLabel" :tone="sourceTone" />
-    </nav>
+    <PublicSiteHeader />
 
     <section v-if="!hasStarted && !submitted" class="entry-hero" aria-labelledby="booking-entry-title">
       <div class="hero-pill">Đặt lịch 5 bước đơn giản</div>

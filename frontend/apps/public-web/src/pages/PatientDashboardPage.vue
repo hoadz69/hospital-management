@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
-import type { PatientPortalActionAudit, RegisterPatientPortalActionRequest } from "@clinic-saas/shared-types";
-import { onMounted, ref } from "vue";
+import type {
+  Patient,
+  PatientAppointmentHistory,
+  PatientLabResult,
+  PatientMessageThread,
+  PatientPortalActionAudit,
+  RegisterPatientPortalActionRequest
+} from "@clinic-saas/shared-types";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import {
@@ -12,11 +18,11 @@ import {
   patientDashboardProfile,
   patientDashboardQuickActions,
   patientDashboardSections,
-  patientDashboardUnavailableStatus,
   patientDashboardUpcomingAppointment
 } from "../components/patientDashboardModel";
-import { buildClinicAdminLogoutRedirect } from "../router";
-import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
+import { buildPatientLogoutRedirect } from "../router";
+import { getActivePatientPortalClient } from "../services/patientPortalClient";
+import { logoutPatientSession, readPatientSession } from "../services/patientSession";
 
 type PatientDashboardActionDraft = {
   label: string;
@@ -26,41 +32,120 @@ type PatientDashboardActionDraft = {
 };
 
 const dashboardStatus = ref("");
+const dashboardSource = ref<"api" | "local">("local");
 const dashboardActionDraft = ref<PatientDashboardActionDraft | null>(null);
 const recentPortalActions = ref<PatientPortalActionAudit[]>([]);
 const recentPortalActionSource = ref<"api" | "local">("local");
+const livePatient = ref<Patient | null>(null);
+const liveAppointments = ref<PatientAppointmentHistory[]>([]);
+const liveLabResults = ref<PatientLabResult[]>([]);
+const liveMessages = ref<PatientMessageThread[]>([]);
 const router = useRouter();
 
+const activeSession = computed(() => readPatientSession());
+const displayName = computed(() => livePatient.value?.fullName || activeSession.value?.fullName || patientDashboardProfile.name);
+const displayInitials = computed(() => {
+  const parts = displayName.value.split(/\s+/).filter(Boolean).slice(-2);
+  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "BN";
+});
+
+const upcomingAppointment = computed(() => {
+  const nextAppt = liveAppointments.value.find((item) => item.statusGroup === "upcoming") ?? liveAppointments.value[0];
+  if (nextAppt) {
+    return {
+      date: nextAppt.appointmentDate,
+      time: nextAppt.startTime.slice(0, 5),
+      service: nextAppt.serviceName,
+      doctor: nextAppt.doctorName,
+      location: "Phòng khám"
+    };
+  }
+  return patientDashboardUpcomingAppointment;
+});
+
+const historyRows = computed(() => {
+  if (liveAppointments.value.length > 0) {
+    return liveAppointments.value.slice(0, 4).map((item) => ({
+      date: item.appointmentDate,
+      service: item.serviceName,
+      doctor: item.doctorName,
+      result: item.notes || "Hồ sơ khám",
+      status: item.status
+    }));
+  }
+  return patientDashboardHistoryRows;
+});
+
+const labResultRows = computed(() => {
+  if (liveLabResults.value.length > 0) {
+    return liveLabResults.value.slice(0, 3).map((lab) => ({
+      name: lab.name,
+      date: lab.resultDate,
+      doctor: lab.orderingDoctor,
+      status: lab.status === "normal" ? "Bình thường" : lab.status === "abnormal" ? "Cần lưu ý" : "Chờ kết quả",
+      target: "/patient/lab-results"
+    }));
+  }
+  return patientDashboardLabResults;
+});
+
+const latestMessageSummary = computed(() => {
+  const firstThread = liveMessages.value[0];
+  if (firstThread) {
+    return {
+      doctor: firstThread.doctorName,
+      preview: firstThread.lastMessage,
+      time: firstThread.lastMessageAtUtc ? new Date(firstThread.lastMessageAtUtc).toLocaleDateString("vi-VN") : "Mới",
+      target: "/patient/messages"
+    };
+  }
+  return patientDashboardSections.message;
+});
+
+const profileSummary = computed(() => ({
+  name: displayName.value,
+  maskedPhone: livePatient.value?.phone || patientDashboardProfile.maskedPhone,
+  insurance: livePatient.value?.insurance?.provider
+    ? `${livePatient.value.insurance.provider} (${livePatient.value.insurance.policyCode || "Đã liên kết"})`
+    : patientDashboardProfile.insurance,
+  allergyWarning: livePatient.value?.medicalBackground?.allergies?.drug
+    || patientDashboardProfile.allergyWarning,
+  target: patientDashboardProfile.target
+}));
+
 onMounted(() => {
+  void loadDashboardData();
   void loadRecentPortalActions();
 });
 
-function showPendingStatus(context: string) {
-  dashboardActionDraft.value = {
-    label: "Local patient portal action",
-    title: context,
-    detail: "Patient dashboard action duoc ghi nhan trong UI hien tai.",
-    backendScope: "Patient portal API, PWA/offline sync va persistence van la backend/provider slice sau."
-  };
-  dashboardStatus.value = `${context}: ${patientDashboardUnavailableStatus}`;
-  void syncDashboardActionAudit({
-    actionType: "pending-action",
-    surface: "patient-dashboard",
-    targetId: null,
-    targetLabel: context,
-    detail: "Patient dashboard pending action clicked.",
-    auditReason: "Patient portal dashboard pending action audit"
-  }, context);
+async function loadDashboardData() {
+  const context = getActivePatientPortalClient();
+  if (!context) {
+    dashboardSource.value = "local";
+    return;
+  }
+
+  try {
+    const dashboard = await context.client.getDashboard();
+    livePatient.value = dashboard.patient ?? null;
+    liveAppointments.value = Array.isArray(dashboard.appointments?.items) ? dashboard.appointments.items : [];
+    liveLabResults.value = Array.isArray(dashboard.labResults?.items) ? dashboard.labResults.items : [];
+    liveMessages.value = Array.isArray(dashboard.messages?.items) ? dashboard.messages.items : [];
+    dashboardSource.value = "api";
+  } catch {
+    dashboardSource.value = "local";
+  }
 }
 
 function recordMobilePending(message: string) {
   dashboardActionDraft.value = {
-    label: "Local mobile refresh",
-    title: "Patient portal mobile",
+    label: "Mobile refresh",
+    title: "Cổng bệnh nhân",
     detail: message,
-    backendScope: "Patient portal API, service worker va offline cache van la backend/provider slice sau."
+    backendScope: "Đồng bộ dữ liệu từ Patient Portal API."
   };
   dashboardStatus.value = message;
+  void loadDashboardData();
   void syncDashboardActionAudit({
     actionType: "mobile-refresh",
     surface: "patient-dashboard",
@@ -68,18 +153,11 @@ function recordMobilePending(message: string) {
     targetLabel: "Patient portal mobile",
     detail: message,
     auditReason: "Patient portal dashboard mobile action audit"
-  }, "Patient portal mobile");
+  }, "Làm mới Cổng bệnh nhân");
 }
 
 function recordDashboardNavigation(label: string, target: string) {
-  dashboardActionDraft.value = {
-    label: "Local patient portal navigation",
-    title: label,
-    detail: `Da ghi nhan dieu huong local toi ${target}; route hien co duoc giu nguyen.`,
-    backendScope:
-      "Patient portal navigation audit, personalized read-model preload va PII-safe analytics van la backend/provider slice sau."
-  };
-  dashboardStatus.value = `${label}: da ghi nhan local navigation intent.`;
+  dashboardStatus.value = `Đang chuyển tới ${label}.`;
   void syncDashboardActionAudit({
     actionType: "navigation",
     surface: "patient-dashboard",
@@ -91,43 +169,35 @@ function recordDashboardNavigation(label: string, target: string) {
 }
 
 function recordDashboardBookingIntent(source: string) {
-  dashboardActionDraft.value = {
-    label: "Local patient booking intent",
-    title: source,
-    detail:
-      `${patientDashboardUpcomingAppointment.service} · ${patientDashboardUpcomingAppointment.doctor}; giu nguyen dieu huong /booking.`,
-    backendScope:
-      "Booking patient-history handoff, follow-up recommendation, insurance eligibility va attribution audit van la backend/provider slice sau."
-  };
-  dashboardStatus.value = `${source}: da ghi nhan booking intent local.`;
+  dashboardStatus.value = `${source}: chuyển tới màn hình đặt lịch.`;
   void syncDashboardActionAudit({
     actionType: "booking-intent",
     surface: "patient-dashboard",
     targetId: "/booking",
     targetLabel: source,
-    detail: `${patientDashboardUpcomingAppointment.service} - ${patientDashboardUpcomingAppointment.doctor}.`,
+    detail: `${upcomingAppointment.value.service} - ${upcomingAppointment.value.doctor}.`,
     auditReason: "Patient portal dashboard booking intent audit"
   }, source);
 }
 
 async function syncDashboardActionAudit(request: RegisterPatientPortalActionRequest, label: string) {
-  const context = createPatientDashboardApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     return;
   }
 
   try {
-    const action = await context.client.registerPatientPortalAction(context.patientId, request);
+    const action = await context.client.registerPortalAction(request);
     recentPortalActions.value = [action, ...recentPortalActions.value.filter((item) => item.id !== action.id)].slice(0, 4);
     recentPortalActionSource.value = "api";
-    dashboardStatus.value = `${label}: da ghi audit patient portal action qua API.`;
+    dashboardStatus.value = `${label}: đã đồng bộ hoạt động qua Patient Portal API.`;
   } catch {
-    dashboardStatus.value = `${label}: chua ghi duoc audit API, da giu local intent.`;
+    // Keep non-blocking
   }
 }
 
 async function loadRecentPortalActions() {
-  const context = createPatientDashboardApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     recentPortalActions.value = [];
     recentPortalActionSource.value = "local";
@@ -135,7 +205,7 @@ async function loadRecentPortalActions() {
   }
 
   try {
-    const response = await context.client.listPatientPortalActions(context.patientId, 4);
+    const response = await context.client.listPortalActions(4);
     recentPortalActions.value = response.items;
     recentPortalActionSource.value = "api";
   } catch {
@@ -144,33 +214,10 @@ async function loadRecentPortalActions() {
   }
 }
 
-function createPatientDashboardApiContext() {
-  const session = readClinicAdminSession();
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
-  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
-
-  if (!baseUrl || !tenantId || !patientId) {
-    return null;
-  }
-
-  return {
-    patientId,
-    client: createClinicOperationsApiClient({
-      baseUrl,
-      tenantId,
-      headers: () => ({
-        "X-Clinic-Role": "clinic.admin",
-        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
-      })
-    })
-  };
-}
-
 function logoutFromPatientPortal() {
-  const session = readClinicAdminSession();
-  logoutClinicAdminSession();
-  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
+  const session = readPatientSession();
+  logoutPatientSession();
+  void router.push(buildPatientLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -194,13 +241,13 @@ function logoutFromPatientPortal() {
       </nav>
 
       <div class="patient-session-actions">
-        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Dang xuat</button>
+        <button class="session-logout" type="button" @click="logoutFromPatientPortal">Đăng xuất</button>
         <RouterLink
           class="patient-avatar"
-          :to="patientDashboardProfile.target"
-          @click="recordDashboardNavigation('Ho so ca nhan', patientDashboardProfile.target)"
+          :to="profileSummary.target"
+          @click="recordDashboardNavigation('Hồ sơ cá nhân', profileSummary.target)"
         >
-          ML
+          {{ displayInitials }}
         </RouterLink>
       </div>
     </header>
@@ -210,26 +257,26 @@ function logoutFromPatientPortal() {
     <section class="dashboard-shell" aria-labelledby="patient-dashboard-title">
       <div class="dashboard-hero">
         <div>
-          <p>Patient Portal</p>
-          <h1 id="patient-dashboard-title">Xin chao, Mai Lan</h1>
-          <span>Quan ly lich hen, ket qua va trao doi voi phong kham trong mot noi.</span>
+          <p>Patient Portal · {{ dashboardSource === "api" ? "Đã kết nối" : "Offline preview" }}</p>
+          <h1 id="patient-dashboard-title">Xin chào, {{ displayName }}</h1>
+          <span>Quản lý lịch hẹn, kết quả xét nghiệm và trao đổi với bác sĩ trong một nơi.</span>
         </div>
-        <RouterLink to="/booking" @click="recordDashboardBookingIntent('Dashboard hero booking')">Dat lich</RouterLink>
+        <RouterLink to="/booking" @click="recordDashboardBookingIntent('Dashboard hero booking')">Đặt lịch</RouterLink>
       </div>
 
       <section class="upcoming-panel" aria-labelledby="upcoming-title">
         <div>
-          <p>Lich hen sap toi</p>
-          <h2 id="upcoming-title">{{ patientDashboardUpcomingAppointment.service }}</h2>
-          <span>{{ patientDashboardUpcomingAppointment.doctor }} · {{ patientDashboardUpcomingAppointment.location }}</span>
+          <p>Lịch hẹn sắp tới</p>
+          <h2 id="upcoming-title">{{ upcomingAppointment.service }}</h2>
+          <span>{{ upcomingAppointment.doctor }} · {{ upcomingAppointment.location }}</span>
         </div>
         <div class="appointment-time">
-          <strong>{{ patientDashboardUpcomingAppointment.time }}</strong>
-          <span>{{ patientDashboardUpcomingAppointment.date }}</span>
+          <strong>{{ upcomingAppointment.time }}</strong>
+          <span>{{ upcomingAppointment.date }}</span>
         </div>
       </section>
 
-      <section class="quick-actions" aria-label="Tac vu nhanh">
+      <section class="quick-actions" aria-label="Tác vụ nhanh">
         <RouterLink
           v-for="action in patientDashboardQuickActions"
           :key="action.id"
@@ -248,19 +295,19 @@ function logoutFromPatientPortal() {
         <article class="panel panel-wide" aria-labelledby="history-title">
           <div class="panel-heading">
             <div>
-              <p>Ho so kham</p>
-              <h2 id="history-title">Lich su kham</h2>
+              <p>Hồ sơ khám</p>
+              <h2 id="history-title">Lịch sử khám</h2>
             </div>
             <RouterLink
               :to="patientDashboardHistoryTarget"
-              @click="recordDashboardNavigation('Lich su kham', patientDashboardHistoryTarget)"
+              @click="recordDashboardNavigation('Lịch sử khám', patientDashboardHistoryTarget)"
             >
-              Xem tat ca
+              Xem tất cả
             </RouterLink>
           </div>
 
           <div class="history-list">
-            <div v-for="row in patientDashboardHistoryRows" :key="`${row.date}-${row.service}`" class="history-row">
+            <div v-for="row in historyRows" :key="`${row.date}-${row.service}`" class="history-row">
               <span>{{ row.date }}</span>
               <strong>{{ row.service }}</strong>
               <span>{{ row.doctor }}</span>
@@ -273,13 +320,13 @@ function logoutFromPatientPortal() {
         <article class="panel" aria-labelledby="labs-title">
           <div class="panel-heading">
             <div>
-              <p>Ket qua moi</p>
-              <h2 id="labs-title">Ket qua XN</h2>
+              <p>Kết quả mới</p>
+              <h2 id="labs-title">Kết quả XN</h2>
             </div>
           </div>
 
           <div class="lab-list">
-            <div v-for="lab in patientDashboardLabResults" :key="lab.name" class="lab-row">
+            <div v-for="lab in labResultRows" :key="lab.name" class="lab-row">
               <div>
                 <strong>{{ lab.name }}</strong>
                 <span>{{ lab.date }} · {{ lab.doctor }}</span>
@@ -294,8 +341,8 @@ function logoutFromPatientPortal() {
         <article class="panel" aria-labelledby="prescription-title">
           <div class="panel-heading">
             <div>
-              <p>Don hien tai</p>
-              <h2 id="prescription-title">Don thuoc</h2>
+              <p>Đơn hiện tại</p>
+              <h2 id="prescription-title">Đơn thuốc</h2>
             </div>
           </div>
           <div class="stacked-copy">
@@ -308,42 +355,42 @@ function logoutFromPatientPortal() {
         <article class="panel" aria-labelledby="message-title">
           <div class="panel-heading">
             <div>
-              <p>Tin nhan moi</p>
-              <h2 id="message-title">Tin nhan</h2>
+              <p>Tin nhắn mới</p>
+              <h2 id="message-title">Tin nhắn</h2>
             </div>
             <RouterLink
-              :to="patientDashboardSections.message.target"
-              @click="recordDashboardNavigation('Tin nhan moi', patientDashboardSections.message.target)"
+              :to="latestMessageSummary.target"
+              @click="recordDashboardNavigation('Tin nhắn mới', latestMessageSummary.target)"
             >
-              Mo
+              Mở
             </RouterLink>
           </div>
           <div class="stacked-copy">
-            <strong>{{ patientDashboardSections.message.doctor }}</strong>
-            <span>{{ patientDashboardSections.message.preview }}</span>
-            <small>{{ patientDashboardSections.message.time }}</small>
+            <strong>{{ latestMessageSummary.doctor }}</strong>
+            <span>{{ latestMessageSummary.preview }}</span>
+            <small>{{ latestMessageSummary.time }}</small>
           </div>
         </article>
 
         <article id="profile-panel" class="panel" aria-labelledby="profile-title">
           <div class="panel-heading">
             <div>
-              <p>Ho so ca nhan</p>
-              <h2 id="profile-title">{{ patientDashboardProfile.name }}</h2>
+              <p>Hồ sơ cá nhân</p>
+              <h2 id="profile-title">{{ profileSummary.name }}</h2>
             </div>
           </div>
           <dl class="profile-list">
             <div>
-              <dt>So dien thoai</dt>
-              <dd>{{ patientDashboardProfile.maskedPhone }}</dd>
+              <dt>Số điện thoại</dt>
+              <dd>{{ profileSummary.maskedPhone }}</dd>
             </div>
             <div>
-              <dt>Bao hiem</dt>
-              <dd>{{ patientDashboardProfile.insurance }}</dd>
+              <dt>Bảo hiểm</dt>
+              <dd>{{ profileSummary.insurance }}</dd>
             </div>
             <div>
-              <dt>Canh bao</dt>
-              <dd>{{ patientDashboardProfile.allergyWarning }}</dd>
+              <dt>Cảnh báo dị ứng</dt>
+              <dd>{{ profileSummary.allergyWarning }}</dd>
             </div>
           </dl>
         </article>

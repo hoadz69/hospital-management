@@ -4,6 +4,7 @@ import { mockTenant } from "@clinic-saas/shared-types";
 import type { ClinicService } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import {
   buildPublicServiceFilters,
   filterPublicServiceCards,
@@ -102,21 +103,7 @@ function recordServiceDetailIntent(service: PublicServiceCard) {
 
 <template>
   <main class="services-public">
-    <nav class="site-nav" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chu</RouterLink>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking" @click="recordBookingIntent('pricing-nav')">Bang gia</RouterLink>
-        <RouterLink to="/contact">Ve chung toi</RouterLink>
-      </div>
-      <RouterLink to="/booking" class="topbar-cta" @click="recordBookingIntent">Dat lich ngay</RouterLink>
-    </nav>
+    <PublicSiteHeader @booking-click="recordBookingIntent()" />
 
     <section class="page-heading" aria-labelledby="public-services-title">
       <div class="heading-kicker">

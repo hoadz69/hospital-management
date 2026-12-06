@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import { StatusPill } from "@clinic-saas/ui";
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import {
@@ -164,20 +165,7 @@ function clearSearchFilters() {
 
 <template>
   <main class="search-page">
-    <nav class="site-nav" aria-label="Website navigation">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
-        <span aria-hidden="true"></span>
-        <strong>ClinicOS</strong>
-      </RouterLink>
-      <div class="nav-links">
-        <RouterLink to="/">Trang chu</RouterLink>
-        <RouterLink to="/search">Tim kiem</RouterLink>
-        <RouterLink to="/services">Dich vu</RouterLink>
-        <RouterLink to="/doctors">Bac si</RouterLink>
-        <RouterLink to="/booking">Dat lich</RouterLink>
-      </div>
-      <RouterLink to="/booking" class="topbar-cta" @click="recordSearchBookingIntent">Dat lich ngay</RouterLink>
-    </nav>
+    <PublicSiteHeader @booking-click="recordSearchBookingIntent()" />
 
     <section class="search-hero" aria-labelledby="public-search-title">
       <div class="heading-kicker">

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
 import type { PatientMessageThread } from "@clinic-saas/shared-types";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
@@ -21,13 +20,14 @@ import {
 import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
-  buildClinicAdminLogoutRedirect,
+  buildPatientLogoutRedirect,
   patientAppointmentsRoutePath,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
 } from "../router";
-import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
+import { getActivePatientPortalClient } from "../services/patientPortalClient";
+import { logoutPatientSession, readPatientSession } from "../services/patientSession";
 
 type PatientMessageActionDraft = {
   label: string;
@@ -57,47 +57,24 @@ onMounted(() => {
 });
 
 async function loadPatientMessages() {
-  const context = createPatientMessageApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     messageSource.value = "local";
     return;
   }
 
   try {
-    const response = await context.client.listPatientMessageThreads(context.patientId, 50);
+    const response = await context.client.listMessages(50);
     conversations.value = response.items.map(mapPatientMessageThread);
     selectedThreadId.value = conversations.value[0]?.id ?? "";
     messageSource.value = "api";
-    messageStatus.value = "Da tai hoi thoai tu Patient messages API.";
+    messageStatus.value = "Đã tải hội thoại từ Patient Portal API.";
   } catch {
     conversations.value = createPatientMessageConversationDraft(patientMessageConversations);
     selectedThreadId.value = conversations.value[0]?.id ?? "";
     messageSource.value = "local";
-    messageStatus.value = "Chua tai duoc Patient messages API; dang dung snapshot local.";
+    messageStatus.value = "Chưa tải được tin nhắn từ Patient Portal API; đang dùng snapshot local.";
   }
-}
-
-function createPatientMessageApiContext() {
-  const session = readClinicAdminSession();
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
-  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
-
-  if (!baseUrl || !tenantId || !patientId) {
-    return null;
-  }
-
-  return {
-    patientId,
-    client: createClinicOperationsApiClient({
-      baseUrl,
-      tenantId,
-      headers: () => ({
-        "X-Clinic-Role": "clinic.admin",
-        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
-      })
-    })
-  };
 }
 
 function mapPatientMessageThread(item: PatientMessageThread): PatientMessageConversation {
@@ -138,20 +115,20 @@ async function selectThread(threadId: string) {
   attachmentDraft.value = null;
   composeAttachmentDraft.value = null;
   notificationOptionsDraft.value = null;
-  const context = createPatientMessageApiContext();
+  const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
-      const detail = mapPatientMessageThread(await context.client.getPatientMessageThread(context.patientId, threadId));
+      const detail = mapPatientMessageThread(await context.client.getMessageThread(threadId));
       conversations.value = conversations.value.map((item) => item.id === detail.id ? detail : item);
       messageActionDraft.value = {
         label: "API message thread",
         title: detail.doctorName,
         detail: `${detail.specialty} · ${detail.timestamp}.`,
-        backendScope: "Thread detail lay tu Customer messages read-model; send/read-receipt/realtime van la slice sau."
+        backendScope: "Đã tải chi tiết hội thoại từ Patient Portal API."
       };
       return;
     } catch {
-      messageStatus.value = "Chua tai duoc chi tiet hoi thoai qua API; dang giu snapshot hien tai.";
+      messageStatus.value = "Chưa tải được chi tiết hội thoại qua API; đang giữ snapshot hiện tại.";
     }
   }
 
@@ -161,9 +138,7 @@ async function selectThread(threadId: string) {
         label: messageSource.value === "api" ? "API message thread snapshot" : "Local message thread",
         title: thread.doctorName,
         detail: `${thread.specialty} · ${thread.timestamp}.`,
-        backendScope: messageSource.value === "api"
-          ? "List lay tu Customer messages read-model; send/read-receipt/realtime van la slice sau."
-          : "Customer messages API can patient id runtime de thay snapshot local."
+        backendScope: "Cần kết nối Patient Portal API để đồng bộ chi tiết."
       }
     : null;
 }
@@ -177,20 +152,19 @@ async function sendLocalMessage() {
   const trimmedMessage = draftMessage.value.trim();
   if (!trimmedMessage) {
     messageActionDraft.value = {
-      label: "Local message validation",
+      label: "Validation",
       title: currentThread.doctorName,
-      detail: "Noi dung tin nhan dang rong.",
-      backendScope: "Notification-service validation va delivery API van la backend slice sau."
+      detail: "Nội dung tin nhắn đang rỗng.",
+      backendScope: "Vui lòng nhập nội dung trước khi gửi."
     };
-    messageStatus.value = "Nhap noi dung tin nhan truoc khi gui.";
+    messageStatus.value = "Nhập nội dung tin nhắn trước khi gửi.";
     return;
   }
 
-  const context = createPatientMessageApiContext();
+  const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
-      const updated = mapPatientMessageThread(await context.client.sendPatientMessage(
-        context.patientId,
+      const updated = mapPatientMessageThread(await context.client.sendMessage(
         currentThread.id,
         {
           body: trimmedMessage,
@@ -203,12 +177,12 @@ async function sendLocalMessage() {
         label: "API message sent",
         title: updated.doctorName,
         detail: trimmedMessage,
-        backendScope: "Customer messages endpoint da ghi provider-free read-model/audit; realtime delivery va attachment provider van la slice sau."
+        backendScope: "Đã gửi tin nhắn qua Patient Portal API."
       };
-      messageStatus.value = `Da gui tin nhan qua API cho ${updated.doctorName}.`;
+      messageStatus.value = `Đã gửi tin nhắn qua API cho ${updated.doctorName}.`;
       return;
     } catch {
-      messageStatus.value = "Chua gui duoc tin nhan qua API; dang giu local fallback.";
+      messageStatus.value = "Chưa gửi được tin nhắn qua API; đang giữ local fallback.";
     }
   }
 
@@ -242,11 +216,10 @@ async function markSelectedThreadRead() {
     return;
   }
 
-  const context = createPatientMessageApiContext();
+  const context = getActivePatientPortalClient();
   if (messageSource.value === "api" && context) {
     try {
-      const updated = mapPatientMessageThread(await context.client.markPatientMessageThreadRead(
-        context.patientId,
+      const updated = mapPatientMessageThread(await context.client.markMessageThreadRead(
         currentThread.id,
         { auditReason: "Patient portal marked message thread as read" }
       ));
@@ -254,13 +227,13 @@ async function markSelectedThreadRead() {
       messageActionDraft.value = {
         label: "API message read receipt",
         title: updated.doctorName,
-        detail: `${currentThread.unreadCount} unread da clear qua messages read API.`,
-        backendScope: "Read receipt da ghi qua Customer messages endpoint; realtime sync va notification fan-out van la slice sau."
+        detail: `${currentThread.unreadCount} unread đã xóa qua Patient Portal API.`,
+        backendScope: "Đã ghi trạng thái đã đọc qua Patient Portal API."
       };
-      messageStatus.value = `Da dong bo trang thai da doc qua API cho ${updated.doctorName}.`;
+      messageStatus.value = `Đã đánh dấu đã đọc qua API cho ${updated.doctorName}.`;
       return;
     } catch {
-      messageStatus.value = "Chua dong bo duoc read receipt qua API; dang cap nhat local fallback.";
+      messageStatus.value = "Chưa đồng bộ được read receipt qua API; đang cập nhật local fallback.";
     }
   }
 
@@ -337,9 +310,9 @@ function recordMobilePending(message: string) {
 }
 
 function logoutFromPatientPortal() {
-  const session = readClinicAdminSession();
-  logoutClinicAdminSession();
-  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
+  const session = readPatientSession();
+  logoutPatientSession();
+  void router.push(buildPatientLogoutRedirect(session?.tenantId));
 }
 </script>
 

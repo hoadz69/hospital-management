@@ -1,79 +1,125 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   publicAuthLoginFormFields,
   publicAuthLoginTrustMetrics,
   publicAuthRoleRedirectNote
 } from "../components/publicAuthLoginModel";
+import { patientDashboardRoutePath } from "../router/paths";
+import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { storeClinicAdminSession } from "../services/clinicAdminSession";
+import { storePatientSession } from "../services/patientSession";
 import { publicIdentityClient } from "../services/publicIdentityClient";
 
+type LoginTab = "patient" | "clinic-admin";
+
 const route = useRoute();
+const router = useRouter();
+
+const activeTab = ref<LoginTab>(resolveInitialTab());
 const formValues = ref<Record<string, string>>({
   email: "",
   password: ""
 });
+const resolvedTenantId = ref<string>(
+  readQueryValue(route.query.tenantId)
+    ?? import.meta.env.VITE_PUBLIC_TENANT_ID
+    ?? import.meta.env.VITE_CLINIC_TENANT_ID
+    ?? ""
+);
 const authStatus = ref("");
 const authError = ref("");
 const isSubmitting = ref(false);
-const oauthDraft = ref<{
-  provider: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
 
-const tenantId = computed(() => {
-  const fromQuery = readQueryValue(route.query.tenantId);
-  return fromQuery ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
+const tenantId = computed(() => readQueryValue(route.query.tenantId) ?? resolvedTenantId.value);
+const redirectTarget = computed(() => {
+  const raw = readQueryValue(route.query.redirect);
+  return raw && raw.startsWith("/") ? raw : patientDashboardRoutePath;
 });
+
+function resolveInitialTab(): LoginTab {
+  const tabQuery = readQueryValue(route.query.tab);
+  if (tabQuery === "clinic-admin" || tabQuery === "admin") {
+    return "clinic-admin";
+  }
+  return "patient";
+}
+
+watch(
+  () => route.query.tab,
+  () => {
+    activeTab.value = resolveInitialTab();
+  }
+);
+
+function selectTab(tab: LoginTab) {
+  activeTab.value = tab;
+  authStatus.value = "";
+  authError.value = "";
+}
 
 async function submitLogin() {
   authStatus.value = "";
   authError.value = "";
 
-  if (!tenantId.value) {
-    authError.value = "Thieu tenantId cho Clinic Admin login.";
+  const activeTenantId = tenantId.value || (await resolveAuthTenantId(route.query.tenantId));
+  resolvedTenantId.value = activeTenantId;
+
+  if (!activeTenantId) {
+    authError.value = "Thiếu tenantId cho đăng nhập.";
     return;
   }
 
   isSubmitting.value = true;
   try {
+    if (activeTab.value === "patient") {
+      const response = await publicIdentityClient.patientLogin(activeTenantId, {
+        email: formValues.value.email.trim(),
+        password: formValues.value.password
+      });
+      const session = storePatientSession(response);
+      formValues.value.password = "";
+      if (session) {
+        authStatus.value = `Đăng nhập thành công cho ${session.fullName}. Đang chuyển tới Cổng bệnh nhân...`;
+        await router.push(redirectTarget.value);
+        return;
+      }
+      authError.value = "Không nhận được token hợp lệ cho tài khoản bệnh nhân.";
+      return;
+    }
+
     const response = await publicIdentityClient.clinicAdminLogin({
-      tenantId: tenantId.value,
-      email: formValues.value.email,
+      tenantId: activeTenantId,
+      email: formValues.value.email.trim(),
       password: formValues.value.password
     });
     const session = storeClinicAdminSession(response);
     authStatus.value = session
-      ? `Dang nhap hop le cho ${response.email}. Phien JWT noi bo da duoc luu tam thoi den ${formatExpiry(session.expiresAtUtc)}.`
-      : `Dang nhap hop le cho ${response.email}. Identity Service dang tra ${response.authMode}, chua tao phien JWT production.`;
+      ? `Đăng nhập hợp lệ cho ${response.email}. Phiên JWT nội bộ đã được lưu đến ${formatExpiry(session.expiresAtUtc)}.`
+      : `Đăng nhập hợp lệ cho ${response.email}. Identity Service đang trả ${response.authMode}.`;
     formValues.value.password = "";
   } catch (error) {
-    authError.value = error instanceof Error
-      ? error.message
-      : "Khong the dang nhap luc nay.";
+    authError.value = extractApiErrorMessage(error, "Không thể đăng nhập lúc này. Vui lòng kiểm tra email và mật khẩu.");
   } finally {
     isSubmitting.value = false;
   }
 }
 
-function submitGoogleLogin() {
-  authStatus.value = "Dang cho OAuth Identity Service. Chua tao phien dang nhap hay token.";
-  authError.value = "";
-  oauthDraft.value = {
-    provider: "Google OAuth",
-    detail: "Da ghi nhan login intent local cho provider Google; chua redirect OIDC hay cap token.",
-    backendScope:
-      "Production OIDC provider selection, callback exchange, refresh token va tenant-scoped audit van la backend/auth slice sau."
-  };
-}
+onMounted(async () => {
+  if (!resolvedTenantId.value) {
+    try {
+      resolvedTenantId.value = await resolveAuthTenantId(route.query.tenantId);
+    } catch {
+      // Keep empty; user can see tenant missing alert if still unresolved
+    }
+  }
+});
 
 function readQueryValue(value: unknown): string | null {
   if (typeof value === "string" && value.trim() !== "") {
     return value.trim();
   }
-
   return null;
 }
 
@@ -88,18 +134,18 @@ function formatExpiry(expiresAtUtc: string): string {
 <template>
   <main class="auth-login-page">
     <section class="brand-panel" aria-labelledby="login-brand-title">
-      <RouterLink to="/" class="brand-mark" aria-label="Trang chu ClinicOS">
-        <span aria-hidden="true"></span>
+      <RouterLink to="/" class="brand-mark" aria-label="Trang chủ ClinicOS">
+        <span aria-hidden="true">+</span>
         <strong>ClinicOS</strong>
       </RouterLink>
 
       <div class="brand-copy">
-        <p>Clinic SaaS</p>
-        <h1 id="login-brand-title">He thong quan ly phong kham thong minh</h1>
+        <p>Clinic SaaS · Calm Clinical Care</p>
+        <h1 id="login-brand-title">Cổng thông tin sức khỏe & quản trị phòng khám</h1>
         <span>{{ publicAuthRoleRedirectNote }}</span>
       </div>
 
-      <div class="trust-grid" aria-label="Chi so tin cay">
+      <div class="trust-grid" aria-label="Chỉ số tin cậy">
         <article v-for="metric in publicAuthLoginTrustMetrics" :key="metric.label">
           <strong>{{ metric.value }}</strong>
           <span>{{ metric.label }}</span>
@@ -109,14 +155,35 @@ function formatExpiry(expiresAtUtc: string): string {
 
     <section class="form-panel" aria-labelledby="login-title">
       <div class="form-shell">
-        <RouterLink to="/" class="back-link">Quay lai website</RouterLink>
+        <RouterLink to="/" class="back-link">← Quay lại website</RouterLink>
         <div class="form-heading">
-          <p>Chao mung tro lai</p>
-          <h2 id="login-title">Dang nhap</h2>
+          <p>Chào mừng trở lại</p>
+          <h2 id="login-title">Đăng nhập</h2>
+        </div>
+
+        <div class="role-tabs" role="tablist" aria-label="Loại tài khoản đăng nhập">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'patient'"
+            :class="{ active: activeTab === 'patient' }"
+            @click="selectTab('patient')"
+          >
+            Bệnh nhân
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'clinic-admin'"
+            :class="{ active: activeTab === 'clinic-admin' }"
+            @click="selectTab('clinic-admin')"
+          >
+            Quản trị phòng khám
+          </button>
         </div>
 
         <p v-if="!tenantId" class="auth-status error" role="alert">
-          Thieu tenant context. Hay mo lai link dang nhap co tenantId hoac cau hinh tenant local.
+          Thiếu tenant context. Hãy mở lại link đăng nhập có tenantId hoặc cấu hình tenant local.
         </p>
 
         <form class="login-form" @submit.prevent="submitLogin">
@@ -128,41 +195,48 @@ function formatExpiry(expiresAtUtc: string): string {
               :name="field.id"
               :type="field.type"
               :autocomplete="field.autocomplete"
-              :placeholder="field.placeholder"
+              :placeholder="activeTab === 'patient' && field.id === 'email' ? 'benhnhan@email.com' : field.placeholder"
               required
               :disabled="isSubmitting"
             />
           </label>
 
-          <RouterLink to="/auth/forgot-password" class="forgot-link">Quen mat khau?</RouterLink>
+          <div class="form-links-row">
+            <RouterLink
+              v-if="activeTab === 'patient'"
+              :to="tenantId ? `/auth/verify-otp?purpose=register_verify&tenantId=${encodeURIComponent(tenantId)}` : '/auth/verify-otp'"
+              class="forgot-link"
+            >
+              Xác thực OTP
+            </RouterLink>
+            <span v-else></span>
+            <RouterLink
+              :to="tenantId ? `/auth/forgot-password?tenantId=${encodeURIComponent(tenantId)}` : '/auth/forgot-password'"
+              class="forgot-link"
+            >
+              Quên mật khẩu?
+            </RouterLink>
+          </div>
+
           <button type="submit" class="primary-action" :disabled="isSubmitting || !tenantId">
-            {{ isSubmitting ? "Dang xac thuc..." : "Dang nhap" }}
+            {{
+              isSubmitting
+                ? "Đang xác thực..."
+                : activeTab === "patient"
+                  ? "Đăng nhập Cổng bệnh nhân"
+                  : "Đăng nhập Quản trị"
+            }}
           </button>
         </form>
-
-        <div class="divider" aria-hidden="true">
-          <span></span>
-          <small>hoac</small>
-          <span></span>
-        </div>
-
-        <button type="button" class="oauth-action" @click="submitGoogleLogin">
-          Dang nhap voi Google
-        </button>
 
         <p v-if="authStatus" class="auth-status success" role="status" aria-live="polite">{{ authStatus }}</p>
         <p v-if="authError" class="auth-status error" role="alert">{{ authError }}</p>
 
-        <section v-if="oauthDraft" class="oauth-draft-card" aria-labelledby="oauth-draft-title">
-          <p>Local OAuth draft</p>
-          <h3 id="oauth-draft-title">{{ oauthDraft.provider }}</h3>
-          <span>{{ oauthDraft.detail }}</span>
-          <small>{{ oauthDraft.backendScope }}</small>
-        </section>
-
-        <p class="register-link">
-          Chua co tai khoan?
-          <RouterLink to="/auth/register">Dang ky ngay</RouterLink>
+        <p v-if="activeTab === 'patient'" class="register-link">
+          Chưa có tài khoản bệnh nhân?
+          <RouterLink :to="tenantId ? `/auth/register?tenantId=${encodeURIComponent(tenantId)}` : '/auth/register'">
+            Đăng ký ngay
+          </RouterLink>
         </p>
       </div>
     </section>
@@ -172,7 +246,7 @@ function formatExpiry(expiresAtUtc: string): string {
 <style scoped>
 .auth-login-page {
   display: grid;
-  grid-template-columns: minmax(420px, 640px) minmax(0, 1fr);
+  grid-template-columns: minmax(420px, 600px) minmax(0, 1fr);
   min-height: 100vh;
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
@@ -192,10 +266,8 @@ function formatExpiry(expiresAtUtc: string): string {
 .brand-panel {
   align-content: space-between;
   gap: var(--space-10);
-  padding: clamp(32px, 6vw, 72px);
-  background:
-    linear-gradient(145deg, var(--color-brand-primary), color-mix(in srgb, var(--color-brand-primary) 82%, var(--color-admin-sidebar))),
-    var(--color-brand-primary);
+  padding: clamp(32px, 6vw, 64px);
+  background: linear-gradient(145deg, #0D7A72, #0F172A);
   color: var(--color-on-brand);
 }
 
@@ -217,11 +289,13 @@ function formatExpiry(expiresAtUtc: string): string {
 }
 
 .brand-mark span {
+  display: inline-grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--color-on-brand) 42%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--color-on-brand) 18%, transparent);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .brand-copy {
@@ -240,81 +314,116 @@ function formatExpiry(expiresAtUtc: string): string {
 }
 
 .brand-copy p {
-  font-size: 14px;
-  font-weight: 850;
+  color: #5EEAD4;
+  font-size: 13px;
+  font-weight: 800;
   text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .brand-copy h1 {
-  font-size: clamp(34px, 4vw, var(--text-display-size));
-  line-height: 1.12;
-  font-weight: var(--text-display-weight);
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-size: clamp(30px, 3.8vw, 42px);
+  line-height: 1.15;
+  font-weight: 800;
 }
 
 .brand-copy span {
   max-width: 440px;
-  color: color-mix(in srgb, var(--color-on-brand) 78%, transparent);
+  color: rgba(255, 255, 255, 0.8);
   font-size: 15px;
   line-height: 24px;
 }
 
 .trust-grid {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
 .trust-grid article {
   gap: var(--space-1);
-  border: 1px solid color-mix(in srgb, var(--color-on-brand) 24%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--color-on-brand) 12%, transparent);
+  background: rgba(255, 255, 255, 0.1);
   padding: var(--space-5);
 }
 
 .trust-grid strong {
   font-size: 24px;
+  color: #5EEAD4;
 }
 
 .trust-grid span {
-  color: color-mix(in srgb, var(--color-on-brand) 72%, transparent);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .form-panel {
   align-items: center;
   justify-items: center;
-  padding: clamp(24px, 6vw, 72px);
+  padding: clamp(24px, 6vw, 64px);
+  background: #F8FAFC;
 }
 
 .form-shell {
   width: min(100%, 480px);
-  gap: var(--space-6);
+  gap: var(--space-5);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: clamp(24px, 4vw, 36px);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
 }
 
 .back-link,
 .forgot-link,
 .register-link a {
-  color: var(--color-brand-primary);
+  color: #0D7A72;
   font-size: 14px;
-  font-weight: 850;
+  font-weight: 700;
 }
 
 .form-heading {
-  gap: var(--space-2);
+  gap: 4px;
 }
 
-.form-heading p,
-.register-link,
-.auth-status {
-  color: var(--color-text-secondary);
-  font-size: 15px;
-  line-height: 24px;
+.form-heading p {
+  color: #64748B;
+  font-size: 14px;
 }
 
 .form-heading h2 {
-  font-size: var(--text-headline-size);
-  line-height: var(--text-headline-line-height);
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-size: 28px;
+}
+
+.role-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  background: #F1F5F9;
+  border-radius: 12px;
+}
+
+.role-tabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.role-tabs button.active {
+  background: #FFFFFF;
+  color: #0D7A72;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .login-form {
@@ -323,135 +432,73 @@ function formatExpiry(expiresAtUtc: string): string {
 
 .login-form label {
   display: grid;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 .login-form label span {
-  color: var(--color-text-secondary);
+  color: #334155;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .login-form input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
-  min-height: 48px;
-  padding: 0 var(--space-4);
+  min-height: 46px;
+  padding: 0 14px;
 }
 
-.login-form input:focus-visible,
-.primary-action:focus-visible,
-.oauth-action:focus-visible,
-.back-link:focus-visible,
-.forgot-link:focus-visible,
-.register-link a:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 32%, transparent);
-  outline-offset: 3px;
-}
-
-.forgot-link {
-  justify-self: end;
-}
-
-.primary-action,
-.oauth-action {
-  min-height: 48px;
-  border-radius: var(--radius-button);
-  font: inherit;
-  font-weight: 900;
-  cursor: pointer;
+.form-links-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .primary-action {
+  min-height: 48px;
   border: 0;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
+  border-radius: 12px;
+  background: #0D7A72;
+  color: #FFFFFF;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
 }
 
-.divider {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.divider span {
-  height: 1px;
-  background: var(--color-border-subtle);
-}
-
-.oauth-action {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+.primary-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .auth-status {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-muted);
-  padding: var(--space-3) var(--space-4);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .auth-status.success {
-  border-color: color-mix(in srgb, var(--color-status-success) 34%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-status-success) 10%, var(--color-surface-muted));
-  color: var(--color-status-success);
+  border-color: #86EFAC;
+  background: #F0FDF4;
+  color: #166534;
 }
 
 .auth-status.error {
-  border-color: color-mix(in srgb, var(--color-status-danger) 34%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-muted));
-  color: var(--color-status-danger);
-}
-
-.oauth-draft-card {
-  display: grid;
-  gap: var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: var(--radius-input);
-  padding: var(--space-3) var(--space-4);
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-muted));
-}
-
-.oauth-draft-card p,
-.oauth-draft-card h3,
-.oauth-draft-card span,
-.oauth-draft-card small {
-  margin: 0;
-}
-
-.oauth-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.oauth-draft-card h3 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.oauth-draft-card span,
-.oauth-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  border-color: #FCA5A5;
+  background: #FEF2F2;
+  color: #B91C1C;
 }
 
 .register-link {
   text-align: center;
+  color: #475569;
+  font-size: 14px;
 }
 
 @media (max-width: 860px) {
@@ -460,20 +507,11 @@ function formatExpiry(expiresAtUtc: string): string {
   }
 
   .brand-panel {
-    min-height: auto;
     padding: 28px 20px;
-  }
-
-  .brand-copy h1 {
-    font-size: 30px;
   }
 
   .trust-grid {
     grid-template-columns: 1fr;
-  }
-
-  .form-panel {
-    padding: 28px 20px 44px;
   }
 }
 </style>

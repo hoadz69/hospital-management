@@ -1,11 +1,17 @@
 export const homeRoutePath = "/";
+export const aboutRoutePath = "/about";
 export const servicesRoutePath = "/services";
 export const serviceDetailRoutePath = "/services/:slug";
 export const doctorsRoutePath = "/doctors";
 export const doctorProfileRoutePath = "/doctors/:doctorId";
+export const pricingRoutePath = "/pricing";
+export const blogListRoutePath = "/blog";
+export const blogDetailRoutePath = "/blog/:slug";
+export const faqRoutePath = "/faq";
 export const bookingRoutePath = "/booking";
 export const contactRoutePath = "/contact";
 export const searchRoutePath = "/search";
+export const errorStatusRoutePath = "/status/:code";
 export const authLoginRoutePath = "/auth/login";
 export const authRegisterRoutePath = "/auth/register";
 export const authForgotPasswordRoutePath = "/auth/forgot-password";

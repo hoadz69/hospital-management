@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { createClinicOperationsApiClient } from "@clinic-saas/api-client";
 import type {
   PatientAppointmentActionAudit,
   PatientAppointmentHistory,
@@ -15,7 +14,6 @@ import {
   patientAppointmentFilters,
   patientAppointmentRebookTarget,
   patientAppointmentRows,
-  patientAppointmentUnavailableStatus,
   recordPatientAppointmentRating,
   type PatientAppointmentAction,
   type PatientAppointmentFilterId,
@@ -25,12 +23,13 @@ import {
 import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
 import {
   bookingRoutePath,
-  buildClinicAdminLogoutRedirect,
+  buildPatientLogoutRedirect,
   patientDashboardRoutePath,
   patientLabResultsRoutePath,
   patientMessagesRoutePath
 } from "../router";
-import { logoutClinicAdminSession, readClinicAdminSession } from "../services/clinicAdminSession";
+import { getActivePatientPortalClient } from "../services/patientPortalClient";
+import { logoutPatientSession, readPatientSession } from "../services/patientSession";
 
 type PatientAppointmentActionDraft = {
   label: string;
@@ -66,26 +65,26 @@ onMounted(() => {
 });
 
 async function loadPatientAppointments() {
-  const context = createPatientAppointmentApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     appointmentSource.value = "local";
     return;
   }
 
   try {
-    const response = await context.client.listPatientAppointments(context.patientId, 50);
+    const response = await context.client.listAppointments(50);
     appointmentRows.value = response.items.map(mapPatientAppointmentHistory);
     appointmentSource.value = "api";
-    appointmentStatus.value = "Da tai lich hen tu Booking patient-history API.";
+    appointmentStatus.value = "Đã tải lịch hẹn từ Patient Portal API.";
   } catch {
     appointmentSource.value = "local";
     appointmentRows.value = patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] }));
-    appointmentStatus.value = "Chua tai duoc Booking patient-history API; dang dung snapshot local.";
+    appointmentStatus.value = "Chưa tải được lịch hẹn từ Patient Portal API; đang dùng snapshot local.";
   }
 }
 
 async function loadPatientAppointmentActions() {
-  const context = createPatientAppointmentApiContext();
+  const context = getActivePatientPortalClient();
   if (!context) {
     appointmentActionHistory.value = [];
     appointmentActionHistorySource.value = "local";
@@ -93,36 +92,13 @@ async function loadPatientAppointmentActions() {
   }
 
   try {
-    const response = await context.client.listPatientAppointmentActions(context.patientId, 4);
-    appointmentActionHistory.value = response.items;
+    const items = await context.client.listAppointmentActions(4);
+    appointmentActionHistory.value = items;
     appointmentActionHistorySource.value = "api";
   } catch {
     appointmentActionHistory.value = [];
     appointmentActionHistorySource.value = "local";
   }
-}
-
-function createPatientAppointmentApiContext() {
-  const session = readClinicAdminSession();
-  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-  const tenantId = session?.tenantId ?? import.meta.env.VITE_PUBLIC_TENANT_ID ?? import.meta.env.VITE_CLINIC_TENANT_ID ?? "";
-  const patientId = import.meta.env.VITE_PATIENT_PORTAL_PATIENT_ID ?? "";
-
-  if (!baseUrl || !tenantId || !patientId) {
-    return null;
-  }
-
-  return {
-    patientId,
-    client: createClinicOperationsApiClient({
-      baseUrl,
-      tenantId,
-      headers: () => ({
-        "X-Clinic-Role": "clinic.admin",
-        Authorization: session ? `${session.tokenType} ${session.accessToken}` : undefined
-      })
-    })
-  };
 }
 
 function mapPatientAppointmentHistory(item: PatientAppointmentHistory): PatientAppointmentRow {
@@ -172,12 +148,12 @@ function selectFilter(filterId: PatientAppointmentFilterId) {
 
 function showPendingStatus(action: PatientAppointmentAction, service: string) {
   appointmentActionDraft.value = {
-    label: "Local appointment action",
+    label: "Patient appointment action",
     title: `${patientAppointmentActionLabels[action]} - ${service}`,
-    detail: "Action da duoc ghi nhan trong UI hien tai.",
-    backendScope: "Booking-service patient history/action API, audit va notification delivery van la backend slice sau."
+    detail: "Đã ghi nhận thao tác trong Patient Portal.",
+    backendScope: "Đồng bộ qua Patient Portal API."
   };
-  appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}: ${patientAppointmentUnavailableStatus}`;
+  appointmentStatus.value = `${patientAppointmentActionLabels[action]} - ${service}`;
 }
 
 function selectAppointmentDetail(appointmentId: string) {
@@ -279,36 +255,73 @@ async function syncPatientAppointmentAction(
   },
   label: string
 ) {
-  const context = createPatientAppointmentApiContext();
+  const context = getActivePatientPortalClient();
   if (appointmentSource.value !== "api" || !context) {
     return;
   }
 
   try {
-    const action = await context.client.registerPatientAppointmentAction(context.patientId, appointmentId, request);
+    const action = await context.client.registerAppointmentAction(appointmentId, request);
     appointmentActionHistory.value = [action, ...appointmentActionHistory.value.filter((item) => item.id !== action.id)].slice(0, 4);
     appointmentActionHistorySource.value = "api";
-    appointmentStatus.value = `${label}: da dong bo Booking appointment action API.`;
+    appointmentStatus.value = `${label}: đã đồng bộ thao tác qua Patient Portal API.`;
   } catch {
-    appointmentStatus.value = `${label}: chua dong bo duoc Booking action API, da giu local intent.`;
+    appointmentStatus.value = `${label}: chưa đồng bộ được API, đã giữ thao tác cục bộ.`;
   }
 }
 
 async function syncPatientAppointmentRebookRequest(appointment: PatientAppointmentRow) {
-  const context = createPatientAppointmentApiContext();
+  const context = getActivePatientPortalClient();
   if (appointmentSource.value !== "api" || !context) {
     return;
   }
 
   try {
-    await context.client.registerPatientAppointmentRebookRequest(
-      context.patientId,
-      appointment.id,
-      buildPatientAppointmentRebookRequest(appointment)
-    );
-    appointmentStatus.value = `${appointment.service}: da dong bo Booking rebook-request API.`;
+    await context.client.rebookAppointment(appointment.id, buildPatientAppointmentRebookRequest(appointment));
+    appointmentStatus.value = `${appointment.service}: đã gửi yêu cầu đặt lại lịch qua Patient Portal API.`;
   } catch {
-    appointmentStatus.value = `${appointment.service}: chua dong bo duoc Booking rebook-request API, da giu local intent.`;
+    appointmentStatus.value = `${appointment.service}: chưa gửi được yêu cầu đặt lại lịch qua API.`;
+  }
+}
+
+async function requestAppointmentReschedule(appointment: PatientAppointmentRow) {
+  const context = getActivePatientPortalClient();
+  if (!context) {
+    appointmentStatus.value = `${appointment.service}: cần đăng nhập Patient Portal để đổi lịch.`;
+    return;
+  }
+
+  try {
+    await context.client.rescheduleAppointment(appointment.id, {
+      ...buildPatientAppointmentRebookRequest(appointment),
+      auditReason: "Patient portal appointment reschedule request"
+    });
+    appointmentStatus.value = `${appointment.service}: đã gửi yêu cầu đổi lịch qua Patient Portal API.`;
+  } catch {
+    appointmentStatus.value = `${appointment.service}: chưa gửi được yêu cầu đổi lịch qua API.`;
+  }
+}
+
+async function requestAppointmentCancel(appointment: PatientAppointmentRow) {
+  const context = getActivePatientPortalClient();
+  if (!context) {
+    appointmentStatus.value = `${appointment.service}: cần đăng nhập Patient Portal để hủy lịch.`;
+    return;
+  }
+
+  try {
+    await context.client.cancelAppointment(appointment.id, {
+      detail: `Bệnh nhân yêu cầu hủy lịch ${appointment.service} (${appointment.date} ${appointment.time})`,
+      auditReason: "Patient requested appointment cancellation from portal"
+    });
+    appointmentRows.value = appointmentRows.value.map((row) =>
+      row.id === appointment.id
+        ? { ...row, status: "Đã yêu cầu hủy", statusGroup: "cancelled" }
+        : row
+    );
+    appointmentStatus.value = `${appointment.service}: đã gửi yêu cầu hủy lịch qua Patient Portal API.`;
+  } catch {
+    appointmentStatus.value = `${appointment.service}: chưa gửi được yêu cầu hủy lịch qua API.`;
   }
 }
 
@@ -358,9 +371,9 @@ function handleAppointmentAction(action: PatientAppointmentAction, appointment: 
 }
 
 function logoutFromPatientPortal() {
-  const session = readClinicAdminSession();
-  logoutClinicAdminSession();
-  void router.push(buildClinicAdminLogoutRedirect(session?.tenantId));
+  const session = readPatientSession();
+  logoutPatientSession();
+  void router.push(buildPatientLogoutRedirect(session?.tenantId));
 }
 </script>
 
@@ -446,6 +459,20 @@ function logoutFromPatientPortal() {
               @click="handleAppointmentAction(action, appointment)"
             >
               {{ patientAppointmentActionLabels[action] }}
+            </button>
+            <button
+              v-if="appointment.statusGroup === 'upcoming'"
+              type="button"
+              @click="requestAppointmentReschedule(appointment)"
+            >
+              Đổi lịch
+            </button>
+            <button
+              v-if="appointment.statusGroup === 'upcoming'"
+              type="button"
+              @click="requestAppointmentCancel(appointment)"
+            >
+              Hủy lịch
             </button>
           </div>
         </article>
