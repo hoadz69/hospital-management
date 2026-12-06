@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { CornerDownLeft, Search } from "lucide-vue-next";
 import { useFocusTrap, useReducedMotion } from "../composables";
 
 type CommandPaletteTone = "default" | "primary" | "success" | "warning" | "danger" | "info" | "neutral";
@@ -33,11 +34,11 @@ const props = withDefaults(
     autofocus?: boolean;
   }>(),
   {
-    placeholder: "Tìm kiếm thao tác...",
+    placeholder: "Tìm kiếm thao tác hoặc chuyển trang nhanh...",
     loading: false,
     emptyLabel: "Không có kết quả phù hợp.",
     emptyHelper: undefined,
-    closeLabel: "esc",
+    closeLabel: "ESC",
     autofocus: true
   }
 );
@@ -171,7 +172,7 @@ onBeforeUnmount(() => {
     >
       <section ref="panelRef" class="command-palette__panel" aria-label="Bảng lệnh nhanh" tabindex="-1">
         <header class="command-palette__search">
-          <span aria-hidden="true">⌕</span>
+          <Search :size="18" :stroke-width="2" class="command-palette__search-icon" aria-hidden="true" />
           <input
             ref="inputRef"
             :autofocus="autofocus"
@@ -185,7 +186,7 @@ onBeforeUnmount(() => {
           <kbd>{{ closeLabel }}</kbd>
         </header>
 
-        <div v-if="loading" class="command-palette__state">Đang tải...</div>
+        <div v-if="loading" class="command-palette__state">Đang tải dữ liệu...</div>
 
         <div v-else-if="!hasItems" class="command-palette__state">
           <strong>{{ emptyLabel }}</strong>
@@ -209,7 +210,9 @@ onBeforeUnmount(() => {
               @click="selectItem(item)"
               @mouseenter="!item.disabled && (activeIndex = Math.max(itemActiveIndex(item), 0))"
             >
-              <span class="command-palette__icon" aria-hidden="true">{{ item.icon ?? "□" }}</span>
+              <span class="command-palette__icon" aria-hidden="true">
+                <CornerDownLeft :size="15" :stroke-width="2" />
+              </span>
               <strong>{{ item.label }}</strong>
               <small>{{ item.hint ?? item.meta }}</small>
             </button>
@@ -228,8 +231,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: min(28vh, 250px);
-  background: color-mix(in srgb, var(--color-text-primary) 58%, transparent);
+  padding-top: min(22vh, 200px);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
 }
 
 .command-palette__panel {
@@ -237,7 +241,7 @@ onBeforeUnmount(() => {
   max-height: min(520px, calc(100vh - 80px));
   overflow: hidden auto;
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card, 16px);
+  border-radius: var(--radius-card-lg, 20px);
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
   outline: none;
@@ -248,32 +252,42 @@ onBeforeUnmount(() => {
   grid-template-columns: auto 1fr auto;
   gap: var(--space-3, 12px);
   align-items: center;
-  min-height: 62px;
+  min-height: 60px;
   border-bottom: 1px solid var(--color-border-subtle);
-  padding: 0 var(--space-5, 18px);
+  padding: 0 var(--space-5, 20px);
   color: var(--color-text-secondary);
+}
+
+.command-palette__search-icon {
+  color: var(--color-brand-primary);
 }
 
 .command-palette__search input {
   width: 100%;
   border: 0;
   outline: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--color-text-primary);
   font-size: 15px;
 }
 
+.command-palette__search input:focus,
 .command-palette__search input:focus-visible {
   outline: none;
+  border: 0;
+  box-shadow: none;
 }
 
 kbd {
+  border: 1px solid var(--color-border-subtle);
   border-radius: 7px;
   padding: 4px 8px;
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page);
   color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .command-palette__section {
@@ -282,46 +296,53 @@ kbd {
 
 .command-palette__section p {
   margin: 0;
-  padding: 0 var(--space-5, 18px) var(--space-2, 8px);
+  padding: 0 var(--space-5, 20px) var(--space-2, 8px);
   color: var(--color-text-muted);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .command-palette__row {
   width: 100%;
-  min-height: 40px;
+  min-height: 42px;
   display: grid;
-  grid-template-columns: 18px 1fr auto;
+  grid-template-columns: 20px 1fr auto;
   gap: var(--space-3, 12px);
   align-items: center;
   border: 0;
-  padding: 0 var(--space-5, 18px);
+  padding: 0 var(--space-5, 20px);
   background: transparent;
   color: var(--color-text-primary);
   cursor: pointer;
   font: inherit;
   text-align: left;
+  transition: background var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease);
 }
 
 .command-palette__row:hover,
 .command-palette__row:focus-visible,
 .command-palette__row.is-active {
-  background: color-mix(in srgb, var(--row-color, var(--color-brand-primary)) 8%, var(--color-surface-elevated));
+  background: color-mix(in srgb, var(--row-color, var(--color-brand-primary)) 10%, var(--color-surface-elevated));
   outline: none;
+}
+
+.command-palette__row.is-active .command-palette__icon {
+  color: var(--row-color, var(--color-brand-primary));
 }
 
 .command-palette__row:disabled {
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
 .command-palette__row strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -331,19 +352,20 @@ kbd {
 }
 
 .command-palette__icon {
-  width: 18px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .command-palette__row small {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .command-palette__state {
   display: grid;
   gap: var(--space-2, 8px);
-  padding: var(--space-8, 32px) var(--space-5, 18px);
+  padding: var(--space-8, 32px) var(--space-5, 20px);
   color: var(--color-text-secondary);
   text-align: center;
 }
@@ -385,8 +407,10 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .command-palette,
-  .command-palette__panel {
+  .command-palette__panel,
+  .command-palette__row {
     scroll-behavior: auto;
+    transition: none;
   }
 }
 </style>

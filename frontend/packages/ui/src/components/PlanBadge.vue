@@ -31,14 +31,14 @@ withDefaults(
   align-items: center;
   gap: var(--space-2, 8px);
   max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--plan-color, var(--color-brand-primary)) 28%, transparent);
-  border-radius: var(--radius-input, 12px);
-  padding: var(--space-1, 4px) var(--space-3, 12px);
+  border: 1px solid color-mix(in srgb, var(--plan-color, var(--color-brand-primary)) 26%, transparent);
+  border-radius: var(--radius-pill, 999px);
+  padding: 3px 12px;
   background: color-mix(in srgb, var(--plan-color, var(--color-brand-primary)) 10%, var(--color-surface-elevated));
-  color: var(--plan-color, var(--color-brand-primary));
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  color: var(--plan-color, var(--color-brand-primary-strong, var(--color-brand-primary)));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
   white-space: nowrap;
 }
 
@@ -51,11 +51,12 @@ withDefaults(
 
 .plan-badge__value {
   color: var(--color-text-secondary);
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-badge[data-tone="primary"] {
-  --plan-color: var(--color-brand-primary);
+  --plan-color: var(--color-brand-primary-strong, var(--color-brand-primary));
 }
 
 .plan-badge[data-tone="success"] {

@@ -1,4 +1,15 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  CircleDot,
+  Info,
+  Loader2,
+  Sparkles
+} from "lucide-vue-next";
+
 type StatePanelTone = "loading" | "info" | "success" | "warning" | "danger" | "neutral" | "specialty";
 
 const props = withDefaults(
@@ -14,13 +25,37 @@ const props = withDefaults(
     busy: false
   }
 );
+
+const iconComponent = computed(() => {
+  switch (props.tone) {
+    case "loading":
+      return Loader2;
+    case "success":
+      return CheckCircle2;
+    case "warning":
+      return AlertTriangle;
+    case "danger":
+      return AlertCircle;
+    case "specialty":
+      return Sparkles;
+    case "neutral":
+      return CircleDot;
+    case "info":
+    default:
+      return Info;
+  }
+});
 </script>
 
 <template>
   <section class="state-panel" :data-tone="props.tone" :aria-busy="props.busy || props.tone === 'loading'">
     <div class="state-panel__mark" aria-hidden="true">
-      <span v-if="props.tone === 'loading'" class="state-panel__spinner"></span>
-      <span v-else class="state-panel__dot"></span>
+      <component
+        :is="iconComponent"
+        :size="18"
+        :stroke-width="2"
+        :class="{ 'state-panel__spin': props.tone === 'loading' }"
+      />
     </div>
 
     <div class="state-panel__copy">
@@ -43,10 +78,10 @@ const props = withDefaults(
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4, 16px);
-  border: 1px solid color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 24%, var(--color-border-subtle));
+  border: 1px solid color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 22%, var(--color-border-subtle));
   border-radius: var(--radius-card, 16px);
-  padding: var(--space-4, 16px);
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 8%, var(--color-surface-elevated));
+  padding: var(--space-4, 16px) var(--space-5, 20px);
+  background: color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 6%, var(--color-surface-elevated));
   color: var(--color-text-primary);
   box-shadow: var(--shadow-elevation-1);
 }
@@ -56,34 +91,21 @@ const props = withDefaults(
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: var(--state-panel-color, var(--color-status-info));
+  background: var(--state-panel-color, var(--color-brand-primary));
 }
 
 .state-panel__mark {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--state-panel-color, var(--color-status-info)) 12%, var(--color-surface-elevated));
-  color: var(--state-panel-color, var(--color-status-info));
+  background: color-mix(in srgb, var(--state-panel-color, var(--color-brand-primary)) 12%, var(--color-surface-elevated));
+  color: var(--state-panel-color, var(--color-brand-primary));
 }
 
-.state-panel__dot {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-pill, 999px);
-  background: currentColor;
-  box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.state-panel__spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: var(--radius-pill, 999px);
-  animation: state-panel-spin 760ms linear infinite;
+.state-panel__spin {
+  animation: state-panel-spin 900ms linear infinite;
 }
 
 .state-panel__copy {
@@ -100,8 +122,8 @@ const props = withDefaults(
 
 .state-panel__copy h2 {
   color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
@@ -109,9 +131,9 @@ const props = withDefaults(
 .state-panel__copy p,
 .state-panel__copy :deep(p) {
   color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
 }
 
 .state-panel__action {
@@ -120,7 +142,10 @@ const props = withDefaults(
   gap: var(--space-2, 8px);
 }
 
-.state-panel[data-tone="loading"],
+.state-panel[data-tone="loading"] {
+  --state-panel-color: var(--color-brand-primary);
+}
+
 .state-panel[data-tone="info"] {
   --state-panel-color: var(--color-status-info);
 }
@@ -164,8 +189,8 @@ const props = withDefaults(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .state-panel__spinner {
-    animation-duration: 1200ms;
+  .state-panel__spin {
+    animation-duration: 1600ms;
   }
 }
 </style>

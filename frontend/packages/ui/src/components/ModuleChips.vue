@@ -82,22 +82,23 @@ const totalCount = computed(() => props.total ?? props.items.length);
 .module-chips__label {
   color: var(--color-text-primary);
   font-size: var(--text-caption-size, 12px);
-  font-weight: 800;
-  line-height: var(--text-caption-line-height, 16px);
+  font-weight: 700;
+  line-height: var(--text-caption-line-height, 18px);
 }
 
 .module-chips__helper {
   margin-top: var(--space-1, 4px);
   color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .module-chips__count {
   color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -112,30 +113,30 @@ const totalCount = computed(() => props.total ?? props.items.length);
   min-height: 26px;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: 6px;
   max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--chip-color, var(--color-status-success)) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip-color, var(--color-status-success)) 24%, transparent);
   border-radius: var(--radius-pill, 999px);
-  padding: var(--space-1, 4px) var(--space-3, 12px);
-  background: color-mix(in srgb, var(--chip-color, var(--color-status-success)) 12%, var(--color-surface-elevated));
+  padding: 3px 10px;
+  background: color-mix(in srgb, var(--chip-color, var(--color-status-success)) 10%, var(--color-surface-elevated));
   color: var(--chip-color, var(--color-status-success));
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
 }
 
 .module-chips--compact .module-chips__item {
   width: 8px;
   min-height: 8px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 3px;
   padding: 0;
   background: var(--chip-color, var(--color-status-success));
 }
 
 .module-chips__item[data-enabled="false"] {
-  border-color: transparent;
-  background: var(--color-surface-muted);
+  border-color: var(--color-border-subtle);
+  background: var(--color-surface-page);
   color: var(--color-text-muted);
 }
 

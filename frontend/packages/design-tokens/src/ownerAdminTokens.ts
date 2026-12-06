@@ -1,20 +1,23 @@
+/**
+ * Bộ token giao diện cho cổng Quản trị viên Nền tảng (Owner Admin) theo bảng màu Medical Teal.
+ */
 export const ownerAdminColors = {
-  appBackground: "#F6F8FB",
-  sidebarBackground: "#102A43",
-  sidebarActive: "#D8F3F1",
-  sidebarText: "#D9E6F2",
+  appBackground: "#F8FAFC",
+  sidebarBackground: "#0F172A",
+  sidebarActive: "#CCFBF1",
+  sidebarText: "#CBD5E1",
   panel: "#FFFFFF",
   panelMuted: "#F8FAFC",
-  border: "#D9E2EC",
-  text: "#102A43",
-  textMuted: "#627D98",
-  primary: "#0E7C86",
-  primaryStrong: "#075E66",
-  secondary: "#2563EB",
-  mint: "#D8F3F1",
-  success: "#047857",
-  warning: "#B45309",
-  danger: "#B42318",
+  border: "#E2E8F0",
+  text: "#0F172A",
+  textMuted: "#475569",
+  primary: "#0D9488",
+  primaryStrong: "#0F766E",
+  secondary: "#0284C7",
+  mint: "#CCFBF1",
+  success: "#059669",
+  warning: "#D97706",
+  danger: "#DC2626",
   neutral: "#475569"
 } as const;
 
@@ -26,12 +29,12 @@ export const ownerAdminSpacing = {
 } as const;
 
 export const ownerAdminRadii = {
-  card: "8px",
-  control: "8px",
+  card: "16px",
+  control: "12px",
   pill: "999px"
 } as const;
 
 export const ownerAdminShadows = {
-  panel: "0 12px 30px rgba(16, 42, 67, 0.08)",
-  drawer: "0 24px 60px rgba(16, 42, 67, 0.18)"
+  panel: "0 6px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04)",
+  drawer: "0 20px 48px -8px rgba(15, 23, 42, 0.16)"
 } as const;

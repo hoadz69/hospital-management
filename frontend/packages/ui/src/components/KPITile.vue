@@ -81,14 +81,15 @@ const sparklinePoints = computed(() => {
 
 <style scoped>
 .kpi-tile {
-  min-height: 112px;
+  position: relative;
+  min-height: 116px;
   display: grid;
   align-content: start;
   gap: var(--space-2, 8px);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
   border-radius: var(--radius-card, 16px);
-  padding: var(--space-5, 18px);
-  background: var(--color-surface-elevated);
+  padding: var(--space-5, 20px);
+  background: var(--color-surface-elevated, #FFFFFF);
   box-shadow: var(--shadow-elevation-1);
   color: var(--color-text-primary);
   transition:
@@ -98,7 +99,7 @@ const sparklinePoints = computed(() => {
 }
 
 .kpi-tile:hover {
-  border-color: var(--color-border-strong);
+  border-color: color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 36%, var(--color-border-subtle));
   box-shadow: var(--shadow-elevation-2);
   transform: translateY(-1px);
 }
@@ -116,33 +117,42 @@ const sparklinePoints = computed(() => {
 .kpi-tile__meta,
 .kpi-tile__helper {
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption-size, 12px);
-  line-height: var(--text-caption-line-height, 16px);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .kpi-tile__label {
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.kpi-tile__meta {
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .kpi-tile__value {
   display: block;
-  color: var(--tone-color, var(--color-text-primary));
-  font-size: 26px;
-  line-height: 34px;
+  color: var(--color-text-primary);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-tile__helper {
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .kpi-tile__mark {
-  width: 60px;
-  height: 24px;
-  border-radius: calc(var(--radius-input, 12px) / 2);
+  width: 44px;
+  height: 22px;
+  border-radius: 8px;
   background:
-    linear-gradient(var(--tone-color, var(--color-brand-primary)), var(--tone-color, var(--color-brand-primary))) var(--space-1, 4px) 16px / 52px 2px no-repeat,
-    color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 10%, transparent);
+    linear-gradient(var(--tone-color, var(--color-brand-primary)), var(--tone-color, var(--color-brand-primary))) 8px 14px / 28px 2.5px no-repeat,
+    color-mix(in srgb, var(--tone-color, var(--color-brand-primary)) 12%, transparent);
 }
 
 .kpi-tile__sparkline {
@@ -156,18 +166,24 @@ const sparklinePoints = computed(() => {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2;
+  stroke-width: 2.2;
 }
 
 .kpi-tile__trend {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill, 999px);
+  padding: 2px 8px;
+  background: color-mix(in srgb, var(--trend-color, var(--color-status-success)) 12%, var(--color-surface-elevated));
   color: var(--trend-color, var(--color-status-success));
   font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-tile__trend[data-tone="primary"] {
-  --trend-color: var(--color-brand-primary);
+  --trend-color: var(--color-brand-primary-strong, var(--color-brand-primary));
 }
 
 .kpi-tile__trend[data-tone="success"] {

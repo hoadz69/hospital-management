@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { ChevronDown } from "lucide-vue-next";
 
 type TenantSwitcherItem = {
   id: string;
@@ -24,11 +25,11 @@ const props = withDefaults(
   {
     currentTenantId: undefined,
     open: false,
-    label: "Tenant",
+    label: "Phòng khám",
     helper: undefined,
     loading: false,
-    placeholder: "Chọn tenant",
-    emptyLabel: "Chưa có tenant để chọn."
+    placeholder: "Chọn phòng khám",
+    emptyLabel: "Chưa có phòng khám để chọn."
   }
 );
 
@@ -71,18 +72,24 @@ function selectTenant(tenant: TenantSwitcherItem): void {
       @click="setOpen(!open)"
     >
       <span class="tenant-switcher__avatar" aria-hidden="true">
-        {{ currentTenant?.avatarLabel ?? currentTenant?.label?.slice(0, 2) ?? "TN" }}
+        {{ currentTenant?.avatarLabel ?? currentTenant?.label?.slice(0, 2) ?? "PK" }}
       </span>
       <span class="tenant-switcher__copy">
         <span class="tenant-switcher__label">{{ label }}</span>
         <strong>{{ currentTenant?.label ?? placeholder }}</strong>
         <small v-if="helper || currentTenant?.meta">{{ currentTenant?.meta ?? helper }}</small>
       </span>
-      <span class="tenant-switcher__chevron" aria-hidden="true">⌄</span>
+      <ChevronDown
+        :size="16"
+        :stroke-width="2"
+        class="tenant-switcher__chevron"
+        :class="{ 'is-open': open }"
+        aria-hidden="true"
+      />
     </button>
 
     <div v-if="open" class="tenant-switcher__menu" role="listbox" :aria-label="label">
-      <div v-if="loading" class="tenant-switcher__state">Đang tải tenant...</div>
+      <div v-if="loading" class="tenant-switcher__state">Đang tải danh sách phòng khám...</div>
       <div v-else-if="tenants.length === 0" class="tenant-switcher__state">{{ emptyLabel }}</div>
       <button
         v-for="tenant in tenants"
@@ -143,14 +150,13 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 .tenant-switcher__trigger:hover,
 .tenant-switcher__trigger:focus-visible,
 .tenant-switcher[data-open="true"] .tenant-switcher__trigger {
-  border-color: var(--color-border-strong);
+  border-color: var(--color-brand-primary);
   box-shadow: var(--shadow-elevation-2);
   outline: none;
 }
 
 .tenant-switcher__trigger:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  outline-offset: 2px;
+  box-shadow: var(--shadow-focus-ring);
 }
 
 .tenant-switcher__avatar {
@@ -159,11 +165,11 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  border-radius: var(--radius-input, 12px);
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
+  border-radius: 10px;
+  background: var(--color-surface-teal-soft, #CCFBF1);
+  color: var(--color-brand-primary-strong, #0F766E);
+  font-size: 12px;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -178,8 +184,8 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 .tenant-switcher small {
   color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
+  font-weight: 600;
+  line-height: 15px;
 }
 
 .tenant-switcher strong {
@@ -187,13 +193,21 @@ function selectTenant(tenant: TenantSwitcherItem): void {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
+  font-weight: 700;
   line-height: 18px;
   white-space: nowrap;
 }
 
 .tenant-switcher__chevron {
   margin-left: auto;
+  flex: 0 0 auto;
   color: var(--color-text-muted);
+  transition: transform var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease);
+}
+
+.tenant-switcher__chevron.is-open {
+  transform: rotate(180deg);
+  color: var(--color-brand-primary);
 }
 
 .tenant-switcher__menu {
@@ -221,25 +235,26 @@ function selectTenant(tenant: TenantSwitcherItem): void {
 .tenant-switcher__option:hover,
 .tenant-switcher__option:focus-visible,
 .tenant-switcher__option[aria-selected="true"] {
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  background: var(--color-surface-hero-mint, #F0FDFA);
   outline: none;
 }
 
 .tenant-switcher__option:disabled {
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
 .tenant-switcher__state {
   padding: var(--space-4, 16px);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tenant-switcher__trigger,
-  .tenant-switcher__option {
+  .tenant-switcher__option,
+  .tenant-switcher__chevron {
     transition: none;
   }
 }

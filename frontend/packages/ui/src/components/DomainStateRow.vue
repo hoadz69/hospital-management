@@ -72,9 +72,10 @@ defineEmits<{
   gap: var(--space-4, 16px);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card, 16px);
-  padding: var(--space-4, 16px);
+  padding: var(--space-4, 16px) var(--space-5, 20px);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
+  box-shadow: var(--shadow-elevation-1);
 }
 
 .domain-state-row__main {
@@ -94,31 +95,32 @@ defineEmits<{
 .domain-state-row__heading strong {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
 }
 
 .domain-state-row__main p,
 .domain-state-row__main :deep(p) {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .domain-state-row__badge {
   min-height: 24px;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2, 8px);
-  border: 1px solid color-mix(in srgb, var(--domain-color, var(--color-status-info)) 30%, transparent);
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--domain-color, var(--color-status-info)) 26%, transparent);
   border-radius: var(--radius-pill, 999px);
-  padding: var(--space-1, 4px) var(--space-2, 8px);
-  background: color-mix(in srgb, var(--domain-color, var(--color-status-info)) 12%, var(--color-surface-elevated));
+  padding: 2px 10px;
+  background: color-mix(in srgb, var(--domain-color, var(--color-status-info)) 10%, var(--color-surface-elevated));
   color: var(--domain-color, var(--color-status-info));
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
   white-space: nowrap;
 }
 
@@ -138,16 +140,16 @@ defineEmits<{
 }
 
 .domain-state-row__action {
-  min-height: 30px;
-  border: 1px solid var(--color-border-subtle);
+  min-height: 34px;
+  border: 1px solid var(--color-border-strong, #CBD5E1);
   border-radius: var(--radius-input, 12px);
   padding: 0 var(--space-3, 12px);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-elevated, #FFFFFF);
   color: var(--color-text-primary);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 600;
   transition:
     background var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
     border-color var(--motion-duration-xs, 120ms) var(--motion-ease-standard, ease),
@@ -160,31 +162,37 @@ defineEmits<{
   color: var(--color-on-brand);
 }
 
+.domain-state-row__action[data-variant="primary"]:hover:not(:disabled) {
+  border-color: var(--color-brand-primary-strong);
+  background: var(--color-brand-primary-strong);
+}
+
 .domain-state-row__action[data-variant="danger"] {
-  border-color: var(--color-status-danger);
-  background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-elevated));
+  border-color: color-mix(in srgb, var(--color-status-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--color-status-danger) 8%, var(--color-surface-elevated));
   color: var(--color-status-danger);
 }
 
 .domain-state-row__action[data-variant="ghost"] {
   border-color: transparent;
   background: transparent;
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, var(--color-brand-primary));
 }
 
 .domain-state-row__action:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-elevated);
+  border-color: var(--color-brand-primary);
+  background: var(--color-surface-hero-mint, #F0FDFA);
+  color: var(--color-brand-primary-strong, #0F766E);
 }
 
 .domain-state-row__action:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
 }
 
 .domain-state-row__action:disabled {
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
 .domain-state-row[data-tone="success"] {

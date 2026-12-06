@@ -3,15 +3,20 @@ withDefaults(
   defineProps<{
     label: string;
     tone?: "info" | "success" | "warning" | "danger" | "neutral";
+    dot?: boolean;
   }>(),
   {
-    tone: "info"
+    tone: "info",
+    dot: true
   }
 );
 </script>
 
 <template>
-  <span class="status-pill" :data-tone="tone">{{ label }}</span>
+  <span class="status-pill" :data-tone="tone">
+    <span v-if="dot" class="status-pill__dot" aria-hidden="true"></span>
+    <span>{{ label }}</span>
+  </span>
 </template>
 
 <style scoped>
@@ -19,39 +24,44 @@ withDefaults(
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   min-height: 24px;
   border-radius: var(--radius-pill, 999px);
-  padding: 3px 9px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 24%, transparent);
-  background: color-mix(in srgb, var(--color-status-info) 12%, var(--color-surface-elevated));
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--pill-color, var(--color-status-info)) 24%, transparent);
+  background: color-mix(in srgb, var(--pill-color, var(--color-status-info)) 10%, var(--color-surface-elevated));
+  color: var(--pill-color, var(--color-status-info));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
   white-space: nowrap;
 }
 
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.status-pill[data-tone="info"] {
+  --pill-color: var(--color-status-info);
+}
+
 .status-pill[data-tone="warning"] {
-  border-color: color-mix(in srgb, var(--color-status-warning) 24%, transparent);
-  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
-  color: var(--color-status-warning);
+  --pill-color: var(--color-status-warning);
 }
 
 .status-pill[data-tone="success"] {
-  border-color: color-mix(in srgb, var(--color-status-success) 24%, transparent);
-  background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-elevated));
-  color: var(--color-status-success);
+  --pill-color: var(--color-status-success);
 }
 
 .status-pill[data-tone="danger"] {
-  border-color: color-mix(in srgb, var(--color-status-danger) 24%, transparent);
-  background: color-mix(in srgb, var(--color-status-danger) 12%, var(--color-surface-elevated));
-  color: var(--color-status-danger);
+  --pill-color: var(--color-status-danger);
 }
 
 .status-pill[data-tone="neutral"] {
-  border-color: color-mix(in srgb, var(--color-status-draft) 24%, transparent);
-  background: color-mix(in srgb, var(--color-status-draft) 12%, var(--color-surface-elevated));
-  color: var(--color-status-draft);
+  --pill-color: var(--color-status-draft);
 }
 </style>

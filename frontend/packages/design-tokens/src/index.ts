@@ -1,10 +1,19 @@
+/**
+ * Bộ token cơ bản dùng chung cho hệ thống Clinic SaaS theo ngôn ngữ Medical Teal (Figma 0:1).
+ */
 export const colors = {
-  primary: "#0E7C86",
-  secondary: "#2563EB",
+  primary: "#0D9488",
+  primaryStrong: "#0F766E",
+  accent: "#14B8A6",
+  secondary: "#0284C7",
+  heroMint: "#F0FDFA",
+  heroSky: "#EFF8FF",
+  tealSoft: "#CCFBF1",
   surface: "#FFFFFF",
-  text: "#111827",
+  canvas: "#F8FAFC",
+  text: "#0F172A",
   muted: "#64748B",
-  border: "#E5E7EB"
+  border: "#E2E8F0"
 } as const;
 
 export const spacing = {
@@ -16,8 +25,11 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: "4px",
-  md: "8px"
+  sm: "6px",
+  md: "12px",
+  lg: "16px",
+  xl: "20px",
+  pill: "999px"
 } as const;
 
 export * from "./ownerAdminTokens";

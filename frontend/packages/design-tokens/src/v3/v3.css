@@ -1,64 +1,116 @@
 :root,
 [data-theme="v3"] {
-  --v3-color-brand-clinical-blue-500: #1E5BD6;
+  /* Bảng màu Medical Teal chuẩn Figma Page 0:1 */
+  --v3-color-brand-teal-700: #0F766E;
+  --v3-color-brand-teal-600: #0D9488;
+  --v3-color-brand-teal-500: #14B8A6;
+  --v3-color-brand-teal-100: #CCFBF1;
+  --v3-color-brand-teal-50: #F0FDFA;
+  --v3-color-brand-sky-50: #EFF8FF;
+
+  /* Giữ tên biến cũ để tương thích 100% các component/app hiện có */
+  --v3-color-brand-clinical-blue-500: #0D9488;
   --v3-color-brand-mint-500: #14B8A6;
   --v3-color-brand-peach-300: #FFB7A0;
+
   --v3-color-surface-ivory: #F8FAFC;
   --v3-color-surface-elevated: #FFFFFF;
   --v3-color-surface-muted: #F1F5F9;
+  --v3-color-surface-hero-mint: #F0FDFA;
+  --v3-color-surface-hero-sky: #EFF8FF;
+  --v3-color-surface-teal-soft: #CCFBF1;
+  --v3-color-surface-input: #FFFFFF;
+  --v3-color-surface-input-hover: #F8FAFC;
+
   --v3-color-border-subtle: #E2E8F0;
+  --v3-color-border-input: #CBD5E1;
+
   --v3-color-text-primary: #0F172A;
   --v3-color-text-secondary: #475569;
-  --v3-color-text-muted: #94A3B8;
-  --v3-color-status-success: #16A34A;
+  --v3-color-text-muted: #64748B;
+
+  --v3-color-status-success: #059669;
   --v3-color-status-warning: #D97706;
   --v3-color-status-danger: #DC2626;
   --v3-color-status-info: #0284C7;
   --v3-color-status-draft: #64748B;
-  --v3-color-status-specialty: #7C3AED;
-  --v3-color-admin-sidebar: #0F172A;
+  --v3-color-status-specialty: #0F766E;
 
-  --color-brand-primary: var(--v3-color-brand-clinical-blue-500);
-  --color-brand-accent: var(--v3-color-brand-mint-500);
+  --v3-color-admin-sidebar: #0F172A;
+  --v3-color-admin-sidebar-hover: #1E293B;
+  --v3-color-admin-sidebar-border: #1E293B;
+  --v3-color-admin-sidebar-active-bg: rgba(13, 148, 136, 0.18);
+  --v3-color-admin-sidebar-active-text: #2DD4BF;
+
+  /* Semantic tokens dùng chung toàn hệ thống */
+  --color-brand-primary: var(--v3-color-brand-teal-600);
+  --color-brand-primary-strong: var(--v3-color-brand-teal-700);
+  --color-brand-primary-hover: var(--v3-color-brand-teal-700);
+  --color-brand-accent: var(--v3-color-brand-teal-500);
+  --color-brand-soft: var(--v3-color-brand-teal-100);
   --color-brand-secondary: var(--v3-color-brand-peach-300);
+
   --color-surface-page: var(--v3-color-surface-ivory);
   --color-surface-elevated: var(--v3-color-surface-elevated);
   --color-surface-muted: var(--v3-color-surface-muted);
+  --color-surface-hero-mint: var(--v3-color-surface-hero-mint);
+  --color-surface-hero-sky: var(--v3-color-surface-hero-sky);
+  --color-surface-teal-soft: var(--v3-color-surface-teal-soft);
+
+  --color-input-bg: var(--v3-color-surface-input);
+  --color-input-bg-hover: var(--v3-color-surface-input-hover);
+  --color-input-border: var(--v3-color-border-input);
+  --color-input-border-hover: #94A3B8;
+  --color-input-border-focus: var(--v3-color-brand-teal-600);
+  --color-input-placeholder: #94A3B8;
+
   --color-border-subtle: var(--v3-color-border-subtle);
+  --color-border-strong: #CBD5E1;
+
   --color-text-primary: var(--v3-color-text-primary);
   --color-text-secondary: var(--v3-color-text-secondary);
   --color-text-muted: var(--v3-color-text-muted);
+
   --color-status-success: var(--v3-color-status-success);
   --color-status-warning: var(--v3-color-status-warning);
   --color-status-danger: var(--v3-color-status-danger);
   --color-status-info: var(--v3-color-status-info);
   --color-status-draft: var(--v3-color-status-draft);
   --color-status-specialty: var(--v3-color-status-specialty);
-  --color-admin-sidebar: var(--v3-color-admin-sidebar);
-  --color-on-brand: #FFFFFF;
-  --color-border-strong: color-mix(in srgb, var(--v3-color-border-subtle) 70%, var(--v3-color-text-secondary));
 
-  --font-family-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-admin-sidebar: var(--v3-color-admin-sidebar);
+  --color-admin-sidebar-hover: var(--v3-color-admin-sidebar-hover);
+  --color-admin-sidebar-border: var(--v3-color-admin-sidebar-border);
+  --color-admin-sidebar-active-bg: var(--v3-color-admin-sidebar-active-bg);
+  --color-admin-sidebar-active-text: var(--v3-color-admin-sidebar-active-text);
+  --color-on-brand: #FFFFFF;
+
+  --gradient-hero-medical: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 52%, #FFFFFF 100%);
+  --gradient-brand-teal: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+
+  /* Typography chuẩn Be Vietnam Pro tối ưu tiếng Việt có dấu */
+  --font-family-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --text-display-size: 48px;
-  --text-display-line-height: 56px;
-  --text-display-weight: 700;
-  --text-headline-size: 32px;
-  --text-headline-line-height: 40px;
+  --text-display-size: 44px;
+  --text-display-line-height: 54px;
+  --text-display-weight: 800;
+  --text-headline-size: 30px;
+  --text-headline-line-height: 38px;
   --text-headline-weight: 700;
-  --text-title-size: 24px;
-  --text-title-line-height: 32px;
-  --text-title-weight: 600;
-  --text-body-size: 16px;
+  --text-title-size: 22px;
+  --text-title-line-height: 30px;
+  --text-title-weight: 700;
+  --text-body-size: 15px;
   --text-body-line-height: 24px;
   --text-body-weight: 400;
   --text-caption-size: 12px;
-  --text-caption-line-height: 16px;
-  --text-caption-weight: 400;
+  --text-caption-line-height: 18px;
+  --text-caption-weight: 500;
   --text-mono-size: 13px;
   --text-mono-line-height: 20px;
   --text-mono-weight: 500;
 
+  /* Spacing scale 4px */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -71,21 +123,76 @@
   --space-18: 72px;
   --space-24: 96px;
 
+  /* Radius chuẩn Medical Teal (card 16-20px, button pill/12px) */
   --radius-card: 16px;
+  --radius-card-lg: 20px;
   --radius-button: 12px;
-  --radius-input: 10px;
+  --radius-button-pill: 999px;
+  --radius-input: 12px;
   --radius-pill: 999px;
   --radius-sheet-top: 24px;
 
-  --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-elevation-2: 0 8px 24px rgba(15, 23, 42, 0.06);
-  --shadow-elevation-3: 0 16px 48px rgba(15, 23, 42, 0.10);
-  --shadow-button: var(--shadow-elevation-1);
+  /* Elevation & focus ring mềm, tinh tế */
+  --shadow-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-elevation-2: 0 6px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-elevation-3: 0 18px 42px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --shadow-brand-button: 0 2px 6px rgba(13, 148, 136, 0.22), 0 1px 2px rgba(15, 118, 110, 0.16);
+  --shadow-button: var(--shadow-brand-button);
+  --shadow-focus-ring: 0 0 0 3px rgba(13, 148, 136, 0.22);
 
+  /* Motion */
   --motion-duration-xs: 120ms;
   --motion-duration-sm: 180ms;
   --motion-duration-md: 240ms;
   --motion-duration-lg: 320ms;
   --motion-duration-xl: 480ms;
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Base defaults có độ ưu tiên 0 (:where) để áp dụng font Be Vietnam Pro & input trắng sắc nét mà không ghi đè scoped CSS */
+:where(html, body) {
+  margin: 0;
+  font-family: var(--font-family-sans);
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+    select,
+    textarea
+  ) {
+  background-color: var(--color-input-bg);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-input);
+  transition:
+    border-color var(--motion-duration-xs) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-xs) var(--motion-ease-standard),
+    background-color var(--motion-duration-xs) var(--motion-ease-standard);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):hover:not(:disabled),
+    select:hover:not(:disabled),
+    textarea:hover:not(:disabled)
+  ) {
+  border-color: var(--color-input-border-hover);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):focus,
+    select:focus,
+    textarea:focus
+  ) {
+  outline: none;
+  border-color: var(--color-input-border-focus);
+  box-shadow: var(--shadow-focus-ring);
 }

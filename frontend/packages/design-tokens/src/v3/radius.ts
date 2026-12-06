@@ -1,7 +1,9 @@
 export const v3Radius = {
   card: "16px",
+  cardLg: "20px",
   button: "12px",
-  input: "10px",
+  buttonPill: "999px",
+  input: "12px",
   pill: "999px",
   sheetTop: "24px"
 } as const;
