@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Active Slice: `DEEP-OVERHAUL-SLICE-3` — Cổng Người dùng `:5173`: Làm đẹp Đội ngũ Bác sĩ `/doctors`, Hồ sơ Bác sĩ `/doctors/:id` (chọn nhanh giờ trống ngay trên thẻ) & Đặt lịch khám nhanh 3 bước 60 giây `/booking` (+ Sticky Summary, Đổi/Hủy lịch).**
-**Tiến độ tổng thể: `2 / 14` Slices hoàn tất (`SLICE-01` PASS `9.0/8.9` · `SLICE-02` PASS `9.1/9.2`).**
+**Active Slice: `DEEP-OVERHAUL-SLICE-4` — Cổng Người dùng `:5173`: Làm đẹp Sổ khám bệnh điện tử (`/auth/login?tab=patient`, `/auth/register`, `/auth/forgot-password`, `/auth/verify-otp`, `/auth/password-setup`, và 4 trang `/patient/dashboard`, `/patient/appointments`, `/patient/lab-results`, `/patient/messages` + Mobile Shell `390px`).**
+**Tiến độ tổng thể: `3 / 14` Slices hoàn tất (`SLICE-01` `9.0/8.9` · `SLICE-02` `9.1/9.2` · `SLICE-03` `9.2/9.1`).**
 
-Last stopping point: Hoàn tất & push `SLICE-02` (Header/Footer/Breadcrumb, Trang chủ `/`, `/services` lọc BHYT/chuyên khoa thật & Mobile chips, `/services/:slug` Sticky Booking + Bác sĩ phụ trách + 0 rớt `₫`).
+Last stopping point: Hoàn tất & push `SLICE-03` (`DoctorAvatarPortrait.vue`, lọc thật 5 nhóm + chọn nhanh 4 khung giờ trên thẻ `/doctors`, 4 tab + 7 ngày thật ở `/doctors/:id`, đồng bộ nguồn dữ liệu `resolveDoctorSeedMeta`, đặt lịch 3 bước 60 giây E2E HTTP 201 + E-Ticket + Đổi/Hủy lịch).
 
 ## Progress Checklist
 
@@ -17,9 +17,9 @@ Last stopping point: Hoàn tất & push `SLICE-02` (Header/Footer/Breadcrumb, Tr
 |---|---|---|
 | Wave 1–4 + `UI-VN-TEAL-OVERHAUL-01` (Baseline 58 trang Medical Teal + 100% tiếng Việt) | ✅ Done | Baseline trước đợt Deep UI/UX Overhaul 14 Slices |
 | `SLICE-01`: Gom 3 Phân hệ Figma `65:2` + Sync 7 frame đại diện + Chuẩn hóa UI Kit (`design-tokens` & `ui`) | ✅ Done | Figma 95/95 (`373:4/11/18/25`) verified; QC **A 9.0/10 · B 8.9/10**; `f9c012a` |
-| `SLICE-02`: Cổng `:5173` — Header/Footer, Trang chủ `/` & Dịch vụ (`/services`, `/services/:slug`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10**; `typecheck` & `build` PASS |
-| `SLICE-03`: Cổng `:5173` — Đội ngũ Bác sĩ (`/doctors`, `/doctors/:id`) & Đặt lịch 3 bước 60 giây (`/booking`) | 🔄 In Progress | E2E Đặt lịch thật + QC ≥ 8.5/10 |
-| `SLICE-04`: Cổng `:5173` — Sổ khám bệnh điện tử (`/auth/*`, `/patient/*`, `PatientMobileShell`) | ⬜ Pending | Tách bạch Đặt lịch vs Sổ khám + Mobile 390 QC ≥ 8.5/10 |
+| `SLICE-02`: Cổng `:5173` — Header/Footer, Trang chủ `/` & Dịch vụ (`/services`, `/services/:slug`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10**; `98f1304` |
+| `SLICE-03`: Cổng `:5173` — Đội ngũ Bác sĩ (`/doctors`, `/doctors/:id`) & Đặt lịch 3 bước 60 giây (`/booking`) | ✅ Done | E2E Đặt lịch thật HTTP 201 + Đổi/Hủy; QC **A 9.2/10 · B 9.1/10** |
+| `SLICE-04`: Cổng `:5173` — Sổ khám bệnh điện tử (`/auth/*`, `/patient/*`, `PatientMobileShell`) | 🔄 In Progress | Tách bạch Đặt lịch vs Sổ khám + Mobile 390 QC ≥ 8.5/10 |
 | `SLICE-05`: Cổng `:5173` — Cụm trang Thông tin (`/about`, `/pricing`, `/blog`, `/faq`, `/contact`, `/search`, `/status/404`) | ⬜ Pending | Chốt 23/23 trang Cổng 1 + QC ≥ 8.5/10 |
 | `SLICE-06`: Cổng `:5174` — Shell Sidebar/Topbar, `/dashboard` & `/appointments` (+ Drawer chi tiết) | ⬜ Pending | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |
 | `SLICE-07`: Cổng `:5174` — `/website/builder` (thanh thoát + Menu Quản trị), `/website/brand`, `/website/sliders`, `/website/menu-content` | ⬜ Pending | Zero Dead-End + QC ≥ 8.5/10 |
