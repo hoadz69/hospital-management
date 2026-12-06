@@ -1,0 +1,139 @@
+name: Clinic SaaS CI
+
+on:
+  push:
+    branches:
+      - main
+      - agentv3
+  pull_request:
+    branches:
+      - main
+      - agentv3
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restore backend solution
+        run: dotnet restore backend/ClinicSaaS.Backend.sln
+
+      - name: Build backend solution
+        run: dotnet build backend/ClinicSaaS.Backend.sln --configuration Release --no-restore
+
+      - name: Test backend solution
+        run: dotnet test backend/ClinicSaaS.Backend.sln --configuration Release --no-build --verbosity normal
+
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Typecheck frontend workspaces
+        run: npm --prefix frontend run typecheck
+
+      - name: Build frontend workspaces
+        run: npm --prefix frontend run build
+
+  infra-and-security:
+    name: Migrations, Docker Compose & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify SQL migrations (DryRun)
+        shell: pwsh
+        run: ./infrastructure/scripts/apply-migrations.ps1 -DryRun
+
+      - name: Verify overview HTML sync
+        shell: pwsh
+        run: ./scripts/docs/sync-overview.ps1 -Check
+
+      - name: Validate production Docker Compose configuration
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+          PostgreSql__Enabled: "true"
+          MongoDb__Enabled: "true"
+          CLINICSAAS_API_GATEWAY_POSTGRES: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_TENANT_SERVICE_POSTGRES: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_TEMPLATE_POSTGRESQL: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          ConnectionStrings__CatalogDb: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          ConnectionStrings__BookingDb: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          ConnectionStrings__CustomerDb: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_BILLING_POSTGRESQL: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_NOTIFICATION_POSTGRESQL: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_REPORT_POSTGRESQL: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_IDENTITY_POSTGRESQL: Host=postgres;Port=5432;Database=ci_dummy;Username=ci_user;Password=ci_dummy_placeholder
+          CLINICSAAS_WEBSITE_CMS_MONGODB: mongodb://ci_user:ci_dummy_placeholder@mongodb:27017/ci_cms?authSource=admin
+          CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE: ci_cms
+          REDIS_CONNECTION_STRING: redis:6379
+          JwtValidation__Enabled: "true"
+          JwtValidation__Issuer: clinic-saas-identity
+          JwtValidation__Audience: clinic-saas-api
+          JwtValidation__SigningKey: ci-dummy-signing-key-placeholder-at-least-32-bytes
+          JwtValidation__AllowPlaceholderHeaderFallback: "false"
+          IdentityService__ClinicAdminJwt__Enabled: "true"
+          IdentityService__ClinicAdminJwt__Issuer: clinic-saas-identity
+          IdentityService__ClinicAdminJwt__Audience: clinic-saas-api
+          IdentityService__ClinicAdminJwt__SigningKey: ci-dummy-signing-key-placeholder-at-least-32-bytes
+          InternalRealtime__ApiKey: ci-dummy-internal-realtime-key-placeholder
+          VITE_API_BASE_URL: ""
+          VITE_CLINIC_TENANT_ID: 00000000-0000-0000-0000-000000000001
+          VITE_PUBLIC_TENANT_ID: 00000000-0000-0000-0000-000000000001
+          VITE_REALTIME_HUB_URL: ""
+        run: docker compose -f infrastructure/docker/docker-compose.prod.yml config -q
+
+      - name: Secret-pattern & hygiene scan
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # 1. Ensure deploy.local.ps1 or key material files are never tracked
+          if git ls-files | grep -E '(^|/)deploy\.local\.ps1$|\.(pem|key|pfx|p12)$|id_(rsa|ed25519)'; then
+            echo "ERROR: Forbidden secret/key file is tracked in git."
+            exit 1
+          fi
+
+          # 2. Scan non-test tracked files for private keys or cloud/git tokens
+          if git grep -nE -- "BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}" -- . ":(exclude)**/*.Tests/**" ":(exclude)**/*.test.*" ":(exclude).github/workflows/ci.yml"; then
+            echo "ERROR: Potential secret or private key pattern detected in tracked files."
+            exit 1
+          fi
+
+          # 3. Ensure production compose & nginx configs have zero hardcoded passwords, signing keys, or real IPs
+          if git grep -nE -- "(Password|Pwd|SigningKey|ApiKey)\s*[:=]\s*['\"]?[^\s$'\"<][^'\"]*" infrastructure/docker/docker-compose.prod.yml infrastructure/docker/nginx/; then
+            echo "ERROR: Hardcoded credential found in production Docker/Nginx configuration."
+            exit 1
+          fi
+
+          if git grep -nE -- "\b([0-9]{1,3}\.){3}[0-9]{1,3}\b" infrastructure/docker/docker-compose.prod.yml infrastructure/docker/nginx/ | grep -vE '127\.0\.0\.11?|0\.0\.0\.0'; then
+            echo "ERROR: Hardcoded non-loopback IPv4 address found in production Docker/Nginx configuration."
+            exit 1
+          fi
+
+          echo "Secret-pattern & hygiene scan passed."

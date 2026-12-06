@@ -1,29 +1,408 @@
-name: clinic-saas-prod-placeholder
+name: clinic-saas-prod
+
+x-backend-common-env: &backend-common-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+  ASPNETCORE_URLS: http://+:8080
+  JwtValidation__Enabled: ${JwtValidation__Enabled:-true}
+  JwtValidation__Issuer: ${JwtValidation__Issuer:-clinic-saas-identity}
+  JwtValidation__Audience: ${JwtValidation__Audience:-clinic-saas-api}
+  JwtValidation__SigningKey: ${JwtValidation__SigningKey:-}
+  JwtValidation__AllowPlaceholderHeaderFallback: ${JwtValidation__AllowPlaceholderHeaderFallback:-false}
+  IdentityService__ClinicAdminJwt__Enabled: ${IdentityService__ClinicAdminJwt__Enabled:-true}
+  IdentityService__ClinicAdminJwt__Issuer: ${IdentityService__ClinicAdminJwt__Issuer:-clinic-saas-identity}
+  IdentityService__ClinicAdminJwt__Audience: ${IdentityService__ClinicAdminJwt__Audience:-clinic-saas-api}
+  IdentityService__ClinicAdminJwt__SigningKey: ${IdentityService__ClinicAdminJwt__SigningKey:-}
 
 services:
   tenant-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/tenant-service/src/TenantService.Api/TenantService.Api.csproj
+        SERVICE_PORT: 8080
     image: ${TENANT_SERVICE_IMAGE:-clinic-saas-tenant-service:latest}
-    container_name: clinic-saas-prod-tenant-service-placeholder
+    container_name: clinic-saas-prod-tenant-service
     restart: unless-stopped
     environment:
-      ASPNETCORE_URLS: http://+:8080
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_TENANT_SERVICE_POSTGRES: ${CLINICSAAS_TENANT_SERVICE_POSTGRES:-}
+      TEMPLATE_SERVICE_URL: ${TEMPLATE_SERVICE_URL:-http://template-service:8080}
+      WEBSITE_CMS_URL: ${WEBSITE_CMS_URL:-http://website-cms-service:8080}
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://identity-service:8080}
+      SslCertificateIssuer__Provider: ${SslCertificateIssuer__Provider:-Disabled}
+      SslCertificateIssuer__AcmeDirectoryUrl: ${SslCertificateIssuer__AcmeDirectoryUrl:-}
+      SslCertificateIssuer__AcmeAccountEmail: ${SslCertificateIssuer__AcmeAccountEmail:-}
+      SslCertificateIssuer__AcmeAccountKeyPath: ${SslCertificateIssuer__AcmeAccountKeyPath:-}
       SslCertificateIssuer__AcmeHttpChallengeRootPath: /var/www/acme-challenges
+      SslCertificateStore__Provider: ${SslCertificateStore__Provider:-FileSystem}
       SslCertificateStore__RootPath: /var/lib/clinic-saas/ssl-store
+      SslCertificateStore__ReferencePrefix: ${SslCertificateStore__ReferencePrefix:-tenant-domains/ssl}
     expose:
       - "8080"
     volumes:
       - acme-challenges:/var/www/acme-challenges:rw
       - ssl-store:/var/lib/clinic-saas/ssl-store:rw
+    networks:
+      - clinic-saas-internal
+
+  website-cms-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/website-cms-service/src/WebsiteCmsService.Api/WebsiteCmsService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${WEBSITE_CMS_SERVICE_IMAGE:-clinic-saas-website-cms-service:latest}
+    container_name: clinic-saas-prod-website-cms-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      MongoDb__Enabled: ${MongoDb__Enabled:-true}
+      CLINICSAAS_WEBSITE_CMS_MONGODB: ${CLINICSAAS_WEBSITE_CMS_MONGODB:-}
+      CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE: ${CLINICSAAS_WEBSITE_CMS_MONGODB_DATABASE:-clinic_saas_cms_prod}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  template-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/template-service/src/TemplateService.Api/TemplateService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${TEMPLATE_SERVICE_IMAGE:-clinic-saas-template-service:latest}
+    container_name: clinic-saas-prod-template-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_TEMPLATE_POSTGRESQL: ${CLINICSAAS_TEMPLATE_POSTGRESQL:-}
+      ConnectionStrings__TemplateDb: ${CLINICSAAS_TEMPLATE_POSTGRESQL:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  domain-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/domain-service/src/DomainService.Api/DomainService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${DOMAIN_SERVICE_IMAGE:-clinic-saas-domain-service:latest}
+    container_name: clinic-saas-prod-domain-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      CLINICSAAS_TENANT_SERVICE_BASE_URL: ${CLINICSAAS_TENANT_SERVICE_BASE_URL:-http://tenant-service:8080}
+    expose:
+      - "8080"
+    depends_on:
+      - tenant-service
+    networks:
+      - clinic-saas-internal
+
+  catalog-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/catalog-service/src/CatalogService.Api/CatalogService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${CATALOG_SERVICE_IMAGE:-clinic-saas-catalog-service:latest}
+    container_name: clinic-saas-prod-catalog-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      ConnectionStrings__CatalogDb: ${ConnectionStrings__CatalogDb:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  booking-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/booking-service/src/BookingService.Api/BookingService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${BOOKING_SERVICE_IMAGE:-clinic-saas-booking-service:latest}
+    container_name: clinic-saas-prod-booking-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      ConnectionStrings__BookingDb: ${ConnectionStrings__BookingDb:-}
+      REALTIME_GATEWAY_URL: ${REALTIME_GATEWAY_URL:-http://realtime-gateway:8080}
+      REALTIME_INTERNAL_PUBLISH_KEY: ${InternalRealtime__ApiKey:-}
+      InternalRealtime__ApiKey: ${InternalRealtime__ApiKey:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  customer-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/customer-service/src/CustomerService.Api/CustomerService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${CUSTOMER_SERVICE_IMAGE:-clinic-saas-customer-service:latest}
+    container_name: clinic-saas-prod-customer-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      ConnectionStrings__CustomerDb: ${ConnectionStrings__CustomerDb:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  billing-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/billing-service/src/BillingService.Api/BillingService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${BILLING_SERVICE_IMAGE:-clinic-saas-billing-service:latest}
+    container_name: clinic-saas-prod-billing-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_BILLING_POSTGRESQL: ${CLINICSAAS_BILLING_POSTGRESQL:-}
+      ConnectionStrings__BillingDb: ${CLINICSAAS_BILLING_POSTGRESQL:-}
+      REALTIME_GATEWAY_URL: ${REALTIME_GATEWAY_URL:-http://realtime-gateway:8080}
+      REALTIME_INTERNAL_PUBLISH_KEY: ${InternalRealtime__ApiKey:-}
+      InternalRealtime__ApiKey: ${InternalRealtime__ApiKey:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  notification-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/notification-service/src/NotificationService.Api/NotificationService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${NOTIFICATION_SERVICE_IMAGE:-clinic-saas-notification-service:latest}
+    container_name: clinic-saas-prod-notification-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_NOTIFICATION_POSTGRESQL: ${CLINICSAAS_NOTIFICATION_POSTGRESQL:-}
+      ConnectionStrings__NotificationDb: ${CLINICSAAS_NOTIFICATION_POSTGRESQL:-}
+      REALTIME_GATEWAY_URL: ${REALTIME_GATEWAY_URL:-http://realtime-gateway:8080}
+      REALTIME_INTERNAL_PUBLISH_KEY: ${InternalRealtime__ApiKey:-}
+      InternalRealtime__ApiKey: ${InternalRealtime__ApiKey:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  realtime-gateway:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/realtime-gateway/src/RealtimeGateway.Api/RealtimeGateway.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${REALTIME_GATEWAY_IMAGE:-clinic-saas-realtime-gateway:latest}
+    container_name: clinic-saas-prod-realtime-gateway
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      REDIS_CONNECTION_STRING: ${REDIS_CONNECTION_STRING:-}
+      REALTIME_INTERNAL_PUBLISH_KEY: ${InternalRealtime__ApiKey:-}
+      InternalRealtime__ApiKey: ${InternalRealtime__ApiKey:-}
+      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  report-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/report-service/src/ReportService.Api/ReportService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${REPORT_SERVICE_IMAGE:-clinic-saas-report-service:latest}
+    container_name: clinic-saas-prod-report-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_REPORT_POSTGRESQL: ${CLINICSAAS_REPORT_POSTGRESQL:-}
+      ConnectionStrings__ReportDb: ${CLINICSAAS_REPORT_POSTGRESQL:-}
+    expose:
+      - "8080"
+    networks:
+      - clinic-saas-internal
+
+  identity-service:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/identity-service/src/IdentityService.Api/IdentityService.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${IDENTITY_SERVICE_IMAGE:-clinic-saas-identity-service:latest}
+    container_name: clinic-saas-prod-identity-service
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_IDENTITY_POSTGRESQL: ${CLINICSAAS_IDENTITY_POSTGRESQL:-}
+      CLINICSAAS_IDENTITY_SERVICE_POSTGRES: ${CLINICSAAS_IDENTITY_POSTGRESQL:-}
+      ConnectionStrings__IdentityDb: ${CLINICSAAS_IDENTITY_POSTGRESQL:-}
+      CUSTOMER_SERVICE_URL: ${CUSTOMER_SERVICE_URL:-http://customer-service:8080}
+      IdentityService__ClinicAdminJwt__AccessTokenTtl: ${IdentityService__ClinicAdminJwt__AccessTokenTtl:-01:00:00}
+    expose:
+      - "8080"
+    depends_on:
+      - customer-service
+    networks:
+      - clinic-saas-internal
+
+  api-gateway:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PROJECT: services/api-gateway/src/ApiGateway.Api/ApiGateway.Api.csproj
+        SERVICE_PORT: 8080
+    image: ${API_GATEWAY_IMAGE:-clinic-saas-api-gateway:latest}
+    container_name: clinic-saas-prod-api-gateway
+    restart: unless-stopped
+    environment:
+      <<: *backend-common-env
+      PostgreSql__Enabled: ${PostgreSql__Enabled:-true}
+      CLINICSAAS_API_GATEWAY_POSTGRES: ${CLINICSAAS_API_GATEWAY_POSTGRES:-}
+      CLINICSAAS_TENANT_SERVICE_BASE_URL: ${CLINICSAAS_TENANT_SERVICE_BASE_URL:-http://tenant-service:8080}
+      CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL: ${CLINICSAAS_WEBSITE_CMS_SERVICE_BASE_URL:-http://website-cms-service:8080}
+      TEMPLATE_SERVICE_URL: ${TEMPLATE_SERVICE_URL:-http://template-service:8080}
+      DOMAIN_SERVICE_URL: ${DOMAIN_SERVICE_URL:-http://domain-service:8080}
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8080}
+      BOOKING_SERVICE_URL: ${BOOKING_SERVICE_URL:-http://booking-service:8080}
+      CUSTOMER_SERVICE_URL: ${CUSTOMER_SERVICE_URL:-http://customer-service:8080}
+      BILLING_SERVICE_URL: ${BILLING_SERVICE_URL:-http://billing-service:8080}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://notification-service:8080}
+      REALTIME_GATEWAY_URL: ${REALTIME_GATEWAY_URL:-http://realtime-gateway:8080}
+      REPORT_SERVICE_URL: ${REPORT_SERVICE_URL:-http://report-service:8080}
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://identity-service:8080}
+      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-}
+      Cors__AllowNullOrigin: ${Cors__AllowNullOrigin:-false}
+    expose:
+      - "8080"
+    depends_on:
+      - tenant-service
+      - website-cms-service
+      - template-service
+      - domain-service
+      - catalog-service
+      - booking-service
+      - customer-service
+      - billing-service
+      - notification-service
+      - realtime-gateway
+      - report-service
+      - identity-service
+    networks:
+      - clinic-saas-internal
+
+  public-web:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile.app
+      args:
+        APP_WORKSPACE: "@clinic-saas/public-web"
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_CLINIC_TENANT_ID: ${VITE_CLINIC_TENANT_ID:-}
+        VITE_PUBLIC_TENANT_ID: ${VITE_PUBLIC_TENANT_ID:-}
+    image: ${PUBLIC_WEB_IMAGE:-clinic-saas-public-web:latest}
+    container_name: clinic-saas-prod-public-web
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - clinic-saas-internal
+
+  clinic-admin:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile.app
+      args:
+        APP_WORKSPACE: "@clinic-saas/clinic-admin"
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_CLINIC_TENANT_ID: ${VITE_CLINIC_TENANT_ID:-}
+        VITE_REALTIME_HUB_URL: ${VITE_REALTIME_HUB_URL:-}
+    image: ${CLINIC_ADMIN_IMAGE:-clinic-saas-clinic-admin:latest}
+    container_name: clinic-saas-prod-clinic-admin
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - clinic-saas-internal
+
+  owner-admin:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile.app
+      args:
+        APP_WORKSPACE: "@clinic-saas/owner-admin"
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_CLINIC_TENANT_ID: ${VITE_CLINIC_TENANT_ID:-}
+    image: ${OWNER_ADMIN_IMAGE:-clinic-saas-owner-admin:latest}
+    container_name: clinic-saas-prod-owner-admin
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - clinic-saas-internal
 
   reverse-proxy:
     image: nginx:1.27-alpine
-    container_name: clinic-saas-prod-reverse-proxy-placeholder
+    container_name: clinic-saas-prod-reverse-proxy
+    restart: unless-stopped
     ports:
-      - "8080:80"
+      - "${REVERSE_PROXY_PORT:-8080}:80"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/gateway-proxy.conf:/etc/nginx/conf.d/default.conf:ro
       - acme-challenges:/var/www/acme-challenges:ro
+    depends_on:
+      - api-gateway
+      - realtime-gateway
+      - public-web
+      - clinic-admin
+      - owner-admin
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - clinic-saas-internal
 
 volumes:
   acme-challenges:
   ssl-store:
+
+networks:
+  clinic-saas-internal:
+    driver: bridge

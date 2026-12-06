@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+
+ARG SERVICE_PROJECT
+ARG SERVICE_PORT=8080
+
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+ARG SERVICE_PROJECT
+WORKDIR /src
+
+COPY Directory.Build.props ./
+COPY shared/ ./shared/
+COPY services/ ./services/
+
+RUN set -eux; \
+    test -n "${SERVICE_PROJECT}"; \
+    PROJ_PATH="${SERVICE_PROJECT#backend/}"; \
+    test -f "/src/${PROJ_PATH}"; \
+    find /src -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} +; \
+    dotnet restore "/src/${PROJ_PATH}"; \
+    dotnet publish "/src/${PROJ_PATH}" -c Release -o /app/publish --no-restore /p:UseAppHost=false; \
+    APP_DLL="$(basename "${PROJ_PATH}" .csproj).dll"; \
+    test -f "/app/publish/${APP_DLL}"; \
+    printf '#!/bin/sh\nexec dotnet "/app/%s" "$@"\n' "${APP_DLL}" > /app/publish/entrypoint.sh; \
+    chmod 0755 /app/publish/entrypoint.sh
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+ARG SERVICE_PORT=8080
+WORKDIR /app
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=build --chown=app:app /app/publish /app
+
+ENV SERVICE_PORT=${SERVICE_PORT} \
+    ASPNETCORE_URLS=http://+:${SERVICE_PORT} \
+    DOTNET_EnableDiagnostics=0
+
+EXPOSE ${SERVICE_PORT}
+
+USER app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${SERVICE_PORT}/health" >/dev/null || exit 1
+
+ENTRYPOINT ["/app/entrypoint.sh"]
