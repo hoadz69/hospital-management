@@ -7,7 +7,7 @@ File này là active plan cho lane Backend/DevOps. Lịch sử dài và audit to
 ## Current Active Slice
 
 **Completed Slices: `OWNER-OPS-API-01` (4 Owner Operations APIs + migration `0007` + `/health` Booking/Catalog/Customer) & `REALTIME-JWT-FE-01` (`?access_token=` scoped `/hubs*`, `MapClinicRealtimeHubs()`, CORS, DI-scope `ClinicEventsHub`) — 780/780 Unit/Endpoint Tests PASS, 37/37 SQL Dry-Run PASS.**
-**Next Active Slice: `PHASE-8-RUNTIME-MIGRATION-AND-LIVE-PROVIDERS-01` — chạy `apply-migrations.ps1` lên DB runtime khi Docker/`SSH_PORT` sẵn sàng, bật full cryptographic JWT validation + Redis/Kafka backplane cho `realtime-gateway` + external providers khi owner cấp credentials.**
+**Next Active Slice: `PHASE-8-LIVE-JWT-AND-PROVIDERS-01` — bật full cryptographic JWT validation + full E2E gateway smoke + Redis/Kafka backplane cho `realtime-gateway` + external providers khi owner cấp credentials.**
 
 Last stopping point: hoàn tất Phases A & C, đã chạm `backend/shared/contracts/**`, `backend/shared/building-blocks/**`, `backend/services/tenant-service/**`, `backend/services/template-service/**`, `backend/services/api-gateway/**`, `backend/services/realtime-gateway/**`, `backend/services/{booking,catalog,customer}-service/**`, `infrastructure/postgres/init.sql`.
 
@@ -19,8 +19,8 @@ Last stopping point: hoàn tất Phases A & C, đã chạm `backend/shared/contr
 | Phase 7 Billing/Notification/Report Outbox + Filters | ✅ Done | `Billing` 59/59, `Notification` 8/8, `Report` 9/9 PASS |
 | `OWNER-OPS-API-01`: Owner Templates, Audit Logs (`AuditPayloadSanitizer`), Monitoring Health (13/13 `/health`), Platform Settings + SQL `0007` | ✅ Done | `ApiGateway` 214/214, `Tenant` 176/176, `Template` 19/19 PASS; `init.sql` synced |
 | `REALTIME-JWT-FE-01`: Browser `?access_token=` trên `/hubs*`, `MapClinicRealtimeHubs()`, CORS & DI-scope `ClinicEventsHub` | ✅ Done | `RealtimeGateway.Tests` 31/31 PASS (chặn `public.tenant`, anti-spoofing RBAC) |
-| Ordered 37-SQL Migration Runner + `SSH_PORT` + `pg_dumpall`/Mongo Restore | ✅ Done | `apply-migrations.ps1 -Mode LocalDocker -DryRun` PASS 37/37 SQL |
-| Phase 8 Runtime DB Apply + Full Cryptographic JWT + External Providers (VNPay/Stripe, SMTP/SMS/Zalo) | 🔜 Next | Chờ Docker local hoặc SSH server sẵn sàng + signing keys / API keys |
+| Ordered 37-SQL Migration Runner + `SSH_PORT` + `pg_dumpall`/Mongo Restore (Local & RemoteSsh) | ✅ Done | Đã restore backup PostgreSQL + MongoDB và chạy thật **37/37 SQL migrations** (9 schemas, 51 bảng) lên shared DB server + runtime smoke local qua `ssh-db-tunnel.ps1` PASS |
+| Phase 8 Full Cryptographic JWT + Full E2E Gateway Smoke + External Providers (VNPay/Stripe, SMTP/SMS/Zalo) | 🔜 Next | Chờ owner duyệt signing keys / API keys provider thật |
 
 ## Implementation Rules
 
@@ -38,8 +38,8 @@ Last stopping point: hoàn tất Phases A & C, đã chạm `backend/shared/contr
 
 ## Blockers / Caveats
 
-- Docker Desktop trên máy đang tắt; SSH cổng 22 của server test trả `Connection refused`, nên runtime DB execution chờ Docker/SSH khả dụng.
 - Xác thực chữ ký JWT đầy đủ (full cryptographic JWT signature validation), Redis/Kafka backplane và các external providers (Stripe/VNPay, SMTP/SMS/Zalo) vẫn thuộc Phase 8.
+- Khi chạy backend local nối vào shared DB trên server đích, cần mở SSH tunnel trước bằng `infrastructure/scripts/ssh-db-tunnel.ps1 -Action Start` rồi nạp `. .\deploy.local.ps1`.
 
 ## Archive Index
 
