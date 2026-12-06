@@ -21,12 +21,18 @@ public static class RoleNames
     public const string PublicTenant = "public.tenant";
 
     /// <summary>
+    /// Role bệnh nhân đăng nhập cổng thông tin bệnh nhân (Patient Portal).
+    /// </summary>
+    public const string Patient = "patient";
+
+    /// <summary>
     /// Tập role hợp lệ hiện có trong contract.
     /// </summary>
     public static readonly string[] All =
     [
         OwnerSuperAdmin,
         ClinicAdmin,
-        PublicTenant
+        PublicTenant,
+        Patient
     ];
 }
