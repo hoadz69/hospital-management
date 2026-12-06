@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PatientForgotPasswordResponse } from "@clinic-saas/shared-types";
-import { ArrowRight, Calendar, HeartPulse, KeyRound } from "lucide-vue-next";
+import { ArrowRight, Calendar, HeartPulse, KeyRound, ShieldCheck } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
@@ -133,7 +133,7 @@ onMounted(async () => {
         <p v-if="resetStatus" class="reset-status success" role="status" aria-live="polite">{{ resetStatus }}</p>
         <p v-if="resetError" class="reset-status error" role="alert">{{ resetError }}</p>
 
-        <section v-if="resetResponse" class="sandbox-otp-banner" aria-labelledby="reset-otp-title">
+        <section v-if="resetResponse" class="otp-next-banner" aria-labelledby="reset-otp-title">
           <div class="banner-head">
             <span>OTP KHÔI PHỤC</span>
             <small v-if="resetResponse.expiresAtUtc">
@@ -143,7 +143,7 @@ onMounted(async () => {
           <h2 id="reset-otp-title">
             {{
               resetResponse.devSandboxOtp
-                ? `Mã OTP dùng thử: ${resetResponse.devSandboxOtp}`
+                ? `Mã OTP khôi phục: ${resetResponse.devSandboxOtp}`
                 : `Kiểm tra hộp thư ${resetResponse.email}`
             }}
           </h2>
@@ -153,16 +153,21 @@ onMounted(async () => {
           </RouterLink>
         </section>
 
+        <!-- Hộp đặt lịch nhanh: Secondary Teal -->
         <div class="booking-shortcut">
           <span>Chỉ cần đặt lịch khám mới? Không cần đăng nhập!</span>
           <RouterLink :to="bookingRoutePath" class="shortcut-btn">
             <Calendar :size="15" :stroke-width="2" aria-hidden="true" />
             <span>Đặt lịch khám ngay</span>
+            <ArrowRight :size="14" :stroke-width="2.1" aria-hidden="true" />
           </RouterLink>
         </div>
 
         <ul class="security-list" aria-label="Lưu ý bảo mật">
-          <li v-for="note in publicAuthForgotPasswordSecurityNotes" :key="note">{{ note }}</li>
+          <li v-for="note in publicAuthForgotPasswordSecurityNotes" :key="note">
+            <ShieldCheck :size="15" :stroke-width="2" aria-hidden="true" />
+            <span>{{ note }}</span>
+          </li>
         </ul>
       </section>
     </div>
@@ -174,14 +179,14 @@ onMounted(async () => {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: clamp(24px, 5vw, 56px);
+  padding: clamp(20px, 5vw, 56px) 16px;
   background: linear-gradient(180deg, #F0FDFA 0%, #F8FAFC 100%);
   color: #0F172A;
   font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
 .forgot-wrapper {
-  width: min(100%, 560px);
+  width: min(100%, 540px);
   display: grid;
   gap: 16px;
 }
@@ -194,7 +199,7 @@ onMounted(async () => {
   border-radius: 20px;
   background: #FFFFFF;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
-  padding: clamp(28px, 5vw, 44px);
+  padding: clamp(24px, 5vw, 40px);
   text-align: center;
 }
 
@@ -214,18 +219,18 @@ onMounted(async () => {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #0D9488;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
   color: #FFFFFF;
 }
 
 .reset-badge {
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   display: grid;
   place-items: center;
   border-radius: 999px;
   background: #F0FDFA;
-  border: 1px solid #99F6E4;
+  border: 1.5px solid #99F6E4;
   color: #0D9488;
 }
 
@@ -241,6 +246,7 @@ onMounted(async () => {
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .heading-copy h1 {
@@ -280,25 +286,34 @@ onMounted(async () => {
   border: 1px solid #CBD5E1;
   border-radius: 12px;
   background: #FFFFFF;
+  color: #0F172A;
   padding: 0 14px;
   font: inherit;
+  font-size: 14.5px;
 }
 
 .forgot-form input:focus {
   outline: 0;
   border-color: #0D9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.22);
 }
 
 .forgot-form button {
-  min-height: 46px;
+  min-height: 48px;
   border: 0;
   border-radius: 999px;
   background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
   color: #FFFFFF;
   font: inherit;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+}
+
+.forgot-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .reset-status {
@@ -323,7 +338,7 @@ onMounted(async () => {
   color: #B91C1C;
 }
 
-.sandbox-otp-banner {
+.otp-next-banner {
   width: 100%;
   box-sizing: border-box;
   background: #F0FDFA;
@@ -350,7 +365,7 @@ onMounted(async () => {
   font-weight: 700;
 }
 
-.sandbox-otp-banner h2 {
+.otp-next-banner h2 {
   margin: 0;
   font-family: "JetBrains Mono", monospace;
   font-size: 17px;
@@ -361,7 +376,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 999px;
   background: #0D9488;
   color: #FFFFFF;
@@ -373,7 +388,7 @@ onMounted(async () => {
 .booking-shortcut {
   width: 100%;
   box-sizing: border-box;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 14px;
   background: #F0FDFA;
   border: 1px solid #99F6E4;
@@ -384,29 +399,65 @@ onMounted(async () => {
   gap: 10px;
   font-size: 13px;
   color: #334155;
+  text-align: left;
 }
 
 .shortcut-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  min-height: 40px;
+  padding: 0 14px;
   border-radius: 999px;
-  background: #0D9488;
-  color: #FFFFFF;
+  border: 1.5px solid #0D9488;
+  background: #FFFFFF;
+  color: #0F766E;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.shortcut-btn:hover {
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .security-list {
   width: 100%;
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
   text-align: left;
   color: #64748B;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
   display: grid;
-  gap: 6px;
+  gap: 8px;
+}
+
+.security-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.security-list svg {
+  color: #0D9488;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+@media (max-width: 520px) {
+  .forgot-card {
+    padding: 22px 18px;
+  }
+
+  .shortcut-btn {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 44px;
+  }
 }
 </style>

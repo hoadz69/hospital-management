@@ -3,10 +3,19 @@ import type {
   PatientAppointmentHistory,
   RegisterPatientAppointmentRebookRequest
 } from "@clinic-saas/shared-types";
-import { ArrowLeft, Calendar, HeartPulse, LogOut, Star } from "lucide-vue-next";
+import { StatePanel } from "@clinic-saas/ui";
+import {
+  CalendarClock,
+  CalendarPlus,
+  RefreshCw,
+  Star,
+  Stethoscope,
+  X
+} from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
+import PatientPortalTopbar from "../components/PatientPortalTopbar.vue";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import {
   createPatientAppointmentRatingDraft,
@@ -14,35 +23,49 @@ import {
   patientAppointmentActionLabels,
   patientAppointmentFilters,
   patientAppointmentRebookTarget,
-  patientAppointmentRows,
   recordPatientAppointmentRating,
   type PatientAppointmentAction,
   type PatientAppointmentFilterId,
   type PatientAppointmentRatingDraft,
   type PatientAppointmentRow
 } from "../components/patientAppointmentsModel";
-import { patientDashboardPrescriptionTarget } from "../components/patientDashboardModel";
+import { createPatientMobileRefreshDraft } from "../components/patientMobileNavModel";
 import {
   authLoginRoutePath,
   bookingRoutePath,
-  homeRoutePath,
-  patientAppointmentsRoutePath,
-  patientDashboardRoutePath,
-  patientLabResultsRoutePath,
-  patientMessagesRoutePath
+  doctorsRoutePath,
+  patientDashboardRoutePath
 } from "../router/paths";
 import { getActivePatientPortalClient } from "../services/patientPortalClient";
 import { logoutPatientSession, readPatientSession } from "../services/patientSession";
 
 const activeFilter = ref<PatientAppointmentFilterId>("all");
+const isLoading = ref(true);
+const isRefreshing = ref(false);
+const loadError = ref("");
 const appointmentStatus = ref("");
 const selectedAppointment = ref<PatientAppointmentRow | null>(null);
 const ratingDraft = ref<PatientAppointmentRatingDraft | null>(null);
-const appointmentRows = ref<PatientAppointmentRow[]>(
-  patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] }))
-);
-const appointmentSource = ref<"api" | "local">("local");
+const appointmentRows = ref<PatientAppointmentRow[]>([]);
+const appointmentSource = ref<"api" | "none">("none");
 const router = useRouter();
+
+const activeSession = computed(() => readPatientSession());
+const displayName = computed(() => activeSession.value?.fullName?.trim() || "Khách hàng");
+const displayInitials = computed(() => {
+  const parts = displayName.value.split(/\s+/).filter(Boolean).slice(-2);
+  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "BN";
+});
+
+const filterCounts = computed<Record<PatientAppointmentFilterId, number>>(() => {
+  const rows = appointmentRows.value;
+  return {
+    all: rows.length,
+    upcoming: rows.filter((row) => row.statusGroup === "upcoming").length,
+    done: rows.filter((row) => row.statusGroup === "done").length,
+    cancelled: rows.filter((row) => row.statusGroup === "cancelled").length
+  };
+});
 
 const visibleAppointments = computed(() => {
   if (activeFilter.value === "all") {
@@ -51,24 +74,73 @@ const visibleAppointments = computed(() => {
   return appointmentRows.value.filter((row) => row.statusGroup === activeFilter.value);
 });
 
-onMounted(() => {
-  void loadPatientAppointments();
+const emptyCopy = computed(() => {
+  switch (activeFilter.value) {
+    case "upcoming":
+      return {
+        title: "Không có lịch hẹn nào sắp tới",
+        description:
+          "Bạn hiện chưa có buổi khám nào đang chờ thực hiện. Hãy đặt lịch khám mới nếu cần thăm khám hoặc tái khám định kỳ."
+      };
+    case "done":
+      return {
+        title: "Chưa có buổi khám nào hoàn tất",
+        description:
+          "Lịch sử các buổi khám đã hoàn thành cùng phần đánh giá chất lượng dịch vụ sẽ được lưu tự động tại đây."
+      };
+    case "cancelled":
+      return {
+        title: "Không có lịch hẹn nào bị hủy",
+        description:
+          "Danh sách các lịch hẹn đã hủy của bạn (nếu có) sẽ được lưu trữ gọn gàng tại mục này để tiện đối chiếu."
+      };
+    case "all":
+    default:
+      return {
+        title: "Bạn chưa có lịch hẹn khám nào",
+        description:
+          "Đặt lịch khám trực tuyến chỉ trong 60 giây — chọn đúng bác sĩ chuyên khoa, xem trước giá khám và nhận xác nhận tức thì."
+      };
+  }
 });
 
-async function loadPatientAppointments() {
+onMounted(() => {
+  void loadPatientAppointments(false);
+});
+
+async function loadPatientAppointments(isManualRefresh = false) {
   const context = getActivePatientPortalClient();
   if (!context) {
-    appointmentSource.value = "local";
+    appointmentRows.value = [];
+    appointmentSource.value = "none";
+    isLoading.value = false;
+    isRefreshing.value = false;
     return;
   }
 
+  if (isManualRefresh) {
+    isRefreshing.value = true;
+  } else {
+    isLoading.value = true;
+  }
+  loadError.value = "";
+
   try {
     const response = await context.client.listAppointments(50);
-    appointmentRows.value = response.items.map(mapPatientAppointmentHistory);
+    const items = Array.isArray(response.items) ? response.items : [];
+    appointmentRows.value = items.map(mapPatientAppointmentHistory);
     appointmentSource.value = "api";
+    if (isManualRefresh) {
+      appointmentStatus.value = createPatientMobileRefreshDraft().message;
+    }
   } catch {
-    appointmentSource.value = "local";
-    appointmentRows.value = patientAppointmentRows.map((row) => ({ ...row, actions: [...row.actions] }));
+    appointmentRows.value = [];
+    appointmentSource.value = "none";
+    loadError.value =
+      "Chưa thể tải danh sách lịch hẹn từ hệ thống phòng khám. Vui lòng thử tải lại sau ít giây.";
+  } finally {
+    isLoading.value = false;
+    isRefreshing.value = false;
   }
 }
 
@@ -224,9 +296,13 @@ function handleAppointmentAction(action: PatientAppointmentAction, appointment: 
   }
 }
 
+function refreshAppointments() {
+  void loadPatientAppointments(true);
+}
+
 function handleMobileRefresh(message: string) {
   appointmentStatus.value = message;
-  void loadPatientAppointments();
+  void loadPatientAppointments(true);
 }
 
 function logoutFromPatientPortal() {
@@ -241,78 +317,82 @@ function logoutFromPatientPortal() {
 
 <template>
   <main class="patient-appointments-page">
-    <header class="patient-topbar">
-      <div class="topbar-left">
-        <RouterLink :to="homeRoutePath" class="brand-mark" aria-label="Về website phòng khám">
-          <span aria-hidden="true">
-            <HeartPulse :size="18" :stroke-width="2" />
-          </span>
-          <strong>Sổ khám bệnh</strong>
-        </RouterLink>
-        <RouterLink :to="homeRoutePath" class="website-back-pill">
-          <ArrowLeft :size="14" :stroke-width="2" aria-hidden="true" />
-          <span>Về Website Phòng khám</span>
-        </RouterLink>
-      </div>
-
-      <nav class="patient-nav" aria-label="Điều hướng Sổ khám bệnh">
-        <RouterLink :to="patientDashboardRoutePath">Tổng quan</RouterLink>
-        <RouterLink :to="patientAppointmentsRoutePath" aria-current="page">Lịch hẹn</RouterLink>
-        <RouterLink :to="patientLabResultsRoutePath">Kết quả xét nghiệm</RouterLink>
-        <RouterLink :to="patientDashboardPrescriptionTarget">Đơn thuốc</RouterLink>
-        <RouterLink :to="patientMessagesRoutePath">Tin nhắn bác sĩ</RouterLink>
-      </nav>
-
-      <div class="patient-session-actions">
-        <RouterLink :to="bookingRoutePath" class="booking-link">
-          <Calendar :size="15" :stroke-width="2" aria-hidden="true" />
-          <span>Đặt lịch mới</span>
-        </RouterLink>
-        <button class="session-logout" type="button" @click="logoutFromPatientPortal">
-          <LogOut :size="15" :stroke-width="2" aria-hidden="true" />
-          <span>Đăng xuất</span>
-        </button>
-      </div>
-    </header>
-
-    <PublicPageBreadcrumb
-      :back-to="patientDashboardRoutePath"
-      back-label="Quay lại Tổng quan Sổ khám bệnh"
-      :items="[
-        { label: 'Sổ khám bệnh', to: patientDashboardRoutePath },
-        { label: 'Lịch hẹn của tôi' }
-      ]"
+    <PatientPortalTopbar
+      active-section="appointments"
+      mobile-title="Lịch hẹn của tôi"
+      :display-name="displayName"
+      :display-initials="displayInitials"
+      :is-refreshing="isRefreshing"
+      @refresh="refreshAppointments"
+      @logout="logoutFromPatientPortal"
     />
 
-    <PatientMobileShell active-tab="appointments" @pending="handleMobileRefresh" />
+    <div class="desktop-breadcrumb-wrap">
+      <PublicPageBreadcrumb
+        :back-to="patientDashboardRoutePath"
+        back-label="Quay lại Tổng quan Sổ khám bệnh"
+        :items="[
+          { label: 'Sổ khám bệnh', to: patientDashboardRoutePath },
+          { label: 'Lịch hẹn của tôi' }
+        ]"
+      />
+    </div>
 
     <section class="appointments-shell" aria-labelledby="patient-appointments-title">
       <div class="appointments-heading">
-        <div>
+        <div class="heading-copy">
           <p class="eyebrow">SỔ KHÁM BỆNH ĐIỆN TỬ</p>
           <h1 id="patient-appointments-title">Lịch hẹn của bạn</h1>
-          <span>Theo dõi lịch khám sắp tới, đổi giờ, hủy lịch hoặc đặt lại lịch khám nhanh chóng.</span>
+          <p class="heading-subtitle">
+            Theo dõi lịch khám sắp tới, đổi giờ, hủy lịch hoặc đặt lại lịch khám nhanh chóng.
+          </p>
         </div>
-        <div class="appointment-count" aria-label="Tổng số lịch hẹn">
+
+        <div class="appointment-count" aria-label="Tổng số lịch hẹn đang hiển thị">
           <strong>{{ visibleAppointments.length }}</strong>
           <span>lịch hẹn</span>
         </div>
       </div>
 
-      <div class="filter-bar" aria-label="Lọc lịch hẹn theo trạng thái">
+      <!-- Filter Bar với số đếm thực từng tab -->
+      <div class="filter-bar" role="tablist" aria-label="Lọc lịch hẹn theo trạng thái">
         <button
           v-for="filter in patientAppointmentFilters"
           :key="filter.id"
           type="button"
+          role="tab"
+          class="filter-tab"
           :class="{ active: activeFilter === filter.id }"
-          :aria-pressed="activeFilter === filter.id"
+          :aria-selected="activeFilter === filter.id"
           @click="selectFilter(filter.id)"
         >
-          {{ filter.label }}
+          <span>{{ filter.label }}</span>
+          <span class="filter-count">{{ filterCounts[filter.id] }}</span>
         </button>
       </div>
 
-      <section v-if="visibleAppointments.length" class="appointment-list" aria-label="Danh sách lịch hẹn">
+      <!-- Loading Skeleton -->
+      <div v-if="isLoading" class="skeleton-list" aria-busy="true" aria-label="Đang tải danh sách lịch hẹn">
+        <div v-for="idx in 3" :key="idx" class="skeleton-row"></div>
+      </div>
+
+      <!-- Error State -->
+      <StatePanel
+        v-else-if="loadError"
+        tone="warning"
+        title="Không thể tải danh sách lịch hẹn"
+        :description="loadError"
+      >
+        <template #action>
+          <button type="button" class="retry-btn" @click="loadPatientAppointments(false)">
+            <RefreshCw :size="15" :stroke-width="2" aria-hidden="true" />
+            <span>Thử tải lại</span>
+          </button>
+        </template>
+      </StatePanel>
+
+      <!-- Danh sách lịch hẹn -->
+      <section v-else-if="visibleAppointments.length > 0" class="appointment-list" aria-label="Danh sách lịch hẹn">
         <article v-for="appointment in visibleAppointments" :key="appointment.id" class="appointment-card">
           <div class="appointment-date">
             <strong>{{ appointment.date }}</strong>
@@ -366,17 +446,45 @@ function logoutFromPatientPortal() {
         </article>
       </section>
 
-      <section v-else class="empty-state" aria-live="polite">
-        <strong>Chưa có lịch hẹn nào</strong>
-        <span>Bộ lọc hiện tại chưa có lịch hẹn phù hợp.</span>
-        <RouterLink :to="bookingRoutePath" class="booking-link">Đặt lịch khám mới</RouterLink>
+      <!-- Empty State chuẩn One Medical -->
+      <section v-else class="empty-hero-card" aria-live="polite">
+        <div class="empty-halo-outer" aria-hidden="true">
+          <span class="empty-halo-inner">
+            <CalendarClock :size="28" :stroke-width="1.9" />
+          </span>
+        </div>
+
+        <h2>{{ emptyCopy.title }}</h2>
+        <p>{{ emptyCopy.description }}</p>
+
+        <div class="empty-actions">
+          <RouterLink :to="bookingRoutePath" class="empty-primary-btn">
+            <CalendarPlus :size="17" :stroke-width="2" aria-hidden="true" />
+            <span>Đặt lịch khám mới</span>
+          </RouterLink>
+          <RouterLink :to="doctorsRoutePath" class="empty-secondary-btn">
+            <Stethoscope :size="17" :stroke-width="2" aria-hidden="true" />
+            <span>Xem đội ngũ bác sĩ</span>
+          </RouterLink>
+        </div>
       </section>
 
+      <!-- Chi tiết lịch hẹn -->
       <aside v-if="selectedAppointment" class="detail-panel" aria-label="Chi tiết lịch hẹn">
-        <div>
-          <p class="eyebrow">CHI TIẾT LỊCH HẸN</p>
-          <h2>{{ selectedAppointment.service }}</h2>
-          <span>{{ selectedAppointment.doctorName }}</span>
+        <div class="detail-header">
+          <div>
+            <p class="eyebrow">CHI TIẾT LỊCH HẸN</p>
+            <h2>{{ selectedAppointment.service }}</h2>
+            <span class="detail-sub">{{ selectedAppointment.doctorName }}</span>
+          </div>
+          <button
+            type="button"
+            class="close-panel-btn"
+            aria-label="Đóng chi tiết lịch hẹn"
+            @click="selectedAppointment = null"
+          >
+            <X :size="17" :stroke-width="2" aria-hidden="true" />
+          </button>
         </div>
         <dl>
           <div>
@@ -390,11 +498,22 @@ function logoutFromPatientPortal() {
         </dl>
       </aside>
 
+      <!-- Đánh giá buổi khám -->
       <aside v-else-if="ratingDraft" class="detail-panel" aria-label="Đánh giá buổi khám">
-        <div>
-          <p class="eyebrow">ĐÁNH GIÁ CHẤT LƯỢNG KHÁM</p>
-          <h2>{{ ratingDraft.service }}</h2>
-          <span>{{ ratingDraft.doctorName }}</span>
+        <div class="detail-header">
+          <div>
+            <p class="eyebrow">ĐÁNH GIÁ CHẤT LƯỢNG KHÁM</p>
+            <h2>{{ ratingDraft.service }}</h2>
+            <span class="detail-sub">{{ ratingDraft.doctorName }}</span>
+          </div>
+          <button
+            type="button"
+            class="close-panel-btn"
+            aria-label="Đóng khung đánh giá"
+            @click="ratingDraft = null"
+          >
+            <X :size="17" :stroke-width="2" aria-hidden="true" />
+          </button>
         </div>
         <div class="rating-controls" role="group" aria-label="Chọn số sao đánh giá">
           <button
@@ -415,6 +534,8 @@ function logoutFromPatientPortal() {
         {{ appointmentStatus }}
       </p>
     </section>
+
+    <PatientMobileShell active-tab="appointments" @pending="handleMobileRefresh" />
   </main>
 </template>
 
@@ -426,121 +547,10 @@ function logoutFromPatientPortal() {
   font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
-.patient-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1px solid #E2E8F0;
-  background: rgba(255, 255, 255, 0.96);
-  padding: 14px clamp(16px, 4vw, 48px);
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #0F172A;
-  font-size: 16.5px;
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.brand-mark span {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-  color: #FFFFFF;
-}
-
-.website-back-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
-  color: #475569;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.patient-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.patient-nav a {
-  padding: 8px 12px;
-  border-radius: 999px;
-  color: #475569;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.patient-nav a[aria-current="page"],
-.patient-nav a:hover {
-  background: #F0FDFA;
-  color: #0F766E;
-}
-
-.patient-session-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.booking-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-  color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.session-logout {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid #CBD5E1;
-  background: #FFFFFF;
-  color: #334155;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .appointments-shell {
   width: min(1140px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 32px 0 64px;
+  padding: 28px 0 64px;
   display: grid;
   gap: 20px;
 }
@@ -553,23 +563,31 @@ function logoutFromPatientPortal() {
   gap: 16px;
 }
 
+.heading-copy {
+  max-width: 640px;
+}
+
 .eyebrow {
   margin: 0 0 6px;
   color: #0D9488;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .appointments-heading h1 {
   margin: 0 0 6px;
-  font-size: clamp(26px, 3.6vw, 36px);
+  font-size: clamp(24px, 3.2vw, 34px);
+  line-height: 1.25;
   font-weight: 800;
 }
 
-.appointments-heading span {
+.heading-subtitle {
+  margin: 0;
   color: #475569;
-  font-size: 15px;
+  font-size: 14.5px;
+  line-height: 1.6;
 }
 
 .appointment-count {
@@ -577,22 +595,25 @@ function logoutFromPatientPortal() {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 16px;
-  padding: 14px 18px;
+  padding: 12px 18px;
   text-align: center;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
 .appointment-count strong {
   display: block;
-  font-size: 28px;
+  font-size: 26px;
+  line-height: 1.15;
   color: #0F766E;
   font-variant-numeric: tabular-nums;
 }
 
 .appointment-count span {
-  font-size: 13px;
+  font-size: 12.5px;
   color: #64748B;
 }
 
+/* Filter Bar */
 .filter-bar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -601,10 +622,16 @@ function logoutFromPatientPortal() {
   border-radius: 16px;
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
 }
 
-.filter-bar button {
-  min-height: 40px;
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 14px;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -613,13 +640,75 @@ function logoutFromPatientPortal() {
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.filter-bar button.active {
+.filter-tab:hover {
+  background: #F8FAFC;
+  color: #0F766E;
+}
+
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-tab.active {
   background: #0D9488;
   color: #FFFFFF;
 }
 
+.filter-tab.active .filter-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+/* Skeleton */
+.skeleton-list {
+  display: grid;
+  gap: 14px;
+}
+
+.skeleton-row {
+  height: 92px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* List */
 .appointment-list {
   display: grid;
   gap: 14px;
@@ -627,7 +716,7 @@ function logoutFromPatientPortal() {
 
 .appointment-card {
   display: grid;
-  grid-template-columns: 120px 48px minmax(0, 1fr) auto auto;
+  grid-template-columns: 124px 48px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
   padding: 20px 22px;
@@ -635,6 +724,10 @@ function logoutFromPatientPortal() {
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.appointment-date {
+  font-variant-numeric: tabular-nums;
 }
 
 .appointment-date strong {
@@ -673,6 +766,7 @@ function logoutFromPatientPortal() {
   padding: 5px 12px;
   font-size: 12px;
   font-weight: 700;
+  width: fit-content;
 }
 
 .status-upcoming { background: #CCFBF1; color: #0F766E; }
@@ -689,8 +783,8 @@ function logoutFromPatientPortal() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid #CBD5E1;
   background: #FFFFFF;
@@ -713,19 +807,146 @@ function logoutFromPatientPortal() {
   color: #DC2626;
 }
 
-.detail-panel,
-.empty-state {
+/* Empty Hero Card */
+.empty-hero-card {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F0FDFA 100%);
+  border: 1.5px solid #CCFBF1;
+  border-radius: 22px;
+  padding: clamp(30px, 5vw, 48px) 24px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.06);
+}
+
+.empty-halo-outer {
+  display: inline-grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  border-radius: 999px;
+  background: #CCFBF1;
+  margin-bottom: 4px;
+}
+
+.empty-halo-inner {
+  display: inline-grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px rgba(13, 148, 136, 0.25);
+}
+
+.empty-hero-card h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.empty-hero-card p {
+  margin: 0;
+  max-width: 520px;
+  color: #475569;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.empty-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 8px 18px rgba(13, 148, 136, 0.25);
+}
+
+.empty-primary-btn,
+.empty-primary-btn span,
+.empty-primary-btn svg {
+  color: #FFFFFF;
+}
+
+.empty-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1.5px solid #0D9488;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.empty-secondary-btn:hover {
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+/* Detail & Rating Panel */
+.detail-panel {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 18px;
-  padding: 24px;
+  padding: 22px 24px;
   display: grid;
   gap: 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .detail-panel h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 19px;
+}
+
+.detail-sub {
+  color: #475569;
+  font-size: 14px;
+}
+
+.close-panel-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .detail-panel dl {
@@ -737,6 +958,7 @@ function logoutFromPatientPortal() {
 .detail-panel dl div {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   padding-top: 8px;
   border-top: 1px solid #F1F5F9;
   font-size: 14px;
@@ -761,8 +983,8 @@ function logoutFromPatientPortal() {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 0 15px;
   border-radius: 999px;
   border: 1px solid #CBD5E1;
   background: #FFFFFF;
@@ -785,22 +1007,63 @@ function logoutFromPatientPortal() {
   background: #F0FDFA;
   border: 1px solid #99F6E4;
   color: #0F766E;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-}
-
-.empty-state {
-  text-align: center;
-  justify-items: center;
 }
 
 @media (max-width: 960px) {
   .appointment-card {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .desktop-breadcrumb-wrap {
+    display: none;
+  }
+
+  .appointments-shell {
+    width: calc(100% - 24px);
+    padding: 18px 0 calc(88px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
+  }
+
+  .appointment-count {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: auto;
+    padding: 8px 14px;
+  }
+
+  .appointment-count strong {
+    font-size: 20px;
   }
 
   .filter-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-tab {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 13px;
+  }
+
+  .empty-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -1,23 +1,27 @@
 <script setup lang="ts">
 import {
+  ArrowLeft,
   ArrowRight,
+  BarChart3,
   BookHeart,
+  Building2,
   Calendar,
   CalendarCheck,
+  ClipboardList,
+  Eye,
+  EyeOff,
   FileHeart,
   FlaskConical,
   HeartPulse,
   Lock,
   MessageSquareHeart,
-  ShieldCheck
+  ShieldCheck,
+  Stethoscope
 } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
-import {
-  publicAuthLoginFormFields,
-  publicAuthRoleRedirectNote
-} from "../components/publicAuthLoginModel";
+import { publicAuthLoginFormFields } from "../components/publicAuthLoginModel";
 import { bookingRoutePath, homeRoutePath, patientDashboardRoutePath } from "../router/paths";
 import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { storeClinicAdminSession } from "../services/clinicAdminSession";
@@ -30,6 +34,7 @@ const route = useRoute();
 const router = useRouter();
 
 const activeMode = ref<LoginMode>(resolveInitialMode());
+const showPassword = ref(false);
 const formValues = ref<Record<string, string>>({
   email: "",
   password: ""
@@ -54,7 +59,7 @@ const patientBenefits = [
   {
     icon: FlaskConical,
     title: "Xem kết quả xét nghiệm & đơn thuốc",
-    detail: "Tra cứu đầy đủ chỉ số xét nghiệm, chẩn đoán và đơn thuốc bác sĩ kê ngay trên điện thoại."
+    detail: "Tra cứu đầy đủ chỉ số cận lâm sàng, nhận xét bác sĩ và đơn thuốc kê đơn ngay trên điện thoại."
   },
   {
     icon: CalendarCheck,
@@ -73,6 +78,33 @@ const patientBenefits = [
   }
 ] as const;
 
+const staffCapabilities = [
+  {
+    icon: CalendarCheck,
+    title: "Điều phối lịch hẹn & tiếp nhận",
+    detail: "Xác nhận lịch hẹn trực tuyến, xếp phòng khám và theo dõi trạng thái bệnh nhân theo thời gian thực."
+  },
+  {
+    icon: ClipboardList,
+    title: "Bệnh án điện tử (EMR) & Đơn thuốc",
+    detail: "Ghi nhận chẩn đoán, chỉ định cận lâm sàng và đồng bộ kết quả trực tiếp tới Sổ khám bệnh."
+  },
+  {
+    icon: Stethoscope,
+    title: "Quản lý bác sĩ, ca trực & bảng giá",
+    detail: "Cập nhật lịch làm việc bác sĩ, danh mục dịch vụ và nội dung hiển thị trên Website phòng khám."
+  },
+  {
+    icon: BarChart3,
+    title: "Thu ngân & Báo cáo vận hành",
+    detail: "Xuất phiếu thu minh bạch, đối soát công suất khám và báo cáo doanh thu theo chuyên khoa."
+  }
+] as const;
+
+const activeBenefits = computed(() =>
+  activeMode.value === "patient" ? patientBenefits : staffCapabilities
+);
+
 function resolveInitialMode(): LoginMode {
   const tabQuery = readQueryValue(route.query.tab);
   if (tabQuery === "clinic-admin" || tabQuery === "admin") {
@@ -85,6 +117,7 @@ watch(
   () => route.query.tab,
   () => {
     activeMode.value = resolveInitialMode();
+    showPassword.value = false;
     authStatus.value = "";
     authError.value = "";
   }
@@ -92,6 +125,7 @@ watch(
 
 function switchMode(mode: LoginMode) {
   activeMode.value = mode;
+  showPassword.value = false;
   authStatus.value = "";
   authError.value = "";
 }
@@ -170,8 +204,26 @@ function formatExpiry(expiresAtUtc: string): string {
 
 <template>
   <main class="auth-login-page">
-    <!-- Cột trái: Giải thích rõ Sổ khám bệnh điện tử & 4 tiện ích -->
-    <section class="brand-panel" aria-labelledby="login-brand-title">
+    <!-- Mobile Compact Clinic Bar (chỉ hiện <= 960px, order 0) -->
+    <header class="mobile-clinic-bar">
+      <RouterLink :to="homeRoutePath" class="mobile-bar-brand">
+        <span class="mobile-bar-icon" aria-hidden="true">
+          <HeartPulse :size="17" :stroke-width="2" />
+        </span>
+        <strong>Phòng khám Đa khoa An Tâm</strong>
+      </RouterLink>
+      <RouterLink :to="homeRoutePath" class="mobile-bar-back">
+        <ArrowLeft :size="14" :stroke-width="2.1" aria-hidden="true" />
+        <span>Trang chủ</span>
+      </RouterLink>
+    </header>
+
+    <!-- Cột trái Desktop / Khối dưới Mobile (order: 2) -->
+    <section
+      class="brand-panel"
+      :class="{ 'is-staff-mode': activeMode === 'clinic-admin' }"
+      aria-labelledby="login-brand-title"
+    >
       <RouterLink :to="homeRoutePath" class="brand-mark" aria-label="Về trang chủ">
         <span aria-hidden="true">
           <HeartPulse :size="20" :stroke-width="2" />
@@ -181,15 +233,31 @@ function formatExpiry(expiresAtUtc: string): string {
 
       <div class="brand-copy">
         <span class="brand-pill">
-          <BookHeart :size="15" :stroke-width="2" aria-hidden="true" />
-          Sổ khám bệnh điện tử
+          <BookHeart v-if="activeMode === 'patient'" :size="15" :stroke-width="2" aria-hidden="true" />
+          <Building2 v-else :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>{{ activeMode === "patient" ? "Sổ khám bệnh điện tử" : "Cổng nhân sự nội bộ" }}</span>
         </span>
-        <h1 id="login-brand-title">Sổ khám bệnh & Tra cứu kết quả khám</h1>
-        <p>{{ publicAuthRoleRedirectNote }}</p>
+        <h1 id="login-brand-title">
+          {{
+            activeMode === "patient"
+              ? "Sổ khám bệnh & Tra cứu kết quả khám"
+              : "Cổng Nhân Sự & Vận hành Phòng khám"
+          }}
+        </h1>
+        <p>
+          {{
+            activeMode === "patient"
+              ? "Toàn bộ lịch sử khám, kết quả xét nghiệm, đơn thuốc và trao đổi bác sĩ của bạn được lưu trữ bảo mật và đồng bộ xuyên suốt."
+              : "Không gian làm việc dành riêng cho bác sĩ, điều dưỡng và quản trị viên điều phối hoạt động khám chữa bệnh hằng ngày."
+          }}
+        </p>
       </div>
 
-      <div class="benefits-list" aria-label="4 tiện ích của Sổ khám bệnh điện tử">
-        <article v-for="benefit in patientBenefits" :key="benefit.title" class="benefit-item">
+      <div
+        class="benefits-list"
+        :aria-label="activeMode === 'patient' ? '4 tiện ích của Sổ khám bệnh điện tử' : '4 nghiệp vụ Cổng nhân sự'"
+      >
+        <article v-for="benefit in activeBenefits" :key="benefit.title" class="benefit-item">
           <span class="benefit-icon" aria-hidden="true">
             <component :is="benefit.icon" :size="18" :stroke-width="2" />
           </span>
@@ -202,38 +270,30 @@ function formatExpiry(expiresAtUtc: string): string {
 
       <div class="brand-security-note">
         <ShieldCheck :size="16" :stroke-width="2" aria-hidden="true" />
-        <span>Hồ sơ bệnh án được bảo mật riêng tư theo Nghị định 13/2023/NĐ-CP</span>
+        <span>
+          {{
+            activeMode === "patient"
+              ? "Hồ sơ bệnh án được bảo mật riêng tư theo Nghị định 13/2023/NĐ-CP"
+              : "Phiên làm việc nội bộ được phân quyền và ghi nhật ký kiểm soát an toàn"
+          }}
+        </span>
       </div>
     </section>
 
-    <!-- Cột phải: Thẻ chuyển nhanh Đặt lịch + Form đăng nhập -->
+    <!-- Cột phải Desktop / Khối trên cùng Mobile (order: 1) -->
     <section class="form-panel" aria-labelledby="login-title">
       <div class="form-wrapper">
-        <PublicPageBreadcrumb
-          :back-to="homeRoutePath"
-          back-label="Quay lại Trang chủ"
-          :items="[
-            { label: 'Trang chủ', to: homeRoutePath },
-            { label: activeMode === 'patient' ? 'Sổ khám bệnh' : 'Đăng nhập nhân sự' }
-          ]"
-          compact
-        />
-
-        <!-- Thẻ giải thích & nút chuyển thẳng Đặt lịch không cần đăng nhập -->
-        <aside v-if="activeMode === 'patient'" class="quick-booking-callout" aria-label="Đặt lịch không cần đăng nhập">
-          <div class="callout-copy">
-            <strong>Bạn chỉ cần đặt lịch khám mới?</strong>
-            <p>
-              Sổ khám bệnh điện tử dành cho bệnh nhân muốn xem kết quả xét nghiệm, đơn thuốc, đổi/hủy lịch hẹn hoặc nhắn tin bác sĩ.
-              Nếu bạn chỉ cần đặt lịch khám mới, hãy đặt ngay không cần tài khoản!
-            </p>
-          </div>
-          <RouterLink :to="bookingRoutePath" class="callout-booking-btn">
-            <Calendar :size="17" :stroke-width="2" aria-hidden="true" />
-            <span>Đặt lịch khám ngay — Không cần đăng nhập</span>
-            <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-          </RouterLink>
-        </aside>
+        <div class="desktop-breadcrumb-wrap">
+          <PublicPageBreadcrumb
+            :back-to="homeRoutePath"
+            back-label="Quay lại Trang chủ"
+            :items="[
+              { label: 'Trang chủ', to: homeRoutePath },
+              { label: activeMode === 'patient' ? 'Sổ khám bệnh' : 'Đăng nhập nhân sự' }
+            ]"
+            compact
+          />
+        </div>
 
         <div class="form-shell">
           <div class="form-heading">
@@ -247,8 +307,8 @@ function formatExpiry(expiresAtUtc: string): string {
             <p>
               {{
                 activeMode === "patient"
-                  ? "Nhập email và mật khẩu để xem kết quả xét nghiệm, đơn thuốc và lịch hẹn đã đặt."
-                  : "Dành riêng cho bác sĩ, điều dưỡng và quản trị viên phòng khám."
+                  ? "Nhập email và mật khẩu để truy cập hồ sơ khám bệnh cá nhân của bạn."
+                  : "Sử dụng tài khoản nội bộ được phòng khám cấp để đăng nhập."
               }}
             </p>
           </div>
@@ -260,16 +320,30 @@ function formatExpiry(expiresAtUtc: string): string {
           <form class="login-form" @submit.prevent="submitLogin">
             <label v-for="field in publicAuthLoginFormFields" :key="field.id" :for="`auth-${field.id}`">
               <span>{{ field.label }}</span>
-              <input
-                :id="`auth-${field.id}`"
-                v-model="formValues[field.id]"
-                :name="field.id"
-                :type="field.type"
-                :autocomplete="field.autocomplete"
-                :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@antamclinic.vn' : field.placeholder"
-                required
-                :disabled="isSubmitting"
-              />
+              <div class="input-with-toggle">
+                <input
+                  :id="`auth-${field.id}`"
+                  v-model="formValues[field.id]"
+                  :name="field.id"
+                  :type="field.id === 'password' ? (showPassword ? 'text' : 'password') : field.type"
+                  :autocomplete="field.autocomplete"
+                  :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@antamclinic.vn' : field.placeholder"
+                  :class="{ 'has-toggle': field.id === 'password' }"
+                  required
+                  :disabled="isSubmitting"
+                />
+                <button
+                  v-if="field.id === 'password'"
+                  type="button"
+                  class="password-toggle-btn"
+                  :aria-label="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                  :aria-pressed="showPassword"
+                  @click="showPassword = !showPassword"
+                >
+                  <EyeOff v-if="showPassword" :size="18" :stroke-width="1.9" aria-hidden="true" />
+                  <Eye v-else :size="18" :stroke-width="1.9" aria-hidden="true" />
+                </button>
+              </div>
             </label>
 
             <div class="form-links-row">
@@ -329,6 +403,19 @@ function formatExpiry(expiresAtUtc: string): string {
             </button>
           </div>
         </div>
+
+        <!-- Hộp đặt lịch nhanh: Secondary Teal button để Primary thuộc về Mở Sổ khám bệnh -->
+        <aside v-if="activeMode === 'patient'" class="quick-booking-callout" aria-label="Đặt lịch không cần đăng nhập">
+          <div class="callout-copy">
+            <strong>Bạn chỉ cần đặt lịch khám mới?</strong>
+            <p>Chọn bác sĩ và khung giờ trống chỉ trong 60 giây — không cần tạo tài khoản.</p>
+          </div>
+          <RouterLink :to="bookingRoutePath" class="callout-booking-btn">
+            <Calendar :size="16" :stroke-width="2" aria-hidden="true" />
+            <span>Đặt lịch khám ngay</span>
+            <ArrowRight :size="15" :stroke-width="2.1" aria-hidden="true" />
+          </RouterLink>
+        </aside>
       </div>
     </section>
   </main>
@@ -344,6 +431,10 @@ function formatExpiry(expiresAtUtc: string): string {
   font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
 }
 
+.mobile-clinic-bar {
+  display: none;
+}
+
 .brand-panel {
   display: grid;
   align-content: space-between;
@@ -351,6 +442,10 @@ function formatExpiry(expiresAtUtc: string): string {
   padding: clamp(28px, 5vw, 52px);
   background: linear-gradient(150deg, #0F766E 0%, #0D9488 48%, #0F172A 100%);
   color: #FFFFFF;
+}
+
+.brand-panel.is-staff-mode {
+  background: linear-gradient(150deg, #0F172A 0%, #134E4A 52%, #0F766E 100%);
 }
 
 .brand-mark {
@@ -394,7 +489,7 @@ function formatExpiry(expiresAtUtc: string): string {
 
 .brand-copy h1 {
   margin: 0;
-  font-size: clamp(28px, 3.4vw, 38px);
+  font-size: clamp(26px, 3.3vw, 36px);
   line-height: 1.25;
   font-weight: 800;
 }
@@ -441,7 +536,7 @@ function formatExpiry(expiresAtUtc: string): string {
 .benefit-item span {
   font-size: 12.5px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .brand-security-note {
@@ -460,52 +555,9 @@ function formatExpiry(expiresAtUtc: string): string {
 }
 
 .form-wrapper {
-  width: min(100%, 520px);
+  width: min(100%, 500px);
   display: grid;
-  gap: 18px;
-}
-
-.quick-booking-callout {
-  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
-  border: 1.5px solid #5EEAD4;
-  border-radius: 18px;
-  padding: 18px 20px;
-  display: grid;
-  gap: 12px;
-}
-
-.callout-copy strong {
-  display: block;
-  font-size: 15.5px;
-  color: #0F766E;
-  margin-bottom: 4px;
-}
-
-.callout-copy p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #334155;
-}
-
-.callout-booking-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-  color: #FFFFFF;
-  font-size: 13.5px;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
-}
-
-.callout-booking-btn:hover {
-  filter: brightness(0.95);
+  gap: 16px;
 }
 
 .form-shell {
@@ -514,7 +566,7 @@ function formatExpiry(expiresAtUtc: string): string {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 20px;
-  padding: clamp(24px, 4vw, 34px);
+  padding: clamp(22px, 4vw, 32px);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
 }
 
@@ -528,15 +580,17 @@ function formatExpiry(expiresAtUtc: string): string {
   align-items: center;
   gap: 6px;
   color: #0D9488;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .form-heading h2 {
   margin: 0;
   font-size: 24px;
   font-weight: 800;
+  line-height: 1.3;
 }
 
 .form-heading p {
@@ -562,6 +616,12 @@ function formatExpiry(expiresAtUtc: string): string {
   font-weight: 600;
 }
 
+.input-with-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .login-form input {
   width: 100%;
   box-sizing: border-box;
@@ -573,12 +633,37 @@ function formatExpiry(expiresAtUtc: string): string {
   color: #0F172A;
   font: inherit;
   font-size: 14.5px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.login-form input.has-toggle {
+  padding-right: 48px;
 }
 
 .login-form input:focus {
   outline: 0;
   border-color: #0D9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.22);
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  padding: 0;
+}
+
+.password-toggle-btn:hover {
+  color: #0F766E;
+  background: #F0FDFA;
 }
 
 .form-links-row {
@@ -612,6 +697,12 @@ function formatExpiry(expiresAtUtc: string): string {
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.primary-action:hover:not(:disabled) {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
 }
 
 .primary-action:disabled {
@@ -660,6 +751,7 @@ function formatExpiry(expiresAtUtc: string): string {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  padding: 6px 10px;
 }
 
 .subtle-staff-link:hover {
@@ -667,13 +759,137 @@ function formatExpiry(expiresAtUtc: string): string {
   text-decoration: underline;
 }
 
+/* Quick Booking Callout (Secondary Teal Hierarchy) */
+.quick-booking-callout {
+  background: linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 100%);
+  border: 1px solid #99F6E4;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.callout-copy strong {
+  display: block;
+  font-size: 14.5px;
+  color: #0F766E;
+  margin-bottom: 3px;
+}
+
+.callout-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.callout-booking-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid #0D9488;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.callout-booking-btn:hover {
+  background: #0D9488;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.22);
+}
+
 @media (max-width: 960px) {
   .auth-login-page {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-clinic-bar {
+    order: 0;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 56px;
+    padding: 0 14px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .mobile-bar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #0F172A;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    min-width: 0;
+  }
+
+  .mobile-bar-brand strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-bar-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+    color: #FFFFFF;
+    flex-shrink: 0;
+  }
+
+  .mobile-bar-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #0F766E;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .desktop-breadcrumb-wrap {
+    display: none;
+  }
+
+  .form-panel {
+    order: 1;
+    padding: 18px 14px 24px;
   }
 
   .brand-panel {
-    padding: 28px 20px;
+    order: 2;
+    padding: 26px 16px 32px;
+    gap: 20px;
+  }
+
+  .brand-panel .brand-mark {
+    display: none;
   }
 }
 </style>
