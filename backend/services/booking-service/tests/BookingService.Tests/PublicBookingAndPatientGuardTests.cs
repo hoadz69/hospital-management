@@ -120,7 +120,7 @@ public sealed class PublicBookingAndPatientGuardTests
 
     private static async Task<Fixture> CreateFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var repo = Substitute.For<IAppointmentRepository>();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();

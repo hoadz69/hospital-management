@@ -171,8 +171,32 @@ public static class ClinicalRecordEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for tenant Clinical Record endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(PatientRoleName) || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Clinic Admin role is required for tenant Clinical Record endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
         var isPatientRole = userContext.HasRole(PatientRoleName)

@@ -203,7 +203,7 @@ public sealed class OwnerOperationsGate2RegressionTests
 
     private static async Task<RealPipelineFixture> CreateRealPipelineFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<IOwnerAuditLogRepository, StubAuditLogRepository>();

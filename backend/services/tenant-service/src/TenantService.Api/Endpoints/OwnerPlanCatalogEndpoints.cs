@@ -63,8 +63,32 @@ public static class OwnerPlanCatalogEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for cross-tenant plan catalog endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(RoleNames.Patient) || !userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Owner Super Admin role is required for cross-tenant plan catalog endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Owner role required"));
+            }
+
+            return next(context);
+        }
+
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(ownerRoleHeader);
         var headerIsOwner = IsOwnerRole(ownerRoleHeader);
 
@@ -79,7 +103,6 @@ public static class OwnerPlanCatalogEndpoints
 
         return next(context);
     }
-
     private static bool IsOwnerRole(string? role)
     {
         return string.Equals(role, RoleNames.OwnerSuperAdmin, StringComparison.Ordinal)

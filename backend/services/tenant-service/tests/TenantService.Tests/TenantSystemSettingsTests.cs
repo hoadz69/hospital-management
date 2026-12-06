@@ -251,7 +251,7 @@ public sealed class TenantSystemSettingsTests
 
     private static async Task<ApiFixture> CreateApiFixtureAsync(Guid seededTenantId)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         var repo = new FakeTenantSystemSettingsRepository();
         repo.SeedTenant(seededTenantId, "Phòng khám Aurora", "contact@aurora.vn", "1900-6368", "256 Trần Hưng Đạo");

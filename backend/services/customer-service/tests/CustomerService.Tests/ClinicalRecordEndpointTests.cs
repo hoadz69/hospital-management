@@ -28,7 +28,7 @@ public sealed class ClinicalRecordEndpointTests
     [Fact]
     public void MapClinicalRecordEndpoints_RegistersTenantScopedClinicAdminMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddScoped<ClinicalRecordHandler>();
@@ -352,7 +352,7 @@ public sealed class ClinicalRecordEndpointTests
 
     private static async Task<ClinicalRecordFixture> CreateFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var repository = Substitute.For<IClinicalRecordRepository>();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();

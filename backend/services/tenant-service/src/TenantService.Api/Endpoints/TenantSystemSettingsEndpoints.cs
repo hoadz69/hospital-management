@@ -79,9 +79,33 @@ public static class TenantSystemSettingsEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for tenant system settings endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(RoleNames.Patient) || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Clinic Admin role is required for tenant system settings endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasClinicRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerHasOwnerOnly = string.IsNullOrWhiteSpace(clinicRoleHeader)
             && !string.IsNullOrWhiteSpace(ownerRoleHeader)

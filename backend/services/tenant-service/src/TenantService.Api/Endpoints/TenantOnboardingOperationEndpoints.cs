@@ -144,9 +144,31 @@ public static class TenantOnboardingOperationEndpoints
         EndpointFilterDelegate next)
     {
         var httpContext = context.HttpContext;
-        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
 
+        if (!allowPlaceholderHeaders)
+        {
+            if (userContext is null || !userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for tenant onboarding.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(RoleNames.Patient) || !userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Owner Super Admin role is required for tenant onboarding.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Owner role required"));
+            }
+
+            return next(context);
+        }
+
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         if (IsOwnerSuperAdmin(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
             return next(context);
 

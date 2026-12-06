@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BillingService.Api.Endpoints;
@@ -17,7 +18,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace BillingService.Tests;
@@ -31,7 +34,7 @@ public sealed class ClinicBillingEndpointTests
     public void MapClinicBillingEndpoints_RegistersTenantScopedClinicAdminMetadata()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddBillingServiceApplication();
+        builder.Services.AddScoped<ClinicBillingHandler>();
         builder.Services.AddSingleton<IClinicBillingRepository, ClinicBillingHandlerTests.InMemoryClinicBillingRepository>();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
@@ -108,6 +111,62 @@ public sealed class ClinicBillingEndpointTests
         using var response = await fixture.Client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClinicBilling_PlaceholderFallbackDisabled_RejectsSpoofedClinicRoleHeader()
+    {
+        await using var fixture = await CreateFixtureAsync(allowPlaceholderFallback: false);
+        var tenantId = Guid.NewGuid();
+
+        using var spoofedRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinic-billing/invoices");
+        spoofedRequest.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        spoofedRequest.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var spoofedResponse = await fixture.Client.SendAsync(spoofedRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, spoofedResponse.StatusCode);
+
+        using var wrongRoleRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinic-billing/invoices");
+        wrongRoleRequest.Headers.Add("Authorization", $"Bearer {BuildSignedJwt(tenantId, RoleNames.OwnerSuperAdmin)}");
+
+        using var wrongRoleResponse = await fixture.Client.SendAsync(wrongRoleRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongRoleResponse.StatusCode);
+
+        using var validJwtRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinic-billing/invoices");
+        validJwtRequest.Headers.Add("Authorization", $"Bearer {BuildSignedJwt(tenantId, RoleNames.ClinicAdmin)}");
+
+        using var validJwtResponse = await fixture.Client.SendAsync(validJwtRequest);
+        Assert.Equal(HttpStatusCode.OK, validJwtResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClinicBilling_ProductionEnvironment_RejectsSpoofedClinicRoleHeader()
+    {
+        await using var fixture = await CreateFixtureAsync(environmentName: Environments.Production);
+        var tenantId = Guid.NewGuid();
+
+        using var spoofedRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinic-billing/invoices");
+        spoofedRequest.Headers.Add("X-Tenant-Id", tenantId.ToString());
+        spoofedRequest.Headers.Add("X-Clinic-Role", RoleNames.ClinicAdmin);
+
+        using var spoofedResponse = await fixture.Client.SendAsync(spoofedRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, spoofedResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClinicBilling_ProductionWithJwtValidationDisabled_RejectsUnsignedBearerJwtWithUnauthorized()
+    {
+        await using var fixture = await CreateFixtureAsync(
+            allowPlaceholderFallback: false,
+            environmentName: Environments.Production,
+            jwtValidationEnabled: false);
+        var tenantId = Guid.NewGuid();
+
+        using var unsignedRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/tenants/{tenantId}/clinic-billing/invoices");
+        unsignedRequest.Headers.Add("Authorization", $"Bearer {BuildUnsignedJwt(tenantId, RoleNames.ClinicAdmin)}");
+
+        using var unsignedResponse = await fixture.Client.SendAsync(unsignedRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, unsignedResponse.StatusCode);
     }
 
     [Fact]
@@ -200,6 +259,10 @@ public sealed class ClinicBillingEndpointTests
         Assert.Contains("ON CONFLICT", sql, StringComparison.OrdinalIgnoreCase);
     }
 
+    private const string TestJwtSigningKey = "test-signing-key-at-least-32-bytes-long-for-hmac-sha256";
+    private const string TestJwtIssuer = "ClinicSaaS.Identity";
+    private const string TestJwtAudience = "ClinicSaaS.Api";
+
     private static string BuildUnsignedJwt(Guid tenantId, string role)
     {
         static string Encode(object payload) =>
@@ -209,6 +272,31 @@ public sealed class ClinicBillingEndpointTests
                 .Replace('/', '_');
 
         return $"{Encode(new { alg = "none", typ = "JWT" })}.{Encode(new { sub = Guid.NewGuid(), tenant_id = tenantId, role })}.";
+    }
+
+    private static string BuildSignedJwt(Guid tenantId, string role)
+    {
+        static string Base64UrlEncode(byte[] bytes) =>
+            Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+        var header = Base64UrlEncode(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { alg = "HS256", typ = "JWT" })));
+        var exp = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var nbf = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds();
+        var payload = Base64UrlEncode(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            sub = Guid.NewGuid().ToString("D"),
+            tenant_id = tenantId.ToString("D"),
+            role,
+            iss = TestJwtIssuer,
+            aud = TestJwtAudience,
+            nbf,
+            exp
+        })));
+
+        var signingInput = $"{header}.{payload}";
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(TestJwtSigningKey));
+        var signature = Base64UrlEncode(hmac.ComputeHash(Encoding.UTF8.GetBytes(signingInput)));
+        return $"{signingInput}.{signature}";
     }
 
     private static string FindRepositoryRoot()
@@ -227,11 +315,29 @@ public sealed class ClinicBillingEndpointTests
         throw new InvalidOperationException("Repository root not found.");
     }
 
-    private static async Task<ClinicBillingFixture> CreateFixtureAsync()
+    private static async Task<ClinicBillingFixture> CreateFixtureAsync(
+        bool allowPlaceholderFallback = true,
+        string? environmentName = null,
+        bool jwtValidationEnabled = true)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = environmentName ?? Environments.Development
+        });
         builder.WebHost.UseTestServer();
-        builder.Services.AddBillingServiceApplication();
+        if (!allowPlaceholderFallback || string.Equals(environmentName, Environments.Production, StringComparison.Ordinal))
+        {
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["JwtValidation:Enabled"] = jwtValidationEnabled ? "true" : "false",
+                ["JwtValidation:Issuer"] = TestJwtIssuer,
+                ["JwtValidation:Audience"] = TestJwtAudience,
+                ["JwtValidation:SigningKey"] = TestJwtSigningKey,
+                ["JwtValidation:AllowPlaceholderHeaderFallback"] = allowPlaceholderFallback ? "true" : "false"
+            });
+        }
+
+        builder.Services.AddScoped<ClinicBillingHandler>();
         builder.Services.AddSingleton<IClinicBillingRepository, ClinicBillingHandlerTests.InMemoryClinicBillingRepository>();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();

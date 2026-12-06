@@ -225,7 +225,7 @@ public sealed class OwnerPlatformSettingsTests
     [Fact]
     public void MapOwnerOperationsEndpoints_PlatformSettingsMetadataIsPlatformScopedAndSecured()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<IOwnerAuditLogRepository, ThrowingAuditRepo>();
         builder.Services.AddSingleton<IOwnerPlatformSettingsRepository, FakeOwnerPlatformSettingsRepository>();
@@ -352,7 +352,7 @@ public sealed class OwnerPlatformSettingsTests
 
     private static async Task<SettingsEndpointFixture> CreateFixtureAsync(UserContext userContext)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<IOwnerAuditLogRepository, ThrowingAuditRepo>();

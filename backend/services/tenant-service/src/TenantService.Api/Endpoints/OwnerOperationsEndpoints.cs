@@ -85,6 +85,23 @@ public static class OwnerOperationsEndpoints
     {
         var httpContext = context.HttpContext;
         var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (userContext is null || !userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return UnauthorizedResult();
+            }
+
+            if (userContext.HasRole(RoleNames.Patient) || !userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return ForbiddenResult();
+            }
+
+            return next(context);
+        }
+
         var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
 
@@ -110,6 +127,14 @@ public static class OwnerOperationsEndpoints
         }
 
         return next(context);
+    }
+
+    private static ValueTask<object?> UnauthorizedResult()
+    {
+        return ValueTask.FromResult<object?>(HttpResults.Problem(
+            detail: "Authenticated JWT is required for platform operations endpoints.",
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "Authentication required"));
     }
 
     private static ValueTask<object?> ForbiddenResult()

@@ -23,7 +23,7 @@ public sealed class OwnerPlanCatalogEndpointMetadataTests
     [Fact]
     public void MapOwnerPlanCatalogEndpoints_RegistersOwnerRoutesWithExpectedSecurityMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddScoped<IOwnerPlanCatalogRepository, ThrowingOwnerPlanCatalogRepository>();
         builder.Services.AddScoped<OwnerPlanCatalogHandler>();

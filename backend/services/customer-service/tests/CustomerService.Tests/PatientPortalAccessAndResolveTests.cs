@@ -161,7 +161,7 @@ public sealed class PatientPortalAccessAndResolveTests
 
     private static async Task<Fixture> CreateFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var patientRepo = Substitute.For<IPatientRepository>();
         var clinicalRepo = Substitute.For<IClinicalRecordRepository>();

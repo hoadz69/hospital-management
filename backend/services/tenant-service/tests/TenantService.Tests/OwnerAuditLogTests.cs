@@ -203,7 +203,7 @@ public sealed class OwnerAuditLogTests
     [Fact]
     public void MapOwnerOperationsEndpoints_AuditLogsMetadataIsPlatformScopedAndSecured()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<IOwnerAuditLogRepository, FakeOwnerAuditLogRepository>();
         builder.Services.AddSingleton<IOwnerPlatformSettingsRepository, FakePlatformSettingsRepo>();
@@ -312,7 +312,7 @@ public sealed class OwnerAuditLogTests
 
     private static async Task<OperationsEndpointFixture> CreateFixtureAsync(UserContext userContext)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<IOwnerAuditLogRepository, FakeOwnerAuditLogRepository>();

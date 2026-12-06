@@ -243,7 +243,7 @@ public sealed class ClinicDashboardTests
 
     private static async Task<ApiFixture> CreateApiFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var repository = new InMemoryClinicDashboardRepository();
         builder.Services.AddReportServiceApplication();

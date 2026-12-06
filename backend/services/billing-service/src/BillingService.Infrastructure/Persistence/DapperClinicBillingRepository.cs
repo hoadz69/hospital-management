@@ -623,7 +623,17 @@ public sealed class DapperClinicBillingRepository : IClinicBillingRepository
                     transaction,
                     cancellationToken: cancellationToken));
 
-            var newPaidVnd = Math.Max(0L, invoice.PaidVnd - payment.AmountVnd);
+            var newPaidVnd = await db.ExecuteScalarAsync<long>(
+                new CommandDefinition(
+                    """
+                    SELECT COALESCE(SUM(amount_vnd) FILTER (WHERE status IN ('matched', 'pending')), 0)::bigint
+                    FROM billing.clinic_patient_payments
+                    WHERE tenant_id = @TenantId AND invoice_id = @InvoiceId
+                    """,
+                    new { TenantId = tenantId, InvoiceId = invoice.Id },
+                    transaction,
+                    cancellationToken: cancellationToken));
+
             var nextInvoiceStatus = newPaidVnd == 0
                 ? ClinicInvoiceStatusCodes.Refunded
                 : newPaidVnd >= invoice.TotalVnd

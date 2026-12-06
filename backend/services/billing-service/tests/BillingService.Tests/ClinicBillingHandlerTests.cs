@@ -186,6 +186,82 @@ public sealed class ClinicBillingHandlerTests
     }
 
     [Fact]
+    public async Task CompletePaymentRefundAsync_WithRemainingMatchedPayment_RecalculatesPaidVndFromMatchedAndPendingOnly()
+    {
+        var repository = new InMemoryClinicBillingRepository();
+        var handler = new ClinicBillingHandler(repository);
+        var tenantId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        var invoice = (await handler.CreateInvoiceAsync(
+            tenantId,
+            new CreateClinicInvoiceRequest(
+                null,
+                "Nguyen Van C",
+                null,
+                null,
+                null,
+                0,
+                [new ClinicInvoiceLineItemDto("Goi xet nghiem", 1, 1_000_000, 1_000_000)],
+                null,
+                "INV-SEED-REFUND-01"),
+            CancellationToken.None)).Value!;
+
+        var paymentAId = Guid.NewGuid();
+        var paymentBId = Guid.NewGuid();
+        repository.Payments.Add(new ClinicPaymentResponse(
+            paymentAId,
+            tenantId,
+            "PAY-A",
+            invoice.Id,
+            invoice.InvoiceNumber,
+            invoice.PatientName,
+            ClinicPaymentMethodCodes.VNPay,
+            400_000,
+            ClinicPaymentStatusCodes.RefundRequested,
+            now,
+            "VNP-A",
+            "Yeu cau hoan",
+            "Doi lich",
+            now,
+            now,
+            "postgresql-live"));
+        repository.Payments.Add(new ClinicPaymentResponse(
+            paymentBId,
+            tenantId,
+            "PAY-B",
+            invoice.Id,
+            invoice.InvoiceNumber,
+            invoice.PatientName,
+            ClinicPaymentMethodCodes.Cash,
+            600_000,
+            ClinicPaymentStatusCodes.Matched,
+            now,
+            null,
+            "Da thu",
+            null,
+            now,
+            now,
+            "postgresql-live"));
+
+        // Gia su paid_vnd ban dau bang B (600_000), khong bao gom A (refund_requested).
+        var invoiceIdx = repository.Invoices.FindIndex(x => x.Id == invoice.Id);
+        repository.Invoices[invoiceIdx] = invoice with { PaidVnd = 600_000, Status = ClinicInvoiceStatusCodes.PartiallyPaid };
+
+        var completed = await handler.CompletePaymentRefundAsync(
+            tenantId,
+            paymentAId,
+            new CompleteClinicPaymentRefundRequest("Hoan xong A", "accountant", null),
+            CancellationToken.None);
+
+        Assert.True(completed.IsSuccess);
+        Assert.NotNull(completed.Value);
+        Assert.Equal(ClinicPaymentStatusCodes.Refunded, completed.Value.Payment.Status);
+        Assert.Equal(600_000, completed.Value.PaidVnd);
+        Assert.Equal(ClinicInvoiceStatusCodes.PartiallyPaid, completed.Value.InvoiceStatus);
+    }
+
+    [Fact]
     public async Task GetRevenueSummaryAsync_InvalidRange_ReturnsValidationError()
     {
         var repository = new InMemoryClinicBillingRepository();
@@ -353,7 +429,11 @@ public sealed class ClinicBillingHandlerTests
 
             var iIndex = Invoices.FindIndex(x => x.TenantId == tenantId && x.Id == existing.InvoiceId);
             var invoice = Invoices[iIndex];
-            var newPaidVnd = Math.Max(0L, invoice.PaidVnd - existing.AmountVnd);
+            var newPaidVnd = Payments
+                .Where(p => p.TenantId == tenantId
+                    && p.InvoiceId == invoice.Id
+                    && p.Status is ClinicPaymentStatusCodes.Matched or ClinicPaymentStatusCodes.Pending)
+                .Sum(p => p.AmountVnd);
             var nextStatus = newPaidVnd == 0
                 ? ClinicInvoiceStatusCodes.Refunded
                 : newPaidVnd >= invoice.TotalVnd

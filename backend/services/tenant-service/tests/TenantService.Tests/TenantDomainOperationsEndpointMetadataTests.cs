@@ -24,7 +24,7 @@ public sealed class TenantDomainOperationsEndpointMetadataTests
     [Fact]
     public void MapTenantDomainOperationsEndpoints_RegistersExpectedSecurityMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddScoped<ITenantDomainOperationsRepository, ThrowingTenantDomainOperationsRepository>();

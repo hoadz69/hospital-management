@@ -131,7 +131,7 @@ public sealed class PublicTenantStatusEndpointTests
 
     private static async Task<Fixture> CreateFixtureAsync(InMemoryTenantRepo repo)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();

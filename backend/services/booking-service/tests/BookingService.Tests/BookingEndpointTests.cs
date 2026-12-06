@@ -27,7 +27,7 @@ public sealed class BookingEndpointTests
     [Fact]
     public void MapBookingEndpoints_RegistersTenantScopedClinicAdminMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
         builder.Services.AddSingleton(Substitute.For<IAppointmentRepository>());
@@ -347,7 +347,7 @@ public sealed class BookingEndpointTests
 
     private static async Task<BookingFixture> CreateFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var appointmentRepository = Substitute.For<IAppointmentRepository>();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();

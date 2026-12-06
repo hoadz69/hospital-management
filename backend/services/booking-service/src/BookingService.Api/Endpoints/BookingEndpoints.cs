@@ -276,9 +276,33 @@ public static class BookingEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for tenant Booking endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(RoleNames.Patient) || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Clinic Admin role is required for tenant Booking endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
         var isPatientRole = userContext.HasRole(RoleNames.Patient)
@@ -305,6 +329,40 @@ public static class BookingEndpoints
     {
         var httpContext = context.HttpContext;
         var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated JWT is required for tenant Booking endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(RoleNames.Patient))
+            {
+                var routePatientRaw = httpContext.Request.RouteValues["patientId"]?.ToString();
+                var claimPatientRaw = ExtractPatientIdClaim(httpContext);
+                if (!Guid.TryParse(routePatientRaw, out var routePatientId)
+                    || !Guid.TryParse(claimPatientRaw, out var claimPatientId)
+                    || routePatientId == Guid.Empty
+                    || claimPatientId == Guid.Empty
+                    || routePatientId != claimPatientId)
+                {
+                    return ValueTask.FromResult<object?>(HttpResults.Problem(
+                        detail: "Patient token does not match the requested patient scope.",
+                        statusCode: StatusCodes.Status403Forbidden,
+                        title: "Patient scope mismatch"));
+                }
+
+                return next(context);
+            }
+
+            return RequireClinicAdminWhenRoleIsPresentAsync(context, next);
+        }
+
         var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
         var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var isPatientHeader = string.Equals(clinicRoleHeader?.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase);
@@ -353,6 +411,11 @@ public static class BookingEndpoints
         if (!string.IsNullOrWhiteSpace(fromPrincipal))
         {
             return fromPrincipal.Trim();
+        }
+
+        if (ClinicJwtValidationPolicy.Resolve(httpContext).Enabled)
+        {
+            return null;
         }
 
         var authorization = httpContext.Request.Headers.Authorization.FirstOrDefault();

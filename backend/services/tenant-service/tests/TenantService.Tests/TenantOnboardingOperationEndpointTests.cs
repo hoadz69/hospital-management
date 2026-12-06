@@ -125,7 +125,7 @@ public sealed class TenantOnboardingOperationEndpointTests
 
     private static async Task<TenantOnboardingFixture> CreateFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseTestServer();
         builder.Services.AddTenantServiceApplication();
         builder.Services.AddSingleton<ITenantOnboardingOperationRepository>(

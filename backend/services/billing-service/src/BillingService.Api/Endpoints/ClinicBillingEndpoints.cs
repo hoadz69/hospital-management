@@ -180,15 +180,42 @@ public static class ClinicBillingEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || userContext.Roles.Count == 0)
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authentication with Clinic Admin role is required for tenant Clinic Billing endpoints.",
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required"));
+            }
+
+            if (userContext.HasRole(PatientRoleName) || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Clinic Admin role is required for tenant Clinic Billing endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
         var isPatientRole = userContext.HasRole(PatientRoleName)
-            || string.Equals(clinicRoleHeader?.Trim(), PatientRoleName, StringComparison.OrdinalIgnoreCase);
+            || string.Equals(clinicRoleHeader?.Trim(), PatientRoleName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ownerRoleHeader?.Trim(), PatientRoleName, StringComparison.OrdinalIgnoreCase);
 
         if (isPatientRole
             || (headerHasRole && !headerIsClinicAdmin)
+            || (!string.IsNullOrWhiteSpace(ownerRoleHeader) && !IsClinicAdminRole(ownerRoleHeader))
             || (userContext.Roles.Count > 0 && !userContext.HasRole(RoleNames.ClinicAdmin)))
         {
             return ValueTask.FromResult<object?>(HttpResults.Problem(
