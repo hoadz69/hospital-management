@@ -6,19 +6,19 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Active Slice: `DEEP-OVERHAUL-SLICE-2` — Cổng Người dùng `:5173`: Thiết kế lại sâu Header/Footer, Trang chủ `/`, Danh sách Dịch vụ `/services`, Chi tiết Dịch vụ `/services/:slug`.**
-**Tiến độ tổng thể: `1 / 14` Slices hoàn tất (`SLICE-01` PASS `A: 9.0/10 · B: 8.9/10`).**
+**Active Slice: `DEEP-OVERHAUL-SLICE-3` — Cổng Người dùng `:5173`: Làm đẹp Đội ngũ Bác sĩ `/doctors`, Hồ sơ Bác sĩ `/doctors/:id` (chọn nhanh giờ trống ngay trên thẻ) & Đặt lịch khám nhanh 3 bước 60 giây `/booking` (+ Sticky Summary, Đổi/Hủy lịch).**
+**Tiến độ tổng thể: `2 / 14` Slices hoàn tất (`SLICE-01` PASS `9.0/8.9` · `SLICE-02` PASS `9.1/9.2`).**
 
-Last stopping point: Hoàn tất & push `SLICE-01` (Figma Page `65:2` gom 95/95 frames vào 4 Section `373:4/11/18/25` + sync Hi-Fi Medical Teal 7 frame chủ đạo; nâng cấp `@clinic-saas/design-tokens`, 12 component `@clinic-saas/ui`, 3 App Shells, favicon SVG & fix tràn ngang mobile).
+Last stopping point: Hoàn tất & push `SLICE-02` (Header/Footer/Breadcrumb, Trang chủ `/`, `/services` lọc BHYT/chuyên khoa thật & Mobile chips, `/services/:slug` Sticky Booking + Bác sĩ phụ trách + 0 rớt `₫`).
 
 ## Progress Checklist
 
 | Milestone / Slice | Trạng thái | Ghi chú kiểm chứng |
 |---|---|---|
 | Wave 1–4 + `UI-VN-TEAL-OVERHAUL-01` (Baseline 58 trang Medical Teal + 100% tiếng Việt) | ✅ Done | Baseline trước đợt Deep UI/UX Overhaul 14 Slices |
-| `SLICE-01`: Gom 3 Phân hệ Figma `65:2` + Sync 7 frame đại diện + Chuẩn hóa UI Kit (`design-tokens` & `ui`) | ✅ Done | Figma 95/95 (`373:4/11/18/25`) verified; QC **A 9.0/10 · B 8.9/10**; `typecheck` & `build` PASS |
-| `SLICE-02`: Cổng `:5173` — Header/Footer, Trang chủ `/` & Dịch vụ (`/services`, `/services/:slug`) | 🔄 In Progress | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |
-| `SLICE-03`: Cổng `:5173` — Đội ngũ Bác sĩ (`/doctors`, `/doctors/:id`) & Đặt lịch 3 bước 60 giây (`/booking`) | ⬜ Pending | E2E Đặt lịch thật + QC ≥ 8.5/10 |
+| `SLICE-01`: Gom 3 Phân hệ Figma `65:2` + Sync 7 frame đại diện + Chuẩn hóa UI Kit (`design-tokens` & `ui`) | ✅ Done | Figma 95/95 (`373:4/11/18/25`) verified; QC **A 9.0/10 · B 8.9/10**; `f9c012a` |
+| `SLICE-02`: Cổng `:5173` — Header/Footer, Trang chủ `/` & Dịch vụ (`/services`, `/services/:slug`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10**; `typecheck` & `build` PASS |
+| `SLICE-03`: Cổng `:5173` — Đội ngũ Bác sĩ (`/doctors`, `/doctors/:id`) & Đặt lịch 3 bước 60 giây (`/booking`) | 🔄 In Progress | E2E Đặt lịch thật + QC ≥ 8.5/10 |
 | `SLICE-04`: Cổng `:5173` — Sổ khám bệnh điện tử (`/auth/*`, `/patient/*`, `PatientMobileShell`) | ⬜ Pending | Tách bạch Đặt lịch vs Sổ khám + Mobile 390 QC ≥ 8.5/10 |
 | `SLICE-05`: Cổng `:5173` — Cụm trang Thông tin (`/about`, `/pricing`, `/blog`, `/faq`, `/contact`, `/search`, `/status/404`) | ⬜ Pending | Chốt 23/23 trang Cổng 1 + QC ≥ 8.5/10 |
 | `SLICE-06`: Cổng `:5174` — Shell Sidebar/Topbar, `/dashboard` & `/appointments` (+ Drawer chi tiết) | ⬜ Pending | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |

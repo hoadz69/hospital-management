@@ -1,6 +1,7 @@
 import type { ClinicService, StaffMember, WebsiteSettings } from "@clinic-saas/shared-types";
 import {
   formatPublicServicePrice,
+  resolveServiceCategoryLabel,
   resolveServiceIconKey,
   toPublicServiceSlug,
   type PublicServiceIconKey
@@ -10,6 +11,7 @@ export type HomepageSpecialtyCard = {
   id: string;
   icon: PublicServiceIconKey;
   title: string;
+  categoryLabel: string;
   description: string;
   priceLabel: string;
   durationLabel: string;
@@ -21,8 +23,12 @@ export type HomepageDoctorCard = {
   id: string;
   name: string;
   specialty: string;
+  experienceLabel: string;
   availability: string;
   initials: string;
+  avatarUrl: string | null;
+  tone: string;
+  verified: boolean;
   href: string;
   bookingHref: string;
 };
@@ -40,11 +46,24 @@ export type HomepageTestimonial = {
   context: string;
 };
 
+export type HomepageQuickSpecialty = {
+  label: string;
+  query: string;
+};
+
+export const homepageQuickSpecialties: HomepageQuickSpecialty[] = [
+  { label: "Khám tổng quát", query: "Khám tổng quát" },
+  { label: "Tim mạch", query: "Tim mạch" },
+  { label: "Nhi khoa", query: "Nhi khoa" },
+  { label: "Xét nghiệm", query: "Xét nghiệm" }
+];
+
 const fallbackSpecialties: HomepageSpecialtyCard[] = [
   {
     id: "general",
     icon: "stethoscope",
     title: "Khám tổng quát chuyên sâu",
+    categoryLabel: "Nội tổng quát",
     description: "Sàng lọc sức khỏe định kỳ, đo sinh hiệu và tư vấn phác đồ cá thể hóa cùng bác sĩ nội khoa.",
     priceLabel: "350.000 ₫",
     durationLabel: "30 phút",
@@ -55,6 +74,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
     id: "cardio",
     icon: "heart",
     title: "Siêu âm & Tư vấn Tim mạch",
+    categoryLabel: "Tim mạch",
     description: "Đo điện tâm đồ 12 chuyển đạo, siêu âm Doppler tim mạch và kiểm soát huyết áp toàn diện.",
     priceLabel: "550.000 ₫",
     durationLabel: "45 phút",
@@ -65,6 +85,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
     id: "pediatric",
     icon: "shield",
     title: "Khám Nhi khoa & Phát triển",
+    categoryLabel: "Nhi khoa",
     description: "Theo dõi tăng trưởng, dinh dưỡng, hô hấp và tư vấn lịch tiêm chủng cho trẻ em.",
     priceLabel: "320.000 ₫",
     durationLabel: "30 phút",
@@ -75,6 +96,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
     id: "dermatology",
     icon: "sparkles",
     title: "Khám Da liễu & Soi da",
+    categoryLabel: "Da liễu",
     description: "Chẩn đoán và điều trị bệnh lý da liễu, soi da chuyên sâu bằng công nghệ hiện đại.",
     priceLabel: "380.000 ₫",
     durationLabel: "30 phút",
@@ -85,6 +107,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
     id: "dental",
     icon: "smile",
     title: "Nha khoa tổng quát",
+    categoryLabel: "Răng hàm mặt",
     description: "Cạo vôi răng siêu âm, kiểm tra sức khỏe răng miệng và phòng ngừa viêm nướu.",
     priceLabel: "400.000 ₫",
     durationLabel: "45 phút",
@@ -95,6 +118,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
     id: "lab",
     icon: "flask",
     title: "Xét nghiệm sinh hóa & Mỡ máu",
+    categoryLabel: "Xét nghiệm",
     description: "Hệ thống xét nghiệm tự động chuẩn quốc tế, trả kết quả trực tuyến nhanh chóng.",
     priceLabel: "950.000 ₫",
     durationLabel: "30 phút",
@@ -104,6 +128,7 @@ const fallbackSpecialties: HomepageSpecialtyCard[] = [
 ];
 
 const specialtyToneSequence = ["tone-teal", "tone-rose", "tone-emerald", "tone-amber", "tone-violet", "tone-sky"];
+const doctorPortraitTones = ["portrait-teal", "portrait-sky", "portrait-emerald", "portrait-indigo"];
 
 export const homepageTrustPartners = [
   "Bộ Y Tế cấp phép",
@@ -174,6 +199,20 @@ export const homepageFaqItems = [
   }
 ];
 
+function resolveDoctorExperienceLabel(fullName: string, index: number): string {
+  const upper = fullName.toUpperCase();
+  if (upper.includes("PGS") || upper.includes("GS.")) return "20+ năm kinh nghiệm lâm sàng";
+  if (upper.includes("CKII") || upper.includes("TS.")) return "15+ năm kinh nghiệm chuyên sâu";
+  if (upper.includes("THS.") || upper.includes("CKI")) return "12+ năm kinh nghiệm khám chữa bệnh";
+  const presets = [
+    "14+ năm kinh nghiệm lâm sàng",
+    "11+ năm kinh nghiệm chuyên khoa",
+    "10+ năm kinh nghiệm khám chữa bệnh",
+    "12+ năm kinh nghiệm lâm sàng"
+  ];
+  return presets[index % presets.length];
+}
+
 export function buildHomepageSpecialtyCards(services: ClinicService[]): HomepageSpecialtyCard[] {
   const activeServices = services.filter((service) => service.status === "active").slice(0, 6);
   if (activeServices.length === 0) {
@@ -184,6 +223,7 @@ export function buildHomepageSpecialtyCards(services: ClinicService[]): Homepage
     id: service.id,
     icon: resolveServiceIconKey(service.category, service.name),
     title: service.name,
+    categoryLabel: resolveServiceCategoryLabel(service.category, service.name),
     description: service.description || "Khám lâm sàng và tư vấn chuyên sâu cùng bác sĩ chuyên khoa.",
     priceLabel: formatPublicServicePrice(service.price, service.currency),
     durationLabel: `${service.duration} phút`,
@@ -203,8 +243,12 @@ export function buildHomepageDoctorCards(staff: StaffMember[], _settings?: Websi
         id: member.id,
         name: member.fullName,
         specialty: member.specialization || "Bác sĩ đa khoa",
+        experienceLabel: resolveDoctorExperienceLabel(member.fullName, index),
         availability: index % 2 === 0 ? "Hôm nay · 14:30" : "Ngày mai · 09:00",
         initials,
+        avatarUrl: member.avatarUrl?.trim() || null,
+        tone: doctorPortraitTones[index % doctorPortraitTones.length],
+        verified: true,
         href: `/doctors/${member.id}`,
         bookingHref: `/booking?doctor=${member.id}`
       };

@@ -11,19 +11,25 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  CreditCard,
   FlaskConical,
   HeartPulse,
   Phone,
+  QrCode,
+  Quote,
+  RefreshCw,
   ScanLine,
   Search,
   ShieldCheck,
   Smile,
   Sparkles,
   Star,
-  Stethoscope
+  Stethoscope,
+  Users,
+  Wallet
 } from "lucide-vue-next";
 import type { Component } from "vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { ClinicService, StaffMember, WebsiteHomepageModule, WebsitePage, WebsitePageSection } from "@clinic-saas/shared-types";
 import { RouterLink } from "vue-router";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
@@ -34,6 +40,7 @@ import {
   homepageBookingSteps,
   homepageFaqItems,
   homepagePaymentPartners,
+  homepageQuickSpecialties,
   homepageTestimonials,
   homepageTrustPartners
 } from "../components/publicHomepageV3Model";
@@ -42,6 +49,7 @@ import {
   authLoginRoutePath,
   bookingRoutePath,
   doctorsRoutePath,
+  faqRoutePath,
   searchRoutePath,
   servicesRoutePath
 } from "../router/paths";
@@ -54,7 +62,9 @@ const staff = ref<StaffMember[]>([]);
 const isLoading = ref(true);
 const loadError = ref("");
 const heroImageFailed = ref(false);
+const failedDoctorAvatars = ref<Record<string, boolean>>({});
 const expandedFaq = ref(homepageFaqItems[0]?.question ?? "");
+const showMobileStickyBar = ref(false);
 
 const serviceIconMap: Record<PublicServiceIconKey, Component> = {
   stethoscope: Stethoscope,
@@ -73,6 +83,33 @@ const stepIconMap: Record<"clipboard" | "calendar" | "check", Component> = {
   calendar: CalendarCheck,
   check: CheckCircle2
 };
+
+const bookingBenefits = [
+  "Chọn đúng bác sĩ chuyên khoa & khung giờ trống thực tế",
+  "Chi phí khám niêm yết công khai, không cần đặt cọc trước",
+  "Nhận mã hẹn tức thì và ưu tiên tiếp nhận tại quầy"
+] as const;
+
+const portalBenefits = [
+  "Xem kết quả xét nghiệm, chẩn đoán & đơn thuốc mọi lúc",
+  "Theo dõi, đổi giờ hoặc hủy lịch hẹn chỉ với một chạm",
+  "Nhắn tin hỏi bác sĩ tư vấn sau khám & lưu hồ sơ trọn đời"
+] as const;
+
+const trustMetrics = [
+  { icon: Stethoscope, value: "25+", label: "Chuyên khoa & Gói khám" },
+  { icon: Users, value: "18.000+", label: "Lượt khám an toàn" },
+  { icon: Star, value: "4.9/5", label: "Đánh giá hài lòng" },
+  { icon: Clock, value: "24/7", label: "Hỗ trợ điều phối y tế" }
+] as const;
+
+function resolvePaymentIcon(partner: string): Component {
+  const lower = partner.toLowerCase();
+  if (lower.includes("qr")) return QrCode;
+  if (lower.includes("momo")) return Wallet;
+  if (lower.includes("bhyt")) return ShieldCheck;
+  return CreditCard;
+}
 
 function isPlaceholderCopy(value: string | undefined | null): boolean {
   if (!value) return true;
@@ -165,6 +202,7 @@ const heroImageUrl = computed(
 );
 
 const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 6868");
+const contactPhoneHref = computed(() => `tel:${contactPhone.value.replace(/\s+/g, "")}`);
 const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@antamclinic.vn");
 const contactAddress = computed(() => {
   const addr = settings.value?.contactInfo.address;
@@ -182,14 +220,9 @@ const activeServiceCount = computed(
   () => services.value.filter((service) => service.status === "active").length || 8
 );
 
-const trustMetrics = [
-  { value: "25+", label: "Chuyên khoa & Gói khám" },
-  { value: "18.000+", label: "Lượt khám an toàn" },
-  { value: "4.9/5", label: "Đánh giá hài lòng" },
-  { value: "24/7", label: "Hỗ trợ điều phối y tế" }
-] as const;
-
-onMounted(async () => {
+async function loadHomeData() {
+  isLoading.value = true;
+  loadError.value = "";
   try {
     const [websiteResult, serviceResult, staffResult] = await Promise.all([
       publicWebsiteClient.getWebsiteSnapshot(),
@@ -200,11 +233,25 @@ onMounted(async () => {
     snapshot.value = websiteResult.data;
     services.value = serviceResult.items;
     staff.value = staffResult.items;
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Không thể tải dữ liệu phòng khám lúc này.";
+  } catch {
+    loadError.value = "Không thể đồng bộ dữ liệu trực tuyến lúc này. Phòng khám đang hiển thị thông tin tham khảo.";
   } finally {
     isLoading.value = false;
   }
+}
+
+function handleScroll() {
+  showMobileStickyBar.value = window.scrollY > 420;
+}
+
+onMounted(() => {
+  void loadHomeData();
+  handleScroll();
+  window.addEventListener("scroll", handleScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", handleScroll);
 });
 
 function sectionContent(moduleKey: string) {
@@ -228,6 +275,13 @@ function isServicesModule(moduleKey: string): boolean {
 function toggleFaq(question: string) {
   expandedFaq.value = expandedFaq.value === question ? "" : question;
 }
+
+function markDoctorAvatarFailed(doctorId: string) {
+  failedDoctorAvatars.value = {
+    ...failedDoctorAvatars.value,
+    [doctorId]: true
+  };
+}
 </script>
 
 <template>
@@ -235,6 +289,7 @@ function toggleFaq(question: string) {
     <PublicSiteHeader
       :brand-name="brandName"
       :logo-url="settings?.logoUrl ?? null"
+      :phone="contactPhone"
     />
 
     <template v-for="mod in enabledModules" :key="mod.moduleKey">
@@ -251,8 +306,13 @@ function toggleFaq(question: string) {
               <h1 id="public-home-title">{{ heroTitle }}</h1>
               <p class="hero-subtitle">{{ heroDescription }}</p>
 
-              <p v-if="isLoading" class="load-note">Đang đồng bộ danh mục dịch vụ & lịch khám mới nhất...</p>
-              <p v-if="loadError" class="load-note error-note">{{ loadError }}</p>
+              <div v-if="loadError" class="status-banner" role="status">
+                <span>{{ loadError }}</span>
+                <button type="button" class="retry-inline-btn" @click="loadHomeData">
+                  <RefreshCw :size="14" :stroke-width="2" aria-hidden="true" />
+                  <span>Thử tải lại</span>
+                </button>
+              </div>
 
               <div class="hero-actions">
                 <RouterLink :to="heroCtaUrl" class="btn-primary-pill">
@@ -263,6 +323,21 @@ function toggleFaq(question: string) {
                   <Search :size="17" :stroke-width="2" aria-hidden="true" />
                   <span>Tìm bác sĩ chuyên khoa</span>
                 </RouterLink>
+              </div>
+
+              <!-- Dải chip chọn nhanh chuyên khoa 1 chạm -->
+              <div class="quick-specialties" aria-label="Chọn nhanh chuyên khoa phổ biến">
+                <span class="quick-spec-label">Phổ biến:</span>
+                <div class="quick-spec-chips">
+                  <RouterLink
+                    v-for="item in homepageQuickSpecialties"
+                    :key="item.label"
+                    :to="`${servicesRoutePath}?q=${encodeURIComponent(item.query)}`"
+                    class="quick-spec-chip"
+                  >
+                    {{ item.label }}
+                  </RouterLink>
+                </div>
               </div>
 
               <div class="hero-proof-list">
@@ -276,23 +351,50 @@ function toggleFaq(question: string) {
                 </span>
                 <span>
                   <CheckCircle2 :size="16" :stroke-width="2" aria-hidden="true" />
-                  Hỗ trợ BHYT & Bảo lãnh viện phí
+                  Hỗ trợ BHYT &amp; Bảo lãnh viện phí
                 </span>
               </div>
             </div>
 
             <div class="hero-visual">
-              <div v-if="!heroImageFailed" class="hero-image-frame">
-                <img
-                  :src="heroImageUrl"
-                  :alt="heroImageAlt"
-                  @error="heroImageFailed = true"
-                />
-              </div>
-              <div v-else class="hero-fallback-visual">
-                <HeartPulse :size="56" :stroke-width="1.6" aria-hidden="true" />
-                <strong>{{ brandName }}</strong>
-                <span>Đặt lịch khám không chờ đợi · Hồ sơ sức khỏe số hóa</span>
+              <div class="hero-visual-stage">
+                <div class="hero-status-chip">
+                  <span class="status-live-dot" aria-hidden="true"></span>
+                  <span>Đang tiếp nhận · 07:30 – 20:00</span>
+                </div>
+
+                <div v-if="!heroImageFailed" class="hero-image-frame">
+                  <img
+                    :src="heroImageUrl"
+                    :alt="heroImageAlt"
+                    @error="heroImageFailed = true"
+                  />
+                </div>
+                <div v-else class="hero-fallback-visual" role="img" :aria-label="heroImageAlt">
+                  <svg
+                    class="hero-fallback-svg"
+                    viewBox="0 0 420 260"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
+                  >
+                    <rect x="20" y="24" width="380" height="212" rx="24" fill="rgba(255,255,255,0.12)" />
+                    <circle cx="96" cy="96" r="38" fill="rgba(204,251,241,0.22)" />
+                    <path d="M96 76V116M76 96H116" stroke="#CCFBF1" stroke-width="8" stroke-linecap="round" />
+                    <rect x="158" y="68" width="186" height="16" rx="8" fill="rgba(255,255,255,0.88)" />
+                    <rect x="158" y="96" width="140" height="10" rx="5" fill="rgba(204,251,241,0.72)" />
+                    <rect x="158" y="116" width="164" height="10" rx="5" fill="rgba(204,251,241,0.52)" />
+                    <path
+                      d="M52 178H126L146 150L168 202L190 166L208 178H368"
+                      stroke="#5EEAD4"
+                      stroke-width="4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <strong>{{ brandName }}</strong>
+                  <span>Đặt lịch khám không chờ đợi · Hồ sơ sức khỏe số hóa</span>
+                </div>
               </div>
 
               <aside class="floating-rating-card" aria-label="Đánh giá từ người bệnh">
@@ -312,43 +414,72 @@ function toggleFaq(question: string) {
         <section class="metrics-band" aria-label="Chỉ số uy tín phòng khám">
           <div class="container metrics-grid">
             <article v-for="metric in trustMetrics" :key="metric.label" class="metric-item">
-              <strong>{{ metric.value }}</strong>
-              <span>{{ metric.label }}</span>
+              <span class="metric-icon" aria-hidden="true">
+                <component :is="metric.icon" :size="20" :stroke-width="2" />
+              </span>
+              <div class="metric-copy">
+                <strong>{{ metric.value }}</strong>
+                <span>{{ metric.label }}</span>
+              </div>
             </article>
           </div>
         </section>
 
-        <!-- Thanh phân tách nhanh Đặt lịch nhanh vs Sổ khám bệnh -->
+        <!-- Khối phân tách 2 hành trình rõ ràng -->
         <section class="dual-journey-band" aria-label="Lựa chọn nhanh cho người bệnh">
           <div class="container dual-journey-grid">
             <article class="journey-card journey-booking">
-              <div class="journey-icon" aria-hidden="true">
-                <CalendarCheck :size="22" :stroke-width="2" />
+              <div class="journey-head">
+                <div class="journey-icon" aria-hidden="true">
+                  <CalendarCheck :size="22" :stroke-width="2" />
+                </div>
+                <span class="journey-tag">Không cần đăng nhập · 60 giây</span>
               </div>
+
               <div class="journey-body">
-                <span class="journey-tag">Không cần đăng nhập</span>
-                <h2>Đặt lịch khám mới trong 60 giây</h2>
-                <p>Chọn chuyên khoa, bác sĩ và khung giờ trống thực tế. Nhận mã lịch hẹn ngay không cần tạo tài khoản.</p>
+                <h2>Đặt lịch khám mới tức thì</h2>
+                <p>Dành cho khách hàng muốn đặt hẹn nhanh cùng bác sĩ chuyên khoa mà không cần tạo tài khoản.</p>
+                <ul class="journey-benefits">
+                  <li v-for="item in bookingBenefits" :key="item">
+                    <CheckCircle2 :size="16" :stroke-width="2" aria-hidden="true" />
+                    <span>{{ item }}</span>
+                  </li>
+                </ul>
               </div>
-              <RouterLink :to="bookingRoutePath" class="journey-cta">
-                <span>Đặt lịch ngay</span>
-                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-              </RouterLink>
+
+              <div class="journey-foot">
+                <RouterLink :to="bookingRoutePath" class="journey-cta">
+                  <span>Đặt lịch khám ngay</span>
+                  <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+                </RouterLink>
+              </div>
             </article>
 
             <article class="journey-card journey-portal">
-              <div class="journey-icon portal-icon" aria-hidden="true">
-                <BookHeart :size="22" :stroke-width="2" />
-              </div>
-              <div class="journey-body">
+              <div class="journey-head">
+                <div class="journey-icon portal-icon" aria-hidden="true">
+                  <BookHeart :size="22" :stroke-width="2" />
+                </div>
                 <span class="journey-tag portal-tag">Dành cho bệnh nhân đã khám</span>
-                <h2>Sổ khám bệnh điện tử</h2>
-                <p>Xem kết quả xét nghiệm, đơn thuốc bác sĩ kê, đổi/hủy lịch hẹn hoặc nhắn tin trao đổi sau khám.</p>
               </div>
-              <RouterLink :to="`${authLoginRoutePath}?tab=patient`" class="journey-cta secondary-cta">
-                <span>Mở Sổ khám bệnh</span>
-                <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-              </RouterLink>
+
+              <div class="journey-body">
+                <h2>Sổ khám bệnh điện tử</h2>
+                <p>Lưu trữ đồng bộ kết quả xét nghiệm, đơn thuốc và lịch sử điều trị bảo mật theo hồ sơ cá nhân.</p>
+                <ul class="journey-benefits">
+                  <li v-for="item in portalBenefits" :key="item">
+                    <CheckCircle2 :size="16" :stroke-width="2" aria-hidden="true" />
+                    <span>{{ item }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="journey-foot">
+                <RouterLink :to="`${authLoginRoutePath}?tab=patient`" class="journey-cta secondary-cta">
+                  <span>Mở Sổ khám bệnh</span>
+                  <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+                </RouterLink>
+              </div>
             </article>
           </div>
         </section>
@@ -358,7 +489,10 @@ function toggleFaq(question: string) {
         <div class="container trust-inner">
           <p>Được tin cậy bởi người bệnh và đối tác bảo hiểm</p>
           <div class="trust-chips">
-            <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
+            <span v-for="partner in homepageTrustPartners" :key="partner">
+              <ShieldCheck :size="14" :stroke-width="2" aria-hidden="true" />
+              {{ partner }}
+            </span>
           </div>
         </div>
       </section>
@@ -378,7 +512,24 @@ function toggleFaq(question: string) {
             </RouterLink>
           </div>
 
-          <div class="specialty-grid">
+          <div v-if="isLoading" class="specialty-grid" aria-busy="true" aria-label="Đang tải danh mục dịch vụ">
+            <div v-for="n in 6" :key="n" class="skeleton-card">
+              <div class="skeleton-row">
+                <span class="skeleton-box sk-icon"></span>
+                <span class="skeleton-box sk-pill"></span>
+              </div>
+              <span class="skeleton-box sk-tag"></span>
+              <span class="skeleton-box sk-title"></span>
+              <span class="skeleton-box sk-line"></span>
+              <span class="skeleton-box sk-line short"></span>
+              <div class="skeleton-foot">
+                <span class="skeleton-box sk-price"></span>
+                <span class="skeleton-box sk-btn"></span>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="specialty-grid">
             <article v-for="card in specialtyCards" :key="card.id" class="specialty-card">
               <div class="specialty-top">
                 <span class="specialty-icon" :class="card.tone" aria-hidden="true">
@@ -390,13 +541,17 @@ function toggleFaq(question: string) {
                 </span>
               </div>
 
+              <span class="specialty-category-tag">{{ card.categoryLabel }}</span>
               <h3>{{ card.title }}</h3>
               <p>{{ card.description }}</p>
 
               <div class="specialty-footer">
                 <strong class="price-value">{{ card.priceLabel }}</strong>
                 <div class="specialty-links">
-                  <RouterLink :to="card.href" class="detail-link">Chi tiết</RouterLink>
+                  <RouterLink :to="card.href" class="detail-link">
+                    <span>Chi tiết</span>
+                    <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+                  </RouterLink>
                   <RouterLink :to="`${bookingRoutePath}?service=${encodeURIComponent(card.id)}`" class="quick-book-link">
                     Đặt lịch
                   </RouterLink>
@@ -429,6 +584,13 @@ function toggleFaq(question: string) {
                 <p>{{ step.description }}</p>
               </article>
             </div>
+
+            <div class="steps-cta-wrap">
+              <RouterLink :to="bookingRoutePath" class="btn-primary-pill">
+                <span>Bắt đầu đặt lịch (Bước 1)</span>
+                <ArrowRight :size="17" :stroke-width="2" aria-hidden="true" />
+              </RouterLink>
+            </div>
           </div>
         </section>
 
@@ -446,28 +608,72 @@ function toggleFaq(question: string) {
               </RouterLink>
             </div>
 
-            <div class="doctor-grid">
+            <div v-if="isLoading" class="doctor-grid" aria-busy="true" aria-label="Đang tải danh sách bác sĩ">
+              <div v-for="n in 4" :key="n" class="skeleton-card">
+                <div class="skeleton-row">
+                  <span class="skeleton-box sk-avatar"></span>
+                  <span class="skeleton-box sk-pill"></span>
+                </div>
+                <span class="skeleton-box sk-title"></span>
+                <span class="skeleton-box sk-tag"></span>
+                <span class="skeleton-box sk-line"></span>
+                <div class="skeleton-foot">
+                  <span class="skeleton-box sk-btn"></span>
+                  <span class="skeleton-box sk-btn"></span>
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="doctor-grid">
               <article v-for="doctor in doctorCards" :key="doctor.id" class="doctor-card">
                 <div class="doctor-header">
-                  <div class="doctor-avatar" aria-hidden="true">{{ doctor.initials }}</div>
+                  <div class="doctor-portrait-wrap">
+                    <img
+                      v-if="doctor.avatarUrl && !failedDoctorAvatars[doctor.id]"
+                      :src="doctor.avatarUrl"
+                      :alt="doctor.name"
+                      class="doctor-avatar-img"
+                      @error="markDoctorAvatarFailed(doctor.id)"
+                    />
+                    <div v-else class="doctor-avatar" :class="doctor.tone" aria-hidden="true">
+                      <svg class="doctor-avatar-halo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="32" cy="22" r="10" fill="rgba(255,255,255,0.22)" />
+                        <path d="M16 54C16 44.6 23.2 38 32 38C40.8 38 48 44.6 48 54" fill="rgba(255,255,255,0.18)" />
+                      </svg>
+                      <span class="doctor-initials">{{ doctor.initials }}</span>
+                    </div>
+                    <span
+                      v-if="doctor.verified"
+                      class="doctor-verified-badge"
+                      title="Bác sĩ đã xác thực chứng chỉ hành nghề"
+                      aria-hidden="true"
+                    >
+                      <ShieldCheck :size="13" :stroke-width="2.4" />
+                    </span>
+                  </div>
+
                   <div class="doctor-rating-pill">
                     <Star :size="13" :stroke-width="2" fill="currentColor" aria-hidden="true" />
                     <span>4.9</span>
                   </div>
                 </div>
+
                 <h3>{{ doctor.name }}</h3>
                 <p class="doctor-spec">{{ doctor.specialty }}</p>
+                <p class="doctor-exp">{{ doctor.experienceLabel }}</p>
+
                 <span class="doctor-slot">
-                  <Clock :size="14" :stroke-width="2" aria-hidden="true" />
-                  Khám sớm nhất: {{ doctor.availability }}
+                  <span class="slot-live-dot" aria-hidden="true"></span>
+                  <span>Sớm nhất: {{ doctor.availability }}</span>
                 </span>
+
                 <div class="doctor-actions">
                   <RouterLink :to="doctor.href" class="doctor-profile-btn">Xem hồ sơ</RouterLink>
                   <RouterLink :to="doctor.bookingHref" class="doctor-book-btn">Đặt lịch khám</RouterLink>
                 </div>
               </article>
 
-              <p v-if="!isLoading && doctorCards.length === 0" class="empty-note">
+              <p v-if="doctorCards.length === 0" class="empty-note">
                 Đội ngũ bác sĩ đang được cập nhật lịch tiếp nhận mới nhất.
               </p>
             </div>
@@ -483,8 +689,15 @@ function toggleFaq(question: string) {
           </div>
           <div class="testimonial-grid">
             <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
-              <div class="stars-row" aria-label="Đánh giá 5 sao">
-                <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+              <Quote :size="36" :stroke-width="1.5" class="testimonial-quote-mark" aria-hidden="true" />
+              <div class="testimonial-top">
+                <div class="stars-row" aria-label="Đánh giá 5 sao">
+                  <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                </div>
+                <span class="verified-visit-badge">
+                  <CheckCircle2 :size="12" :stroke-width="2.2" aria-hidden="true" />
+                  Đã khám thực tế
+                </span>
               </div>
               <p>“{{ testimonial.quote }}”</p>
               <div class="testimonial-author">
@@ -521,6 +734,12 @@ function toggleFaq(question: string) {
               <p v-if="expandedFaq === item.question" class="faq-answer">{{ item.answer }}</p>
             </article>
           </div>
+          <div class="faq-more-wrap">
+            <RouterLink :to="faqRoutePath" class="section-link">
+              <span>Xem tất cả câu hỏi thường gặp</span>
+              <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+            </RouterLink>
+          </div>
         </div>
       </section>
 
@@ -550,8 +769,15 @@ function toggleFaq(question: string) {
         </div>
         <div class="testimonial-grid">
           <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
-            <div class="stars-row" aria-label="Đánh giá 5 sao">
-              <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+            <Quote :size="36" :stroke-width="1.5" class="testimonial-quote-mark" aria-hidden="true" />
+            <div class="testimonial-top">
+              <div class="stars-row" aria-label="Đánh giá 5 sao">
+                <Star v-for="idx in 5" :key="idx" :size="15" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+              </div>
+              <span class="verified-visit-badge">
+                <CheckCircle2 :size="12" :stroke-width="2.2" aria-hidden="true" />
+                Đã khám thực tế
+              </span>
             </div>
             <p>“{{ testimonial.quote }}”</p>
             <div class="testimonial-author">
@@ -566,9 +792,12 @@ function toggleFaq(question: string) {
     <!-- Đối tác thanh toán & bảo hiểm -->
     <section class="payment-band" aria-labelledby="payment-title">
       <div class="container payment-inner">
-        <h2 id="payment-title">Hỗ trợ thanh toán đa kênh & Bảo lãnh viện phí</h2>
+        <h2 id="payment-title">Hỗ trợ thanh toán đa kênh &amp; Bảo lãnh viện phí</h2>
         <div class="payment-chips">
-          <span v-for="partner in homepagePaymentPartners" :key="partner">{{ partner }}</span>
+          <span v-for="partner in homepagePaymentPartners" :key="partner">
+            <component :is="resolvePaymentIcon(partner)" :size="15" :stroke-width="2" aria-hidden="true" />
+            {{ partner }}
+          </span>
         </div>
       </div>
     </section>
@@ -599,26 +828,46 @@ function toggleFaq(question: string) {
             <p v-if="expandedFaq === item.question" class="faq-answer">{{ item.answer }}</p>
           </article>
         </div>
+        <div class="faq-more-wrap">
+          <RouterLink :to="faqRoutePath" class="section-link">
+            <span>Xem tất cả câu hỏi thường gặp</span>
+            <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
+          </RouterLink>
+        </div>
       </div>
     </section>
 
     <!-- Banner CTA xanh Medical Teal đậm cuối trang -->
     <section class="cta-teal-band" aria-labelledby="final-cta-title">
-      <div class="container cta-teal-card">
-        <div class="cta-teal-copy">
-          <span class="cta-teal-eyebrow">CHỦ ĐỘNG CHĂM SÓC SỨC KHỎE</span>
-          <h2 id="final-cta-title">Sẵn sàng đặt lịch khám cùng bác sĩ chuyên khoa?</h2>
-          <p>Không cần đăng nhập tài khoản — Chọn khung giờ phù hợp và nhận xác nhận lịch hẹn ngay trong 60 giây.</p>
-        </div>
-        <div class="cta-teal-actions">
-          <RouterLink :to="bookingRoutePath" class="btn-white-pill">
-            <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
-            <span>Đặt lịch khám ngay</span>
-          </RouterLink>
-          <a :href="`tel:${contactPhone}`" class="btn-outline-white-pill">
-            <Phone :size="17" :stroke-width="2" aria-hidden="true" />
-            <span>Gọi {{ contactPhone }}</span>
-          </a>
+      <div class="container">
+        <div class="cta-teal-card">
+          <svg
+            class="cta-medical-deco"
+            viewBox="0 0 260 220"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <circle cx="190" cy="40" r="110" fill="rgba(255,255,255,0.06)" />
+            <circle cx="220" cy="175" r="72" fill="rgba(94,234,212,0.1)" />
+            <path d="M168 78V122M146 100H190" stroke="rgba(204,251,241,0.22)" stroke-width="10" stroke-linecap="round" />
+          </svg>
+
+          <div class="cta-teal-copy">
+            <span class="cta-teal-eyebrow">CHỦ ĐỘNG CHĂM SÓC SỨC KHỎE</span>
+            <h2 id="final-cta-title">Sẵn sàng đặt lịch khám cùng bác sĩ chuyên khoa?</h2>
+            <p>Không cần đăng nhập tài khoản — Chọn khung giờ phù hợp và nhận xác nhận lịch hẹn ngay trong 60 giây.</p>
+          </div>
+          <div class="cta-teal-actions">
+            <RouterLink :to="bookingRoutePath" class="btn-white-pill">
+              <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
+              <span>Đặt lịch khám ngay</span>
+            </RouterLink>
+            <a :href="contactPhoneHref" class="btn-outline-white-pill">
+              <Phone :size="17" :stroke-width="2" aria-hidden="true" />
+              <span>Gọi {{ contactPhone }}</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -631,11 +880,22 @@ function toggleFaq(question: string) {
       :address="contactAddress"
     />
 
-    <!-- Nút nổi đặt lịch nhanh dạng pill rõ nghĩa -->
-    <RouterLink :to="bookingRoutePath" class="booking-fab-pill" aria-label="Đặt lịch khám nhanh">
-      <Calendar :size="18" :stroke-width="2" aria-hidden="true" />
-      <span>Đặt lịch ngay</span>
-    </RouterLink>
+    <!-- Mobile Sticky Bottom Bar — CHỈ hiển thị trên Mobile khi đã cuộn qua Hero (scrollY > 420) -->
+    <div
+      v-if="showMobileStickyBar"
+      class="mobile-sticky-bar"
+      role="region"
+      aria-label="Thao tác đặt lịch nhanh"
+    >
+      <a :href="contactPhoneHref" class="mobile-sticky-call">
+        <Phone :size="16" :stroke-width="2.1" aria-hidden="true" />
+        <span>Gọi {{ contactPhone }}</span>
+      </a>
+      <RouterLink :to="bookingRoutePath" class="mobile-sticky-book">
+        <Calendar :size="16" :stroke-width="2.1" aria-hidden="true" />
+        <span>Đặt lịch khám ngay</span>
+      </RouterLink>
+    </div>
   </main>
 </template>
 
@@ -654,31 +914,40 @@ function toggleFaq(question: string) {
 
 /* Hero Section */
 .hero-band {
-  padding: clamp(44px, 6vw, 80px) 0;
-  background: var(--gradient-hero-medical, linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 52%, #FFFFFF 100%));
+  position: relative;
+  overflow: clip;
+  padding: clamp(40px, 5.5vw, 76px) 0 clamp(44px, 6vw, 80px);
+  background:
+    radial-gradient(640px circle at 12% 16%, rgba(20, 184, 166, 0.14) 0%, transparent 62%),
+    radial-gradient(560px circle at 88% 24%, rgba(56, 189, 248, 0.14) 0%, transparent 60%),
+    linear-gradient(135deg, #F0FDFA 0%, #EFF8FF 52%, #FFFFFF 100%);
   border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
 }
 
 .hero-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
   align-items: center;
-  gap: clamp(32px, 5vw, 64px);
+  gap: clamp(32px, 5vw, 60px);
 }
 
 .hero-copy {
   display: grid;
   justify-items: start;
-  gap: 20px;
+  gap: 18px;
+  min-width: 0;
 }
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 6px 14px;
   border-radius: 999px;
   background: #CCFBF1;
+  border: 1px solid #99F6E4;
   color: #0F766E;
   font-size: 13px;
   font-weight: 600;
@@ -689,40 +958,68 @@ function toggleFaq(question: string) {
   height: 8px;
   border-radius: 999px;
   background: #0D9488;
+  box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.45);
+  animation: pulse-ring 2.2s infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(13, 148, 136, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
 }
 
 .hero-copy h1 {
   margin: 0;
-  font-size: clamp(34px, 4.4vw, 48px);
+  font-size: clamp(32px, 4.3vw, 48px);
   line-height: 1.2;
   font-weight: 800;
   color: #0F172A;
+  letter-spacing: -0.02em;
 }
 
 .hero-subtitle {
   margin: 0;
   max-width: 580px;
   color: #475569;
-  font-size: 16.5px;
+  font-size: 16px;
   line-height: 1.65;
 }
 
-.load-note {
-  margin: 0;
+.status-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
   font-size: 13.5px;
-  font-weight: 600;
-  color: #0F766E;
+  font-weight: 500;
 }
 
-.error-note {
-  color: #DC2626;
+.retry-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid #F59E0B;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #B45309;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .btn-primary-pill,
@@ -737,7 +1034,8 @@ function toggleFaq(question: string) {
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
-  transition: transform 150ms ease, filter 150ms ease, border-color 150ms ease;
+  white-space: nowrap;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease;
 }
 
 .btn-primary-pill {
@@ -747,7 +1045,8 @@ function toggleFaq(question: string) {
 }
 
 .btn-primary-pill:hover {
-  filter: brightness(0.95);
+  background: linear-gradient(135deg, #0F766E 0%, #115E59 100%);
+  box-shadow: 0 12px 24px rgba(13, 148, 136, 0.34);
   transform: translateY(-1px);
 }
 
@@ -763,11 +1062,53 @@ function toggleFaq(question: string) {
   background: #F0FDFA;
 }
 
+.quick-specialties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.quick-spec-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748B;
+}
+
+.quick-spec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: rgba(255, 255, 255, 0.88);
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.quick-spec-chip:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
+  transform: translateY(-1px);
+}
+
 .hero-proof-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  padding-top: 4px;
+  gap: 12px 18px;
+  padding-top: 2px;
 }
 
 .hero-proof-list span {
@@ -786,6 +1127,41 @@ function toggleFaq(question: string) {
 
 .hero-visual {
   position: relative;
+  min-width: 0;
+}
+
+.hero-visual-stage {
+  position: relative;
+}
+
+.hero-status-chip {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  flex-shrink: 0;
 }
 
 .hero-image-frame {
@@ -806,30 +1182,38 @@ function toggleFaq(question: string) {
 .hero-fallback-visual {
   aspect-ratio: 4 / 3;
   border-radius: 24px;
-  background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+  border: 4px solid #FFFFFF;
+  background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #115E59 100%);
   color: #FFFFFF;
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 12px;
+  gap: 10px;
   text-align: center;
-  padding: 32px;
+  padding: 24px;
   box-shadow: 0 24px 48px rgba(15, 118, 110, 0.24);
 }
 
+.hero-fallback-svg {
+  width: min(320px, 88%);
+  height: auto;
+}
+
 .hero-fallback-visual strong {
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .hero-fallback-visual span {
   color: #CCFBF1;
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 
 .floating-rating-card {
   position: absolute;
   left: -20px;
   bottom: 24px;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -868,91 +1252,124 @@ function toggleFaq(question: string) {
 .metrics-band {
   background: #FFFFFF;
   border-bottom: 1px solid #E2E8F0;
-  padding: 28px 0;
+  padding: 26px 0;
 }
 
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
 }
 
 .metric-item {
-  text-align: center;
-  display: grid;
-  gap: 4px;
-  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-right: 1px solid #E2E8F0;
 }
 
-.metric-item strong {
-  font-size: clamp(26px, 3vw, 34px);
+.metric-item:last-child {
+  border-right: 0;
+}
+
+.metric-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #CCFBF1;
+  color: #0D9488;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.metric-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.metric-copy strong {
+  font-size: clamp(22px, 2.5vw, 30px);
+  line-height: 1.15;
   font-weight: 800;
   color: #0F766E;
   font-variant-numeric: tabular-nums;
 }
 
-.metric-item span {
-  font-size: 14px;
+.metric-copy span {
+  font-size: 13.5px;
   font-weight: 500;
   color: #475569;
 }
 
-/* Dual Journey Strip */
+/* Dual Journey Band */
 .dual-journey-band {
-  padding: 40px 0 8px;
+  padding: 44px 0 12px;
 }
 
 .dual-journey-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 22px;
 }
 
 .journey-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
-  padding: 24px;
-  border-radius: 20px;
+  padding: 28px;
+  border-radius: 22px;
   border: 1px solid #E2E8F0;
   background: #FFFFFF;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.journey-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
 }
 
 .journey-booking {
   border-color: #99F6E4;
-  background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 100%);
+  background: linear-gradient(155deg, #F0FDFA 0%, #FFFFFF 55%);
+}
+
+.journey-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .journey-icon {
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
-  background: #0D9488;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
   color: #FFFFFF;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(13, 148, 136, 0.24);
 }
 
 .portal-icon {
-  background: #EFF8FF;
-  color: #0284C7;
-}
-
-.journey-body {
-  display: grid;
-  gap: 4px;
+  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 }
 
 .journey-tag {
-  width: fit-content;
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
   border-radius: 999px;
   background: #CCFBF1;
   color: #0F766E;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -961,43 +1378,87 @@ function toggleFaq(question: string) {
   color: #0369A1;
 }
 
+.journey-body {
+  display: grid;
+  gap: 10px;
+  flex: 1;
+}
+
 .journey-body h2 {
-  margin: 2px 0 0;
-  font-size: 18px;
-  font-weight: 700;
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 800;
   color: #0F172A;
 }
 
 .journey-body p {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: 14.5px;
+  line-height: 1.6;
   color: #475569;
+}
+
+.journey-benefits {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.journey-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
+  font-weight: 500;
+}
+
+.journey-benefits svg {
+  color: #0D9488;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.journey-portal .journey-benefits svg {
+  color: #0284C7;
+}
+
+.journey-foot {
+  padding-top: 6px;
 }
 
 .journey-cta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 0 18px;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
   border-radius: 999px;
-  background: #0D9488;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
   color: #FFFFFF;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .journey-cta:hover {
-  background: #0F766E;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(13, 148, 136, 0.3);
 }
 
 .journey-cta.secondary-cta {
   background: #FFFFFF;
   color: #0F766E;
-  border: 1px solid #0D9488;
+  border: 1.5px solid #0D9488;
+  box-shadow: none;
 }
 
 .journey-cta.secondary-cta:hover {
@@ -1007,7 +1468,7 @@ function toggleFaq(question: string) {
 /* Trust & Payment Bands */
 .trust-band,
 .payment-band {
-  padding: 28px 0;
+  padding: 30px 0;
   background: #FFFFFF;
   border-top: 1px solid #E2E8F0;
   border-bottom: 1px solid #E2E8F0;
@@ -1024,11 +1485,11 @@ function toggleFaq(question: string) {
 .trust-inner p,
 .payment-inner h2 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #64748B;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
 .trust-chips,
@@ -1041,6 +1502,9 @@ function toggleFaq(question: string) {
 
 .trust-chips span,
 .payment-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 8px 16px;
   border-radius: 999px;
   border: 1px solid #E2E8F0;
@@ -1048,6 +1512,12 @@ function toggleFaq(question: string) {
   color: #334155;
   font-size: 13.5px;
   font-weight: 600;
+}
+
+.trust-chips svg,
+.payment-chips svg {
+  color: #0D9488;
+  flex-shrink: 0;
 }
 
 /* Common Sections */
@@ -1069,7 +1539,7 @@ function toggleFaq(question: string) {
   max-width: 660px;
   margin: 0 auto 36px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .section-eyebrow {
@@ -1079,13 +1549,12 @@ function toggleFaq(question: string) {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  margin-bottom: 6px;
 }
 
 .section-header-row h2,
 .section-header-center h2 {
-  margin: 0;
-  font-size: clamp(26px, 3.2vw, 34px);
+  margin: 4px 0 0;
+  font-size: clamp(25px, 3.2vw, 34px);
   line-height: 1.3;
   font-weight: 800;
   color: #0F172A;
@@ -1111,11 +1580,59 @@ function toggleFaq(question: string) {
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .section-link:hover {
   border-color: #0D9488;
   background: #F0FDFA;
+}
+
+/* Skeleton Loader */
+.skeleton-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.skeleton-row,
+.skeleton-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skeleton-foot {
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.skeleton-box {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.sk-icon { width: 46px; height: 46px; border-radius: 14px; }
+.sk-avatar { width: 64px; height: 64px; border-radius: 18px; }
+.sk-pill { width: 76px; height: 24px; border-radius: 999px; }
+.sk-tag { width: 96px; height: 18px; border-radius: 999px; }
+.sk-title { width: 82%; height: 22px; }
+.sk-line { width: 100%; height: 14px; }
+.sk-line.short { width: 68%; }
+.sk-price { width: 96px; height: 22px; }
+.sk-btn { width: 88px; height: 34px; border-radius: 999px; }
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 /* Specialty / Service Cards */
@@ -1127,8 +1644,8 @@ function toggleFaq(question: string) {
 
 .specialty-card {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  gap: 12px;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 10px;
   padding: 24px;
   border-radius: 18px;
   border: 1px solid #E2E8F0;
@@ -1156,6 +1673,7 @@ function toggleFaq(question: string) {
   border-radius: 14px;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .specialty-icon.tone-teal { background: #CCFBF1; color: #0F766E; }
@@ -1175,6 +1693,18 @@ function toggleFaq(question: string) {
   color: #475569;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.specialty-category-tag {
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #CCFBF1;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .specialty-card h3 {
@@ -1190,6 +1720,10 @@ function toggleFaq(question: string) {
   font-size: 14px;
   line-height: 1.6;
   color: #475569;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .specialty-footer {
@@ -1205,6 +1739,8 @@ function toggleFaq(question: string) {
   font-size: 17px;
   font-weight: 800;
   color: #0F766E;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1212,14 +1748,19 @@ function toggleFaq(question: string) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #475569;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  padding: 6px 10px;
+  padding: 6px 8px;
+  white-space: nowrap;
 }
 
 .detail-link:hover {
@@ -1229,6 +1770,7 @@ function toggleFaq(question: string) {
 .quick-book-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 7px 14px;
   border-radius: 999px;
   background: #F0FDFA;
@@ -1237,6 +1779,8 @@ function toggleFaq(question: string) {
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .quick-book-link:hover {
@@ -1254,12 +1798,26 @@ function toggleFaq(question: string) {
 }
 
 .steps-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 24px;
+}
+
+.steps-grid::before {
+  content: "";
+  position: absolute;
+  top: 48px;
+  left: 16%;
+  right: 16%;
+  border-top: 2px dashed #5EEAD4;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .step-card {
+  position: relative;
+  z-index: 1;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 20px;
@@ -1282,6 +1840,7 @@ function toggleFaq(question: string) {
   color: #0F766E;
   font-size: 12.5px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .step-icon {
@@ -1289,6 +1848,7 @@ function toggleFaq(question: string) {
   height: 42px;
   border-radius: 12px;
   background: #F0FDFA;
+  border: 1px solid #CCFBF1;
   color: #0D9488;
   display: grid;
   place-items: center;
@@ -1307,6 +1867,12 @@ function toggleFaq(question: string) {
   color: #475569;
 }
 
+.steps-cta-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
+}
+
 /* Doctors Grid */
 .doctor-grid {
   display: grid;
@@ -1317,30 +1883,98 @@ function toggleFaq(question: string) {
 .doctor-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 18px;
+  border-radius: 20px;
   padding: 22px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-content: start;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.doctor-card:hover {
+  transform: translateY(-2px);
+  border-color: #99F6E4;
+  box-shadow: 0 12px 26px rgba(13, 148, 136, 0.1);
 }
 
 .doctor-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.doctor-portrait-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.doctor-avatar,
+.doctor-avatar-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.16);
+}
+
+.doctor-avatar-img {
+  object-fit: cover;
+  display: block;
 }
 
 .doctor-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-  color: #FFFFFF;
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 18px;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #14B8A6 0%, #0F766E 100%);
+}
+
+.doctor-avatar.portrait-sky {
+  background: linear-gradient(135deg, #0EA5E9 0%, #0F766E 100%);
+}
+
+.doctor-avatar.portrait-emerald {
+  background: linear-gradient(135deg, #10B981 0%, #047857 100%);
+}
+
+.doctor-avatar.portrait-indigo {
+  background: linear-gradient(135deg, #0D9488 0%, #0369A1 100%);
+}
+
+.doctor-avatar-halo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.doctor-initials {
+  position: relative;
+  z-index: 1;
+  font-size: 19px;
   font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.doctor-verified-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #059669;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
 }
 
 .doctor-rating-pill {
@@ -1353,6 +1987,7 @@ function toggleFaq(question: string) {
   color: #B45309;
   font-size: 12.5px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .doctor-card h3 {
@@ -1366,19 +2001,38 @@ function toggleFaq(question: string) {
 .doctor-spec {
   margin: 0;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: #0F766E;
+}
+
+.doctor-exp {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748B;
+  font-weight: 500;
 }
 
 .doctor-slot {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-size: 12.5px;
-  color: #475569;
-  padding: 6px 10px;
+  font-weight: 600;
+  color: #334155;
+  padding: 7px 10px;
   border-radius: 10px;
   background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-top: auto;
+}
+
+.slot-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  flex-shrink: 0;
 }
 
 .doctor-actions {
@@ -1393,11 +2047,14 @@ function toggleFaq(question: string) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  border-radius: 10px;
-  font-size: 13px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .doctor-profile-btn {
@@ -1409,6 +2066,7 @@ function toggleFaq(question: string) {
 .doctor-profile-btn:hover {
   border-color: #0D9488;
   color: #0F766E;
+  background: #F0FDFA;
 }
 
 .doctor-book-btn {
@@ -1428,13 +2086,34 @@ function toggleFaq(question: string) {
 }
 
 .testimonial-card {
+  position: relative;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 18px;
+  border-radius: 20px;
   padding: 26px;
   display: grid;
   gap: 14px;
   align-content: space-between;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.testimonial-quote-mark {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  color: #CCFBF1;
+  pointer-events: none;
+}
+
+.testimonial-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
 }
 
 .stars-row {
@@ -1443,7 +2122,22 @@ function toggleFaq(question: string) {
   color: #F59E0B;
 }
 
+.verified-visit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
 .testimonial-card p {
+  position: relative;
+  z-index: 1;
   margin: 0;
   font-size: 15px;
   line-height: 1.65;
@@ -1476,7 +2170,7 @@ function toggleFaq(question: string) {
   border: 1px solid #E2E8F0;
   border-radius: 16px;
   overflow: hidden;
-  transition: border-color 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .faq-item.open {
@@ -1519,13 +2213,23 @@ function toggleFaq(question: string) {
   line-height: 1.65;
 }
 
+.faq-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
 /* Deep Medical Teal CTA Banner */
 .cta-teal-band {
-  padding: 20px 0 64px;
+  padding: 16px 0 64px;
 }
 
 .cta-teal-card {
-  background: linear-gradient(135deg, #0F766E 0%, #0D9488 60%, #115E59 100%);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(500px circle at 85% 15%, rgba(94, 234, 212, 0.22) 0%, transparent 65%),
+    linear-gradient(135deg, #0F766E 0%, #0D9488 58%, #115E59 100%);
   color: #FFFFFF;
   border-radius: 24px;
   padding: clamp(28px, 5vw, 48px);
@@ -1537,7 +2241,18 @@ function toggleFaq(question: string) {
   box-shadow: 0 20px 44px rgba(15, 118, 110, 0.24);
 }
 
+.cta-medical-deco {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: auto;
+  pointer-events: none;
+}
+
 .cta-teal-copy {
+  position: relative;
+  z-index: 1;
   max-width: 640px;
   display: grid;
   gap: 8px;
@@ -1565,6 +2280,8 @@ function toggleFaq(question: string) {
 }
 
 .cta-teal-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -1582,6 +2299,8 @@ function toggleFaq(question: string) {
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  transition: transform 150ms ease, background-color 150ms ease;
 }
 
 .btn-white-pill {
@@ -1589,33 +2308,24 @@ function toggleFaq(question: string) {
   color: #0F766E;
 }
 
+.btn-white-pill:hover {
+  background: #F0FDFA;
+  transform: translateY(-1px);
+}
+
 .btn-outline-white-pill {
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.62);
   color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Floating Quick Book Pill */
-.booking-fab-pill {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 35;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-  color: #FFFFFF;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: 0 12px 28px rgba(13, 148, 136, 0.34);
+.btn-outline-white-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.booking-fab-pill:hover {
-  filter: brightness(0.95);
+/* Mobile Sticky Bottom Bar (Desktop ẩn hoàn toàn) */
+.mobile-sticky-bar {
+  display: none;
 }
 
 .empty-note {
@@ -1636,6 +2346,10 @@ function toggleFaq(question: string) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .steps-grid::before {
+    display: none;
+  }
+
   .doctor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1646,14 +2360,65 @@ function toggleFaq(question: string) {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
+  .container {
+    width: calc(100% - 24px);
+  }
+
+  .hero-band {
+    padding: 28px 0 36px;
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+
+  .btn-primary-pill,
+  .btn-secondary-pill {
+    flex: 1 1 200px;
+  }
+
+  .hero-status-chip {
+    top: 12px;
+    right: 12px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+  }
+
+  .floating-rating-card {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    margin: -18px 12px 0;
+    z-index: 2;
+    padding: 12px 14px;
+  }
+
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .metric-item {
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    background: #F8FAFC;
+    padding: 12px;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .metric-item:last-child {
+    border-right: 1px solid #E2E8F0;
+  }
+
+  .metric-icon {
+    width: 36px;
+    height: 36px;
   }
 
   .journey-card {
-    grid-template-columns: 1fr;
-    justify-items: start;
+    padding: 22px;
   }
 
   .specialty-grid,
@@ -1663,9 +2428,65 @@ function toggleFaq(question: string) {
     grid-template-columns: 1fr;
   }
 
-  .booking-fab-pill {
-    right: 14px;
-    bottom: 14px;
+  .mobile-sticky-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 36;
+    height: 64px;
+    padding: 8px 12px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid #E2E8F0;
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  .mobile-sticky-call {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #0F766E;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobile-sticky-book {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(13, 148, 136, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot,
+  .skeleton-box {
+    animation: none;
   }
 }
 </style>

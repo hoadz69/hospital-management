@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { BookHeart, Calendar, HeartPulse, Menu, X } from "lucide-vue-next";
-import { computed, ref, watch } from "vue";
+import { BookHeart, Calendar, ChevronRight, HeartPulse, Menu, Phone, X } from "lucide-vue-next";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   aboutRoutePath,
@@ -21,10 +21,12 @@ const props = withDefaults(
   defineProps<{
     brandName?: string;
     logoUrl?: string | null;
+    phone?: string;
   }>(),
   {
     brandName: "Phòng khám Đa khoa An Tâm",
-    logoUrl: null
+    logoUrl: null,
+    phone: "1900 6868"
   }
 );
 
@@ -43,6 +45,13 @@ watch(
   }
 );
 
+watch(
+  () => route.fullPath,
+  () => {
+    mobileMenuOpen.value = false;
+  }
+);
+
 const cleanBrandName = computed(() => {
   const raw = props.brandName?.trim() || "";
   if (!raw || raw.toLowerCase() === "demo clinic" || raw.toLowerCase().includes("smoke clinic")) {
@@ -51,13 +60,32 @@ const cleanBrandName = computed(() => {
   return raw;
 });
 
+const brandNameParts = computed(() => {
+  const full = cleanBrandName.value;
+  const prefixMatch = full.match(/^(Phòng khám)\s+(.+)$/i);
+  if (prefixMatch) {
+    return {
+      hasPrefix: true,
+      prefix: prefixMatch[1],
+      main: prefixMatch[2]
+    };
+  }
+  return {
+    hasPrefix: false,
+    prefix: "",
+    main: full
+  };
+});
+
+const cleanPhone = computed(() => props.phone?.trim() || "1900 6868");
+const phoneHref = computed(() => `tel:${cleanPhone.value.replace(/\s+/g, "")}`);
+
 const showLogoImage = computed(() => {
   const url = props.logoUrl?.trim();
   return Boolean(url && !logoLoadFailed.value);
 });
 
 const patientSession = computed(() => {
-  // Cập nhật trạng thái đăng nhập mỗi khi chuyển trang
   void route.fullPath;
   return readPatientSession();
 });
@@ -97,12 +125,31 @@ function toggleMobileMenu() {
 function closeMobileMenu() {
   mobileMenuOpen.value = false;
 }
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && mobileMenuOpen.value) {
+    closeMobileMenu();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", handleKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", handleKeydown);
+});
 </script>
 
 <template>
-  <header class="v3-public-header">
+  <header class="v3-public-header" :class="{ 'is-menu-open': mobileMenuOpen }">
     <div class="v3-header-inner">
-      <RouterLink :to="homeRoutePath" class="v3-brand-mark" aria-label="Về trang chủ" @click="closeMobileMenu">
+      <RouterLink
+        :to="homeRoutePath"
+        class="v3-brand-mark"
+        :aria-label="`Về trang chủ ${cleanBrandName}`"
+        @click="closeMobileMenu"
+      >
         <img
           v-if="showLogoImage"
           :src="props.logoUrl!"
@@ -113,7 +160,13 @@ function closeMobileMenu() {
         <span v-else class="v3-brand-icon" aria-hidden="true">
           <HeartPulse :size="20" :stroke-width="2" />
         </span>
-        <strong class="v3-brand-title">{{ cleanBrandName }}</strong>
+
+        <strong v-if="brandNameParts.hasPrefix" class="v3-brand-title v3-brand-split">
+          <span class="v3-brand-prefix">{{ brandNameParts.prefix }}</span>
+          <span class="v3-brand-space" aria-hidden="true">&nbsp;</span>
+          <span class="v3-brand-main">{{ brandNameParts.main }}</span>
+        </strong>
+        <strong v-else class="v3-brand-title v3-brand-wrap">{{ brandNameParts.main }}</strong>
       </RouterLink>
 
       <nav class="v3-nav-links" aria-label="Điều hướng chính">
@@ -164,28 +217,51 @@ function closeMobileMenu() {
       </div>
     </div>
 
-    <div v-if="mobileMenuOpen" id="v3-mobile-nav-drawer" class="v3-mobile-drawer">
-      <nav aria-label="Điều hướng di động">
+    <Teleport to="body">
+      <div
+        v-if="mobileMenuOpen"
+        class="v3-mobile-backdrop"
+        aria-hidden="true"
+        @click="closeMobileMenu"
+      ></div>
+    </Teleport>
+
+    <div
+      v-if="mobileMenuOpen"
+      id="v3-mobile-nav-drawer"
+      class="v3-mobile-drawer"
+      role="dialog"
+      aria-label="Menu điều hướng di động"
+    >
+      <nav class="v3-mobile-nav-section" aria-label="Danh sách trang">
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
+          class="v3-mobile-nav-item"
           :class="{ active: isRouteActive(item.to) }"
           @click="closeMobileMenu"
         >
-          {{ item.label }}
+          <span>{{ item.label }}</span>
+          <ChevronRight :size="16" :stroke-width="2" class="v3-mobile-item-arrow" aria-hidden="true" />
         </RouterLink>
+      </nav>
 
-        <div class="v3-mobile-divider" aria-hidden="true"></div>
+      <div class="v3-mobile-divider" aria-hidden="true"></div>
 
+      <div class="v3-mobile-portal-section">
         <RouterLink :to="patientPortalTarget" class="v3-mobile-portal" @click="closeMobileMenu">
-          <BookHeart :size="18" :stroke-width="1.9" aria-hidden="true" />
-          <span>
-            <strong>Sổ khám bệnh</strong>
-            <small>Tra cứu kết quả xét nghiệm, đơn thuốc & lịch sử khám</small>
+          <span class="v3-mobile-portal-icon" aria-hidden="true">
+            <BookHeart :size="18" :stroke-width="1.9" />
+          </span>
+          <span class="v3-mobile-portal-text">
+            <strong>Sổ khám bệnh điện tử</strong>
+            <small>Tra cứu kết quả xét nghiệm, đơn thuốc &amp; lịch sử khám</small>
           </span>
         </RouterLink>
+      </div>
 
+      <div class="v3-mobile-actions-section">
         <RouterLink
           :to="bookingRoutePath"
           class="v3-mobile-booking"
@@ -197,7 +273,12 @@ function closeMobileMenu() {
           </span>
           <small class="v3-mobile-booking-sub">Không cần đăng nhập · 60 giây</small>
         </RouterLink>
-      </nav>
+
+        <a :href="phoneHref" class="v3-mobile-hotline" @click="closeMobileMenu">
+          <Phone :size="16" :stroke-width="2" aria-hidden="true" />
+          <span>Gọi tư vấn {{ cleanPhone }}</span>
+        </a>
+      </div>
     </div>
   </header>
 </template>
@@ -209,20 +290,28 @@ function closeMobileMenu() {
   z-index: 40;
   border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
   background: var(--color-surface-glass-strong, rgba(255, 255, 255, 0.94));
-  backdrop-filter: var(--backdrop-blur-glass, blur(14px) saturate(160%));
-  -webkit-backdrop-filter: var(--backdrop-blur-glass, blur(14px) saturate(160%));
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
+}
+
+.v3-public-header.is-menu-open {
+  background: #FFFFFF;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .v3-header-inner {
   width: min(1320px, calc(100% - 32px));
-  min-height: 76px;
+  min-height: 74px;
   margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
+  position: relative;
+  z-index: 42;
 }
 
 .v3-brand-mark {
@@ -235,11 +324,32 @@ function closeMobileMenu() {
   font-weight: 700;
   flex-shrink: 0;
   min-width: 0;
-  max-width: 290px;
+  max-width: 296px;
+  border-radius: 12px;
 }
 
 .v3-brand-title {
   min-width: 0;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--color-text-primary, #0F172A);
+}
+
+.v3-brand-split {
+  display: inline;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-brand-prefix,
+.v3-brand-main {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.v3-brand-wrap {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -263,6 +373,7 @@ function closeMobileMenu() {
   border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
+  border: 1px solid #E2E8F0;
 }
 
 .v3-nav-links {
@@ -273,19 +384,25 @@ function closeMobileMenu() {
 }
 
 .v3-nav-links a {
-  padding: 8px 9px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
   border-radius: 999px;
   color: var(--color-text-secondary, #475569);
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
-.v3-nav-links a:hover,
-.v3-nav-links a.active {
+.v3-nav-links a:hover {
   background: var(--color-surface-hero-mint, #F0FDFA);
+  color: var(--color-brand-primary-strong, #0F766E);
+}
+
+.v3-nav-links a.active {
+  background: #F0FDFA;
+  border-color: #CCFBF1;
   color: var(--color-brand-primary-strong, #0F766E);
 }
 
@@ -324,7 +441,8 @@ function closeMobileMenu() {
 .v3-portal-link:focus-visible,
 .v3-booking-cta:focus-visible,
 .v3-mobile-toggle:focus-visible,
-.v3-brand-mark:focus-visible {
+.v3-brand-mark:focus-visible,
+.v3-nav-links a:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus-ring-offset, 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(13, 148, 136, 0.52));
 }
@@ -383,62 +501,125 @@ function closeMobileMenu() {
 
 .v3-mobile-drawer {
   display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 41;
   border-top: 1px solid var(--color-border-subtle, #E2E8F0);
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
   background: #FFFFFF;
-  padding: 16px;
-  box-shadow: var(--shadow-elevation-3, 0 16px 32px rgba(15, 23, 42, 0.08));
+  padding: 14px 16px 20px;
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  box-shadow: var(--shadow-elevation-3, 0 20px 40px rgba(15, 23, 42, 0.16));
 }
 
-.v3-mobile-drawer nav {
+.v3-mobile-nav-section {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
-.v3-mobile-drawer a {
-  padding: 11px 14px;
+.v3-mobile-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
   border-radius: 12px;
   color: #334155;
   font-size: 14.5px;
   font-weight: 600;
   text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.v3-mobile-drawer a.active {
+.v3-mobile-nav-item:hover {
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.v3-mobile-nav-item.active {
   background: #F0FDFA;
+  border-color: #CCFBF1;
   color: #0F766E;
+}
+
+.v3-mobile-item-arrow {
+  color: #94A3B8;
+  flex-shrink: 0;
+}
+
+.v3-mobile-nav-item.active .v3-mobile-item-arrow {
+  color: #0D9488;
 }
 
 .v3-mobile-divider {
   height: 1px;
   background: #E2E8F0;
-  margin: 6px 0;
+  margin: 12px 0;
+}
+
+.v3-mobile-portal-section {
+  margin-bottom: 12px;
 }
 
 .v3-mobile-portal {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 58px;
+  padding: 12px 14px;
   border: 1px solid #CBD5E1;
+  border-radius: 14px;
   background: #F8FAFC;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.v3-mobile-portal span {
+.v3-mobile-portal:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+}
+
+.v3-mobile-portal-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #CCFBF1;
+  color: #0F766E;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.v3-mobile-portal-text {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 
 .v3-mobile-portal strong {
   color: #0F172A;
   font-size: 14px;
+  font-weight: 700;
 }
 
 .v3-mobile-portal small {
-  color: #64748B;
+  color: #475569;
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.4;
 }
 
-.v3-mobile-drawer a.v3-mobile-booking {
+.v3-mobile-actions-section {
+  display: grid;
+  gap: 10px;
+}
+
+.v3-mobile-booking {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -446,11 +627,11 @@ function closeMobileMenu() {
   gap: 3px;
   min-height: 56px;
   padding: 12px 16px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--gradient-brand-teal, linear-gradient(135deg, #0D9488 0%, #0F766E 100%));
   color: #FFFFFF;
   text-align: center;
-  margin-top: 4px;
+  text-decoration: none;
   box-shadow: var(--shadow-brand-button);
 }
 
@@ -469,10 +650,32 @@ function closeMobileMenu() {
 }
 
 .v3-mobile-booking-sub {
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
+}
+
+.v3-mobile-hotline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #0F766E;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.v3-mobile-hotline:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
 }
 
 @media (max-width: 1180px) {
@@ -510,8 +713,8 @@ function closeMobileMenu() {
 
   .v3-brand-icon,
   .v3-brand-logo {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
   }
 
@@ -533,6 +736,52 @@ function closeMobileMenu() {
   .v3-cta-short {
     display: inline;
   }
+
+  .v3-mobile-drawer {
+    max-height: calc(100dvh - 110px);
+  }
+}
+
+@media (max-width: 480px) {
+  .v3-brand-split {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .v3-brand-space {
+    display: none;
+  }
+
+  .v3-brand-prefix {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #0F766E;
+    letter-spacing: 0.02em;
+  }
+
+  .v3-brand-main {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #0F172A;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .v3-brand-wrap {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
 }
 
 @media (max-width: 360px) {
@@ -541,17 +790,33 @@ function closeMobileMenu() {
     gap: 6px;
   }
 
-  .v3-brand-mark {
-    font-size: 13.5px;
-    gap: 6px;
+  .v3-brand-main {
+    font-size: 13px;
   }
 
   .v3-booking-cta {
-    padding: 0 11px;
+    padding: 0 12px;
     font-size: 12.5px;
   }
 
   .v3-booking-cta :deep(svg) {
+    display: none;
+  }
+}
+</style>
+
+<style>
+.v3-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+@media (min-width: 1181px) {
+  .v3-mobile-backdrop {
     display: none;
   }
 }
