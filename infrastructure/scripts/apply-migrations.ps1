@@ -113,7 +113,7 @@ function Invoke-SqlText {
     }
 
     $sqlBase64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($SqlText))
-    $remoteCmd = "base64 -d | docker exec -i '$PostgresContainer' psql -q -v ON_ERROR_STOP=1 -U '$PostgresUser' -d '$DatabaseName'"
+    $remoteCmd = "set -o pipefail; tr -cd A-Za-z0-9+/= | base64 -d | docker exec -i '$PostgresContainer' psql -q -v ON_ERROR_STOP=1 -U '$PostgresUser' -d '$DatabaseName'"
     $sqlBase64 | & ssh -p $script:sshPort -i $script:sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $script:sshTarget $remoteCmd
     if ($LASTEXITCODE -ne 0) {
         throw "Remote SSH SQL execution failed at: $Label"
@@ -164,10 +164,6 @@ function Get-PostgresRestorePlan {
 function Restore-MongoArchive {
     param([string]$ArchivePath)
 
-    if ($Mode -ne "LocalDocker") {
-        throw "-RestoreMongoArchivePath currently supports -Mode LocalDocker only."
-    }
-
     $listing = & tar -tzf $ArchivePath
     if ($LASTEXITCODE -ne 0) {
         throw "Cannot read Mongo archive (tar.gz expected): $ArchivePath"
@@ -180,6 +176,49 @@ function Restore-MongoArchive {
 
     Write-Host ("Restoring MongoDB database '{0}' from {1} (folder '{2}', --drop, chỉ namespace {0}.*)..." -f $MongoDatabase, [System.IO.Path]::GetFileName($ArchivePath), $dumpRoot)
     if ($DryRun) {
+        return
+    }
+
+    if ($Mode -eq "RemoteSsh") {
+        foreach ($token in @($dumpRoot, $MongoDatabase, $MongoContainer)) {
+            if ($token -notmatch '^[A-Za-z0-9_.-]+$') {
+                throw ("Unsafe identifier for remote MongoDB restore: '{0}'." -f $token)
+            }
+        }
+
+        $runId = [Guid]::NewGuid().ToString("N")
+        $remoteArchive = "/tmp/clinic_mongo_{0}.tar.gz" -f $runId
+        & scp -P $script:sshPort -i $script:sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $ArchivePath ("{0}:{1}" -f $script:sshTarget, $remoteArchive)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to upload Mongo archive to remote host."
+        }
+
+        $remoteScript = @'
+set -euo pipefail
+ARCHIVE='__REMOTE_ARCHIVE__'
+EXTRACT='/tmp/clinic_mongo_extract___RUN_ID__'
+cleanup() {
+  rm -rf "$ARCHIVE" "$EXTRACT"
+  docker exec '__MONGO_CONTAINER__' rm -rf /tmp/clinic_mongo_restore >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+mkdir -p "$EXTRACT"
+tar -xzf "$ARCHIVE" -C "$EXTRACT"
+docker exec '__MONGO_CONTAINER__' rm -rf /tmp/clinic_mongo_restore
+docker cp "$EXTRACT/__DUMP_ROOT__" '__MONGO_CONTAINER__:/tmp/clinic_mongo_restore'
+docker exec '__MONGO_CONTAINER__' sh -c 'mongorestore --quiet --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --drop --nsInclude "__MONGO_DB__.*" /tmp/clinic_mongo_restore'
+'@
+        $remoteScript = $remoteScript.
+            Replace('__REMOTE_ARCHIVE__', $remoteArchive).
+            Replace('__RUN_ID__', $runId).
+            Replace('__MONGO_CONTAINER__', $MongoContainer).
+            Replace('__DUMP_ROOT__', $dumpRoot).
+            Replace('__MONGO_DB__', $MongoDatabase)
+        $remoteScriptB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes(($remoteScript -replace "`r`n", "`n")))
+        & ssh -p $script:sshPort -i $script:sshKey -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new $script:sshTarget ("echo '{0}' | base64 -d | bash" -f $remoteScriptB64)
+        if ($LASTEXITCODE -ne 0) {
+            throw "Remote SSH mongorestore failed for database $MongoDatabase."
+        }
         return
     }
 
