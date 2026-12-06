@@ -20,31 +20,31 @@ const iframeKey = ref(0);
 const platformKpis = [
   {
     label: "Frontend Apps",
-    value: "3 Apps",
-    meta: "Public Web · Clinic Admin · Owner Admin",
+    value: "3 Apps · 58 Trang",
+    meta: "Public Web (23) · Clinic Admin (21) · Owner Admin (14)",
     tone: "info" as const,
-    sparkline: [1, 2, 2, 3, 3, 3]
+    sparkline: [17, 21, 35, 52, 56, 58]
   },
   {
     label: "Microservices",
-    value: "13 Services .NET 9",
-    meta: "API Gateway + Realtime Gateway + 11 Domain Services",
+    value: "13 Services · 1,007/1,007 PASS",
+    meta: "API Gateway + Realtime Redis + 11 Domain Services (.NET 9)",
     tone: "success" as const,
-    sparkline: [6, 8, 9, 11, 12, 13]
+    sparkline: [655, 780, 845, 910, 991, 1007]
   },
   {
     label: "Thiết kế Figma",
-    value: "93 Frames Figma V3",
-    meta: "Design Tokens V3 & UI Surfaces đồng bộ",
+    value: "95 Frames Figma V3",
+    meta: "61/61 tracked slices (100%) · Blog Hi-Fi V3 đồng bộ",
     tone: "specialty" as const,
-    sparkline: [24, 42, 58, 74, 86, 93]
+    sparkline: [24, 42, 58, 74, 88, 95]
   },
   {
     label: "Cơ sở dữ liệu",
-    value: "36 SQL Migrations",
-    meta: "PostgreSQL multi-tenant + MongoDB CMS",
+    value: "42 SQL + 5 Mongo + Redis",
+    meta: "9 PostgreSQL schemas (27+ tenants) + CMS + Backplane",
     tone: "warning" as const,
-    sparkline: [12, 18, 22, 27, 32, 36]
+    sparkline: [18, 26, 33, 37, 40, 42]
   }
 ];
 
@@ -146,7 +146,7 @@ function handleIframeLoad() {
         <p class="eyebrow">Clinic SaaS · Platform Panorama</p>
         <h2>Toàn cảnh kiến trúc & tiến độ nền tảng</h2>
         <p class="heading-copy">
-          Báo cáo trực quan tích hợp ngay trong Owner Admin, kết nối giữa tổng quan kiến trúc hệ thống và các phân hệ điều hành thực tế.
+          Báo cáo trực quan kiêm Trung tâm Điều khiển (:5199) và Live Showcase 4 Tab tích hợp ngay trong Owner Admin, kết nối giữa tổng quan Waves 1–5 và các phân hệ điều hành thực tế.
         </p>
       </div>
       <div class="heading-actions">
