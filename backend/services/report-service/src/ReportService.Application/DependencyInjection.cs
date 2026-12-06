@@ -16,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddReportServiceApplication(this IServiceCollection services)
     {
         services.AddScoped<ReportExportHandler>();
+        services.AddScoped<ClinicDashboardHandler>();
         return services;
     }
 }

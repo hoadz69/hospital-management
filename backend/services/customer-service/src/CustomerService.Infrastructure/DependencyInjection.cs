@@ -1,3 +1,4 @@
+using CustomerService.Application.ClinicalRecords;
 using CustomerService.Application.Patients;
 using CustomerService.Infrastructure.Persistence;
 using CustomerService.Infrastructure.Security;
@@ -30,6 +31,7 @@ public static class DependencyInjection
 
         services.AddScoped<IPatientFieldProtector, DataProtectionPatientFieldProtector>();
         services.AddScoped<IPatientRepository, DapperPatientRepository>();
+        services.AddScoped<IClinicalRecordRepository, DapperClinicalRecordRepository>();
         return services;
     }
 

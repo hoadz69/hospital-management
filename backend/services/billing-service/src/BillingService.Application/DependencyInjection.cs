@@ -1,4 +1,5 @@
 using BillingService.Application.Billing;
+using BillingService.Application.ClinicBilling;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BillingService.Application;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<TenantBillingReadModelHandler>();
         services.AddScoped<TenantBillingOperationHandler>();
         services.AddScoped<BillingRefundProviderProcessor>();
+        services.AddScoped<ClinicBillingHandler>();
         return services;
     }
 }

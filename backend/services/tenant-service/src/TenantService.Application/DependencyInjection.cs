@@ -5,6 +5,7 @@ using TenantService.Application.Domains;
 using TenantService.Application.Onboarding;
 using TenantService.Application.Operations;
 using TenantService.Application.Plans;
+using TenantService.Application.SystemSettings;
 using TenantService.Application.Tenants;
 
 namespace TenantService.Application;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<OwnerPlanCatalogHandler>();
         services.AddScoped<OwnerAuditLogHandler>();
         services.AddScoped<OwnerPlatformSettingsHandler>();
+        services.AddScoped<TenantSystemSettingsHandler>();
         services.AddScoped<TenantOnboardingOperationHandler>();
         services.AddScoped<IOnboardingCustomDomainClient, TenantServiceOnboardingCustomDomainClient>();
         services.AddScoped<TenantOnboardingCustomDomainProcessor>();

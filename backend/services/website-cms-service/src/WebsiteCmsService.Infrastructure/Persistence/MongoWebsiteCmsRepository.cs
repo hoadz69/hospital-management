@@ -157,6 +157,42 @@ public sealed class MongoWebsiteCmsRepository : IWebsiteCmsRepository
         var now = DateTime.UtcNow;
         var version = $"site-{now:yyyyMMddHHmmss}";
         var tenantKey = ToTenantKey(tenantId);
+        var homePageId = ToPageId(tenantId, "home");
+
+        var existingHomePage = await _pages
+            .Find(document => document.Id == homePageId && document.TenantId == tenantKey)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existingHomePage is null)
+        {
+            var defaultHomeDocument = new WebsitePageDocument
+            {
+                Id = homePageId,
+                TenantId = tenantKey,
+                PageKey = "home",
+                Sections = WebsiteCmsHandler.BuildDefaultHomeSections()
+                    .Select(WebsitePageSectionDocument.FromContract)
+                    .ToList(),
+                PublishStatus = "published",
+                LastModifiedAtUtc = now
+            };
+            await _pages.ReplaceOneAsync(
+                item => item.Id == defaultHomeDocument.Id && item.TenantId == tenantKey,
+                defaultHomeDocument,
+                new ReplaceOptions { IsUpsert = true },
+                cancellationToken);
+        }
+        else
+        {
+            var pageUpdate = Builders<WebsitePageDocument>.Update
+                .Set(document => document.PublishStatus, "published")
+                .Set(document => document.LastModifiedAtUtc, now);
+            await _pages.UpdateOneAsync(
+                document => document.Id == homePageId && document.TenantId == tenantKey,
+                pageUpdate,
+                cancellationToken: cancellationToken);
+        }
+
         var settingsSnapshot = await _settings
             .Find(document => document.TenantId == tenantKey)
             .FirstOrDefaultAsync(cancellationToken);

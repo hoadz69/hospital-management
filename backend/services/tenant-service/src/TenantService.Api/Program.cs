@@ -30,6 +30,7 @@ app.UseClinicSaaSOpenApi("Tenant Service");
 app.MapSystemEndpoints("tenant-service");
 app.MapTenantEndpoints();
 app.MapTenantDomainOperationsEndpoints();
+app.MapTenantSystemSettingsEndpoints();
 app.MapOwnerPlanCatalogEndpoints();
 app.MapOwnerOperationsEndpoints();
 app.MapTenantOnboardingOperationEndpoints();

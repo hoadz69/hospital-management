@@ -7,6 +7,7 @@ using TenantService.Application.Domains;
 using TenantService.Application.Onboarding;
 using TenantService.Application.Operations;
 using TenantService.Application.Plans;
+using TenantService.Application.SystemSettings;
 using TenantService.Application.Tenants;
 using TenantService.Infrastructure.Dns;
 using TenantService.Infrastructure.Onboarding;
@@ -118,6 +119,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerPlanCatalogRepository, DapperOwnerPlanCatalogRepository>();
         services.AddScoped<IOwnerAuditLogRepository, DapperOwnerAuditLogRepository>();
         services.AddScoped<IOwnerPlatformSettingsRepository, DapperOwnerPlatformSettingsRepository>();
+        services.AddScoped<ITenantSystemSettingsRepository, DapperTenantSystemSettingsRepository>();
         services.AddScoped<ITenantOnboardingOperationRepository, DapperTenantOnboardingOperationRepository>();
         services.AddHttpClient<IOnboardingTemplateApplyClient, TemplateServiceOnboardingTemplateApplyClient>((serviceProvider, httpClient) =>
         {

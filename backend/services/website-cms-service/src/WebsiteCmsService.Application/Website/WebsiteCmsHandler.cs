@@ -24,6 +24,16 @@ public sealed class WebsiteCmsHandler(
         var settings = await repository.GetSettingsAsync(tenantId, cancellationToken)
             ?? BuildDefaultSettings(tenantId);
 
+        if (settings.HomepageModules is null || settings.HomepageModules.Count == 0)
+        {
+            settings = settings with { HomepageModules = BuildDefaultHomepageModules() };
+        }
+
+        if (settings.NavigationItems is null || settings.NavigationItems.Count == 0)
+        {
+            settings = settings with { NavigationItems = BuildDefaultNavigationItems() };
+        }
+
         return Result<WebsiteSettingsResponse>.Success(settings);
     }
 
@@ -175,6 +185,12 @@ public sealed class WebsiteCmsHandler(
         var page = await repository.GetPageAsync(tenantId, normalizedPageKey, cancellationToken)
             ?? BuildDefaultPage(tenantId, normalizedPageKey);
 
+        if (string.Equals(normalizedPageKey, "home", StringComparison.Ordinal)
+            && (page.Sections is null || page.Sections.Count == 0))
+        {
+            page = page with { Sections = BuildDefaultHomeSections() };
+        }
+
         return Result<WebsitePageResponse>.Success(page);
     }
 
@@ -203,6 +219,14 @@ public sealed class WebsiteCmsHandler(
         if (request.Sections is null || request.Sections.Count == 0)
         {
             return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.Validation("sections", "At least one section is required."));
+        }
+
+        if (request.Sections.Any(section =>
+            section is null
+            || string.IsNullOrWhiteSpace(section.SectionKey)
+            || string.IsNullOrWhiteSpace(section.ComponentType)))
+        {
+            return Result<WebsitePageResponse>.Failure(WebsiteCmsContractErrors.Validation("sections", "Each page section requires a non-empty sectionKey and componentType."));
         }
 
         var response = await repository.UpsertPageAsync(tenantId, NormalizePageKey(pageKey), request, cancellationToken);
@@ -429,28 +453,151 @@ public sealed class WebsiteCmsHandler(
             new WebsiteSeoMeta("Demo Clinic", "Website CMS default settings for Clinic SaaS.", ["clinic", "healthcare"]),
             "demo.clinicos.local",
             DateTimeOffset.UtcNow,
-            [
-                new WebsiteHomepageModule("intro", "Giới thiệu phòng khám", 1, true),
-                new WebsiteHomepageModule("services", "Dịch vụ nổi bật", 2, true),
-                new WebsiteHomepageModule("doctors", "Bác sĩ phụ trách", 3, true),
-                new WebsiteHomepageModule("articles", "Bài viết sức khỏe", 4, false)
-            ],
-            [
-                new WebsiteNavigationItem("home", "Home", 1, 0, true, false, false),
-                new WebsiteNavigationItem("services", "Services", 2, 0, true, false, false),
-                new WebsiteNavigationItem("doctors", "Doctors", 3, 0, true, false, false),
-                new WebsiteNavigationItem("about", "About", 4, 0, true, false, false),
-                new WebsiteNavigationItem("blog", "Blog", 5, 0, false, true, false),
-                new WebsiteNavigationItem("privacy", "Privacy policy", 6, 0, false, false, true)
-            ]);
+            BuildDefaultHomepageModules(),
+            BuildDefaultNavigationItems());
     }
+
+    /// <summary>
+    /// Danh sách module trang chủ mặc định theo đúng thứ tự hiển thị chuẩn cho Website Builder và Public Web.
+    /// </summary>
+    public static IReadOnlyList<WebsiteHomepageModule> BuildDefaultHomepageModules() =>
+    [
+        new WebsiteHomepageModule("hero", "Hero & Giới thiệu", 1, true),
+        new WebsiteHomepageModule("services", "Dịch vụ nổi bật", 2, true),
+        new WebsiteHomepageModule("doctors", "Đội ngũ bác sĩ", 3, true),
+        new WebsiteHomepageModule("stats", "Chỉ số nổi bật", 4, true),
+        new WebsiteHomepageModule("testimonials", "Cảm nhận khách hàng", 5, true),
+        new WebsiteHomepageModule("booking-cta", "Đặt lịch nhanh", 6, true),
+        new WebsiteHomepageModule("faq", "Câu hỏi thường gặp", 7, true),
+        new WebsiteHomepageModule("blog", "Bài viết sức khỏe", 8, true),
+        new WebsiteHomepageModule("contact", "Liên hệ & Bản đồ", 9, true)
+    ];
+
+    /// <summary>
+    /// Danh sách navigation item mặc định cho Website CMS.
+    /// </summary>
+    public static IReadOnlyList<WebsiteNavigationItem> BuildDefaultNavigationItems() =>
+    [
+        new WebsiteNavigationItem("home", "Home", 1, 0, true, false, false),
+        new WebsiteNavigationItem("services", "Services", 2, 0, true, false, false),
+        new WebsiteNavigationItem("doctors", "Doctors", 3, 0, true, false, false),
+        new WebsiteNavigationItem("about", "About", 4, 0, true, false, false),
+        new WebsiteNavigationItem("blog", "Blog", 5, 0, false, true, false),
+        new WebsiteNavigationItem("privacy", "Privacy policy", 6, 0, false, false, true)
+    ];
+
+    /// <summary>
+    /// Danh sách section mặc định của trang chủ <c>home</c> khi tenant chưa tùy biến nội dung.
+    /// </summary>
+    public static IReadOnlyList<WebsitePageSection> BuildDefaultHomeSections() =>
+    [
+        new WebsitePageSection(
+            "hero",
+            "HeroPrimary",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Chăm sóc sức khỏe chuẩn mực cho gia đình bạn",
+                ["subtitle"] = "Đội ngũ bác sĩ chuyên khoa tận tâm, đặt lịch trực tuyến nhanh chóng và minh bạch.",
+                ["ctaLabel"] = "Đặt lịch ngay",
+                ["ctaUrl"] = "/booking",
+                ["layout"] = "split-hero",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "services",
+            "ServiceGrid",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Dịch vụ chuyên khoa nổi bật",
+                ["subtitle"] = "Danh mục dịch vụ khám và điều trị được đồng bộ trực tiếp từ phòng khám.",
+                ["layout"] = "grid-3",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "doctors",
+            "DoctorShowcase",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Đội ngũ bác sĩ phụ trách",
+                ["subtitle"] = "Bác sĩ giàu kinh nghiệm lâm sàng, đồng hành xuyên suốt cùng người bệnh.",
+                ["layout"] = "grid-3",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "stats",
+            "ClinicStatsBar",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Năng lực phục vụ thực tế",
+                ["patientsServed"] = "2.400+",
+                ["satisfactionRate"] = "98%",
+                ["layout"] = "row-4",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "testimonials",
+            "PatientTestimonials",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Cảm nhận từ bệnh nhân",
+                ["subtitle"] = "Đánh giá thực tế sau trải nghiệm thăm khám tại phòng khám.",
+                ["layout"] = "cards-3",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "booking-cta",
+            "BookingCallout",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Sẵn sàng đặt lịch thăm khám?",
+                ["subtitle"] = "Chọn bác sĩ và khung giờ phù hợp chỉ trong vài bước.",
+                ["ctaLabel"] = "Đặt lịch khám",
+                ["ctaUrl"] = "/booking",
+                ["layout"] = "banner",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "faq",
+            "FaqAccordion",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Câu hỏi thường gặp",
+                ["subtitle"] = "Giải đáp quy trình đặt lịch, bảo hiểm và chuẩn bị trước khi khám.",
+                ["layout"] = "accordion",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "blog",
+            "HealthArticles",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Kiến thức sức khỏe & Tin tức",
+                ["subtitle"] = "Cập nhật hướng dẫn chăm sóc sức khỏe từ đội ngũ chuyên môn.",
+                ["layout"] = "grid-3",
+                ["isVisible"] = "true"
+            }),
+        new WebsitePageSection(
+            "contact",
+            "ClinicContactMap",
+            new Dictionary<string, string>
+            {
+                ["title"] = "Liên hệ & Chỉ đường",
+                ["subtitle"] = "Hỗ trợ tư vấn lịch khám và tiếp nhận phản hồi bệnh nhân.",
+                ["layout"] = "split-contact",
+                ["isVisible"] = "true"
+            })
+    ];
 
     private static WebsitePageResponse BuildDefaultPage(Guid tenantId, string pageKey)
     {
+        var sections = string.Equals(pageKey, "home", StringComparison.OrdinalIgnoreCase)
+            ? BuildDefaultHomeSections()
+            : [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Demo Clinic" })];
+
         return new WebsitePageResponse(
             tenantId,
             pageKey,
-            [new WebsitePageSection("hero", "HeroPrimary", new Dictionary<string, string> { ["title"] = "Demo Clinic" })],
+            sections,
             "draft",
             DateTimeOffset.UtcNow);
     }

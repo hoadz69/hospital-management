@@ -26,6 +26,8 @@ public static class DependencyInjection
         var connectionString = ResolveReportDbConnectionString(configuration);
         services.AddScoped<IReportExportRepository>(
             _ => new DapperReportExportRepository(connectionString));
+        services.AddScoped<IClinicDashboardRepository>(
+            _ => new DapperClinicDashboardRepository(connectionString));
         return services;
     }
 

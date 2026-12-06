@@ -1,4 +1,5 @@
 using BillingService.Application.Billing;
+using BillingService.Application.ClinicBilling;
 using BillingService.Infrastructure.Billing;
 using BillingService.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -31,6 +32,8 @@ public static class DependencyInjection
             _ => new DapperTenantBillingOperationRequestRepository(connectionString));
         services.AddScoped<IBillingRefundProviderOutboxWorkerRepository>(
             _ => new DapperBillingRefundProviderOutboxWorkerRepository(connectionString));
+        services.AddScoped<IClinicBillingRepository>(
+            _ => new DapperClinicBillingRepository(connectionString));
         if (IsHttpRefundApiProvider(configuration))
         {
             services.AddHttpClient<IBillingRefundProviderClient, HttpBillingRefundProviderClient>((serviceProvider, httpClient) =>

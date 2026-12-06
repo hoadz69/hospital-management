@@ -19,10 +19,12 @@ var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseRouting();
+app.UseMiddleware<TenantContextMiddleware>();
 app.UseMiddleware<AuthRbacPlaceholderMiddleware>();
 
 app.MapHealthChecks("/health");
 app.MapTenantBillingEndpoints();
+app.MapClinicBillingEndpoints();
 
 app.Run();
 
