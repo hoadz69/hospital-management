@@ -79,9 +79,30 @@ function normalizeBaseUrl(hubBaseUrl: string | undefined): string {
   return trimmed.replace(/\/+$/, "");
 }
 
+function resolveFallbackOrigin(): string | undefined {
+  const origin = globalThis.location?.origin;
+  if (typeof origin !== "string") {
+    return undefined;
+  }
+
+  const trimmed = origin.trim();
+  if (!trimmed || trimmed === "null") {
+    return undefined;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function buildNegotiateUrl(baseUrl: string, hubPath: string, token: string): string | null {
   try {
-    const url = new URL(`${baseUrl}${hubPath}/negotiate`);
+    const fallbackOrigin = resolveFallbackOrigin();
+    const rawTarget = `${baseUrl}${hubPath}/negotiate`;
+    const url = fallbackOrigin ? new URL(rawTarget, fallbackOrigin) : new URL(rawTarget);
     url.searchParams.set("negotiateVersion", "1");
     url.searchParams.set("access_token", token);
     return url.toString();
@@ -98,7 +119,9 @@ function buildWebSocketUrl(
   redirectUrl?: string
 ): string | null {
   try {
-    const url = redirectUrl ? new URL(redirectUrl) : new URL(`${baseUrl}${hubPath}`);
+    const fallbackOrigin = resolveFallbackOrigin();
+    const rawTarget = redirectUrl || `${baseUrl}${hubPath}`;
+    const url = fallbackOrigin ? new URL(rawTarget, fallbackOrigin) : new URL(rawTarget);
     if (url.protocol === "https:") {
       url.protocol = "wss:";
     } else if (url.protocol === "http:") {
@@ -312,7 +335,7 @@ export function createClinicRealtimeClient(options: ClinicRealtimeClientOptions)
       return;
     }
 
-    if (!normalizedBaseUrl) {
+    if (!normalizedBaseUrl && !resolveFallbackOrigin()) {
       setState("offline");
       return;
     }
