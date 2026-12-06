@@ -47,6 +47,12 @@ public class AuthRbacPlaceholderMiddleware(RequestDelegate next)
         ITenantContextAccessor tenantContextAccessor,
         IUserContextAccessor userContextAccessor)
     {
+        if (HttpMethods.IsOptions(context.Request.Method))
+        {
+            await next(context);
+            return;
+        }
+
         var endpoint = context.GetEndpoint();
         var requiredRoles = endpoint?.Metadata
             .GetOrderedMetadata<RequiredRoleMetadata>()

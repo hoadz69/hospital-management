@@ -43,6 +43,12 @@ public class TenantContextMiddleware(RequestDelegate next)
     /// <returns>Task hoàn tất khi request được xử lý hoặc bị trả lỗi tenant context.</returns>
     public async Task InvokeAsync(HttpContext context, ITenantContextAccessor tenantContextAccessor)
     {
+        if (HttpMethods.IsOptions(context.Request.Method))
+        {
+            await next(context);
+            return;
+        }
+
         var endpointScope = context.GetEndpoint()?.Metadata.GetMetadata<TenantScopeMetadata>()?.Scope
             ?? TenantEndpointScope.Unspecified;
         var resolution = ResolveTenantContext(context);
