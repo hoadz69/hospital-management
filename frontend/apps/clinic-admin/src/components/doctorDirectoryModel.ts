@@ -1,4 +1,9 @@
 import type { StaffMember, StaffStatus } from "@clinic-saas/shared-types";
+import {
+  formatDateVn,
+  getVietnameseNameInitials,
+  normalizeDoctorDisplayName
+} from "../utils/vietnameseName";
 
 export type DoctorCardTone = "danger" | "warning" | "secondary" | "specialty" | "info" | "accent";
 
@@ -18,7 +23,11 @@ export type DoctorCard = {
 
 export type DoctorScheduleDay = {
   dayOfWeek: number;
+  shortDay: string;
+  dateNumber: string;
+  dateFull: string;
   label: string;
+  isToday: boolean;
   isHoliday: boolean;
 };
 
@@ -30,6 +39,7 @@ export type DoctorScheduleBlock = {
 };
 
 export type DoctorScheduleCell = {
+  dayOfWeek: number;
   dayLabel: string;
   hour: string;
   block: DoctorScheduleBlock | null;
@@ -63,17 +73,16 @@ export type OneOffScheduleRow = {
 
 const doctorTones: DoctorCardTone[] = ["danger", "warning", "secondary", "specialty", "info", "accent"];
 
-const scheduleDays: DoctorScheduleDay[] = [
-  { dayOfWeek: 1, label: "T2 12", isHoliday: false },
-  { dayOfWeek: 2, label: "T3 13", isHoliday: false },
-  { dayOfWeek: 3, label: "T4 14", isHoliday: false },
-  { dayOfWeek: 4, label: "T5 15", isHoliday: false },
-  { dayOfWeek: 5, label: "T6 16 · Ngày lễ", isHoliday: true },
-  { dayOfWeek: 6, label: "T7 17", isHoliday: false },
-  { dayOfWeek: 7, label: "CN 18", isHoliday: false }
-];
-
 const scheduleHours = ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00"];
+
+const shortDayLabels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+
+const FIXED_VN_HOLIDAYS: Record<string, string> = {
+  "01-01": "Tết Dương lịch",
+  "30-04": "Ngày Giải phóng miền Nam",
+  "01-05": "Quốc tế Lao động",
+  "02-09": "Quốc khánh 2/9"
+};
 
 export const oneOffScheduleRows: OneOffScheduleRow[] = [
   {
@@ -116,7 +125,7 @@ export function createDoctorCards(staff: StaffMember[]): DoctorCard[] {
       displayName: formatDoctorName(member.fullName),
       specialty: member.specialization || "Chưa cập nhật chuyên khoa",
       experienceLabel: formatProfileAge(member.createdAt),
-      initial: getInitial(member.fullName),
+      initial: getVietnameseNameInitials(member.fullName),
       active: member.status === "active",
       status: member.status,
       statusLabel: statusLabel(member.status),
@@ -135,21 +144,36 @@ export function selectInitialDoctorId(staff: StaffMember[], selectedId: string |
   return cards[0]?.id ?? null;
 }
 
-export function buildDoctorScheduleGrid(member: StaffMember): DoctorScheduleGrid {
+export function buildDoctorScheduleGrid(member: StaffMember, weekOffset = 0): DoctorScheduleGrid {
+  const days = buildDynamicWeekDays(weekOffset);
+  const firstDay = days[0]!;
+  const lastDay = days[days.length - 1]!;
+  const startShort = firstDay.dateFull.slice(0, 5);
+  const weekLabel = `Tuần ${startShort} – ${lastDay.dateFull}`;
+
+  const holidayConflict = days.find((day) => {
+    if (!day.isHoliday) return false;
+    return member.schedule.some((slot) => slot.isAvailable && slot.dayOfWeek === day.dayOfWeek);
+  });
+
+  const conflictMessage = holidayConflict
+    ? `Lưu ý ngày lễ: ${holidayConflict.shortDay} (${holidayConflict.dateFull}) trùng lịch nghỉ lễ. Vui lòng kiểm tra hoặc điều chỉnh ca trực nếu cần.`
+    : "";
+
   return {
     doctorName: formatDoctorName(member.fullName),
-    weekLabel: "Tuần 12-18/05/2026",
-    days: scheduleDays,
+    weekLabel,
+    days,
     rows: scheduleHours.map((hour) => ({
       hour,
-      cells: scheduleDays.map((day) => ({
+      cells: days.map((day) => ({
+        dayOfWeek: day.dayOfWeek,
         dayLabel: day.label,
         hour,
         block: resolveScheduleBlock(member, day, hour)
       }))
     })),
-    conflictMessage:
-      "Lưu ý trùng lịch: Thứ 6 (16/05) 14:00 - 16:00 trùng ngày nghỉ lễ. Vui lòng điều chỉnh ca trực nếu cần."
+    conflictMessage
   };
 }
 
@@ -166,14 +190,39 @@ export function selectOneOffScheduleRow(rows: readonly OneOffScheduleRow[], rowI
   return rows.map((row) => ({ ...row, selected: row.id === rowId }));
 }
 
-function formatDoctorName(fullName: string): string {
-  const normalized = fullName.replace(/^BS\.\s*/i, "BS. ").trim();
-  return normalized || "Bác sĩ";
+function buildDynamicWeekDays(weekOffset: number): DoctorScheduleDay[] {
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  const jsDay = now.getDay(); // 0 = CN, 1 = T2 ... 6 = T7
+  const diffToMonday = jsDay === 0 ? -6 : 1 - jsDay;
+
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday + weekOffset * 7);
+
+  return shortDayLabels.map((shortDay, index) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index);
+    const dd = String(date.getDate()).padStart(2, "0");
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dateFull = formatDateVn(date);
+    const dayKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const holidayKey = `${dd}-${mm}`;
+    const isHoliday = Boolean(FIXED_VN_HOLIDAYS[holidayKey]);
+    const isToday = dayKey === todayKey;
+
+    return {
+      dayOfWeek: index + 1,
+      shortDay,
+      dateNumber: dd,
+      dateFull,
+      label: isHoliday ? `${shortDay} ${dd}/${mm} · Lễ` : `${shortDay} ${dd}/${mm}`,
+      isToday,
+      isHoliday
+    };
+  });
 }
 
-function getInitial(fullName: string): string {
-  const name = fullName.replace(/^BS\.?\s*/i, "").trim();
-  return (name.charAt(0) || "B").toUpperCase();
+function formatDoctorName(fullName: string): string {
+  const normalized = normalizeDoctorDisplayName(fullName);
+  return normalized || "Bác sĩ";
 }
 
 function statusLabel(status: StaffStatus): string {

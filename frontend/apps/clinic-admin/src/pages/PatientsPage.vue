@@ -1,8 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { Plus, Search } from "lucide-vue-next";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ChevronDown,
+  Clock,
+  Eye,
+  EyeOff,
+  FileHeart,
+  FileText,
+  HeartPulse,
+  Pencil,
+  PhoneCall,
+  Plus,
+  Search,
+  ShieldCheck,
+  StickyNote,
+  X
+} from "lucide-vue-next";
 import type { CreatePatientRequest, Patient, PatientProfileAccessAudit } from "@clinic-saas/shared-types";
-import { AppButton, EmptyState, StatePanel } from "@clinic-saas/ui";
+import { EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
   buildPatientDetail,
   filterPatientDirectoryRows,
@@ -10,24 +28,40 @@ import {
   patientProfileTabLabels,
   patientTagOptions,
   toPatientDirectoryRows,
-  type PatientDirectoryFilter
+  translateAuditReason,
+  translateAuditSection,
+  translateInsuranceVerifyStatus,
+  type PatientDirectoryFilter,
+  type PatientProfileTab
 } from "../components/patientDirectoryModel";
-import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
+import {
+  calculateAgeVn,
+  formatAllergyItems,
+  formatDateTimeVn,
+  formatDateVn,
+  normalizeDoctorDisplayName,
+  parseDateVnToIso
+} from "../utils/vietnameseName";
 
 const loading = ref(false);
 const errorMessage = ref("");
-const dataSource = ref<ClinicOperationsSource>("mock");
 const patients = ref<Patient[]>([]);
 const selectedPatientId = ref<string | null>(null);
-const activeDetailTab = ref("History");
+const activeDetailTab = ref<PatientProfileTab>("History");
+const mobilePane = ref<"list" | "detail">("list");
+const phoneRevealed = ref(false);
+const revealingPhone = ref(false);
+
 const patientActionStatus = ref("");
+const patientActionTone = ref<"success" | "danger">("success");
 const detailLoading = ref(false);
-const detailSource = ref<ClinicOperationsSource>("mock");
 const profileAccessAuditLoading = ref(false);
-const profileAccessAuditSource = ref<ClinicOperationsSource>("mock");
 const profileAccessAuditRows = ref<PatientProfileAccessAudit[]>([]);
-const showCreatePatientForm = ref(false);
+
+const showCreatePatientModal = ref(false);
 const creatingPatient = ref(false);
+const createModalError = ref("");
 const filters = ref<PatientDirectoryFilter>({
   query: "",
   status: "active",
@@ -35,38 +69,34 @@ const filters = ref<PatientDirectoryFilter>({
   tag: "all"
 });
 const createPatientForm = ref<CreatePatientRequest>(buildEmptyCreatePatientForm());
+const createDobInput = ref("");
 
 const filteredPatients = computed(() => filterPatientDirectoryRows(patients.value, filters.value));
 const directoryRows = computed(() => toPatientDirectoryRows(filteredPatients.value));
-const selectedPatient = computed(() =>
-  patients.value.find((patient) => patient.id === selectedPatientId.value) ?? filteredPatients.value[0] ?? null
+const selectedPatient = computed(
+  () => patients.value.find((patient) => patient.id === selectedPatientId.value) ?? filteredPatients.value[0] ?? null
 );
 const patientDetail = computed(() => (selectedPatient.value ? buildPatientDetail(selectedPatient.value) : null));
+const selectedAllergies = computed(() => formatAllergyItems(selectedPatient.value));
+const insuranceStatusMeta = computed(() =>
+  translateInsuranceVerifyStatus(selectedPatient.value?.insurance?.verifyStatus)
+);
+const createDobPreview = computed(() => {
+  const iso = parseDateVnToIso(createDobInput.value);
+  if (!iso) return "";
+  const formatted = formatDateVn(iso, "");
+  const age = calculateAgeVn(iso);
+  return age !== null ? `${formatted} (${age} tuổi)` : formatted;
+});
 
-function selectPatient(patientId: string) {
-  selectedPatientId.value = patientId;
-  activeDetailTab.value = "History";
-  detailSource.value = dataSource.value;
-  profileAccessAuditRows.value = [];
-  profileAccessAuditSource.value = dataSource.value;
-  patientActionStatus.value = "";
-  void loadPatientDetail(patientId);
-}
-
-function selectPatientDetailTab(tab: string) {
-  activeDetailTab.value = tab;
-}
-
-function recordPatientFilterAction(_filterLabel: string) {
-  selectedPatientId.value = filteredPatients.value[0]?.id ?? null;
-  activeDetailTab.value = "History";
-  void loadPatients();
-}
+watch(selectedPatientId, () => {
+  phoneRevealed.value = false;
+});
 
 function buildEmptyCreatePatientForm(): CreatePatientRequest {
   return {
     fullName: "",
-    gender: "other",
+    gender: "female",
     dateOfBirth: "",
     phone: "",
     email: "",
@@ -74,38 +104,103 @@ function buildEmptyCreatePatientForm(): CreatePatientRequest {
   };
 }
 
-function openCreatePatientForm() {
-  showCreatePatientForm.value = true;
+function selectPatient(patientId: string) {
+  selectedPatientId.value = patientId;
+  activeDetailTab.value = "History";
+  phoneRevealed.value = false;
+  profileAccessAuditRows.value = [];
   patientActionStatus.value = "";
+  mobilePane.value = "detail";
+  void loadPatientDetail(patientId);
 }
 
-function cancelCreatePatient() {
-  showCreatePatientForm.value = false;
+function selectPatientDetailTab(tab: PatientProfileTab) {
+  activeDetailTab.value = tab;
+  if (tab === "Communication log" && selectedPatient.value && profileAccessAuditRows.value.length === 0) {
+    void loadPatientProfileAccessAudits(selectedPatient.value.id);
+  }
+}
+
+function handleFilterChange() {
+  selectedPatientId.value = filteredPatients.value[0]?.id ?? null;
+  phoneRevealed.value = false;
+  void loadPatients();
+}
+
+function openCreatePatientModal() {
   createPatientForm.value = buildEmptyCreatePatientForm();
-  patientActionStatus.value = "";
+  createDobInput.value = "";
+  createModalError.value = "";
+  showCreatePatientModal.value = true;
+}
+
+function closeCreatePatientModal() {
+  if (creatingPatient.value) return;
+  showCreatePatientModal.value = false;
+  createModalError.value = "";
 }
 
 async function createPatient() {
+  createModalError.value = "";
+  const fullName = createPatientForm.value.fullName.trim();
+  const phone = createPatientForm.value.phone.trim();
+  const parsedDobIso = parseDateVnToIso(createDobInput.value);
+  if (!fullName || !phone || !parsedDobIso) {
+    createModalError.value = "Vui lòng nhập đầy đủ họ tên, số điện thoại và ngày sinh hợp lệ (DD/MM/YYYY).";
+    return;
+  }
+
   creatingPatient.value = true;
   patientActionStatus.value = "";
   try {
     const created = await clinicOperationsClient.createPatient({
       ...createPatientForm.value,
-      fullName: createPatientForm.value.fullName.trim(),
-      phone: createPatientForm.value.phone.trim(),
+      fullName,
+      dateOfBirth: parsedDobIso,
+      phone,
       email: createPatientForm.value.email.trim(),
       address: createPatientForm.value.address.trim()
     });
     patients.value = [created, ...patients.value.filter((patient) => patient.id !== created.id)];
     selectedPatientId.value = created.id;
     activeDetailTab.value = "History";
-    showCreatePatientForm.value = false;
+    mobilePane.value = "detail";
+    showCreatePatientModal.value = false;
     createPatientForm.value = buildEmptyCreatePatientForm();
-    patientActionStatus.value = "Đã tạo hồ sơ bệnh nhân mới thành công.";
+    createDobInput.value = "";
+    patientActionTone.value = "success";
+    patientActionStatus.value = `Đã tiếp nhận hồ sơ bệnh nhân ${created.fullName} thành công.`;
   } catch (error) {
-    patientActionStatus.value = error instanceof Error ? error.message : "Không thể tạo hồ sơ bệnh nhân mới.";
+    createModalError.value = error instanceof Error ? error.message : "Không thể tạo hồ sơ bệnh nhân mới.";
   } finally {
     creatingPatient.value = false;
+  }
+}
+
+async function togglePhoneReveal() {
+  const patient = selectedPatient.value;
+  if (!patient) return;
+
+  if (phoneRevealed.value) {
+    phoneRevealed.value = false;
+    return;
+  }
+
+  phoneRevealed.value = true;
+  revealingPhone.value = true;
+  try {
+    await clinicOperationsClient.registerPatientProfileAccess(patient.id, {
+      section: "phone-reveal",
+      detail: `Hiển thị số điện thoại đầy đủ của bệnh nhân ${patient.fullName}.`,
+      auditReason: "clinic-admin.patient.phone_reveal"
+    });
+    if (selectedPatientId.value === patient.id) {
+      await loadPatientProfileAccessAudits(patient.id);
+    }
+  } catch {
+    // Vẫn cho phép hiển thị SĐT nếu nhật ký truy cập tạm thời gián đoạn
+  } finally {
+    revealingPhone.value = false;
   }
 }
 
@@ -119,9 +214,11 @@ async function loadPatients() {
       lastVisit: filters.value.lastVisit
     });
     patients.value = result.items;
-    dataSource.value = result.source;
-    detailSource.value = result.source;
-    selectedPatientId.value = filteredPatients.value[0]?.id ?? result.items[0]?.id ?? null;
+    const nextId = filteredPatients.value[0]?.id ?? result.items[0]?.id ?? null;
+    selectedPatientId.value = nextId;
+    if (nextId) {
+      void loadPatientProfileAccessAudits(nextId);
+    }
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Không tải được danh sách bệnh nhân.";
   } finally {
@@ -131,18 +228,16 @@ async function loadPatients() {
 
 async function loadPatientDetail(patientId: string) {
   detailLoading.value = true;
-
   try {
     const result = await clinicOperationsClient.getPatient(patientId);
     if (selectedPatientId.value !== patientId) {
       return;
     }
-
     patients.value = patients.value.map((item) => (item.id === patientId ? result.items : item));
-    detailSource.value = result.source;
     await recordPatientProfileAccess(result.items);
   } catch (error) {
     if (selectedPatientId.value === patientId) {
+      patientActionTone.value = "danger";
       patientActionStatus.value = error instanceof Error ? error.message : "Không tải được chi tiết bệnh nhân.";
     }
   } finally {
@@ -154,37 +249,31 @@ async function loadPatientDetail(patientId: string) {
 
 async function recordPatientProfileAccess(patient: Patient) {
   try {
-    const audit = await clinicOperationsClient.registerPatientProfileAccess(patient.id, {
+    await clinicOperationsClient.registerPatientProfileAccess(patient.id, {
       section: activeDetailTab.value || "profile-summary",
-      detail: `${patient.fullName}: detail pane opened from Clinic Admin Patients directory.`,
+      detail: `Mở xem hồ sơ bệnh nhân ${patient.fullName}.`,
       auditReason: "clinic-admin.patient.profile_access"
     });
-
     if (selectedPatientId.value !== patient.id) {
       return;
     }
-
     await loadPatientProfileAccessAudits(patient.id);
   } catch {
-    // Bỏ qua lỗi ghi nhật ký nếu chưa kết nối
+    // Bỏ qua lỗi ghi nhật ký khi chưa kết nối
   }
 }
 
 async function loadPatientProfileAccessAudits(patientId: string) {
   profileAccessAuditLoading.value = true;
-
   try {
-    const result = await clinicOperationsClient.listPatientProfileAccesses(patientId, 5);
+    const result = await clinicOperationsClient.listPatientProfileAccesses(patientId, 8);
     if (selectedPatientId.value !== patientId) {
       return;
     }
-
     profileAccessAuditRows.value = result.items;
-    profileAccessAuditSource.value = result.source;
   } catch {
     if (selectedPatientId.value === patientId) {
       profileAccessAuditRows.value = [];
-      profileAccessAuditSource.value = "mock";
     }
   } finally {
     if (selectedPatientId.value === patientId) {
@@ -193,21 +282,20 @@ async function loadPatientProfileAccessAudits(patientId: string) {
   }
 }
 
-function formatProfileAccessTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value || "-";
+function handleWindowKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && showCreatePatientModal.value) {
+    closeCreatePatientModal();
   }
-
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(date);
 }
 
-onMounted(loadPatients);
+onMounted(() => {
+  void loadPatients();
+  window.addEventListener("keydown", handleWindowKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleWindowKeydown);
+});
 </script>
 
 <template>
@@ -228,763 +316,1770 @@ onMounted(loadPatients);
     />
 
     <template v-else>
+      <!-- Thanh tìm kiếm & lọc -->
       <section class="patient-filters" aria-label="Tìm kiếm và lọc bệnh nhân">
         <div class="search-field">
-          <Search :size="15" aria-hidden="true" />
+          <Search :size="16" class="search-icon" aria-hidden="true" />
           <input
             v-model="filters.query"
             type="search"
-            placeholder="Tìm họ tên, số điện thoại hoặc mã bệnh nhân..."
+            placeholder="Tìm họ tên, SĐT hoặc mã hồ sơ..."
             aria-label="Tìm kiếm bệnh nhân"
-            @input="recordPatientFilterAction('Tìm kiếm')"
+            @input="handleFilterChange"
           />
         </div>
 
-        <select
-          v-model="filters.status"
-          class="filter-select"
-          aria-label="Lọc theo trạng thái"
-          @change="recordPatientFilterAction('Trạng thái')"
-        >
-          <option value="all">Trạng thái: Tất cả</option>
-          <option value="active">Đang theo dõi</option>
-          <option value="inactive">Đã lưu trữ</option>
-        </select>
+        <div class="select-wrap">
+          <select
+            v-model="filters.status"
+            class="filter-select"
+            aria-label="Lọc theo trạng thái"
+            @change="handleFilterChange"
+          >
+            <option value="all">Trạng thái: Tất cả</option>
+            <option value="active">Đang theo dõi</option>
+            <option value="inactive">Đã lưu trữ</option>
+          </select>
+          <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+        </div>
 
-        <select
-          v-model="filters.lastVisit"
-          class="filter-select"
-          aria-label="Lọc theo lần khám gần nhất"
-          @change="recordPatientFilterAction('Lần khám')"
-        >
-          <option v-for="option in patientLastVisitOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </select>
+        <div class="select-wrap">
+          <select
+            v-model="filters.lastVisit"
+            class="filter-select"
+            aria-label="Lọc theo lần khám gần nhất"
+            @change="handleFilterChange"
+          >
+            <option v-for="option in patientLastVisitOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+          <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+        </div>
 
-        <select
-          v-model="filters.tag"
-          class="filter-select"
-          aria-label="Lọc theo phân loại"
-          @change="recordPatientFilterAction('Phân loại')"
-        >
-          <option v-for="option in patientTagOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </select>
+        <div class="select-wrap">
+          <select
+            v-model="filters.tag"
+            class="filter-select"
+            aria-label="Lọc theo phân loại"
+            @change="handleFilterChange"
+          >
+            <option v-for="option in patientTagOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+          <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+        </div>
 
-        <AppButton label="Bệnh nhân mới" @click="openCreatePatientForm">
-          <template #icon>
-            <Plus :size="15" />
-          </template>
-        </AppButton>
+        <button type="button" class="btn-primary-teal" @click="openCreatePatientModal">
+          <Plus :size="16" :stroke-width="2.2" aria-hidden="true" />
+          <span>Bệnh nhân mới</span>
+        </button>
       </section>
 
-      <form
-        v-if="showCreatePatientForm"
-        class="create-patient-panel"
-        aria-label="Tạo hồ sơ bệnh nhân mới"
-        @submit.prevent="createPatient"
+      <div
+        v-if="patientActionStatus"
+        class="patient-action-status"
+        :class="{ 'patient-action-status--danger': patientActionTone === 'danger' }"
+        role="status"
+        aria-live="polite"
       >
-        <label>
-          <span>Họ và tên *</span>
-          <input v-model="createPatientForm.fullName" type="text" autocomplete="name" required />
-        </label>
-        <label>
-          <span>Giới tính</span>
-          <select v-model="createPatientForm.gender" required>
-            <option value="female">Nữ</option>
-            <option value="male">Nam</option>
-            <option value="other">Khác</option>
-          </select>
-        </label>
-        <label>
-          <span>Ngày sinh *</span>
-          <input v-model="createPatientForm.dateOfBirth" type="date" required />
-        </label>
-        <label>
-          <span>Số điện thoại *</span>
-          <input v-model="createPatientForm.phone" type="tel" autocomplete="tel" required />
-        </label>
-        <label>
-          <span>Email</span>
-          <input v-model="createPatientForm.email" type="email" autocomplete="email" />
-        </label>
-        <label class="create-patient-address">
-          <span>Địa chỉ</span>
-          <input v-model="createPatientForm.address" type="text" autocomplete="street-address" />
-        </label>
-        <div class="create-patient-actions">
-          <AppButton label="Hủy" variant="secondary" :disabled="creatingPatient" @click="cancelCreatePatient" />
-          <AppButton label="Tạo hồ sơ" type="submit" :loading="creatingPatient" />
-        </div>
-      </form>
+        <span>{{ patientActionStatus }}</span>
+        <button type="button" class="status-dismiss" aria-label="Đóng thông báo" @click="patientActionStatus = ''">
+          <X :size="14" />
+        </button>
+      </div>
 
-      <p v-if="patientActionStatus" class="patient-action-status" role="status" aria-live="polite">
-        {{ patientActionStatus }}
-      </p>
+      <!-- Mobile Segmented Control (< 1024px) -->
+      <div class="mobile-segmented" role="tablist" aria-label="Chuyển đổi danh sách và chi tiết">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mobilePane === 'list'"
+          class="segmented-btn"
+          :class="{ 'segmented-btn--active': mobilePane === 'list' }"
+          @click="mobilePane = 'list'"
+        >
+          Danh sách (<span class="tabular-num">{{ directoryRows.length }}</span>)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="mobilePane === 'detail'"
+          class="segmented-btn"
+          :class="{ 'segmented-btn--active': mobilePane === 'detail' }"
+          :disabled="!patientDetail"
+          @click="mobilePane = 'detail'"
+        >
+          Chi tiết hồ sơ
+        </button>
+      </div>
 
+      <!-- Master-Detail 2 cột -->
       <section class="patients-main-grid">
-        <article class="patient-table-card" aria-labelledby="patients-table-title">
-          <div class="table-heading">
-            <div>
-              <h2 id="patients-table-title">Danh sách bệnh nhân</h2>
-              <p>Nhấn vào từng dòng để xem nhanh lịch sử khám và chỉnh sửa hồ sơ chi tiết.</p>
+        <!-- Cột trái: Master List dạng thẻ hàng gọn -->
+        <article
+          class="patient-list-card"
+          :class="{ 'mobile-hidden': mobilePane === 'detail' }"
+          aria-labelledby="patients-list-title"
+        >
+          <header class="list-card-header">
+            <div class="list-card-heading">
+              <h2 id="patients-list-title">Danh sách bệnh nhân</h2>
+              <p>Chọn hồ sơ để xem nhanh tiền sử, đơn thuốc và lịch sử khám.</p>
             </div>
-            <span>{{ directoryRows.length }} hồ sơ</span>
-          </div>
+            <span class="count-badge tabular-num">{{ directoryRows.length }} hồ sơ</span>
+          </header>
 
           <EmptyState
             v-if="directoryRows.length === 0"
             label="Không có bệnh nhân phù hợp"
-            helper="Thay đổi điều kiện tìm kiếm hoặc bấm 'Bệnh nhân mới' để tiếp nhận hồ sơ mới."
+            helper="Thử đổi từ khóa tìm kiếm hoặc bấm 'Bệnh nhân mới' để tiếp nhận hồ sơ mới."
           />
 
-          <div v-else class="table-scroll">
-            <div class="patient-table" role="table" aria-label="Danh sách bệnh nhân">
-              <div class="patient-table-row patient-table-row--head" role="row">
-                <span role="columnheader">Họ và tên</span>
-                <span role="columnheader">Số điện thoại</span>
-                <span role="columnheader">Email</span>
-                <span role="columnheader">Lần khám cuối</span>
-                <span role="columnheader">Số lượt khám</span>
-                <span role="columnheader">Phân loại</span>
-                <span role="columnheader"></span>
-              </div>
+          <div v-else class="patient-card-list" role="listbox" aria-label="Danh sách bệnh nhân">
+            <button
+              v-for="row in directoryRows"
+              :key="row.id"
+              type="button"
+              role="option"
+              :aria-selected="selectedPatient?.id === row.id"
+              class="patient-row-card"
+              :class="{ 'patient-row-card--active': selectedPatient?.id === row.id }"
+              @click="selectPatient(row.id)"
+            >
+              <span class="avatar-circle" aria-hidden="true">{{ row.initials }}</span>
 
-              <button
-                v-for="row in directoryRows"
-                :key="row.id"
-                class="patient-table-row"
-                :class="{ 'patient-table-row--active': selectedPatientId === row.id }"
-                type="button"
-                role="row"
-                @click="selectPatient(row.id)"
-              >
-                <span class="patient-name-cell" role="cell">
-                  <span class="avatar" aria-hidden="true">{{ row.name.charAt(0) }}</span>
-                  <strong>{{ row.name }}</strong>
-                </span>
-                <span role="cell">{{ row.phone }}</span>
-                <span role="cell">{{ row.email }}</span>
-                <span role="cell">{{ row.lastVisit }}</span>
-                <strong role="cell">{{ row.totalVisits }}</strong>
-                <span role="cell">
+              <div class="row-content">
+                <div class="row-top-line">
+                  <div class="row-name-line">
+                    <strong>{{ row.name }}</strong>
+                    <span v-if="row.hasAllergy" class="allergy-mini-badge" title="Bệnh nhân có ghi nhận dị ứng">
+                      <AlertTriangle :size="11" :stroke-width="2.2" aria-hidden="true" />
+                      <span>Dị ứng</span>
+                    </span>
+                  </div>
                   <span class="tag-pill" :class="`tag-pill--${row.tag.tone}`">{{ row.tag.label }}</span>
-                </span>
-                <span class="row-actions" role="cell">
-                  <span>Xem</span>
-                </span>
-              </button>
-            </div>
+                </div>
+
+                <div class="row-bottom-line tabular-num">
+                  <span class="row-sub-info">{{ row.age }} tuổi · {{ row.genderLabel }} · {{ row.phone }}</span>
+                  <small class="row-visits">{{ row.totalVisits }} lượt · {{ row.lastVisit }}</small>
+                </div>
+              </div>
+            </button>
           </div>
         </article>
 
-        <aside v-if="patientDetail" class="patient-detail-card" aria-labelledby="patient-detail-title">
-          <div class="detail-heading">
-            <div class="avatar avatar-large" aria-hidden="true">{{ patientDetail.title.charAt(0) }}</div>
-            <div>
-              <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
-              <p>{{ patientDetail.summary }}</p>
-              <span v-if="detailLoading" class="detail-source-status">Đang cập nhật hồ sơ...</span>
-            </div>
-            <RouterLink v-if="selectedPatient" class="detail-edit-link" :to="`/patients/${selectedPatient.id}/edit`">
-              Chỉnh sửa hồ sơ
-            </RouterLink>
-          </div>
+        <!-- Cột phải: Chi tiết hồ sơ bệnh nhân -->
+        <aside
+          v-if="patientDetail && selectedPatient"
+          class="patient-detail-card"
+          :class="{ 'mobile-hidden': mobilePane === 'list' }"
+          aria-labelledby="patient-detail-title"
+        >
+          <button type="button" class="mobile-back-list-btn" @click="mobilePane = 'list'">
+            <ArrowLeft :size="15" aria-hidden="true" />
+            <span>Về danh sách</span>
+          </button>
 
-          <div class="detail-tags">
-            <span v-for="tag in patientDetail.tags" :key="tag.label" class="tag-pill" :class="`tag-pill--${tag.tone}`">
-              {{ tag.label }}
-            </span>
-          </div>
-
-          <div class="pii-box">
-            <div v-for="row in patientDetail.piiRows" :key="row.label">
-              <span>{{ row.label }}</span>
-              <strong>{{ row.value }}</strong>
-            </div>
-          </div>
-
-          <div class="detail-tabs" role="tablist" aria-label="Phân mục hồ sơ chi tiết">
-            <button
-              v-for="tab in patientDetail.tabs"
-              :key="tab"
-              class="detail-tab"
-              :class="{ 'detail-tab--active': activeDetailTab === tab }"
-              type="button"
-              role="tab"
-              :aria-selected="activeDetailTab === tab"
-              @click="selectPatientDetailTab(tab)"
-            >
-              {{ patientProfileTabLabels[tab] }}
-            </button>
-          </div>
-
-          <section class="history-panel" aria-label="Lịch sử khám bệnh">
-            <h3>Lịch sử khám bệnh ({{ selectedPatient?.totalVisits ?? 0 }} lần khám)</h3>
-            <article
-              v-for="item in patientDetail.timeline"
-              :key="`${item.date}-${item.title}`"
-              class="history-row"
-              :class="{ 'history-row--pending': item.status === 'Pending' }"
-            >
-              <div>
-                <strong>{{ item.date }}</strong>
-                <span>{{ item.status === "Done" ? "Hoàn tất" : "Chờ khám" }}</span>
+          <header class="detail-header">
+            <div class="detail-identity">
+              <div class="avatar-circle avatar-circle--lg" aria-hidden="true">{{ patientDetail.initials }}</div>
+              <div class="detail-title-group">
+                <div class="detail-name-row">
+                  <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
+                  <span
+                    v-for="tag in patientDetail.tags"
+                    :key="tag.label"
+                    class="tag-pill"
+                    :class="`tag-pill--${tag.tone}`"
+                  >
+                    {{ tag.label }}
+                  </span>
+                </div>
+                <p class="detail-meta tabular-num">{{ patientDetail.summary }}</p>
+                <span v-if="detailLoading" class="detail-sync-hint">Đang đồng bộ thông tin hồ sơ...</span>
               </div>
-              <div>
-                <strong>{{ item.title }}</strong>
-                <p>{{ item.summary }}</p>
+            </div>
+
+            <div class="detail-header-actions">
+              <RouterLink
+                class="btn-secondary-outline"
+                :to="{ path: '/records', query: { patientId: selectedPatient.id } }"
+              >
+                <FileHeart :size="15" aria-hidden="true" />
+                <span>Mở bệnh án</span>
+              </RouterLink>
+              <RouterLink class="btn-primary-teal btn-sm" :to="`/patients/${selectedPatient.id}/edit`">
+                <Pencil :size="14" aria-hidden="true" />
+                <span>Chỉnh sửa hồ sơ</span>
+              </RouterLink>
+            </div>
+          </header>
+
+          <!-- Cảnh báo dị ứng gọn ngay dưới header -->
+          <div v-if="selectedAllergies.length > 0" class="allergy-alert-strip" role="alert">
+            <AlertTriangle :size="16" class="allergy-alert-icon" aria-hidden="true" />
+            <div class="allergy-alert-copy">
+              <strong>Lưu ý dị ứng:</strong>
+              <span>
+                <template v-for="(item, idx) in selectedAllergies" :key="item.key">
+                  {{ item.label }}: <b>{{ item.value }}</b
+                  ><template v-if="idx < selectedAllergies.length - 1"> · </template>
+                </template>
+              </span>
+            </div>
+          </div>
+
+          <!-- Thông tin liên hệ (viền liền #E2E8F0, nền #F8FAFC) -->
+          <section class="contact-card" aria-label="Thông tin liên hệ bệnh nhân">
+            <div class="contact-grid">
+              <div class="contact-item contact-item--phone">
+                <span class="contact-label">Số điện thoại</span>
+                <div class="phone-reveal-group">
+                  <strong class="contact-value tabular-num">
+                    {{ phoneRevealed ? selectedPatient.phone : patientDetail.piiRows[0]?.value }}
+                  </strong>
+                  <button
+                    type="button"
+                    class="phone-reveal-btn"
+                    :disabled="revealingPhone"
+                    @click="togglePhoneReveal"
+                  >
+                    <component :is="phoneRevealed ? EyeOff : Eye" :size="14" aria-hidden="true" />
+                    <span>{{ phoneRevealed ? "Ẩn bớt SĐT" : "Hiện SĐT đầy đủ" }}</span>
+                  </button>
+                </div>
               </div>
-            </article>
+
+              <div class="contact-item">
+                <span class="contact-label">Email</span>
+                <strong class="contact-value">{{ selectedPatient.email || "Chưa cập nhật" }}</strong>
+              </div>
+
+              <div class="contact-item">
+                <span class="contact-label">Ngày sinh</span>
+                <strong class="contact-value tabular-num">
+                  {{ formatDateVn(selectedPatient.dateOfBirth, "Chưa cập nhật") }}
+                </strong>
+              </div>
+
+              <div class="contact-item">
+                <span class="contact-label">Lần khám gần nhất</span>
+                <strong class="contact-value tabular-num">
+                  {{ formatDateVn(selectedPatient.lastVisit, "Chưa khám") }}
+                </strong>
+              </div>
+
+              <div class="contact-item contact-item--full">
+                <span class="contact-label">Địa chỉ</span>
+                <strong class="contact-value">{{ selectedPatient.address || "Chưa cập nhật" }}</strong>
+              </div>
+            </div>
           </section>
 
-          <section class="audit-box" aria-label="Nhật ký truy cập thông tin cá nhân">
-            <div class="audit-box-heading">
-              <strong>Nhật ký truy cập hồ sơ</strong>
+          <!-- 5 Tab nằm gọn 1 hàng cuộn ngang mượt -->
+          <div class="detail-tabs-scroll">
+            <div class="detail-tabs" role="tablist" aria-label="Phân mục hồ sơ chi tiết">
+              <button
+                v-for="tab in patientDetail.tabs"
+                :key="tab"
+                class="detail-tab"
+                :class="{ 'detail-tab--active': activeDetailTab === tab }"
+                type="button"
+                role="tab"
+                :aria-selected="activeDetailTab === tab"
+                @click="selectPatientDetailTab(tab)"
+              >
+                {{ patientProfileTabLabels[tab] }}
+              </button>
             </div>
-            <p v-if="profileAccessAuditLoading">Đang tải nhật ký truy cập...</p>
-            <p v-else-if="profileAccessAuditRows.length === 0">
-              Chưa có lượt truy cập nào được ghi nhận gần đây cho hồ sơ này.
-            </p>
-            <div v-else class="profile-access-list">
-              <article v-for="row in profileAccessAuditRows" :key="row.id" class="profile-access-row">
-                <strong>{{ row.section }}</strong>
-                <span>{{ row.auditReason }}</span>
-                <small>{{ formatProfileAccessTime(row.createdAtUtc) }}</small>
+          </div>
+
+          <!-- Tab 1: Lịch sử khám -->
+          <section v-if="activeDetailTab === 'History'" class="tab-panel" aria-label="Lịch sử khám bệnh">
+            <div class="tab-panel-head">
+              <h3>Lịch sử khám bệnh (<span class="tabular-num">{{ selectedPatient.totalVisits }}</span> lần)</h3>
+              <RouterLink
+                class="text-link"
+                :to="{ path: '/records', query: { patientId: selectedPatient.id } }"
+              >
+                Xem tất cả trong EMR →
+              </RouterLink>
+            </div>
+            <div class="timeline-list">
+              <article
+                v-for="item in patientDetail.timeline"
+                :key="`${item.date}-${item.title}`"
+                class="timeline-item"
+              >
+                <div class="timeline-meta">
+                  <strong class="tabular-num">{{ item.date }}</strong>
+                  <StatusPill
+                    :label="item.status === 'Done' ? 'Hoàn tất' : 'Chờ khám'"
+                    :tone="item.status === 'Done' ? 'success' : 'warning'"
+                  />
+                </div>
+                <div class="timeline-body">
+                  <strong>{{ normalizeDoctorDisplayName(item.title) || item.title }}</strong>
+                  <p>{{ item.summary }}</p>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Tab 2: Thông tin (Bảo hiểm, Liên hệ khẩn cấp, Tiền sử & Dị ứng) -->
+          <section v-else-if="activeDetailTab === 'Info'" class="tab-panel" aria-label="Thông tin y tế chi tiết">
+            <div class="tab-panel-head">
+              <h3>Thông tin bổ sung & Y khoa</h3>
+              <RouterLink class="text-link" :to="`/patients/${selectedPatient.id}/edit`">
+                Cập nhật thông tin →
+              </RouterLink>
+            </div>
+
+            <div class="info-cards-stack">
+              <article class="info-subcard">
+                <div class="info-subcard-head">
+                  <h4><ShieldCheck :size="15" aria-hidden="true" /> Bảo hiểm y tế</h4>
+                  <StatusPill :label="insuranceStatusMeta.label" :tone="insuranceStatusMeta.tone" />
+                </div>
+                <dl class="info-dl">
+                  <div>
+                    <dt>Đơn vị bảo hiểm</dt>
+                    <dd>{{ selectedPatient.insurance.provider || "Chưa cập nhật" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Mã thẻ / Hợp đồng</dt>
+                    <dd class="tabular-num">{{ selectedPatient.insurance.policyCode || "Chưa cập nhật" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Gói quyền lợi</dt>
+                    <dd>{{ selectedPatient.insurance.plan || "Chưa cập nhật" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Ngày hết hạn</dt>
+                    <dd class="tabular-num">
+                      {{ formatDateVn(selectedPatient.insurance.expiresAt, "Chưa cập nhật") }}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article class="info-subcard">
+                <div class="info-subcard-head">
+                  <h4><PhoneCall :size="15" aria-hidden="true" /> Liên hệ khẩn cấp</h4>
+                </div>
+                <dl class="info-dl">
+                  <div>
+                    <dt>Người liên hệ</dt>
+                    <dd>{{ selectedPatient.emergencyContact.name || "Chưa cập nhật" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Mối quan hệ</dt>
+                    <dd>{{ selectedPatient.emergencyContact.relationship || "Chưa cập nhật" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Số điện thoại</dt>
+                    <dd class="tabular-num">{{ selectedPatient.emergencyContact.phone || "Chưa cập nhật" }}</dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article class="info-subcard">
+                <div class="info-subcard-head">
+                  <h4><HeartPulse :size="15" aria-hidden="true" /> Tiền sử bệnh & Dị ứng</h4>
+                </div>
+                <dl class="info-dl info-dl--single">
+                  <div>
+                    <dt>Bệnh lý mạn tính</dt>
+                    <dd>{{ selectedPatient.medicalBackground.history.chronic || "Chưa ghi nhận" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Phẫu thuật / Thủ thuật</dt>
+                    <dd>{{ selectedPatient.medicalBackground.history.surgeries || "Chưa ghi nhận" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Tiền sử gia đình</dt>
+                    <dd>{{ selectedPatient.medicalBackground.history.family || "Chưa ghi nhận" }}</dd>
+                  </div>
+                  <div>
+                    <dt>Dị ứng đã ghi nhận</dt>
+                    <dd v-if="selectedAllergies.length === 0">Chưa ghi nhận dị ứng thuốc, thực phẩm hoặc môi trường</dd>
+                    <dd v-else class="allergy-inline-list">
+                      <span v-for="item in selectedAllergies" :key="item.key" class="allergy-chip">
+                        {{ item.label }}: {{ item.value }}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            </div>
+          </section>
+
+          <!-- Tab 3: Tài liệu -->
+          <section v-else-if="activeDetailTab === 'Files'" class="tab-panel" aria-label="Tài liệu khám bệnh">
+            <div class="tab-panel-head">
+              <h3>Tài liệu & Kết quả cận lâm sàng</h3>
+            </div>
+            <div class="panel-empty-box">
+              <div class="panel-empty-icon" aria-hidden="true">
+                <FileText :size="24" />
+              </div>
+              <strong>Tài liệu xét nghiệm và hình ảnh được quản lý tập trung tại Bệnh án EMR</strong>
+              <p>Mở phân hệ Bệnh án điện tử để xem phiếu xét nghiệm, điện tâm đồ, siêu âm và tệp đính kèm theo từng lần khám.</p>
+              <RouterLink
+                class="btn-primary-teal btn-sm"
+                :to="{ path: '/records', query: { patientId: selectedPatient.id } }"
+              >
+                <FileHeart :size="14" aria-hidden="true" />
+                <span>Xem tài liệu trong Bệnh án EMR</span>
+              </RouterLink>
+            </div>
+          </section>
+
+          <!-- Tab 4: Ghi chú -->
+          <section v-else-if="activeDetailTab === 'Notes'" class="tab-panel" aria-label="Ghi chú lâm sàng">
+            <div class="tab-panel-head">
+              <h3>Ghi chú lâm sàng (<span class="tabular-num">{{ selectedPatient.medicalNotes.length }}</span>)</h3>
+            </div>
+            <div v-if="selectedPatient.medicalNotes.length === 0" class="panel-empty-box">
+              <div class="panel-empty-icon" aria-hidden="true">
+                <StickyNote :size="24" />
+              </div>
+              <strong>Chưa có ghi chú lâm sàng nào</strong>
+              <p>Các ghi chú từ bác sĩ trong quá trình thăm khám sẽ hiển thị tại đây.</p>
+            </div>
+            <div v-else class="notes-stack">
+              <article v-for="note in selectedPatient.medicalNotes" :key="note.id" class="note-card">
+                <header>
+                  <strong>{{ normalizeDoctorDisplayName(note.staffName) || note.staffName }}</strong>
+                  <time class="tabular-num">{{ formatDateVn(note.date, "—") }}</time>
+                </header>
+                <p>{{ note.content }}</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- Tab 5: Nhật ký liên hệ & Truy cập -->
+          <section v-else class="tab-panel" aria-label="Nhật ký liên hệ và truy cập hồ sơ">
+            <div class="tab-panel-head">
+              <h3>Nhật ký liên hệ & Truy cập hồ sơ</h3>
+            </div>
+            <p v-if="profileAccessAuditLoading" class="panel-muted-text">Đang tải nhật ký truy cập...</p>
+            <div v-else-if="profileAccessAuditRows.length === 0" class="panel-empty-box">
+              <div class="panel-empty-icon" aria-hidden="true">
+                <Clock :size="24" />
+              </div>
+              <strong>Chưa có lượt truy cập hoặc liên hệ nào gần đây</strong>
+              <p>Hệ thống tự động lưu lại lịch sử mở xem hồ sơ và số điện thoại để đảm bảo an toàn thông tin người bệnh.</p>
+            </div>
+            <div v-else class="audit-list">
+              <article v-for="row in profileAccessAuditRows" :key="row.id" class="audit-row">
+                <div class="audit-row-main">
+                  <strong>{{ translateAuditSection(row.section) }}</strong>
+                  <span>{{ translateAuditReason(row.auditReason) }}</span>
+                </div>
+                <time class="tabular-num">{{ formatDateTimeVn(row.createdAtUtc) }}</time>
               </article>
             </div>
           </section>
         </aside>
+
+        <aside v-else class="patient-detail-card patient-detail-empty" :class="{ 'mobile-hidden': mobilePane === 'list' }">
+          <EmptyState
+            label="Chưa chọn bệnh nhân"
+            helper="Chọn một bệnh nhân ở danh sách bên trái để xem thông tin chi tiết."
+          />
+        </aside>
       </section>
     </template>
+
+    <!-- Modal Tạo Bệnh nhân mới -->
+    <div
+      v-if="showCreatePatientModal"
+      class="modal-backdrop"
+      role="presentation"
+      @click.self="closeCreatePatientModal"
+    >
+      <div
+        class="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-patient-modal-title"
+      >
+        <header class="modal-header">
+          <div>
+            <h2 id="create-patient-modal-title">Tiếp nhận bệnh nhân mới</h2>
+            <p>Nhập thông tin hành chính cơ bản để khởi tạo hồ sơ khám bệnh.</p>
+          </div>
+          <button type="button" class="modal-close-btn" aria-label="Đóng hộp thoại" @click="closeCreatePatientModal">
+            <X :size="18" />
+          </button>
+        </header>
+
+        <form class="modal-form" @submit.prevent="createPatient">
+          <div v-if="createModalError" class="modal-error" role="alert">
+            <AlertTriangle :size="15" aria-hidden="true" />
+            <span>{{ createModalError }}</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <label class="form-field">
+              <span>Họ và tên *</span>
+              <input
+                v-model="createPatientForm.fullName"
+                type="text"
+                autocomplete="name"
+                placeholder="Ví dụ: Nguyễn Minh Anh"
+                required
+              />
+            </label>
+
+            <label class="form-field">
+              <span>Giới tính</span>
+              <div class="select-wrap">
+                <select v-model="createPatientForm.gender" required>
+                  <option value="female">Nữ</option>
+                  <option value="male">Nam</option>
+                  <option value="other">Khác</option>
+                </select>
+                <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
+              </div>
+            </label>
+
+            <label class="form-field">
+              <span>Ngày sinh *</span>
+              <input
+                v-model="createDobInput"
+                type="text"
+                inputmode="numeric"
+                placeholder="DD/MM/YYYY (VD: 12/11/1995)"
+                class="tabular-num"
+                required
+              />
+              <small class="field-hint tabular-num">
+                {{ createDobPreview ? `Xác nhận: ${createDobPreview}` : "Nhập theo định dạng Ngày/Tháng/Năm (DD/MM/YYYY)" }}
+              </small>
+            </label>
+
+            <label class="form-field">
+              <span>Số điện thoại *</span>
+              <input
+                v-model="createPatientForm.phone"
+                type="tel"
+                autocomplete="tel"
+                placeholder="0901 234 567"
+                required
+              />
+            </label>
+
+            <label class="form-field">
+              <span>Email</span>
+              <input
+                v-model="createPatientForm.email"
+                type="email"
+                autocomplete="email"
+                placeholder="benhnhan@email.com"
+              />
+            </label>
+
+            <label class="form-field form-field--full">
+              <span>Địa chỉ liên hệ</span>
+              <input
+                v-model="createPatientForm.address"
+                type="text"
+                autocomplete="street-address"
+                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
+              />
+            </label>
+          </div>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="btn-secondary-outline"
+              :disabled="creatingPatient"
+              @click="closeCreatePatientModal"
+            >
+              Hủy bỏ
+            </button>
+            <button type="submit" class="btn-primary-teal" :disabled="creatingPatient">
+              <Plus :size="15" aria-hidden="true" />
+              <span>{{ creatingPatient ? "Đang tạo..." : "Tạo hồ sơ" }}</span>
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .patients-directory-page {
+  min-width: 0;
   display: grid;
   gap: 16px;
 }
 
-.patient-filters,
-.create-patient-panel,
-.patient-directory-draft-card,
-.patient-table-card,
-.patient-detail-card {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
+.tabular-num {
+  font-variant-numeric: tabular-nums;
 }
 
+/* Filter bar */
 .patient-filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .search-field {
   min-width: 240px;
-  flex: 1 1 auto;
+  flex: 1 1 260px;
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 8px;
+  min-height: 40px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
   padding: 0 12px;
-  background: var(--color-surface-muted);
+  background: #FFFFFF;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.search-field span {
-  color: var(--color-text-muted);
-  font-size: 13px;
+.search-field:focus-within {
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
+}
+
+.search-icon {
+  color: #64748B;
+  flex: 0 0 auto;
 }
 
 .search-field input {
   width: 100%;
-  min-height: 34px;
+  min-width: 0;
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--color-text-primary);
+  color: #0F172A;
   font: inherit;
-  font-size: 12px;
+  font-size: 13.5px;
 }
 
 .search-field input:focus {
-  outline: 0;
+  outline: none;
 }
 
-.filter-select {
-  min-height: 34px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.filter-select,
+.modal-form select {
+  width: 100%;
+  min-height: 40px;
+  appearance: none;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 34px 0 12px;
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
-  font-size: 12px;
-}
-
-.patient-action-status {
-  margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.patient-directory-draft-card {
-  display: grid;
-  gap: 6px;
-  border-style: dashed;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
-}
-
-.patient-directory-draft-card p,
-.patient-directory-draft-card h2,
-.patient-directory-draft-card span,
-.patient-directory-draft-card small {
-  margin: 0;
-}
-
-.patient-directory-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.patient-directory-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.patient-directory-draft-card span,
-.patient-directory-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .filter-select:focus,
-.create-patient-panel input:focus,
-.create-patient-panel select:focus,
-.detail-tab:focus-visible,
-.patient-table-row:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
-  outline-offset: 2px;
+.modal-form select:focus,
+.modal-form input:focus {
+  outline: none;
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
 }
 
-.create-patient-panel {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  padding: 16px;
+.select-chevron {
+  position: absolute;
+  right: 10px;
+  color: #64748B;
+  pointer-events: none;
 }
 
-.create-patient-panel label {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.create-patient-panel span {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.create-patient-panel input,
-.create-patient-panel select {
-  min-width: 0;
-  min-height: 36px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 12px;
-}
-
-.create-patient-address {
-  grid-column: span 2;
-}
-
-.create-patient-actions {
-  grid-column: span 2;
-  display: flex;
-  align-items: end;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.patients-main-grid {
-  display: grid;
-  grid-template-columns: minmax(620px, 1fr) minmax(320px, 380px);
-  gap: 16px;
-}
-
-.patient-table-card,
-.patient-detail-card {
-  min-width: 0;
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  padding: 16px;
-}
-
-.table-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.table-heading h2,
-.patient-detail-card h2,
-.history-panel h3,
-.history-row p {
-  margin: 0;
-}
-
-.table-heading h2,
-.patient-detail-card h2 {
-  color: var(--color-text-primary);
-  font-size: 18px;
-  line-height: 24px;
-}
-
-.table-heading p,
-.table-heading span,
-.detail-heading p,
-.history-row p,
-.audit-box p {
-  margin: 4px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-.patient-table {
-  min-width: 760px;
-  display: grid;
-}
-
-.patient-table-row {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(170px, 1.7fr) minmax(110px, 1fr) minmax(150px, 1.2fr) minmax(100px, 0.9fr) minmax(80px, 0.8fr) minmax(90px, 0.8fr) minmax(90px, auto);
+/* Buttons */
+.btn-primary-teal,
+.btn-secondary-outline {
+  min-height: 40px;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 12px 0;
-  background: transparent;
-  color: var(--color-text-secondary);
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 0 16px;
   font: inherit;
-  font-size: 12px;
-  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.patient-table-row:not(.patient-table-row--head) {
+.btn-primary-teal {
+  border: 0;
+  background: linear-gradient(135deg, #0D9488, #0F766E);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.22);
+}
+
+.btn-primary-teal:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0F766E, #115E59);
+}
+
+.btn-primary-teal:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary-outline {
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+}
+
+.btn-secondary-outline:hover:not(:disabled) {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.btn-sm {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.patient-action-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #99F6E4;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.patient-action-status--danger {
+  border-color: #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+.status-dismiss {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
 }
 
-.patient-table-row:not(.patient-table-row--head):hover,
-.patient-table-row--active {
-  border-radius: 10px;
-  padding-inline: 8px;
-  background: var(--color-surface-muted);
+/* Mobile Segmented Control */
+.mobile-segmented {
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  background: #F1F5F9;
 }
 
-.patient-table-row--head {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+.segmented-btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.patient-name-cell {
+.segmented-btn--active {
+  background: #FFFFFF;
+  color: #0F766E;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.segmented-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Master-Detail Grid */
+.patients-main-grid {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(360px, 430px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.patient-list-card,
+.patient-detail-card {
+  min-width: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.patient-list-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.list-card-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.list-card-heading {
+  min-width: 0;
+}
+
+.list-card-heading h2 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.list-card-heading p {
+  margin: 3px 0 0;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.count-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #F0FDFA;
+  border: 1px solid #CCFBF1;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.patient-card-list {
+  display: grid;
   gap: 8px;
 }
 
-.patient-name-cell strong,
-.patient-table-row > strong,
-.history-row strong,
-.pii-box strong {
-  color: var(--color-text-primary);
+.patient-row-card {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  border: 1px solid #E2E8F0;
+  border-left: 3px solid transparent;
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: #FFFFFF;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.patient-table-row span,
-.patient-table-row strong {
+.patient-row-card:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.patient-row-card--active {
+  border-color: #99F6E4;
+  border-left-color: #0D9488;
+  background: #F0FDFA;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.08);
+}
+
+.avatar-circle {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.avatar-circle--lg {
+  width: 52px;
+  height: 52px;
+  font-size: 17px;
+  background: linear-gradient(135deg, #CCFBF1, #99F6E4);
+  color: #0F766E;
+}
+
+.row-content {
   min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.row-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-name-line strong {
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.avatar {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-brand-secondary);
-  color: var(--color-on-brand);
-  font-size: 11px;
-  font-weight: 900;
-}
-
-.avatar-large {
-  width: 56px;
-  height: 56px;
-  font-size: 22px;
-}
-
-.tag-pill {
-  width: fit-content;
+.allergy-mini-badge {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
   border-radius: 999px;
-  padding: 4px 10px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  font-weight: 800;
+  padding: 2px 7px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  font-size: 10.5px;
+  font-weight: 600;
 }
 
-.tag-pill--vip {
-  background: var(--color-status-warning);
-  color: var(--color-on-brand);
-}
-
-.tag-pill--insurance {
-  background: var(--color-brand-accent);
-  color: var(--color-on-brand);
-}
-
-.tag-pill--chronic,
-.tag-pill--senior,
-.tag-pill--active {
-  background: var(--color-status-success);
-  color: var(--color-on-brand);
-}
-
-.tag-pill--pediatric {
-  background: var(--color-surface-muted);
-}
-
-.row-actions {
+.row-bottom-line {
   display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.row-actions span {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 4px;
-  padding: 4px 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-brand-primary);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.detail-heading {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-width: 0;
 }
 
-.detail-source-status {
-  display: inline-block;
-  margin-top: 4px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 16px;
-}
-
-.detail-edit-link {
-  min-height: 34px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 8px;
-  margin-left: auto;
-  padding: 0 12px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.row-sub-info {
+  color: #475569;
   font-size: 12px;
-  font-weight: 900;
-  text-decoration: none;
+  font-weight: 500;
+  line-height: 17px;
   white-space: nowrap;
 }
 
-.detail-tags,
-.detail-tabs {
+.row-visits {
+  color: #64748B;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag-pill--vip {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.tag-pill--insurance {
+  background: #E0F2FE;
+  color: #0369A1;
+}
+
+.tag-pill--chronic {
+  background: #EDE9FE;
+  color: #6D28D9;
+}
+
+.tag-pill--senior {
+  background: #FCE7F3;
+  color: #BE185D;
+}
+
+.tag-pill--pediatric {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.tag-pill--active {
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+/* Detail Panel */
+.patient-detail-card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.patient-detail-empty {
+  padding: 32px 20px;
+}
+
+.mobile-back-list-btn {
+  display: none;
+  width: fit-content;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pii-box,
-.history-panel,
-.audit-box {
-  display: grid;
-  gap: 10px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 12px;
-  padding: 14px;
-  background: var(--color-surface-muted);
-}
-
-.pii-box div {
-  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  color: var(--color-text-secondary);
+  gap: 14px;
+}
+
+.detail-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.detail-title-group {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.detail-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-title-group h2 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+.detail-meta {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.detail-sync-hint {
+  color: #0D9488;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.detail-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-header-actions .btn-secondary-outline {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+/* Allergy Alert Banner */
+.allergy-alert-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #FECACA;
+  border-left: 4px solid #DC2626;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.allergy-alert-icon {
+  color: #DC2626;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.allergy-alert-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+/* Contact Card */
+.contact-card {
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #F8FAFC;
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.contact-item {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.contact-item--full {
+  grid-column: 1 / -1;
+}
+
+.contact-label {
+  color: #64748B;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.contact-value {
+  color: #0F172A;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 19px;
+  word-break: break-word;
+}
+
+.phone-reveal-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.phone-reveal-btn {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #FFFFFF;
+  color: #0F766E;
+  font: inherit;
   font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.phone-reveal-btn:hover:not(:disabled) {
+  border-color: #0D9488;
+  background: #F0FDFA;
+}
+
+/* 5 Tabs single scrollable row */
+.detail-tabs-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid #E2E8F0;
+  padding-bottom: 10px;
+}
+
+.detail-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.detail-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: max-content;
+  min-width: 100%;
 }
 
 .detail-tab {
   min-height: 36px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 0 13px;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: #475569;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.detail-tab:hover:not(.detail-tab--active) {
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
 .detail-tab--active {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+  border-color: #99F6E4;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-weight: 700;
 }
 
-.history-panel h3,
-.audit-box strong,
-.profile-access-row strong {
-  color: var(--color-text-primary);
+/* Tab Content */
+.tab-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.tab-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tab-panel-head h3 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.text-link {
+  color: #0D9488;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+.timeline-list,
+.info-cards-stack,
+.notes-stack,
+.audit-list {
+  display: grid;
+  gap: 10px;
+}
+
+.timeline-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #FFFFFF;
+}
+
+.timeline-meta {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.timeline-meta strong {
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.timeline-body strong {
+  display: block;
+  color: #0F172A;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.timeline-body p {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Info Tab subcards */
+.info-subcard {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #F8FAFC;
+}
+
+.info-subcard-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.info-subcard-head h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #0F172A;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.info-subcard-head svg {
+  color: #0D9488;
+}
+
+.info-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.info-dl--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.info-dl div {
+  display: grid;
+  gap: 2px;
+}
+
+.info-dl dt {
+  color: #64748B;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.info-dl dd {
+  margin: 0;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.allergy-inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.allergy-chip {
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Empty panel state */
+.panel-empty-box {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 14px;
+  padding: 24px 18px;
+  background: #F8FAFC;
+}
+
+.panel-empty-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.panel-empty-box strong {
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.panel-empty-box p {
+  margin: 0;
+  max-width: 420px;
+  color: #64748B;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.panel-muted-text {
+  margin: 0;
+  color: #64748B;
   font-size: 13px;
 }
 
-.audit-box-heading {
+/* Notes */
+.note-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #FFFFFF;
+}
+
+.note-card header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
-.audit-box-heading span,
-.profile-access-row span,
-.profile-access-row small {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 16px;
+.note-card strong {
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.profile-access-list {
+.note-card time {
+  color: #64748B;
+  font-size: 12px;
+}
+
+.note-card p {
+  margin: 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Audit log */
+.audit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #E2E8F0;
+  border-left: 3px solid #0D9488;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #F8FAFC;
+}
+
+.audit-row-main {
   display: grid;
+  gap: 2px;
+}
+
+.audit-row-main strong {
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audit-row-main span {
+  color: #475569;
+  font-size: 12px;
+}
+
+.audit-row time {
+  color: #64748B;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.54);
+  backdrop-filter: blur(3px);
+}
+
+.modal-dialog {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: grid;
+  gap: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px 22px;
+  background: #FFFFFF;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.modal-header p {
+  margin: 4px 0 0;
+  color: #64748B;
+  font-size: 13px;
+}
+
+.modal-close-btn {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid #E2E8F0;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #475569;
+  cursor: pointer;
+}
+
+.modal-close-btn:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.modal-error {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  border: 1px solid #FECACA;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.profile-access-row {
+.modal-form {
   display: grid;
-  gap: 3px;
-  border-left: 3px solid var(--color-brand-primary);
-  padding-left: 10px;
+  gap: 16px;
 }
 
-.history-row {
+.modal-form-grid {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 14px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 8px;
-  padding: 12px;
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
 }
 
-.history-row--pending {
-  border-color: var(--color-brand-secondary);
-  background: color-mix(in srgb, var(--color-brand-secondary) 18%, var(--color-surface-elevated));
+.form-field {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
 }
 
-.history-row span {
-  width: fit-content;
-  display: inline-flex;
-  margin-top: 4px;
-  border-radius: 4px;
-  padding: 2px 6px;
-  background: var(--color-status-success);
-  color: var(--color-on-brand);
-  font-size: 9px;
-  font-weight: 900;
+.form-field--full {
+  grid-column: 1 / -1;
 }
 
-.history-row--pending span {
-  background: var(--color-status-warning);
+.form-field span {
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
-@media (max-width: 1180px) {
+.form-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.field-hint {
+  color: #0F766E;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+@media (max-width: 1023px) {
+  .mobile-segmented {
+    display: grid;
+  }
+
   .patients-main-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobile-hidden {
+    display: none;
+  }
+
+  .mobile-back-list-btn {
+    display: inline-flex;
   }
 }
 
 @media (max-width: 760px) {
   .patient-filters {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .search-field,
-  .filter-select {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .create-patient-panel {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
   }
 
-  .create-patient-address,
-  .create-patient-actions {
-    grid-column: auto;
+  .search-field {
+    min-width: 0;
   }
 
-  .create-patient-actions {
-    justify-content: stretch;
-  }
-
-  .patient-table-card,
+  .patient-list-card,
   .patient-detail-card {
-    border-radius: 10px;
     padding: 14px;
   }
 
-  .history-row,
-  .pii-box div {
+  .detail-tabs-scroll {
+    overflow: visible;
+  }
+
+  .detail-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .detail-tab {
+    min-height: 36px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    border-color: #E2E8F0;
+    background: #F8FAFC;
+  }
+
+  .detail-tab--active {
+    border-color: #0D9488;
+    background: #F0FDFA;
+  }
+
+  .contact-grid,
+  .info-dl,
+  .timeline-item,
+  .modal-form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-header-actions {
+    width: 100%;
+  }
+
+  .detail-header-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .audit-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .modal-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

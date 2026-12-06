@@ -1,4 +1,5 @@
 import type { Patient } from "@clinic-saas/shared-types";
+import { formatDateVn, getVietnameseNameInitials } from "../utils/vietnameseName";
 
 export type PatientProfileEditTab = "Thông tin" | "Bảo hiểm" | "Liên hệ khẩn" | "Tiền sử" | "Dị ứng";
 
@@ -61,7 +62,7 @@ export const patientProfileEditTabs = [
 export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEditDraft {
   return {
     id: patient.id,
-    avatarInitial: patient.fullName.charAt(0),
+    avatarInitial: getVietnameseNameInitials(patient.fullName),
     status: patient.status === "active" ? "Đang theo dõi" : "Đã lưu trữ",
     tags: buildProfileTags(patient),
     info: {
@@ -106,25 +107,21 @@ function buildProfileTags(patient: Patient): string[] {
     tags.push("Theo dõi dài hạn");
   }
   if (patient.lastVisit) {
-    tags.push(`Lần cuối ${formatDisplayDate(patient.lastVisit)}`);
+    tags.push(`Lần cuối ${formatDateVn(patient.lastVisit, "Chưa khám")}`);
   }
   return tags;
 }
 
 function formatDateInput(value: string): string {
+  const pureMatch = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
+  if (pureMatch) {
+    return pureMatch[1]!;
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return value;
   }
   return date.toISOString().slice(0, 10);
-}
-
-function formatDisplayDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat("vi-VN").format(date);
 }
 
 function genderLabel(value: Patient["gender"]): string {
