@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Active Slice: `DEEP-OVERHAUL-SLICE-6` — Quản trị Phòng khám `:5174`: Tinh chỉnh Sidebar/Topbar trực quan dễ tìm, làm đẹp sâu `/dashboard` và `/appointments` (lịch biểu + Drawer chi tiết).**
-**Tiến độ tổng thể: `5 / 14` Slices hoàn tất — ĐÃ CHỐT 100% 23/23 TRANG CỔNG 1 (`:5173`)! (`SLICE-01` `9.0/8.9` · `SLICE-02` `9.1/9.2` · `SLICE-03` `9.2/9.1` · `SLICE-04` `9.1/8.9` · `SLICE-05` `9.3/9.2`).**
+**Active Slice: `DEEP-OVERHAUL-SLICE-7` — Quản trị Phòng khám `:5174`: Tối ưu UX `/website/builder` (Topbar 4 neo chống kẹt + Menu Quản trị 21 trang + Live Preview mượt mà), `/website/brand` (+ alias `/website/brand-logo`), `/website/sliders`, `/website/menu-content`.**
+**Tiến độ tổng thể: `6 / 14` Slices hoàn tất (`SLICE-01` `9.0/8.9` · `SLICE-02` `9.1/9.2` · `SLICE-03` `9.2/9.1` · `SLICE-04` `9.1/8.9` · `SLICE-05` `9.3/9.2` · `SLICE-06` `9.1/9.0`).**
 
-Last stopping point: Hoàn tất & push `SLICE-05` (`MedicalEditorialArtwork.vue`, nâng cấp sâu 8 trang Thông tin `/about`, `/pricing`, `/blog`, `/blog/:slug`, `/faq`, `/contact`, `/search`, `/status/404`, sửa trùng 4 cặp chuyên khoa, Reading Progress + TOC, bản đồ SVG Quận 3, Mobile 3-tab `/pricing`).
+Last stopping point: Hoàn tất & push `SLICE-06` (Sidebar `:5174` ưu tiên Vận hành lên trên Website, Topbar `Đồng bộ tiêu chuẩn`, Dashboard 6 KPI drill-down đồng bộ ngày `DD/MM/YYYY` & 0 dấu `+` ASCII, `/appointments` bỏ hardcode `2026-05-18`, Toolbar 2 tầng chống vỡ + Modal dropdown Dịch vụ/Bác sĩ + thẻ lịch tách tên bệnh nhân trọn vẹn + Drawer 3 vùng Sticky Footer Actions + Mobile thu gọn bộ lọc).
 
 ## Progress Checklist
 
@@ -20,9 +20,9 @@ Last stopping point: Hoàn tất & push `SLICE-05` (`MedicalEditorialArtwork.vue
 | `SLICE-02`: Cổng `:5173` — Header/Footer, Trang chủ `/` & Dịch vụ (`/services`, `/services/:slug`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10**; `98f1304` |
 | `SLICE-03`: Cổng `:5173` — Đội ngũ Bác sĩ (`/doctors`, `/doctors/:id`) & Đặt lịch 3 bước 60 giây (`/booking`) | ✅ Done | E2E Đặt lịch thật HTTP 201 + Đổi/Hủy; QC **A 9.2/10 · B 9.1/10**; `4ae4b31` |
 | `SLICE-04`: Cổng `:5173` — Sổ khám bệnh điện tử (`/auth/*`, `/patient/*`, `PatientMobileShell`) | ✅ Done | E2E Đăng ký + OTP 6 ô + JWT thật; QC **A 9.1/10 · B 8.9/10**; `13ad24e` |
-| `SLICE-05`: Cổng `:5173` — Cụm trang Thông tin (`/about`, `/pricing`, `/blog`, `/faq`, `/contact`, `/search`, `/status/404`) | ✅ Done | **CHỐT 23/23 TRANG CỔNG 1**; QC **A 9.3/10 · B 9.2/10** |
-| `SLICE-06`: Cổng `:5174` — Shell Sidebar/Topbar, `/dashboard` & `/appointments` (+ Drawer chi tiết) | 🔄 In Progress | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |
-| `SLICE-07`: Cổng `:5174` — `/website/builder` (thanh thoát + Menu Quản trị), `/website/brand`, `/website/sliders`, `/website/menu-content` | ⬜ Pending | Zero Dead-End + QC ≥ 8.5/10 |
+| `SLICE-05`: Cổng `:5173` — Cụm trang Thông tin (`/about`, `/pricing`, `/blog`, `/faq`, `/contact`, `/search`, `/status/404`) | ✅ Done | **CHỐT 23/23 TRANG CỔNG 1**; QC **A 9.3/10 · B 9.2/10**; `90b8a1f` |
+| `SLICE-06`: Cổng `:5174` — Shell Sidebar/Topbar, `/dashboard` & `/appointments` (+ Drawer chi tiết) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.0/10** |
+| `SLICE-07`: Cổng `:5174` — `/website/builder` (thanh thoát + Menu Quản trị), `/website/brand`, `/website/sliders`, `/website/menu-content` | 🔄 In Progress | Zero Dead-End + QC ≥ 8.5/10 |
 | `SLICE-08`: Cổng `:5174` — `/services` (form 2 cột + Live Preview chuẩn `:5173`), `/website/templates`, `/website/domain`, `/website/publish-history` | ⬜ Pending | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |
 | `SLICE-09`: Cổng `:5174` — `/patients`, `/patients/:id/edit`, `/records` (EMR APSO & kê đơn), `/staff`, `/staff/new` | ⬜ Pending | Góc nhìn Bác sĩ/Điều dưỡng + QC ≥ 8.5/10 |
 | `SLICE-10`: Cổng `:5174` — `/billing`, `/reports`, `/notifications`, `/settings/notifications`, `/settings` | ⬜ Pending | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |

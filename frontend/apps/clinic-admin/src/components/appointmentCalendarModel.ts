@@ -1,4 +1,4 @@
-import type { Appointment, AppointmentStatus } from "@clinic-saas/shared-types";
+import type { Appointment, AppointmentStatus, BookingSource } from "@clinic-saas/shared-types";
 
 export type AppointmentCalendarMode = "day" | "week" | "month";
 export type AppointmentCalendarFilter = {
@@ -66,15 +66,119 @@ export type AppointmentDetail = {
   actions: AppointmentAction[];
 };
 
-export const appointmentCalendarDays: AppointmentCalendarDay[] = [
-  { date: "2026-05-12", label: "T2 12" },
-  { date: "2026-05-13", label: "T3 13" },
-  { date: "2026-05-14", label: "T4 14" },
-  { date: "2026-05-15", label: "T5 15" },
-  { date: "2026-05-16", label: "T6 16" },
-  { date: "2026-05-17", label: "T7 17" },
-  { date: "2026-05-18", label: "CN 18" }
-];
+export type CalendarDayHeaderParts = {
+  weekday: string;
+  dayMonth: string;
+  isToday: boolean;
+};
+
+/**
+ * Trả về ngày hiện tại theo múi giờ cục bộ định dạng YYYY-MM-DD.
+ */
+export function getTodayLocalIsoDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Cắt giây :00 và chuẩn hóa giờ về định dạng HH:mm.
+ */
+export function formatTimeShort(value: string): string {
+  const trimmed = value.trim();
+  const match = /^(\d{2}:\d{2})/.exec(trimmed);
+  return match ? match[1] : trimmed;
+}
+
+/**
+ * Chuyển đổi YYYY-MM-DD sang DD/MM/YYYY chuẩn Việt Nam.
+ */
+export function formatIsoDateVn(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  return isoDate;
+}
+
+/**
+ * Định dạng số điện thoại Việt Nam có khoảng trắng dễ đọc.
+ */
+export function formatPhoneVn(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10 || digits.length === 11) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  return phone.trim();
+}
+
+/**
+ * Rút gọn mã UUID lịch hẹn về dạng #XXXXXXXX (8 ký tự đầu bỏ dấu gạch ngang).
+ */
+export function formatShortAppointmentId(id: string): string {
+  const compact = id.replace(/-/g, "").trim().toUpperCase();
+  return `#${compact.slice(0, 8) || "LICHHEN"}`;
+}
+
+/**
+ * Nhãn tiếng Việt cho nguồn đặt lịch.
+ */
+export function bookingSourceLabel(source: BookingSource): string {
+  switch (source) {
+    case "online":
+      return "Đặt trực tuyến";
+    case "phone":
+      return "Qua điện thoại";
+    case "walk_in":
+      return "Đến trực tiếp";
+    case "referral":
+      return "Giới thiệu";
+    default:
+      return "Đặt tại phòng khám";
+  }
+}
+
+/**
+ * Dịch chuyển ngày YYYY-MM-DD theo chế độ xem Ngày / Tuần / Tháng.
+ */
+export function shiftIsoDate(
+  isoDate: string,
+  mode: AppointmentCalendarMode,
+  direction: -1 | 1
+): string {
+  const current = parseIsoDate(isoDate);
+  if (mode === "day") {
+    return toIsoDate(addDays(current, direction));
+  }
+  if (mode === "month") {
+    const next = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + direction, 1));
+    return toIsoDate(next);
+  }
+  return toIsoDate(addDays(current, direction * 7));
+}
+
+/**
+ * Tách nhãn cột lịch thành 2 dòng: Thứ (Thứ 2..Chủ nhật) và DD/MM kèm cờ hôm nay.
+ */
+export function formatDayHeaderParts(isoDate: string): CalendarDayHeaderParts {
+  const date = parseIsoDate(isoDate);
+  const weekdayMap = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
+  const weekday = weekdayMap[date.getUTCDay()] ?? "";
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return {
+    weekday,
+    dayMonth: `${day}/${month}`,
+    isToday: isoDate === getTodayLocalIsoDate()
+  };
+}
+
+export const appointmentCalendarDays: AppointmentCalendarDay[] = buildAppointmentDateRange(
+  "week",
+  getTodayLocalIsoDate()
+).days;
 
 export const appointmentCalendarHours = Array.from({ length: 13 }, (_, index) =>
   `${String(index + 8).padStart(2, "0")}:00`
@@ -97,7 +201,7 @@ export function buildAppointmentDateRange(mode: AppointmentCalendarMode, selecte
       from: iso,
       to: iso,
       days: [{ date: iso, label: formatDayLabel(date) }],
-      label: formatRangeLabel(date, date)
+      label: formatShortDate(date)
     };
   }
 
@@ -187,7 +291,7 @@ export function buildAppointmentCalendarRows(
         .filter((appointment) => appointment.date === day.date && appointment.startTime.slice(0, 2) === hour.slice(0, 2))
         .map((appointment) => ({
           appointment,
-          title: `${appointment.staffName} · ${appointment.serviceName} · ${appointment.startTime}`,
+          title: `${formatTimeShort(appointment.startTime)} · ${appointment.patientName}`,
           tone: appointmentStatusTone(appointment.status)
         }))
     }))
@@ -195,25 +299,51 @@ export function buildAppointmentCalendarRows(
 }
 
 export function buildAppointmentDetail(appointment: Appointment): AppointmentDetail {
+  const startShort = formatTimeShort(appointment.startTime);
+  const endShort = formatTimeShort(appointment.endTime);
+
   return {
-    title: `Lịch hẹn #${appointment.id.toUpperCase()}`,
+    title: `Lịch hẹn ${formatShortAppointmentId(appointment.id)}`,
     statusLabel: appointmentStatusLabel(appointment.status),
     tone: appointmentStatusTone(appointment.status),
     sections: [
       { label: "Bệnh nhân", value: appointment.patientName },
-      { label: "Số điện thoại", value: appointment.patientPhone },
+      { label: "Số điện thoại", value: formatPhoneVn(appointment.patientPhone) },
       { label: "Dịch vụ khám", value: appointment.serviceName },
       { label: "Bác sĩ phụ trách", value: appointment.staffName },
-      { label: "Thời gian khám", value: `${appointment.date} · ${appointment.startTime} - ${appointment.endTime}` }
+      {
+        label: "Thời gian khám",
+        value: `${formatIsoDateVn(appointment.date)} · ${startShort} – ${endShort}`
+      },
+      { label: "Nguồn đặt lịch", value: bookingSourceLabel(appointment.source) }
     ],
     timeline: buildTimeline(appointment),
-    note: appointment.notes || "Chưa có ghi chú nội bộ.",
+    note: appointment.notes?.trim() || "Chưa có ghi chú nội bộ.",
     actions: buildActions(appointment.status)
   };
 }
 
 function buildTimeline(appointment: Appointment): AppointmentTimelineStep[] {
   const status = appointment.status;
+  const isTerminalCancelled = status === "cancelled" || status === "no_show";
+
+  if (isTerminalCancelled) {
+    return [
+      {
+        label: "Đã đặt lịch",
+        value: formatShortDateTime(appointment.createdAt),
+        tone: "success",
+        active: true
+      },
+      {
+        label: status === "cancelled" ? "Đã hủy lịch hẹn" : "Đánh dấu vắng mặt",
+        value: formatShortDateTime(appointment.updatedAt),
+        tone: status === "cancelled" ? "cancelled" : "noShow",
+        active: true
+      }
+    ];
+  }
+
   return [
     {
       label: "Đã đặt lịch",
@@ -235,9 +365,9 @@ function buildTimeline(appointment: Appointment): AppointmentTimelineStep[] {
     },
     {
       label: "Đang khám",
-      value: status === "in_progress" ? "Hiện tại" : "—",
-      tone: status === "in_progress" ? "checkedIn" : "muted",
-      active: status === "in_progress"
+      value: status === "in_progress" ? "Hiện tại" : status === "completed" ? "Đã xong" : "—",
+      tone: status === "in_progress" ? "checkedIn" : status === "completed" ? "success" : "muted",
+      active: status === "in_progress" || status === "completed"
     },
     {
       label: "Hoàn thành",
@@ -251,10 +381,9 @@ function buildTimeline(appointment: Appointment): AppointmentTimelineStep[] {
 function buildActions(status: AppointmentStatus): AppointmentAction[] {
   return [
     { label: "Xác nhận lịch hẹn", status: "confirmed", variant: "primary", enabled: status === "waiting" },
-    { label: "Tiếp nhận bệnh nhân", status: "in_progress", variant: "secondary", enabled: status === "confirmed" },
-    { label: "Hoàn thành khám", status: "completed", variant: "secondary", enabled: status === "in_progress" },
+    { label: "Tiếp nhận bệnh nhân", status: "in_progress", variant: "primary", enabled: status === "confirmed" },
+    { label: "Hoàn thành khám", status: "completed", variant: "primary", enabled: status === "in_progress" },
     { label: "Đánh dấu vắng mặt", status: "no_show", variant: "danger", enabled: status === "waiting" || status === "confirmed" },
-    { label: "Đổi lịch hẹn", variant: "ghost", enabled: false },
     { label: "Hủy lịch hẹn", status: "cancelled", variant: "secondary", enabled: status === "waiting" || status === "confirmed" }
   ];
 }
@@ -265,17 +394,20 @@ function formatShortDateTime(value: string): string {
     return value;
   }
 
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(date);
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${hours}:${minutes} ${day}/${month}`;
 }
 
 function parseIsoDate(value: string): Date {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(date.getTime()) ? new Date("2026-05-18T00:00:00.000Z") : date;
+  const trimmed = value?.trim();
+  const date = trimmed ? new Date(`${trimmed}T00:00:00.000Z`) : new Date(NaN);
+  if (!Number.isNaN(date.getTime())) {
+    return date;
+  }
+  return new Date(`${getTodayLocalIsoDate()}T00:00:00.000Z`);
 }
 
 function addDays(value: Date, days: number): Date {
@@ -298,27 +430,23 @@ function toIsoDate(value: Date): string {
 }
 
 function formatDayLabel(value: Date): string {
-  return new Intl.DateTimeFormat("vi-VN", {
-    weekday: "short",
-    day: "2-digit"
-  }).format(value);
+  const weekdayMap = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  const day = String(value.getUTCDate()).padStart(2, "0");
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  return `${weekdayMap[value.getUTCDay()]} ${day}/${month}`;
 }
 
 function formatRangeLabel(from: Date, to: Date): string {
-  return `${formatShortDate(from)} - ${formatShortDate(to)}`;
+  return `${formatShortDate(from)} – ${formatShortDate(to)}`;
 }
 
 function formatMonthLabel(value: Date): string {
-  return new Intl.DateTimeFormat("vi-VN", {
-    month: "2-digit",
-    year: "numeric"
-  }).format(value);
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  return `Tháng ${month}/${value.getUTCFullYear()}`;
 }
 
 function formatShortDate(value: Date): string {
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric"
-  }).format(value);
+  const day = String(value.getUTCDate()).padStart(2, "0");
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${value.getUTCFullYear()}`;
 }

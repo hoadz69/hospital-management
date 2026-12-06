@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
-import { Building2, ChevronRight, ExternalLink, HeartPulse, Menu, X } from "lucide-vue-next";
+import {
+  ArrowLeft,
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  HeartPulse,
+  Menu,
+  X
+} from "lucide-vue-next";
 import { clinicAdminNavGroups, publicWebsitePreviewUrl } from "../components/clinicNavigation";
 import { clinicRealtimeService } from "../services/clinicRealtimeService";
 
 const route = useRoute();
 const sidebarOpen = ref(false);
+const websiteGroupExpanded = ref(true);
+const isBrowserOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
 
 const clinicDisplayName = "Phòng khám Đa khoa An Tâm";
 const topbarTitle = computed(() => route.meta.title ?? "Quản trị Phòng khám");
@@ -14,22 +25,64 @@ const topbarSubtitle = computed(() => route.meta.subtitle ?? "");
 const isDashboardRoute = computed(() => route.path === "/dashboard");
 
 const realtimeBadge = computed(() => {
+  if (!isBrowserOnline.value) {
+    return {
+      label: "Mất kết nối mạng",
+      tone: "danger" as const,
+      tooltip: "Trình duyệt đang ngoại tuyến. Vui lòng kiểm tra kết nối internet để đồng bộ dữ liệu."
+    };
+  }
+
   const state = clinicRealtimeService.connectionState.value;
   if (state === "connected") {
-    return { label: "Đang trực tuyến", tone: "live" as const };
+    return {
+      label: "Đồng bộ trực tiếp",
+      tone: "live" as const,
+      tooltip: "Đang kết nối đồng bộ thời gian thực với hệ thống phòng khám."
+    };
   }
+
   if (state === "connecting" || state === "reconnecting") {
-    return { label: "Đang kết nối...", tone: "connecting" as const };
+    return {
+      label: "Đang kết nối...",
+      tone: "connecting" as const,
+      tooltip: "Đang thiết lập kênh đồng bộ thời gian thực..."
+    };
   }
-  return { label: "Ngoại tuyến", tone: "offline" as const };
+
+  return {
+    label: "Đồng bộ tiêu chuẩn",
+    tone: "standard" as const,
+    tooltip: "Hệ thống đang hoạt động bình thường ở chế độ đồng bộ tiêu chuẩn."
+  };
 });
+
+function handleOnline() {
+  isBrowserOnline.value = true;
+}
+
+function handleOffline() {
+  isBrowserOnline.value = false;
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && sidebarOpen.value) {
+    closeSidebar();
+  }
+}
 
 onMounted(() => {
   void clinicRealtimeService.start();
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  window.addEventListener("keydown", handleKeydown);
 });
 
 onUnmounted(() => {
   void clinicRealtimeService.stop();
+  window.removeEventListener("online", handleOnline);
+  window.removeEventListener("offline", handleOffline);
+  window.removeEventListener("keydown", handleKeydown);
 });
 
 function toggleSidebar() {
@@ -40,15 +93,36 @@ function closeSidebar() {
   sidebarOpen.value = false;
 }
 
+function toggleWebsiteGroup() {
+  websiteGroupExpanded.value = !websiteGroupExpanded.value;
+}
+
+function isGroupExpanded(groupId: string): boolean {
+  if (groupId !== "website") {
+    return true;
+  }
+  return websiteGroupExpanded.value;
+}
+
 watch(
   () => route.fullPath,
-  () => closeSidebar()
+  () => {
+    closeSidebar();
+    if (route.path.startsWith("/website")) {
+      websiteGroupExpanded.value = true;
+    }
+  }
 );
 </script>
 
 <template>
   <div class="clinic-layout" :class="{ 'clinic-layout--nav-open': sidebarOpen }">
-    <aside class="clinic-sidebar" :class="{ 'clinic-sidebar--open': sidebarOpen }" aria-label="Thanh điều hướng quản trị phòng khám">
+    <aside
+      id="clinic-admin-sidebar"
+      class="clinic-sidebar"
+      :class="{ 'clinic-sidebar--open': sidebarOpen }"
+      aria-label="Thanh điều hướng quản trị phòng khám"
+    >
       <div class="brand-block">
         <span class="brand-mark" aria-hidden="true">
           <HeartPulse :size="18" :stroke-width="2.2" />
@@ -63,18 +137,46 @@ watch(
       </div>
 
       <nav class="sidebar-nav" aria-label="Danh mục chức năng">
-        <div v-for="group in clinicAdminNavGroups" :key="group.id" class="nav-group">
-          <p v-if="group.title" class="nav-group-title">{{ group.title }}</p>
-          <template v-for="item in group.items" :key="item.to">
-            <RouterLink v-if="item.enabled" class="nav-item" :to="item.to" @click="closeSidebar">
-              <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
-              <strong>{{ item.label }}</strong>
-            </RouterLink>
-            <span v-else class="nav-item nav-item--disabled" :title="`${item.label} sẽ sớm khả dụng`">
-              <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
-              <strong>{{ item.label }}</strong>
-            </span>
-          </template>
+        <div
+          v-for="group in clinicAdminNavGroups"
+          :key="group.id"
+          class="nav-group"
+          :class="{ 'nav-group--collapsible': group.id === 'website' }"
+        >
+          <button
+            v-if="group.id === 'website' && group.title"
+            type="button"
+            class="nav-group-toggle"
+            :aria-expanded="websiteGroupExpanded"
+            aria-controls="sidebar-group-website"
+            @click="toggleWebsiteGroup"
+          >
+            <span>{{ group.title }}</span>
+            <ChevronDown
+              :size="14"
+              class="nav-group-chevron"
+              :class="{ 'is-collapsed': !websiteGroupExpanded }"
+              aria-hidden="true"
+            />
+          </button>
+          <p v-else-if="group.title" class="nav-group-title">{{ group.title }}</p>
+
+          <div
+            v-show="isGroupExpanded(group.id)"
+            :id="group.id === 'website' ? 'sidebar-group-website' : undefined"
+            class="nav-group-items"
+          >
+            <template v-for="item in group.items" :key="item.to">
+              <RouterLink v-if="item.enabled" class="nav-item" :to="item.to" @click="closeSidebar">
+                <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.85" aria-hidden="true" />
+                <strong>{{ item.label }}</strong>
+              </RouterLink>
+              <span v-else class="nav-item nav-item--disabled" :title="`${item.label} sẽ sớm khả dụng`">
+                <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.85" aria-hidden="true" />
+                <strong>{{ item.label }}</strong>
+              </span>
+            </template>
+          </div>
         </div>
       </nav>
 
@@ -95,17 +197,28 @@ watch(
 
     <div class="clinic-main">
       <header class="clinic-topbar">
-        <button class="menu-button" type="button" :aria-expanded="sidebarOpen" aria-label="Mở danh mục quản trị" @click="toggleSidebar">
+        <button
+          class="menu-button"
+          type="button"
+          aria-controls="clinic-admin-sidebar"
+          :aria-expanded="sidebarOpen"
+          aria-label="Mở danh mục quản trị"
+          @click="toggleSidebar"
+        >
           <Menu :size="18" :stroke-width="2" aria-hidden="true" />
           <span>Danh mục</span>
         </button>
 
         <div class="topbar-heading">
-          <nav v-if="!isDashboardRoute" class="topbar-breadcrumb" aria-label="Đường dẫn trang">
+          <nav v-if="!isDashboardRoute" class="topbar-breadcrumb topbar-breadcrumb--desktop" aria-label="Đường dẫn trang">
             <RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink>
             <ChevronRight :size="13" aria-hidden="true" />
             <span aria-current="page">{{ topbarTitle }}</span>
           </nav>
+          <RouterLink v-if="!isDashboardRoute" to="/dashboard" class="topbar-back-mobile">
+            <ArrowLeft :size="13" :stroke-width="2.2" aria-hidden="true" />
+            <span>Tổng quan</span>
+          </RouterLink>
           <h1>{{ topbarTitle }}</h1>
           <p v-if="topbarSubtitle">{{ topbarSubtitle }}</p>
         </div>
@@ -116,8 +229,8 @@ watch(
             :class="`realtime-pill--${realtimeBadge.tone}`"
             role="status"
             aria-live="polite"
-            :aria-label="`Trạng thái kết nối: ${realtimeBadge.label}`"
-            :title="`Trạng thái kết nối: ${realtimeBadge.label}`"
+            :aria-label="`Trạng thái hệ thống: ${realtimeBadge.label}`"
+            :title="realtimeBadge.tooltip"
           >
             <span class="realtime-dot" aria-hidden="true"></span>
             <span class="realtime-label">{{ realtimeBadge.label }}</span>
@@ -128,7 +241,18 @@ watch(
             <strong>{{ clinicDisplayName }}</strong>
           </div>
 
-          <span class="user-avatar" title="Quản trị viên phòng khám" aria-label="Quản trị viên phòng khám">QT</span>
+          <span
+            class="user-avatar"
+            :title="`Quản trị viên phòng khám · ${realtimeBadge.label}`"
+            :aria-label="`Quản trị viên phòng khám · Trạng thái: ${realtimeBadge.label}`"
+          >
+            QT
+            <span
+              class="avatar-status-dot"
+              :class="`avatar-status-dot--${realtimeBadge.tone}`"
+              aria-hidden="true"
+            ></span>
+          </span>
         </div>
       </header>
 
@@ -143,7 +267,7 @@ watch(
 .clinic-layout {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   background: var(--color-surface-page, #F8FAFC);
   color: var(--color-text-primary, #0F172A);
 }
@@ -155,7 +279,7 @@ watch(
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 20px 14px 16px;
+  padding: 16px 12px 14px;
   background: var(--color-admin-sidebar, #0F172A);
   color: #F8FAFC;
   border-right: 1px solid rgba(148, 163, 184, 0.14);
@@ -167,9 +291,9 @@ watch(
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px 16px;
+  padding: 2px 8px 14px;
   margin-bottom: 6px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .brand-mark {
@@ -209,8 +333,8 @@ watch(
 .sidebar-close-btn {
   display: none;
   margin-left: auto;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
@@ -225,8 +349,27 @@ watch(
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 8px 4px 8px 0;
+  gap: 12px;
+  padding: 4px 4px 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.26);
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
 }
 
 .nav-group {
@@ -234,8 +377,13 @@ watch(
   gap: 3px;
 }
 
+.nav-group-items {
+  display: grid;
+  gap: 2px;
+}
+
 .nav-group-title {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   padding: 0 10px;
   color: #94A3B8;
   font-size: 10.5px;
@@ -244,27 +392,69 @@ watch(
   text-transform: uppercase;
 }
 
+.nav-group-toggle {
+  width: 100%;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  border-radius: 7px;
+  padding: 2px 10px;
+  background: transparent;
+  color: #94A3B8;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.nav-group-toggle:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #E2E8F0;
+}
+
+.nav-group-chevron {
+  flex: 0 0 auto;
+  transition: transform 160ms ease;
+}
+
+.nav-group-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
 .nav-item {
-  min-height: 36px;
+  position: relative;
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 9px;
-  padding: 0 11px;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  padding: 0 10px 0 9px;
   color: #CBD5E1;
   font-size: 13px;
   line-height: 18px;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .nav-item:hover:not(.router-link-active):not(.nav-item--disabled) {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.06);
   color: #FFFFFF;
 }
 
 .nav-icon {
   flex: 0 0 auto;
-  opacity: 0.85;
+  color: #94A3B8;
+  transition: color 140ms ease;
+}
+
+.nav-item:hover .nav-icon {
+  color: #E2E8F0;
 }
 
 .nav-item strong {
@@ -277,19 +467,19 @@ watch(
 
 .nav-item.router-link-active,
 .nav-item.router-link-exact-active {
-  background: #0D9488;
+  background: rgba(13, 148, 136, 0.22);
+  border-left-color: #14B8A6;
   color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.32);
 }
 
 .nav-item.router-link-active .nav-icon,
 .nav-item.router-link-exact-active .nav-icon {
-  opacity: 1;
+  color: #2DD4BF;
 }
 
 .nav-item.router-link-active strong,
 .nav-item.router-link-exact-active strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .nav-item--disabled {
@@ -299,9 +489,9 @@ watch(
 
 .sidebar-footer {
   flex: 0 0 auto;
-  padding-top: 12px;
-  margin-top: 8px;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 10px;
+  margin-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .preview-site-link {
@@ -317,11 +507,12 @@ watch(
   color: #5EEAD4;
   font-size: 12.5px;
   font-weight: 600;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .preview-site-link:hover {
   background: rgba(13, 148, 136, 0.28);
+  border-color: rgba(45, 212, 191, 0.55);
   color: #FFFFFF;
 }
 
@@ -336,14 +527,15 @@ watch(
   top: 0;
   z-index: 20;
   min-width: 0;
-  min-height: 68px;
+  min-height: 66px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
-  padding: 12px 24px;
-  background: var(--color-surface-elevated, #FFFFFF);
+  padding: 10px 24px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
 }
 
 .topbar-heading {
@@ -380,6 +572,21 @@ watch(
   white-space: nowrap;
 }
 
+.topbar-back-mobile {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  color: #0D9488;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.topbar-back-mobile:hover {
+  color: #0F766E;
+}
+
 .topbar-heading h1 {
   margin: 0;
   color: var(--color-text-primary, #0F172A);
@@ -403,11 +610,11 @@ watch(
 
 .menu-button {
   display: none;
-  min-height: 36px;
+  min-height: 38px;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--color-border-subtle, #E2E8F0);
-  border-radius: 9px;
+  border: 1px solid var(--color-input-border, #CBD5E1);
+  border-radius: 10px;
   padding: 0 12px;
   background: #FFFFFF;
   color: var(--color-text-primary, #0F172A);
@@ -415,6 +622,13 @@ watch(
   font-weight: 600;
   cursor: pointer;
   flex: 0 0 auto;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.menu-button:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
 }
 
 .topbar-status-group {
@@ -429,12 +643,12 @@ watch(
   min-height: 30px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  gap: 7px;
+  border: 1px solid #CCFBF1;
   border-radius: 999px;
   padding: 0 12px;
-  background: #F8FAFC;
-  color: var(--color-text-secondary, #475569);
+  background: #F0FDFA;
+  color: #0F766E;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -446,7 +660,7 @@ watch(
   height: 7px;
   flex: 0 0 auto;
   border-radius: 999px;
-  background: #94A3B8;
+  background: #14B8A6;
 }
 
 .realtime-pill--live {
@@ -457,6 +671,7 @@ watch(
 
 .realtime-pill--live .realtime-dot {
   background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 }
 
 .realtime-pill--connecting {
@@ -469,15 +684,29 @@ watch(
   background: #F59E0B;
 }
 
-.realtime-pill--offline {
-  border-color: #E2E8F0;
-  background: #F1F5F9;
-  color: #64748B;
+.realtime-pill--standard {
+  border-color: #CCFBF1;
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.realtime-pill--standard .realtime-dot {
+  background: #14B8A6;
+}
+
+.realtime-pill--danger {
+  border-color: #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+.realtime-pill--danger .realtime-dot {
+  background: #DC2626;
 }
 
 .tenant-pill {
   min-height: 32px;
-  max-width: 300px;
+  max-width: 280px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -503,6 +732,7 @@ watch(
 }
 
 .user-avatar {
+  position: relative;
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
@@ -513,6 +743,35 @@ watch(
   color: #FFFFFF;
   font-size: 12px;
   font-weight: 700;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+}
+
+.avatar-status-dot {
+  display: none;
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  background: #14B8A6;
+}
+
+.avatar-status-dot--live {
+  background: #10B981;
+}
+
+.avatar-status-dot--connecting {
+  background: #F59E0B;
+}
+
+.avatar-status-dot--standard {
+  background: #14B8A6;
+}
+
+.avatar-status-dot--danger {
+  background: #DC2626;
 }
 
 .clinic-content {
@@ -528,15 +787,25 @@ watch(
   backdrop-filter: blur(2px);
 }
 
+.nav-item:focus-visible,
+.nav-group-toggle:focus-visible,
+.preview-site-link:focus-visible,
+.menu-button:focus-visible,
+.sidebar-close-btn:focus-visible,
+.topbar-back-mobile:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.26));
+}
+
 @media (max-width: 1279px) {
   .tenant-pill {
-    max-width: 220px;
+    max-width: 210px;
   }
 }
 
 @media (max-width: 1180px) {
   .tenant-pill {
-    max-width: 180px;
+    max-width: 170px;
   }
 }
 
@@ -593,6 +862,14 @@ watch(
     display: none;
   }
 
+  .topbar-breadcrumb--desktop {
+    display: none;
+  }
+
+  .topbar-back-mobile {
+    display: inline-flex;
+  }
+
   .tenant-pill {
     display: none;
   }
@@ -613,20 +890,17 @@ watch(
   }
 
   .realtime-pill {
-    width: 32px;
-    height: 32px;
-    min-height: 32px;
-    padding: 0;
-    justify-content: center;
+    display: none;
   }
 
-  .realtime-label {
-    display: none;
+  .avatar-status-dot {
+    display: block;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clinic-sidebar {
+  .clinic-sidebar,
+  .nav-group-chevron {
     transition: none;
   }
 }

@@ -27,9 +27,9 @@ export type DashboardQuickAction = {
 
 export const dashboardKpis: DashboardKpi[] = [
   { label: "Lịch hẹn hôm nay", value: "47", meta: "+8 so với hôm qua", tone: "primary" },
-  { label: "Chờ xác nhận", value: "12", meta: "Cần xác nhận", tone: "warning" },
-  { label: "Doanh thu hôm nay", value: "32,4 tr", meta: "+18% so với tuần trước", tone: "success" },
-  { label: "Tỷ lệ vắng mặt", value: "3,2%", meta: "Mục tiêu < 5%", tone: "danger" },
+  { label: "Chờ xác nhận", value: "12", meta: "Cần lễ tân duyệt", tone: "warning" },
+  { label: "Doanh thu hôm nay", value: "32,4 tr ₫", meta: "+18% so với tuần trước", tone: "success" },
+  { label: "Tỷ lệ vắng mặt", value: "3,2%", meta: "Đạt mục tiêu (< 5%)", tone: "success" },
   { label: "Bệnh nhân mới", value: "8", meta: "Trong tuần này", tone: "accent" },
   { label: "Bác sĩ đang trực", value: "14/18", meta: "78% đang làm việc", tone: "specialty" }
 ];
@@ -55,9 +55,9 @@ export const recentPatientRows: RecentPatientRow[] = [
 ];
 
 export const dashboardQuickActions: DashboardQuickAction[] = [
-  { label: "+ Tạo lịch hẹn mới", to: "/appointments" },
+  { label: "Tạo lịch hẹn mới", to: "/appointments?create=1" },
   { label: "Hồ sơ bệnh nhân", to: "/patients" },
-  { label: "+ Thêm bác sĩ", to: "/staff/new" },
+  { label: "Thêm bác sĩ", to: "/staff/new" },
   { label: "Báo cáo doanh thu", to: "/reports" },
   { label: "Cập nhật Slider", to: "/website/sliders" },
   { label: "Kho giao diện mẫu", to: "/website/templates" }

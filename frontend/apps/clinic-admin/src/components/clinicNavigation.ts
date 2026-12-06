@@ -32,7 +32,7 @@ export type ClinicNavItem = {
 };
 
 /**
- * Nhóm điều hướng phân tách rõ Tổng quan, Website phòng khám và Vận hành phòng khám.
+ * Nhóm điều hướng phân tách rõ Tổng quan, Vận hành phòng khám và Website phòng khám.
  */
 export type ClinicNavGroup = {
   id: string;
@@ -47,26 +47,13 @@ export const publicWebsitePreviewUrl = import.meta.env.VITE_PUBLIC_WEB_URL ?? "h
 
 /**
  * Danh sách nhóm điều hướng tiếng Việt có dấu chuẩn cho phân hệ Quản trị Phòng khám.
+ * Ưu tiên đưa nhóm Vận hành phòng khám lên ngay sau Tổng quan để bác sĩ/lễ tân thao tác nhanh.
  */
 export const clinicAdminNavGroups: ClinicNavGroup[] = [
   {
     id: "overview",
     items: [
       { icon: LayoutDashboard, label: "Tổng quan vận hành", to: "/dashboard", enabled: true }
-    ]
-  },
-  {
-    id: "website",
-    title: "Website phòng khám",
-    items: [
-      { icon: Globe, label: "Thiết kế Website", to: websiteBuilderRoutePaths.builder, enabled: true },
-      { icon: ListTree, label: "Menu & Nội dung", to: websiteBuilderRoutePaths.menuContent, enabled: true },
-      { icon: Palette, label: "Thương hiệu & Logo", to: websiteBuilderRoutePaths.brandLogo, enabled: true },
-      { icon: Images, label: "Slider trang chủ", to: websiteBuilderRoutePaths.sliders, enabled: true },
-      { icon: LayoutTemplate, label: "Kho giao diện mẫu", to: websiteBuilderRoutePaths.templates, enabled: true },
-      { icon: Link2, label: "Tên miền", to: websiteBuilderRoutePaths.domains, enabled: true },
-      { icon: History, label: "Lịch sử xuất bản", to: websiteBuilderRoutePaths.publishHistory, enabled: true },
-      { icon: Settings2, label: "Cài đặt Website", to: "/website/settings-legacy", enabled: true }
     ]
   },
   {
@@ -82,6 +69,20 @@ export const clinicAdminNavGroups: ClinicNavGroup[] = [
       { icon: BarChart3, label: "Báo cáo thống kê", to: "/reports", enabled: true },
       { icon: Bell, label: "Thông báo", to: "/notifications", enabled: true },
       { icon: Settings, label: "Cài đặt hệ thống", to: "/settings", enabled: true }
+    ]
+  },
+  {
+    id: "website",
+    title: "Website phòng khám",
+    items: [
+      { icon: Globe, label: "Thiết kế Website", to: websiteBuilderRoutePaths.builder, enabled: true },
+      { icon: ListTree, label: "Menu & Nội dung", to: websiteBuilderRoutePaths.menuContent, enabled: true },
+      { icon: Palette, label: "Thương hiệu & Logo", to: websiteBuilderRoutePaths.brandLogo, enabled: true },
+      { icon: Images, label: "Slider trang chủ", to: websiteBuilderRoutePaths.sliders, enabled: true },
+      { icon: LayoutTemplate, label: "Kho giao diện mẫu", to: websiteBuilderRoutePaths.templates, enabled: true },
+      { icon: Link2, label: "Tên miền", to: websiteBuilderRoutePaths.domains, enabled: true },
+      { icon: History, label: "Lịch sử xuất bản", to: websiteBuilderRoutePaths.publishHistory, enabled: true },
+      { icon: Settings2, label: "Cài đặt Website", to: "/website/settings-legacy", enabled: true }
     ]
   }
 ];
