@@ -7,10 +7,44 @@ import type {
   AppointmentStatusAuditListResponse,
   BookingSource,
   CancelTenantNotificationDeliveryOutboxRequest,
+  ClinicInvoice,
+  ClinicInvoiceLineItem,
+  ClinicInvoiceListQuery,
+  ClinicInvoiceListResponse,
+  ClinicInvoiceStatus,
+  ClinicPayment,
+  ClinicPaymentListQuery,
+  ClinicPaymentListResponse,
+  ClinicPaymentMethod,
+  ClinicPaymentSettlementResponse,
+  ClinicPaymentStatus,
+  ClinicRevenueBar,
+  ClinicRevenueRange,
+  ClinicRevenueSummaryResponse,
   ClinicService,
+  ClinicalPrescription,
+  ClinicalPrescriptionItem,
+  ClinicalPrescriptionStatus,
+  ClinicalRecordAttachment,
+  ClinicalRecordDetail,
+  ClinicalRecordListQuery,
+  ClinicalRecordListResponse,
+  ClinicalRecordStatus,
+  ClinicalRecordSummary,
+  CollectClinicPaymentRequest,
+  CompleteClinicPaymentRefundRequest,
   CreateAppointmentRequest,
+  CreateClinicInvoiceRequest,
+  CreateClinicalPrescriptionRequest,
+  CreateClinicalRecordAttachmentRequest,
+  CreateClinicalRecordRequest,
   CreatePatientRequest,
   CreateStaffRequest,
+  DashboardKpiSummary,
+  DashboardOverviewResponse,
+  DashboardRecentPatient,
+  DashboardTimelineSlot,
+  DashboardTimelineTone,
   Patient,
   MarkTenantNotificationsReadRequest,
   MarkTenantNotificationsReadResponse,
@@ -34,6 +68,7 @@ import type {
   PatientGender,
   PatientAppointmentAction,
   PatientAppointmentStatusGroup,
+  RequestClinicPaymentRefundRequest,
   RetryTenantNotificationDeliveryOutboxRequest,
   RegisterTenantNotificationTestProbeRequest,
   ReportExportListResponse,
@@ -45,15 +80,10 @@ import type {
   RegisterPatientPortalActionRequest,
   PatientProfileAccessAudit,
   PatientProfileAccessAuditListResponse,
-  UpdatePatientEmergencyContactRequest,
-  UpdatePatientInsuranceRequest,
-  UpdatePatientMedicalBackgroundRequest,
-  PatientListResponse,
-  PatientListQuery,
-  PatientStatus,
   ServiceCategory,
   ServiceListResponse,
   ServiceStatus,
+  SignClinicalRecordRequest,
   StaffListResponse,
   StaffMember,
   StaffRole,
@@ -73,12 +103,21 @@ import type {
   TenantNotificationTestProbeResponse,
   TenantNotificationTone,
   TenantNotificationType,
+  TenantSystemSettings,
+  UpdateClinicalRecordRequest,
+  UpdatePatientEmergencyContactRequest,
+  UpdatePatientInsuranceRequest,
+  UpdatePatientMedicalBackgroundRequest,
+  PatientListResponse,
+  PatientListQuery,
+  PatientStatus,
   UpdateTenantNotificationPreferencesRequest,
   UpdateTenantNotificationPreferencesResponse,
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
-  UpsertServiceRequest
+  UpsertServiceRequest,
+  UpsertTenantSystemSettingsRequest
 } from "@clinic-saas/shared-types";
 import type { HttpHeaderSource } from "./httpClient";
 import { createClinicHttpClient, type ClinicTenantContext } from "./clinic";
@@ -296,6 +335,39 @@ export type ClinicOperationsClient = {
   updatePatientInsurance(patientId: string, request: UpdatePatientInsuranceRequest): Promise<Patient>;
   updatePatientEmergencyContact(patientId: string, request: UpdatePatientEmergencyContactRequest): Promise<Patient>;
   updatePatientMedicalBackground(patientId: string, request: UpdatePatientMedicalBackgroundRequest): Promise<Patient>;
+  listClinicalRecords(query?: ClinicalRecordListQuery): Promise<ClinicalRecordListResponse>;
+  getClinicalRecord(recordId: string): Promise<ClinicalRecordDetail>;
+  createClinicalRecord(request: CreateClinicalRecordRequest): Promise<ClinicalRecordDetail>;
+  updateClinicalRecord(recordId: string, request: UpdateClinicalRecordRequest): Promise<ClinicalRecordDetail>;
+  signClinicalRecord(recordId: string, request: SignClinicalRecordRequest): Promise<ClinicalRecordDetail>;
+  createClinicalPrescription(
+    recordId: string,
+    request: CreateClinicalPrescriptionRequest
+  ): Promise<ClinicalPrescription>;
+  createClinicalRecordAttachment(
+    recordId: string,
+    request: CreateClinicalRecordAttachmentRequest
+  ): Promise<ClinicalRecordAttachment>;
+  listClinicInvoices(query?: ClinicInvoiceListQuery): Promise<ClinicInvoiceListResponse>;
+  getClinicInvoice(invoiceId: string): Promise<ClinicInvoice>;
+  createClinicInvoice(request: CreateClinicInvoiceRequest): Promise<ClinicInvoice>;
+  listClinicPayments(query?: ClinicPaymentListQuery): Promise<ClinicPaymentListResponse>;
+  collectClinicPayment(
+    invoiceId: string,
+    request: CollectClinicPaymentRequest
+  ): Promise<ClinicPaymentSettlementResponse>;
+  requestClinicPaymentRefund(
+    paymentId: string,
+    request: RequestClinicPaymentRefundRequest
+  ): Promise<ClinicPayment>;
+  completeClinicPaymentRefund(
+    paymentId: string,
+    request?: CompleteClinicPaymentRefundRequest
+  ): Promise<ClinicPaymentSettlementResponse>;
+  getClinicBillingRevenue(range?: ClinicRevenueRange): Promise<ClinicRevenueSummaryResponse>;
+  getDashboardOverview(): Promise<DashboardOverviewResponse>;
+  getSystemSettings(): Promise<TenantSystemSettings>;
+  updateSystemSettings(request: UpsertTenantSystemSettingsRequest): Promise<TenantSystemSettings>;
 };
 
 function resolveTenantId(source: ClinicTenantContext): string {
@@ -1008,6 +1080,405 @@ function adaptPatient(raw: BackendPatient): Patient {
   };
 }
 
+function toBoolean(value: unknown, fallback = false): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function toClinicalRecordStatus(value: unknown): ClinicalRecordStatus {
+  const status = toString(value, "draft");
+  return status === "draft" || status === "in_review" || status === "signed" || status === "amended"
+    ? status
+    : "draft";
+}
+
+function toClinicalPrescriptionStatus(value: unknown): ClinicalPrescriptionStatus {
+  const status = toString(value, "active");
+  return status === "draft" || status === "active" || status === "dispensed" || status === "cancelled"
+    ? status
+    : "active";
+}
+
+function toClinicInvoiceStatus(value: unknown): ClinicInvoiceStatus {
+  const status = toString(value, "pending");
+  return status === "pending" ||
+    status === "paid" ||
+    status === "partially_paid" ||
+    status === "overdue" ||
+    status === "refunded" ||
+    status === "void"
+    ? status
+    : "pending";
+}
+
+function toClinicPaymentMethod(value: unknown): ClinicPaymentMethod {
+  const method = toString(value, "Cash");
+  return method === "Cash" ||
+    method === "VietQR" ||
+    method === "VNPay" ||
+    method === "MoMo" ||
+    method === "Card" ||
+    method === "Insurance"
+    ? method
+    : "Cash";
+}
+
+function toClinicPaymentStatus(value: unknown): ClinicPaymentStatus {
+  const status = toString(value, "matched");
+  return status === "matched" || status === "pending" || status === "refund_requested" || status === "refunded"
+    ? status
+    : "matched";
+}
+
+function toClinicRevenueRange(value: unknown): ClinicRevenueRange {
+  const range = toString(value, "30d");
+  return range === "7d" || range === "30d" || range === "90d" || range === "12m" ? range : "30d";
+}
+
+function toDashboardTimelineTone(value: unknown): DashboardTimelineTone {
+  const tone = toString(value, "confirmed");
+  return tone === "confirmed" || tone === "checkedIn" || tone === "pending" || tone === "noShow"
+    ? tone
+    : "confirmed";
+}
+
+function buildClinicalRecordQuery(query?: ClinicalRecordListQuery): string {
+  const params = new URLSearchParams();
+  if (query?.patientId && query.patientId.trim() !== "") {
+    params.set("patientId", query.patientId.trim());
+  }
+
+  if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
+    params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function buildClinicInvoiceQuery(query?: ClinicInvoiceListQuery): string {
+  const params = new URLSearchParams();
+  if (query?.status && query.status !== "all") {
+    params.set("status", query.status);
+  }
+
+  if (query?.search && query.search.trim() !== "") {
+    params.set("search", query.search.trim());
+  }
+
+  if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
+    params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function buildClinicPaymentQuery(query?: ClinicPaymentListQuery): string {
+  const params = new URLSearchParams();
+  if (query?.status && query.status !== "all") {
+    params.set("status", query.status);
+  }
+
+  if (typeof query?.limit === "number" && Number.isFinite(query.limit)) {
+    params.set("limit", String(Math.trunc(query.limit)));
+  }
+
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+function adaptPrescriptionItem(raw: Record<string, unknown>): ClinicalPrescriptionItem {
+  return {
+    medicationName: toString(raw.medicationName, ""),
+    dosage: toString(raw.dosage, ""),
+    frequency: toString(raw.frequency, ""),
+    durationDays: toNumber(raw.durationDays, 1),
+    instructions: toString(raw.instructions, "")
+  };
+}
+
+function adaptClinicalPrescription(raw: Record<string, unknown>): ClinicalPrescription {
+  return {
+    id: toString(raw.id, "unknown-prescription"),
+    tenantId: toString(raw.tenantId, ""),
+    clinicalRecordId: toString(raw.clinicalRecordId, ""),
+    patientId: toString(raw.patientId, ""),
+    prescribedBy: toString(raw.prescribedBy, ""),
+    diagnosis: toString(raw.diagnosis, ""),
+    items: Array.isArray(raw.items) ? raw.items.filter(isRecord).map(adaptPrescriptionItem) : [],
+    notes: toString(raw.notes, ""),
+    status: toClinicalPrescriptionStatus(raw.status),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    updatedAtUtc: toString(raw.updatedAtUtc, "")
+  };
+}
+
+function adaptClinicalRecordAttachment(raw: Record<string, unknown>): ClinicalRecordAttachment {
+  return {
+    id: toString(raw.id, "unknown-attachment"),
+    tenantId: toString(raw.tenantId, ""),
+    clinicalRecordId: toString(raw.clinicalRecordId, ""),
+    fileName: toString(raw.fileName, ""),
+    contentType: toString(raw.contentType, "application/octet-stream"),
+    fileSizeBytes: toNumber(raw.fileSizeBytes, 0),
+    storageKey: toString(raw.storageKey, ""),
+    category: toString(raw.category, "diagnostic"),
+    uploadedBy: toString(raw.uploadedBy, ""),
+    createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
+function adaptClinicalRecordSummary(raw: Record<string, unknown>): ClinicalRecordSummary {
+  return {
+    id: toString(raw.id, "unknown-clinical-record"),
+    tenantId: toString(raw.tenantId, ""),
+    patientId: toString(raw.patientId, ""),
+    patientName: toString(raw.patientName, "Benh nhan"),
+    visitCode: toString(raw.visitCode, ""),
+    visitSummary: toString(raw.visitSummary, ""),
+    doctorName: toString(raw.doctorName, ""),
+    visitDate: toString(raw.visitDate, ""),
+    status: toClinicalRecordStatus(raw.status),
+    assessmentText: toString(raw.assessmentText, ""),
+    planText: toString(raw.planText, ""),
+    subjectiveText: toString(raw.subjectiveText, ""),
+    objectiveText: toString(raw.objectiveText, ""),
+    signedBy: toNullableString(raw.signedBy),
+    signedAtUtc: toNullableString(raw.signedAtUtc),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    updatedAtUtc: toString(raw.updatedAtUtc, "")
+  };
+}
+
+function adaptClinicalRecordDetail(raw: Record<string, unknown>): ClinicalRecordDetail {
+  return {
+    ...adaptClinicalRecordSummary(raw),
+    prescriptions: Array.isArray(raw.prescriptions)
+      ? raw.prescriptions.filter(isRecord).map(adaptClinicalPrescription)
+      : [],
+    attachments: Array.isArray(raw.attachments)
+      ? raw.attachments.filter(isRecord).map(adaptClinicalRecordAttachment)
+      : [],
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
+function adaptClinicInvoiceLineItem(raw: Record<string, unknown>): ClinicInvoiceLineItem {
+  return {
+    description: toString(raw.description, ""),
+    quantity: toNumber(raw.quantity, 1),
+    unitPriceVnd: toNumber(raw.unitPriceVnd, 0),
+    lineTotalVnd: toNumber(raw.lineTotalVnd, 0),
+    serviceId: toNullableString(raw.serviceId)
+  };
+}
+
+function adaptClinicInvoice(raw: Record<string, unknown>): ClinicInvoice {
+  return {
+    id: toString(raw.id, "unknown-invoice"),
+    tenantId: toString(raw.tenantId, ""),
+    invoiceNumber: toString(raw.invoiceNumber, ""),
+    patientId: toNullableString(raw.patientId),
+    patientName: toString(raw.patientName, ""),
+    appointmentId: toNullableString(raw.appointmentId),
+    issuedDate: toString(raw.issuedDate, ""),
+    dueDate: toNullableString(raw.dueDate),
+    subtotalVnd: toNumber(raw.subtotalVnd, 0),
+    discountVnd: toNumber(raw.discountVnd, 0),
+    totalVnd: toNumber(raw.totalVnd, 0),
+    paidVnd: toNumber(raw.paidVnd, 0),
+    status: toClinicInvoiceStatus(raw.status),
+    lineItems: Array.isArray(raw.lineItems)
+      ? raw.lineItems.filter(isRecord).map(adaptClinicInvoiceLineItem)
+      : [],
+    notes: toString(raw.notes, ""),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    updatedAtUtc: toString(raw.updatedAtUtc, ""),
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
+function adaptClinicPayment(raw: Record<string, unknown>): ClinicPayment {
+  return {
+    id: toString(raw.id, "unknown-payment"),
+    tenantId: toString(raw.tenantId, ""),
+    paymentNumber: toString(raw.paymentNumber, ""),
+    invoiceId: toString(raw.invoiceId, ""),
+    invoiceNumber: toNullableString(raw.invoiceNumber),
+    patientName: toString(raw.patientName, ""),
+    method: toClinicPaymentMethod(raw.method),
+    amountVnd: toNumber(raw.amountVnd, 0),
+    status: toClinicPaymentStatus(raw.status),
+    collectedAtUtc: toString(raw.collectedAtUtc, ""),
+    referenceCode: toNullableString(raw.referenceCode),
+    note: toString(raw.note, ""),
+    refundReason: toNullableString(raw.refundReason),
+    createdAtUtc: toString(raw.createdAtUtc, ""),
+    updatedAtUtc: toString(raw.updatedAtUtc, ""),
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
+function adaptClinicPaymentSettlement(raw: Record<string, unknown>): ClinicPaymentSettlementResponse {
+  return {
+    payment: adaptClinicPayment(isRecord(raw.payment) ? raw.payment : {}),
+    invoiceId: toString(raw.invoiceId, ""),
+    paidVnd: toNumber(raw.paidVnd, 0),
+    totalVnd: toNumber(raw.totalVnd, 0),
+    invoiceStatus: toClinicInvoiceStatus(raw.invoiceStatus),
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
+function adaptClinicRevenueBar(raw: Record<string, unknown>): ClinicRevenueBar {
+  return {
+    bucketKey: toString(raw.bucketKey, ""),
+    label: toString(raw.label, ""),
+    revenueVnd: toNumber(raw.revenueVnd, 0),
+    invoiceCount: toNumber(raw.invoiceCount, 0),
+    paymentCount: toNumber(raw.paymentCount, 0)
+  };
+}
+
+function adaptClinicRevenueSummary(raw: Record<string, unknown>): ClinicRevenueSummaryResponse {
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    range: toClinicRevenueRange(raw.range),
+    totalRevenueVnd: toNumber(raw.totalRevenueVnd, 0),
+    collectedVnd: toNumber(raw.collectedVnd, 0),
+    outstandingVnd: toNumber(raw.outstandingVnd, 0),
+    refundedVnd: toNumber(raw.refundedVnd, 0),
+    invoiceCount: toNumber(raw.invoiceCount, 0),
+    paidInvoiceCount: toNumber(raw.paidInvoiceCount, 0),
+    bars: Array.isArray(raw.bars) ? raw.bars.filter(isRecord).map(adaptClinicRevenueBar) : [],
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
+function adaptDashboardKpis(raw: unknown): DashboardKpiSummary {
+  const kpis = isRecord(raw) ? raw : {};
+  return {
+    todayAppointments: toNumber(kpis.todayAppointments, 0),
+    pendingAppointments: toNumber(kpis.pendingAppointments, 0),
+    revenueTodayVnd: toNumber(kpis.revenueTodayVnd, 0),
+    noShowRatePercent: toNumber(kpis.noShowRatePercent, 0),
+    newPatientsThisWeek: toNumber(kpis.newPatientsThisWeek, 0),
+    activeDoctors: toNumber(kpis.activeDoctors, 0),
+    totalDoctors: toNumber(kpis.totalDoctors, 0)
+  };
+}
+
+function adaptDashboardTimelineSlot(raw: Record<string, unknown>): DashboardTimelineSlot {
+  return {
+    appointmentId: toString(raw.appointmentId, "unknown-appointment"),
+    time: toString(raw.time, ""),
+    endTime: toNullableString(raw.endTime),
+    patientName: toString(raw.patientName, ""),
+    doctorName: toString(raw.doctorName, ""),
+    serviceName: toString(raw.serviceName, ""),
+    status: toString(raw.status, "confirmed"),
+    tone: toDashboardTimelineTone(raw.tone),
+    summary: toString(raw.summary, "")
+  };
+}
+
+function adaptDashboardRecentPatient(raw: Record<string, unknown>): DashboardRecentPatient {
+  return {
+    patientId: toString(raw.patientId, "unknown-patient"),
+    fullName: toString(raw.fullName, "Benh nhan"),
+    phone: toNullableString(raw.phone),
+    registeredDate: toString(raw.registeredDate, ""),
+    createdAtUtc: toString(raw.createdAtUtc, "")
+  };
+}
+
+function adaptDashboardOverview(raw: Record<string, unknown>): DashboardOverviewResponse {
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    date: toString(raw.date, ""),
+    kpis: adaptDashboardKpis(raw.kpis),
+    timelineSlots: Array.isArray(raw.timelineSlots)
+      ? raw.timelineSlots.filter(isRecord).map(adaptDashboardTimelineSlot)
+      : [],
+    recentPatients: Array.isArray(raw.recentPatients)
+      ? raw.recentPatients.filter(isRecord).map(adaptDashboardRecentPatient)
+      : [],
+    source: toString(raw.source, "postgresql-live"),
+    generatedAtUtc: toString(raw.generatedAtUtc, "")
+  };
+}
+
+function adaptTenantSystemSettings(raw: Record<string, unknown>): TenantSystemSettings {
+  const clinicInfo = isRecord(raw.clinicInfo) ? raw.clinicInfo : {};
+  const analyticsTracker = isRecord(raw.analyticsTracker) ? raw.analyticsTracker : {};
+
+  return {
+    tenantId: toString(raw.tenantId, ""),
+    clinicInfo: {
+      clinicName: toString(clinicInfo.clinicName, ""),
+      taxCode: toString(clinicInfo.taxCode, ""),
+      licenseNumber: toString(clinicInfo.licenseNumber, ""),
+      address: toString(clinicInfo.address, ""),
+      hotline: toString(clinicInfo.hotline, ""),
+      contactEmail: toString(clinicInfo.contactEmail, "")
+    },
+    workingHours: Array.isArray(raw.workingHours)
+      ? raw.workingHours.filter(isRecord).map((row, index) => ({
+          id: toString(row.id, `day-${index + 1}`),
+          label: toString(row.label, ""),
+          hours: toString(row.hours, ""),
+          enabled: toBoolean(row.enabled, true)
+        }))
+      : [],
+    holidayCalendar: Array.isArray(raw.holidayCalendar)
+      ? raw.holidayCalendar.filter(isRecord).map((row, index) => ({
+          id: toString(row.id, `holiday-${index + 1}`),
+          label: toString(row.label, ""),
+          dateRange: toString(row.dateRange, ""),
+          staffing: toString(row.staffing, ""),
+          enabled: toBoolean(row.enabled, false)
+        }))
+      : [],
+    integrations: Array.isArray(raw.integrations)
+      ? raw.integrations.filter(isRecord).map((row, index) => ({
+          id: toString(row.id, `integration-${index + 1}`),
+          label: toString(row.label, ""),
+          channel: toString(row.channel, ""),
+          helper: toString(row.helper, ""),
+          enabled: toBoolean(row.enabled, false)
+        }))
+      : [],
+    paymentProviders: Array.isArray(raw.paymentProviders)
+      ? raw.paymentProviders.filter(isRecord).map((row, index) => ({
+          id: toString(row.id, `provider-${index + 1}`),
+          label: toString(row.label, ""),
+          provider: toString(row.provider, ""),
+          helper: toString(row.helper, ""),
+          enabled: toBoolean(row.enabled, false)
+        }))
+      : [],
+    analyticsTracker: {
+      gaMeasurementId: toString(analyticsTracker.gaMeasurementId, ""),
+      fbPixelId: toString(analyticsTracker.fbPixelId, ""),
+      consentBannerEnabled: toBoolean(analyticsTracker.consentBannerEnabled, false),
+      anonymizeIp: toBoolean(analyticsTracker.anonymizeIp, true),
+      publishValidationRequired: toBoolean(analyticsTracker.publishValidationRequired, false)
+    },
+    securityPolicies: Array.isArray(raw.securityPolicies)
+      ? raw.securityPolicies.filter(isRecord).map((row, index) => ({
+          id: toString(row.id, `policy-${index + 1}`),
+          label: toString(row.label, ""),
+          description: toString(row.description, ""),
+          enabled: toBoolean(row.enabled, false)
+        }))
+      : [],
+    auditReason: toNullableString(raw.auditReason),
+    updatedBy: toNullableString(raw.updatedBy),
+    updatedAtUtc: toString(raw.updatedAtUtc, ""),
+    source: toString(raw.source, "postgresql-live")
+  };
+}
+
 export function createClinicOperationsApiClient(options: ClinicOperationsClientOptions): ClinicOperationsClient {
   const tenantId = () => resolveTenantId(options.tenantId);
   const http = createClinicHttpClient({
@@ -1581,6 +2052,187 @@ export function createClinicOperationsApiClient(options: ClinicOperationsClientO
         }
       );
       return adaptPatient(raw);
+    },
+
+    async listClinicalRecords(query) {
+      const raw = await http.request<ItemsEnvelope<Record<string, unknown>> & { source?: unknown }>(
+        `/api/tenants/${tenantId()}/clinical-records${buildClinicalRecordQuery(query)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptClinicalRecordSummary);
+      return {
+        items,
+        total: unwrapTotal(raw, items.length),
+        source: isRecord(raw) ? toString(raw.source, "postgresql-live") : "postgresql-live"
+      };
+    },
+
+    async getClinicalRecord(recordId) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records/${encodeURIComponent(recordId)}`
+      );
+      return adaptClinicalRecordDetail(isRecord(raw) ? raw : {});
+    },
+
+    async createClinicalRecord(request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicalRecordDetail(isRecord(raw) ? raw : {});
+    },
+
+    async updateClinicalRecord(recordId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records/${encodeURIComponent(recordId)}`,
+        {
+          method: "PUT",
+          body: request
+        }
+      );
+      return adaptClinicalRecordDetail(isRecord(raw) ? raw : {});
+    },
+
+    async signClinicalRecord(recordId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records/${encodeURIComponent(recordId)}/sign`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicalRecordDetail(isRecord(raw) ? raw : {});
+    },
+
+    async createClinicalPrescription(recordId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records/${encodeURIComponent(recordId)}/prescriptions`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicalPrescription(isRecord(raw) ? raw : {});
+    },
+
+    async createClinicalRecordAttachment(recordId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinical-records/${encodeURIComponent(recordId)}/attachments`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicalRecordAttachment(isRecord(raw) ? raw : {});
+    },
+
+    async listClinicInvoices(query) {
+      const raw = await http.request<ItemsEnvelope<Record<string, unknown>> & { source?: unknown }>(
+        `/api/tenants/${tenantId()}/clinic-billing/invoices${buildClinicInvoiceQuery(query)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptClinicInvoice);
+      return {
+        items,
+        total: unwrapTotal(raw, items.length),
+        source: isRecord(raw) ? toString(raw.source, "postgresql-live") : "postgresql-live"
+      };
+    },
+
+    async getClinicInvoice(invoiceId) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/invoices/${encodeURIComponent(invoiceId)}`
+      );
+      return adaptClinicInvoice(isRecord(raw) ? raw : {});
+    },
+
+    async createClinicInvoice(request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/invoices`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicInvoice(isRecord(raw) ? raw : {});
+    },
+
+    async listClinicPayments(query) {
+      const raw = await http.request<ItemsEnvelope<Record<string, unknown>> & { source?: unknown }>(
+        `/api/tenants/${tenantId()}/clinic-billing/payments${buildClinicPaymentQuery(query)}`
+      );
+      const items = unwrapItems(raw).filter(isRecord).map(adaptClinicPayment);
+      return {
+        items,
+        total: unwrapTotal(raw, items.length),
+        source: isRecord(raw) ? toString(raw.source, "postgresql-live") : "postgresql-live"
+      };
+    },
+
+    async collectClinicPayment(invoiceId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/invoices/${encodeURIComponent(invoiceId)}/payments`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicPaymentSettlement(isRecord(raw) ? raw : {});
+    },
+
+    async requestClinicPaymentRefund(paymentId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/payments/${encodeURIComponent(paymentId)}/refund-requests`,
+        {
+          method: "POST",
+          body: request
+        }
+      );
+      return adaptClinicPayment(isRecord(raw) ? raw : {});
+    },
+
+    async completeClinicPaymentRefund(paymentId, request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/payments/${encodeURIComponent(paymentId)}/refund-complete`,
+        {
+          method: "POST",
+          body: request ?? {}
+        }
+      );
+      return adaptClinicPaymentSettlement(isRecord(raw) ? raw : {});
+    },
+
+    async getClinicBillingRevenue(range = "30d") {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/clinic-billing/revenue?range=${encodeURIComponent(range)}`
+      );
+      return adaptClinicRevenueSummary(isRecord(raw) ? raw : {});
+    },
+
+    async getDashboardOverview() {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/dashboard/overview`
+      );
+      return adaptDashboardOverview(isRecord(raw) ? raw : {});
+    },
+
+    async getSystemSettings() {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/system-settings`
+      );
+      return adaptTenantSystemSettings(isRecord(raw) ? raw : {});
+    },
+
+    async updateSystemSettings(request) {
+      const raw = await http.request<Record<string, unknown>>(
+        `/api/tenants/${tenantId()}/system-settings`,
+        {
+          method: "PUT",
+          body: request
+        }
+      );
+      return adaptTenantSystemSettings(isRecord(raw) ? raw : {});
     }
   };
 }

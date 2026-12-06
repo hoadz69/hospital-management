@@ -87,6 +87,8 @@ type ItemsEnvelope<T> = {
 export type WebsiteCmsClient = {
   getSettings(): Promise<WebsiteSettings>;
   updateSettings(payload: WebsiteSettingsUpdateRequest): Promise<WebsiteSettings>;
+  getHomepageModules(): Promise<WebsiteHomepageModule[]>;
+  saveHomepageModules(homepageModules: WebsiteHomepageModule[]): Promise<WebsiteSettings>;
   uploadLogo(file: File): Promise<WebsiteLogoAssetResponse>;
   listSliders(): Promise<WebsiteSlider[]>;
   createSlider(payload: WebsiteSliderMutationRequest): Promise<WebsiteSlider>;
@@ -94,7 +96,9 @@ export type WebsiteCmsClient = {
   deleteSlider(sliderId: string): Promise<WebsiteSlider>;
   listPages(): Promise<WebsitePage[]>;
   getPage(pageKey: string): Promise<WebsitePage>;
+  getHomePage(): Promise<WebsitePage>;
   upsertPage(pageKey: string, payload: WebsitePageMutationRequest): Promise<WebsitePage>;
+  saveHomePageSections(sections: WebsitePageSection[], publishStatus?: string): Promise<WebsitePage>;
   publishWebsite(): Promise<WebsitePublishResponse>;
   getPublishHistory(): Promise<WebsitePublishHistory>;
   recordPublishHistoryExport(payload: WebsitePublishHistoryExportRequest): Promise<WebsitePublishHistoryExportResponse>;
@@ -454,6 +458,32 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       return adaptSettings(raw);
     },
 
+    async getHomepageModules() {
+      const raw = await http.request<BackendWebsiteSettings>(`/api/tenants/${tenantId()}/website/settings`);
+      return adaptSettings(raw).homepageModules;
+    },
+
+    async saveHomepageModules(homepageModules) {
+      const currentRaw = await http.request<BackendWebsiteSettings>(`/api/tenants/${tenantId()}/website/settings`);
+      const current = adaptSettings(currentRaw);
+      const raw = await http.request<BackendWebsiteSettings>(`/api/tenants/${tenantId()}/website/settings`, {
+        method: "PUT",
+        body: {
+          themeKey: current.themeKey,
+          logoUrl: current.logoUrl,
+          faviconUrl: current.faviconUrl,
+          brandColors: current.brandColors,
+          contactInfo: current.contactInfo,
+          socialLinks: current.socialLinks,
+          seoMeta: current.seoMeta,
+          customDomain: current.customDomain,
+          homepageModules,
+          navigationItems: current.navigationItems
+        } satisfies WebsiteSettingsUpdateRequest
+      });
+      return adaptSettings(raw);
+    },
+
     uploadLogo,
 
     async listSliders() {
@@ -506,12 +536,33 @@ export function createWebsiteCmsClient(options: WebsiteCmsClientOptions): Websit
       return adaptPage(raw);
     },
 
+    async getHomePage() {
+      const raw = await http.request<BackendWebsitePage>(
+        `/api/tenants/${tenantId()}/website/pages/home`
+      );
+      return adaptPage(raw);
+    },
+
     async upsertPage(pageKey, payload) {
       const raw = await http.request<BackendWebsitePage>(
         `/api/tenants/${tenantId()}/website/pages/${encodeURIComponent(pageKey)}`,
         {
           method: "PUT",
           body: payload
+        }
+      );
+      return adaptPage(raw);
+    },
+
+    async saveHomePageSections(sections, publishStatus = "draft") {
+      const raw = await http.request<BackendWebsitePage>(
+        `/api/tenants/${tenantId()}/website/pages/home`,
+        {
+          method: "PUT",
+          body: {
+            sections,
+            publishStatus
+          } satisfies WebsitePageMutationRequest
         }
       );
       return adaptPage(raw);
