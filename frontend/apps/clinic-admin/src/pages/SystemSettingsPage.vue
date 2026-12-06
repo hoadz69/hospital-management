@@ -1,59 +1,60 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import type {
+  AnalyticsTrackerSettings,
+  ClinicInfoSettings,
+  HolidayCalendarEntry,
+  IntegrationToggle,
+  PaymentProviderToggle,
+  SecurityPolicyToggle,
+  WorkingHoursDay
+} from "@clinic-saas/shared-types";
+import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
-  analyticsTrackerFields,
   buildSystemSettingsSections,
-  clinicInfoFields,
-  createAnalyticsTrackerDraft,
-  createClinicInfoDraft,
-  createHolidayCalendarDraft,
-  createIntegrationProviderDraft,
-  createPaymentProviderDraft,
-  createSecurityPolicyDraft,
-  createWorkingHoursDraft,
   getSystemSettingsSectionContent,
-  holidayCalendarRows,
-  integrationProviderRows,
-  paymentProviderRows,
-  securityPolicyRows,
-  toggleAnalyticsTrackerFlag,
-  toggleHolidayCalendarRow,
-  toggleIntegrationProvider,
-  togglePaymentProvider,
-  toggleSecurityPolicyItem,
-  toggleWorkingHoursRow,
-  updateAnalyticsTrackerField,
-  updateClinicInfoField,
-  workingHoursRows,
-  type AnalyticsTrackerField,
-  type ClinicInfoField,
-  type HolidayCalendarRow,
-  type IntegrationProviderRow,
-  type PaymentProviderRow,
-  type SecurityPolicyRow,
-  type WorkingHoursRow,
   type SystemSettingsSection
 } from "../components/systemSettingsModel";
-
-type SystemSettingsActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
 const sections = buildSystemSettingsSections();
 const selectedSection = ref(sections.find((section) => section.active)?.value ?? sections[0]?.value ?? "clinic-info");
+
+const loading = ref(true);
+const saving = ref(false);
+const errorMessage = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
 const settingsActionStatus = ref("");
-const settingsActionDraft = ref<SystemSettingsActionDraft | null>(null);
-const analyticsTrackerDraft = ref(createAnalyticsTrackerDraft(analyticsTrackerFields));
-const clinicInfoDraft = ref(createClinicInfoDraft(clinicInfoFields));
-const holidayCalendarDraft = ref(createHolidayCalendarDraft(holidayCalendarRows));
-const integrationProviderDraft = ref(createIntegrationProviderDraft(integrationProviderRows));
-const paymentProviderDraft = ref(createPaymentProviderDraft(paymentProviderRows));
-const securityPolicyDraft = ref(createSecurityPolicyDraft(securityPolicyRows));
-const workingHoursDraft = ref(createWorkingHoursDraft(workingHoursRows));
+const settingsActionError = ref("");
+const lastUpdatedMeta = ref("");
+const auditReason = ref("Cập nhật cài đặt vận hành phòng khám");
+
+const clinicInfo = ref<ClinicInfoSettings>({
+  clinicName: "",
+  taxCode: "",
+  licenseNumber: "",
+  address: "",
+  hotline: "",
+  contactEmail: ""
+});
+const workingHours = ref<WorkingHoursDay[]>([]);
+const holidayCalendar = ref<HolidayCalendarEntry[]>([]);
+const integrations = ref<IntegrationToggle[]>([]);
+const paymentProviders = ref<PaymentProviderToggle[]>([]);
+const analyticsTracker = ref<AnalyticsTrackerSettings>({
+  gaMeasurementId: "",
+  fbPixelId: "",
+  consentBannerEnabled: true,
+  anonymizeIp: true,
+  publishValidationRequired: false
+});
+const securityPolicies = ref<SecurityPolicyToggle[]>([]);
+
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
+const sourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: PostgreSQL API" : "Dữ liệu mẫu offline"
+);
+const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
 function sectionClass(section: SystemSettingsSection) {
   return {
@@ -64,116 +65,102 @@ function sectionClass(section: SystemSettingsSection) {
 
 function selectSection(section: SystemSettingsSection) {
   selectedSection.value = section.value;
-  settingsActionDraft.value = {
-    label: "Local settings section",
-    title: section.label,
-    detail: "Đã mở section local trong System Settings.",
-    backendScope: "Tenant settings section API và persistence vẫn là backend slice sau."
-  };
-  settingsActionStatus.value =
-    `UI-only: đang xem ${section.label}; tenant settings section API chưa wired trong slice này.`;
+  settingsActionError.value = "";
 }
 
-function updateClinicInfo(field: ClinicInfoField, value: string) {
-  clinicInfoDraft.value = updateClinicInfoField(clinicInfoDraft.value, field.id, value);
-  settingsActionDraft.value = {
-    label: "Local clinic info draft",
-    title: field.label,
-    detail: `Giá trị hiện tại: ${value}.`,
-    backendScope: "Tenant info persistence, audit trail và publish sync vẫn là backend slice sau."
-  };
-  settingsActionStatus.value =
-    `${field.label} đã cập nhật trong UI hiện tại; tenant info persistence vẫn chờ tenant settings API.`;
+async function loadSettings() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.getSystemSettings();
+    const s = result.items;
+    dataSource.value = result.source;
+    clinicInfo.value = { ...s.clinicInfo };
+    workingHours.value = s.workingHours.map((item) => ({ ...item }));
+    holidayCalendar.value = s.holidayCalendar.map((item) => ({ ...item }));
+    integrations.value = s.integrations.map((item) => ({ ...item }));
+    paymentProviders.value = s.paymentProviders.map((item) => ({ ...item }));
+    analyticsTracker.value = {
+      gaMeasurementId: s.analyticsTracker.gaMeasurementId,
+      fbPixelId: s.analyticsTracker.fbPixelId,
+      consentBannerEnabled: s.analyticsTracker.consentBannerEnabled,
+      anonymizeIp: s.analyticsTracker.anonymizeIp,
+      publishValidationRequired: Boolean(s.analyticsTracker.publishValidationRequired)
+    };
+    securityPolicies.value = s.securityPolicies.map((item) => ({ ...item }));
+    if (s.updatedAtUtc) {
+      lastUpdatedMeta.value = `Cập nhật gần nhất: ${new Date(s.updatedAtUtc).toLocaleString("vi-VN")}${s.updatedBy ? ` · ${s.updatedBy}` : ""}`;
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được cài đặt hệ thống.";
+  } finally {
+    loading.value = false;
+  }
 }
 
-function updateAnalyticsTracker(field: AnalyticsTrackerField, value: string) {
-  analyticsTrackerDraft.value = updateAnalyticsTrackerField(analyticsTrackerDraft.value, field.id, value);
-  settingsActionDraft.value = {
-    label: "Local analytics draft",
-    title: field.label,
-    detail: `Tracking value hiện tại: ${value}.`,
-    backendScope: "Website CMS analytics API, script injection và publish validation vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${field.label} đã cập nhật trong UI hiện tại; analytics settings API và script injection vẫn là scope sau.`;
-}
+onMounted(() => {
+  void loadSettings();
+});
 
-function toggleAnalyticsFlag(field: AnalyticsTrackerField) {
-  analyticsTrackerDraft.value = toggleAnalyticsTrackerFlag(analyticsTrackerDraft.value, field.id);
-  const nextField = analyticsTrackerDraft.value.find((draftField) => draftField.id === field.id);
-  settingsActionDraft.value = {
-    label: "Local analytics flag",
-    title: field.label,
-    detail: nextField?.enabled ? "Flag enabled trong draft UI." : "Flag disabled trong draft UI.",
-    backendScope: "Website CMS analytics API và script publish validation vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${field.label} đã ${nextField?.enabled ? "bật" : "tắt"} trong UI hiện tại; publish validation thật vẫn chờ Website CMS analytics API.`;
-}
+async function saveSettings() {
+  settingsActionError.value = "";
+  settingsActionStatus.value = "";
 
-function toggleHoliday(row: HolidayCalendarRow) {
-  holidayCalendarDraft.value = toggleHolidayCalendarRow(holidayCalendarDraft.value, row.id);
-  const nextRow = holidayCalendarDraft.value.find((draftRow) => draftRow.id === row.id);
-  settingsActionDraft.value = {
-    label: "Local holiday calendar draft",
-    title: row.label,
-    detail: nextRow?.enabled ? "Ngày này enabled trong draft calendar." : "Ngày này disabled trong draft calendar.",
-    backendScope: "Tenant holiday calendar API, staffing validation và audit persistence vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; tenant holiday calendar API vẫn là scope sau.`;
-}
+  if (!clinicInfo.value.clinicName.trim() || !clinicInfo.value.address.trim()) {
+    settingsActionError.value = "Vui lòng nhập đầy đủ Tên phòng khám và Địa chỉ chính.";
+    return;
+  }
 
-function toggleIntegration(row: IntegrationProviderRow) {
-  integrationProviderDraft.value = toggleIntegrationProvider(integrationProviderDraft.value, row.id);
-  const nextRow = integrationProviderDraft.value.find((draftRow) => draftRow.id === row.id);
-  settingsActionDraft.value = {
-    label: "Local integration provider draft",
-    title: row.label,
-    detail: nextRow?.enabled ? "Provider enabled trong draft UI." : "Provider disabled trong draft UI.",
-    backendScope: "Notification provider API, credential vault và delivery probe vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; notification provider API và credential vault vẫn là scope sau.`;
-}
+  if (!auditReason.value.trim()) {
+    settingsActionError.value = "Vui lòng nhập lý do cập nhật (auditReason) trước khi lưu.";
+    return;
+  }
 
-function togglePayment(row: PaymentProviderRow) {
-  paymentProviderDraft.value = togglePaymentProvider(paymentProviderDraft.value, row.id);
-  const nextRow = paymentProviderDraft.value.find((draftRow) => draftRow.id === row.id);
-  settingsActionDraft.value = {
-    label: "Local payment provider draft",
-    title: row.label,
-    detail: nextRow?.enabled ? "Provider enabled trong draft UI." : "Provider disabled trong draft UI.",
-    backendScope: "Billing provider API, webhook secret, refund và reconciliation persistence vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; billing provider API và webhook secret vẫn là scope sau.`;
-}
+  saving.value = true;
+  try {
+    const saved = await clinicOperationsClient.updateSystemSettings({
+      clinicInfo: {
+        clinicName: clinicInfo.value.clinicName.trim(),
+        taxCode: clinicInfo.value.taxCode.trim(),
+        licenseNumber: clinicInfo.value.licenseNumber.trim(),
+        address: clinicInfo.value.address.trim(),
+        hotline: clinicInfo.value.hotline.trim(),
+        contactEmail: clinicInfo.value.contactEmail.trim()
+      },
+      workingHours: workingHours.value.map((row) => ({
+        ...row,
+        hours: row.hours.trim()
+      })),
+      holidayCalendar: holidayCalendar.value.map((row) => ({
+        ...row,
+        dateRange: row.dateRange.trim(),
+        staffing: row.staffing.trim()
+      })),
+      integrations: integrations.value.map((row) => ({ ...row })),
+      paymentProviders: paymentProviders.value.map((row) => ({ ...row })),
+      analyticsTracker: {
+        gaMeasurementId: analyticsTracker.value.gaMeasurementId.trim(),
+        fbPixelId: analyticsTracker.value.fbPixelId.trim(),
+        consentBannerEnabled: analyticsTracker.value.consentBannerEnabled,
+        anonymizeIp: analyticsTracker.value.anonymizeIp,
+        publishValidationRequired: Boolean(analyticsTracker.value.publishValidationRequired)
+      },
+      securityPolicies: securityPolicies.value.map((row) => ({ ...row })),
+      auditReason: auditReason.value.trim(),
+      updatedBy: "clinic-admin"
+    });
 
-function toggleSecurityPolicy(row: SecurityPolicyRow) {
-  securityPolicyDraft.value = toggleSecurityPolicyItem(securityPolicyDraft.value, row.id);
-  const nextRow = securityPolicyDraft.value.find((draftRow) => draftRow.id === row.id);
-  settingsActionDraft.value = {
-    label: "Local security policy draft",
-    title: row.label,
-    detail: nextRow?.enabled ? "Policy enabled trong draft UI." : "Policy disabled trong draft UI.",
-    backendScope: "Identity/OIDC security API, enrollment và token revoke vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; Identity/OIDC security API vẫn là scope sau.`;
-}
-
-function toggleWorkingHours(row: WorkingHoursRow) {
-  workingHoursDraft.value = toggleWorkingHoursRow(workingHoursDraft.value, row.id);
-  const nextRow = workingHoursDraft.value.find((draftRow) => draftRow.id === row.id);
-  settingsActionDraft.value = {
-    label: "Local working-hours draft",
-    title: row.label,
-    detail: nextRow?.enabled ? "Khung giờ enabled trong draft UI." : "Khung giờ disabled trong draft UI.",
-    backendScope: "Tenant working-hours API, schedule conflict validation và audit persistence vẫn là scope sau."
-  };
-  settingsActionStatus.value =
-    `${row.label} đã ${nextRow?.enabled ? "bật" : "tắt"} trong UI hiện tại; persistence vẫn chờ tenant working-hours API.`;
+    dataSource.value = saved.source;
+    lastUpdatedMeta.value = `Đã lưu lúc ${new Date(saved.items.updatedAtUtc || Date.now()).toLocaleString("vi-VN")}`;
+    settingsActionStatus.value =
+      saved.source === "api"
+        ? "Đã lưu thay đổi cài đặt hệ thống vào PostgreSQL và ghi audit log."
+        : "Đã lưu thay đổi trong dữ liệu mẫu offline (API đang ngắt kết nối).";
+  } catch (error) {
+    settingsActionError.value = error instanceof Error ? error.message : "Không lưu được cài đặt hệ thống.";
+  } finally {
+    saving.value = false;
+  }
 }
 </script>
 
@@ -200,185 +187,255 @@ function toggleWorkingHours(row: WorkingHoursRow) {
     </aside>
 
     <div class="settings-content">
-      <section
-        v-if="selectedSectionContent.kind === 'clinic-info'"
-        class="settings-card"
-        aria-labelledby="clinic-info-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="clinic-info-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
+      <header class="settings-topbar">
+        <div class="settings-topbar-meta">
+          <StatusPill :label="sourceLabel" :tone="sourceTone" />
+          <span v-if="lastUpdatedMeta">{{ lastUpdatedMeta }}</span>
         </div>
-
-        <label v-for="field in clinicInfoDraft" :key="field.id" class="field-row">
-          <span>{{ field.label }}<strong v-if="field.required"> *</strong></span>
+        <div class="settings-topbar-actions">
           <input
-            :value="field.value"
-            @input="updateClinicInfo(field, ($event.target as HTMLInputElement).value)"
+            v-model="auditReason"
+            type="text"
+            class="audit-reason-input"
+            aria-label="Lý do cập nhật"
+            placeholder="Lý do cập nhật (audit)..."
           />
-        </label>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'working-hours'"
-        class="settings-card settings-card--compact"
-        aria-labelledby="working-hours-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="working-hours-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
+          <AppButton :label="saving ? 'Đang lưu...' : 'Lưu thay đổi'" :disabled="loading || saving" @click="saveSettings" />
         </div>
+      </header>
 
-        <article v-for="row in workingHoursDraft" :key="row.id" class="working-hours-row">
-          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-            <span></span>
-          </span>
-          <strong>{{ row.label }}</strong>
-          <span>{{ row.hours }}</span>
-          <button type="button" @click="toggleWorkingHours(row)">
-            {{ row.enabled ? "Tắt" : "Bật" }}
-          </button>
-        </article>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'holiday-calendar'"
-        class="settings-card settings-card--compact"
-        aria-labelledby="holiday-calendar-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="holiday-calendar-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
-        </div>
-
-        <article v-for="row in holidayCalendarDraft" :key="row.id" class="holiday-calendar-row">
-          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-            <span></span>
-          </span>
-          <strong>{{ row.label }}</strong>
-          <span>{{ row.dateRange }}</span>
-          <small>{{ row.staffing }}</small>
-          <button type="button" @click="toggleHoliday(row)">
-            {{ row.enabled ? "Tắt" : "Bật" }}
-          </button>
-        </article>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'analytics-tracker'"
-        class="settings-card"
-        aria-labelledby="analytics-tracker-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="analytics-tracker-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
-        </div>
-
-        <label v-for="field in analyticsTrackerDraft" :key="field.id" class="field-row">
-          <span>{{ field.label }}</span>
-          <input
-            v-if="field.enabled === undefined"
-            :value="field.value"
-            @input="updateAnalyticsTracker(field, ($event.target as HTMLInputElement).value)"
-          />
-          <button
-            v-else
-            type="button"
-            class="settings-toggle-button"
-            :aria-pressed="field.enabled"
-            @click="toggleAnalyticsFlag(field)"
-          >
-            {{ field.enabled ? "Bật" : "Tắt" }}
-          </button>
-          <small>{{ field.helper }}</small>
-        </label>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'integrations'"
-        class="settings-card settings-card--compact"
-        aria-labelledby="integrations-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="integrations-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
-        </div>
-
-        <article v-for="row in integrationProviderDraft" :key="row.id" class="integration-provider-row">
-          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-            <span></span>
-          </span>
-          <strong>{{ row.label }}</strong>
-          <span>{{ row.channel }}</span>
-          <small>{{ row.helper }}</small>
-          <button type="button" @click="toggleIntegration(row)">
-            {{ row.enabled ? "Tắt" : "Bật" }}
-          </button>
-        </article>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'payment-provider'"
-        class="settings-card settings-card--compact"
-        aria-labelledby="payment-provider-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="payment-provider-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
-        </div>
-
-        <article v-for="row in paymentProviderDraft" :key="row.id" class="payment-provider-row">
-          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-            <span></span>
-          </span>
-          <strong>{{ row.label }}</strong>
-          <span>{{ row.provider }}</span>
-          <small>{{ row.helper }}</small>
-          <button type="button" @click="togglePayment(row)">
-            {{ row.enabled ? "Tắt" : "Bật" }}
-          </button>
-        </article>
-      </section>
-
-      <section
-        v-else-if="selectedSectionContent.kind === 'security-2fa'"
-        class="settings-card settings-card--compact"
-        aria-labelledby="security-2fa-title"
-      >
-        <div class="settings-card-heading">
-          <h2 id="security-2fa-title">{{ selectedSectionContent.title }}</h2>
-          <p>{{ selectedSectionContent.helper }}</p>
-        </div>
-
-        <article v-for="row in securityPolicyDraft" :key="row.id" class="security-policy-row">
-          <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-            <span></span>
-          </span>
-          <strong>{{ row.label }}</strong>
-          <small>{{ row.description }}</small>
-          <button type="button" @click="toggleSecurityPolicy(row)">
-            {{ row.enabled ? "Tắt" : "Bật" }}
-          </button>
-        </article>
-      </section>
-
-      <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
-        <p>Local handoff</p>
-        <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
-        <span>{{ selectedSectionContent.helper }}</span>
-        <strong>{{ selectedSectionContent.nextScope }}</strong>
-      </section>
-
-      <p v-if="settingsActionStatus" class="settings-action-status" role="status" aria-live="polite">
+      <p v-if="settingsActionError" class="settings-action-status settings-action-status--error" role="alert">
+        {{ settingsActionError }}
+      </p>
+      <p v-else-if="settingsActionStatus" class="settings-action-status settings-action-status--success" role="status" aria-live="polite">
         {{ settingsActionStatus }}
       </p>
 
-      <section v-if="settingsActionDraft" class="settings-local-action-card" aria-labelledby="settings-local-action-title">
-        <p>{{ settingsActionDraft.label }}</p>
-        <h2 id="settings-local-action-title">{{ settingsActionDraft.title }}</h2>
-        <span>{{ settingsActionDraft.detail }}</span>
-        <small>{{ settingsActionDraft.backendScope }}</small>
-      </section>
+      <StatePanel
+        v-if="loading"
+        title="Đang tải cài đặt hệ thống"
+        description="Đang đọc cấu hình phòng khám từ Tenant Service."
+        tone="loading"
+        busy
+      />
+
+      <StatePanel
+        v-else-if="errorMessage"
+        title="Không tải được cài đặt hệ thống"
+        :description="errorMessage"
+        tone="danger"
+      />
+
+      <template v-else>
+        <section
+          v-if="selectedSectionContent.kind === 'clinic-info'"
+          class="settings-card"
+          aria-labelledby="clinic-info-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="clinic-info-title">{{ selectedSectionContent.title }}</h2>
+            <p>Thông tin định danh phòng khám lưu trực tiếp trong Tenant System Settings.</p>
+          </div>
+
+          <label class="field-row">
+            <span>Tên phòng khám <strong>*</strong></span>
+            <input v-model="clinicInfo.clinicName" type="text" />
+          </label>
+          <label class="field-row">
+            <span>Mã số doanh nghiệp</span>
+            <input v-model="clinicInfo.taxCode" type="text" />
+          </label>
+          <label class="field-row">
+            <span>Giấy phép hoạt động</span>
+            <input v-model="clinicInfo.licenseNumber" type="text" />
+          </label>
+          <label class="field-row">
+            <span>Địa chỉ chính <strong>*</strong></span>
+            <input v-model="clinicInfo.address" type="text" />
+          </label>
+          <label class="field-row">
+            <span>Hotline</span>
+            <input v-model="clinicInfo.hotline" type="text" />
+          </label>
+          <label class="field-row">
+            <span>Email liên hệ</span>
+            <input v-model="clinicInfo.contactEmail" type="email" />
+          </label>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'working-hours'"
+          class="settings-card settings-card--compact"
+          aria-labelledby="working-hours-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="working-hours-title">{{ selectedSectionContent.title }}</h2>
+            <p>Cấu hình khung giờ tiếp nhận bệnh nhân theo ngày trong tuần.</p>
+          </div>
+
+          <article v-for="row in workingHours" :key="row.id" class="working-hours-row">
+            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+              <span></span>
+            </span>
+            <strong>{{ row.label }}</strong>
+            <input v-model="row.hours" type="text" class="inline-row-input" :aria-label="`Giờ làm việc ${row.label}`" />
+            <button type="button" @click="row.enabled = !row.enabled">
+              {{ row.enabled ? "Tắt" : "Bật" }}
+            </button>
+          </article>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'holiday-calendar'"
+          class="settings-card settings-card--compact"
+          aria-labelledby="holiday-calendar-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="holiday-calendar-title">{{ selectedSectionContent.title }}</h2>
+            <p>Lịch nghỉ lễ và phân công trực phòng khám.</p>
+          </div>
+
+          <article v-for="row in holidayCalendar" :key="row.id" class="holiday-calendar-row">
+            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+              <span></span>
+            </span>
+            <strong>{{ row.label }}</strong>
+            <input v-model="row.dateRange" type="text" class="inline-row-input" :aria-label="`Khoảng ngày ${row.label}`" />
+            <input v-model="row.staffing" type="text" class="inline-row-input" :aria-label="`Nhân sự trực ${row.label}`" />
+            <button type="button" @click="row.enabled = !row.enabled">
+              {{ row.enabled ? "Tắt" : "Bật" }}
+            </button>
+          </article>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'analytics-tracker'"
+          class="settings-card"
+          aria-labelledby="analytics-tracker-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="analytics-tracker-title">{{ selectedSectionContent.title }}</h2>
+            <p>Quản lý mã đo lường công khai (chỉ lưu ID công khai, không lưu secret).</p>
+          </div>
+
+          <label class="field-row">
+            <span>Google Analytics Measurement ID</span>
+            <input v-model="analyticsTracker.gaMeasurementId" type="text" placeholder="G-XXXXXXXXXX" />
+          </label>
+          <label class="field-row">
+            <span>Facebook Pixel ID</span>
+            <input v-model="analyticsTracker.fbPixelId" type="text" placeholder="Tùy chọn" />
+          </label>
+          <div class="field-row">
+            <span>Hiển thị Consent Banner</span>
+            <button
+              type="button"
+              class="settings-toggle-button"
+              :aria-pressed="analyticsTracker.consentBannerEnabled"
+              @click="analyticsTracker.consentBannerEnabled = !analyticsTracker.consentBannerEnabled"
+            >
+              {{ analyticsTracker.consentBannerEnabled ? "Bật" : "Tắt" }}
+            </button>
+          </div>
+          <div class="field-row">
+            <span>Ẩn danh địa chỉ IP (Anonymize IP)</span>
+            <button
+              type="button"
+              class="settings-toggle-button"
+              :aria-pressed="analyticsTracker.anonymizeIp"
+              @click="analyticsTracker.anonymizeIp = !analyticsTracker.anonymizeIp"
+            >
+              {{ analyticsTracker.anonymizeIp ? "Bật" : "Tắt" }}
+            </button>
+          </div>
+          <div class="field-row">
+            <span>Publish validation</span>
+            <button
+              type="button"
+              class="settings-toggle-button"
+              :aria-pressed="Boolean(analyticsTracker.publishValidationRequired)"
+              @click="analyticsTracker.publishValidationRequired = !analyticsTracker.publishValidationRequired"
+            >
+              {{ analyticsTracker.publishValidationRequired ? "Bật" : "Tắt" }}
+            </button>
+          </div>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'integrations'"
+          class="settings-card settings-card--compact"
+          aria-labelledby="integrations-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="integrations-title">{{ selectedSectionContent.title }}</h2>
+            <p>Bật/tắt kênh tích hợp gửi thông báo. Secret/API token luôn quản lý bảo mật ở server vault, không lưu trên UI.</p>
+          </div>
+
+          <article v-for="row in integrations" :key="row.id" class="integration-provider-row">
+            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+              <span></span>
+            </span>
+            <strong>{{ row.label }}</strong>
+            <span>{{ row.channel }}</span>
+            <small>{{ row.helper }}</small>
+            <button type="button" @click="row.enabled = !row.enabled">
+              {{ row.enabled ? "Tắt" : "Bật" }}
+            </button>
+          </article>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'payment-provider'"
+          class="settings-card settings-card--compact"
+          aria-labelledby="payment-provider-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="payment-provider-title">{{ selectedSectionContent.title }}</h2>
+            <p>Bật/tắt phương thức thanh toán hiển thị cho phòng khám (không lưu merchant key hay webhook secret).</p>
+          </div>
+
+          <article v-for="row in paymentProviders" :key="row.id" class="payment-provider-row">
+            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+              <span></span>
+            </span>
+            <strong>{{ row.label }}</strong>
+            <span>{{ row.provider }}</span>
+            <small>{{ row.helper }}</small>
+            <button type="button" @click="row.enabled = !row.enabled">
+              {{ row.enabled ? "Tắt" : "Bật" }}
+            </button>
+          </article>
+        </section>
+
+        <section
+          v-else-if="selectedSectionContent.kind === 'security-2fa'"
+          class="settings-card settings-card--compact"
+          aria-labelledby="security-2fa-title"
+        >
+          <div class="settings-card-heading">
+            <h2 id="security-2fa-title">{{ selectedSectionContent.title }}</h2>
+            <p>Chính sách bảo mật phiên đăng nhập và 2FA của phòng khám.</p>
+          </div>
+
+          <article v-for="row in securityPolicies" :key="row.id" class="security-policy-row">
+            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
+              <span></span>
+            </span>
+            <strong>{{ row.label }}</strong>
+            <small>{{ row.description }}</small>
+            <button type="button" @click="row.enabled = !row.enabled">
+              {{ row.enabled ? "Tắt" : "Bật" }}
+            </button>
+          </article>
+        </section>
+
+        <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
+          <p>Handoff route</p>
+          <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
+          <span>{{ selectedSectionContent.helper }}</span>
+          <strong>{{ selectedSectionContent.nextScope }}</strong>
+        </section>
+      </template>
     </div>
   </section>
 </template>
@@ -393,7 +450,8 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .settings-sections,
-.settings-card {
+.settings-card,
+.settings-topbar {
   min-width: 0;
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
@@ -434,21 +492,50 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   font-weight: 800;
 }
 
-.settings-section-item:focus-visible,
-.holiday-calendar-row button:focus-visible,
-.integration-provider-row button:focus-visible,
-.payment-provider-row button:focus-visible,
-.security-policy-row button:focus-visible,
-.settings-toggle-button:focus-visible,
-.working-hours-row button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
-  outline-offset: 3px;
-}
-
 .settings-content {
   min-width: 0;
   display: grid;
   gap: var(--space-4);
+}
+
+.settings-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 14px 18px;
+}
+
+.settings-topbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-topbar-meta span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.settings-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.audit-reason-input {
+  min-width: 220px;
+  min-height: 34px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
 }
 
 .settings-card {
@@ -487,38 +574,6 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   line-height: 20px;
 }
 
-.settings-handoff-card {
-  gap: 8px;
-}
-
-.settings-handoff-card p,
-.settings-handoff-card h2,
-.settings-handoff-card span,
-.settings-handoff-card strong {
-  margin: 0;
-}
-
-.settings-handoff-card p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.settings-handoff-card span {
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.settings-handoff-card strong {
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
 .field-row {
   min-width: 0;
   display: grid;
@@ -532,27 +587,23 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   line-height: 16px;
 }
 
-.field-row input {
+.field-row input,
+.inline-row-input {
   min-width: 0;
-  min-height: 38px;
+  min-height: 36px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  padding: 0 12px;
+  padding: 0 10px;
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
 }
 
-.field-row input:focus {
-  outline: 0;
-}
-
-.field-row small {
-  color: var(--color-text-secondary);
+.inline-row-input {
+  min-height: 30px;
   font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+  background: var(--color-surface-elevated);
 }
 
 .settings-toggle-button {
@@ -582,7 +633,7 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 .working-hours-row {
   min-width: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(140px, 0.8fr) minmax(140px, 1fr) auto;
   align-items: center;
   gap: 12px;
   border-radius: 8px;
@@ -591,13 +642,10 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 .holiday-calendar-row {
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(120px, auto) auto;
+  grid-template-columns: auto minmax(120px, 0.7fr) minmax(110px, 0.7fr) minmax(130px, 1fr) auto;
 }
 
-.integration-provider-row {
-  grid-template-columns: auto minmax(160px, 0.7fr) auto minmax(0, 1.3fr) auto;
-}
-
+.integration-provider-row,
 .payment-provider-row {
   grid-template-columns: auto minmax(150px, 0.7fr) auto minmax(0, 1.3fr) auto;
 }
@@ -641,31 +689,15 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   white-space: nowrap;
 }
 
-.holiday-calendar-row small,
-.integration-provider-row small,
-.payment-provider-row small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.security-policy-row small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-}
-
 .holiday-calendar-row > span:not(.switch),
 .integration-provider-row > span:not(.switch),
 .payment-provider-row > span:not(.switch),
-.working-hours-row > span:not(.switch) {
+.integration-provider-row small,
+.payment-provider-row small,
+.security-policy-row small {
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 16px;
-  white-space: nowrap;
 }
 
 .holiday-calendar-row button,
@@ -696,43 +728,39 @@ function toggleWorkingHours(row: WorkingHoursRow) {
   line-height: 18px;
 }
 
-.settings-local-action-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+.settings-action-status--success {
+  border-color: color-mix(in srgb, var(--color-status-success) 38%, var(--color-border-subtle));
+  color: var(--color-status-success);
 }
 
-.settings-local-action-card p,
-.settings-local-action-card h2,
-.settings-local-action-card span,
-.settings-local-action-card small {
+.settings-action-status--error {
+  border-color: color-mix(in srgb, var(--color-status-danger) 40%, var(--color-border-subtle));
+  color: var(--color-status-danger);
+}
+
+.settings-handoff-card {
+  gap: 8px;
+}
+
+.settings-handoff-card p,
+.settings-handoff-card h2,
+.settings-handoff-card span,
+.settings-handoff-card strong {
   margin: 0;
 }
 
-.settings-local-action-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.settings-local-action-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  font-weight: 900;
-  line-height: 20px;
-}
-
-.settings-local-action-card span,
-.settings-local-action-card small {
-  color: var(--color-text-secondary);
+.settings-handoff-card p {
+  color: var(--color-brand-primary);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+  font-weight: 800;
+}
+
+.settings-handoff-card strong {
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-size: 12px;
 }
 
 @media (max-width: 980px) {
@@ -746,37 +774,12 @@ function toggleWorkingHours(row: WorkingHoursRow) {
 }
 
 @media (max-width: 640px) {
-  .settings-sections,
-  .settings-card {
-    border-radius: 10px;
-  }
-
-  .settings-card {
-    padding: 18px 16px;
-  }
-
   .holiday-calendar-row,
   .integration-provider-row,
   .payment-provider-row,
   .security-policy-row,
   .working-hours-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .holiday-calendar-row small,
-  .integration-provider-row small,
-  .payment-provider-row small,
-  .security-policy-row small {
-    grid-column: 2 / -1;
-  }
-
-  .holiday-calendar-row button,
-  .integration-provider-row button,
-  .payment-provider-row button,
-  .security-policy-row button,
-  .working-hours-row button {
-    grid-column: 2;
-    justify-self: start;
   }
 }
 </style>

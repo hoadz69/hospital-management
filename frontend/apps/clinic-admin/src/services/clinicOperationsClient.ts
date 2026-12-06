@@ -1,5 +1,6 @@
 import {
   createClinicOperationsApiClient,
+  HttpError,
   type ClinicOperationsClient as ApiClinicOperationsClient
 } from "@clinic-saas/api-client";
 import type {
@@ -8,20 +9,41 @@ import type {
   AppointmentStatus,
   AppointmentStatusAuditEntry,
   CancelTenantNotificationDeliveryOutboxRequest,
+  ClinicInvoice,
+  ClinicInvoiceListQuery,
+  ClinicPayment,
+  ClinicPaymentListQuery,
+  ClinicPaymentSettlementResponse,
+  ClinicRevenueRange,
+  ClinicRevenueSummaryResponse,
   ClinicService,
+  ClinicalPrescription,
+  ClinicalRecordAttachment,
+  ClinicalRecordDetail,
+  ClinicalRecordListQuery,
+  ClinicalRecordSummary,
+  CollectClinicPaymentRequest,
+  CompleteClinicPaymentRefundRequest,
   CreateAppointmentRequest,
+  CreateClinicInvoiceRequest,
+  CreateClinicalPrescriptionRequest,
+  CreateClinicalRecordAttachmentRequest,
+  CreateClinicalRecordRequest,
   CreatePatientRequest,
   CreateStaffRequest,
+  DashboardOverviewResponse,
   MarkTenantNotificationsReadRequest,
   MarkTenantNotificationsReadResponse,
   ReportExportRequest,
   ReportExportResponse,
+  RequestClinicPaymentRefundRequest,
   RetryTenantNotificationDeliveryOutboxRequest,
   RegisterTenantNotificationTestProbeRequest,
   Patient,
   PatientProfileAccessAudit,
   PatientListQuery,
   RegisterPatientProfileAccessRequest,
+  SignClinicalRecordRequest,
   TenantNotificationDeliveryOutboxDetailResponse,
   TenantNotificationDeliveryOutboxItem,
   TenantNotificationDeliveryOutboxListQuery,
@@ -30,6 +52,8 @@ import type {
   TenantNotificationInboxItem,
   TenantNotificationListQuery,
   TenantNotificationTestProbeResponse,
+  TenantSystemSettings,
+  UpdateClinicalRecordRequest,
   UpdateTenantNotificationPreferencesRequest,
   UpdateTenantNotificationPreferencesResponse,
   UpdatePatientEmergencyContactRequest,
@@ -39,24 +63,44 @@ import type {
   UpdatePatientRequest,
   UpdateStaffScheduleRequest,
   UpdateStaffRequest,
-  UpsertServiceRequest
+  UpsertServiceRequest,
+  UpsertTenantSystemSettingsRequest
 } from "@clinic-saas/shared-types";
 import { clinicApiContext, type ClinicApiMode } from "./clinicApiContext";
+import { readClinicRealtimeAccessToken } from "./clinicRealtimeService";
 import {
+  collectMockClinicPayment,
+  completeMockClinicPaymentRefund,
+  createMockClinicInvoice,
+  createMockClinicalPrescription,
+  createMockClinicalRecord,
+  createMockClinicalRecordAttachment,
   createMockService,
   createMockStaff,
+  getMockClinicBillingRevenue,
+  getMockClinicInvoice,
+  getMockClinicalRecord,
+  getMockDashboardOverview,
+  getMockSystemSettings,
   listMockAppointments,
+  listMockClinicInvoices,
+  listMockClinicPayments,
+  listMockClinicalRecords,
   listMockPatients,
   listMockServices,
   listMockStaff,
+  requestMockClinicPaymentRefund,
+  signMockClinicalRecord,
   updateMockAppointmentStatus,
+  updateMockClinicalRecord,
   updateMockPatient,
   updateMockPatientEmergencyContact,
   updateMockPatientInsurance,
   updateMockPatientMedicalBackground,
   updateMockStaff,
   updateMockStaffSchedule,
-  updateMockService
+  updateMockService,
+  updateMockSystemSettings
 } from "./clinicOperationsMock";
 
 export type ClinicOperationsSource = "api" | "mock";
@@ -127,10 +171,49 @@ export type ClinicOperationsClient = {
   listReportExportRequests(limit?: number): Promise<ClinicOperationsResult<ReportExportResponse[]>>;
   getReportExportRequest(exportRequestId: string): Promise<ClinicOperationsResult<ReportExportResponse>>;
   registerReportExportRequest(request: ReportExportRequest): Promise<ClinicOperationsResult<ReportExportResponse>>;
+  listClinicalRecords(query?: ClinicalRecordListQuery): Promise<ClinicOperationsResult<ClinicalRecordSummary[]>>;
+  getClinicalRecord(recordId: string): Promise<ClinicOperationsResult<ClinicalRecordDetail>>;
+  createClinicalRecord(request: CreateClinicalRecordRequest): Promise<ClinicOperationsResult<ClinicalRecordDetail>>;
+  updateClinicalRecord(
+    recordId: string,
+    request: UpdateClinicalRecordRequest
+  ): Promise<ClinicOperationsResult<ClinicalRecordDetail>>;
+  signClinicalRecord(
+    recordId: string,
+    request: SignClinicalRecordRequest
+  ): Promise<ClinicOperationsResult<ClinicalRecordDetail>>;
+  createClinicalPrescription(
+    recordId: string,
+    request: CreateClinicalPrescriptionRequest
+  ): Promise<ClinicOperationsResult<ClinicalPrescription>>;
+  createClinicalRecordAttachment(
+    recordId: string,
+    request: CreateClinicalRecordAttachmentRequest
+  ): Promise<ClinicOperationsResult<ClinicalRecordAttachment>>;
+  listClinicInvoices(query?: ClinicInvoiceListQuery): Promise<ClinicOperationsResult<ClinicInvoice[]>>;
+  getClinicInvoice(invoiceId: string): Promise<ClinicOperationsResult<ClinicInvoice>>;
+  createClinicInvoice(request: CreateClinicInvoiceRequest): Promise<ClinicOperationsResult<ClinicInvoice>>;
+  listClinicPayments(query?: ClinicPaymentListQuery): Promise<ClinicOperationsResult<ClinicPayment[]>>;
+  collectClinicPayment(
+    invoiceId: string,
+    request: CollectClinicPaymentRequest
+  ): Promise<ClinicOperationsResult<ClinicPaymentSettlementResponse>>;
+  requestClinicPaymentRefund(
+    paymentId: string,
+    request: RequestClinicPaymentRefundRequest
+  ): Promise<ClinicOperationsResult<ClinicPayment>>;
+  completeClinicPaymentRefund(
+    paymentId: string,
+    request?: CompleteClinicPaymentRefundRequest
+  ): Promise<ClinicOperationsResult<ClinicPaymentSettlementResponse>>;
+  getClinicBillingRevenue(range?: ClinicRevenueRange): Promise<ClinicOperationsResult<ClinicRevenueSummaryResponse>>;
+  getDashboardOverview(): Promise<ClinicOperationsResult<DashboardOverviewResponse>>;
+  getSystemSettings(): Promise<ClinicOperationsResult<TenantSystemSettings>>;
+  updateSystemSettings(request: UpsertTenantSystemSettingsRequest): Promise<ClinicOperationsResult<TenantSystemSettings>>;
 };
 
 function hasBaseUrl(value: string | undefined) {
-  return typeof value === "string" && value.trim() !== "";
+  return typeof value === "string";
 }
 
 function createRealClient(options: ClinicOperationsClientOptions): ApiClinicOperationsClient | null {
@@ -146,10 +229,36 @@ function createRealClient(options: ClinicOperationsClientOptions): ApiClinicOper
   return createClinicOperationsApiClient({
     baseUrl: options.baseUrl!,
     tenantId: options.tenantId,
-    headers: {
-      "X-Clinic-Role": options.clinicRole
+    headers: () => {
+      const token = readClinicRealtimeAccessToken(import.meta.env.VITE_CLINIC_ACCESS_TOKEN);
+      return {
+        "X-Clinic-Role": options.clinicRole,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      };
     }
   });
+}
+
+async function withItemFallback<T>(
+  action: (client: ApiClinicOperationsClient) => Promise<T>,
+  fallback: () => T,
+  client: ApiClinicOperationsClient | null,
+  fallbackEnabled: boolean,
+  rethrowHttpError = false
+): Promise<ClinicOperationsResult<T>> {
+  if (!client) {
+    return { items: fallback(), source: "mock" };
+  }
+
+  try {
+    return { items: await action(client), source: "api" };
+  } catch (error) {
+    if (!fallbackEnabled || (rethrowHttpError && error instanceof HttpError)) {
+      throw error;
+    }
+
+    return { items: fallback(), source: "mock" };
+  }
 }
 
 async function withListFallback<T>(
@@ -909,6 +1018,180 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
           source: "mock"
         };
       }
+    },
+
+    listClinicalRecords(query) {
+      return withListFallback(
+        async (client) => (await client.listClinicalRecords(query)).items,
+        () => listMockClinicalRecords(query),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    getClinicalRecord(recordId) {
+      return withItemFallback(
+        (client) => client.getClinicalRecord(recordId),
+        () => getMockClinicalRecord(recordId),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    createClinicalRecord(request) {
+      return withItemFallback(
+        (client) => client.createClinicalRecord(request),
+        () => createMockClinicalRecord(request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    updateClinicalRecord(recordId, request) {
+      return withItemFallback(
+        (client) => client.updateClinicalRecord(recordId, request),
+        () => updateMockClinicalRecord(recordId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    signClinicalRecord(recordId, request) {
+      return withItemFallback(
+        (client) => client.signClinicalRecord(recordId, request),
+        () => signMockClinicalRecord(recordId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    createClinicalPrescription(recordId, request) {
+      return withItemFallback(
+        (client) => client.createClinicalPrescription(recordId, request),
+        () => createMockClinicalPrescription(recordId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    createClinicalRecordAttachment(recordId, request) {
+      return withItemFallback(
+        (client) => client.createClinicalRecordAttachment(recordId, request),
+        () => createMockClinicalRecordAttachment(recordId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    listClinicInvoices(query) {
+      return withListFallback(
+        async (client) => (await client.listClinicInvoices(query)).items,
+        () => listMockClinicInvoices(query),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    getClinicInvoice(invoiceId) {
+      return withItemFallback(
+        (client) => client.getClinicInvoice(invoiceId),
+        () => getMockClinicInvoice(invoiceId),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    createClinicInvoice(request) {
+      return withItemFallback(
+        (client) => client.createClinicInvoice(request),
+        () => createMockClinicInvoice(request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    listClinicPayments(query) {
+      return withListFallback(
+        async (client) => (await client.listClinicPayments(query)).items,
+        () => listMockClinicPayments(query),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    collectClinicPayment(invoiceId, request) {
+      return withItemFallback(
+        (client) => client.collectClinicPayment(invoiceId, request),
+        () => collectMockClinicPayment(invoiceId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    requestClinicPaymentRefund(paymentId, request) {
+      return withItemFallback(
+        (client) => client.requestClinicPaymentRefund(paymentId, request),
+        () => requestMockClinicPaymentRefund(paymentId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    completeClinicPaymentRefund(paymentId, request) {
+      return withItemFallback(
+        (client) => client.completeClinicPaymentRefund(paymentId, request),
+        () => completeMockClinicPaymentRefund(paymentId, request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
+    },
+
+    getClinicBillingRevenue(range = "30d") {
+      return withItemFallback(
+        (client) => client.getClinicBillingRevenue(range),
+        () => getMockClinicBillingRevenue(range),
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    getDashboardOverview() {
+      return withItemFallback(
+        (client) => client.getDashboardOverview(),
+        getMockDashboardOverview,
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    getSystemSettings() {
+      return withItemFallback(
+        (client) => client.getSystemSettings(),
+        getMockSystemSettings,
+        realClient,
+        fallbackEnabled
+      );
+    },
+
+    updateSystemSettings(request) {
+      return withItemFallback(
+        (client) => client.updateSystemSettings(request),
+        () => updateMockSystemSettings(request),
+        realClient,
+        fallbackEnabled,
+        true
+      );
     }
   };
 }

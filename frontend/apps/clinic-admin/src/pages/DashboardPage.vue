@@ -1,59 +1,178 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { StatePanel } from "@clinic-saas/ui";
+import type { DashboardOverviewResponse } from "@clinic-saas/shared-types";
+import { StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
-  dashboardKpis,
   dashboardQuickActions,
-  dashboardTimelineSlots,
   getDashboardQuickActionRoute,
-  type DashboardQuickAction,
-  recentPatientRows
+  type DashboardKpi,
+  type DashboardQuickAction
 } from "../components/dashboardOverviewModel";
+import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicRealtimeService } from "../services/clinicRealtimeService";
 
 const router = useRouter();
-const loading = ref(false);
+const loading = ref(true);
 const errorMessage = ref("");
 const quickActionStatus = ref("");
-const quickActionDraft = ref<{
-  title: string;
-  detail: string;
-  backendScope: string;
-} | null>(null);
+const realtimeRefreshNote = ref("");
+const dataSource = ref<ClinicOperationsSource>("mock");
+const overview = ref<DashboardOverviewResponse | null>(null);
+
+let unsubscribeKpiRefreshed: (() => void) | null = null;
+let unsubscribeAppointmentUpdated: (() => void) | null = null;
+
+const sourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: PostgreSQL Live" : "Dữ liệu mẫu offline"
+);
+const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
+
+function formatRevenueShort(vnd: number): string {
+  if (vnd >= 1_000_000) {
+    return `${(vnd / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (vnd >= 1_000) {
+    return `${Math.round(vnd / 1_000)}K`;
+  }
+  return `${vnd}đ`;
+}
+
+const kpiCards = computed<DashboardKpi[]>(() => {
+  const kpis = overview.value?.kpis;
+  if (!kpis) {
+    return [];
+  }
+
+  const doctorPercent =
+    kpis.totalDoctors > 0 ? Math.round((kpis.activeDoctors / kpis.totalDoctors) * 100) : 0;
+
+  return [
+    {
+      label: "Today appt",
+      value: String(kpis.todayAppointments),
+      meta: overview.value?.date ? `Ngày ${overview.value.date}` : "Hôm nay",
+      tone: "primary"
+    },
+    {
+      label: "Pending approval",
+      value: String(kpis.pendingAppointments),
+      meta: "Cần xác nhận / chờ",
+      tone: "warning"
+    },
+    {
+      label: "Revenue today",
+      value: formatRevenueShort(kpis.revenueTodayVnd),
+      meta: `${new Intl.NumberFormat("vi-VN").format(kpis.revenueTodayVnd)}đ`,
+      tone: "success"
+    },
+    {
+      label: "No-show rate",
+      value: `${kpis.noShowRatePercent.toFixed(1).replace(/\.0$/, "")}%`,
+      meta: "Mục tiêu <5%",
+      tone: "danger"
+    },
+    {
+      label: "New patient",
+      value: String(kpis.newPatientsThisWeek),
+      meta: "Tuần này",
+      tone: "accent"
+    },
+    {
+      label: "Online doctors",
+      value: `${kpis.activeDoctors}/${kpis.totalDoctors}`,
+      meta: `${doctorPercent}% hoạt động`,
+      tone: "specialty"
+    }
+  ];
+});
+
+const timelineSlots = computed(() => overview.value?.timelineSlots ?? []);
+const recentPatients = computed(() => overview.value?.recentPatients ?? []);
+
+async function loadOverview(silent = false) {
+  if (!silent) {
+    loading.value = true;
+  }
+  errorMessage.value = "";
+  try {
+    const result = await clinicOperationsClient.getDashboardOverview();
+    overview.value = result.items;
+    dataSource.value = result.source;
+  } catch (error) {
+    if (!silent) {
+      errorMessage.value = error instanceof Error ? error.message : "Không tải được dữ liệu dashboard.";
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadOverview();
+
+  unsubscribeKpiRefreshed = clinicRealtimeService.subscribe("dashboard.kpi_refreshed", () => {
+    realtimeRefreshNote.value = `Đã cập nhật KPI tự động theo sự kiện realtime lúc ${new Date().toLocaleTimeString("vi-VN")}.`;
+    void loadOverview(true);
+  });
+
+  unsubscribeAppointmentUpdated = clinicRealtimeService.subscribe("appointment.updated", () => {
+    realtimeRefreshNote.value = `Lịch hẹn vừa thay đổi; đã đồng bộ lại KPI và timeline lúc ${new Date().toLocaleTimeString("vi-VN")}.`;
+    void loadOverview(true);
+  });
+});
+
+onUnmounted(() => {
+  unsubscribeKpiRefreshed?.();
+  unsubscribeKpiRefreshed = null;
+  unsubscribeAppointmentUpdated?.();
+  unsubscribeAppointmentUpdated = null;
+});
 
 async function openQuickAction(action: DashboardQuickAction) {
   const targetRoute = getDashboardQuickActionRoute(action);
+  quickActionStatus.value = `Đang chuyển tới ${action.label}...`;
   await router.push(targetRoute);
-  quickActionStatus.value = `Da mo ${action.label}.`;
-  quickActionDraft.value = {
-    title: action.label,
-    detail: `Da dieu huong toi ${targetRoute}; dashboard quick action chi tao intent local trong UI hien tai.`,
-    backendScope:
-      "Dashboard KPI/timeline read-model, quick-action audit va cross-module workflow tracking van la backend/API slice sau."
-  };
 }
 </script>
 
 <template>
   <section class="dashboard-overview-page">
+    <header class="dashboard-status-bar">
+      <div class="dashboard-status-meta">
+        <strong>Tổng quan vận hành phòng khám</strong>
+        <span v-if="overview?.generatedAtUtc">
+          Cập nhật: {{ new Date(overview.generatedAtUtc).toLocaleString("vi-VN") }}
+        </span>
+      </div>
+      <div class="dashboard-status-actions">
+        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+        <button type="button" class="refresh-button" @click="loadOverview()">Làm mới</button>
+      </div>
+    </header>
+
+    <p v-if="realtimeRefreshNote" class="realtime-refresh-note" role="status" aria-live="polite">
+      {{ realtimeRefreshNote }}
+    </p>
+
     <StatePanel
       v-if="loading"
-      title="Dang tai dashboard"
-      description="Dashboard se hien thi KPI, timeline va benh nhan moi trong tenant hien tai."
+      title="Đang tải dashboard"
+      description="Dashboard đang đồng bộ KPI, timeline hôm nay và bệnh nhân mới trong tenant hiện tại."
       tone="loading"
       busy
     />
 
     <StatePanel
       v-else-if="errorMessage"
-      title="Khong tai duoc dashboard"
+      title="Không tải được dashboard"
       :description="errorMessage"
       tone="danger"
     />
 
     <template v-else>
       <section class="kpi-grid" aria-label="Dashboard KPI">
-        <article v-for="kpi in dashboardKpis" :key="kpi.label" class="kpi-card" :class="`kpi-card--${kpi.tone}`">
+        <article v-for="kpi in kpiCards" :key="kpi.label" class="kpi-card" :class="`kpi-card--${kpi.tone}`">
           <p>{{ kpi.label }}</p>
           <strong>{{ kpi.value }}</strong>
           <span>{{ kpi.meta }}</span>
@@ -62,28 +181,30 @@ async function openQuickAction(action: DashboardQuickAction) {
 
       <section class="dashboard-main-grid">
         <article class="timeline-card" aria-labelledby="today-appointments-title">
-          <h2 id="today-appointments-title">Lich hen hom nay</h2>
-          <div class="timeline-list">
-            <div v-for="slot in dashboardTimelineSlots" :key="slot.time" class="timeline-row">
+          <h2 id="today-appointments-title">Lịch hẹn hôm nay ({{ timelineSlots.length }})</h2>
+          <div v-if="timelineSlots.length > 0" class="timeline-list">
+            <div v-for="slot in timelineSlots" :key="slot.appointmentId || slot.time" class="timeline-row">
               <time>{{ slot.time }}</time>
               <div class="timeline-block" :class="`timeline-block--${slot.tone}`">
-                <span>[{{ slot.summary }}]</span>
+                <span>{{ slot.summary || `${slot.doctorName} · ${slot.patientName} · ${slot.serviceName} (${slot.status})` }}</span>
               </div>
             </div>
           </div>
+          <p v-else class="empty-block-text">Chưa có lịch hẹn nào trong ngày hôm nay.</p>
         </article>
 
         <article class="recent-patients-card" aria-labelledby="recent-patients-title">
-          <h2 id="recent-patients-title">Benh nhan moi gan day</h2>
-          <div class="patient-list">
-            <div v-for="patient in recentPatientRows" :key="patient.name" class="patient-row">
-              <span class="patient-avatar" aria-hidden="true"></span>
+          <h2 id="recent-patients-title">Bệnh nhân mới gần đây ({{ recentPatients.length }})</h2>
+          <div v-if="recentPatients.length > 0" class="patient-list">
+            <div v-for="patient in recentPatients" :key="patient.patientId || patient.fullName" class="patient-row">
+              <span class="patient-avatar" aria-hidden="true">{{ patient.fullName.slice(0, 1).toUpperCase() }}</span>
               <div>
-                <strong>{{ patient.name }}</strong>
-                <span>Dang ky · {{ patient.registeredDate }}</span>
+                <strong>{{ patient.fullName }}</strong>
+                <span>Đăng ký · {{ patient.registeredDate }}<template v-if="patient.phone"> · {{ patient.phone }}</template></span>
               </div>
             </div>
           </div>
+          <p v-else class="empty-block-text">Chưa có bệnh nhân mới đăng ký trong tenant này.</p>
         </article>
       </section>
 
@@ -102,12 +223,6 @@ async function openQuickAction(action: DashboardQuickAction) {
         <p v-if="quickActionStatus" class="quick-action-status" role="status" aria-live="polite">
           {{ quickActionStatus }}
         </p>
-        <section v-if="quickActionDraft" class="quick-action-draft-card" aria-labelledby="quick-action-draft-title">
-          <p>Local quick action draft</p>
-          <h3 id="quick-action-draft-title">{{ quickActionDraft.title }}</h3>
-          <span>{{ quickActionDraft.detail }}</span>
-          <small>{{ quickActionDraft.backendScope }}</small>
-        </section>
       </section>
     </template>
   </section>
@@ -117,6 +232,65 @@ async function openQuickAction(action: DashboardQuickAction) {
 .dashboard-overview-page {
   display: grid;
   gap: 16px;
+}
+
+.dashboard-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface-elevated);
+}
+
+.dashboard-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.dashboard-status-meta strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.dashboard-status-meta span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.dashboard-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refresh-button {
+  min-height: 28px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.realtime-refresh-note {
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--color-status-success) 32%, var(--color-border-subtle));
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--color-status-success) 8%, var(--color-surface-elevated));
+  color: var(--color-status-success);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .kpi-grid {
@@ -219,6 +393,12 @@ async function openQuickAction(action: DashboardQuickAction) {
   line-height: 18px;
 }
 
+.empty-block-text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
 .timeline-list {
   display: grid;
   gap: 4px;
@@ -227,7 +407,7 @@ async function openQuickAction(action: DashboardQuickAction) {
 .timeline-row {
   min-width: 0;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
@@ -243,7 +423,7 @@ async function openQuickAction(action: DashboardQuickAction) {
   min-height: 40px;
   min-width: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   border: 1px dashed var(--color-border-strong);
   border-radius: 4px;
   padding: 8px;
@@ -254,8 +434,8 @@ async function openQuickAction(action: DashboardQuickAction) {
 .timeline-block span {
   min-width: 0;
   color: var(--color-text-secondary);
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 11px;
+  line-height: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -294,8 +474,13 @@ async function openQuickAction(action: DashboardQuickAction) {
   width: 28px;
   height: 28px;
   flex: 0 0 auto;
+  display: grid;
+  place-items: center;
   border-radius: 999px;
   background: var(--color-brand-secondary);
+  color: var(--color-on-brand);
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .patient-row div {
@@ -336,6 +521,7 @@ async function openQuickAction(action: DashboardQuickAction) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .quick-actions-grid button:focus-visible {
@@ -353,44 +539,6 @@ async function openQuickAction(action: DashboardQuickAction) {
   font-size: 12px;
   font-weight: 700;
   line-height: 18px;
-}
-
-.quick-action-draft-card {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.quick-action-draft-card p,
-.quick-action-draft-card h3,
-.quick-action-draft-card span,
-.quick-action-draft-card small {
-  margin: 0;
-}
-
-.quick-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.quick-action-draft-card h3 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.quick-action-draft-card span,
-.quick-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
 }
 
 @media (max-width: 1280px) {

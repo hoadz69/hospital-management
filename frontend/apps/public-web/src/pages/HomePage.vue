@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { mockTenant } from "@clinic-saas/shared-types";
-import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
+import type { ClinicService, StaffMember, WebsiteHomepageModule, WebsitePage, WebsitePageSection } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { RouterLink } from "vue-router";
 import {
@@ -45,7 +45,54 @@ const homeBookingActionDraft = ref<{
 
 const heroSlide = computed(() => snapshot.value?.sliders.find((slider) => slider.isEnabled) ?? snapshot.value?.sliders[0]);
 const settings = computed(() => snapshot.value?.settings);
-const homeHeroSection = computed(() => selectPublicHomePageSection(snapshot.value?.pages ?? []));
+const homePage = computed<WebsitePage | undefined>(() =>
+  snapshot.value?.pages.find((page) => page.pageKey === "home" && page.publishStatus === "published")
+  ?? snapshot.value?.pages.find((page) => page.pageKey === "home")
+);
+const homeSectionMap = computed(() => {
+  const map = new Map<string, WebsitePageSection>();
+  for (const sec of homePage.value?.sections ?? []) {
+    map.set(sec.sectionKey, sec);
+  }
+  return map;
+});
+const homeHeroSection = computed(
+  () =>
+    homeSectionMap.value.get("hero")
+    ?? homeSectionMap.value.get("intro")
+    ?? selectPublicHomePageSection(snapshot.value?.pages ?? [])
+);
+const brandThemeStyle = computed(() => {
+  const primary = settings.value?.brandColors.primary;
+  const accent = settings.value?.brandColors.secondary ?? settings.value?.brandColors.accent;
+  const styles: Record<string, string> = {};
+  if (primary && !primary.startsWith("var(")) {
+    styles["--color-brand-primary"] = primary;
+  }
+  if (accent && !accent.startsWith("var(")) {
+    styles["--color-brand-accent"] = accent;
+  }
+  return styles;
+});
+const configuredModules = computed<WebsiteHomepageModule[]>(() => {
+  const raw = settings.value?.homepageModules ?? [];
+  if (raw.length === 0) {
+    return [
+      { moduleKey: "intro", label: "Giới thiệu phòng khám", order: 1, isEnabled: true },
+      { moduleKey: "services", label: "Dịch vụ nổi bật", order: 2, isEnabled: true },
+      { moduleKey: "doctors", label: "Bác sĩ phụ trách", order: 3, isEnabled: true }
+    ];
+  }
+  return [...raw].sort((left, right) => left.order - right.order);
+});
+const configuredModuleKeySet = computed(() => new Set(configuredModules.value.map((mod) => mod.moduleKey)));
+const enabledModules = computed(() => configuredModules.value.filter((mod) => mod.isEnabled));
+const showFooterModule = computed(() => {
+  const footerMod = configuredModules.value.find((mod) => mod.moduleKey === "footer");
+  return footerMod ? footerMod.isEnabled : true;
+});
+const showStandaloneTestimonials = computed(() => !configuredModuleKeySet.value.has("testimonials"));
+const showStandaloneFaq = computed(() => !configuredModuleKeySet.value.has("faq"));
 const brandName = computed(() => settings.value?.seoMeta.title || mockTenant.clinicName);
 const heroTitle = computed(
   () => homeHeroSection.value?.content.title
@@ -57,6 +104,12 @@ const heroDescription = computed(
     || heroSlide.value?.subtitle
     || settings.value?.seoMeta.description
     || "Dat lich online, chon bac si va nhan xac nhan ro rang cho tung lan kham."
+);
+const heroCtaLabel = computed(() => homeHeroSection.value?.content.ctaLabel || "Dat lich ngay");
+const heroCtaUrl = computed(() => homeHeroSection.value?.content.ctaUrl || "/booking");
+const heroBadgeText = computed(() => homeHeroSection.value?.content.badgeText || "Som nhat hom nay 14:30");
+const heroImageAlt = computed(
+  () => homeHeroSection.value?.content.imageAlt || "Bac si tu van cho benh nhan tai phong kham"
 );
 const heroImageUrl = computed(
   () => heroSlide.value?.imageUrl || "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80"
@@ -101,6 +154,24 @@ onMounted(async () => {
   }
 });
 
+function sectionContent(moduleKey: string) {
+  return homeSectionMap.value.get(moduleKey)?.content ?? {};
+}
+
+function isHeroModule(moduleKey: string): boolean {
+  if (moduleKey === "hero") {
+    return true;
+  }
+  return moduleKey === "intro" && !configuredModuleKeySet.value.has("hero");
+}
+
+function isServicesModule(moduleKey: string): boolean {
+  if (moduleKey === "services") {
+    return !configuredModuleKeySet.value.has("specialties");
+  }
+  return moduleKey === "specialties";
+}
+
 function toggleFaq(question: string) {
   const willCollapse = expandedFaq.value === question;
   expandedFaq.value = willCollapse ? "" : question;
@@ -134,7 +205,7 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
 </script>
 
 <template>
-  <main class="public-home">
+  <main class="public-home" :style="brandThemeStyle">
     <nav class="topbar" aria-label="Website navigation">
       <RouterLink to="/" class="brand-mark" aria-label="Trang chu">
         <span aria-hidden="true">+</span>
@@ -154,113 +225,184 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
       </div>
     </nav>
 
-    <section class="hero" aria-labelledby="public-home-title">
-      <div class="hero-copy">
-        <div class="status-row">
-          <span class="slot-pill">Som nhat hom nay 14:30</span>
-          <StatusPill :label="sourceLabel" :tone="sourceTone" />
-        </div>
-        <p v-if="isLoading" class="load-state">Dang tai du lieu website...</p>
-        <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
-        <h1 id="public-home-title">{{ heroTitle }}</h1>
-        <p>{{ heroDescription }}</p>
-        <div class="hero-actions">
-          <RouterLink to="/booking" class="button-link button-link-primary" @click="recordHomeBookingIntent('hero')">Dat lich ngay</RouterLink>
-          <RouterLink to="/search?tab=Bac%20si" class="button-link button-link-secondary">Tim bac si</RouterLink>
-        </div>
-        <span class="proof-line">Bac si chung chi Bo Y Te · ISO 9001 · BHYT supported</span>
-      </div>
-
-      <div class="hero-panel">
-        <img :src="heroImageUrl" alt="Bac si tu van cho benh nhan tai phong kham" />
-        <aside class="rating-card" aria-label="Danh gia phong kham">
-          <strong>4.9</strong>
-          <span>1.200+ danh gia tich cuc</span>
-        </aside>
-      </div>
-    </section>
-
-    <section v-if="homeBookingActionDraft" class="home-booking-action-draft-card" aria-labelledby="home-booking-action-draft-title">
-      <p>{{ homeBookingActionDraft.label }}</p>
-      <h2 id="home-booking-action-draft-title">{{ homeBookingActionDraft.title }}</h2>
-      <span>{{ homeBookingActionDraft.detail }}</span>
-      <small>{{ homeBookingActionDraft.backendScope }}</small>
-    </section>
-
-    <section class="trust-strip" aria-label="Doi tac va chung nhan">
-      <p>Tin dung boi benh nhan va doi tac</p>
-      <div>
-        <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
-      </div>
-    </section>
-
-    <section class="stats-strip" aria-label="Chi so phong kham">
-      <article v-for="item in heroStats" :key="item.label">
-        <strong>{{ item.value }}</strong>
-        <span>{{ item.label }}</span>
-      </article>
-    </section>
-
-    <section id="clinic" class="content-section" aria-labelledby="specialty-title">
-      <div class="section-heading">
-        <h2 id="specialty-title">Chuyen khoa phuc vu</h2>
-        <p>{{ activeServiceCount }} chuyen khoa voi {{ activeDoctorCount }}+ bac si chung chi Bo Y Te.</p>
-      </div>
-      <div class="specialty-grid">
-        <RouterLink
-          v-for="card in specialtyCards"
-          :key="card.id"
-          :to="card.href"
-          class="specialty-card"
-          :class="card.tone"
-        >
-          <span aria-hidden="true">{{ card.icon }}</span>
-          <strong>{{ card.title }}</strong>
-          <p>{{ card.description }}</p>
-          <small>Xem chuyen khoa</small>
-        </RouterLink>
-      </div>
-    </section>
-
-    <section class="content-section doctors-section" aria-labelledby="featured-doctors-title">
-      <div class="section-heading row-heading">
-        <div>
-          <h2 id="featured-doctors-title">Bac si tieu bieu</h2>
-          <p>Doi ngu dang tiep nhan lich tu he thong public.</p>
-        </div>
-        <RouterLink to="/doctors">Xem tat ca bac si</RouterLink>
-      </div>
-      <div class="doctor-grid">
-        <article v-for="doctor in doctorCards" :key="doctor.id" class="doctor-card">
-          <div class="doctor-avatar" aria-hidden="true">{{ doctor.name.slice(0, 2).toUpperCase() }}</div>
-          <h3>{{ doctor.name }}</h3>
-          <p>{{ doctor.specialty }}</p>
-          <span>{{ doctor.availability }}</span>
-          <RouterLink :to="doctor.bookingHref" @click="recordHomeDoctorBookingIntent(doctor)">Dat voi bac si nay</RouterLink>
-        </article>
-        <p v-if="!isLoading && doctorCards.length === 0" class="empty-state">
-          Chua co bac si cong khai cho tenant nay.
-        </p>
-      </div>
-    </section>
-
-    <section class="booking-steps" aria-labelledby="booking-steps-title">
-      <div class="section-heading centered-heading">
-        <h2 id="booking-steps-title">Dat lich trong 3 buoc</h2>
-      </div>
-      <div class="steps-grid">
-        <article v-for="step in homepageBookingSteps" :key="step.number" class="step-card">
-          <div>
-            <strong>{{ step.number }}</strong>
-            <span aria-hidden="true">{{ step.icon }}</span>
+    <template v-for="mod in enabledModules" :key="mod.moduleKey">
+      <template v-if="isHeroModule(mod.moduleKey)">
+        <section class="hero" aria-labelledby="public-home-title">
+          <div class="hero-copy">
+            <div class="status-row">
+              <span class="slot-pill">{{ heroBadgeText }}</span>
+              <StatusPill :label="sourceLabel" :tone="sourceTone" />
+            </div>
+            <p v-if="isLoading" class="load-state">Dang tai du lieu website...</p>
+            <p v-if="loadError" class="load-state error-state">{{ loadError }}</p>
+            <h1 id="public-home-title">{{ heroTitle }}</h1>
+            <p>{{ heroDescription }}</p>
+            <div class="hero-actions">
+              <RouterLink :to="heroCtaUrl" class="button-link button-link-primary" @click="recordHomeBookingIntent('hero')">{{ heroCtaLabel }}</RouterLink>
+              <RouterLink to="/search?tab=Bac%20si" class="button-link button-link-secondary">Tim bac si</RouterLink>
+            </div>
+            <span class="proof-line">Bac si chung chi Bo Y Te · ISO 9001 · BHYT supported</span>
           </div>
-          <h3>{{ step.title }}</h3>
-          <p>{{ step.description }}</p>
-        </article>
-      </div>
-    </section>
 
-    <section class="content-section" aria-labelledby="testimonials-title">
+          <div class="hero-panel">
+            <img :src="heroImageUrl" :alt="heroImageAlt" />
+            <aside class="rating-card" aria-label="Danh gia phong kham">
+              <strong>4.9</strong>
+              <span>1.200+ danh gia tich cuc</span>
+            </aside>
+          </div>
+        </section>
+
+        <section v-if="homeBookingActionDraft" class="home-booking-action-draft-card" aria-labelledby="home-booking-action-draft-title">
+          <p>{{ homeBookingActionDraft.label }}</p>
+          <h2 id="home-booking-action-draft-title">{{ homeBookingActionDraft.title }}</h2>
+          <span>{{ homeBookingActionDraft.detail }}</span>
+          <small>{{ homeBookingActionDraft.backendScope }}</small>
+        </section>
+
+        <section class="trust-strip" aria-label="Doi tac va chung nhan">
+          <p>Tin dung boi benh nhan va doi tac</p>
+          <div>
+            <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
+          </div>
+        </section>
+
+        <section class="stats-strip" aria-label="Chi so phong kham">
+          <article v-for="item in heroStats" :key="item.label">
+            <strong>{{ item.value }}</strong>
+            <span>{{ item.label }}</span>
+          </article>
+        </section>
+      </template>
+
+      <section v-else-if="mod.moduleKey === 'intro'" class="trust-strip" aria-label="Gioi thieu phong kham">
+        <p>{{ sectionContent('intro').title || mod.label }}</p>
+        <div>
+          <span v-for="partner in homepageTrustPartners" :key="partner">{{ partner }}</span>
+        </div>
+      </section>
+
+      <section v-else-if="isServicesModule(mod.moduleKey)" id="clinic" class="content-section" aria-labelledby="specialty-title">
+        <div class="section-heading">
+          <h2 id="specialty-title">{{ sectionContent(mod.moduleKey).title || "Chuyen khoa phuc vu" }}</h2>
+          <p>{{ sectionContent(mod.moduleKey).subtitle || `${activeServiceCount} chuyen khoa voi ${activeDoctorCount}+ bac si chung chi Bo Y Te.` }}</p>
+        </div>
+        <div class="specialty-grid">
+          <RouterLink
+            v-for="card in specialtyCards"
+            :key="card.id"
+            :to="card.href"
+            class="specialty-card"
+            :class="card.tone"
+          >
+            <span aria-hidden="true">{{ card.icon }}</span>
+            <strong>{{ card.title }}</strong>
+            <p>{{ card.description }}</p>
+            <small>Xem chuyen khoa</small>
+          </RouterLink>
+        </div>
+      </section>
+
+      <template v-else-if="mod.moduleKey === 'doctors'">
+        <section class="content-section doctors-section" aria-labelledby="featured-doctors-title">
+          <div class="section-heading row-heading">
+            <div>
+              <h2 id="featured-doctors-title">{{ sectionContent('doctors').title || "Bac si tieu bieu" }}</h2>
+              <p>{{ sectionContent('doctors').subtitle || "Doi ngu dang tiep nhan lich tu he thong public." }}</p>
+            </div>
+            <RouterLink :to="sectionContent('doctors').ctaUrl || '/doctors'">
+              {{ sectionContent('doctors').ctaLabel || "Xem tat ca bac si" }}
+            </RouterLink>
+          </div>
+          <div class="doctor-grid">
+            <article v-for="doctor in doctorCards" :key="doctor.id" class="doctor-card">
+              <div class="doctor-avatar" aria-hidden="true">{{ doctor.name.slice(0, 2).toUpperCase() }}</div>
+              <h3>{{ doctor.name }}</h3>
+              <p>{{ doctor.specialty }}</p>
+              <span>{{ doctor.availability }}</span>
+              <RouterLink :to="doctor.bookingHref" @click="recordHomeDoctorBookingIntent(doctor)">Dat voi bac si nay</RouterLink>
+            </article>
+            <p v-if="!isLoading && doctorCards.length === 0" class="empty-state">
+              Chua co bac si cong khai cho tenant nay.
+            </p>
+          </div>
+        </section>
+
+        <section class="booking-steps" aria-labelledby="booking-steps-title">
+          <div class="section-heading centered-heading">
+            <h2 id="booking-steps-title">Dat lich trong 3 buoc</h2>
+          </div>
+          <div class="steps-grid">
+            <article v-for="step in homepageBookingSteps" :key="step.number" class="step-card">
+              <div>
+                <strong>{{ step.number }}</strong>
+                <span aria-hidden="true">{{ step.icon }}</span>
+              </div>
+              <h3>{{ step.title }}</h3>
+              <p>{{ step.description }}</p>
+            </article>
+          </div>
+        </section>
+      </template>
+
+      <section v-else-if="mod.moduleKey === 'testimonials'" class="content-section" aria-labelledby="testimonials-title">
+        <div class="section-heading">
+          <h2 id="testimonials-title">{{ sectionContent('testimonials').title || "Benh nhan noi gi ve chung toi" }}</h2>
+        </div>
+        <div class="testimonial-grid">
+          <article v-for="testimonial in homepageTestimonials" :key="testimonial.author" class="testimonial-card">
+            <strong>5.0</strong>
+            <p>"{{ testimonial.quote }}"</p>
+            <span>{{ testimonial.author }} · {{ testimonial.context }}</span>
+          </article>
+        </div>
+      </section>
+
+      <section v-else-if="mod.moduleKey === 'faq'" class="content-section faq-section" aria-labelledby="faq-title">
+        <div class="section-heading">
+          <h2 id="faq-title">{{ sectionContent('faq').title || "Cau hoi thuong gap" }}</h2>
+        </div>
+        <div class="faq-list">
+          <article v-for="item in homepageFaqItems" :key="item.question" class="faq-item">
+            <button
+              type="button"
+              :aria-expanded="expandedFaq === item.question"
+              @click="toggleFaq(item.question)"
+            >
+              <span>{{ item.question }}</span>
+              <strong aria-hidden="true">{{ expandedFaq === item.question ? "-" : "+" }}</strong>
+            </button>
+            <p v-if="expandedFaq === item.question">{{ item.answer }}</p>
+          </article>
+        </div>
+      </section>
+
+      <section v-else-if="mod.moduleKey === 'articles'" class="content-section" aria-labelledby="articles-title">
+        <div class="section-heading row-heading">
+          <div>
+            <h2 id="articles-title">{{ sectionContent('articles').title || "Bai viet suc khoe" }}</h2>
+            <p>{{ sectionContent('articles').subtitle || "Kien thuc y khoa chinh thong tu doi ngu bac si phong kham." }}</p>
+          </div>
+          <RouterLink :to="sectionContent('articles').ctaUrl || '/blog'">
+            {{ sectionContent('articles').ctaLabel || "Xem bai viet" }}
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-else-if="mod.moduleKey !== 'footer' && mod.moduleKey !== 'services' && mod.moduleKey !== 'slider'" class="content-section">
+        <div class="section-heading row-heading">
+          <div>
+            <h2>{{ sectionContent(mod.moduleKey).title || mod.label }}</h2>
+            <p>{{ sectionContent(mod.moduleKey).subtitle || "" }}</p>
+          </div>
+          <RouterLink v-if="sectionContent(mod.moduleKey).ctaLabel" :to="sectionContent(mod.moduleKey).ctaUrl || '/booking'">
+            {{ sectionContent(mod.moduleKey).ctaLabel }}
+          </RouterLink>
+        </div>
+      </section>
+    </template>
+
+    <section v-if="showStandaloneTestimonials" class="content-section" aria-labelledby="testimonials-title">
       <div class="section-heading">
         <h2 id="testimonials-title">Benh nhan noi gi ve chung toi</h2>
       </div>
@@ -280,7 +422,7 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
       </div>
     </section>
 
-    <section class="content-section faq-section" aria-labelledby="faq-title">
+    <section v-if="showStandaloneFaq" class="content-section faq-section" aria-labelledby="faq-title">
       <div class="section-heading">
         <h2 id="faq-title">Cau hoi thuong gap</h2>
       </div>
@@ -305,7 +447,7 @@ function recordHomeDoctorBookingIntent(doctor: HomepageDoctorCard) {
       </section>
     </section>
 
-    <footer id="contact" class="footer-main">
+    <footer v-if="showFooterModule" id="contact" class="footer-main">
       <div>
         <strong>{{ brandName }}</strong>
         <p>He thong dat lich online cho phong kham hien dai.</p>

@@ -1,9 +1,16 @@
 import type {
   Appointment,
+  ClinicInvoice,
+  ClinicPayment,
+  ClinicRevenueSummaryResponse,
   ClinicService,
+  ClinicalRecordDetail,
+  ClinicalRecordSummary,
   CreateStaffRequest,
+  DashboardOverviewResponse,
   Patient,
   StaffMember,
+  TenantSystemSettings,
   UpdateStaffScheduleRequest,
   UpdatePatientRequest,
   UpdatePatientInsuranceRequest,
@@ -131,6 +138,21 @@ async function assertClinicOperationsClient() {
   updatedPatient.medicalBackground.history.chronic satisfies string;
   updatedPatient.medicalBackground.allergies.drug satisfies string;
   services.source satisfies "api" | "mock";
+
+  const clinicalRecords = await client.listClinicalRecords({ patientId: "pat-001" });
+  clinicalRecords.items[0] satisfies ClinicalRecordSummary | undefined;
+  const clinicalDetail = await client.getClinicalRecord("rec-001");
+  clinicalDetail.items satisfies ClinicalRecordDetail;
+  const invoices = await client.listClinicInvoices({ status: "all" });
+  invoices.items[0] satisfies ClinicInvoice | undefined;
+  const payments = await client.listClinicPayments({ status: "all" });
+  payments.items[0] satisfies ClinicPayment | undefined;
+  const revenue = await client.getClinicBillingRevenue("30d");
+  revenue.items satisfies ClinicRevenueSummaryResponse;
+  const dashboard = await client.getDashboardOverview();
+  dashboard.items satisfies DashboardOverviewResponse;
+  const settings = await client.getSystemSettings();
+  settings.items satisfies TenantSystemSettings;
 }
 
 function assertRealModeRequiresConfig() {

@@ -1,46 +1,150 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import {
+  mockTenant,
+  type WebsiteHomepageModule,
+  type WebsitePage,
+  type WebsitePageSection,
+  type WebsiteSettings
+} from "@clinic-saas/shared-types";
+import { StatusPill } from "@clinic-saas/ui";
 import {
   builderBreakpoints,
-  builderConflictBanner,
   builderInspectorTabs,
   builderSections,
-  builderTopbarState,
   builderZoomLevels,
-  createBuilderSectionVisibilityDraft,
   createBuilderShellLayoutState,
-  getBuilderInspectorFields,
-  getMovedBuilderSectionIds,
   getBuilderPreviewServices,
-  getVisibleBuilderSectionIds,
-  toggleBuilderSectionVisibility,
+  getMovedBuilderSectionIds,
   toggleBuilderShellPanel,
   type BuilderBreakpointId,
   type BuilderInspectorTabId,
   type BuilderSection,
   type BuilderSectionId
 } from "../components/websiteBuilderShellModel";
+import { clinicApiContext } from "../services/clinicApiContext";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
+
+type EditableModule = {
+  id: string;
+  icon: string;
+  label: string;
+  isVisible: boolean;
+  componentType: string;
+  content: Record<string, string>;
+};
+
+const SECTION_ICON_MAP: Record<string, string> = {
+  hero: "🎯",
+  intro: "🏥",
+  slider: "🖼",
+  specialties: "🩺",
+  services: "📋",
+  doctors: "👨‍⚕️",
+  articles: "📰",
+  testimonials: "💬",
+  faq: "❓",
+  footer: "📍"
+};
+
+const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
+  hero: {
+    title: "Phòng khám răng hàm mặt hiện đại tại Hà Đông",
+    subtitle: "8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng",
+    ctaLabel: "Đặt lịch ngay",
+    ctaUrl: "/booking",
+    badgeText: "Hôm nay 14:30",
+    imageAlt: "Bác sĩ và bệnh nhân tại phòng khám",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "56px top · 48px sides",
+    layoutColumns: "2 columns",
+    stackOnMobile: "On",
+    anchorUrl: "#hero",
+    analyticsEvent: "hero_cta_click",
+    searchIndexing: "Visible"
+  },
+  intro: {
+    title: "Chăm sóc sức khỏe chủ động, chuẩn y khoa",
+    subtitle: "Đặt lịch nhanh, bác sĩ chuyên khoa tận tâm và hồ sơ sau khám minh bạch.",
+    ctaLabel: "Đặt lịch ngay",
+    ctaUrl: "/booking",
+    badgeText: "Sớm nhất hôm nay 14:30",
+    imageAlt: "Bác sĩ tư vấn cho bệnh nhân tại phòng khám",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "56px top · 48px sides",
+    layoutColumns: "2 columns",
+    stackOnMobile: "On",
+    anchorUrl: "#intro",
+    analyticsEvent: "intro_cta_click",
+    searchIndexing: "Visible"
+  },
+  services: {
+    title: "Dịch vụ nha khoa & chuyên khoa nổi bật",
+    subtitle: "Quy trình chuẩn y khoa, minh bạch chi phí trước khi thực hiện.",
+    ctaLabel: "Xem tất cả dịch vụ",
+    ctaUrl: "/services",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "56px top · 48px sides",
+    layoutColumns: "3 cards on desktop",
+    stackOnMobile: "On",
+    anchorUrl: "#services",
+    analyticsEvent: "services_view",
+    searchIndexing: "Visible"
+  },
+  doctors: {
+    title: "Đội ngũ bác sĩ phụ trách",
+    subtitle: "Bác sĩ chuyên khoa giàu kinh nghiệm, lịch khám cập nhật theo thời gian thực.",
+    ctaLabel: "Xem tất cả bác sĩ",
+    ctaUrl: "/doctors",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "56px top · 48px sides",
+    layoutColumns: "4 cards on desktop",
+    stackOnMobile: "On",
+    anchorUrl: "#doctors",
+    analyticsEvent: "doctors_view",
+    searchIndexing: "Visible"
+  },
+  articles: {
+    title: "Bài viết & kiến thức sức khỏe",
+    subtitle: "Cập nhật hướng dẫn chăm sóc sức khỏe và phòng ngừa bệnh lý từ bác sĩ.",
+    ctaLabel: "Đọc thêm bài viết",
+    ctaUrl: "/blog",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "56px top · 48px sides",
+    layoutColumns: "3 cards on desktop",
+    stackOnMobile: "On",
+    anchorUrl: "#articles",
+    analyticsEvent: "articles_view",
+    searchIndexing: "Visible"
+  }
+};
+
+const loading = ref(true);
+const saving = ref(false);
+const publishing = ref(false);
+const conflictMessage = ref("");
+const builderActionStatus = ref("");
+const builderError = ref("");
 
 const activeBreakpoint = ref<BuilderBreakpointId>("desktop");
 const activeTab = ref<BuilderInspectorTabId>("content");
-const selectedSectionId = ref<BuilderSectionId>("hero");
+const selectedSectionId = ref<string>("hero");
 const activeZoom = ref<(typeof builderZoomLevels)[number]>("75%");
-const sectionOrder = ref<BuilderSectionId[]>(builderSections.map((section) => section.id));
-const sectionDraft = ref<BuilderSection[]>(createBuilderSectionVisibilityDraft(builderSections));
-const openSectionMenuId = ref<BuilderSectionId | null>(null);
+const openSectionMenuId = ref<string | null>(null);
+const draggingSectionId = ref<string | null>(null);
 const layoutState = ref(createBuilderShellLayoutState());
-const conflictAuditMessage = ref("");
-const builderActionStatus = ref("");
 
-type BuilderActionDraft = {
-  actionLabel: string;
-  sectionLabel: string;
-  tabLabel: string;
-  breakpointLabel: string;
-  statusMessage: string;
-};
-
-const builderActionDraft = ref<BuilderActionDraft | null>(null);
+const loadedSettings = ref<WebsiteSettings | null>(null);
+const loadedHomePage = ref<WebsitePage | null>(null);
+const modules = ref<EditableModule[]>([]);
+const brandDraft = ref({
+  clinicTitle: mockTenant.clinicName,
+  seoDescription: "",
+  primaryColor: "#0e7c86",
+  secondaryColor: "#14b8a6",
+  logoUrl: ""
+});
+const publishVersionLabel = ref("Bản nháp");
 
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
   mobile: { label: "390 width", width: 390, minHeight: 760 },
@@ -48,128 +152,369 @@ const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: n
   desktop: { label: "840 canvas", width: 840, minHeight: 1180 }
 };
 
+const dataSource = computed<"api" | "mock">(() =>
+  clinicApiContext.mode !== "mock" &&
+  loadedSettings.value !== null &&
+  loadedSettings.value.tenantId !== "" &&
+  loadedSettings.value.tenantId !== mockTenant.id
+    ? "api"
+    : "mock"
+);
+const sourceLabel = computed(() =>
+  dataSource.value === "api" ? "Nguồn: MongoDB CMS" : "Dữ liệu mẫu offline"
+);
+const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
+
 const zoomScale = computed(() => {
   if (activeZoom.value === "Fit") {
     return 1;
   }
-
   return Number.parseInt(activeZoom.value, 10) / 100;
 });
 
-const orderedBuilderSections = computed(() => {
-  return sectionOrder.value
-    .map((sectionId) => sectionDraft.value.find((section) => section.id === sectionId))
-    .filter((section): section is BuilderSection => Boolean(section));
-});
-const selectedSection = computed<BuilderSection>(
-  () => orderedBuilderSections.value.find((section) => section.id === selectedSectionId.value) ?? orderedBuilderSections.value[0]
+const selectedModule = computed<EditableModule>(
+  () => modules.value.find((item) => item.id === selectedSectionId.value) ?? modules.value[0] ?? {
+    id: "hero",
+    icon: "🎯",
+    label: "Hero",
+    isVisible: true,
+    componentType: "HeroPrimary",
+    content: { ...DEFAULT_SECTION_CONTENT.hero }
+  }
 );
-const inspectorFields = computed(() => getBuilderInspectorFields(selectedSection.value.id, activeTab.value));
+
 const previewServices = computed(() => getBuilderPreviewServices());
-const visiblePreviewSectionIds = computed(() => getVisibleBuilderSectionIds(orderedBuilderSections.value));
 const activePreviewCanvas = computed(() => previewCanvasConfig[activeBreakpoint.value]);
 const previewViewportStyle = computed(() => ({
   width: activeZoom.value === "Fit" ? "min(100%, 840px)" : `${activePreviewCanvas.value.width * zoomScale.value}px`,
-  minHeight: activeZoom.value === "Fit" ? `${activePreviewCanvas.value.minHeight}px` : `${activePreviewCanvas.value.minHeight * zoomScale.value}px`
+  minHeight:
+    activeZoom.value === "Fit"
+      ? `${activePreviewCanvas.value.minHeight}px`
+      : `${activePreviewCanvas.value.minHeight * zoomScale.value}px`
 }));
 const previewPageStyle = computed(() => ({
   width: `${activePreviewCanvas.value.width}px`,
   minHeight: `${activePreviewCanvas.value.minHeight}px`,
-  transform: `scale(${zoomScale.value})`
+  transform: `scale(${zoomScale.value})`,
+  "--builder-preview-primary": brandDraft.value.primaryColor || "var(--color-brand-primary)",
+  "--builder-preview-accent": brandDraft.value.secondaryColor || "var(--color-brand-accent)"
 }));
+
 const isSectionRailCollapsed = computed(() => layoutState.value.isSectionRailCollapsed);
 const isPropertyPanelCollapsed = computed(() => layoutState.value.isPropertyPanelCollapsed);
 
-function selectSection(sectionId: BuilderSectionId) {
+function defaultContentFor(moduleKey: string, label: string): Record<string, string> {
+  const preset = DEFAULT_SECTION_CONTENT[moduleKey];
+  if (preset) {
+    return { ...preset };
+  }
+  return {
+    title: label,
+    subtitle: `Nội dung tùy chỉnh cho khối ${label}.`,
+    ctaLabel: "Tìm hiểu thêm",
+    ctaUrl: "/booking",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "48px top · 48px sides",
+    layoutColumns: "3 cards on desktop",
+    stackOnMobile: "On",
+    anchorUrl: `#${moduleKey}`,
+    analyticsEvent: `${moduleKey}_view`,
+    searchIndexing: "Visible"
+  };
+}
+
+function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
+  loadedSettings.value = settings;
+  loadedHomePage.value = homePage;
+
+  brandDraft.value = {
+    clinicTitle: settings.seoMeta.title || mockTenant.clinicName,
+    seoDescription: settings.seoMeta.description || "",
+    primaryColor: settings.brandColors.primary?.startsWith("#") ? settings.brandColors.primary : "#0e7c86",
+    secondaryColor:
+      settings.brandColors.secondary?.startsWith("#")
+        ? settings.brandColors.secondary
+        : settings.brandColors.accent?.startsWith("#")
+          ? settings.brandColors.accent
+          : "#14b8a6",
+    logoUrl: settings.logoUrl ?? ""
+  };
+
+  publishVersionLabel.value =
+    homePage.publishStatus === "published" ? "Đã xuất bản" : "Bản nháp";
+
+  const sectionByKey = new Map<string, WebsitePageSection>();
+  for (const sec of homePage.sections) {
+    sectionByKey.set(sec.sectionKey, sec);
+  }
+
+  const baseModules: WebsiteHomepageModule[] =
+    settings.homepageModules.length > 0
+      ? [...settings.homepageModules].sort((a, b) => a.order - b.order)
+      : builderSections.map((sec, idx) => ({
+          moduleKey: sec.id,
+          label: sec.label,
+          order: idx + 1,
+          isEnabled: sec.isVisible
+        }));
+
+  // Đảm bảo section trong homePage cũng hiện diện để người dùng sửa được nội dung hero/intro
+  const mergedKeys = new Set(baseModules.map((m) => m.moduleKey));
+  const extraPageModules: WebsiteHomepageModule[] = homePage.sections
+    .filter((sec) => !mergedKeys.has(sec.sectionKey))
+    .map((sec, idx) => ({
+      moduleKey: sec.sectionKey,
+      label: sec.sectionKey === "hero" ? "Hero Banner" : sec.sectionKey,
+      order: idx === 0 && sec.sectionKey === "hero" ? 0 : baseModules.length + idx + 1,
+      isEnabled: true
+    }));
+
+  const combined = [...extraPageModules, ...baseModules].sort((a, b) => a.order - b.order);
+
+  modules.value = combined.map((mod) => {
+    const existingSection = sectionByKey.get(mod.moduleKey);
+    const defaults = defaultContentFor(mod.moduleKey, mod.label);
+    return {
+      id: mod.moduleKey,
+      icon: SECTION_ICON_MAP[mod.moduleKey] ?? "🧩",
+      label: mod.label,
+      isVisible: mod.isEnabled,
+      componentType:
+        existingSection?.componentType ??
+        (mod.moduleKey === "hero" || mod.moduleKey === "intro" ? "HeroPrimary" : "ContentSection"),
+      content: {
+        ...defaults,
+        ...(existingSection?.content ?? {})
+      }
+    };
+  });
+
+  if (modules.value.length > 0 && !modules.value.some((m) => m.id === selectedSectionId.value)) {
+    selectedSectionId.value = modules.value[0].id;
+  }
+}
+
+async function loadBuilder() {
+  loading.value = true;
+  builderError.value = "";
+  try {
+    const [snapshot, homePage] = await Promise.all([
+      websiteSettingsClient.loadWebsiteSettings(),
+      websiteSettingsClient.getPage("home")
+    ]);
+    hydrateBuilderState(snapshot.settings, homePage);
+  } catch (error) {
+    builderError.value = error instanceof Error ? error.message : "Không tải được Website Builder từ CMS.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadBuilder();
+});
+
+function selectSection(sectionId: string) {
   selectedSectionId.value = sectionId;
   activeTab.value = "content";
-  builderActionStatus.value = `UI-only: chọn section ${sectionId}; chưa tải draft detail từ builder API.`;
 }
 
-function moveSection(sectionId: BuilderSectionId, direction: "up" | "down") {
-  sectionOrder.value = getMovedBuilderSectionIds(sectionOrder.value, sectionId, direction);
+function moveSection(sectionId: string, direction: "up" | "down") {
+  const ids = modules.value.map((m) => m.id) as BuilderSectionId[];
+  const nextIds = getMovedBuilderSectionIds(ids, sectionId as BuilderSectionId, direction);
+  modules.value = nextIds
+    .map((id) => modules.value.find((m) => m.id === id))
+    .filter((item): item is EditableModule => Boolean(item));
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = null;
-  builderActionStatus.value =
-    `UI-only: di chuyển section ${sectionId} ${direction}; chưa lưu thứ tự vào builder draft API.`;
+  builderActionStatus.value = `Đã di chuyển khối ${sectionId} (${direction}). Bấm 'Lưu nháp' hoặc 'Publish' để đồng bộ MongoDB.`;
 }
 
-function toggleSectionVisibility(sectionId: BuilderSectionId) {
-  const previousSection = sectionDraft.value.find((section) => section.id === sectionId);
-  sectionDraft.value = toggleBuilderSectionVisibility(sectionDraft.value, sectionId);
+function handleDragStart(sectionId: string) {
+  draggingSectionId.value = sectionId;
+}
+
+function handleDrop(targetSectionId: string) {
+  const sourceId = draggingSectionId.value;
+  draggingSectionId.value = null;
+  if (!sourceId || sourceId === targetSectionId) {
+    return;
+  }
+
+  const list = [...modules.value];
+  const fromIndex = list.findIndex((m) => m.id === sourceId);
+  const toIndex = list.findIndex((m) => m.id === targetSectionId);
+  if (fromIndex < 0 || toIndex < 0) {
+    return;
+  }
+
+  const [moved] = list.splice(fromIndex, 1);
+  list.splice(toIndex, 0, moved);
+  modules.value = list;
+  builderActionStatus.value = `Đã sắp xếp lại vị trí khối '${moved.label}'. Bấm 'Lưu nháp' hoặc 'Publish' để lưu.`;
+}
+
+function toggleSectionVisibility(sectionId: string) {
+  const target = modules.value.find((m) => m.id === sectionId);
+  if (!target) {
+    return;
+  }
+  target.isVisible = !target.isVisible;
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = null;
-  builderActionStatus.value =
-    `UI-only: ${previousSection?.isVisible ? "ẩn" : "hiện"} section ${sectionId} trong draft local; chưa lưu visibility vào builder API.`;
+  builderActionStatus.value = `Khối '${target.label}' đã ${target.isVisible ? "bật hiển thị" : "ẩn"} trong draft.`;
 }
 
-function toggleSectionMenu(sectionId: BuilderSectionId) {
+function addCustomSection() {
+  const index = modules.value.length + 1;
+  const newKey = `section-${index}`;
+  const label = `Khối nội dung ${index}`;
+  modules.value.push({
+    id: newKey,
+    icon: "🧩",
+    label,
+    isVisible: true,
+    componentType: "TextBlock",
+    content: defaultContentFor(newKey, label)
+  });
+  selectedSectionId.value = newKey;
+  activeTab.value = "content";
+  builderActionStatus.value = `Đã thêm '${label}'. Chỉnh nội dung ở Inspector và bấm Lưu/Publish.`;
+}
+
+function toggleSectionMenu(sectionId: string) {
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = openSectionMenuId.value === sectionId ? null : sectionId;
 }
 
-function setBreakpoint(breakpointId: BuilderBreakpointId) {
-  activeBreakpoint.value = breakpointId;
-  builderActionStatus.value =
-    `UI-only: đổi preview sang ${previewCanvasConfig[breakpointId].label}; chưa render iframe sandbox từ builder draft API.`;
-}
-
-function setZoom(zoom: (typeof builderZoomLevels)[number]) {
-  activeZoom.value = zoom;
-  builderActionStatus.value =
-    `UI-only: zoom canvas ${zoom}; chỉ dùng transform preview local, chưa lưu cấu hình builder.`;
-}
-
-function setActiveTab(tabId: BuilderInspectorTabId) {
-  activeTab.value = tabId;
-  builderActionStatus.value =
-    `UI-only: mở property tab ${tabId}; các field vẫn là draft local cho tới khi builder store/API sẵn sàng.`;
+function toggleSectionFieldFlag(key: "stackOnMobile" | "searchIndexing") {
+  const mod = selectedModule.value;
+  if (key === "stackOnMobile") {
+    mod.content.stackOnMobile = mod.content.stackOnMobile === "Off" ? "On" : "Off";
+  } else {
+    mod.content.searchIndexing = mod.content.searchIndexing === "Hidden" ? "Visible" : "Hidden";
+  }
 }
 
 function toggleSectionRail() {
   layoutState.value = toggleBuilderShellPanel(layoutState.value, "sections");
-  builderActionStatus.value =
-    `UI-only: ${isSectionRailCollapsed.value ? "thu gọn" : "mở"} section rail bằng transition 180ms; chưa lưu workspace preference.`;
 }
 
 function togglePropertyPanel() {
   layoutState.value = toggleBuilderShellPanel(layoutState.value, "properties");
-  builderActionStatus.value =
-    `UI-only: ${isPropertyPanelCollapsed.value ? "thu gọn" : "mở"} property panel bằng transition 180ms; chưa lưu workspace preference.`;
 }
 
-function recordConflictAudit(action: "refresh" | "override") {
-  const actionLabel = action === "refresh" ? "Refresh" : "Override";
-  const intent =
-    action === "refresh"
-      ? "tải lại section mới nhất trước khi tiếp tục chỉnh sửa"
-      : "giữ thay đổi local và yêu cầu audit actor khi backend hỗ trợ";
-
-  conflictAuditMessage.value =
-    `Audit local: ${actionLabel} ${builderConflictBanner.code} cho ${builderConflictBanner.sectionName} để ${intent}. Chưa gọi builder API.`;
+function buildHomepageModulesPayload(): WebsiteHomepageModule[] {
+  return modules.value.map((mod, index) => ({
+    moduleKey: mod.id,
+    label: mod.label,
+    order: index + 1,
+    isEnabled: mod.isVisible
+  }));
 }
 
-function recordBuilderAction(actionLabel: string) {
-  builderActionDraft.value = {
-    actionLabel,
-    sectionLabel: selectedSection.value.label,
-    tabLabel: activeTab.value,
-    breakpointLabel: activePreviewCanvas.value.label,
-    statusMessage:
-      `${actionLabel}: draft action local cho ${selectedSection.value.label}; chua goi builder draft/version API, publish worker hay audit persistence.`
-  };
-  builderActionStatus.value = builderActionDraft.value.statusMessage;
+function buildHomeSectionsPayload(): WebsitePageSection[] {
+  return modules.value.map((mod) => ({
+    sectionKey: mod.id,
+    componentType: mod.componentType,
+    content: Object.fromEntries(
+      Object.entries(mod.content).map(([key, value]) => [key, String(value ?? "")])
+    )
+  }));
+}
+
+async function persistDraft(publishStatus: "draft" | "published") {
+  const base = loadedSettings.value;
+  const settingsResult = await websiteSettingsClient.saveWebsiteSettings({
+    themeKey: base?.themeKey || "dental",
+    logoUrl: brandDraft.value.logoUrl.trim() || base?.logoUrl || null,
+    faviconUrl: base?.faviconUrl ?? null,
+    brandColors: {
+      ...(base?.brandColors ?? {}),
+      primary: brandDraft.value.primaryColor.trim() || "#0e7c86",
+      secondary: brandDraft.value.secondaryColor.trim() || "#14b8a6",
+      accent: brandDraft.value.secondaryColor.trim() || "#14b8a6"
+    },
+    contactInfo: base?.contactInfo ?? { phone: null, email: null, address: null, mapUrl: null },
+    socialLinks: base?.socialLinks ?? {},
+    seoMeta: {
+      title: brandDraft.value.clinicTitle.trim() || mockTenant.clinicName,
+      description: brandDraft.value.seoDescription.trim() || base?.seoMeta.description || "",
+      keywords: base?.seoMeta.keywords ?? ["clinic", "booking"],
+      ogImageUrl: base?.seoMeta.ogImageUrl ?? null
+    },
+    customDomain: base?.customDomain ?? null,
+    homepageModules: buildHomepageModulesPayload(),
+    navigationItems: base?.navigationItems ?? []
+  });
+
+  const savedPage = await websiteSettingsClient.upsertPage("home", {
+    sections: buildHomeSectionsPayload(),
+    publishStatus
+  });
+
+  loadedSettings.value = settingsResult.settings;
+  loadedHomePage.value = savedPage;
+  publishVersionLabel.value = publishStatus === "published" ? "Đã xuất bản" : "Bản nháp";
+}
+
+async function handleSaveDraft() {
+  builderError.value = "";
+  conflictMessage.value = "";
+  saving.value = true;
+  try {
+    const currentStatus = loadedHomePage.value?.publishStatus === "published" ? "published" : "draft";
+    await persistDraft(currentStatus);
+    builderActionStatus.value = `Đã lưu thay đổi vào MongoDB (${new Date().toLocaleTimeString("vi-VN")}).`;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Không lưu được Website Builder.";
+    if (msg.includes("409")) {
+      conflictMessage.value = msg;
+    } else {
+      builderError.value = msg;
+    }
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function handlePublish() {
+  builderError.value = "";
+  conflictMessage.value = "";
+  publishing.value = true;
+  try {
+    await persistDraft("published");
+    const published = await websiteSettingsClient.publishWebsite();
+    publishVersionLabel.value = `Live · ${published.version}`;
+    builderActionStatus.value = `Đã xuất bản phiên bản ${published.version} lên Website công khai lúc ${new Date(published.publishedAt || Date.now()).toLocaleTimeString("vi-VN")}.`;
+  } catch (error) {
+    builderError.value = error instanceof Error ? error.message : "Không xuất bản được website.";
+  } finally {
+    publishing.value = false;
+  }
+}
+
+async function handlePreview() {
+  builderError.value = "";
+  try {
+    await persistDraft(loadedHomePage.value?.publishStatus === "published" ? "published" : "draft");
+  } catch {
+    // Vẫn mở tab Preview ngay cả khi server offline để kiểm tra local
+  }
+  const previewUrl = import.meta.env.VITE_PUBLIC_WEB_URL ?? "http://localhost:5173";
+  window.open(previewUrl, "_blank", "noopener,noreferrer");
+  builderActionStatus.value = `Đã mở trang Public Website Preview tại ${previewUrl}.`;
 }
 </script>
 
 <template>
   <section class="builder-shell" aria-labelledby="builder-shell-title">
     <header class="builder-topbar">
-      <button class="tenant-switcher" type="button" @click="recordBuilderAction('Tenant switcher')">
+      <div class="tenant-switcher">
         <span aria-hidden="true">🏥</span>
-        <strong>{{ builderTopbarState.clinicName }}</strong>
-        <span aria-hidden="true">∨</span>
-      </button>
+        <strong>{{ brandDraft.clinicTitle }}</strong>
+        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+      </div>
 
       <div class="builder-topbar__center" aria-label="Preview controls">
         <div class="breakpoint-switcher" role="group" aria-label="Breakpoint preview">
@@ -178,43 +523,39 @@ function recordBuilderAction(actionLabel: string) {
             :key="breakpoint.id"
             type="button"
             :class="{ 'is-active': activeBreakpoint === breakpoint.id }"
-            @click="setBreakpoint(breakpoint.id)"
+            @click="activeBreakpoint = breakpoint.id"
           >
             <span aria-hidden="true">{{ breakpoint.icon }}</span>
             {{ breakpoint.label }}
           </button>
         </div>
-        <button class="icon-button" type="button" aria-label="Undo" @click="recordBuilderAction('Undo')">↶</button>
-        <button class="icon-button icon-button--muted" type="button" aria-label="Redo" @click="recordBuilderAction('Redo')">↷</button>
       </div>
 
       <div class="builder-actions">
         <span class="draft-pill" role="status">
           <i aria-hidden="true"></i>
-          {{ builderTopbarState.statusLabel }}
+          {{ publishVersionLabel }}
         </span>
-        <button class="secondary-action" type="button" @click="recordBuilderAction('Preview')">👁 Preview</button>
-        <button class="primary-action" type="button" @click="recordBuilderAction('Publish')">🚀 Publish</button>
+        <button class="secondary-action" type="button" :disabled="saving || publishing" @click="handleSaveDraft">
+          {{ saving ? "Đang lưu..." : "💾 Lưu nháp" }}
+        </button>
+        <button class="secondary-action" type="button" @click="handlePreview">👁 Preview</button>
+        <button class="primary-action" type="button" :disabled="saving || publishing" @click="handlePublish">
+          {{ publishing ? "Đang xuất bản..." : "🚀 Publish" }}
+        </button>
       </div>
     </header>
 
-    <section class="builder-conflict-banner" aria-label="Website Builder conflict 409">
+    <section v-if="conflictMessage" class="builder-conflict-banner" aria-label="Website Builder conflict 409">
       <span class="builder-conflict-banner__icon" aria-hidden="true">!</span>
       <div>
-        <strong>
-          {{ builderConflictBanner.editorName }} đang {{ builderConflictBanner.actionLabel }}
-          {{ builderConflictBanner.sectionName }}
-        </strong>
-        <p>{{ builderConflictBanner.message }}</p>
-        <p v-if="conflictAuditMessage" class="builder-conflict-banner__audit" role="status" aria-live="polite">
-          {{ conflictAuditMessage }}
-        </p>
+        <strong>Phát hiện xung đột phiên bản (409)</strong>
+        <p>{{ conflictMessage }}</p>
       </div>
-      <button type="button" @click="recordConflictAudit('refresh')">Refresh</button>
-      <button type="button" class="builder-conflict-banner__override" @click="recordConflictAudit('override')">
-        Override
-      </button>
+      <button type="button" @click="loadBuilder">Refresh</button>
     </section>
+
+    <p v-if="builderError" class="builder-error-banner" role="alert">{{ builderError }}</p>
 
     <div
       class="builder-body"
@@ -235,17 +576,21 @@ function recordBuilderAction(actionLabel: string) {
           >
             {{ isSectionRailCollapsed ? "→" : "←" }}
           </button>
-          <button v-if="!isSectionRailCollapsed" type="button" @click="recordBuilderAction('Add section')">+ Thêm</button>
+          <button v-if="!isSectionRailCollapsed" type="button" @click="addCustomSection">+ Thêm</button>
         </header>
         <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Sections</div>
         <div v-else class="section-list">
           <article
-            v-for="(section, index) in orderedBuilderSections"
+            v-for="(section, index) in modules"
             :key="section.id"
             class="section-row"
-            :class="{ 'is-selected': selectedSectionId === section.id }"
+            :class="{ 'is-selected': selectedSectionId === section.id, 'is-hidden-section': !section.isVisible }"
+            draggable="true"
+            @dragstart="handleDragStart(section.id)"
+            @dragover.prevent
+            @drop="handleDrop(section.id)"
           >
-            <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+            <span class="drag-handle" aria-hidden="true" title="Kéo để sắp xếp">⋮⋮</span>
             <span aria-hidden="true">{{ section.icon }}</span>
             <button class="section-select-button" type="button" @click="selectSection(section.id)">
               <strong>{{ section.label }}</strong>
@@ -281,7 +626,7 @@ function recordBuilderAction(actionLabel: string) {
                 <button
                   type="button"
                   role="menuitem"
-                  :disabled="index === orderedBuilderSections.length - 1"
+                  :disabled="index === modules.length - 1"
                   @click="moveSection(section.id, 'down')"
                 >
                   Move down
@@ -301,7 +646,7 @@ function recordBuilderAction(actionLabel: string) {
               :key="zoom"
               type="button"
               :class="{ 'is-active': activeZoom === zoom }"
-              @click="setZoom(zoom)"
+              @click="activeZoom = zoom"
             >
               {{ zoom }}
             </button>
@@ -311,40 +656,52 @@ function recordBuilderAction(actionLabel: string) {
         <div class="preview-viewport" :class="{ 'is-fit': activeZoom === 'Fit' }" :style="previewViewportStyle">
           <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Live preview">
             <header class="preview-page__nav">
-              <strong>✚ Phòng Khám RHM Hà Đông</strong>
-              <button type="button" @click="recordBuilderAction('Preview nav CTA')">Đặt lịch</button>
+              <strong>✚ {{ brandDraft.clinicTitle }}</strong>
+              <button type="button" @click="selectSection('hero')">Đặt lịch</button>
             </header>
 
-            <section
-              v-if="visiblePreviewSectionIds.includes('hero')"
-              class="preview-hero"
-              :class="{ 'is-selected': selectedSectionId === 'hero' }"
-            >
-              <span class="time-pill">🕐 Hôm nay 14:30</span>
-              <h2>Phòng khám răng hàm mặt hiện đại tại Hà Đông</h2>
-              <p>8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng</p>
-              <button type="button" @click="recordBuilderAction('Preview hero CTA')">Đặt lịch ngay →</button>
-            </section>
-            <span
-              v-if="selectedSectionId === 'hero' && visiblePreviewSectionIds.includes('hero')"
-              class="selected-chip"
-            >
-              Hero section · selected
-            </span>
+            <p v-if="loading" class="preview-loading">Đang đồng bộ cấu trúc trang chủ từ MongoDB...</p>
 
-            <section
-              v-if="visiblePreviewSectionIds.includes('services')"
-              class="preview-services"
-              :class="{ 'is-selected': selectedSectionId === 'services' }"
-            >
-              <h2>Dịch vụ nha khoa</h2>
-              <div>
-                <article v-for="service in previewServices" :key="service.label">
-                  <span aria-hidden="true">{{ service.icon }}</span>
-                  <strong>{{ service.label }}</strong>
-                </article>
-              </div>
-            </section>
+            <template v-else v-for="mod in modules" :key="mod.id">
+              <section
+                v-if="mod.isVisible && (mod.id === 'hero' || mod.id === 'intro')"
+                class="preview-hero"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span class="time-pill">🕐 {{ mod.content.badgeText || "Hôm nay 14:30" }}</span>
+                <h2>{{ mod.content.title || mod.label }}</h2>
+                <p>{{ mod.content.subtitle }}</p>
+                <button type="button">{{ mod.content.ctaLabel || "Đặt lịch ngay" }} →</button>
+              </section>
+
+              <section
+                v-else-if="mod.isVisible && (mod.id === 'services' || mod.id === 'specialties')"
+                class="preview-services"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <h2>{{ mod.content.title || mod.label }}</h2>
+                <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                <div>
+                  <article v-for="service in previewServices" :key="service.label">
+                    <span aria-hidden="true">{{ service.icon }}</span>
+                    <strong>{{ service.label }}</strong>
+                  </article>
+                </div>
+              </section>
+
+              <section
+                v-else-if="mod.isVisible"
+                class="preview-generic"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <small>{{ mod.icon }} {{ mod.label }}</small>
+                <h2>{{ mod.content.title || mod.label }}</h2>
+                <p>{{ mod.content.subtitle }}</p>
+              </section>
+            </template>
           </article>
         </div>
       </main>
@@ -359,7 +716,7 @@ function recordBuilderAction(actionLabel: string) {
               role="tab"
               :aria-selected="activeTab === tab.id"
               :class="{ 'is-active': activeTab === tab.id }"
-              @click="setActiveTab(tab.id)"
+              @click="activeTab = tab.id"
             >
               {{ tab.label }}
             </button>
@@ -377,41 +734,119 @@ function recordBuilderAction(actionLabel: string) {
 
         <div v-if="isPropertyPanelCollapsed" class="collapsed-panel-label" aria-hidden="true">Properties</div>
         <div v-else class="property-content">
-          <p class="property-kicker">{{ selectedSection.label.toUpperCase() }} SECTION · {{ activeTab }}</p>
+          <p class="property-kicker">{{ selectedModule.label.toUpperCase() }} · {{ activeTab.toUpperCase() }}</p>
 
-          <label v-for="field in inspectorFields" :key="field.label" class="property-field">
-            <span>{{ field.label }}</span>
-            <button
-              v-if="field.fieldType === 'upload'"
-              class="upload-field"
-              type="button"
-              @click="recordBuilderAction(`${field.label} upload`)"
-            >
-              <strong aria-hidden="true">⤴</strong>
-              {{ field.value }}
-            </button>
-            <button
-              v-else-if="field.fieldType === 'color'"
-              class="color-field"
-              type="button"
-              :style="{ '--builder-swatch-color': field.value }"
-              @click="recordBuilderAction(`${field.label} color`)"
-            >
-              <i aria-hidden="true"></i>
-              <span>{{ field.tokenName }}</span>
-            </button>
-            <button
-              v-else-if="field.fieldType === 'toggle'"
-              class="toggle-field"
-              type="button"
-              @click="recordBuilderAction(`${field.label} toggle`)"
-            >
-              <span>{{ field.value }}</span>
-              <i aria-hidden="true"></i>
-            </button>
-            <textarea v-else-if="field.fieldType === 'textarea'" :value="field.value" rows="2" readonly></textarea>
-            <input v-else :value="field.value" readonly />
-          </label>
+          <template v-if="activeTab === 'brand'">
+            <label class="property-field">
+              <span>Tên phòng khám (SEO Title)</span>
+              <input v-model="brandDraft.clinicTitle" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Mô tả SEO</span>
+              <textarea v-model="brandDraft.seoDescription" rows="2" />
+            </label>
+            <label class="property-field">
+              <span>Primary color</span>
+              <div class="color-edit-row">
+                <input v-model="brandDraft.primaryColor" type="color" class="color-picker" />
+                <input v-model="brandDraft.primaryColor" type="text" />
+              </div>
+            </label>
+            <label class="property-field">
+              <span>Secondary / Accent color</span>
+              <div class="color-edit-row">
+                <input v-model="brandDraft.secondaryColor" type="color" class="color-picker" />
+                <input v-model="brandDraft.secondaryColor" type="text" />
+              </div>
+            </label>
+            <label class="property-field">
+              <span>Logo URL</span>
+              <input v-model="brandDraft.logoUrl" type="text" placeholder="/assets/logo.svg" />
+            </label>
+          </template>
+
+          <template v-else-if="activeTab === 'content'">
+            <label class="property-field">
+              <span>Tên khối (Sidebar label)</span>
+              <input v-model="selectedModule.label" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Tiêu đề chính (Headline / Title)</span>
+              <textarea v-model="selectedModule.content.title" rows="2" />
+            </label>
+            <label class="property-field">
+              <span>Mô tả phụ (Subtitle)</span>
+              <textarea v-model="selectedModule.content.subtitle" rows="3" />
+            </label>
+            <label class="property-field">
+              <span>Nhãn nút CTA</span>
+              <input v-model="selectedModule.content.ctaLabel" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Đường dẫn CTA URL</span>
+              <input v-model="selectedModule.content.ctaUrl" type="url" />
+            </label>
+            <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
+              <span>Badge nổi bật</span>
+              <input v-model="selectedModule.content.badgeText" type="text" />
+            </label>
+            <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
+              <span>Alt text hình ảnh (a11y)</span>
+              <input v-model="selectedModule.content.imageAlt" type="text" />
+            </label>
+          </template>
+
+          <template v-else-if="activeTab === 'layout'">
+            <label class="property-field">
+              <span>Max content width</span>
+              <input v-model="selectedModule.content.layoutMaxWidth" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Section padding</span>
+              <input v-model="selectedModule.content.layoutPadding" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Column layout</span>
+              <input v-model="selectedModule.content.layoutColumns" type="text" />
+            </label>
+            <div class="property-field">
+              <span>Stack on mobile</span>
+              <button
+                type="button"
+                class="toggle-field"
+                @click="toggleSectionFieldFlag('stackOnMobile')"
+              >
+                <span>{{ selectedModule.content.stackOnMobile || "On" }}</span>
+                <i :class="{ 'is-on': selectedModule.content.stackOnMobile !== 'Off' }" aria-hidden="true"></i>
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <label class="property-field">
+              <span>Anchor URL</span>
+              <input v-model="selectedModule.content.anchorUrl" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Analytics event</span>
+              <input v-model="selectedModule.content.analyticsEvent" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Ghi chú cấu hình nâng cao</span>
+              <textarea v-model="selectedModule.content.customNote" rows="2" placeholder="Ghi chú nội bộ..." />
+            </label>
+            <div class="property-field">
+              <span>Search indexing</span>
+              <button
+                type="button"
+                class="toggle-field"
+                @click="toggleSectionFieldFlag('searchIndexing')"
+              >
+                <span>{{ selectedModule.content.searchIndexing || "Visible" }}</span>
+                <i :class="{ 'is-on': selectedModule.content.searchIndexing !== 'Hidden' }" aria-hidden="true"></i>
+              </button>
+            </div>
+          </template>
         </div>
       </aside>
     </div>
@@ -419,17 +854,10 @@ function recordBuilderAction(actionLabel: string) {
     <footer class="builder-footer">
       <span role="status" aria-live="polite">
         <i aria-hidden="true"></i>
-        {{ builderActionStatus || builderTopbarState.footerSavedLabel }}
+        {{ builderActionStatus || "Chỉnh sửa section ở Inspector và bấm 'Lưu nháp' hoặc 'Publish' để đồng bộ Public Web." }}
       </span>
-      <strong>⚠ {{ builderTopbarState.conflictLabel }}</strong>
+      <strong>{{ modules.filter((m) => m.isVisible).length }}/{{ modules.length }} khối đang hiển thị</strong>
     </footer>
-
-    <section v-if="builderActionDraft" class="builder-action-draft-card" aria-labelledby="builder-action-draft-title">
-      <p>Local builder action</p>
-      <h2 id="builder-action-draft-title">{{ builderActionDraft.actionLabel }}</h2>
-      <span>{{ builderActionDraft.sectionLabel }} · {{ builderActionDraft.tabLabel }} · {{ builderActionDraft.breakpointLabel }}</span>
-      <small>{{ builderActionDraft.statusMessage }}</small>
-    </section>
   </section>
 </template>
 
@@ -438,7 +866,7 @@ function recordBuilderAction(actionLabel: string) {
   min-width: 0;
   min-height: 100vh;
   display: grid;
-  grid-template-rows: 56px auto minmax(0, 1fr) 32px auto;
+  grid-template-rows: 56px auto minmax(0, 1fr) 32px;
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
 }
@@ -470,25 +898,18 @@ function recordBuilderAction(actionLabel: string) {
 
 .tenant-switcher {
   gap: 8px;
-  border: 0;
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   background: var(--color-surface-muted);
   color: var(--color-text-primary);
 }
 
 .tenant-switcher strong {
-  max-width: 240px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  line-height: 16px;
-}
-
-.tenant-switcher span:last-child {
-  color: var(--color-text-muted);
-  font-weight: 800;
 }
 
 .builder-topbar__center {
@@ -513,6 +934,7 @@ function recordBuilderAction(actionLabel: string) {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .breakpoint-switcher button {
@@ -528,25 +950,8 @@ function recordBuilderAction(actionLabel: string) {
   box-shadow: var(--shadow-button);
 }
 
-.icon-button {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.icon-button--muted {
-  color: var(--color-text-muted);
-}
-
 .builder-actions {
-  gap: 12px;
+  gap: 8px;
 }
 
 .draft-pill {
@@ -572,10 +977,11 @@ function recordBuilderAction(actionLabel: string) {
 .primary-action {
   min-height: 34px;
   border-radius: 8px;
-  padding: 0 16px;
-  font-size: 13px;
+  padding: 0 14px;
+  font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .secondary-action {
@@ -591,10 +997,15 @@ function recordBuilderAction(actionLabel: string) {
   box-shadow: var(--shadow-button);
 }
 
+.secondary-action:disabled,
+.primary-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .builder-conflict-banner {
-  min-width: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-status-warning) 35%, var(--color-border-subtle));
@@ -602,62 +1013,13 @@ function recordBuilderAction(actionLabel: string) {
   background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
 }
 
-.builder-conflict-banner__icon {
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-status-warning) 20%, var(--color-surface-elevated));
-  color: var(--color-status-warning);
-  font-size: 13px;
-  font-weight: 900;
-}
-
-.builder-conflict-banner div {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.builder-conflict-banner strong,
-.builder-conflict-banner p {
+.builder-error-banner {
   margin: 0;
-}
-
-.builder-conflict-banner strong {
-  color: var(--color-status-warning);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.builder-conflict-banner p {
-  color: var(--color-text-secondary);
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-elevated));
+  color: var(--color-status-danger);
   font-size: 12px;
-  line-height: 17px;
-}
-
-.builder-conflict-banner__audit {
-  color: var(--color-text-primary);
   font-weight: 700;
-}
-
-.builder-conflict-banner button {
-  min-height: 32px;
-  border: 1px solid var(--color-status-warning);
-  border-radius: 8px;
-  padding: 0 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-status-warning);
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.builder-conflict-banner button.builder-conflict-banner__override {
-  border-color: transparent;
-  background: var(--color-status-warning);
-  color: var(--color-on-brand);
 }
 
 .builder-body {
@@ -695,22 +1057,12 @@ function recordBuilderAction(actionLabel: string) {
 }
 
 .section-rail header {
-  min-height: 72px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 8px;
-}
-
-.builder-body.is-section-rail-collapsed .section-rail {
-  padding: 12px 8px;
-}
-
-.builder-body.is-section-rail-collapsed .section-rail header {
-  min-height: 40px;
-  justify-content: center;
-  padding-bottom: 0;
 }
 
 .section-rail h2,
@@ -721,7 +1073,6 @@ function recordBuilderAction(actionLabel: string) {
 
 .section-rail h2 {
   font-size: 14px;
-  line-height: 18px;
 }
 
 .section-rail header button {
@@ -733,6 +1084,7 @@ function recordBuilderAction(actionLabel: string) {
   color: var(--color-text-primary);
   font-size: 11px;
   font-weight: 800;
+  cursor: pointer;
 }
 
 .panel-collapse-button {
@@ -747,11 +1099,7 @@ function recordBuilderAction(actionLabel: string) {
   color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 900;
-}
-
-.panel-collapse-button:hover,
-.panel-collapse-button:focus-visible {
-  color: var(--color-text-primary);
+  cursor: pointer;
 }
 
 .collapsed-panel-label {
@@ -761,7 +1109,6 @@ function recordBuilderAction(actionLabel: string) {
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0;
 }
 
 .is-visually-hidden {
@@ -792,7 +1139,11 @@ function recordBuilderAction(actionLabel: string) {
   padding: 8px;
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
-  text-align: left;
+  cursor: grab;
+}
+
+.section-row.is-hidden-section {
+  opacity: 0.55;
 }
 
 .section-select-button {
@@ -802,6 +1153,7 @@ function recordBuilderAction(actionLabel: string) {
   background: transparent;
   color: var(--color-text-primary);
   text-align: left;
+  cursor: pointer;
 }
 
 .section-row.is-selected {
@@ -822,7 +1174,8 @@ function recordBuilderAction(actionLabel: string) {
   font-weight: 900;
 }
 
-.visibility-toggle-button {
+.visibility-toggle-button,
+.section-kebab__trigger {
   width: 24px;
   height: 24px;
   display: grid;
@@ -831,38 +1184,13 @@ function recordBuilderAction(actionLabel: string) {
   border-radius: 6px;
   padding: 0;
   background: transparent;
-}
-
-.visibility-toggle-button:hover,
-.visibility-toggle-button:focus-visible {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  cursor: pointer;
 }
 
 .section-kebab {
   position: relative;
-  min-width: 0;
   display: grid;
   place-items: center;
-}
-
-.section-kebab__trigger {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.section-kebab__trigger:hover,
-.section-kebab__trigger:focus-visible {
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
 }
 
 .section-kebab__menu {
@@ -890,16 +1218,12 @@ function recordBuilderAction(actionLabel: string) {
   font-size: 12px;
   font-weight: 700;
   text-align: left;
-}
-
-.section-kebab__menu button:hover,
-.section-kebab__menu button:focus-visible {
-  background: var(--color-surface-muted);
+  cursor: pointer;
 }
 
 .section-kebab__menu button:disabled {
-  cursor: not-allowed;
   opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .canvas-stage {
@@ -939,12 +1263,6 @@ function recordBuilderAction(actionLabel: string) {
 .preview-viewport {
   max-width: 100%;
   overflow: visible;
-  transition: width 120ms ease, min-height 120ms ease;
-}
-
-.preview-viewport.is-fit {
-  display: grid;
-  justify-items: center;
 }
 
 .preview-page {
@@ -955,7 +1273,13 @@ function recordBuilderAction(actionLabel: string) {
   background: var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-3);
   transform-origin: top center;
-  transition: transform 120ms ease;
+}
+
+.preview-loading {
+  padding: 40px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 
 .preview-page__nav {
@@ -966,39 +1290,42 @@ function recordBuilderAction(actionLabel: string) {
   padding: 0 24px;
 }
 
-.preview-page__nav strong {
-  font-size: 14px;
-}
-
 .preview-page__nav button {
   border: 0;
   border-radius: 8px;
   padding: 6px 14px;
-  background: var(--color-brand-primary);
+  background: var(--builder-preview-primary, var(--color-brand-primary));
   color: var(--color-on-brand);
   font-size: 11px;
   font-weight: 800;
+}
+
+.preview-hero,
+.preview-services,
+.preview-generic {
+  cursor: pointer;
+  border: 2px dashed transparent;
 }
 
 .preview-hero {
   display: grid;
   justify-items: start;
   gap: 12px;
-  border: 2px dashed transparent;
-  padding: 56px 48px;
+  padding: 48px;
   background: var(--color-surface-page);
 }
 
 .preview-hero.is-selected,
-.preview-services.is-selected {
-  border-color: var(--color-brand-primary);
+.preview-services.is-selected,
+.preview-generic.is-selected {
+  border-color: var(--builder-preview-primary, var(--color-brand-primary));
 }
 
 .time-pill {
   border-radius: var(--radius-pill);
-  padding: 4px 8px;
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-elevated));
-  color: var(--color-brand-accent);
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--builder-preview-accent, var(--color-brand-accent)) 14%, var(--color-surface-elevated));
+  color: var(--builder-preview-accent, var(--color-brand-accent));
   font-size: 10px;
   font-weight: 800;
 }
@@ -1006,11 +1333,13 @@ function recordBuilderAction(actionLabel: string) {
 .preview-hero h2 {
   max-width: 620px;
   color: var(--color-text-primary);
-  font-size: 36px;
-  line-height: 44px;
+  font-size: 32px;
+  line-height: 40px;
 }
 
-.preview-hero p {
+.preview-hero p,
+.preview-sub,
+.preview-generic p {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 14px;
@@ -1020,35 +1349,25 @@ function recordBuilderAction(actionLabel: string) {
 .preview-hero button {
   border: 0;
   border-radius: 12px;
-  padding: 12px 20px;
-  background: var(--color-brand-primary);
+  padding: 10px 18px;
+  background: var(--builder-preview-primary, var(--color-brand-primary));
   color: var(--color-on-brand);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
 }
 
-.selected-chip {
-  position: absolute;
-  top: 300px;
-  left: 0;
-  border-radius: 0 6px 6px 0;
-  padding: 6px 10px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.preview-services,
+.preview-generic {
+  display: grid;
+  gap: 10px;
+  padding: 28px 48px;
+}
+
+.preview-generic small {
+  color: var(--builder-preview-primary, var(--color-brand-primary));
   font-size: 11px;
   font-weight: 800;
-}
-
-.preview-services {
-  display: grid;
-  gap: 12px;
-  border: 2px solid transparent;
-  padding: 32px 48px;
-}
-
-.preview-services h2 {
-  font-size: 22px;
-  line-height: 28px;
+  text-transform: uppercase;
 }
 
 .preview-services div {
@@ -1058,31 +1377,13 @@ function recordBuilderAction(actionLabel: string) {
 }
 
 .preview-services article {
-  min-width: 0;
-  min-height: 100px;
+  min-height: 86px;
   display: flex;
   align-items: center;
   gap: 10px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
-  padding: 14px;
-}
-
-.preview-services article span {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--color-status-specialty) 12%, var(--color-surface-elevated));
-}
-
-.preview-services article strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
+  padding: 12px;
 }
 
 .property-panel {
@@ -1090,7 +1391,6 @@ function recordBuilderAction(actionLabel: string) {
 }
 
 .property-panel__header {
-  min-width: 0;
   min-height: 48px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1098,14 +1398,7 @@ function recordBuilderAction(actionLabel: string) {
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.builder-body.is-property-panel-collapsed .property-panel__header {
-  grid-template-columns: 1fr;
-  justify-items: center;
-  border-bottom: 0;
-}
-
 .property-tabs {
-  min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -1116,8 +1409,9 @@ function recordBuilderAction(actionLabel: string) {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  cursor: pointer;
 }
 
 .property-tabs button.is-active {
@@ -1127,15 +1421,14 @@ function recordBuilderAction(actionLabel: string) {
 
 .property-content {
   display: grid;
-  gap: 16px;
-  padding: 20px 16px;
+  gap: 14px;
+  padding: 18px 16px;
 }
 
 .property-kicker {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
-  line-height: 16px;
 }
 
 .property-field {
@@ -1153,13 +1446,12 @@ function recordBuilderAction(actionLabel: string) {
 
 .property-field input,
 .property-field textarea,
-.upload-field,
-.toggle-field,
-.color-field {
+.toggle-field {
   width: 100%;
+  box-sizing: border-box;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  background: var(--color-surface-elevated);
+  background: var(--color-surface-muted);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
@@ -1167,58 +1459,26 @@ function recordBuilderAction(actionLabel: string) {
 
 .property-field input {
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
 }
 
 .property-field textarea {
-  min-height: 54px;
-  resize: none;
-  padding: 9px 12px;
+  padding: 8px 10px;
   line-height: 18px;
+  resize: vertical;
 }
 
-.upload-field {
-  min-height: 88px;
+.color-edit-row {
   display: grid;
-  place-items: center;
-  gap: 6px;
-  border-style: dashed;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-weight: 800;
-}
-
-.upload-field strong {
-  color: var(--color-text-muted);
-  font-size: 24px;
-}
-
-.color-field {
-  min-height: 40px;
-  display: flex;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
   align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-  text-align: left;
 }
 
-.color-field i {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 auto;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  background: var(--builder-swatch-color);
-}
-
-.color-field span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.color-picker {
+  padding: 2px !important;
+  height: 36px;
+  cursor: pointer;
 }
 
 .toggle-field {
@@ -1227,13 +1487,18 @@ function recordBuilderAction(actionLabel: string) {
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
+  cursor: pointer;
 }
 
 .toggle-field i {
-  width: 36px;
-  height: 20px;
+  width: 32px;
+  height: 18px;
   border-radius: var(--radius-pill);
-  background: var(--color-surface-muted);
+  background: var(--color-border-strong);
+}
+
+.toggle-field i.is-on {
+  background: var(--color-status-success);
 }
 
 .builder-footer {
@@ -1254,72 +1519,14 @@ function recordBuilderAction(actionLabel: string) {
 }
 
 .builder-footer strong {
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  background: color-mix(in srgb, var(--color-status-warning) 14%, var(--color-surface-elevated));
-  color: var(--color-status-warning);
-  font-size: 11px;
-}
-
-.builder-action-draft-card {
-  display: grid;
-  gap: 8px;
-  border-top: 1px solid var(--color-border-subtle);
-  padding: 12px 16px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.builder-action-draft-card p,
-.builder-action-draft-card h2,
-.builder-action-draft-card span,
-.builder-action-draft-card small {
-  margin: 0;
-}
-
-.builder-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.builder-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.builder-action-draft-card span,
-.builder-action-draft-card small {
   color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+  font-size: 11px;
 }
 
 @media (max-width: 1180px) {
-  .builder-shell {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  }
-
   .builder-topbar {
     grid-template-columns: 1fr;
     padding: 12px 16px;
-  }
-
-  .builder-topbar__center,
-  .builder-actions {
-    justify-content: flex-start;
-    overflow-x: auto;
-  }
-
-  .builder-conflict-banner {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .builder-conflict-banner button {
-    width: 100%;
   }
 
   .builder-body {
@@ -1327,98 +1534,9 @@ function recordBuilderAction(actionLabel: string) {
     overflow: auto;
   }
 
-  .section-rail,
-  .property-panel {
-    overflow: visible;
-  }
-
-  .section-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .canvas-stage {
-    overflow: visible;
-  }
-
   .property-panel {
     border-left: 0;
     border-top: 1px solid var(--color-border-subtle);
-  }
-}
-
-@media (max-width: 640px) {
-  .builder-topbar,
-  .canvas-stage,
-  .section-rail {
-    padding-inline: 12px;
-  }
-
-  .tenant-switcher strong {
-    max-width: 260px;
-  }
-
-  .breakpoint-switcher,
-  .zoom-switcher {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .breakpoint-switcher button,
-  .zoom-switcher button,
-  .secondary-action,
-  .primary-action {
-    flex: 1 1 auto;
-  }
-
-  .section-list,
-  .preview-services div {
-    grid-template-columns: 1fr;
-  }
-
-  .canvas-stage__toolbar {
-    display: grid;
-  }
-
-  .preview-viewport,
-  .preview-page {
-    min-height: 760px;
-  }
-
-  .preview-hero,
-  .preview-services {
-    padding: 28px 20px;
-  }
-
-  .preview-hero h2 {
-    font-size: 24px;
-    line-height: 30px;
-  }
-
-  .selected-chip {
-    position: static;
-    display: inline-flex;
-    margin-left: 20px;
-    transform: translateY(-50%);
-  }
-
-  .builder-footer {
-    display: grid;
-    padding: 8px 12px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .builder-shell * {
-    scroll-behavior: auto;
-  }
-
-  .builder-body {
-    transition: none;
-  }
-
-  .preview-viewport,
-  .preview-page {
-    transition: none;
   }
 }
 </style>
