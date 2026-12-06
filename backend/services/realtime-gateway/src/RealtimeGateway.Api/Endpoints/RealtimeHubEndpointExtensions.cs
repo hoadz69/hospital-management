@@ -60,8 +60,13 @@ public static class RealtimeHubEndpointExtensions
             return conflictReason;
         }
 
-        var clinicHeaderRole = context.Request.Headers[AuthRbacPlaceholderMiddleware.ClinicRoleHeaderName].FirstOrDefault();
-        var ownerHeaderRole = context.Request.Headers[AuthRbacPlaceholderMiddleware.OwnerRoleHeaderName].FirstOrDefault();
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(context);
+        var clinicHeaderRole = allowPlaceholderHeaders
+            ? context.Request.Headers[AuthRbacPlaceholderMiddleware.ClinicRoleHeaderName].FirstOrDefault()
+            : null;
+        var ownerHeaderRole = allowPlaceholderHeaders
+            ? context.Request.Headers[AuthRbacPlaceholderMiddleware.OwnerRoleHeaderName].FirstOrDefault()
+            : null;
 
         if (!string.IsNullOrWhiteSpace(clinicHeaderRole)
             && !string.IsNullOrWhiteSpace(ownerHeaderRole)
@@ -71,20 +76,29 @@ public static class RealtimeHubEndpointExtensions
         }
 
         var userContextAccessor = context.RequestServices.GetService<IUserContextAccessor>();
+        var isAuthenticated = context.User.Identity?.IsAuthenticated == true
+            || userContextAccessor?.Current.IsAuthenticated == true;
         var principalRoles = ReadPrincipalRoles(context.User);
         var resolvedRoles = principalRoles.Length > 0
             ? principalRoles
             : userContextAccessor?.Current.Roles.ToArray() ?? [];
 
+        if (!allowPlaceholderHeaders && !isAuthenticated)
+        {
+            return "Realtime subscription requires an authenticated JWT with role owner.super_admin or clinic.admin.";
+        }
+
         if (resolvedRoles.Length > 0)
         {
-            if (!string.IsNullOrWhiteSpace(clinicHeaderRole)
+            if (allowPlaceholderHeaders
+                && !string.IsNullOrWhiteSpace(clinicHeaderRole)
                 && !resolvedRoles.Contains(clinicHeaderRole.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 return $"{AuthRbacPlaceholderMiddleware.ClinicRoleHeaderName} header conflicts with JWT role claim.";
             }
 
-            if (!string.IsNullOrWhiteSpace(ownerHeaderRole)
+            if (allowPlaceholderHeaders
+                && !string.IsNullOrWhiteSpace(ownerHeaderRole)
                 && !resolvedRoles.Contains(ownerHeaderRole.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 return $"{AuthRbacPlaceholderMiddleware.OwnerRoleHeaderName} header conflicts with JWT role claim.";
@@ -106,6 +120,11 @@ public static class RealtimeHubEndpointExtensions
             }
 
             return $"Role '{resolvedRoles[0]}' is not allowed to subscribe to clinic realtime events.";
+        }
+
+        if (!allowPlaceholderHeaders)
+        {
+            return "Realtime subscription requires an authenticated JWT with role owner.super_admin or clinic.admin.";
         }
 
         var fallbackHeaderRole = !string.IsNullOrWhiteSpace(clinicHeaderRole)

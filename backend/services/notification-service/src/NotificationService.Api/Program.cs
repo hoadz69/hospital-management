@@ -1,4 +1,5 @@
 using ClinicSaaS.BuildingBlocks.Authorization;
+using ClinicSaaS.BuildingBlocks.Realtime;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Observability.Correlation;
@@ -10,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddNotificationServiceApplication();
 builder.Services.AddNotificationServiceInfrastructure(builder.Configuration);
+builder.Services.AddRealtimeEventDispatcher(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
 builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
 builder.Services.AddHealthChecks();

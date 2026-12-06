@@ -50,6 +50,14 @@ public sealed class ClinicEventsHub : Hub
             throw new HubException(conflictReason);
         }
 
+        if (httpContext is not null
+            && !ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext)
+            && Context.User?.Identity?.IsAuthenticated != true
+            && !_userContextAccessor.Current.IsAuthenticated)
+        {
+            throw new HubException("Authenticated JWT is required to connect to realtime hub.");
+        }
+
         var tenantId = ResolveTenantId();
         var role = ResolveRole();
         if (string.Equals(role, RoleNames.Patient, StringComparison.OrdinalIgnoreCase))
@@ -179,6 +187,11 @@ public sealed class ClinicEventsHub : Hub
         if (!string.IsNullOrWhiteSpace(requestRole))
         {
             return requestRole;
+        }
+
+        if (!ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext))
+        {
+            return null;
         }
 
         var clinicHeaderRole = httpContext?.Request.Headers[AuthRbacPlaceholderMiddleware.ClinicRoleHeaderName].FirstOrDefault();

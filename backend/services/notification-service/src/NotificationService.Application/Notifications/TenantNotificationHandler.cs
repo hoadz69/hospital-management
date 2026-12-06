@@ -1,5 +1,7 @@
+using ClinicSaaS.BuildingBlocks.Realtime;
 using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.Contracts.Notifications;
+using ClinicSaaS.Contracts.Realtime;
 
 namespace NotificationService.Application.Notifications;
 
@@ -98,14 +100,19 @@ public sealed class TenantNotificationHandler
     };
 
     private readonly ITenantNotificationRepository _repository;
+    private readonly IRealtimeEventDispatcher _realtimeDispatcher;
 
     /// <summary>
-    /// Tạo handler với repository notification tenant-scoped.
+    /// Tạo handler với repository notification tenant-scoped và dispatcher realtime tùy chọn.
     /// </summary>
     /// <param name="repository">Repository persistence cho notification inbox.</param>
-    public TenantNotificationHandler(ITenantNotificationRepository repository)
+    /// <param name="realtimeDispatcher">Dispatcher gửi sự kiện realtime sang Realtime Gateway (mặc định no-op nếu null).</param>
+    public TenantNotificationHandler(
+        ITenantNotificationRepository repository,
+        IRealtimeEventDispatcher? realtimeDispatcher = null)
     {
         _repository = repository;
+        _realtimeDispatcher = realtimeDispatcher ?? NoOpRealtimeEventDispatcher.Instance;
     }
 
     /// <summary>
@@ -321,6 +328,22 @@ public sealed class TenantNotificationHandler
             probe,
             request.AuditReason.Trim(),
             actorId,
+            correlationId,
+            cancellationToken);
+
+        await _realtimeDispatcher.DispatchAsync(
+            tenantId,
+            ClinicRealtimeEventNames.NotificationCreated,
+            new
+            {
+                notificationId = saved.Id,
+                eventId = saved.EventId,
+                eventLabel = saved.EventLabel,
+                channels = saved.Channels,
+                digestMode = saved.DigestMode,
+                status = saved.Status,
+                createdAtUtc = saved.CreatedAtUtc
+            },
             correlationId,
             cancellationToken);
 

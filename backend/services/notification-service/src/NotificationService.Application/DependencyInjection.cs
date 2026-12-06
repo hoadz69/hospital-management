@@ -1,4 +1,7 @@
+using ClinicSaaS.BuildingBlocks.Realtime;
+using ClinicSaaS.Contracts.Realtime;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NotificationService.Application.Notifications;
 
 namespace NotificationService.Application;
@@ -17,6 +20,7 @@ public static class DependencyInjection
     {
         services.AddScoped<TenantNotificationHandler>();
         services.AddScoped<NotificationDeliveryProcessor>();
+        services.TryAddSingleton<IRealtimeEventDispatcher>(NoOpRealtimeEventDispatcher.Instance);
         return services;
     }
 }

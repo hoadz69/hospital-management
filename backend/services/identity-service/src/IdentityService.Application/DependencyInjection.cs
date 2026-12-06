@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<PasswordSetupHandler>();
         services.AddScoped<ClinicAdminLoginHandler>();
         services.AddScoped<PatientAuthHandler>();
+        services.AddScoped<RefreshTokenHandler>();
 
         return services;
     }

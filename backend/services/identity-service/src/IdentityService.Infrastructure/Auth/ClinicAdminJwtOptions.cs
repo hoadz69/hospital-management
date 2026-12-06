@@ -38,6 +38,11 @@ public sealed record ClinicAdminJwtOptions
     public TimeSpan AccessTokenTtl { get; init; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
+    /// Thời hạn refresh token.
+    /// </summary>
+    public TimeSpan RefreshTokenTtl { get; init; } = TimeSpan.FromDays(14);
+
+    /// <summary>
     /// Kiểm tra config signing có đủ an toàn để phát token hay chưa.
     /// </summary>
     /// <returns>`true` khi issuer đang bật và đủ issuer/audience/signing key/ttl hợp lệ.</returns>

@@ -690,7 +690,10 @@ public sealed class RealtimeGatewayTests
 
     private static async Task<RealtimeGatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Development"
+        });
         builder.WebHost.UseTestServer();
         builder.Services.AddRealtimeGatewayApplication();
         builder.Services.AddRealtimeGatewayInfrastructure();

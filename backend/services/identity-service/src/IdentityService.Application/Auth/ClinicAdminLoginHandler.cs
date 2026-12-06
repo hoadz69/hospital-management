@@ -10,27 +10,31 @@ public sealed class ClinicAdminLoginHandler
 {
     private readonly IClinicAdminLoginRepository _repository;
     private readonly IClinicAdminTokenIssuer? _tokenIssuer;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
     /// <summary>
     /// Tạo handler với repository xác thực Clinic Admin của Identity Service.
     /// </summary>
     /// <param name="repository">Repository đọc user/role/password hash tenant-scoped.</param>
     public ClinicAdminLoginHandler(IClinicAdminLoginRepository repository)
-        : this(repository, tokenIssuer: null)
+        : this(repository, tokenIssuer: null, refreshTokenService: null)
     {
     }
 
     /// <summary>
-    /// Tạo handler với repository xác thực và issuer token tùy chọn.
+    /// Tạo handler với repository xác thực, issuer token và refresh token service tùy chọn.
     /// </summary>
     /// <param name="repository">Repository đọc user/role/password hash tenant-scoped.</param>
     /// <param name="tokenIssuer">Issuer phát JWT nội bộ nếu runtime đã bật cấu hình.</param>
+    /// <param name="refreshTokenService">Service cấp refresh token khi phát JWT access token.</param>
     public ClinicAdminLoginHandler(
         IClinicAdminLoginRepository repository,
-        IClinicAdminTokenIssuer? tokenIssuer)
+        IClinicAdminTokenIssuer? tokenIssuer,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _repository = repository;
         _tokenIssuer = tokenIssuer;
+        _refreshTokenService = refreshTokenService;
     }
 
     /// <summary>
@@ -73,13 +77,26 @@ public sealed class ClinicAdminLoginHandler
             return Result<ClinicAdminLoginResponse>.Success(response);
         }
 
+        string? refreshToken = null;
+        if (_refreshTokenService is not null)
+        {
+            var issuedRefresh = await _refreshTokenService.IssueAsync(
+                response.TenantId,
+                response.UserId,
+                RefreshTokenSubjectTypes.ClinicAdmin,
+                response.Role,
+                cancellationToken);
+            refreshToken = issuedRefresh.RefreshToken;
+        }
+
         return Result<ClinicAdminLoginResponse>.Success(response with
         {
             AuthMode = "jwt-internal",
             AccessToken = token.AccessToken,
             TokenType = token.TokenType,
             ExpiresAtUtc = token.ExpiresAtUtc,
-            ClaimsMode = token.ClaimsMode
+            ClaimsMode = token.ClaimsMode,
+            RefreshToken = refreshToken
         });
     }
 

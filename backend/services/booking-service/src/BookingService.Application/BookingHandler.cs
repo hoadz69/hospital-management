@@ -1,5 +1,7 @@
-﻿using BookingService.Application.Appointments;
+using BookingService.Application.Appointments;
 using BookingService.Domain.Entities;
+using ClinicSaaS.BuildingBlocks.Realtime;
+using ClinicSaaS.Contracts.Realtime;
 
 namespace BookingService.Application;
 
@@ -23,10 +25,17 @@ public sealed class BookingHandler
     };
 
     private readonly IAppointmentRepository _repo;
+    private readonly IRealtimeEventDispatcher _realtimeDispatcher;
 
-    public BookingHandler(IAppointmentRepository repo)
+    /// <summary>
+    /// Khởi tạo handler quản lý lịch hẹn với repository và dispatcher realtime tùy chọn.
+    /// </summary>
+    /// <param name="repo">Repository lưu trữ lịch hẹn của Booking Service.</param>
+    /// <param name="realtimeDispatcher">Dispatcher gửi sự kiện realtime sang Realtime Gateway (mặc định no-op nếu null).</param>
+    public BookingHandler(IAppointmentRepository repo, IRealtimeEventDispatcher? realtimeDispatcher = null)
     {
         _repo = repo;
+        _realtimeDispatcher = realtimeDispatcher ?? NoOpRealtimeEventDispatcher.Instance;
     }
 
     /// <summary>
@@ -371,6 +380,7 @@ public sealed class BookingHandler
         };
 
         await _repo.InsertAsync(entity);
+        await DispatchAppointmentRealtimeAsync(entity, "created", previousStatus: null);
         return entity;
     }
 
@@ -417,6 +427,7 @@ public sealed class BookingHandler
             auditReason.Trim(),
             now);
         await _repo.UpdateStatusAsync(entity, auditEntry);
+        await DispatchAppointmentRealtimeAsync(entity, "status_updated", previousStatus);
         return entity;
     }
 
@@ -439,5 +450,43 @@ public sealed class BookingHandler
 
         var safeLimit = Math.Clamp(limit ?? DefaultAuditLimit, 1, MaxAuditLimit);
         return _repo.ListAppointmentStatusAuditAsync(tenantId, appointmentId, safeLimit);
+    }
+
+    private async Task DispatchAppointmentRealtimeAsync(
+        AppointmentEntity entity,
+        string action,
+        string? previousStatus)
+    {
+        await _realtimeDispatcher.DispatchAsync(
+            entity.TenantId,
+            ClinicRealtimeEventNames.AppointmentUpdated,
+            new
+            {
+                appointmentId = entity.Id,
+                action,
+                previousStatus,
+                status = entity.Status,
+                date = entity.Date,
+                startTime = entity.StartTime,
+                endTime = entity.EndTime,
+                staffId = entity.StaffId,
+                staffName = entity.StaffName,
+                serviceId = entity.ServiceId,
+                serviceName = entity.ServiceName,
+                patientName = entity.PatientName,
+                source = entity.Source
+            });
+
+        await _realtimeDispatcher.DispatchAsync(
+            entity.TenantId,
+            ClinicRealtimeEventNames.DashboardKpiRefreshed,
+            new
+            {
+                reason = $"appointment.{action}",
+                appointmentId = entity.Id,
+                date = entity.Date,
+                previousStatus,
+                status = entity.Status
+            });
     }
 }

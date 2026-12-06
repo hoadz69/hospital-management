@@ -43,6 +43,8 @@ public static class DependencyInjection
             _ => new DapperClinicAdminLoginRepository(connectionString));
         services.AddScoped<IPatientAuthRepository>(
             _ => new DapperPatientAuthRepository(connectionString));
+        services.AddScoped<IRefreshTokenRepository>(
+            _ => new DapperRefreshTokenRepository(connectionString));
         services.AddOptions<ClinicAdminJwtOptions>()
             .Bind(configuration.GetSection(ClinicAdminJwtOptions.SectionName))
             .Validate(options =>
@@ -58,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IPatientPasswordHasher, PatientPasswordHasher>();
         services.AddScoped<IPatientTokenIssuer, PatientJwtTokenIssuer>();
         services.AddScoped<IClinicAdminTokenIssuer, ClinicAdminJwtTokenIssuer>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IPasswordSetupLinkBuilder, PasswordSetupLinkBuilder>();
         services.AddScoped<IClinicAdminInviteEmailSender, SmtpClinicAdminInviteEmailSender>();
 

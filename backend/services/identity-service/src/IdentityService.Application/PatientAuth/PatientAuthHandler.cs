@@ -4,6 +4,7 @@ using System.Text;
 using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.Contracts.Authorization;
 using ClinicSaaS.Contracts.Identity;
+using IdentityService.Application.Auth;
 
 namespace IdentityService.Application.PatientAuth;
 
@@ -26,19 +27,22 @@ public sealed class PatientAuthHandler
     private readonly IPatientTokenIssuer _tokenIssuer;
     private readonly IPatientPasswordHasher _passwordHasher;
     private readonly IPatientOtpDeliveryPolicy _otpPolicy;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
     public PatientAuthHandler(
         IPatientAuthRepository repository,
         ICustomerPatientLinker patientLinker,
         IPatientTokenIssuer tokenIssuer,
         IPatientPasswordHasher passwordHasher,
-        IPatientOtpDeliveryPolicy otpPolicy)
+        IPatientOtpDeliveryPolicy otpPolicy,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _repository = repository;
         _patientLinker = patientLinker;
         _tokenIssuer = tokenIssuer;
         _passwordHasher = passwordHasher;
         _otpPolicy = otpPolicy;
+        _refreshTokenService = refreshTokenService;
     }
 
     /// <summary>
@@ -216,6 +220,18 @@ public sealed class PatientAuthHandler
         await _repository.UpdateLastLoginAsync(tenantId, account.Id, now, cancellationToken);
         var token = await _tokenIssuer.IssueAsync(account, cancellationToken);
 
+        string? refreshToken = null;
+        if (_refreshTokenService is not null)
+        {
+            var issuedRefresh = await _refreshTokenService.IssueAsync(
+                account.TenantId,
+                account.Id,
+                RefreshTokenSubjectTypes.Patient,
+                RoleNames.Patient,
+                cancellationToken);
+            refreshToken = issuedRefresh.RefreshToken;
+        }
+
         return Result<PatientLoginResponse>.Success(new PatientLoginResponse(
             token.AccessToken,
             token.TokenType,
@@ -227,7 +243,8 @@ public sealed class PatientAuthHandler
             account.Email,
             RoleNames.Patient,
             token.AuthMode,
-            token.ClaimsMode));
+            token.ClaimsMode,
+            refreshToken));
     }
 
     /// <summary>

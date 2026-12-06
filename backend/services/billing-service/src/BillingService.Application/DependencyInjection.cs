@@ -1,6 +1,9 @@
 using BillingService.Application.Billing;
 using BillingService.Application.ClinicBilling;
+using ClinicSaaS.BuildingBlocks.Realtime;
+using ClinicSaaS.Contracts.Realtime;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace BillingService.Application;
 
@@ -20,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<TenantBillingOperationHandler>();
         services.AddScoped<BillingRefundProviderProcessor>();
         services.AddScoped<ClinicBillingHandler>();
+        services.TryAddSingleton<IRealtimeEventDispatcher>(NoOpRealtimeEventDispatcher.Instance);
         return services;
     }
 }

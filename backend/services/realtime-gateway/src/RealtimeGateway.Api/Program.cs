@@ -4,8 +4,11 @@ using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Observability.Correlation;
 using RealtimeGateway.Api.Endpoints;
+using RealtimeGateway.Api.Realtime;
 using RealtimeGateway.Application;
+using RealtimeGateway.Application.Realtime;
 using RealtimeGateway.Infrastructure;
+using RealtimeGateway.Infrastructure.Realtime;
 
 const string RealtimeBrowserCorsPolicy = "RealtimeBrowserCors";
 
@@ -33,6 +36,7 @@ var allowedOrigins = configuredOrigins is { Length: > 0 }
 
 builder.Services.AddRealtimeGatewayApplication();
 builder.Services.AddRealtimeGatewayInfrastructure();
+builder.Services.AddSingleton<IClinicRealtimePublisher, SignalRClinicRealtimePublisher>();
 builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
 builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();
 builder.Services.AddCors(options =>
@@ -46,7 +50,8 @@ builder.Services.AddCors(options =>
             .AllowCredentials();
     });
 });
-builder.Services.AddSignalR();
+builder.Services.AddSignalR()
+    .AddClinicRedisBackplaneIfConfigured(builder.Configuration, builder.Environment);
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.AddClinicSaaSOpenApi("realtime-gateway", "Realtime Gateway");
@@ -63,6 +68,7 @@ app.UseClinicSaaSOpenApi("Realtime Gateway");
 app.MapHealthChecks("/health")
     .AllowPlatformScope()
     .WithTags("System");
+app.MapInternalRealtimeEndpoints();
 app.MapClinicRealtimeHubs();
 
 app.Run();

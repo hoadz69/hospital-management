@@ -1,5 +1,7 @@
+using ClinicSaaS.BuildingBlocks.Realtime;
 using ClinicSaaS.BuildingBlocks.Results;
 using ClinicSaaS.Contracts.Billing;
+using ClinicSaaS.Contracts.Realtime;
 
 namespace BillingService.Application.ClinicBilling;
 
@@ -13,13 +15,19 @@ public sealed class ClinicBillingHandler
     private const int MaxListLimit = 100;
 
     private readonly IClinicBillingRepository _repository;
+    private readonly IRealtimeEventDispatcher _realtimeDispatcher;
 
     /// <summary>
-    /// Khởi tạo handler với repository thu ngân phòng khám.
+    /// Khởi tạo handler với repository thu ngân phòng khám và dispatcher realtime tùy chọn.
     /// </summary>
-    public ClinicBillingHandler(IClinicBillingRepository repository)
+    /// <param name="repository">Repository thu ngân phòng khám.</param>
+    /// <param name="realtimeDispatcher">Dispatcher gửi sự kiện realtime sang Realtime Gateway (mặc định no-op nếu null).</param>
+    public ClinicBillingHandler(
+        IClinicBillingRepository repository,
+        IRealtimeEventDispatcher? realtimeDispatcher = null)
     {
         _repository = repository;
+        _realtimeDispatcher = realtimeDispatcher ?? NoOpRealtimeEventDispatcher.Instance;
     }
 
     /// <summary>
@@ -171,6 +179,19 @@ public sealed class ClinicBillingHandler
                 now),
             cancellationToken);
 
+        await _realtimeDispatcher.DispatchAsync(
+            tenantId,
+            ClinicRealtimeEventNames.DashboardKpiRefreshed,
+            new
+            {
+                reason = "clinic_invoice.created",
+                invoiceId = created.Id,
+                invoiceNumber = created.InvoiceNumber,
+                totalVnd = created.TotalVnd,
+                status = created.Status
+            },
+            cancellationToken: cancellationToken);
+
         return Result<ClinicInvoiceResponse>.Success(created);
     }
 
@@ -261,9 +282,27 @@ public sealed class ClinicBillingHandler
                 now),
             cancellationToken);
 
+        if (outcome.Outcome == "ok" && outcome.Settlement is not null)
+        {
+            await _realtimeDispatcher.DispatchAsync(
+                tenantId,
+                ClinicRealtimeEventNames.DashboardKpiRefreshed,
+                new
+                {
+                    reason = "clinic_payment.collected",
+                    invoiceId = outcome.Settlement.InvoiceId,
+                    paymentId = outcome.Settlement.Payment.Id,
+                    amountVnd = outcome.Settlement.Payment.AmountVnd,
+                    paidVnd = outcome.Settlement.PaidVnd,
+                    invoiceStatus = outcome.Settlement.InvoiceStatus
+                },
+                cancellationToken: cancellationToken);
+
+            return Result<ClinicPaymentSettlementResponse>.Success(outcome.Settlement);
+        }
+
         return outcome.Outcome switch
         {
-            "ok" when outcome.Settlement is not null => Result<ClinicPaymentSettlementResponse>.Success(outcome.Settlement),
             "not_found" => Result<ClinicPaymentSettlementResponse>.Failure(new Error(
                 "clinic_billing.not_found",
                 outcome.Message ?? "Clinic invoice was not found in this tenant.")),
@@ -304,9 +343,26 @@ public sealed class ClinicBillingHandler
             DateTimeOffset.UtcNow,
             cancellationToken);
 
+        if (outcome.Outcome == "ok" && outcome.Payment is not null)
+        {
+            await _realtimeDispatcher.DispatchAsync(
+                tenantId,
+                ClinicRealtimeEventNames.DashboardKpiRefreshed,
+                new
+                {
+                    reason = "clinic_payment.refund_requested",
+                    invoiceId = outcome.Payment.InvoiceId,
+                    paymentId = outcome.Payment.Id,
+                    amountVnd = outcome.Payment.AmountVnd,
+                    status = outcome.Payment.Status
+                },
+                cancellationToken: cancellationToken);
+
+            return Result<ClinicPaymentResponse>.Success(outcome.Payment);
+        }
+
         return outcome.Outcome switch
         {
-            "ok" when outcome.Payment is not null => Result<ClinicPaymentResponse>.Success(outcome.Payment),
             "not_found" => Result<ClinicPaymentResponse>.Failure(new Error(
                 "clinic_billing.not_found",
                 outcome.Message ?? "Clinic payment was not found in this tenant.")),
@@ -342,9 +398,27 @@ public sealed class ClinicBillingHandler
             DateTimeOffset.UtcNow,
             cancellationToken);
 
+        if (outcome.Outcome == "ok" && outcome.Settlement is not null)
+        {
+            await _realtimeDispatcher.DispatchAsync(
+                tenantId,
+                ClinicRealtimeEventNames.DashboardKpiRefreshed,
+                new
+                {
+                    reason = "clinic_payment.refund_completed",
+                    invoiceId = outcome.Settlement.InvoiceId,
+                    paymentId = outcome.Settlement.Payment.Id,
+                    amountVnd = outcome.Settlement.Payment.AmountVnd,
+                    paidVnd = outcome.Settlement.PaidVnd,
+                    invoiceStatus = outcome.Settlement.InvoiceStatus
+                },
+                cancellationToken: cancellationToken);
+
+            return Result<ClinicPaymentSettlementResponse>.Success(outcome.Settlement);
+        }
+
         return outcome.Outcome switch
         {
-            "ok" when outcome.Settlement is not null => Result<ClinicPaymentSettlementResponse>.Success(outcome.Settlement),
             "not_found" => Result<ClinicPaymentSettlementResponse>.Failure(new Error(
                 "clinic_billing.not_found",
                 outcome.Message ?? "Clinic payment was not found in this tenant.")),
