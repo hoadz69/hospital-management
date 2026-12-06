@@ -241,7 +241,7 @@ export const defaultBlogArticles: readonly BlogArticle[] = [
     category: "Tâm lý",
     title: "Rối loạn giấc ngủ do căng thẳng kéo dài: Khi nào cần gặp chuyên gia tâm lý?",
     excerpt:
-      "Nhận diện sớm dấu hiệu burnout, rối loạn lo âu và phương pháp vệ sinh giấc ngủ dựa trên liệu pháp CBT-I.",
+      "Nhận diện sớm dấu hiệu kiệt sức tinh thần, rối loạn lo âu và phương pháp vệ sinh giấc ngủ dựa trên liệu pháp CBT-I.",
     publishedAt: "02/05/2026",
     readTime: "6 phút đọc",
     doctorName: "ThS. BS. Đặng Quang Minh",
@@ -363,7 +363,7 @@ export const defaultFaqEntries: readonly FaqEntry[] = [
     categoryId: "booking",
     question: "Nếu bận đột xuất, tôi có thể đổi giờ hoặc hủy lịch hẹn trực tuyến không?",
     answer:
-      "Có. Bạn chỉ cần mở Sổ khám bệnh → mục Lịch hẹn, chọn 'Đổi lịch' hoặc 'Hủy lịch' trước giờ hẹn tối thiểu 2 giờ, hoặc gọi hotline phòng khám để được hỗ trợ ngay."
+      "Có. Bạn chỉ cần mở Sổ khám bệnh, vào mục Lịch hẹn và chọn 'Đổi lịch' hoặc 'Hủy lịch' trước giờ hẹn tối thiểu 2 giờ, hoặc gọi hotline phòng khám để được hỗ trợ ngay."
   },
   {
     id: "faq-3",
@@ -398,7 +398,7 @@ export const defaultFaqEntries: readonly FaqEntry[] = [
     categoryId: "portal",
     question: "Sổ khám bệnh điện tử dùng để làm gì và kích hoạt như thế nào?",
     answer:
-      "Sổ khám bệnh giúp bạn xem kết quả xét nghiệm, đơn thuốc, đổi/hủy lịch hẹn và nhắn tin bác sĩ. Chọn 'Sổ khám bệnh' → 'Đăng ký' và nhập mã OTP 6 chữ số để kích hoạt."
+      "Sổ khám bệnh giúp bạn xem kết quả xét nghiệm, đơn thuốc, đổi/hủy lịch hẹn và nhắn tin bác sĩ. Chọn 'Sổ khám bệnh', nhấn 'Đăng ký' và nhập mã OTP 6 chữ số để kích hoạt."
   },
   {
     id: "faq-8",
@@ -447,8 +447,8 @@ export const defaultAboutMilestones: readonly AboutTimelineMilestone[] = [
   },
   {
     year: "2020",
-    title: "Ra mắt Bệnh án điện tử APSO & Telehealth",
-    description: "Số hóa 100% hồ sơ khám, kê đơn điện tử và tư vấn bác sĩ từ xa."
+    title: "Ra mắt Bệnh án điện tử & Tư vấn bác sĩ từ xa",
+    description: "Số hóa 100% hồ sơ khám, kê đơn điện tử và hỗ trợ theo dõi sức khỏe trực tuyến."
   },
   {
     year: "2023",
@@ -678,4 +678,109 @@ export function formatVndCurrency(amount: number): string {
 
 export function mapActiveCatalogServices(services: readonly ClinicService[]) {
   return services.filter((s) => s.status === "active");
+}
+
+export type BlogArtworkVariant =
+  | "cardiology"
+  | "endocrine"
+  | "nutrition"
+  | "maternity"
+  | "mental"
+  | "checkup";
+
+export function resolveBlogArtworkVariant(category: BlogArticle["category"] | string): BlogArtworkVariant {
+  switch (category) {
+    case "Tim mạch":
+      return "cardiology";
+    case "Nội tiết":
+      return "endocrine";
+    case "Dinh dưỡng":
+      return "nutrition";
+    case "Mẹ & Bé":
+      return "maternity";
+    case "Tâm lý":
+      return "mental";
+    default:
+      return "checkup";
+  }
+}
+
+export function resolveDoctorPortraitTone(seed: string): "teal" | "sky" | "emerald" | "violet" | "amber" | "rose" {
+  const lower = seed
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
+  if (lower.includes("tim") || lower.includes("san") || lower.includes("me")) return "rose";
+  if (lower.includes("nhi") || lower.includes("dinh duong")) return "emerald";
+  if (lower.includes("da lieu") || lower.includes("noi tiet")) return "amber";
+  if (lower.includes("rang") || lower.includes("nha") || lower.includes("tam ly")) return "violet";
+  if (lower.includes("hinh anh") || lower.includes("sieu am") || lower.includes("tai mui hong")) return "sky";
+  return "teal";
+}
+
+export function canonicalizeVietnameseSpecialty(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "Nội tổng quát";
+
+  const key = trimmed
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+  if (key.includes("chan doan hinh anh") || key === "imaging" || key.includes("sieu am") || key.includes("x-quang")) {
+    return "Chẩn đoán hình ảnh";
+  }
+  if (key.includes("da lieu") || key === "dermatology" || key.includes("soi da")) {
+    return "Da liễu";
+  }
+  if (key.includes("rang ham mat") || key.includes("nha khoa") || key === "dental") {
+    return "Răng hàm mặt";
+  }
+  if (key.includes("tim mach") || key === "cardiology") {
+    return "Tim mạch";
+  }
+  if (key.includes("nhi khoa") || key === "nhi" || key === "pediatrics") {
+    return "Nhi khoa";
+  }
+  if (key.includes("dinh duong") || key === "nutrition") {
+    return "Dinh dưỡng";
+  }
+  if (key.includes("xet nghiem") || key.includes("sinh hoa") || key === "laboratory") {
+    return "Xét nghiệm";
+  }
+  if (key.includes("vat ly tri lieu") || key.includes("phuc hoi") || key === "rehabilitation") {
+    return "Vật lý trị liệu";
+  }
+  if (key.includes("san phu") || key.includes("san khoa") || key.includes("phu khoa") || key.includes("me & be") || key.includes("me be")) {
+    return "Sản phụ khoa";
+  }
+  if (key.includes("tai mui hong") || key === "tmh") {
+    return "Tai Mũi Họng";
+  }
+  if (key.includes("nhan khoa") || key === "mat") {
+    return "Nhãn khoa";
+  }
+  if (key.includes("noi tiet")) {
+    return "Nội tiết";
+  }
+  if (key.includes("tam ly") || key.includes("tam than")) {
+    return "Tâm lý";
+  }
+  if (
+    key.includes("noi tong quat")
+    || key.includes("noi khoa")
+    || key.includes("bac si da khoa")
+    || key.includes("kham tong quat")
+    || key === "general"
+  ) {
+    return "Nội tổng quát";
+  }
+  if (key.includes("chuyen khoa sau") || key === "specialist" || key === "other" || key === "chuyen khoa") {
+    return "Chuyên khoa sâu";
+  }
+
+  return trimmed;
 }

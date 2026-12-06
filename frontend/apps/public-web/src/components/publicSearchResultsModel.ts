@@ -1,8 +1,11 @@
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
+import { canonicalizeVietnameseSpecialty, type BlogArticle } from "./publicEditorialV3Model";
 import {
   formatPublicServicePrice,
-  serviceCategoryLabels,
-  toPublicServiceSlug
+  resolveServiceCategoryLabel,
+  resolveServiceIconKey,
+  toPublicServiceSlug,
+  type PublicServiceIconKey
 } from "./publicServicesV3Model";
 
 export type PublicSearchTab = "Tất cả" | "Bác sĩ" | "Dịch vụ" | "Bài viết";
@@ -19,6 +22,11 @@ export type PublicSearchResultCard = {
   actionLabel: string;
   meta: ReadonlyArray<string>;
   specialties: ReadonlyArray<string>;
+  avatarUrl?: string | null;
+  priceLabel?: string;
+  durationLabel?: string;
+  serviceId?: string;
+  serviceIcon?: PublicServiceIconKey;
 };
 
 export type PublicSearchFilterInput = {
@@ -29,21 +37,32 @@ export type PublicSearchFilterInput = {
 
 export const publicSearchTabs = ["Tất cả", "Bác sĩ", "Dịch vụ", "Bài viết"] as const;
 
-function normalizeSearchText(value: string) {
+export const publicSearchQuickKeywords = [
+  "Tim mạch",
+  "Khám tổng quát",
+  "Nhi khoa",
+  "Da liễu",
+  "Xét nghiệm",
+  "Răng hàm mặt"
+] as const;
+
+export function normalizeSearchText(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/g, "d")
     .replace(/Đ/g, "d")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function getServiceSpecialty(service: ClinicService) {
-  return serviceCategoryLabels[service.category] ?? serviceCategoryLabels.other;
+  return canonicalizeVietnameseSpecialty(resolveServiceCategoryLabel(service.category, service.name));
 }
 
 function matchesQuery(card: PublicSearchResultCard, query: string) {
-  const normalized = normalizeSearchText(query.trim());
+  const normalized = normalizeSearchText(query);
   if (normalized.length === 0) {
     return true;
   }
@@ -70,7 +89,13 @@ function matchesSpecialty(card: PublicSearchResultCard, specialties: ReadonlyArr
     return true;
   }
 
-  return card.specialties.some((specialty) => specialties.includes(specialty));
+  const selectedKeys = new Set(
+    specialties.map((item) => normalizeSearchText(canonicalizeVietnameseSpecialty(item)))
+  );
+
+  return card.specialties.some((specialty) =>
+    selectedKeys.has(normalizeSearchText(canonicalizeVietnameseSpecialty(specialty)))
+  );
 }
 
 export function buildPublicSearchResults(
@@ -80,7 +105,7 @@ export function buildPublicSearchResults(
   const doctorCards = staff
     .filter((member) => member.status === "active" && member.role === "doctor")
     .map((doctor): PublicSearchResultCard => {
-      const specialty = doctor.specialization || "Bác sĩ đa khoa";
+      const specialty = canonicalizeVietnameseSpecialty(doctor.specialization || "Nội tổng quát");
       return {
         id: `doctor:${doctor.id}`,
         kind: "doctor",
@@ -90,7 +115,8 @@ export function buildPublicSearchResults(
         href: `/doctors/${doctor.id}`,
         actionLabel: "Xem hồ sơ bác sĩ",
         meta: ["4.9/5 đánh giá", "Có lịch khám tuần này", "Hỗ trợ BHYT"],
-        specialties: [specialty]
+        specialties: [specialty],
+        avatarUrl: doctor.avatarUrl
       };
     });
 
@@ -98,6 +124,8 @@ export function buildPublicSearchResults(
     .filter((service) => service.status === "active")
     .map((service): PublicSearchResultCard => {
       const specialty = getServiceSpecialty(service);
+      const priceLabel = formatPublicServicePrice(service.price, service.currency);
+      const durationLabel = `${service.duration} phút`;
       return {
         id: `service:${service.id}`,
         kind: "service",
@@ -106,12 +134,12 @@ export function buildPublicSearchResults(
         description: service.description || "Khám lâm sàng và tư vấn chuyên sâu cùng bác sĩ chuyên khoa.",
         href: `/services/${toPublicServiceSlug(service)}`,
         actionLabel: "Xem chi tiết dịch vụ",
-        meta: [
-          `${service.duration} phút`,
-          formatPublicServicePrice(service.price, service.currency),
-          "Đặt lịch trực tuyến"
-        ],
-        specialties: [specialty]
+        meta: [durationLabel, priceLabel, "Đặt lịch trực tuyến"],
+        specialties: [specialty],
+        priceLabel,
+        durationLabel,
+        serviceId: service.id,
+        serviceIcon: resolveServiceIconKey(service.category, service.name)
       };
     });
 
@@ -119,9 +147,18 @@ export function buildPublicSearchResults(
 }
 
 export function buildPublicSearchSpecialties(results: ReadonlyArray<PublicSearchResultCard>) {
-  return Array.from(new Set(results.flatMap((result) => result.specialties)))
-    .filter(Boolean)
-    .sort((left, right) => left.localeCompare(right, "vi"));
+  const deduped = new Map<string, string>();
+  for (const result of results) {
+    for (const rawSpecialty of result.specialties) {
+      const canonical = canonicalizeVietnameseSpecialty(rawSpecialty);
+      const key = normalizeSearchText(canonical);
+      if (key && !deduped.has(key)) {
+        deduped.set(key, canonical);
+      }
+    }
+  }
+
+  return Array.from(deduped.values()).sort((left, right) => left.localeCompare(right, "vi"));
 }
 
 export function filterPublicSearchResults(
@@ -138,4 +175,34 @@ export function filterPublicSearchResults(
       && matchesQuery(card, filters.query)
       && matchesSpecialty(card, filters.specialties)
   );
+}
+
+export function filterPublicBlogSearchResults(
+  articles: ReadonlyArray<BlogArticle>,
+  query: string,
+  specialties: ReadonlyArray<string>
+): BlogArticle[] {
+  const normalizedQuery = normalizeSearchText(query);
+  const selectedKeys = specialties.map((item) => normalizeSearchText(canonicalizeVietnameseSpecialty(item)));
+
+  return articles.filter((article) => {
+    const articleSpecialtyKey = normalizeSearchText(canonicalizeVietnameseSpecialty(article.category));
+    const haystack = normalizeSearchText(
+      `${article.title} ${article.excerpt} ${article.category} ${article.doctorName} ${article.doctorTitle}`
+    );
+
+    const matchSpecialty =
+      selectedKeys.length === 0
+      || selectedKeys.some((key) => articleSpecialtyKey === key || haystack.includes(key));
+
+    if (!matchSpecialty) {
+      return false;
+    }
+
+    if (!normalizedQuery) {
+      return true;
+    }
+
+    return haystack.includes(normalizedQuery);
+  });
 }

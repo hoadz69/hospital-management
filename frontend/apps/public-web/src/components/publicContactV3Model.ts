@@ -32,6 +32,58 @@ export const publicContactFormFields: PublicContactFormField[] = [
 export const publicContactParkingNote =
   "Miễn phí gửi xe máy và ô tô tại hầm B1–B2. Có lối đi riêng dành cho xe lăn, thang máy ưu tiên và đội ngũ điều phối viên hỗ trợ người cao tuổi ngay tại sảnh đón tiếp.";
 
+export const publicContactQuickTopics = [
+  "Đặt lịch khám",
+  "Bảng giá & BHYT",
+  "Kết quả xét nghiệm",
+  "Gói khám doanh nghiệp"
+] as const;
+
+export type ClinicOpenStatus = {
+  isOpen: boolean;
+  badgeText: string;
+  todayRowIndex: number;
+};
+
+/**
+ * Xác định trạng thái tiếp đón hiện tại theo khung giờ làm việc chuẩn của phòng khám.
+ */
+export function getClinicOpenStatus(now: Date = new Date()): ClinicOpenStatus {
+  const day = now.getDay(); // 0: Chủ nhật, 1..5: Thứ 2..6, 6: Thứ 7
+  const totalMinutes = now.getHours() * 60 + now.getMinutes();
+
+  if (day >= 1 && day <= 5) {
+    const isOpen = totalMinutes >= 7 * 60 + 30 && totalMinutes < 20 * 60;
+    return {
+      isOpen,
+      badgeText: isOpen
+        ? "Đang mở cửa tiếp đón · Đến 20:00"
+        : "Ngoài giờ khám · Tổng đài 24/7 vẫn hỗ trợ",
+      todayRowIndex: 0
+    };
+  }
+
+  if (day === 6) {
+    const isOpen = totalMinutes >= 7 * 60 + 30 && totalMinutes < 17 * 60 + 30;
+    return {
+      isOpen,
+      badgeText: isOpen
+        ? "Đang mở cửa tiếp đón · Đến 17:30"
+        : "Ngoài giờ khám · Tổng đài 24/7 vẫn hỗ trợ",
+      todayRowIndex: 1
+    };
+  }
+
+  const isOpen = totalMinutes >= 8 * 60 && totalMinutes < 12 * 60;
+  return {
+    isOpen,
+    badgeText: isOpen
+      ? "Đang mở cửa tiếp đón · Đến 12:00"
+      : "Ngoài giờ khám · Tổng đài 24/7 vẫn hỗ trợ",
+    todayRowIndex: 2
+  };
+}
+
 export function buildPublicContactInfo(settings: WebsiteSettings | undefined): PublicContactInfo {
   const rawAddress = settings?.contactInfo.address?.trim() || "";
   const cleanAddress =

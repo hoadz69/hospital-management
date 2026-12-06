@@ -1,12 +1,34 @@
 <script setup lang="ts">
+import {
+  ArrowRight,
+  CalendarCheck,
+  Home,
+  Phone,
+  RefreshCw,
+  Search,
+  Stethoscope,
+  Tag,
+  Users
+} from "lucide-vue-next";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import type { WebsiteSettings } from "@clinic-saas/shared-types";
+import MedicalEditorialArtwork, {
+  type MedicalEditorialArtworkVariant
+} from "../components/MedicalEditorialArtwork.vue";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import PublicSiteFooter from "../components/PublicSiteFooter.vue";
 import PublicSiteHeader from "../components/PublicSiteHeader.vue";
 import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
-import { contactRoutePath, homeRoutePath } from "../router/paths";
+import {
+  bookingRoutePath,
+  contactRoutePath,
+  doctorsRoutePath,
+  homeRoutePath,
+  pricingRoutePath,
+  searchRoutePath,
+  servicesRoutePath
+} from "../router/paths";
 import { publicWebsiteClient } from "../services/publicWebsiteClient";
 import { getLastKnownTenantStatus } from "../services/tenantStatusCache";
 
@@ -28,11 +50,43 @@ const variant = computed<StatusVariant>(() => {
   return "404";
 });
 
+const artworkVariant = computed<MedicalEditorialArtworkVariant>(() => {
+  if (variant.value === "tenant-suspended") return "status-suspended";
+  return `status-${variant.value}`;
+});
+
 const formattedCountdown = computed(() => {
   const mins = Math.floor(maintenanceSeconds.value / 60);
   const secs = maintenanceSeconds.value % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 });
+
+const quickExitLinks = [
+  {
+    title: "Dịch vụ chuyên khoa",
+    description: "Xem danh mục gói khám & dịch vụ y tế",
+    to: servicesRoutePath,
+    icon: Stethoscope
+  },
+  {
+    title: "Đội ngũ bác sĩ",
+    description: "Tra cứu bác sĩ & lịch tiếp đón",
+    to: doctorsRoutePath,
+    icon: Users
+  },
+  {
+    title: "Bảng giá công khai",
+    description: "Tham khảo chi phí & quyền lợi BHYT",
+    to: pricingRoutePath,
+    icon: Tag
+  },
+  {
+    title: "Tìm kiếm nhanh",
+    description: "Tìm theo chuyên khoa, triệu chứng, bài viết",
+    to: searchRoutePath,
+    icon: Search
+  }
+];
 
 const statusConfig = computed(() => {
   switch (variant.value) {
@@ -71,8 +125,8 @@ const statusConfig = computed(() => {
         pill: "Không tìm thấy trang",
         title: "Đường dẫn bạn truy cập không tồn tại",
         description:
-          "Trang có thể đã được di chuyển hoặc địa chỉ URL chưa chính xác. Bạn có thể quay về trang chủ hoặc đặt lịch khám.",
-        primaryLabel: "Về trang chủ",
+          "Trang có thể đã được di chuyển hoặc địa chỉ URL chưa chính xác. Bạn có thể quay về trang chủ, đặt lịch khám hoặc chọn nhanh các mục bên dưới.",
+        primaryLabel: "Về Trang chủ",
         primaryIsReload: false
       };
   }
@@ -120,16 +174,20 @@ onUnmounted(() => {
     />
 
     <section class="status-section">
-      <div class="status-card">
+      <div class="status-card" :class="{ 'is-404': variant === '404' }">
+        <div class="status-artwork">
+          <MedicalEditorialArtwork :variant="artworkVariant" />
+        </div>
+
         <span class="status-pill">{{ statusConfig.pill }}</span>
-        <div class="status-code">{{ statusConfig.code }}</div>
+        <div class="status-code num-value">{{ statusConfig.code }}</div>
         <h1>{{ statusConfig.title }}</h1>
         <p class="status-desc">{{ statusConfig.description }}</p>
 
         <!-- Maintenance Countdown (503) -->
         <div v-if="variant === '503'" class="countdown-box" aria-live="polite">
           <span>Thời gian dự kiến hoàn tất bảo trì</span>
-          <strong>{{ formattedCountdown }}</strong>
+          <strong class="num-value">{{ formattedCountdown }}</strong>
         </div>
 
         <!-- Tenant Suspended Contact Info -->
@@ -142,7 +200,7 @@ onUnmounted(() => {
             </div>
             <div>
               <dt>Hotline hỗ trợ</dt>
-              <dd><a :href="`tel:${brand.phone}`">{{ brand.phone }}</a></dd>
+              <dd><a :href="`tel:${brand.phone}`" class="num-value">{{ brand.phone }}</a></dd>
             </div>
             <div>
               <dt>Email</dt>
@@ -155,20 +213,65 @@ onUnmounted(() => {
           </dl>
         </div>
 
+        <!-- Actions -->
         <div class="status-actions">
-          <button
-            v-if="statusConfig.primaryIsReload"
-            type="button"
-            class="btn-primary"
-            @click="reloadPage"
-          >
-            {{ statusConfig.primaryLabel }}
-          </button>
-          <RouterLink v-else :to="homeRoutePath" class="btn-primary">
-            {{ statusConfig.primaryLabel }}
-          </RouterLink>
+          <template v-if="variant === '404'">
+            <RouterLink :to="homeRoutePath" class="btn-primary">
+              <Home :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Về Trang chủ</span>
+            </RouterLink>
+            <RouterLink :to="bookingRoutePath" class="btn-secondary">
+              <CalendarCheck :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Đặt lịch khám ngay</span>
+            </RouterLink>
+          </template>
+          <template v-else>
+            <button
+              v-if="statusConfig.primaryIsReload"
+              type="button"
+              class="btn-primary"
+              @click="reloadPage"
+            >
+              <RefreshCw :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>{{ statusConfig.primaryLabel }}</span>
+            </button>
+            <RouterLink v-else :to="homeRoutePath" class="btn-primary">
+              <Home :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>{{ statusConfig.primaryLabel }}</span>
+            </RouterLink>
 
-          <RouterLink :to="contactRoutePath" class="btn-secondary">Liên hệ hỗ trợ</RouterLink>
+            <RouterLink :to="contactRoutePath" class="btn-secondary">
+              <Phone :size="16" :stroke-width="2" aria-hidden="true" />
+              <span>Liên hệ hỗ trợ</span>
+            </RouterLink>
+          </template>
+        </div>
+
+        <RouterLink v-if="variant === '404'" :to="contactRoutePath" class="support-inline-link">
+          <span>Cần hỗ trợ tìm thông tin? Liên hệ hỗ trợ</span>
+          <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+        </RouterLink>
+
+        <!-- Khối 4 Lối Thoát Nhanh (2x2 Desktop / 1 cột Mobile) cho biến thể 404 -->
+        <div v-if="variant === '404'" class="quick-exits-wrap">
+          <p class="quick-exits-heading">Hoặc truy cập nhanh các trang phổ biến</p>
+          <div class="quick-exits-grid">
+            <RouterLink
+              v-for="item in quickExitLinks"
+              :key="item.to"
+              :to="item.to"
+              class="quick-exit-card"
+            >
+              <span class="exit-icon" aria-hidden="true">
+                <component :is="item.icon" :size="18" :stroke-width="2" />
+              </span>
+              <span class="exit-copy">
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.description }}</small>
+              </span>
+              <ArrowRight :size="15" :stroke-width="2" class="exit-arrow" aria-hidden="true" />
+            </RouterLink>
+          </div>
         </div>
       </div>
     </section>
@@ -187,28 +290,38 @@ onUnmounted(() => {
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto auto 1fr auto;
-  background: #F8FAFC;
+  background: linear-gradient(180deg, #F0FDFA 0%, #F8FAFC 42%);
   color: #0F172A;
   font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
+}
+
+.num-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .status-section {
   display: grid;
   place-items: center;
-  padding: 56px 16px;
+  padding: 48px 16px 64px;
 }
 
 .status-card {
-  width: min(640px, 100%);
+  width: min(720px, 100%);
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 24px;
-  padding: 44px 36px;
+  padding: 40px 36px;
   text-align: center;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
   display: grid;
   justify-items: center;
-  gap: 16px;
+  gap: 14px;
+}
+
+.status-artwork {
+  width: min(260px, 100%);
+  height: 140px;
 }
 
 .status-pill {
@@ -216,31 +329,32 @@ onUnmounted(() => {
   border-radius: 999px;
   background: #F0FDFA;
   border: 1px solid #99F6E4;
-  color: #0D7A72;
+  color: #0F766E;
   font-size: 12.5px;
   font-weight: 700;
 }
 
 .status-code {
-  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
-  font-size: clamp(44px, 7vw, 68px);
-  font-weight: 900;
-  color: #0D7A72;
-  line-height: 1;
+  font-size: clamp(42px, 6.5vw, 64px);
+  font-weight: 800;
+  color: #0F766E;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 
 .status-card h1 {
   margin: 0;
-  font-family: var(--font-family-sans, "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(22px, 3vw, 28px);
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .status-desc {
   margin: 0;
-  max-width: 500px;
+  max-width: 540px;
   color: #475569;
-  font-size: 15.5px;
-  line-height: 24px;
+  font-size: 15px;
+  line-height: 1.65;
 }
 
 .countdown-box {
@@ -262,7 +376,8 @@ onUnmounted(() => {
 .countdown-box strong {
   font-family: "JetBrains Mono", monospace;
   font-size: 32px;
-  color: #5EEAD4;
+  font-weight: 800;
+  color: #14B8A6;
 }
 
 .suspended-contact-box {
@@ -270,13 +385,14 @@ onUnmounted(() => {
   text-align: left;
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 20px;
 }
 
 .suspended-contact-box h2 {
   margin: 0 0 12px;
   font-size: 15px;
+  font-weight: 700;
 }
 
 .suspended-contact-box dl {
@@ -287,8 +403,9 @@ onUnmounted(() => {
 
 .suspended-contact-box dl > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   font-size: 14px;
 }
 
@@ -302,7 +419,7 @@ onUnmounted(() => {
 }
 
 .suspended-contact-box a {
-  color: #0D7A72;
+  color: #0F766E;
   text-decoration: none;
 }
 
@@ -311,7 +428,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .btn-primary,
@@ -319,8 +436,9 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 0 20px;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
   border-radius: 12px;
   font: inherit;
   font-size: 14.5px;
@@ -331,13 +449,134 @@ onUnmounted(() => {
 
 .btn-primary {
   border: 0;
-  background: #0D7A72;
+  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
   color: #FFFFFF;
 }
 
 .btn-secondary {
-  border: 1px solid #E2E8F0;
+  border: 1px solid #CBD5E1;
   background: #FFFFFF;
   color: #0F172A;
+}
+
+.btn-secondary:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.support-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0F766E;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.support-inline-link:hover {
+  color: #0D9488;
+}
+
+.quick-exits-wrap {
+  width: 100%;
+  margin-top: 14px;
+  padding-top: 22px;
+  border-top: 1px solid #E2E8F0;
+  text-align: left;
+}
+
+.quick-exits-heading {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+}
+
+.quick-exits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quick-exit-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #0F172A;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.quick-exit-card:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  transform: translateY(-1px);
+}
+
+.exit-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #CCFBF1;
+  color: #0D9488;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.exit-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.exit-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.exit-copy small {
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+.exit-arrow {
+  color: #0F766E;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .status-card {
+    padding: 28px 20px;
+  }
+
+  .quick-exits-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .status-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
 }
 </style>
