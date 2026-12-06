@@ -24,7 +24,7 @@ export type BuilderConflictState = {
 export const builderPublishDialog: BuilderPublishDialogState = {
   version: 12,
   previousVersion: 11,
-  domain: "dental.clinic.vn",
+  domain: "antam.clinicos.vn",
   rollbackDays: 30
 };
 
@@ -38,7 +38,7 @@ export const builderPublishChanges: BuilderPublishChange[] = [
   {
     id: "slider-images",
     marker: "~",
-    text: "Slider trang chủ: cập nhật 3 ảnh banner mới",
+    text: "Biểu ngữ đầu trang: cập nhật 3 hình ảnh minh họa mới",
     tone: "info"
   },
   {
@@ -51,7 +51,7 @@ export const builderPublishChanges: BuilderPublishChange[] = [
 
 export const builderConflictState: BuilderConflictState = {
   editorName: "Linh",
-  sectionName: "Slider trang chủ",
+  sectionName: "Biểu ngữ đầu trang",
   editedAgo: "2 phút trước",
   message: "Bạn đang xem bản cũ hơn. Hãy tải lại phiên bản mới nhất hoặc chọn Ghi đè để giữ thay đổi của bạn."
 };

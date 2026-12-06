@@ -60,13 +60,13 @@ export const builderTopbarState = {
   clinicName: "Phòng khám Đa khoa An Tâm",
   statusLabel: "Bản nháp · đã lưu 12 giây trước",
   footerSavedLabel: "Tự động lưu lúc 14:32",
-  conflictLabel: "Nhân sự khác đang chỉnh sửa Slider"
+  conflictLabel: "Nhân sự khác đang chỉnh sửa Biểu ngữ đầu trang"
 } as const;
 
 export const builderConflictBanner: BuilderConflictBannerState = {
   code: "409",
   editorName: "Linh",
-  sectionName: "Slider trang chủ",
+  sectionName: "Biểu ngữ đầu trang",
   actionLabel: "cập nhật khối nội dung",
   message: "Phát hiện xung đột cập nhật đồng thời. Nhấn Tải lại để lấy bản mới nhất hoặc Ghi đè để giữ thay đổi hiện tại."
 };
@@ -80,19 +80,19 @@ export const builderBreakpoints: readonly BuilderBreakpoint[] = [
 export const builderZoomLevels = ["50%", "75%", "100%", "Fit"] as const;
 
 export const builderSections: readonly BuilderSection[] = [
-  { id: "hero", icon: "hero", label: "Banner đầu trang", isVisible: true },
-  { id: "slider", icon: "slider", label: "Slider trang chủ", isVisible: true },
+  { id: "hero", icon: "hero", label: "Trang đầu & Giới thiệu", isVisible: true },
+  { id: "slider", icon: "slider", label: "Biểu ngữ đầu trang", isVisible: true },
   { id: "specialties", icon: "specialties", label: "Chuyên khoa", isVisible: true },
   { id: "doctors", icon: "doctors", label: "Đội ngũ bác sĩ", isVisible: true },
   { id: "services", icon: "services", label: "Dịch vụ nổi bật", isVisible: true },
-  { id: "testimonials", icon: "testimonials", label: "Cảm nhận khách hàng", isVisible: true },
+  { id: "testimonials", icon: "testimonials", label: "Cảm nhận bệnh nhân", isVisible: true },
   { id: "faq", icon: "faq", label: "Câu hỏi thường gặp", isVisible: true },
-  { id: "footer", icon: "footer", label: "Chân trang", isVisible: true }
+  { id: "footer", icon: "footer", label: "Liên hệ & Chỉ đường", isVisible: true }
 ] as const;
 
 export const builderInspectorTabs: readonly BuilderInspectorTab[] = [
-  { id: "brand", label: "Thương hiệu" },
   { id: "content", label: "Nội dung" },
+  { id: "brand", label: "Thương hiệu" },
   { id: "layout", label: "Bố cục" },
   { id: "advanced", label: "Nâng cao" }
 ] as const;

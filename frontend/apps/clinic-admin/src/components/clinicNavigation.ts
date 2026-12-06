@@ -78,7 +78,7 @@ export const clinicAdminNavGroups: ClinicNavGroup[] = [
       { icon: Globe, label: "Thiết kế Website", to: websiteBuilderRoutePaths.builder, enabled: true },
       { icon: ListTree, label: "Menu & Nội dung", to: websiteBuilderRoutePaths.menuContent, enabled: true },
       { icon: Palette, label: "Thương hiệu & Logo", to: websiteBuilderRoutePaths.brandLogo, enabled: true },
-      { icon: Images, label: "Slider trang chủ", to: websiteBuilderRoutePaths.sliders, enabled: true },
+      { icon: Images, label: "Biểu ngữ đầu trang", to: websiteBuilderRoutePaths.sliders, enabled: true },
       { icon: LayoutTemplate, label: "Kho giao diện mẫu", to: websiteBuilderRoutePaths.templates, enabled: true },
       { icon: Link2, label: "Tên miền", to: websiteBuilderRoutePaths.domains, enabled: true },
       { icon: History, label: "Lịch sử xuất bản", to: websiteBuilderRoutePaths.publishHistory, enabled: true },

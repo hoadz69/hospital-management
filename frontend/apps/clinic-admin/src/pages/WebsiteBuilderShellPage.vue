@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, type Component } from "vue";
+import { computed, onMounted, onUnmounted, ref, type Component } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeft,
+  ArrowRight,
+  Baby,
+  BarChart3,
+  BookOpen,
   Building2,
+  CalendarCheck,
+  ChevronDown,
   ChevronRight,
   Clock,
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   GripVertical,
   HeartPulse,
   HelpCircle,
@@ -24,11 +31,13 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Phone,
   Plus,
   Rocket,
   Save,
   Smartphone,
   Sparkles,
+  Star,
   Stethoscope,
   Tablet,
   UserRoundCheck,
@@ -43,19 +52,21 @@ import {
 } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
 import { clinicAdminNavGroups, publicWebsitePreviewUrl } from "../components/clinicNavigation";
+import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
 import {
   builderBreakpoints,
-  builderInspectorTabs,
-  builderSections,
   builderZoomLevels,
   createBuilderShellLayoutState,
-  getBuilderPreviewServices,
   getMovedBuilderSectionIds,
   toggleBuilderShellPanel,
   type BuilderBreakpointId,
   type BuilderInspectorTabId,
   type BuilderSectionId
 } from "../components/websiteBuilderShellModel";
+import {
+  buildMedicalLogoCrestDataUri,
+  isDisplayableImageUrl
+} from "../components/websiteMedicalAssets";
 import { clinicApiContext } from "../services/clinicApiContext";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
@@ -67,20 +78,124 @@ type EditableModule = {
   content: Record<string, string>;
 };
 
+type MobileBuilderPane = "sections" | "preview" | "properties";
+
 const router = useRouter();
 const adminMenuOpen = ref(false);
+const publishDialogOpen = ref(false);
+const logoLoadFailed = ref(false);
+const isCompactViewport = ref(false);
+const mobileBuilderPane = ref<MobileBuilderPane>("preview");
+
+const ORDERED_INSPECTOR_TABS: readonly { id: BuilderInspectorTabId; label: string }[] = [
+  { id: "content", label: "Nội dung" },
+  { id: "brand", label: "Thương hiệu" },
+  { id: "layout", label: "Bố cục" },
+  { id: "advanced", label: "Nâng cao" }
+] as const;
+
+const CANONICAL_BUILDER_SECTIONS: readonly {
+  id: string;
+  aliases: readonly string[];
+  label: string;
+  componentType: string;
+  defaultVisible: boolean;
+}[] = [
+  {
+    id: "hero",
+    aliases: ["hero", "intro", "hero-primary", "banner"],
+    label: "Trang đầu & Giới thiệu",
+    componentType: "HeroPrimary",
+    defaultVisible: true
+  },
+  {
+    id: "services",
+    aliases: ["services", "specialties", "featured-services"],
+    label: "Dịch vụ nổi bật",
+    componentType: "ServicesGrid",
+    defaultVisible: true
+  },
+  {
+    id: "doctors",
+    aliases: ["doctors", "doctor-team", "staff"],
+    label: "Đội ngũ bác sĩ",
+    componentType: "DoctorsShowcase",
+    defaultVisible: true
+  },
+  {
+    id: "stats",
+    aliases: ["stats", "highlights", "metrics", "clinic-stats"],
+    label: "Chỉ số nổi bật",
+    componentType: "StatsStrip",
+    defaultVisible: true
+  },
+  {
+    id: "testimonials",
+    aliases: ["testimonials", "reviews", "patient-reviews"],
+    label: "Cảm nhận bệnh nhân",
+    componentType: "PatientReviews",
+    defaultVisible: true
+  },
+  {
+    id: "booking-banner",
+    aliases: [
+      "booking-banner",
+      "quick-booking",
+      "quick_booking",
+      "booking_banner",
+      "booking",
+      "booking-cta",
+      "cta",
+      "cta-banner",
+      "appointment"
+    ],
+    label: "Đặt lịch nhanh",
+    componentType: "QuickBookingBanner",
+    defaultVisible: true
+  },
+  {
+    id: "faq",
+    aliases: ["faq", "faqs", "questions"],
+    label: "Câu hỏi thường gặp",
+    componentType: "FaqAccordion",
+    defaultVisible: true
+  },
+  {
+    id: "articles",
+    aliases: ["articles", "blog", "health-articles", "news"],
+    label: "Kiến thức sức khỏe",
+    componentType: "ArticlesGrid",
+    defaultVisible: true
+  },
+  {
+    id: "footer",
+    aliases: ["footer", "contact", "contact-map", "clinic-contact"],
+    label: "Liên hệ & Chỉ đường",
+    componentType: "ClinicContactFooter",
+    defaultVisible: true
+  }
+];
 
 const SECTION_ICON_MAP: Record<string, Component> = {
   hero: Sparkles,
-  intro: Building2,
+  intro: Sparkles,
   slider: Images,
   specialties: Stethoscope,
   services: Stethoscope,
   doctors: UserRoundCheck,
-  articles: FileText,
+  stats: BarChart3,
+  highlights: BarChart3,
+  metrics: BarChart3,
   testimonials: MessageSquareQuote,
+  reviews: MessageSquareQuote,
+  "booking-banner": CalendarCheck,
+  "quick-booking": CalendarCheck,
+  booking: CalendarCheck,
+  articles: BookOpen,
+  blog: BookOpen,
   faq: HelpCircle,
-  footer: MapPin
+  footer: MapPin,
+  contact: MapPin
 };
 
 const BREAKPOINT_ICON_MAP: Record<BuilderBreakpointId, Component> = {
@@ -96,16 +211,58 @@ const BREAKPOINT_LABEL_MAP: Record<BuilderBreakpointId, string> = {
 };
 
 const INSPECTOR_TAB_LABEL_MAP: Record<BuilderInspectorTabId, string> = {
-  brand: "Thương hiệu",
   content: "Nội dung",
+  brand: "Thương hiệu",
   layout: "Bố cục",
   advanced: "Nâng cao"
 };
 
+const PREVIEW_SERVICES = [
+  { name: "Khám tổng quát chuyên sâu", price: "350.000 ₫", duration: "30 phút", icon: Stethoscope },
+  { name: "Tầm soát Tim mạch & ECG", price: "480.000 ₫", duration: "45 phút", icon: HeartPulse },
+  { name: "Khám Nhi khoa & Dinh dưỡng", price: "300.000 ₫", duration: "25 phút", icon: Baby }
+] as const;
+
+const PREVIEW_DOCTORS = [
+  { initials: "MA", degree: "BS.CKII", name: "Nguyễn Minh Anh", specialty: "Nội tổng quát · 14 năm KN" },
+  { initials: "QH", degree: "ThS.BS", name: "Trần Quốc Hưng", specialty: "Tim mạch · 11 năm KN" },
+  { initials: "TL", degree: "BS.CKI", name: "Lê Thảo Linh", specialty: "Nhi khoa · 9 năm KN" }
+] as const;
+
+const PREVIEW_STATS = [
+  { value: "15+", label: "Năm hoạt động y khoa" },
+  { value: "28", label: "Bác sĩ chuyên khoa" },
+  { value: "98%", label: "Bệnh nhân hài lòng" }
+] as const;
+
+const PREVIEW_REVIEWS = [
+  {
+    quote: "Đặt lịch trước nên đến nơi được vào khám ngay, bác sĩ giải thích kết quả xét nghiệm rất cặn kẽ.",
+    author: "Chị Nguyễn Thu Hà",
+    visit: "Khám tổng quát · Tháng 11/2026"
+  },
+  {
+    quote: "Phòng khám sạch sẽ, bảng giá niêm yết minh bạch và xem lại đơn thuốc ngay trên sổ khám điện tử.",
+    author: "Anh Phạm Gia Bảo",
+    visit: "Khám Tim mạch · Tháng 11/2026"
+  }
+] as const;
+
+const PREVIEW_FAQS = [
+  "Đặt lịch khám trực tuyến có cần tạo tài khoản trước không?",
+  "Phòng khám có hỗ trợ thanh toán bảo hiểm y tế hoặc bảo lãnh viện phí không?",
+  "Sau khi khám bao lâu thì tôi xem được kết quả xét nghiệm trực tuyến?"
+] as const;
+
+const PREVIEW_ARTICLES = [
+  { tag: "Phòng ngừa", title: "5 chỉ số cần theo dõi khi khám sức khỏe định kỳ hằng năm", readTime: "4 phút đọc" },
+  { tag: "Tim mạch", title: "Hướng dẫn đo huyết áp tại nhà đúng chuẩn bác sĩ khuyên dùng", readTime: "5 phút đọc" }
+] as const;
+
 const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
   hero: {
-    title: "Phòng khám Đa khoa & Răng Hàm Mặt chuẩn y khoa",
-    subtitle: "Đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm · Đặt lịch nhanh chỉ 60 giây",
+    title: "Chăm sóc sức khỏe chuẩn y khoa cho cả gia đình",
+    subtitle: "Đội ngũ bác sĩ chuyên khoa tận tâm, minh bạch chi phí và đặt lịch khám nhanh chỉ trong 60 giây.",
     ctaLabel: "Đặt lịch khám ngay",
     ctaUrl: "/booking",
     badgeText: "Sớm nhất hôm nay 14:30",
@@ -115,31 +272,16 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
     layoutColumns: "2 cột trên máy tính",
     stackOnMobile: "Bật",
     anchorUrl: "#hero",
-    analyticsEvent: "hero_cta_click",
-    searchIndexing: "Cho phép"
-  },
-  intro: {
-    title: "Chăm sóc sức khỏe chủ động, chuẩn y khoa",
-    subtitle: "Đặt lịch nhanh, bác sĩ chuyên khoa tận tâm và hồ sơ sau khám minh bạch.",
-    ctaLabel: "Đặt lịch ngay",
-    ctaUrl: "/booking",
-    badgeText: "Sớm nhất hôm nay 14:30",
-    imageAlt: "Bác sĩ tư vấn cho bệnh nhân tại phòng khám",
-    layoutMaxWidth: "1180px",
-    layoutPadding: "56px trên · 48px hai bên",
-    layoutColumns: "2 cột trên máy tính",
-    stackOnMobile: "Bật",
-    anchorUrl: "#intro",
-    analyticsEvent: "intro_cta_click",
+    analyticsEvent: "hero_booking_click",
     searchIndexing: "Cho phép"
   },
   services: {
     title: "Dịch vụ chuyên khoa nổi bật",
-    subtitle: "Quy trình chuẩn y khoa, minh bạch chi phí trước khi thực hiện.",
+    subtitle: "Quy trình thăm khám chuẩn y khoa, công khai bảng giá trước khi thực hiện.",
     ctaLabel: "Xem tất cả dịch vụ",
     ctaUrl: "/services",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px trên · 48px hai bên",
+    layoutPadding: "48px trên · 40px hai bên",
     layoutColumns: "3 thẻ trên máy tính",
     stackOnMobile: "Bật",
     anchorUrl: "#services",
@@ -148,28 +290,93 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
   },
   doctors: {
     title: "Đội ngũ bác sĩ phụ trách",
-    subtitle: "Bác sĩ chuyên khoa giàu kinh nghiệm, lịch khám cập nhật theo thời gian thực.",
+    subtitle: "Bác sĩ chuyên khoa nhiều năm kinh nghiệm, cập nhật lịch trống theo thời gian thực.",
     ctaLabel: "Xem tất cả bác sĩ",
     ctaUrl: "/doctors",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px trên · 48px hai bên",
-    layoutColumns: "4 thẻ trên máy tính",
+    layoutPadding: "48px trên · 40px hai bên",
+    layoutColumns: "3 thẻ trên máy tính",
     stackOnMobile: "Bật",
     anchorUrl: "#doctors",
     analyticsEvent: "doctors_view",
     searchIndexing: "Cho phép"
   },
+  stats: {
+    title: "Chỉ số tin cậy tại phòng khám",
+    subtitle: "Đồng hành chăm sóc sức khỏe bền vững cùng hàng nghìn gia đình mỗi năm.",
+    ctaLabel: "Tìm hiểu thêm",
+    ctaUrl: "/about",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "36px trên · 40px hai bên",
+    layoutColumns: "3 chỉ số ngang",
+    stackOnMobile: "Bật",
+    anchorUrl: "#stats",
+    analyticsEvent: "stats_view",
+    searchIndexing: "Cho phép"
+  },
+  testimonials: {
+    title: "Cảm nhận từ bệnh nhân đã thăm khám",
+    subtitle: "Đánh giá thực tế từ khách hàng sử dụng dịch vụ tại Phòng khám Đa khoa An Tâm.",
+    ctaLabel: "Xem thêm đánh giá",
+    ctaUrl: "/about",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "44px trên · 40px hai bên",
+    layoutColumns: "2 thẻ trên máy tính",
+    stackOnMobile: "Bật",
+    anchorUrl: "#testimonials",
+    analyticsEvent: "reviews_view",
+    searchIndexing: "Cho phép"
+  },
+  "booking-banner": {
+    title: "Đặt lịch khám nhanh — Không cần đăng ký tài khoản",
+    subtitle: "Chọn chuyên khoa, bác sĩ và khung giờ phù hợp để nhận mã xác nhận lịch hẹn tức thì.",
+    ctaLabel: "Đặt lịch khám ngay",
+    ctaUrl: "/booking",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "40px trên · 40px hai bên",
+    layoutColumns: "1 khối nổi bật",
+    stackOnMobile: "Bật",
+    anchorUrl: "#quick-booking",
+    analyticsEvent: "quick_booking_click",
+    searchIndexing: "Cho phép"
+  },
+  faq: {
+    title: "Câu hỏi thường gặp",
+    subtitle: "Giải đáp nhanh về quy trình đặt lịch, bảo hiểm và tra cứu hồ sơ khám bệnh.",
+    ctaLabel: "Xem tất cả câu hỏi",
+    ctaUrl: "/faq",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "44px trên · 40px hai bên",
+    layoutColumns: "1 cột mở rộng",
+    stackOnMobile: "Bật",
+    anchorUrl: "#faq",
+    analyticsEvent: "faq_view",
+    searchIndexing: "Cho phép"
+  },
   articles: {
-    title: "Bài viết & kiến thức sức khỏe",
-    subtitle: "Cập nhật hướng dẫn chăm sóc sức khỏe và phòng ngừa bệnh lý từ bác sĩ.",
+    title: "Kiến thức sức khỏe từ bác sĩ",
+    subtitle: "Hướng dẫn phòng ngừa bệnh lý và chăm sóc sức khỏe chủ động dễ áp dụng mỗi ngày.",
     ctaLabel: "Đọc thêm bài viết",
     ctaUrl: "/blog",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px trên · 48px hai bên",
-    layoutColumns: "3 thẻ trên máy tính",
+    layoutPadding: "44px trên · 40px hai bên",
+    layoutColumns: "2 thẻ trên máy tính",
     stackOnMobile: "Bật",
     anchorUrl: "#articles",
     analyticsEvent: "articles_view",
+    searchIndexing: "Cho phép"
+  },
+  footer: {
+    title: "Liên hệ & Chỉ đường đến phòng khám",
+    subtitle: "128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM · Mở cửa 07:30 – 20:00 (Thứ 2 – Chủ nhật)",
+    ctaLabel: "Gọi tổng đài 1900 6868",
+    ctaUrl: "/contact",
+    layoutMaxWidth: "1180px",
+    layoutPadding: "40px trên · 40px hai bên",
+    layoutColumns: "2 cột thông tin",
+    stackOnMobile: "Bật",
+    anchorUrl: "#contact",
+    analyticsEvent: "contact_view",
     searchIndexing: "Cho phép"
   }
 };
@@ -215,13 +422,16 @@ const dataSource = computed<"api" | "mock">(() =>
     ? "api"
     : "mock"
 );
-const sourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: CMS trực tuyến" : "Dữ liệu mẫu cục bộ"
-);
-const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
+const sourceLabel = computed(() => {
+  if (isCompactViewport.value) {
+    return dataSource.value === "api" ? "Trực tuyến" : "Cục bộ";
+  }
+  return dataSource.value === "api" ? "Đồng bộ trực tuyến" : "Chế độ xem cục bộ";
+});
+const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "info"));
 
 const zoomScale = computed(() => {
-  if (activeZoom.value === "Fit") {
+  if (isCompactViewport.value || activeZoom.value === "Fit") {
     return 1;
   }
   return Number.parseInt(activeZoom.value, 10) / 100;
@@ -232,35 +442,104 @@ const selectedModule = computed<EditableModule>(
     modules.value.find((item) => item.id === selectedSectionId.value) ??
     modules.value[0] ?? {
       id: "hero",
-      label: "Khối giới thiệu đầu trang",
+      label: "Trang đầu & Giới thiệu",
       isVisible: true,
       componentType: "HeroPrimary",
       content: { ...DEFAULT_SECTION_CONTENT.hero }
     }
 );
 
-const previewServices = computed(() => getBuilderPreviewServices());
+const previewLogoSrc = computed(() => {
+  if (!logoLoadFailed.value && isDisplayableImageUrl(brandDraft.value.logoUrl)) {
+    return brandDraft.value.logoUrl.trim();
+  }
+  return buildMedicalLogoCrestDataUri(
+    "heart",
+    brandDraft.value.primaryColor || "#0D9488",
+    "light",
+    brandDraft.value.clinicTitle || "Phòng khám An Tâm"
+  );
+});
+
 const activePreviewCanvas = computed(() => previewCanvasConfig[activeBreakpoint.value]);
-const previewViewportStyle = computed(() => ({
-  width: activeZoom.value === "Fit" ? "min(100%, 840px)" : `${activePreviewCanvas.value.width * zoomScale.value}px`,
-  minHeight:
-    activeZoom.value === "Fit"
-      ? `${activePreviewCanvas.value.minHeight}px`
-      : `${activePreviewCanvas.value.minHeight * zoomScale.value}px`
-}));
-const previewPageStyle = computed(() => ({
-  width: `${activePreviewCanvas.value.width}px`,
-  minHeight: `${activePreviewCanvas.value.minHeight}px`,
-  transform: `scale(${zoomScale.value})`,
-  "--builder-preview-primary": brandDraft.value.primaryColor || "var(--color-brand-primary, #0D9488)",
-  "--builder-preview-accent": brandDraft.value.secondaryColor || "var(--color-brand-accent, #14B8A6)"
-}));
+const isMobilePreviewLayout = computed(() => isCompactViewport.value || activeBreakpoint.value === "mobile");
 
-const isSectionRailCollapsed = computed(() => layoutState.value.isSectionRailCollapsed);
-const isPropertyPanelCollapsed = computed(() => layoutState.value.isPropertyPanelCollapsed);
+const previewViewportStyle = computed(() => {
+  if (isCompactViewport.value) {
+    return {
+      width: "100%",
+      maxWidth: "100%",
+      minHeight: "auto"
+    };
+  }
+  return {
+    width: activeZoom.value === "Fit" ? "min(100%, 840px)" : `${activePreviewCanvas.value.width * zoomScale.value}px`,
+    minHeight:
+      activeZoom.value === "Fit"
+        ? `${activePreviewCanvas.value.minHeight}px`
+        : `${activePreviewCanvas.value.minHeight * zoomScale.value}px`
+  };
+});
 
-function getSectionIcon(sectionId: string): Component {
-  return SECTION_ICON_MAP[sectionId] ?? Layers;
+const previewPageStyle = computed(() => {
+  const vars = {
+    "--builder-preview-primary": brandDraft.value.primaryColor || "#0D9488",
+    "--builder-preview-accent": brandDraft.value.secondaryColor || "#14B8A6"
+  };
+
+  if (isCompactViewport.value) {
+    return {
+      width: "100%",
+      maxWidth: "100%",
+      minWidth: "0",
+      transform: "none",
+      ...vars
+    };
+  }
+
+  return {
+    width: activeZoom.value === "Fit" ? "100%" : `${activePreviewCanvas.value.width}px`,
+    minHeight: `${activePreviewCanvas.value.minHeight}px`,
+    transform: activeZoom.value === "Fit" ? "none" : `scale(${zoomScale.value})`,
+    ...vars
+  };
+});
+
+const isSectionRailCollapsed = computed(() => !isCompactViewport.value && layoutState.value.isSectionRailCollapsed);
+const isPropertyPanelCollapsed = computed(() => !isCompactViewport.value && layoutState.value.isPropertyPanelCollapsed);
+
+function normalizeSectionLabel(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/\s+/g, " ");
+}
+
+function resolveCanonicalSpec(sectionId: string, label?: string) {
+  const loweredKey = sectionId.trim().toLowerCase();
+  const byKey = CANONICAL_BUILDER_SECTIONS.find(
+    (sec) => sec.id === loweredKey || sec.aliases.includes(loweredKey)
+  );
+  if (byKey) {
+    return byKey;
+  }
+  if (label) {
+    const normalized = normalizeSectionLabel(label);
+    return CANONICAL_BUILDER_SECTIONS.find((sec) => normalizeSectionLabel(sec.label) === normalized);
+  }
+  return undefined;
+}
+
+function getSectionIcon(sectionId: string, label?: string): Component {
+  const canonical = resolveCanonicalSpec(sectionId, label)?.id ?? sectionId;
+  return SECTION_ICON_MAP[canonical] ?? SECTION_ICON_MAP[sectionId] ?? Layers;
+}
+
+function resolveCanonicalKey(sectionId: string, label?: string): string {
+  return resolveCanonicalSpec(sectionId, label)?.id ?? sectionId;
 }
 
 function goBackToClinicAdmin() {
@@ -268,7 +547,8 @@ function goBackToClinicAdmin() {
 }
 
 function defaultContentFor(moduleKey: string, label: string): Record<string, string> {
-  const preset = DEFAULT_SECTION_CONTENT[moduleKey];
+  const canonical = resolveCanonicalKey(moduleKey);
+  const preset = DEFAULT_SECTION_CONTENT[canonical];
   if (preset) {
     return { ...preset };
   }
@@ -278,7 +558,7 @@ function defaultContentFor(moduleKey: string, label: string): Record<string, str
     ctaLabel: "Tìm hiểu thêm",
     ctaUrl: "/booking",
     layoutMaxWidth: "1180px",
-    layoutPadding: "48px trên · 48px hai bên",
+    layoutPadding: "44px trên · 40px hai bên",
     layoutColumns: "3 thẻ trên máy tính",
     stackOnMobile: "Bật",
     anchorUrl: `#${moduleKey}`,
@@ -290,6 +570,7 @@ function defaultContentFor(moduleKey: string, label: string): Record<string, str
 function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
   loadedSettings.value = settings;
   loadedHomePage.value = homePage;
+  logoLoadFailed.value = false;
 
   brandDraft.value = {
     clinicTitle: settings.seoMeta.title || "Phòng khám Đa khoa An Tâm",
@@ -309,46 +590,65 @@ function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
   const sectionByKey = new Map<string, WebsitePageSection>();
   for (const sec of homePage.sections) {
     sectionByKey.set(sec.sectionKey, sec);
+    sectionByKey.set(resolveCanonicalKey(sec.sectionKey), sec);
   }
 
-  const baseModules: WebsiteHomepageModule[] =
-    settings.homepageModules.length > 0
-      ? [...settings.homepageModules].sort((a, b) => a.order - b.order)
-      : builderSections.map((sec, idx) => ({
-          moduleKey: sec.id,
-          label: sec.label,
-          order: idx + 1,
-          isEnabled: sec.isVisible
-        }));
+  const rawModules = [...settings.homepageModules].sort((a, b) => a.order - b.order);
+  const hydrated: EditableModule[] = [];
+  const seenCanonical = new Set<string>();
+  const seenNormalizedLabels = new Set<string>();
 
-  const mergedKeys = new Set(baseModules.map((m) => m.moduleKey));
-  const extraPageModules: WebsiteHomepageModule[] = homePage.sections
-    .filter((sec) => !mergedKeys.has(sec.sectionKey))
-    .map((sec, idx) => ({
-      moduleKey: sec.sectionKey,
-      label: sec.sectionKey === "hero" ? "Banner đầu trang" : sec.sectionKey,
-      order: idx === 0 && sec.sectionKey === "hero" ? 0 : baseModules.length + idx + 1,
-      isEnabled: true
-    }));
+  for (const mod of rawModules) {
+    const canonicalSpec = resolveCanonicalSpec(mod.moduleKey, mod.label);
+    const canonical = canonicalSpec?.id ?? mod.moduleKey;
+    const cleanLabel = canonicalSpec ? canonicalSpec.label : mod.label;
+    const normalizedLabel = normalizeSectionLabel(cleanLabel);
 
-  const combined = [...extraPageModules, ...baseModules].sort((a, b) => a.order - b.order);
+    if ((canonicalSpec && seenCanonical.has(canonical)) || seenNormalizedLabels.has(normalizedLabel)) {
+      continue;
+    }
+    if (canonicalSpec) {
+      seenCanonical.add(canonical);
+    }
+    seenNormalizedLabels.add(normalizedLabel);
 
-  modules.value = combined.map((mod) => {
-    const existingSection = sectionByKey.get(mod.moduleKey);
-    const defaults = defaultContentFor(mod.moduleKey, mod.label);
-    return {
+    const existingSection = sectionByKey.get(mod.moduleKey) ?? sectionByKey.get(canonical);
+    const defaults = defaultContentFor(canonical, cleanLabel);
+
+    hydrated.push({
       id: mod.moduleKey,
-      label: mod.label,
+      label: cleanLabel,
       isVisible: mod.isEnabled,
-      componentType:
-        existingSection?.componentType ??
-        (mod.moduleKey === "hero" || mod.moduleKey === "intro" ? "HeroPrimary" : "ContentSection"),
+      componentType: existingSection?.componentType ?? canonicalSpec?.componentType ?? "ContentSection",
       content: {
         ...defaults,
         ...(existingSection?.content ?? {})
       }
-    };
-  });
+    });
+  }
+
+  for (const canonicalSpec of CANONICAL_BUILDER_SECTIONS) {
+    const normalizedLabel = normalizeSectionLabel(canonicalSpec.label);
+    if (seenCanonical.has(canonicalSpec.id) || seenNormalizedLabels.has(normalizedLabel)) {
+      continue;
+    }
+    seenCanonical.add(canonicalSpec.id);
+    seenNormalizedLabels.add(normalizedLabel);
+    const existingSection = sectionByKey.get(canonicalSpec.id);
+    const defaults = defaultContentFor(canonicalSpec.id, canonicalSpec.label);
+    hydrated.push({
+      id: canonicalSpec.id,
+      label: canonicalSpec.label,
+      isVisible: canonicalSpec.defaultVisible,
+      componentType: existingSection?.componentType ?? canonicalSpec.componentType,
+      content: {
+        ...defaults,
+        ...(existingSection?.content ?? {})
+      }
+    });
+  }
+
+  modules.value = hydrated;
 
   if (modules.value.length > 0 && !modules.value.some((m) => m.id === selectedSectionId.value)) {
     selectedSectionId.value = modules.value[0].id;
@@ -371,13 +671,54 @@ async function loadBuilder() {
   }
 }
 
+let compactMediaQuery: MediaQueryList | null = null;
+
+function syncViewportMode(matches: boolean) {
+  isCompactViewport.value = matches;
+  if (matches) {
+    activeBreakpoint.value = "mobile";
+    activeZoom.value = "Fit";
+  }
+}
+
+function handleViewportMediaChange(event: MediaQueryListEvent) {
+  syncViewportMode(event.matches);
+}
+
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    if (adminMenuOpen.value) {
+      adminMenuOpen.value = false;
+    }
+    if (openSectionMenuId.value) {
+      openSectionMenuId.value = null;
+    }
+  }
+}
+
 onMounted(() => {
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    compactMediaQuery = window.matchMedia("(max-width: 899px)");
+    syncViewportMode(compactMediaQuery.matches);
+    compactMediaQuery.addEventListener("change", handleViewportMediaChange);
+  }
+  window.addEventListener("keydown", handleGlobalKeydown);
   void loadBuilder();
 });
 
-function selectSection(sectionId: string) {
+onUnmounted(() => {
+  if (compactMediaQuery) {
+    compactMediaQuery.removeEventListener("change", handleViewportMediaChange);
+  }
+  window.removeEventListener("keydown", handleGlobalKeydown);
+});
+
+function selectSection(sectionId: string, openPropertiesOnMobile = false) {
   selectedSectionId.value = sectionId;
   activeTab.value = "content";
+  if (isCompactViewport.value && openPropertiesOnMobile) {
+    mobileBuilderPane.value = "properties";
+  }
 }
 
 function moveSection(sectionId: string, direction: "up" | "down") {
@@ -439,7 +780,10 @@ function addCustomSection() {
   });
   selectedSectionId.value = newKey;
   activeTab.value = "content";
-  builderActionStatus.value = `Đã thêm "${label}". Chỉnh nội dung ở bảng thuộc tính bên phải rồi bấm Lưu nháp hoặc Xuất bản.`;
+  if (isCompactViewport.value) {
+    mobileBuilderPane.value = "properties";
+  }
+  builderActionStatus.value = `Đã thêm "${label}". Chỉnh nội dung ở bảng thuộc tính rồi bấm Lưu nháp hoặc Xuất bản.`;
 }
 
 function toggleSectionMenu(sectionId: string) {
@@ -500,7 +844,7 @@ async function persistDraft(publishStatus: "draft" | "published") {
     contactInfo: base?.contactInfo ?? { phone: null, email: null, address: null, mapUrl: null },
     socialLinks: base?.socialLinks ?? {},
     seoMeta: {
-      title: brandDraft.value.clinicTitle.trim() || "Phòng khám Đa khoa MediCare",
+      title: brandDraft.value.clinicTitle.trim() || "Phòng khám Đa khoa An Tâm",
       description: brandDraft.value.seoDescription.trim() || base?.seoMeta.description || "",
       keywords: base?.seoMeta.keywords ?? ["phòng khám", "đặt lịch khám"],
       ogImageUrl: base?.seoMeta.ogImageUrl ?? null
@@ -527,7 +871,7 @@ async function handleSaveDraft() {
   try {
     const currentStatus = loadedHomePage.value?.publishStatus === "published" ? "published" : "draft";
     await persistDraft(currentStatus);
-    builderActionStatus.value = `Đã lưu bản nháp lúc ${new Date().toLocaleTimeString("vi-VN")}.`;
+    builderActionStatus.value = `Đã lưu bản nháp lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`;
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Không lưu được Thiết kế Website.";
     if (msg.includes("409")) {
@@ -540,7 +884,16 @@ async function handleSaveDraft() {
   }
 }
 
-async function handlePublish() {
+function openPublishDialog() {
+  publishDialogOpen.value = true;
+}
+
+function closePublishDialog() {
+  publishDialogOpen.value = false;
+}
+
+async function confirmPublish() {
+  publishDialogOpen.value = false;
   builderError.value = "";
   conflictMessage.value = "";
   publishing.value = true;
@@ -548,7 +901,7 @@ async function handlePublish() {
     await persistDraft("published");
     const published = await websiteSettingsClient.publishWebsite();
     publishVersionLabel.value = `Đang hiển thị · ${published.version}`;
-    builderActionStatus.value = `Đã xuất bản phiên bản ${published.version} lên Website công khai lúc ${new Date(published.publishedAt || Date.now()).toLocaleTimeString("vi-VN")}.`;
+    builderActionStatus.value = `Đã xuất bản phiên bản ${published.version} lên Website công khai lúc ${new Date(published.publishedAt || Date.now()).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.`;
   } catch (error) {
     builderError.value = error instanceof Error ? error.message : "Không xuất bản được website.";
   } finally {
@@ -561,7 +914,7 @@ async function handlePreview() {
   try {
     await persistDraft(loadedHomePage.value?.publishStatus === "published" ? "published" : "draft");
   } catch {
-    // Vẫn mở tab xem trước để kiểm tra giao diện cục bộ
+    // Vẫn mở tab xem trước để kiểm tra giao diện thực tế
   }
   window.open(publicWebsitePreviewUrl, "_blank", "noopener,noreferrer");
   builderActionStatus.value = `Đã mở Website thực tế tại ${publicWebsitePreviewUrl}.`;
@@ -572,47 +925,62 @@ async function handlePreview() {
   <section class="builder-shell" aria-labelledby="builder-shell-title">
     <!-- Thanh điều hướng quản trị cố định chống kẹt màn hình -->
     <nav class="builder-admin-bar" aria-label="Điều hướng Quản trị Phòng khám">
-      <div class="builder-admin-bar__left">
-        <button class="admin-back-btn" type="button" @click="goBackToClinicAdmin">
-          <ArrowLeft :size="16" :stroke-width="2.2" aria-hidden="true" />
-          <span>Quay lại Quản trị Phòng khám</span>
-        </button>
+      <div class="builder-admin-bar__row">
+        <div class="builder-admin-bar__left">
+          <button class="admin-back-btn" type="button" @click="goBackToClinicAdmin">
+            <ArrowLeft :size="15" :stroke-width="2.2" aria-hidden="true" />
+            <span class="label-full">Quay lại Quản trị Phòng khám</span>
+            <span class="label-short">Quản trị</span>
+          </button>
 
-        <span class="bar-divider" aria-hidden="true"></span>
+          <span class="bar-divider" aria-hidden="true"></span>
 
-        <ol class="builder-breadcrumb" aria-label="Đường dẫn trang">
-          <li>
-            <RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink>
-          </li>
-          <li aria-hidden="true" class="crumb-sep">
-            <ChevronRight :size="14" />
-          </li>
-          <li aria-current="page">Thiết kế Website</li>
-        </ol>
+          <ol class="builder-breadcrumb builder-breadcrumb--desktop" aria-label="Đường dẫn trang">
+            <li>
+              <RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink>
+            </li>
+            <li aria-hidden="true" class="crumb-sep">
+              <ChevronRight :size="13" />
+            </li>
+            <li aria-current="page">Thiết kế Website</li>
+          </ol>
+        </div>
+
+        <div class="builder-admin-bar__right">
+          <button
+            class="admin-drawer-btn"
+            type="button"
+            :aria-expanded="adminMenuOpen"
+            aria-controls="builder-admin-drawer"
+            @click="adminMenuOpen = !adminMenuOpen"
+          >
+            <Menu :size="15" :stroke-width="2" aria-hidden="true" />
+            <span>Menu Quản trị</span>
+          </button>
+
+          <a
+            class="admin-external-btn"
+            :href="publicWebsitePreviewUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink :size="14" :stroke-width="2" aria-hidden="true" />
+            <span class="label-full">Xem Website thực tế</span>
+            <span class="label-short">Xem Website</span>
+          </a>
+        </div>
       </div>
 
-      <div class="builder-admin-bar__right">
-        <button
-          class="admin-drawer-btn"
-          type="button"
-          :aria-expanded="adminMenuOpen"
-          aria-controls="builder-admin-drawer"
-          @click="adminMenuOpen = !adminMenuOpen"
-        >
-          <Menu :size="16" :stroke-width="2" aria-hidden="true" />
-          <span>Menu Quản trị</span>
-        </button>
-
-        <a
-          class="admin-external-btn"
-          :href="publicWebsitePreviewUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <ExternalLink :size="15" :stroke-width="2" aria-hidden="true" />
-          <span>Xem Website thực tế</span>
-        </a>
-      </div>
+      <!-- Breadcrumb gọn luôn hiển thị trên Mobile 390px -->
+      <ol class="builder-breadcrumb builder-breadcrumb--mobile" aria-label="Đường dẫn trang">
+        <li>
+          <RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink>
+        </li>
+        <li aria-hidden="true" class="crumb-sep">
+          <ChevronRight :size="12" />
+        </li>
+        <li aria-current="page">Thiết kế Website</li>
+      </ol>
     </nav>
 
     <!-- Ngăn kéo Menu Quản trị cho phép chuyển nhanh sang bất kỳ mục nào của Clinic Admin -->
@@ -655,12 +1023,20 @@ async function handlePreview() {
     <!-- Thanh công cụ Thiết kế Website -->
     <header class="builder-topbar">
       <div class="tenant-switcher">
-        <Building2 :size="16" class="tenant-icon" aria-hidden="true" />
-        <strong>{{ brandDraft.clinicTitle }}</strong>
-        <StatusPill :label="sourceLabel" :tone="sourceTone" />
+        <span class="tenant-title-group">
+          <Building2 :size="15" class="tenant-icon" aria-hidden="true" />
+          <strong>{{ brandDraft.clinicTitle }}</strong>
+        </span>
+        <span class="tenant-status-pills">
+          <StatusPill :label="sourceLabel" :tone="sourceTone" />
+          <span v-if="isCompactViewport" class="draft-pill draft-pill--compact" role="status">
+            <i aria-hidden="true"></i>
+            {{ publishVersionLabel }}
+          </span>
+        </span>
       </div>
 
-      <div class="builder-topbar__center" aria-label="Chế độ xem theo thiết bị">
+      <div v-if="!isCompactViewport" class="builder-topbar__center" aria-label="Chế độ xem theo thiết bị">
         <div class="breakpoint-switcher" role="group" aria-label="Chọn kích thước màn hình xem trước">
           <button
             v-for="breakpoint in builderBreakpoints"
@@ -669,14 +1045,14 @@ async function handlePreview() {
             :class="{ 'is-active': activeBreakpoint === breakpoint.id }"
             @click="activeBreakpoint = breakpoint.id"
           >
-            <component :is="BREAKPOINT_ICON_MAP[breakpoint.id]" :size="15" aria-hidden="true" />
+            <component :is="BREAKPOINT_ICON_MAP[breakpoint.id]" :size="14" aria-hidden="true" />
             <span>{{ BREAKPOINT_LABEL_MAP[breakpoint.id] }}</span>
           </button>
         </div>
       </div>
 
       <div class="builder-actions">
-        <span class="draft-pill" role="status">
+        <span v-if="!isCompactViewport" class="draft-pill" role="status">
           <i aria-hidden="true"></i>
           {{ publishVersionLabel }}
         </span>
@@ -684,19 +1060,52 @@ async function handlePreview() {
           <Save :size="14" aria-hidden="true" />
           <span>{{ saving ? "Đang lưu..." : "Lưu nháp" }}</span>
         </button>
-        <button class="secondary-action" type="button" @click="handlePreview">
+        <button class="secondary-action secondary-action--preview" type="button" @click="handlePreview">
           <Eye :size="14" aria-hidden="true" />
           <span>Xem trước</span>
         </button>
-        <button class="primary-action" type="button" :disabled="saving || publishing" @click="handlePublish">
+        <button class="primary-action" type="button" :disabled="saving || publishing" @click="openPublishDialog">
           <Rocket :size="14" aria-hidden="true" />
           <span>{{ publishing ? "Đang xuất bản..." : "Xuất bản" }}</span>
         </button>
       </div>
     </header>
 
+    <!-- Thanh chuyển vùng làm việc gọn trên Mobile / Tablet (< 900px) -->
+    <div v-if="isCompactViewport" class="mobile-pane-tabs" role="tablist" aria-label="Vùng làm việc Thiết kế Website">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobileBuilderPane === 'sections'"
+        :class="{ 'is-active': mobileBuilderPane === 'sections' }"
+        @click="mobileBuilderPane = 'sections'"
+      >
+        Các khối ({{ modules.length }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobileBuilderPane === 'preview'"
+        :class="{ 'is-active': mobileBuilderPane === 'preview' }"
+        @click="mobileBuilderPane = 'preview'"
+      >
+        Xem trước
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mobileBuilderPane === 'properties'"
+        :class="{ 'is-active': mobileBuilderPane === 'properties' }"
+        @click="mobileBuilderPane = 'properties'"
+      >
+        Thuộc tính
+      </button>
+    </div>
+
     <section v-if="conflictMessage" class="builder-conflict-banner" aria-label="Cảnh báo xung đột phiên bản">
-      <span class="builder-conflict-banner__icon" aria-hidden="true">!</span>
+      <span class="builder-conflict-banner__icon" aria-hidden="true">
+        <AlertTriangle :size="16" />
+      </span>
       <div>
         <strong>Phát hiện xung đột phiên bản (409)</strong>
         <p>{{ conflictMessage }}</p>
@@ -710,27 +1119,39 @@ async function handlePreview() {
       class="builder-body"
       :class="{
         'is-section-rail-collapsed': isSectionRailCollapsed,
-        'is-property-panel-collapsed': isPropertyPanelCollapsed
+        'is-property-panel-collapsed': isPropertyPanelCollapsed,
+        'is-compact-viewport': isCompactViewport
       }"
     >
-      <aside class="section-rail" :aria-label="isSectionRailCollapsed ? 'Danh sách khối nội dung đang thu gọn' : 'Danh sách khối nội dung'">
+      <!-- Cột trái: Danh sách khối nội dung (312px desktop) -->
+      <aside
+        v-show="!isCompactViewport || mobileBuilderPane === 'sections'"
+        class="section-rail"
+        :aria-label="isSectionRailCollapsed ? 'Danh sách khối nội dung đang thu gọn' : 'Danh sách khối nội dung'"
+      >
         <header>
-          <h2 id="builder-shell-title" :class="{ 'is-visually-hidden': isSectionRailCollapsed }">Khối nội dung</h2>
-          <button
-            class="panel-collapse-button"
-            type="button"
-            :aria-label="isSectionRailCollapsed ? 'Mở rộng danh sách khối' : 'Thu gọn danh sách khối'"
-            :aria-expanded="!isSectionRailCollapsed"
-            @click="toggleSectionRail"
-          >
-            <PanelLeftOpen v-if="isSectionRailCollapsed" :size="16" />
-            <PanelLeftClose v-else :size="16" />
-          </button>
-          <button v-if="!isSectionRailCollapsed" class="add-section-btn" type="button" @click="addCustomSection">
-            <Plus :size="14" aria-hidden="true" />
-            <span>Thêm khối</span>
-          </button>
+          <h2 id="builder-shell-title" :class="{ 'is-visually-hidden': isSectionRailCollapsed }">
+            Khối nội dung
+          </h2>
+          <div class="section-rail__head-actions">
+            <button v-if="!isSectionRailCollapsed" class="add-section-btn" type="button" @click="addCustomSection">
+              <Plus :size="14" aria-hidden="true" />
+              <span>Thêm khối</span>
+            </button>
+            <button
+              v-if="!isCompactViewport"
+              class="panel-collapse-button"
+              type="button"
+              :aria-label="isSectionRailCollapsed ? 'Mở rộng danh sách khối' : 'Thu gọn danh sách khối'"
+              :aria-expanded="!isSectionRailCollapsed"
+              @click="toggleSectionRail"
+            >
+              <PanelLeftOpen v-if="isSectionRailCollapsed" :size="16" />
+              <PanelLeftClose v-else :size="16" />
+            </button>
+          </div>
         </header>
+
         <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Khối nội dung</div>
         <div v-else class="section-list">
           <article
@@ -744,10 +1165,10 @@ async function handlePreview() {
             @drop="handleDrop(section.id)"
           >
             <span class="drag-handle" aria-hidden="true" title="Kéo để sắp xếp thứ tự">
-              <GripVertical :size="14" />
+              <GripVertical :size="13" />
             </span>
-            <component :is="getSectionIcon(section.id)" :size="15" class="section-icon" aria-hidden="true" />
-            <button class="section-select-button" type="button" @click="selectSection(section.id)">
+            <component :is="getSectionIcon(section.id, section.label)" :size="15" class="section-icon" aria-hidden="true" />
+            <button class="section-select-button" type="button" @click="selectSection(section.id, true)">
               <strong>{{ section.label }}</strong>
             </button>
             <button
@@ -794,74 +1215,392 @@ async function handlePreview() {
         </div>
       </aside>
 
-      <main class="canvas-stage" aria-label="Khung xem trước trực tiếp">
+      <!-- Cột giữa: Live Preview chuẩn Medical Teal -->
+      <main
+        v-show="!isCompactViewport || mobileBuilderPane === 'preview'"
+        class="canvas-stage"
+        aria-label="Khung xem trước trực tiếp"
+      >
         <div class="canvas-stage__toolbar">
-          <span>{{ BREAKPOINT_LABEL_MAP[activeBreakpoint] }} · {{ activePreviewCanvas.label }}</span>
-          <div class="zoom-switcher" role="group" aria-label="Tỷ lệ thu phóng">
-            <button
-              v-for="zoom in builderZoomLevels"
-              :key="zoom"
-              type="button"
-              :class="{ 'is-active': activeZoom === zoom }"
-              @click="activeZoom = zoom"
-            >
-              {{ zoom === "Fit" ? "Vừa khung" : zoom }}
-            </button>
-          </div>
+          <span v-if="isCompactViewport" class="canvas-compact-label">
+            Xem trước bản Điện thoại · Vừa khung
+          </span>
+          <template v-else>
+            <span>{{ BREAKPOINT_LABEL_MAP[activeBreakpoint] }} · {{ activePreviewCanvas.label }}</span>
+            <div class="zoom-switcher" role="group" aria-label="Tỷ lệ thu phóng">
+              <button
+                v-for="zoom in builderZoomLevels"
+                :key="zoom"
+                type="button"
+                :class="{ 'is-active': activeZoom === zoom }"
+                @click="activeZoom = zoom"
+              >
+                {{ zoom === "Fit" ? "Vừa khung" : zoom }}
+              </button>
+            </div>
+          </template>
         </div>
 
-        <div class="preview-viewport" :class="{ 'is-fit': activeZoom === 'Fit' }" :style="previewViewportStyle">
-          <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Bản xem trước trang chủ">
+        <div
+          class="preview-viewport"
+          :class="{ 'is-fit': activeZoom === 'Fit' || isCompactViewport }"
+          :style="previewViewportStyle"
+        >
+          <article
+            class="preview-page"
+            :class="{ 'preview-page--mobile': isMobilePreviewLayout }"
+            :style="previewPageStyle"
+            role="document"
+            aria-label="Bản xem trước trang chủ"
+          >
+            <!-- Thanh điều hướng Website công khai -->
             <header class="preview-page__nav">
-              <strong class="preview-brand-name">
-                <HeartPulse :size="16" aria-hidden="true" />
-                <span>{{ brandDraft.clinicTitle }}</span>
-              </strong>
-              <button type="button" @click="selectSection('hero')">Đặt lịch khám</button>
+              <div class="preview-brand-wrap">
+                <img
+                  :src="previewLogoSrc"
+                  :alt="brandDraft.clinicTitle"
+                  class="preview-brand-logo"
+                  @error="logoLoadFailed = true"
+                />
+              </div>
+
+              <div v-if="!isMobilePreviewLayout" class="preview-nav-links" aria-hidden="true">
+                <span>Dịch vụ</span>
+                <span>Bác sĩ</span>
+                <span>Bảng giá</span>
+                <span>Liên hệ</span>
+              </div>
+
+              <button type="button" class="preview-nav-cta" @click="selectSection(modules[0]?.id ?? 'hero')">
+                Đặt lịch khám
+              </button>
             </header>
 
             <p v-if="loading" class="preview-loading">Đang đồng bộ cấu trúc trang chủ từ hệ thống...</p>
 
             <template v-else v-for="mod in modules" :key="mod.id">
+              <!-- 1. Hero / Trang đầu & Giới thiệu -->
               <section
-                v-if="mod.isVisible && (mod.id === 'hero' || mod.id === 'intro')"
-                class="preview-hero"
+                v-if="mod.isVisible && (resolveCanonicalKey(mod.id, mod.label) === 'hero')"
+                class="preview-section preview-hero"
                 :class="{ 'is-selected': selectedSectionId === mod.id }"
                 @click="selectSection(mod.id)"
               >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+
                 <span class="time-pill">
                   <Clock :size="12" aria-hidden="true" />
                   <span>{{ mod.content.badgeText || "Sớm nhất hôm nay 14:30" }}</span>
                 </span>
                 <h2>{{ mod.content.title || mod.label }}</h2>
                 <p>{{ mod.content.subtitle }}</p>
-                <button type="button">{{ mod.content.ctaLabel || "Đặt lịch khám ngay" }} →</button>
+                <div class="preview-hero__actions">
+                  <button type="button" class="preview-primary-btn">
+                    <span>{{ mod.content.ctaLabel || "Đặt lịch khám ngay" }}</span>
+                    <ArrowRight :size="14" aria-hidden="true" />
+                  </button>
+                  <div class="preview-trust-card">
+                    <span class="trust-stars" aria-hidden="true">
+                      <Star :size="13" fill="#F59E0B" color="#F59E0B" />
+                    </span>
+                    <strong>4.9</strong>
+                    <span>· 12.500+ bệnh nhân</span>
+                  </div>
+                </div>
               </section>
 
+              <!-- 2. Dịch vụ nổi bật -->
               <section
-                v-else-if="mod.isVisible && (mod.id === 'services' || mod.id === 'specialties')"
-                class="preview-services"
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'services'"
+                class="preview-section preview-services"
                 :class="{ 'is-selected': selectedSectionId === mod.id }"
                 @click="selectSection(mod.id)"
               >
-                <h2>{{ mod.content.title || mod.label }}</h2>
-                <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-section-head">
+                  <h2>{{ mod.content.title || mod.label }}</h2>
+                  <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                </div>
                 <div class="preview-service-grid">
-                  <article v-for="service in previewServices" :key="service.label">
+                  <article v-for="service in PREVIEW_SERVICES" :key="service.name" class="preview-service-card">
                     <span class="preview-service-icon" aria-hidden="true">
-                      <Stethoscope :size="16" />
+                      <component :is="service.icon" :size="17" />
                     </span>
-                    <strong>{{ service.label }}</strong>
+                    <div class="preview-service-meta">
+                      <strong>{{ service.name }}</strong>
+                      <div class="preview-service-price-row">
+                        <span class="preview-price">{{ service.price }}</span>
+                        <small>{{ service.duration }}</small>
+                      </div>
+                    </div>
                   </article>
                 </div>
               </section>
 
+              <!-- 3. Đội ngũ bác sĩ -->
               <section
-                v-else-if="mod.isVisible"
-                class="preview-generic"
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'doctors'"
+                class="preview-section preview-doctors"
                 :class="{ 'is-selected': selectedSectionId === mod.id }"
                 @click="selectSection(mod.id)"
               >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-section-head">
+                  <h2>{{ mod.content.title || mod.label }}</h2>
+                  <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                </div>
+                <div class="preview-doctor-grid">
+                  <article v-for="doc in PREVIEW_DOCTORS" :key="doc.name" class="preview-doctor-card">
+                    <span class="preview-doctor-avatar" aria-hidden="true">{{ doc.initials }}</span>
+                    <div class="preview-doctor-copy">
+                      <span class="doctor-degree-badge">{{ doc.degree }}</span>
+                      <strong>{{ doc.name }}</strong>
+                      <small>{{ doc.specialty }}</small>
+                    </div>
+                  </article>
+                </div>
+              </section>
+
+              <!-- 4. Chỉ số nổi bật -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'stats'"
+                class="preview-section preview-stats"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-stats-grid">
+                  <article v-for="stat in PREVIEW_STATS" :key="stat.label" class="preview-stat-tile">
+                    <strong>{{ stat.value }}</strong>
+                    <span>{{ stat.label }}</span>
+                  </article>
+                </div>
+              </section>
+
+              <!-- 5. Cảm nhận bệnh nhân -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'testimonials'"
+                class="preview-section preview-reviews"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-section-head">
+                  <h2>{{ mod.content.title || mod.label }}</h2>
+                  <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                </div>
+                <div class="preview-review-grid">
+                  <article v-for="review in PREVIEW_REVIEWS" :key="review.author" class="preview-review-card">
+                    <div class="review-stars" aria-label="Đánh giá 5 trên 5 sao">
+                      <Star v-for="n in 5" :key="n" :size="12" fill="#F59E0B" color="#F59E0B" aria-hidden="true" />
+                    </div>
+                    <p>“{{ review.quote }}”</p>
+                    <footer>
+                      <strong>{{ review.author }}</strong>
+                      <small>{{ review.visit }}</small>
+                    </footer>
+                  </article>
+                </div>
+              </section>
+
+              <!-- 6. Đặt lịch nhanh -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'booking-banner'"
+                class="preview-section preview-booking-banner"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill selected-section-pill--light">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="booking-banner-box">
+                  <div class="booking-banner-copy">
+                    <h2>{{ mod.content.title || mod.label }}</h2>
+                    <p>{{ mod.content.subtitle }}</p>
+                  </div>
+                  <button type="button" class="booking-banner-btn">
+                    <span>{{ mod.content.ctaLabel || "Đặt lịch khám ngay" }}</span>
+                    <ArrowRight :size="14" aria-hidden="true" />
+                  </button>
+                </div>
+              </section>
+
+              <!-- 7. Câu hỏi thường gặp -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'faq'"
+                class="preview-section preview-faq"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-section-head">
+                  <h2>{{ mod.content.title || mod.label }}</h2>
+                </div>
+                <div class="preview-faq-list">
+                  <div v-for="question in PREVIEW_FAQS" :key="question" class="preview-faq-row">
+                    <span>{{ question }}</span>
+                    <ChevronDown :size="15" aria-hidden="true" />
+                  </div>
+                </div>
+              </section>
+
+              <!-- 8. Kiến thức sức khỏe -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'articles'"
+                class="preview-section preview-articles"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-section-head">
+                  <h2>{{ mod.content.title || mod.label }}</h2>
+                  <p class="preview-sub">{{ mod.content.subtitle }}</p>
+                </div>
+                <div class="preview-article-grid">
+                  <article v-for="art in PREVIEW_ARTICLES" :key="art.title" class="preview-article-card">
+                    <span class="article-tag">{{ art.tag }}</span>
+                    <strong>{{ art.title }}</strong>
+                    <small>{{ art.readTime }}</small>
+                  </article>
+                </div>
+              </section>
+
+              <!-- 9. Liên hệ & Chỉ đường -->
+              <section
+                v-else-if="mod.isVisible && resolveCanonicalKey(mod.id, mod.label) === 'footer'"
+                class="preview-section preview-contact"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill selected-section-pill--light">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
+                <div class="preview-contact-grid">
+                  <div class="contact-info-block">
+                    <h2>{{ mod.content.title || mod.label }}</h2>
+                    <p class="contact-line">
+                      <MapPin :size="14" aria-hidden="true" />
+                      <span>128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM</span>
+                    </p>
+                    <p class="contact-line">
+                      <Clock :size="14" aria-hidden="true" />
+                      <span>07:30 – 20:00 (Thứ 2 – Chủ nhật)</span>
+                    </p>
+                  </div>
+                  <div class="contact-hotline-card">
+                    <span>Tổng đài hỗ trợ & Đặt lịch</span>
+                    <strong class="hotline-number">
+                      <Phone :size="15" aria-hidden="true" />
+                      1900 6868
+                    </strong>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Khối nội dung tùy chỉnh thêm mới -->
+              <section
+                v-else-if="mod.isVisible"
+                class="preview-section preview-generic"
+                :class="{ 'is-selected': selectedSectionId === mod.id }"
+                @click="selectSection(mod.id)"
+              >
+                <span v-if="selectedSectionId === mod.id" class="selected-section-pill">
+                  <span>Đang chọn: {{ mod.label }}</span>
+                  <button
+                    v-if="isCompactViewport"
+                    type="button"
+                    class="pill-edit-btn"
+                    @click.stop="mobileBuilderPane = 'properties'"
+                  >
+                    Chỉnh sửa
+                  </button>
+                </span>
                 <small>{{ mod.label }}</small>
                 <h2>{{ mod.content.title || mod.label }}</h2>
                 <p>{{ mod.content.subtitle }}</p>
@@ -871,11 +1610,16 @@ async function handlePreview() {
         </div>
       </main>
 
-      <aside class="property-panel" :aria-label="isPropertyPanelCollapsed ? 'Bảng thuộc tính đang thu gọn' : 'Thuộc tính khối nội dung'">
+      <!-- Cột phải: Bảng Thuộc tính (368px desktop) -->
+      <aside
+        v-show="!isCompactViewport || mobileBuilderPane === 'properties'"
+        class="property-panel"
+        :aria-label="isPropertyPanelCollapsed ? 'Bảng thuộc tính đang thu gọn' : 'Thuộc tính khối nội dung'"
+      >
         <div class="property-panel__header">
           <div v-if="!isPropertyPanelCollapsed" class="property-tabs" role="tablist" aria-label="Nhóm thuộc tính">
             <button
-              v-for="tab in builderInspectorTabs"
+              v-for="tab in ORDERED_INSPECTOR_TABS"
               :key="tab.id"
               type="button"
               role="tab"
@@ -883,10 +1627,11 @@ async function handlePreview() {
               :class="{ 'is-active': activeTab === tab.id }"
               @click="activeTab = tab.id"
             >
-              {{ INSPECTOR_TAB_LABEL_MAP[tab.id] }}
+              {{ tab.label }}
             </button>
           </div>
           <button
+            v-if="!isCompactViewport"
             class="panel-collapse-button"
             type="button"
             :aria-label="isPropertyPanelCollapsed ? 'Mở rộng bảng thuộc tính' : 'Thu gọn bảng thuộc tính'"
@@ -902,13 +1647,44 @@ async function handlePreview() {
         <div v-else class="property-content">
           <p class="property-kicker">{{ selectedModule.label }} · {{ INSPECTOR_TAB_LABEL_MAP[activeTab] }}</p>
 
-          <template v-if="activeTab === 'brand'">
+          <template v-if="activeTab === 'content'">
+            <label class="property-field">
+              <span>Tên khối hiển thị</span>
+              <input v-model="selectedModule.label" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Tiêu đề chính</span>
+              <textarea v-model="selectedModule.content.title" rows="2" />
+            </label>
+            <label class="property-field">
+              <span>Mô tả phụ</span>
+              <textarea v-model="selectedModule.content.subtitle" rows="3" />
+            </label>
+            <label class="property-field">
+              <span>Nhãn nút hành động chính</span>
+              <input v-model="selectedModule.content.ctaLabel" type="text" />
+            </label>
+            <label class="property-field">
+              <span>Đường dẫn nút hành động</span>
+              <input v-model="selectedModule.content.ctaUrl" type="text" />
+            </label>
+            <label v-if="resolveCanonicalKey(selectedModule.id) === 'hero'" class="property-field">
+              <span>Nhãn nổi bật</span>
+              <input v-model="selectedModule.content.badgeText" type="text" />
+            </label>
+            <label v-if="resolveCanonicalKey(selectedModule.id) === 'hero'" class="property-field">
+              <span>Mô tả hình ảnh (hỗ trợ tiếp cận)</span>
+              <input v-model="selectedModule.content.imageAlt" type="text" />
+            </label>
+          </template>
+
+          <template v-else-if="activeTab === 'brand'">
             <label class="property-field">
               <span>Tên phòng khám (Tiêu đề trang)</span>
               <input v-model="brandDraft.clinicTitle" type="text" />
             </label>
             <label class="property-field">
-              <span>Mô tả SEO</span>
+              <span>Mô tả tìm kiếm (SEO)</span>
               <textarea v-model="brandDraft.seoDescription" rows="2" placeholder="Mô tả ngắn hiển thị trên công cụ tìm kiếm..." />
             </label>
             <label class="property-field">
@@ -927,38 +1703,12 @@ async function handlePreview() {
             </label>
             <label class="property-field">
               <span>Đường dẫn Logo</span>
-              <input v-model="brandDraft.logoUrl" type="text" placeholder="/assets/logo.svg" />
-            </label>
-          </template>
-
-          <template v-else-if="activeTab === 'content'">
-            <label class="property-field">
-              <span>Tên khối hiển thị</span>
-              <input v-model="selectedModule.label" type="text" />
-            </label>
-            <label class="property-field">
-              <span>Tiêu đề chính</span>
-              <textarea v-model="selectedModule.content.title" rows="2" />
-            </label>
-            <label class="property-field">
-              <span>Mô tả phụ</span>
-              <textarea v-model="selectedModule.content.subtitle" rows="3" />
-            </label>
-            <label class="property-field">
-              <span>Nhãn nút hành động (CTA)</span>
-              <input v-model="selectedModule.content.ctaLabel" type="text" />
-            </label>
-            <label class="property-field">
-              <span>Đường dẫn nút hành động</span>
-              <input v-model="selectedModule.content.ctaUrl" type="text" />
-            </label>
-            <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
-              <span>Nhãn nổi bật</span>
-              <input v-model="selectedModule.content.badgeText" type="text" />
-            </label>
-            <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
-              <span>Mô tả hình ảnh (hỗ trợ tiếp cận)</span>
-              <input v-model="selectedModule.content.imageAlt" type="text" />
+              <input
+                v-model="brandDraft.logoUrl"
+                type="text"
+                placeholder="https://antam.clinicos.vn/logo.svg"
+                @input="logoLoadFailed = false"
+              />
             </label>
           </template>
 
@@ -1019,38 +1769,53 @@ async function handlePreview() {
 
     <footer class="builder-footer">
       <span role="status" aria-live="polite">
-        <i aria-hidden="true"></i>
-        {{ builderActionStatus || 'Chỉnh sửa nội dung từng khối ở bảng thuộc tính bên phải, sau đó bấm "Lưu nháp" hoặc "Xuất bản".' }}
+        <Activity :size="13" class="footer-status-icon" aria-hidden="true" />
+        {{ builderActionStatus || 'Chọn khối để chỉnh nội dung ở bảng Thuộc tính, sau đó bấm "Lưu nháp" hoặc "Xuất bản".' }}
       </span>
       <strong>{{ modules.filter((m) => m.isVisible).length }}/{{ modules.length }} khối đang hiển thị</strong>
     </footer>
+
+    <WebsiteBuilderPublishDialog
+      :open="publishDialogOpen"
+      @close="closePublishDialog"
+      @confirm="confirmPublish"
+    />
   </section>
 </template>
 
 <style scoped>
 .builder-shell {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) 36px;
-  background: var(--color-surface-page, #F8FAFC);
-  color: var(--color-text-primary, #0F172A);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface-page, #f8fafc);
+  color: var(--color-text-primary, #0f172a);
+  overflow-x: clip;
 }
 
-/* Thanh điều hướng quản trị cố định chống mất menu */
+/* Thanh điều hướng quản trị cố định chống kẹt màn hình */
 .builder-admin-bar {
   position: sticky;
   top: 0;
   z-index: 45;
-  min-height: 52px;
+  display: grid;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #0f172a;
+  color: #f8fafc;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.builder-admin-bar__row {
+  min-width: 0;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 16px;
-  background: #0F172A;
-  color: #F8FAFC;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  gap: 10px;
 }
 
 .builder-admin-bar__left,
@@ -1062,24 +1827,28 @@ async function handlePreview() {
 }
 
 .admin-back-btn {
-  min-height: 34px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: 1px solid rgba(45, 212, 191, 0.45);
   border-radius: 9px;
   padding: 0 12px;
-  background: #0D9488;
-  color: #FFFFFF;
+  background: #0d9488;
+  color: #ffffff;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease;
 }
 
 .admin-back-btn:hover {
-  background: #0F766E;
+  background: #0f766e;
+}
+
+.label-short {
+  display: none;
 }
 
 .bar-divider {
@@ -1099,29 +1868,37 @@ async function handlePreview() {
   min-width: 0;
 }
 
+.builder-breadcrumb--mobile {
+  display: none;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 12px;
+}
+
 .builder-breadcrumb a {
-  color: #94A3B8;
+  color: #94a3b8;
   font-weight: 500;
+  text-decoration: none;
 }
 
 .builder-breadcrumb a:hover {
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .crumb-sep {
   display: inline-flex;
-  color: #64748B;
+  color: #64748b;
 }
 
 .builder-breadcrumb li[aria-current="page"] {
-  color: #FFFFFF;
-  font-weight: 700;
+  color: #ffffff;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .admin-drawer-btn,
 .admin-external-btn {
-  min-height: 34px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1129,10 +1906,11 @@ async function handlePreview() {
   border-radius: 9px;
   padding: 0 12px;
   background: rgba(255, 255, 255, 0.08);
-  color: #F8FAFC;
+  color: #f8fafc;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 140ms ease;
 }
@@ -1144,7 +1922,7 @@ async function handlePreview() {
 
 .admin-external-btn {
   border-color: rgba(45, 212, 191, 0.35);
-  color: #5EEAD4;
+  color: #5eead4;
 }
 
 /* Ngăn kéo Menu Quản trị */
@@ -1160,11 +1938,11 @@ async function handlePreview() {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 70;
-  width: min(290px, 86vw);
+  width: min(296px, 86vw);
   display: flex;
   flex-direction: column;
-  background: #0F172A;
-  color: #F8FAFC;
+  background: #0f172a;
+  color: #f8fafc;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.45);
   transform: translateX(-100%);
   transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
@@ -1195,19 +1973,19 @@ async function handlePreview() {
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #0D9488;
-  color: #FFFFFF;
+  background: #0d9488;
+  color: #ffffff;
 }
 
 .drawer-close-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border: 0;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
-  color: #E2E8F0;
+  color: #e2e8f0;
   cursor: pointer;
 }
 
@@ -1225,7 +2003,7 @@ async function handlePreview() {
 .drawer-group__title {
   margin: 0 0 4px;
   padding: 0 10px;
-  color: #64748B;
+  color: #94a3b8;
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1239,20 +2017,21 @@ async function handlePreview() {
   gap: 10px;
   border-radius: 8px;
   padding: 0 10px;
-  color: #CBD5E1;
+  color: #cbd5e1;
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
 }
 
 .drawer-link:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .drawer-link.router-link-active {
-  background: #0D9488;
-  color: #FFFFFF;
-  font-weight: 700;
+  background: #0d9488;
+  color: #ffffff;
+  font-weight: 600;
 }
 
 /* Thanh công cụ Builder */
@@ -1260,12 +2039,12 @@ async function handlePreview() {
   min-width: 0;
   min-height: 58px;
   display: grid;
-  grid-template-columns: minmax(220px, auto) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(210px, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
+  gap: 12px;
+  border-bottom: 1px solid #e2e8f0;
   padding: 8px 16px;
-  background: var(--color-surface-elevated, #FFFFFF);
+  background: #ffffff;
 }
 
 .tenant-switcher,
@@ -1283,21 +2062,35 @@ async function handlePreview() {
 }
 
 .tenant-switcher {
-  gap: 8px;
-  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  gap: 10px;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 6px 10px;
-  background: #F8FAFC;
-  color: var(--color-text-primary, #0F172A);
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.tenant-title-group {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tenant-status-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .tenant-icon {
-  color: #0D9488;
+  color: #0d9488;
   flex: 0 0 auto;
 }
 
 .tenant-switcher strong {
-  max-width: 210px;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1307,15 +2100,14 @@ async function handlePreview() {
 
 .builder-topbar__center {
   justify-content: center;
-  gap: 12px;
 }
 
 .breakpoint-switcher,
 .zoom-switcher {
-  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 3px;
-  background: #F1F5F9;
+  background: #f1f5f9;
 }
 
 .breakpoint-switcher button,
@@ -1323,12 +2115,13 @@ async function handlePreview() {
   min-height: 30px;
   border: 0;
   border-radius: 7px;
-  padding: 0 12px;
+  padding: 0 11px;
   background: transparent;
-  color: var(--color-text-secondary, #475569);
+  color: #475569;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .breakpoint-switcher button {
@@ -1339,8 +2132,8 @@ async function handlePreview() {
 
 .breakpoint-switcher button.is-active,
 .zoom-switcher button.is-active {
-  background: #FFFFFF;
-  color: #0F766E;
+  background: #ffffff;
+  color: #0f766e;
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
@@ -1354,20 +2147,19 @@ async function handlePreview() {
   gap: 6px;
   border-radius: 999px;
   padding: 5px 11px;
-  background: #F0FDFA;
-  border: 1px solid #99F6E4;
-  color: #0F766E;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  color: #0f766e;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.draft-pill i,
-.builder-footer i {
+.draft-pill i {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #0D9488;
+  background: #0d9488;
 }
 
 .secondary-action,
@@ -1375,36 +2167,38 @@ async function handlePreview() {
   min-height: 36px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   border-radius: 9px;
-  padding: 0 14px;
+  padding: 0 13px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .secondary-action {
-  border: 1px solid #CBD5E1;
-  background: #FFFFFF;
-  color: #0F172A;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
 }
 
 .secondary-action:hover:not(:disabled) {
-  background: #F8FAFC;
-  border-color: #94A3B8;
+  background: #f0fdfa;
+  border-color: #0d9488;
+  color: #0f766e;
 }
 
 .primary-action {
   border: 0;
-  background: #0D9488;
-  color: #FFFFFF;
-  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.28);
 }
 
 .primary-action:hover:not(:disabled) {
-  background: #0F766E;
+  background: linear-gradient(135deg, #0f766e, #115e59);
 }
 
 .secondary-action:disabled,
@@ -1413,14 +2207,46 @@ async function handlePreview() {
   cursor: not-allowed;
 }
 
+/* Segmented Tabs trên Mobile / Tablet (< 900px) */
+.mobile-pane-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.mobile-pane-tabs button {
+  min-height: 44px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-pane-tabs button.is-active {
+  border-color: #0d9488;
+  background: #0d9488;
+  color: #ffffff;
+  font-weight: 700;
+}
+
 .builder-conflict-banner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #FDE68A;
+  border-bottom: 1px solid #fde68a;
   padding: 10px 16px;
-  background: #FFFBEB;
+  background: #fffbeb;
 }
 
 .builder-conflict-banner__icon {
@@ -1429,76 +2255,89 @@ async function handlePreview() {
   display: grid;
   place-items: center;
   border-radius: 999px;
-  background: #F59E0B;
-  color: #FFFFFF;
-  font-weight: 800;
+  background: #f59e0b;
+  color: #ffffff;
 }
 
 .builder-conflict-banner button {
-  min-height: 32px;
-  border: 1px solid #D97706;
+  min-height: 34px;
+  border: 1px solid #d97706;
   border-radius: 8px;
   padding: 0 12px;
-  background: #FFFFFF;
-  color: #B45309;
+  background: #ffffff;
+  color: #b45309;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .builder-error-banner {
   margin: 0;
   padding: 10px 16px;
-  background: #FEF2F2;
-  color: #DC2626;
+  background: #fef2f2;
+  color: #dc2626;
   font-size: 12.5px;
   font-weight: 600;
-  border-bottom: 1px solid #FECACA;
+  border-bottom: 1px solid #fecaca;
 }
 
+/* Bố cục 3 cột chuẩn 1440px: 312px + flexible canvas + 368px */
 .builder-body {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 330px;
+  grid-template-columns: 312px minmax(0, 1fr) 368px;
   overflow: hidden;
   transition: grid-template-columns 180ms ease;
 }
 
 .builder-body.is-section-rail-collapsed {
-  grid-template-columns: 48px minmax(0, 1fr) 330px;
+  grid-template-columns: 48px minmax(0, 1fr) 368px;
 }
 
 .builder-body.is-property-panel-collapsed {
-  grid-template-columns: 280px minmax(0, 1fr) 48px;
+  grid-template-columns: 312px minmax(0, 1fr) 48px;
 }
 
 .builder-body.is-section-rail-collapsed.is-property-panel-collapsed {
   grid-template-columns: 48px minmax(0, 1fr) 48px;
 }
 
+.builder-body.is-compact-viewport {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: visible;
+}
+
 .section-rail,
 .property-panel {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  background: #FFFFFF;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
 }
 
 .section-rail {
-  border-right: 1px solid #E2E8F0;
-  padding: 14px;
+  border-right: 1px solid #e2e8f0;
+  padding: 12px;
 }
 
 .section-rail header {
-  min-height: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid #f1f5f9;
   margin-bottom: 10px;
+}
+
+.section-rail__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .section-rail h2,
@@ -1510,6 +2349,7 @@ async function handlePreview() {
 .section-rail h2 {
   font-size: 14px;
   font-weight: 700;
+  color: #0f172a;
 }
 
 .add-section-btn {
@@ -1517,14 +2357,19 @@ async function handlePreview() {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid #99F6E4;
+  border: 1px solid #99f6e4;
   border-radius: 8px;
   padding: 0 10px;
-  background: #F0FDFA;
-  color: #0F766E;
+  background: #f0fdfa;
+  color: #0f766e;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-section-btn:hover {
+  background: #ccfbf1;
 }
 
 .panel-collapse-button {
@@ -1533,9 +2378,9 @@ async function handlePreview() {
   height: 30px;
   display: grid;
   place-items: center;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   border-radius: 7px;
-  background: #F8FAFC;
+  background: #f8fafc;
   color: #475569;
   cursor: pointer;
 }
@@ -1544,7 +2389,7 @@ async function handlePreview() {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   margin: 14px auto 0;
-  color: #64748B;
+  color: #64748b;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1570,31 +2415,30 @@ async function handlePreview() {
   width: 100%;
   min-height: 44px;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: 14px 16px minmax(0, 1fr) 28px 28px;
   align-items: center;
-  gap: 8px;
-  border: 1px solid #E2E8F0;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 8px 10px;
-  background: #FFFFFF;
-  color: #0F172A;
+  padding: 7px 8px;
+  background: #ffffff;
+  color: #0f172a;
   cursor: grab;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .section-row:hover {
-  border-color: #CBD5E1;
-  background: #F8FAFC;
+  border-color: #99f6e4;
+  background: #f8fafc;
 }
 
 .section-row.is-hidden-section {
-  opacity: 0.55;
+  opacity: 0.58;
 }
 
 .section-select-button {
   width: 100%;
   min-width: 0;
-  overflow: hidden;
   border: 0;
   padding: 0;
   background: transparent;
@@ -1604,37 +2448,36 @@ async function handlePreview() {
 }
 
 .section-row.is-selected {
-  border-color: #0D9488;
-  background: #F0FDFA;
+  border-color: #0d9488;
+  background: #f0fdfa;
 }
 
 .section-icon {
-  color: #0D9488;
+  color: #0d9488;
 }
 
 .section-row strong {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .drag-handle,
 .visibility-toggle-button,
 .section-kebab__trigger {
-  color: #64748B;
+  color: #64748b;
 }
 
 .visibility-toggle-button,
 .section-kebab__trigger {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -1643,7 +2486,7 @@ async function handlePreview() {
 .visibility-toggle-button:hover,
 .section-kebab__trigger:hover {
   background: rgba(15, 23, 42, 0.06);
-  color: #0F172A;
+  color: #0f172a;
 }
 
 .section-kebab {
@@ -1654,26 +2497,26 @@ async function handlePreview() {
 
 .section-kebab__menu {
   position: absolute;
-  z-index: 10;
-  top: 28px;
+  z-index: 15;
+  top: 30px;
   right: 0;
-  width: 146px;
+  width: 150px;
   display: grid;
   gap: 4px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 6px;
-  background: #FFFFFF;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 }
 
 .section-kebab__menu button {
-  min-height: 30px;
+  min-height: 32px;
   border: 0;
   border-radius: 7px;
   padding: 0 10px;
   background: transparent;
-  color: #0F172A;
+  color: #0f172a;
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -1681,7 +2524,7 @@ async function handlePreview() {
 }
 
 .section-kebab__menu button:hover:not(:disabled) {
-  background: #F1F5F9;
+  background: #f1f5f9;
 }
 
 .section-kebab__menu button:disabled {
@@ -1689,22 +2532,24 @@ async function handlePreview() {
   cursor: not-allowed;
 }
 
+/* Cột giữa: Canvas Live Preview */
 .canvas-stage {
   min-width: 0;
   min-height: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
   overflow: auto;
-  padding: 20px 24px;
-  background: #F1F5F9;
+  padding: 18px 20px 28px;
+  background: #f1f5f9;
 }
 
 .canvas-stage__toolbar {
   width: min(840px, 100%);
+  margin-inline: auto;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .canvas-stage__toolbar span {
@@ -1713,8 +2558,19 @@ async function handlePreview() {
   font-weight: 600;
 }
 
+.canvas-compact-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f766e !important;
+  font-size: 12px !important;
+}
+
 .zoom-switcher {
-  background: #FFFFFF;
+  background: #ffffff;
 }
 
 .zoom-switcher button {
@@ -1724,77 +2580,132 @@ async function handlePreview() {
 }
 
 .preview-viewport {
-  max-width: 100%;
+  margin-inline: auto;
+  flex: 0 0 auto;
+  max-width: none;
   overflow: visible;
 }
 
 .preview-page {
-  min-height: 1180px;
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
-  transform-origin: top center;
+  transform-origin: top left;
 }
 
 .preview-loading {
   padding: 40px;
   text-align: center;
-  color: #64748B;
+  color: #64748b;
   font-size: 13px;
 }
 
 .preview-page__nav {
-  min-height: 56px;
+  min-height: 60px;
   justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid #E2E8F0;
-  padding: 0 28px;
+  gap: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 24px;
+  background: #ffffff;
 }
 
-.preview-brand-name {
+.preview-brand-wrap {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.preview-brand-logo {
+  height: 38px;
+  max-width: 230px;
+  object-fit: contain;
+  display: block;
+}
+
+.preview-nav-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.preview-nav-cta {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 15px;
+  background: var(--builder-preview-primary, #0d9488);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.preview-section {
+  position: relative;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 140ms ease;
+}
+
+.preview-section:hover {
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+.preview-section.is-selected {
+  border-color: var(--builder-preview-primary, #0d9488);
+}
+
+.selected-section-pill {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #0F172A;
-  font-size: 14px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
 }
 
-.preview-brand-name svg {
-  color: var(--builder-preview-primary, #0D9488);
+.selected-section-pill--light {
+  background: #ffffff;
+  color: #0f766e;
 }
 
-.preview-page__nav button {
+.pill-edit-btn {
   border: 0;
   border-radius: 999px;
-  padding: 8px 16px;
-  background: var(--builder-preview-primary, #0D9488);
-  color: #FFFFFF;
-  font-size: 12px;
+  padding: 2px 8px;
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+  font-size: 11px;
   font-weight: 700;
-}
-
-.preview-hero,
-.preview-services,
-.preview-generic {
   cursor: pointer;
-  border: 2px dashed transparent;
 }
 
+.selected-section-pill--light .pill-edit-btn {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+/* Preview Hero */
 .preview-hero {
   display: grid;
   justify-items: start;
   gap: 14px;
-  padding: 48px;
-  background: linear-gradient(135deg, #F0FDFA 0%, #F8FAFC 100%);
-}
-
-.preview-hero.is-selected,
-.preview-services.is-selected,
-.preview-generic.is-selected {
-  border-color: var(--builder-preview-primary, #0D9488);
+  padding: 42px 36px 36px;
+  background: linear-gradient(135deg, #f0fdfa 0%, #eff8ff 100%);
 }
 
 .time-pill {
@@ -1803,17 +2714,18 @@ async function handlePreview() {
   gap: 6px;
   border-radius: 999px;
   padding: 5px 12px;
-  background: #CCFBF1;
-  color: #0F766E;
-  font-size: 11px;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
 .preview-hero h2 {
-  max-width: 620px;
-  color: #0F172A;
-  font-size: 30px;
-  line-height: 38px;
+  max-width: 600px;
+  color: #0f172a;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 36px;
 }
 
 .preview-hero p,
@@ -1821,96 +2733,573 @@ async function handlePreview() {
 .preview-generic p {
   margin: 0;
   color: #475569;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13.5px;
+  line-height: 21px;
 }
 
-.preview-hero button {
+.preview-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.preview-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   border: 0;
   border-radius: 999px;
-  padding: 11px 22px;
-  background: var(--builder-preview-primary, #0D9488);
-  color: #FFFFFF;
+  padding: 11px 20px;
+  background: var(--builder-preview-primary, #0d9488);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 700;
+  cursor: pointer;
 }
 
+.preview-trust-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trust-stars {
+  display: inline-flex;
+  align-items: center;
+}
+
+.preview-trust-card strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* Common section spacing */
 .preview-services,
+.preview-doctors,
+.preview-reviews,
+.preview-faq,
+.preview-articles,
 .preview-generic {
   display: grid;
-  gap: 12px;
-  padding: 32px 48px;
+  gap: 14px;
+  padding: 28px 36px;
 }
 
-.preview-generic small {
-  color: var(--builder-preview-primary, #0D9488);
-  font-size: 11px;
+.preview-section-head {
+  display: grid;
+  gap: 4px;
+}
+
+.preview-section-head h2,
+.preview-generic h2 {
+  color: #0f172a;
+  font-size: 19px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 26px;
 }
 
+/* Preview Services */
 .preview-service-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.preview-service-grid article {
-  min-height: 82px;
-  display: flex;
-  align-items: center;
+.preview-service-card {
+  display: grid;
   gap: 10px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 12px 14px;
-  background: #FFFFFF;
+  padding: 14px;
+  background: #ffffff;
 }
 
 .preview-service-icon {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
-  background: #F0FDFA;
-  color: #0D9488;
-  flex: 0 0 auto;
+  border-radius: 10px;
+  background: #f0fdfa;
+  color: var(--builder-preview-primary, #0d9488);
 }
 
-.property-panel {
-  border-left: 1px solid #E2E8F0;
-}
-
-.property-panel__header {
-  min-height: 48px;
+.preview-service-meta {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.preview-service-meta strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.preview-service-price-row {
+  display: flex;
   align-items: center;
-  padding-right: 8px;
-  border-bottom: 1px solid #E2E8F0;
+  justify-content: space-between;
+  gap: 6px;
 }
 
-.property-tabs {
+.preview-price {
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.preview-service-price-row small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Preview Doctors */
+.preview-doctors {
+  background: #f8fafc;
+}
+
+.preview-doctor-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.property-tabs button {
-  min-height: 48px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0 4px;
-  background: transparent;
-  color: #64748B;
-  font-size: 11.5px;
+.preview-doctor-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  background: #ffffff;
+}
+
+.preview-doctor-avatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--builder-preview-primary, #0d9488), #0f766e);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.preview-doctor-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.doctor-degree-badge {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.preview-doctor-copy strong {
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-doctor-copy small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Preview Stats */
+.preview-stats {
+  display: grid;
+  gap: 10px;
+  padding: 24px 36px;
+  background: #f0fdfa;
+}
+
+.preview-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-stat-tile {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.preview-stat-tile strong {
+  color: var(--builder-preview-primary, #0d9488);
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 30px;
+}
+
+.preview-stat-tile span {
+  color: #475569;
+  font-size: 12px;
   font-weight: 600;
+}
+
+/* Preview Reviews */
+.preview-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-review-card {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.review-stars {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.preview-review-card p {
+  margin: 0;
+  color: #334155;
+  font-size: 12.5px;
+  line-height: 19px;
+}
+
+.preview-review-card footer {
+  display: grid;
+  gap: 1px;
+}
+
+.preview-review-card footer strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.preview-review-card footer small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Preview Booking Banner */
+.preview-booking-banner {
+  display: grid;
+  gap: 10px;
+  padding: 20px 36px;
+}
+
+.booking-banner-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 16px;
+  padding: 24px 26px;
+  background: linear-gradient(135deg, var(--builder-preview-primary, #0d9488) 0%, #0f766e 100%);
+  color: #ffffff;
+}
+
+.booking-banner-copy {
+  min-width: 0;
+  flex: 1 1 280px;
+  display: grid;
+  gap: 6px;
+}
+
+.booking-banner-copy h2 {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 25px;
+}
+
+.booking-banner-copy p {
+  margin: 0;
+  color: #ccfbf1;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.booking-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  background: #ffffff;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+/* Preview FAQ */
+.preview-faq-list {
+  display: grid;
+  gap: 8px;
+}
+
+.preview-faq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 11px 14px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.preview-faq-row svg {
+  color: #64748b;
+  flex: 0 0 auto;
+}
+
+/* Preview Articles */
+.preview-articles {
+  background: #f8fafc;
+}
+
+.preview-article-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-article-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #ffffff;
+}
+
+.article-tag {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.preview-article-card strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.preview-article-card small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Preview Contact Footer */
+.preview-contact {
+  display: grid;
+  gap: 10px;
+  padding: 26px 36px;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.preview-contact-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.contact-info-block {
+  display: grid;
+  gap: 8px;
+}
+
+.contact-info-block h2 {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.contact-line {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #cbd5e1;
+  font-size: 12.5px;
+}
+
+.contact-line svg {
+  color: #5eead4;
+  flex: 0 0 auto;
+}
+
+.contact-hotline-card {
+  display: grid;
+  gap: 4px;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: rgba(13, 148, 136, 0.16);
+}
+
+.contact-hotline-card span {
+  color: #99f6e4;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hotline-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-generic small {
+  color: var(--builder-preview-primary, #0d9488);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Responsive layout inside preview when Mobile breakpoint is active */
+.preview-page--mobile .selected-section-pill {
+  position: static;
+  top: auto;
+  right: auto;
+  justify-self: start;
+  width: fit-content;
+  margin-bottom: 8px;
+}
+
+.preview-page--mobile .preview-page__nav {
+  padding: 8px 14px;
+}
+
+.preview-page--mobile .preview-brand-logo {
+  height: 32px;
+  max-width: 215px;
+}
+
+.preview-page--mobile .preview-hero {
+  padding: 28px 16px 24px;
+}
+
+.preview-page--mobile .preview-hero h2 {
+  font-size: 21px;
+  line-height: 28px;
+}
+
+.preview-page--mobile .preview-services,
+.preview-page--mobile .preview-doctors,
+.preview-page--mobile .preview-stats,
+.preview-page--mobile .preview-reviews,
+.preview-page--mobile .preview-booking-banner,
+.preview-page--mobile .preview-faq,
+.preview-page--mobile .preview-articles,
+.preview-page--mobile .preview-contact,
+.preview-page--mobile .preview-generic {
+  padding: 20px 16px;
+}
+
+.preview-page--mobile .preview-service-grid,
+.preview-page--mobile .preview-doctor-grid,
+.preview-page--mobile .preview-stats-grid,
+.preview-page--mobile .preview-review-grid,
+.preview-page--mobile .preview-article-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Cột phải: Bảng Thuộc tính (368px desktop) */
+.property-panel {
+  border-left: 1px solid #e2e8f0;
+}
+
+.property-panel__header {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.property-tabs {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.property-tabs button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  height: 40px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 10px;
+  background: transparent;
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.property-tabs button:hover {
+  color: #0f172a;
+}
+
 .property-tabs button.is-active {
-  border-color: #0D9488;
-  color: #0F766E;
+  border-color: #0d9488;
+  color: #0f766e;
   font-weight: 700;
 }
 
@@ -1921,7 +3310,7 @@ async function handlePreview() {
 }
 
 .property-kicker {
-  color: #0F766E;
+  color: #0f766e;
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1936,8 +3325,8 @@ async function handlePreview() {
 
 .property-field > span,
 .toggle-field span {
-  color: #0F172A;
-  font-size: 12px;
+  color: #0f172a;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -1946,22 +3335,29 @@ async function handlePreview() {
 .toggle-field {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #CBD5E1;
-  border-radius: 9px;
-  background: #FFFFFF;
-  color: #0F172A;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
   font: inherit;
   font-size: 13px;
 }
 
+.property-field input:focus,
+.property-field textarea:focus {
+  outline: none;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.18);
+}
+
 .property-field input {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 12px;
 }
 
 .property-field textarea {
   padding: 9px 12px;
-  line-height: 19px;
+  line-height: 20px;
   resize: vertical;
 }
 
@@ -1974,12 +3370,12 @@ async function handlePreview() {
 
 .color-picker {
   padding: 2px !important;
-  height: 38px;
+  height: 40px;
   cursor: pointer;
 }
 
 .toggle-field {
-  min-height: 38px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1988,22 +3384,42 @@ async function handlePreview() {
 }
 
 .toggle-field i {
-  width: 34px;
-  height: 19px;
+  width: 36px;
+  height: 20px;
   border-radius: 999px;
-  background: #CBD5E1;
+  background: #cbd5e1;
+  position: relative;
+  transition: background-color 150ms ease;
+}
+
+.toggle-field i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform 150ms ease;
 }
 
 .toggle-field i.is-on {
-  background: #0D9488;
+  background: #0d9488;
+}
+
+.toggle-field i.is-on::after {
+  transform: translateX(16px);
 }
 
 .builder-footer {
+  min-height: 38px;
   justify-content: space-between;
-  gap: 16px;
-  border-top: 1px solid #E2E8F0;
-  padding: 0 16px;
-  background: #FFFFFF;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-top: 1px solid #e2e8f0;
+  padding: 8px 16px;
+  background: #ffffff;
 }
 
 .builder-footer span {
@@ -2015,37 +3431,154 @@ async function handlePreview() {
   font-weight: 500;
 }
 
-.builder-footer strong {
-  color: #0F766E;
-  font-size: 12px;
-  font-weight: 700;
+.footer-status-icon {
+  color: #0d9488;
+  flex: 0 0 auto;
 }
 
-@media (max-width: 1180px) {
-  .builder-admin-bar {
-    flex-wrap: wrap;
-  }
+.builder-footer strong {
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 
+@media (max-width: 1280px) {
+  .builder-body:not(.is-compact-viewport) {
+    grid-template-columns: 288px minmax(0, 1fr) 336px;
+  }
+}
+
+@media (max-width: 1120px) {
   .builder-topbar {
-    grid-template-columns: 1fr;
-    padding: 12px 16px;
-  }
-
-  .builder-body {
     grid-template-columns: minmax(0, 1fr);
-    overflow: auto;
+    padding: 10px 14px;
   }
 
+  .builder-topbar__center {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 899px) {
+  .section-rail,
   .property-panel {
+    border-right: 0;
     border-left: 0;
-    border-top: 1px solid #E2E8F0;
+    overflow: visible;
+  }
+
+  .canvas-stage {
+    padding: 12px;
+    overflow: visible;
+  }
+
+  .selected-section-pill {
+    position: static;
+    top: auto;
+    right: auto;
+    justify-self: start;
+    width: fit-content;
+    margin-bottom: 8px;
+  }
+
+  .preview-viewport,
+  .preview-page {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    transform: none !important;
   }
 }
 
 @media (max-width: 640px) {
-  .builder-breadcrumb,
-  .bar-divider {
+  .builder-admin-bar {
+    padding: 8px 12px;
+  }
+
+  .builder-admin-bar__row {
+    gap: 6px;
+  }
+
+  .builder-admin-bar__left,
+  .builder-admin-bar__right {
+    gap: 6px;
+  }
+
+  .label-full,
+  .bar-divider,
+  .builder-breadcrumb--desktop {
     display: none;
+  }
+
+  .label-short {
+    display: inline;
+  }
+
+  .builder-breadcrumb--mobile {
+    display: flex;
+  }
+
+  .admin-back-btn,
+  .admin-drawer-btn,
+  .admin-external-btn {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .builder-topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .tenant-switcher {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .tenant-title-group {
+    width: 100%;
+  }
+
+  .tenant-switcher strong {
+    max-width: none;
+    font-size: 13px;
+  }
+
+  .tenant-status-pills {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .draft-pill--compact {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+
+  .builder-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .secondary-action--preview {
+    display: none;
+  }
+
+  .secondary-action,
+  .primary-action {
+    min-height: 44px;
+  }
+
+  .property-tabs button {
+    padding: 0 6px;
+    font-size: 12px;
   }
 }
 </style>

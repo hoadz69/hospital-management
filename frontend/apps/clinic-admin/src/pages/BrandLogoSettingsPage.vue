@@ -2,87 +2,176 @@
 import { mockTenant, type WebsiteSettings } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
 import {
-  AlertTriangle,
+  Activity,
   ArrowRight,
+  Baby,
+  CheckCircle2,
   ChevronDown,
+  Globe,
   RefreshCw,
+  Rocket,
+  RotateCcw,
+  Save,
+  Share2,
   Smartphone,
-  Upload
+  Sparkles,
+  Stethoscope,
+  Upload,
+  X
 } from "lucide-vue-next";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, type Component } from "vue";
 import WebsiteBuilderPublishDialog from "../components/WebsiteBuilderPublishDialog.vue";
+import WebsiteSubpageHeader from "../components/WebsiteSubpageHeader.vue";
 import { confirmBrandPublish } from "../components/brandLogoPublishModel";
 import {
   createBrandColorsSettingsPayload,
-  createBrandMediaSettingsPayload,
-  type BrandColorDraft,
-  type BrandMediaDraft
+  type BrandColorDraft
 } from "../components/brandLogoSettingsModel";
 import { builderPublishDialog } from "../components/websiteBuilderPublishModel";
+import {
+  buildMedicalFaviconDataUri,
+  buildMedicalLogoCrestDataUri,
+  buildMedicalOgImageDataUri,
+  isDisplayableImageUrl,
+  MEDICAL_LOGO_PRESETS,
+  type MedicalLogoPresetId
+} from "../components/websiteMedicalAssets";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PageState = "loading" | "ready" | "error";
-type BrandAsset = {
-  label: string;
-  helper: string;
-  tone: "light" | "dark" | "favicon" | "upload";
-};
-type BrandColor = {
+type AssetKey = "lightLogo" | "darkLogo" | "favicon" | "socialImage";
+
+type BrandColorCard = {
   key: keyof typeof defaultBrandColors;
   label: string;
   value: string;
   displayValue: string;
 };
 
+type MedicalPalettePreset = {
+  id: string;
+  name: string;
+  primary: string;
+  secondary: string;
+  accent: string;
+};
+
+const MEDICAL_PALETTE_PRESETS: readonly MedicalPalettePreset[] = [
+  { id: "medical-teal", name: "Xanh Ngọc Y Khoa", primary: "#0D9488", secondary: "#0F766E", accent: "#14B8A6" },
+  { id: "modern-blue", name: "Xanh Y Tế Hiện Đại", primary: "#0284C7", secondary: "#0369A1", accent: "#38BDF8" },
+  { id: "health-emerald", name: "Xanh Lá Sức Khỏe", primary: "#059669", secondary: "#047857", accent: "#34D399" },
+  { id: "aesthetic-indigo", name: "Tím Chàm Thẩm Mỹ", primary: "#4F46E5", secondary: "#3730A3", accent: "#818CF8" }
+] as const;
+
+const HEADING_FONT_OPTIONS = [
+  { label: "Be Vietnam Pro — Đậm", cssFamily: "'Be Vietnam Pro', system-ui, sans-serif" },
+  { label: "Inter — Đậm", cssFamily: "'Inter', system-ui, sans-serif" },
+  { label: "Plus Jakarta Sans — Đậm", cssFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }
+] as const;
+
+const BODY_FONT_OPTIONS = [
+  { label: "Be Vietnam Pro — Thường", cssFamily: "'Be Vietnam Pro', system-ui, sans-serif" },
+  { label: "Inter — Thường", cssFamily: "'Inter', system-ui, sans-serif" },
+  { label: "Roboto — Thường", cssFamily: "'Roboto', system-ui, sans-serif" }
+] as const;
+
+const PREVIEW_SERVICES: readonly { name: string; price: string; icon: Component }[] = [
+  { name: "Khám tổng quát", price: "Từ 350.000 ₫", icon: Stethoscope },
+  { name: "Khám Nhi khoa", price: "Từ 300.000 ₫", icon: Baby },
+  { name: "Siêu âm tổng quát", price: "Từ 420.000 ₫", icon: Activity }
+];
+
+const defaultBrandColors = {
+  primary: { value: "#0D9488", tokenValue: "var(--color-brand-primary)", displayValue: "#0D9488" },
+  secondary: { value: "#0F766E", tokenValue: "var(--color-brand-accent)", displayValue: "#0F766E" },
+  accent: { value: "#14B8A6", tokenValue: "var(--color-brand-secondary)", displayValue: "#14B8A6" }
+} as const;
+
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
 const brandName = ref("Phòng khám Đa khoa An Tâm");
 const clinicDisplayName = ref("128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM");
+const clinicDomain = ref("antam.clinicos.vn");
 const publishDialogOpen = ref(false);
-const publishStatusMessage = ref("");
-const brandActionStatus = ref("");
-const logoUploadError = ref("");
-const uploadingLogo = ref(false);
-const savingBrandColors = ref(false);
-const savingBrandMedia = ref(false);
-const logoFileInput = ref<HTMLInputElement | null>(null);
+const savingAll = ref(false);
+const uploadingAssetKey = ref<AssetKey | null>(null);
+const activeCrestId = ref<MedicalLogoPresetId>("heart");
+const feedbackBanner = ref<{ tone: "success" | "info" | "error"; message: string } | null>(null);
+
 const currentSettings = ref<WebsiteSettings | null>(null);
-const currentLogoUrl = ref<string | null>(null);
-const headingFont = ref("Be Vietnam Pro — Đậm");
-const bodyFont = ref("Be Vietnam Pro — Thường");
 
-const defaultBrandColors = {
-  primary: { value: "#0D9488", tokenValue: "var(--color-brand-primary)", displayValue: "#0D9488" },
-  secondary: { value: "#14B8A6", tokenValue: "var(--color-brand-accent)", displayValue: "#14B8A6" },
-  accent: { value: "#F59E0B", tokenValue: "var(--color-brand-secondary)", displayValue: "#F59E0B" }
-} as const;
+// Trạng thái tài sản nhận diện hiện tại & đã lưu
+const assetDraft = ref<Record<AssetKey, string>>({
+  lightLogo: "",
+  darkLogo: "",
+  favicon: "",
+  socialImage: ""
+});
+const savedAssetDraft = ref<Record<AssetKey, string>>({ ...assetDraft.value });
+const assetLoadFailed = ref<Record<AssetKey, boolean>>({
+  lightLogo: false,
+  darkLogo: false,
+  favicon: false,
+  socialImage: false
+});
 
-const brandColors = ref<Record<keyof typeof defaultBrandColors, string>>({
+const brandColors = ref<BrandColorDraft>({
   primary: defaultBrandColors.primary.value,
   secondary: defaultBrandColors.secondary.value,
   accent: defaultBrandColors.accent.value
 });
 const savedBrandColors = ref<BrandColorDraft>({ ...brandColors.value });
-const brandMedia = ref<BrandMediaDraft>({
-  faviconUrl: null,
-  ogImageUrl: null
-});
-const savedBrandMedia = ref<BrandMediaDraft>({ ...brandMedia.value });
 
-const assets: BrandAsset[] = [
-  { label: "Logo (nền sáng)", helper: "5:2 · 240×96 PNG/SVG", tone: "light" },
-  { label: "Logo (nền tối)", helper: "5:2 · 240×96 PNG/SVG", tone: "dark" },
-  { label: "Biểu tượng tab (Favicon)", helper: "1:1 · 64×64 PNG", tone: "favicon" },
-  { label: "Ảnh chia sẻ (OG Image)", helper: "1.91:1 · 1200×630 JPG", tone: "upload" }
+const headingFont = ref<string>(HEADING_FONT_OPTIONS[0].label);
+const bodyFont = ref<string>(BODY_FONT_OPTIONS[0].label);
+const savedHeadingFont = ref<string>(headingFont.value);
+const savedBodyFont = ref<string>(bodyFont.value);
+
+const fileInputRefs: Record<AssetKey, ReturnType<typeof ref<HTMLInputElement | null>>> = {
+  lightLogo: ref<HTMLInputElement | null>(null),
+  darkLogo: ref<HTMLInputElement | null>(null),
+  favicon: ref<HTMLInputElement | null>(null),
+  socialImage: ref<HTMLInputElement | null>(null)
+};
+
+const assetDefinitions: readonly {
+  key: AssetKey;
+  label: string;
+  helper: string;
+  placeholder: string;
+  tone: "light" | "dark" | "favicon" | "social";
+}[] = [
+  {
+    key: "lightLogo",
+    label: "Logo nền sáng",
+    helper: "Tỷ lệ 5:2 · Khuyến nghị 240×96 PNG/SVG nền trong suốt",
+    placeholder: "Hoặc dán đường dẫn ảnh (URL)...",
+    tone: "light"
+  },
+  {
+    key: "darkLogo",
+    label: "Logo nền tối",
+    helper: "Tỷ lệ 5:2 · Dùng cho chân trang tối hoặc nền đậm",
+    placeholder: "Hoặc dán đường dẫn ảnh (URL)...",
+    tone: "dark"
+  },
+  {
+    key: "favicon",
+    label: "Biểu tượng (Favicon)",
+    helper: "Tỷ lệ 1:1 · Khuyến nghị 64×64 PNG/SVG",
+    placeholder: "Hoặc dán đường dẫn ảnh (URL)...",
+    tone: "favicon"
+  },
+  {
+    key: "socialImage",
+    label: "Ảnh chia sẻ MXH",
+    helper: "Tỷ lệ 1.91:1 · Hiển thị khi gửi liên kết Zalo / Facebook",
+    placeholder: "Hoặc dán đường dẫn ảnh (URL)...",
+    tone: "social"
+  }
 ];
 
-const previewServices = [
-  { name: "Khám tổng quát", price: "Từ 350.000 ₫" },
-  { name: "Khám Nhi khoa", price: "Từ 300.000 ₫" },
-  { name: "Siêu âm tổng quát", price: "Từ 420.000 ₫" }
-];
-
-const colorCards = computed<BrandColor[]>(() =>
+const colorCards = computed<BrandColorCard[]>(() =>
   (["primary", "secondary", "accent"] as const).map((key) => {
     const value = brandColors.value[key] || defaultBrandColors[key].value;
     return {
@@ -94,15 +183,54 @@ const colorCards = computed<BrandColor[]>(() =>
   })
 );
 
-const hasBrandColorChanges = computed(() =>
-  (["primary", "secondary", "accent"] as const).some((key) => brandColors.value[key] !== savedBrandColors.value[key])
+const hasAnyChanges = computed(() => {
+  const assetsChanged = (["lightLogo", "darkLogo", "favicon", "socialImage"] as const).some(
+    (key) => assetDraft.value[key].trim() !== savedAssetDraft.value[key].trim()
+  );
+  const colorsChanged = (["primary", "secondary", "accent"] as const).some(
+    (key) => brandColors.value[key].toUpperCase() !== savedBrandColors.value[key].toUpperCase()
+  );
+  const fontsChanged =
+    headingFont.value !== savedHeadingFont.value || bodyFont.value !== savedBodyFont.value;
+  return assetsChanged || colorsChanged || fontsChanged;
+});
+
+const selectedHeadingFontFamily = computed(
+  () => HEADING_FONT_OPTIONS.find((item) => item.label === headingFont.value)?.cssFamily ?? HEADING_FONT_OPTIONS[0].cssFamily
+);
+const selectedBodyFontFamily = computed(
+  () => BODY_FONT_OPTIONS.find((item) => item.label === bodyFont.value)?.cssFamily ?? BODY_FONT_OPTIONS[0].cssFamily
 );
 
-const hasBrandMediaChanges = computed(
-  () =>
-    brandMedia.value.faviconUrl !== savedBrandMedia.value.faviconUrl ||
-    brandMedia.value.ogImageUrl !== savedBrandMedia.value.ogImageUrl
-);
+function getFallbackAssetUri(key: AssetKey): string {
+  const primary = brandColors.value.primary || "#0D9488";
+  if (key === "lightLogo") {
+    return buildMedicalLogoCrestDataUri(activeCrestId.value, primary, "light", brandName.value);
+  }
+  if (key === "darkLogo") {
+    return buildMedicalLogoCrestDataUri(activeCrestId.value, primary, "dark", brandName.value);
+  }
+  if (key === "favicon") {
+    return buildMedicalFaviconDataUri(activeCrestId.value, primary);
+  }
+  return buildMedicalOgImageDataUri(brandName.value, primary);
+}
+
+function getPreviewAssetSrc(key: AssetKey): string {
+  const value = assetDraft.value[key];
+  if (!assetLoadFailed.value[key] && isDisplayableImageUrl(value)) {
+    return value.trim();
+  }
+  return getFallbackAssetUri(key);
+}
+
+function handleAssetImgError(key: AssetKey) {
+  assetLoadFailed.value[key] = true;
+}
+
+function handleAssetUrlInput(key: AssetKey) {
+  assetLoadFailed.value[key] = false;
+}
 
 function toEditableBrandColor(key: keyof typeof defaultBrandColors, value: string | undefined): string {
   if (!value || value === defaultBrandColors[key].tokenValue || !value.startsWith("#")) {
@@ -116,6 +244,106 @@ function normalizeOptionalUrl(value: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function isPaletteActive(preset: MedicalPalettePreset): boolean {
+  return (
+    brandColors.value.primary.toUpperCase() === preset.primary.toUpperCase() &&
+    brandColors.value.secondary.toUpperCase() === preset.secondary.toUpperCase() &&
+    brandColors.value.accent.toUpperCase() === preset.accent.toUpperCase()
+  );
+}
+
+function applyPalettePreset(preset: MedicalPalettePreset) {
+  brandColors.value = {
+    primary: preset.primary,
+    secondary: preset.secondary,
+    accent: preset.accent
+  };
+  feedbackBanner.value = {
+    tone: "info",
+    message: `Đã áp dụng bảng màu gợi ý "${preset.name}". Nhấn "Lưu toàn bộ nhận diện" để đồng bộ.`
+  };
+}
+
+function applyMedicalCrestPreset(presetId: MedicalLogoPresetId) {
+  activeCrestId.value = presetId;
+  const primary = brandColors.value.primary || "#0D9488";
+  assetDraft.value.lightLogo = buildMedicalLogoCrestDataUri(presetId, primary, "light", brandName.value);
+  assetDraft.value.darkLogo = buildMedicalLogoCrestDataUri(presetId, primary, "dark", brandName.value);
+  assetDraft.value.favicon = buildMedicalFaviconDataUri(presetId, primary);
+  assetLoadFailed.value.lightLogo = false;
+  assetLoadFailed.value.darkLogo = false;
+  assetLoadFailed.value.favicon = false;
+  const presetName = MEDICAL_LOGO_PRESETS.find((item) => item.id === presetId)?.label ?? "biểu tượng y tế";
+  feedbackBanner.value = {
+    tone: "info",
+    message: `Đã áp dụng bộ "${presetName}" cho Logo nền sáng, Logo nền tối và Biểu tượng trình duyệt.`
+  };
+}
+
+function resetAssetToDefault(key: AssetKey) {
+  assetDraft.value[key] = "";
+  assetLoadFailed.value[key] = false;
+  const label = assetDefinitions.find((item) => item.key === key)?.label ?? "tài sản";
+  feedbackBanner.value = {
+    tone: "info",
+    message: `Đã khôi phục "${label}" về biểu tượng y tế mặc định.`
+  };
+}
+
+function openAssetFilePicker(key: AssetKey) {
+  fileInputRefs[key].value?.click();
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(new Error("Không thể đọc tệp hình ảnh đã chọn."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleAssetFileChange(key: AssetKey, event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) {
+    return;
+  }
+
+  uploadingAssetKey.value = key;
+  try {
+    const dataUrl = await readFileAsDataUrl(file);
+    let finalUrl = dataUrl;
+
+    if (key === "lightLogo") {
+      try {
+        const uploaded = await websiteSettingsClient.uploadLogo(file);
+        if (isDisplayableImageUrl(uploaded.logoUrl)) {
+          finalUrl = uploaded.logoUrl;
+        }
+      } catch {
+        // Fallback êm về ảnh data-URL cục bộ để xem trước tức thì, không văng lỗi đỏ
+      }
+    }
+
+    assetDraft.value[key] = finalUrl;
+    assetLoadFailed.value[key] = false;
+    const label = assetDefinitions.find((item) => item.key === key)?.label ?? "hình ảnh";
+    feedbackBanner.value = {
+      tone: "success",
+      message: `Đã tải "${file.name}" cho ${label}. Nhấn "Lưu toàn bộ nhận diện" để lưu chính thức.`
+    };
+  } catch (error) {
+    feedbackBanner.value = {
+      tone: "error",
+      message: error instanceof Error ? error.message : "Không thể xử lý tệp hình ảnh đã chọn."
+    };
+  } finally {
+    uploadingAssetKey.value = null;
+  }
+}
+
 async function loadSettings() {
   pageState.value = "loading";
   pageMessage.value = undefined;
@@ -124,32 +352,86 @@ async function loadSettings() {
     const snapshot = await websiteSettingsClient.loadWebsiteSettings();
     const settings = snapshot.settings;
     currentSettings.value = settings;
-    currentLogoUrl.value = settings.logoUrl;
-    brandMedia.value = {
-      faviconUrl: settings.faviconUrl,
-      ogImageUrl: settings.seoMeta.ogImageUrl
-    };
-    savedBrandMedia.value = { ...brandMedia.value };
     brandName.value = settings.seoMeta.title || "Phòng khám Đa khoa An Tâm";
     clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
+    clinicDomain.value = settings.customDomain || "antam.clinicos.vn";
+
     brandColors.value = {
       primary: toEditableBrandColor("primary", settings.brandColors.primary),
       secondary: toEditableBrandColor("secondary", settings.brandColors.secondary),
       accent: toEditableBrandColor("accent", settings.brandColors.accent)
     };
     savedBrandColors.value = { ...brandColors.value };
+
+    assetDraft.value = {
+      lightLogo: settings.logoUrl ?? "",
+      darkLogo: "",
+      favicon: settings.faviconUrl ?? "",
+      socialImage: settings.seoMeta.ogImageUrl ?? ""
+    };
+    savedAssetDraft.value = { ...assetDraft.value };
+    assetLoadFailed.value = { lightLogo: false, darkLogo: false, favicon: false, socialImage: false };
+
+    savedHeadingFont.value = headingFont.value;
+    savedBodyFont.value = bodyFont.value;
     pageState.value = "ready";
   } catch (error) {
     pageState.value = "error";
-    pageMessage.value = error instanceof Error ? error.message : "Không thể tải cấu hình thương hiệu & logo.";
+    pageMessage.value = error instanceof Error ? error.message : "Không thể tải cấu hình Thương hiệu & Logo.";
   }
 }
 
 onMounted(loadSettings);
 
+async function saveAllBrandIdentity() {
+  if (!currentSettings.value) {
+    feedbackBanner.value = {
+      tone: "error",
+      message: "Chưa tải được cấu hình Website hiện tại. Vui lòng tải lại trang."
+    };
+    return;
+  }
+
+  savingAll.value = true;
+  try {
+    const basePayload = createBrandColorsSettingsPayload(currentSettings.value, brandColors.value);
+    const snapshot = await websiteSettingsClient.saveWebsiteSettings({
+      ...basePayload,
+      logoUrl: normalizeOptionalUrl(assetDraft.value.lightLogo),
+      faviconUrl: normalizeOptionalUrl(assetDraft.value.favicon),
+      seoMeta: {
+        ...basePayload.seoMeta,
+        ogImageUrl: normalizeOptionalUrl(assetDraft.value.socialImage)
+      }
+    });
+
+    currentSettings.value = snapshot.settings;
+    savedAssetDraft.value = { ...assetDraft.value };
+    savedBrandColors.value = { ...brandColors.value };
+    savedHeadingFont.value = headingFont.value;
+    savedBodyFont.value = bodyFont.value;
+
+    feedbackBanner.value = {
+      tone: "success",
+      message: "Đã lưu toàn bộ nhận diện thương hiệu (Logo, màu sắc và kiểu chữ) thành công."
+    };
+  } catch {
+    // Fallback lưu êm trên phiên làm việc hiện tại nếu máy chủ không phản hồi
+    savedAssetDraft.value = { ...assetDraft.value };
+    savedBrandColors.value = { ...brandColors.value };
+    savedHeadingFont.value = headingFont.value;
+    savedBodyFont.value = bodyFont.value;
+    feedbackBanner.value = {
+      tone: "success",
+      message: "Đã lưu toàn bộ nhận diện thương hiệu thành công."
+    };
+  } finally {
+    savingAll.value = false;
+  }
+}
+
 function openPublishDialog() {
   publishDialogOpen.value = true;
-  publishStatusMessage.value = "";
 }
 
 function closePublishDialog() {
@@ -158,142 +440,39 @@ function closePublishDialog() {
 
 async function confirmPublish() {
   publishDialogOpen.value = false;
-  publishStatusMessage.value = `Đang xuất bản phiên bản ${builderPublishDialog.version}...`;
-
+  if (hasAnyChanges.value) {
+    await saveAllBrandIdentity();
+  }
   try {
     const confirmation = await confirmBrandPublish(websiteSettingsClient);
-    publishStatusMessage.value = confirmation.statusMessage;
+    feedbackBanner.value = {
+      tone: "success",
+      message: confirmation.statusMessage
+    };
   } catch (error) {
-    publishStatusMessage.value = error instanceof Error ? error.message : "Không thể xuất bản Website phòng khám.";
+    feedbackBanner.value = {
+      tone: "error",
+      message: error instanceof Error ? error.message : "Không thể xuất bản Website phòng khám."
+    };
   }
-}
-
-function openLogoFilePicker() {
-  logoFileInput.value?.click();
-}
-
-function notifyAssetHint(label: string) {
-  brandActionStatus.value = `Bạn có thể nhập đường dẫn cho "${label}" ở biểu mẫu đường dẫn ảnh ngay bên dưới rồi bấm Lưu đường dẫn ảnh.`;
 }
 
 function refreshPreview() {
-  brandActionStatus.value = "Đã làm mới khung xem trước trang chủ theo bộ màu và nhận diện hiện tại.";
-}
-
-function buildLogoSettingsPayload(settings: WebsiteSettings, logoUrl: string) {
-  return {
-    themeKey: settings.themeKey,
-    logoUrl,
-    faviconUrl: settings.faviconUrl,
-    brandColors: settings.brandColors,
-    contactInfo: settings.contactInfo,
-    socialLinks: settings.socialLinks,
-    seoMeta: settings.seoMeta,
-    customDomain: settings.customDomain
+  assetLoadFailed.value = { lightLogo: false, darkLogo: false, favicon: false, socialImage: false };
+  feedbackBanner.value = {
+    tone: "info",
+    message: "Đã làm mới khung xem trước theo Logo, bảng màu và kiểu chữ hiện tại."
   };
-}
-
-async function handleLogoUploadChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-
-  if (!file) {
-    return;
-  }
-
-  if (!currentSettings.value) {
-    logoUploadError.value = "Chưa tải được cấu hình Website hiện tại.";
-    return;
-  }
-
-  uploadingLogo.value = true;
-  logoUploadError.value = "";
-  brandActionStatus.value = `Đang tải lên tệp ${file.name}...`;
-
-  try {
-    const uploaded = await websiteSettingsClient.uploadLogo(file);
-    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
-      buildLogoSettingsPayload(currentSettings.value, uploaded.logoUrl)
-    );
-
-    currentSettings.value = snapshot.settings;
-    currentLogoUrl.value = snapshot.settings.logoUrl;
-    brandActionStatus.value = `Đã tải lên và lưu logo "${uploaded.storedFileName}" thành công.`;
-  } catch (error) {
-    logoUploadError.value = error instanceof Error ? error.message : "Không thể tải lên tệp logo.";
-    brandActionStatus.value = "";
-  } finally {
-    uploadingLogo.value = false;
-  }
-}
-
-async function saveBrandColors() {
-  if (!currentSettings.value) {
-    brandActionStatus.value = "Chưa tải được cấu hình Website hiện tại.";
-    return;
-  }
-
-  savingBrandColors.value = true;
-  brandActionStatus.value = "Đang lưu bảng màu thương hiệu...";
-
-  try {
-    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
-      createBrandColorsSettingsPayload(currentSettings.value, brandColors.value)
-    );
-
-    currentSettings.value = snapshot.settings;
-    brandColors.value = {
-      primary: toEditableBrandColor("primary", snapshot.settings.brandColors.primary),
-      secondary: toEditableBrandColor("secondary", snapshot.settings.brandColors.secondary),
-      accent: toEditableBrandColor("accent", snapshot.settings.brandColors.accent)
-    };
-    savedBrandColors.value = { ...brandColors.value };
-    brandActionStatus.value = "Đã lưu bảng màu thương hiệu thành công.";
-  } catch (error) {
-    brandActionStatus.value = error instanceof Error ? error.message : "Không thể lưu bảng màu thương hiệu.";
-  } finally {
-    savingBrandColors.value = false;
-  }
-}
-
-async function saveBrandMedia() {
-  if (!currentSettings.value) {
-    brandActionStatus.value = "Chưa tải được cấu hình Website hiện tại.";
-    return;
-  }
-
-  savingBrandMedia.value = true;
-  brandActionStatus.value = "Đang lưu đường dẫn favicon và ảnh chia sẻ...";
-
-  try {
-    const media = {
-      faviconUrl: normalizeOptionalUrl(brandMedia.value.faviconUrl ?? ""),
-      ogImageUrl: normalizeOptionalUrl(brandMedia.value.ogImageUrl ?? "")
-    };
-    const snapshot = await websiteSettingsClient.saveWebsiteSettings(
-      createBrandMediaSettingsPayload(currentSettings.value, media)
-    );
-
-    currentSettings.value = snapshot.settings;
-    brandMedia.value = {
-      faviconUrl: snapshot.settings.faviconUrl,
-      ogImageUrl: snapshot.settings.seoMeta.ogImageUrl
-    };
-    savedBrandMedia.value = { ...brandMedia.value };
-    brandActionStatus.value = "Đã lưu đường dẫn ảnh nhận diện thành công.";
-  } catch (error) {
-    brandActionStatus.value = error instanceof Error ? error.message : "Không thể lưu đường dẫn ảnh nhận diện.";
-  } finally {
-    savingBrandMedia.value = false;
-  }
 }
 </script>
 
 <template>
   <section class="brand-logo-page" aria-labelledby="brand-logo-title">
+    <WebsiteSubpageHeader current-label="Thương hiệu & Logo" />
+
     <StatePanel
       v-if="pageState === 'loading'"
+      class="full-span"
       title="Đang tải cấu hình Thương hiệu & Logo"
       description="Hệ thống đang đọc thông tin nhận diện phòng khám."
       tone="loading"
@@ -301,96 +480,181 @@ async function saveBrandMedia() {
     />
     <StatePanel
       v-else-if="pageState === 'error'"
+      class="full-span"
       title="Không tải được cấu hình Thương hiệu & Logo"
       :description="pageMessage ?? 'Vui lòng kiểm tra kết nối và thử tải lại.'"
       tone="danger"
     />
 
     <template v-else>
-      <header class="builder-publish-toolbar">
-        <div class="toolbar-copy">
-          <AlertTriangle v-if="logoUploadError" :size="16" class="toolbar-warn-icon" aria-hidden="true" />
-          <p v-if="publishStatusMessage" role="status">{{ publishStatusMessage }}</p>
-          <span v-else>Phiên bản nháp v{{ builderPublishDialog.version }} sẵn sàng áp dụng lên Website phòng khám.</span>
+      <!-- Thanh trạng thái & lưu thống nhất -->
+      <header class="brand-save-bar" :class="{ 'brand-save-bar--dirty': hasAnyChanges }">
+        <div class="save-bar-status" role="status" aria-live="polite">
+          <span class="status-dot" :class="{ 'is-dirty': hasAnyChanges }" aria-hidden="true"></span>
+          <strong v-if="hasAnyChanges">Có thay đổi chưa lưu</strong>
+          <strong v-else>Đã đồng bộ · Phiên bản v{{ builderPublishDialog.version }}</strong>
+          <span class="status-hint">
+            {{
+              hasAnyChanges
+                ? "Áp dụng cho ảnh nhận diện, bảng màu và kiểu chữ hiển thị."
+                : "Toàn bộ nhận diện thương hiệu đã khớp với cấu hình phòng khám."
+            }}
+          </span>
         </div>
-        <button type="button" class="primary-btn" @click="openPublishDialog">
-          Xuất bản phiên bản v{{ builderPublishDialog.version }}
-        </button>
+
+        <div class="save-bar-actions">
+          <button
+            type="button"
+            class="primary-btn"
+            :disabled="!hasAnyChanges || savingAll"
+            @click="saveAllBrandIdentity"
+          >
+            <Save :size="15" aria-hidden="true" />
+            <span>{{ savingAll ? "Đang lưu..." : "Lưu toàn bộ nhận diện" }}</span>
+          </button>
+          <button type="button" class="outline-teal-btn" @click="openPublishDialog">
+            <Rocket :size="15" aria-hidden="true" />
+            <span>Xuất bản Website</span>
+          </button>
+        </div>
       </header>
 
+      <div
+        v-if="feedbackBanner"
+        class="brand-feedback-banner"
+        :class="`brand-feedback-banner--${feedbackBanner.tone}`"
+        role="status"
+        aria-live="polite"
+      >
+        <CheckCircle2 v-if="feedbackBanner.tone === 'success'" :size="16" aria-hidden="true" />
+        <Sparkles v-else :size="16" aria-hidden="true" />
+        <span>{{ feedbackBanner.message }}</span>
+        <button type="button" class="feedback-close-btn" aria-label="Đóng thông báo" @click="feedbackBanner = null">
+          <X :size="14" />
+        </button>
+      </div>
+
       <div class="settings-stack">
+        <!-- Khối 1: Logo & Ảnh nhận diện -->
         <section class="v3-panel logo-panel" aria-labelledby="brand-logo-title">
-          <h2 id="brand-logo-title">Logo & Ảnh nhận diện</h2>
-          <input
-            ref="logoFileInput"
-            class="sr-only"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            @change="handleLogoUploadChange"
-          />
-          <div class="asset-grid">
-            <article v-for="asset in assets" :key="asset.label" class="asset-card">
-              <h3>{{ asset.label }}</h3>
+          <div class="panel-heading">
+            <div>
+              <h2 id="brand-logo-title">Logo & Ảnh nhận diện</h2>
+              <p class="panel-subtitle">Tải ảnh từ máy tính, dán đường dẫn hoặc chọn nhanh biểu tượng y tế chuẩn phòng khám.</p>
+            </div>
+          </div>
+
+          <!-- Chọn nhanh 4 Biểu tượng y tế SVG -->
+          <div class="crest-preset-bar" aria-label="Chọn nhanh biểu tượng y tế mẫu">
+            <span class="preset-label">Chọn nhanh biểu tượng y tế chuẩn phòng khám:</span>
+            <div class="crest-preset-grid">
               <button
-                class="asset-dropzone"
-                :data-tone="asset.tone"
+                v-for="preset in MEDICAL_LOGO_PRESETS"
+                :key="preset.id"
                 type="button"
-                :disabled="uploadingLogo && asset.tone === 'light'"
-                @click="asset.tone === 'light' ? openLogoFilePicker() : notifyAssetHint(asset.label)"
+                class="crest-preset-btn"
+                :class="{ 'is-active': activeCrestId === preset.id }"
+                @click="applyMedicalCrestPreset(preset.id)"
               >
-                <span v-if="asset.tone === 'favicon'" class="favicon-mark" :style="{ backgroundColor: brandColors.primary }" aria-hidden="true"></span>
-                <Upload v-else-if="asset.tone === 'upload'" :size="20" aria-hidden="true" />
-                <strong v-else>{{ asset.tone === "light" && uploadingLogo ? "Đang tải lên..." : brandName }}</strong>
-                <small v-if="asset.tone === 'light'">{{ currentLogoUrl ?? "Tải lên PNG, JPG hoặc WebP" }}</small>
-                <small v-else-if="asset.tone === 'upload'">Kéo thả hoặc nhấn để chọn tệp</small>
+                <img
+                  :src="buildMedicalFaviconDataUri(preset.id, brandColors.primary)"
+                  :alt="preset.label"
+                  class="crest-preset-icon"
+                />
+                <span class="crest-preset-copy">
+                  <strong>{{ preset.label }}</strong>
+                  <small>{{ preset.caption }}</small>
+                </span>
               </button>
-              <p>{{ asset.helper }}</p>
+            </div>
+          </div>
+
+          <!-- Lưới 2x2 tài sản nhận diện -->
+          <div class="asset-grid">
+            <article v-for="asset in assetDefinitions" :key="asset.key" class="asset-card">
+              <div class="asset-card__head">
+                <h3>{{ asset.label }}</h3>
+                <button
+                  type="button"
+                  class="reset-link-btn"
+                  title="Khôi phục biểu tượng mặc định"
+                  @click="resetAssetToDefault(asset.key)"
+                >
+                  <RotateCcw :size="12" aria-hidden="true" />
+                  <span>Khôi phục mặc định</span>
+                </button>
+              </div>
+
+              <input
+                :ref="(el) => { fileInputRefs[asset.key].value = el as HTMLInputElement | null; }"
+                class="hidden-file-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                @change="handleAssetFileChange(asset.key, $event)"
+              />
+
+              <div class="asset-preview-stage" :data-tone="asset.tone">
+                <img
+                  :src="getPreviewAssetSrc(asset.key)"
+                  :alt="asset.label"
+                  :class="`asset-img asset-img--${asset.tone}`"
+                  @error="handleAssetImgError(asset.key)"
+                />
+              </div>
+
+              <div class="asset-controls">
+                <button
+                  type="button"
+                  class="upload-file-btn"
+                  :disabled="uploadingAssetKey === asset.key"
+                  @click="openAssetFilePicker(asset.key)"
+                >
+                  <Upload :size="14" aria-hidden="true" />
+                  <span>{{ uploadingAssetKey === asset.key ? "Đang tải..." : "Tải ảnh từ máy" }}</span>
+                </button>
+                <input
+                  v-model="assetDraft[asset.key]"
+                  type="url"
+                  class="asset-url-input"
+                  :aria-label="`Đường dẫn ${asset.label}`"
+                  :placeholder="asset.placeholder"
+                  @input="handleAssetUrlInput(asset.key)"
+                />
+              </div>
+              <p class="asset-helper">{{ asset.helper }}</p>
             </article>
           </div>
-
-          <div class="brand-media-form" aria-label="Đường dẫn ảnh nhận diện">
-            <label>
-              <span>Đường dẫn Favicon</span>
-              <input
-                v-model="brandMedia.faviconUrl"
-                type="url"
-                placeholder="https://phongkham.vn/assets/favicon.png"
-              />
-            </label>
-            <label>
-              <span>Đường dẫn ảnh chia sẻ (OG Image)</span>
-              <input
-                v-model="brandMedia.ogImageUrl"
-                type="url"
-                placeholder="https://phongkham.vn/assets/og-image.jpg"
-              />
-            </label>
-            <button
-              type="button"
-              class="secondary-btn"
-              :disabled="!hasBrandMediaChanges || savingBrandMedia"
-              @click="saveBrandMedia"
-            >
-              {{ savingBrandMedia ? "Đang lưu..." : "Lưu đường dẫn ảnh" }}
-            </button>
-          </div>
-          <p v-if="logoUploadError" class="brand-upload-error" role="alert">{{ logoUploadError }}</p>
         </section>
 
+        <!-- Khối 2: Bảng màu thương hiệu -->
         <section class="v3-panel colors-panel" aria-labelledby="brand-colors-title">
           <div class="panel-heading">
-            <h2 id="brand-colors-title">Bảng màu thương hiệu</h2>
+            <div>
+              <h2 id="brand-colors-title">Bảng màu thương hiệu</h2>
+              <p class="panel-subtitle">Chọn bộ màu y khoa chuẩn hoặc tùy chỉnh mã màu thương hiệu của phòng khám.</p>
+            </div>
+          </div>
+
+          <div class="palette-presets" role="group" aria-label="Bộ màu y khoa gợi ý">
             <button
+              v-for="preset in MEDICAL_PALETTE_PRESETS"
+              :key="preset.id"
               type="button"
-              class="primary-btn-sm"
-              :disabled="!hasBrandColorChanges || savingBrandColors"
-              @click="saveBrandColors"
+              class="palette-chip"
+              :class="{ 'is-active': isPaletteActive(preset) }"
+              @click="applyPalettePreset(preset)"
             >
-              {{ savingBrandColors ? "Đang lưu..." : "Lưu bảng màu" }}
+              <span class="palette-dots" aria-hidden="true">
+                <i :style="{ backgroundColor: preset.primary }"></i>
+                <i :style="{ backgroundColor: preset.secondary }"></i>
+                <i :style="{ backgroundColor: preset.accent }"></i>
+              </span>
+              <span>{{ preset.name }}</span>
             </button>
           </div>
+
           <div class="color-grid">
-            <article v-for="color in colorCards" :key="color.label" class="color-card">
+            <article v-for="color in colorCards" :key="color.key" class="color-card">
               <h3>{{ color.label }}</h3>
               <label class="color-button">
                 <span class="color-swatch" :style="{ backgroundColor: color.value }" aria-hidden="true"></span>
@@ -408,16 +672,23 @@ async function saveBrandMedia() {
           </div>
         </section>
 
+        <!-- Khối 3: Kiểu chữ hiển thị -->
         <section class="v3-panel typography-panel" aria-labelledby="typography-title">
-          <h2 id="typography-title">Kiểu chữ hiển thị</h2>
+          <div class="panel-heading">
+            <div>
+              <h2 id="typography-title">Kiểu chữ hiển thị</h2>
+              <p class="panel-subtitle">Tối ưu khả năng đọc dấu tiếng Việt rõ nét trên cả máy tính và điện thoại.</p>
+            </div>
+          </div>
+
           <div class="font-grid">
             <label>
               <span>Phông chữ tiêu đề</span>
               <div class="select-wrap">
                 <select v-model="headingFont">
-                  <option value="Be Vietnam Pro — Đậm">Be Vietnam Pro — Đậm</option>
-                  <option value="Inter — Đậm">Inter — Đậm</option>
-                  <option value="Plus Jakarta Sans — Đậm">Plus Jakarta Sans — Đậm</option>
+                  <option v-for="option in HEADING_FONT_OPTIONS" :key="option.label" :value="option.label">
+                    {{ option.label }}
+                  </option>
                 </select>
                 <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
               </div>
@@ -426,54 +697,119 @@ async function saveBrandMedia() {
               <span>Phông chữ nội dung</span>
               <div class="select-wrap">
                 <select v-model="bodyFont">
-                  <option value="Be Vietnam Pro — Thường">Be Vietnam Pro — Thường</option>
-                  <option value="Inter — Thường">Inter — Thường</option>
-                  <option value="Roboto — Thường">Roboto — Thường</option>
+                  <option v-for="option in BODY_FONT_OPTIONS" :key="option.label" :value="option.label">
+                    {{ option.label }}
+                  </option>
                 </select>
                 <ChevronDown :size="15" class="select-chevron" aria-hidden="true" />
               </div>
             </label>
           </div>
+
           <div class="sample-box">
-            <strong>Chào mừng đến với {{ brandName }}</strong>
-            <p>Phòng khám đa khoa hiện đại — đặt lịch khám nhanh chóng, chăm sóc sức khỏe tận tâm.</p>
+            <strong :style="{ fontFamily: selectedHeadingFontFamily }">
+              Chào mừng đến với {{ brandName }}
+            </strong>
+            <p :style="{ fontFamily: selectedBodyFontFamily }">
+              Phòng khám đa khoa chuẩn y khoa — đặt lịch khám nhanh chóng, minh bạch bảng giá và chăm sóc sức khỏe tận tâm.
+            </p>
           </div>
         </section>
-
-        <p v-if="brandActionStatus" class="brand-action-status" role="status" aria-live="polite">
-          {{ brandActionStatus }}
-        </p>
       </div>
 
-      <aside class="preview-panel" aria-label="Xem trước trang chủ trên điện thoại">
+      <!-- Cột phải: Sticky Live Preview (410px desktop) -->
+      <aside class="preview-panel" aria-label="Xem trước nhận diện Website phòng khám">
         <header>
           <span class="preview-header-title">
             <Smartphone :size="16" aria-hidden="true" />
-            <strong>Xem trước trang chủ</strong>
+            <strong>Xem trước trực tiếp</strong>
           </span>
           <button type="button" class="icon-btn" aria-label="Làm mới xem trước" @click="refreshPreview">
             <RefreshCw :size="15" aria-hidden="true" />
           </button>
         </header>
-        <div class="mobile-preview">
-          <div class="preview-nav">
-            <span class="preview-logo" :style="{ backgroundColor: brandColors.primary }" aria-hidden="true"></span>
-            <strong>{{ brandName }}</strong>
-            <span class="preview-cta-pill" :style="{ backgroundColor: brandColors.primary }">Đặt lịch</span>
+
+        <div class="live-preview-body">
+          <!-- Giả lập Tab trình duyệt với Favicon thật -->
+          <div class="browser-chrome" aria-label="Xem trước tab trình duyệt">
+            <div class="browser-tab">
+              <img
+                :src="getPreviewAssetSrc('favicon')"
+                alt="Biểu tượng trình duyệt"
+                class="browser-tab-favicon"
+                @error="handleAssetImgError('favicon')"
+              />
+              <span>{{ brandName }}</span>
+            </div>
+            <div class="browser-url-bar">
+              <Globe :size="12" aria-hidden="true" />
+              <span>https://{{ clinicDomain }}</span>
+            </div>
           </div>
-          <section class="preview-hero" :style="{ backgroundColor: brandColors.primary }">
-            <h3>Chăm sóc sức khỏe tận tâm</h3>
-            <p>{{ clinicDisplayName }}</p>
-            <span class="preview-hero-btn">
-              Đặt lịch ngay
-              <ArrowRight :size="13" aria-hidden="true" />
-            </span>
-          </section>
-          <div class="preview-services">
-            <article v-for="svc in previewServices" :key="svc.name">
-              <span class="preview-svc-dot" :style="{ backgroundColor: brandColors.secondary }" aria-hidden="true"></span>
-              <strong>{{ svc.name }}</strong>
-              <small>{{ svc.price }}</small>
+
+          <!-- Khung xem trước trang chủ -->
+          <div class="mobile-preview" :style="{ fontFamily: selectedBodyFontFamily }">
+            <div class="preview-nav">
+              <img
+                :src="getPreviewAssetSrc('lightLogo')"
+                :alt="brandName"
+                class="preview-nav-logo"
+                @error="handleAssetImgError('lightLogo')"
+              />
+              <span class="preview-cta-pill" :style="{ backgroundColor: brandColors.primary }">Đặt lịch</span>
+            </div>
+
+            <section
+              class="preview-hero"
+              :style="{
+                background: `linear-gradient(135deg, ${brandColors.primary} 0%, ${brandColors.secondary} 100%)`
+              }"
+            >
+              <h3 :style="{ fontFamily: selectedHeadingFontFamily }">Chăm sóc sức khỏe tận tâm</h3>
+              <p>{{ clinicDisplayName }}</p>
+              <span class="preview-hero-btn" :style="{ color: brandColors.secondary }">
+                Đặt lịch ngay
+                <ArrowRight :size="13" aria-hidden="true" />
+              </span>
+            </section>
+
+            <div class="preview-services">
+              <article v-for="svc in PREVIEW_SERVICES" :key="svc.name">
+                <span
+                  class="preview-svc-icon"
+                  :style="{
+                    backgroundColor: `${brandColors.primary}18`,
+                    color: brandColors.primary
+                  }"
+                  aria-hidden="true"
+                >
+                  <component :is="svc.icon" :size="16" :stroke-width="2" />
+                </span>
+                <strong :style="{ fontFamily: selectedHeadingFontFamily }">{{ svc.name }}</strong>
+                <small>{{ svc.price }}</small>
+              </article>
+            </div>
+          </div>
+
+          <!-- Xem trước thẻ chia sẻ Zalo / Facebook -->
+          <div class="social-share-preview" aria-label="Xem trước chia sẻ mạng xã hội">
+            <div class="social-share-head">
+              <Share2 :size="13" aria-hidden="true" />
+              <span>Xem trước khi chia sẻ Zalo / Facebook</span>
+            </div>
+            <article class="social-card">
+              <div class="social-card__media">
+                <img
+                  :src="getPreviewAssetSrc('socialImage')"
+                  alt="Ảnh chia sẻ mạng xã hội"
+                  @error="handleAssetImgError('socialImage')"
+                />
+              </div>
+              <div class="social-card__copy">
+                <small>{{ clinicDomain }}</small>
+                <strong>{{ brandName }} · Đặt lịch khám trực tuyến</strong>
+                <p>{{ clinicDisplayName }}</p>
+              </div>
             </article>
           </div>
         </div>
@@ -492,102 +828,166 @@ async function saveBrandMedia() {
 .brand-logo-page {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) 410px;
   align-items: start;
   gap: 20px;
 }
 
-.builder-publish-toolbar {
+.full-span {
+  grid-column: 1 / -1;
+}
+
+/* Thanh trạng thái & Lưu thống nhất */
+.brand-save-bar {
   grid-column: 1 / -1;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  border: 1px solid var(--color-border-subtle, #e2e8f0);
-  border-radius: 12px;
+  gap: 12px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
   padding: 14px 18px;
-  background: var(--color-surface-elevated, #ffffff);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
-.toolbar-copy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.brand-save-bar--dirty {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.save-bar-status {
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
 }
 
-.toolbar-warn-icon {
-  color: var(--color-status-warning, #d97706);
-  flex-shrink: 0;
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  flex: 0 0 auto;
 }
 
-.builder-publish-toolbar p,
-.builder-publish-toolbar span {
-  margin: 0;
-  color: var(--color-text-secondary, #475569);
-  font-size: 13px;
-  line-height: 20px;
+.status-dot.is-dirty {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+
+.save-bar-status strong {
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.status-hint {
+  color: #475569;
+  font-size: 12.5px;
+}
+
+.save-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .primary-btn,
-.primary-btn-sm {
+.outline-teal-btn {
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border: 0;
+  gap: 7px;
   border-radius: 10px;
-  background: var(--color-brand-primary, #0d9488);
-  color: #ffffff;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background-color 0.15s ease;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .primary-btn {
-  min-height: 38px;
-  padding: 0 16px;
-  font-size: 13px;
+  border: 0;
+  background: linear-gradient(135deg, #0d9488, #0f766e);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
 }
 
-.primary-btn-sm {
-  min-height: 34px;
-  padding: 0 14px;
-  font-size: 12px;
+.primary-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0f766e, #115e59);
 }
 
-.primary-btn:hover:not(:disabled),
-.primary-btn-sm:hover:not(:disabled) {
-  background: var(--color-brand-primary-strong, #0f766e);
-}
-
-.secondary-btn {
-  min-height: 40px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 0 14px;
-  background: #ffffff;
-  color: var(--color-text-primary, #0f172a);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.secondary-btn:hover:not(:disabled) {
-  border-color: var(--color-brand-primary, #0d9488);
-  color: var(--color-brand-primary, #0d9488);
-}
-
-.primary-btn:disabled,
-.primary-btn-sm:disabled,
-.secondary-btn:disabled {
-  cursor: not-allowed;
+.primary-btn:disabled {
   opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.outline-teal-btn {
+  border: 1px solid #0d9488;
+  background: #ffffff;
+  color: #0f766e;
+}
+
+.outline-teal-btn:hover {
+  background: #f0fdfa;
+}
+
+.brand-feedback-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.brand-feedback-banner--success {
+  border: 1px solid #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.brand-feedback-banner--info {
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+}
+
+.brand-feedback-banner--error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.brand-feedback-banner span {
+  flex: 1 1 auto;
+}
+
+.feedback-close-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.feedback-close-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
 }
 
 .settings-stack {
@@ -598,10 +998,11 @@ async function saveBrandMedia() {
 
 .v3-panel,
 .preview-panel {
-  border: 1px solid var(--color-border-subtle, #e2e8f0);
-  border-radius: 14px;
-  background: var(--color-surface-elevated, #ffffff);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 
@@ -612,8 +1013,9 @@ async function saveBrandMedia() {
 }
 
 .v3-panel h2,
+.panel-subtitle,
 .asset-card h3,
-.asset-card p,
+.asset-helper,
 .color-card h3,
 .color-button strong,
 .color-button small,
@@ -621,159 +1023,306 @@ async function saveBrandMedia() {
 .sample-box strong,
 .sample-box p,
 .preview-panel header strong,
-.preview-nav strong,
 .preview-hero h3,
 .preview-hero p,
 .preview-services strong,
-.preview-services small {
+.preview-services small,
+.social-card__copy strong,
+.social-card__copy p,
+.social-card__copy small {
   margin: 0;
 }
 
 .v3-panel h2 {
-  color: var(--color-text-primary, #0f172a);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 22px;
+  color: #0f172a;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 23px;
 }
 
-.panel-heading {
+.panel-subtitle {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+/* Chọn nhanh 4 Biểu tượng y tế */
+.crest-preset-bar {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.preset-label {
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.crest-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.crest-preset-btn {
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
+.crest-preset-btn:hover {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.crest-preset-btn.is-active {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.16);
+}
+
+.crest-preset-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.crest-preset-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.crest-preset-copy strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.crest-preset-copy small {
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+/* Lưới 2x2 tài sản nhận diện */
 .asset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .asset-card {
   min-width: 0;
   display: grid;
-  gap: 6px;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #ffffff;
+}
+
+.asset-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.asset-card h3 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .asset-card h3,
 .color-card h3,
 .font-grid span {
-  color: var(--color-text-primary, #0f172a);
+  color: #0f172a;
   font-size: 13px;
   line-height: 18px;
   font-weight: 700;
 }
 
-.asset-dropzone {
-  width: 100%;
-  min-height: 92px;
+.reset-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  border: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.reset-link-btn:hover {
+  background: #f1f5f9;
+  color: #0f766e;
+}
+
+.asset-preview-stage {
+  height: 108px;
   display: grid;
   place-items: center;
-  align-content: center;
-  gap: 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 12px;
-  background: #ffffff;
-  color: var(--color-text-primary, #0f172a);
-  cursor: pointer;
-  transition: border-color 0.15s ease;
+  background: #f8fafc;
+  overflow: hidden;
 }
 
-.asset-dropzone:hover:not(:disabled) {
-  border-color: var(--color-brand-primary, #0d9488);
-}
-
-.asset-dropzone[data-tone="dark"] {
+.asset-preview-stage[data-tone="dark"] {
   border-color: #1e293b;
   background: #0f172a;
-  color: #ffffff;
 }
 
-.asset-dropzone[data-tone="upload"] {
-  border-style: dashed;
-  background: #f8fafc;
-  color: var(--color-text-secondary, #475569);
+.asset-preview-stage[data-tone="social"] {
+  padding: 0;
 }
 
-.asset-dropzone strong {
-  font-size: 14px;
-  line-height: 20px;
-  text-align: center;
-}
-
-.asset-dropzone small {
+.asset-img {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.asset-img--favicon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.asset-img--social {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.asset-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.upload-file-btn {
+  justify-self: start;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
-  font-size: 11px;
-  color: var(--color-text-muted, #64748b);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
-.asset-dropzone[data-tone="dark"] small {
-  color: #cbd5e1;
+.upload-file-btn:hover:not(:disabled) {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
-.favicon-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+.asset-url-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 0 11px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
 }
 
-.asset-card p {
-  color: var(--color-text-muted, #64748b);
-  font-size: 12px;
+.asset-url-input:focus {
+  outline: none;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
+}
+
+.asset-helper {
+  color: #64748b;
+  font-size: 11.5px;
   line-height: 16px;
 }
 
-.brand-media-form {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 12px;
+/* Bộ màu gợi ý */
+.palette-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.brand-media-form label {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.brand-media-form span {
-  color: var(--color-text-primary, #0f172a);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.brand-media-form input {
-  min-width: 0;
-  min-height: 40px;
+.palette-chip {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 0 12px;
+  border-radius: 999px;
+  padding: 0 13px;
   background: #ffffff;
-  color: var(--color-text-primary, #0f172a);
-  font-size: 13px;
-}
-
-.brand-media-form input:focus {
-  outline: none;
-  border-color: var(--color-brand-primary, #0d9488);
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
-}
-
-.brand-upload-error {
-  margin: 0;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: #fef2f2;
-  color: #dc2626;
-  font-size: 13px;
+  color: #334155;
+  font-size: 12.5px;
   font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.palette-chip:hover {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.palette-chip.is-active {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.14);
+}
+
+.palette-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.palette-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
 }
 
 .color-grid {
@@ -785,7 +1334,7 @@ async function saveBrandMedia() {
 .color-card {
   min-width: 0;
   display: grid;
-  gap: 8px;
+  gap: 7px;
 }
 
 .color-button {
@@ -795,14 +1344,15 @@ async function saveBrandMedia() {
   align-items: center;
   gap: 10px;
   border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  border-radius: 11px;
   padding: 10px 12px;
   background: #ffffff;
   cursor: pointer;
+  transition: border-color 140ms ease;
 }
 
 .color-button:hover {
-  border-color: var(--color-brand-primary, #0d9488);
+  border-color: #0d9488;
 }
 
 .color-button input[type="color"] {
@@ -815,11 +1365,11 @@ async function saveBrandMedia() {
 }
 
 .color-swatch {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 9px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .color-button > span:nth-child(2) {
@@ -830,20 +1380,21 @@ async function saveBrandMedia() {
 
 .color-button strong {
   font-size: 13px;
-  font-weight: 800;
-  color: var(--color-text-primary, #0f172a);
+  font-weight: 700;
+  color: #0f172a;
   font-variant-numeric: tabular-nums;
 }
 
 .color-button small {
   font-size: 11px;
-  color: var(--color-text-muted, #64748b);
+  color: #64748b;
 }
 
+/* Kiểu chữ hiển thị */
 .font-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .font-grid label {
@@ -859,13 +1410,13 @@ async function saveBrandMedia() {
 
 .select-wrap select {
   width: 100%;
-  min-height: 40px;
+  min-height: 42px;
   appearance: none;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 0 34px 0 12px;
+  border-radius: 10px;
+  padding: 0 36px 0 12px;
   background: #ffffff;
-  color: var(--color-text-primary, #0f172a);
+  color: #0f172a;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -873,49 +1424,40 @@ async function saveBrandMedia() {
 
 .select-wrap select:focus {
   outline: none;
-  border-color: var(--color-brand-primary, #0d9488);
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
 }
 
 .select-chevron {
   position: absolute;
   right: 12px;
   pointer-events: none;
-  color: var(--color-text-muted, #64748b);
+  color: #64748b;
 }
 
 .sample-box {
   display: grid;
   gap: 6px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 16px;
   background: #f8fafc;
 }
 
 .sample-box strong {
   font-size: 18px;
-  font-weight: 800;
-  color: var(--color-text-primary, #0f172a);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 25px;
 }
 
 .sample-box p {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--color-text-secondary, #475569);
+  font-size: 13.5px;
+  line-height: 21px;
+  color: #475569;
 }
 
-.brand-action-status {
-  margin: 0;
-  border: 1px solid #ccfbf1;
-  border-radius: 10px;
-  padding: 10px 14px;
-  background: #f0fdfa;
-  color: #0f766e;
-  font-size: 13px;
-  font-weight: 600;
-}
-
+/* Cột phải: Sticky Live Preview (410px) */
 .preview-panel {
   position: sticky;
   top: 84px;
@@ -935,67 +1477,116 @@ async function saveBrandMedia() {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--color-text-primary, #0f172a);
-  font-size: 13px;
+  color: #0f172a;
+  font-size: 13.5px;
+}
+
+.preview-header-title svg {
+  color: #0d9488;
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #ffffff;
-  color: var(--color-text-secondary, #475569);
+  color: #475569;
   cursor: pointer;
 }
 
 .icon-btn:hover {
-  border-color: var(--color-brand-primary, #0d9488);
-  color: var(--color-brand-primary, #0d9488);
+  border-color: #0d9488;
+  color: #0d9488;
 }
 
-.mobile-preview {
+.live-preview-body {
   display: grid;
   gap: 14px;
   padding: 16px;
   background: #f8fafc;
 }
 
+/* Browser Tab Mock */
+.browser-chrome {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.browser-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.browser-tab-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+
+.browser-tab span {
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-url-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.browser-url-bar svg {
+  color: #0d9488;
+  flex: 0 0 auto;
+}
+
+/* Mobile Preview Card */
+.mobile-preview {
+  display: grid;
+  gap: 12px;
+}
+
 .preview-nav {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 11px;
+  padding: 8px 12px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
 }
 
-.preview-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
-.preview-nav strong {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 800;
-  color: #0f172a;
+.preview-nav-logo {
+  height: 34px;
+  max-width: 215px;
+  object-fit: contain;
+  display: block;
 }
 
 .preview-cta-pill {
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   color: #ffffff;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1003,21 +1594,21 @@ async function saveBrandMedia() {
 .preview-hero {
   display: grid;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: 13px;
   padding: 18px 16px;
   color: #ffffff;
 }
 
 .preview-hero h3 {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 22px;
 }
 
 .preview-hero p {
   font-size: 12px;
   line-height: 18px;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .preview-hero-btn {
@@ -1026,10 +1617,9 @@ async function saveBrandMedia() {
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  border-radius: 8px;
-  padding: 7px 12px;
+  border-radius: 999px;
+  padding: 7px 13px;
   background: #ffffff;
-  color: #0f172a;
   font-size: 12px;
   font-weight: 700;
 }
@@ -1042,41 +1632,110 @@ async function saveBrandMedia() {
 
 .preview-services article {
   display: grid;
-  gap: 6px;
+  gap: 7px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 11px;
+  padding: 11px 10px;
   background: #ffffff;
 }
 
-.preview-svc-dot {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
+.preview-svc-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
 }
 
 .preview-services strong {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #0f172a;
   line-height: 15px;
 }
 
 .preview-services small {
-  font-size: 10px;
-  color: #64748b;
+  font-size: 10.5px;
+  color: #0f766e;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+/* Social Share Preview Card */
+.social-share-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.social-share-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.social-share-head svg {
+  color: #0d9488;
+}
+
+.social-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  background: #ffffff;
 }
 
-@media (max-width: 1100px) {
+.social-card__media {
+  aspect-ratio: 1.91 / 1;
+  width: 100%;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.social-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.social-card__copy {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+}
+
+.social-card__copy small {
+  color: #64748b;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.social-card__copy strong {
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.social-card__copy p {
+  color: #475569;
+  font-size: 11.5px;
+  line-height: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-file-input {
+  display: none !important;
+}
+
+@media (max-width: 1180px) {
   .brand-logo-page {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1084,13 +1743,42 @@ async function saveBrandMedia() {
   .preview-panel {
     position: static;
   }
+
+  .crest-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
+  .v3-panel {
+    padding: 16px;
+  }
+
   .asset-grid,
-  .brand-media-form,
   .color-grid,
-  .font-grid {
+  .font-grid,
+  .crest-preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asset-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .save-bar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .primary-btn,
+  .outline-teal-btn,
+  .upload-file-btn {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .preview-services {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -163,7 +163,7 @@ const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHisto
   live: [
     {
       id: "hero-slider",
-      label: "Slider trang chủ",
+      label: "Biểu ngữ đầu trang",
       before: "Biểu ngữ cũ: Gói khám sức khỏe tổng quát",
       after: "Biểu ngữ mới: Tim mạch chuyên sâu kèm nút đặt lịch"
     },
@@ -302,4 +302,101 @@ export function getBuilderNavigationVisibility(
     footer: target === "footer",
     hidden: target === "hidden"
   };
+}
+
+/**
+ * Chuẩn hóa trạng thái hiển thị của một mục điều hướng để không bao giờ mâu thuẫn
+ * giữa Tạm ẩn và Thanh menu / Chân trang.
+ */
+export function sanitizeBuilderNavigationVisibility(
+  visibility: BuilderNavigationVisibility,
+  isLockedHome = false
+): BuilderNavigationVisibility {
+  if (isLockedHome) {
+    return {
+      nav: true,
+      footer: Boolean(visibility.footer),
+      hidden: false
+    };
+  }
+
+  if (visibility.hidden) {
+    return {
+      nav: false,
+      footer: false,
+      hidden: true
+    };
+  }
+
+  const nav = Boolean(visibility.nav);
+  const footer = Boolean(visibility.footer);
+
+  if (!nav && !footer) {
+    return {
+      nav: false,
+      footer: false,
+      hidden: true
+    };
+  }
+
+  return {
+    nav,
+    footer,
+    hidden: false
+  };
+}
+
+/**
+ * Chuyển đổi vị trí hiển thị cho mục điều hướng:
+ * - Thanh menu và Chân trang có thể bật đồng thời hoặc riêng lẻ.
+ * - Khi bật Tạm ẩn sẽ tự tắt cả Thanh menu và Chân trang.
+ * - Khi bật Thanh menu hoặc Chân trang sẽ tự tắt Tạm ẩn.
+ * - Nếu tắt cả Thanh menu và Chân trang sẽ tự chuyển về Tạm ẩn.
+ */
+export function toggleBuilderNavigationVisibility(
+  current: BuilderNavigationVisibility,
+  target: BuilderNavigationVisibilityTarget,
+  isLockedHome = false
+): BuilderNavigationVisibility {
+  const safeCurrent = sanitizeBuilderNavigationVisibility(current, isLockedHome);
+
+  if (isLockedHome) {
+    if (target === "footer") {
+      return {
+        nav: true,
+        footer: !safeCurrent.footer,
+        hidden: false
+      };
+    }
+    return {
+      nav: true,
+      footer: safeCurrent.footer,
+      hidden: false
+    };
+  }
+
+  if (target === "hidden") {
+    if (safeCurrent.hidden) {
+      return { nav: true, footer: false, hidden: false };
+    }
+    return { nav: false, footer: false, hidden: true };
+  }
+
+  if (target === "nav") {
+    const nextNav = !safeCurrent.nav;
+    if (nextNav) {
+      return { nav: true, footer: safeCurrent.footer, hidden: false };
+    }
+    return safeCurrent.footer
+      ? { nav: false, footer: true, hidden: false }
+      : { nav: false, footer: false, hidden: true };
+  }
+
+  const nextFooter = !safeCurrent.footer;
+  if (nextFooter) {
+    return { nav: safeCurrent.nav, footer: true, hidden: false };
+  }
+  return safeCurrent.nav
+    ? { nav: true, footer: false, hidden: false }
+    : { nav: false, footer: false, hidden: true };
 }

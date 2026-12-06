@@ -142,7 +142,7 @@ export const clinicAdminChildRoutes = [
     component: WebsiteBuilderMenuContentPage,
     meta: {
       title: "Menu & Nội dung Website",
-      subtitle: "Quản lý danh sách trang, cây điều hướng và chế độ hiển thị trên website."
+      subtitle: "Sắp xếp thứ tự trang, cây menu điều hướng 2 tầng và nội dung mở đầu từng trang."
     }
   },
   {
@@ -155,6 +155,7 @@ export const clinicAdminChildRoutes = [
   },
   {
     path: "website/brand-logo",
+    alias: ["website/brand"],
     component: BrandLogoSettingsPage,
     meta: {
       title: "Thương hiệu & Logo",
@@ -165,8 +166,8 @@ export const clinicAdminChildRoutes = [
     path: "website/sliders",
     component: SliderEditorPage,
     meta: {
-      title: "Slider trang chủ",
-      subtitle: "Quản lý danh sách banner trượt và thông điệp nổi bật trên trang chủ."
+      title: "Biểu ngữ đầu trang",
+      subtitle: "Quản lý biểu ngữ trình chiếu và thông điệp nổi bật ở đầu trang chủ."
     }
   },
   {

@@ -8,7 +8,7 @@ export type BrandPublishConfirmation = {
 function formatBrandPublishTimestamp(value: string) {
   const timestamp = new Date(value).getTime();
   if (Number.isNaN(timestamp)) {
-    return "vừa publish";
+    return "vừa xuất bản";
   }
 
   return new Intl.DateTimeFormat("vi-VN", {
