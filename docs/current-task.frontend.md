@@ -1,6 +1,6 @@
 # Current Task Frontend - Active Dashboard
 
-Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
+Ngày cập nhật: 2026-12-06 (UI-VN-TEAL-OVERHAUL-01 · Medical Teal & 100% Vietnamese Overhaul)
 
 File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Chi tiết active plan nằm trong `temp/plan.frontend.md`. History cũ nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
@@ -18,6 +18,12 @@ File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Ch
   - **Patient Auth & Portal Guard**: Tạo `patientSession.ts`, bỏ phụ thuộc session admin trên `/patient/*`, nối thật `AuthLoginPage.vue` (2 tab Bệnh nhân / Quản trị), `AuthRegisterPage.vue`, `AuthForgotPasswordPage.vue`, `AuthVerifyOtpPage.vue` (banner `devSandboxOtp`), và 4 trang `PatientDashboardPage`, `PatientAppointmentsPage`, `PatientLabResultsPage`, `PatientMessagesPage`.
   - **Anonymous Public APIs & 6 Public Pages mới**: Cập nhật `publicWebsiteClient.ts` gọi `/api/public/tenants/{id}/...` (ngừng gửi `X-Clinic-Role: clinic.admin`), bổ sung `AboutPage.vue`, `PricingPage.vue`, `FaqPage.vue`, `BlogListPage.vue`, `BlogDetailPage.vue`, `ErrorStatusPage.vue` (tự nhận diện tenant `Suspended`/`Archived` qua `/status`) cùng điều hướng header/footer đầy đủ.
 
+- **UI-VN-TEAL-OVERHAUL-01 — Medical Teal Design System, 100% Accented Vietnamese & Navigation Fixes**: **DONE / VERIFIED**.
+  - Ban hành `rules/ui-ux-design-system-rules.md`, audit 58 trang tại `docs/ux-audit-and-user-flows.md`, chuẩn bị bản đồ & script gom 3 phân hệ Figma `65:2` (`docs/figma-3-groups-map.md`, `scripts/figma/reorganize-figma-3-groups.js`).
+  - Cài `lucide-vue-next`, nạp font `Be Vietnam Pro` + `<html lang="vi">` + `<meta name="viewport">` vào 3 `index.html`; chuyển `@clinic-saas/design-tokens` và `@clinic-saas/ui` sang bảng màu **Medical Teal (`#0D9488`/`#0F766E`)** khớp Figma gốc `0:1`.
+  - Việt hóa 100% có dấu cả 3 cổng: `public-web` (23 trang, `PublicPageBreadcrumb.vue`, sửa fallback logo header, rút gọn `/booking` 3 bước không cần tài khoản, tách bạch Sổ khám bệnh 4 tiện ích), `clinic-admin` (21 trang, thêm topbar `← Quay lại Quản trị Phòng khám` + `Menu Quản trị` cho `/website/builder`, tách `router/paths.ts` sửa circular import TDZ), `owner-admin` (14 trang, badge số phòng khám động, thêm `OwnerNotFoundPage.vue`, đồng bộ `hospital_management_overview.html`).
+  - Đã áp dụng live script chuẩn hóa 100% dữ liệu tiếng Việt có dấu trên PostgreSQL (`infrastructure/scripts/normalize-vietnamese-db.sql`) & MongoDB (`infrastructure/scripts/normalize-vietnamese-mongo.js`).
+
 - **WAVE-4 — Bearer JWT & Refresh Token Rotation (`PHASE-8-HARDENING-01`)**: **DONE / VERIFIED**.
   - `@clinic-saas/api-client` + `clinic-admin` + `owner-admin` tự động đính kèm `Authorization: Bearer <accessToken>` và hỗ trợ single-flight refresh token rotation (`POST /api/identity/token/refresh`) + login gate sạch khi bị `401`.
 
@@ -33,4 +39,4 @@ File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Ch
 
 ## Next
 
-- Verify live 3 apps (`:5173`, `:5174`, `:5175`) + Showcase trong `hospital_management_overview.html` qua Local Control Center (`:5199`) ở M5.2.
+- Chạy tuần tự 6 slice `FE-OVERNIGHT-SLICE-1..6` trong `temp/plan.frontend.md`: khởi động Control Center (`:5199`) + thực thi gom 3 phân hệ Figma `65:2` (`scripts/figma/reorganize-figma-3-groups.js`) + soi visual QA/polish từng cổng trên trình duyệt thật (`:5173` → `:5174` → `:5175`), commit & push ngay sau mỗi slice.

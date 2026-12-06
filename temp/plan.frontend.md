@@ -1,15 +1,15 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
+Ngày cập nhật: 2026-12-06 (UI-VN-TEAL-OVERHAUL-01 → FE-OVERNIGHT-SLICE-1..6)
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
-**Completed Waves 1–4 & M5.1B: 3 Vue 3 apps (`public-web` 23, `clinic-admin` 21, `owner-admin` 14 = 58 pages) + 5 shared packages (`typecheck` & `build` PASS 0 lỗi); Figma V3 Page `65:2` đạt 95 frames (bao gồm `109:2` Blog List & `109:70` Blog Detail nâng cấp Hi-Fi V3, screenshot-verified); `docs/project-progress.md` = 61/61 (100%).**
-**Next Active Slice: `M5.2` — Live Daemon Verify trên Control Center (`:5199`) với `:5173`, `:5174`, `:5175` nối API Gateway (`:5018`) & DB thật.**
+**Completed `UI-VN-TEAL-OVERHAUL-01`: Toàn bộ 58 trang (`public-web` 23, `clinic-admin` 21, `owner-admin` 14) + 5 packages đã chuyển sang Medical Teal (`#0D9488`/`#0F766E`), font `Be Vietnam Pro`, icon SVG `lucide-vue-next`, 100% tiếng Việt có dấu, nút `← Quay lại` & menu thoát `/website/builder`, chuẩn hóa DB thật (`normalize-vietnamese-db.sql`, `normalize-vietnamese-mongo.js`), `typecheck` & `build` PASS 0 lỗi.**
+**Next Active Slice: `FE-OVERNIGHT-SLICE-1..6` — Hoàn thiện tuần tự Frontend & Figma theo từng phần nhỏ (mở trình duyệt thật soi Desktop/Mobile, tinh chỉnh thẩm mỹ khớp Figma `0:1`, `typecheck` + `build` + `commit & push` sau mỗi slice).**
 
-Last stopping point: hoàn tất Waves 1–4 (`public-web`, `clinic-admin`, `owner-admin`, `@clinic-saas/api-client`, `@clinic-saas/shared-types`, Figma `109:2`/`109:70`) và đồng bộ docs Wave 5 (`M5.1B`).
+Last stopping point: hoàn tất và push `UI-VN-TEAL-OVERHAUL-01` (`6` commits sạch theo từng scope); sẵn sàng bắt đầu từ `FE-OVERNIGHT-SLICE-1`.
 
 ## Progress Checklist
 
@@ -20,7 +20,13 @@ Last stopping point: hoàn tất Waves 1–4 (`public-web`, `clinic-admin`, `own
 | Wave 3 (`PUBLIC-WEB-COMPLETE-01`): Figma Hi-Fi V3 `109:2` & `109:70` + `patientSession.ts` + Patient Auth/OTP & Portal + anonymous `/api/public/*` + 6 trang public mới (`About`, `Pricing`, `Faq`, `BlogList`, `BlogDetail`, `ErrorStatus`) | ✅ Done | Bỏ `X-Clinic-Role` trên `public-web`; Figma screenshots verified; **23** trang `public-web` |
 | Wave 4 (`PHASE-8-HARDENING-01`): Bearer JWT + single-flight refresh token rotation (`clinic-admin`, `owner-admin`, `@clinic-saas/api-client`) | ✅ Done | Tương thích cả local Dev & Production header lockdown |
 | Workspace Typecheck & Production Build (3 Apps · **58 Trang** + 5 Packages) | ✅ Done | `npm --prefix frontend run typecheck` & `build` PASS (0 errors) |
-| Wave 5 (`LIVE-CONTROL-AND-REPORT-01`): Overview Interactive Showcase + Live Daemon Smoke (`M5.2`) | 🟡 In Progress | Docs M5.1B Done; sẵn sàng M5.2 live boot |
+| `UI-VN-TEAL-OVERHAUL-01`: Medical Teal tokens, `lucide-vue-next`, `Be Vietnam Pro`, 100% tiếng Việt có dấu 58 trang + DB thật, sửa bẫy `/website/builder` & router TDZ | ✅ Done | `typecheck` & `build` PASS; `rules/ui-ux-design-system-rules.md` & `docs/ux-audit-and-user-flows.md` |
+| `FE-OVERNIGHT-SLICE-1`: Bật stack local (`:5199`/`:5018`/`:5173`–`:5175`) + chạy `scripts/figma/reorganize-figma-3-groups.js` trên Figma `65:2` + đồng bộ các frame V3 lệch tông về chuẩn Medical Teal `0:1` | ⬜ Pending | Chụp ảnh Figma verified, commit & push |
+| `FE-OVERNIGHT-SLICE-2`: Visual QA & Polish Cổng Người dùng `:5173` Phần A (Trang chủ, Dịch vụ, Bác sĩ, Giới thiệu, Bảng giá, Tin tức, FAQ, Liên hệ — Desktop + Mobile) | ⬜ Pending | Browser QC + `typecheck` + `build` + commit & push |
+| `FE-OVERNIGHT-SLICE-3`: Visual QA & Polish Cổng Người dùng `:5173` Phần B (Đặt lịch 3 bước `/booking` + Sổ khám bệnh `/auth/login?tab=patient` & `/patient/*`) | ⬜ Pending | Browser QC + `typecheck` + `build` + commit & push |
+| `FE-OVERNIGHT-SLICE-4`: Visual QA & Polish Quản trị Phòng khám `:5174` Phần A (Nhóm Website, `/website/builder`, `/services`, Brand, Sliders, Templates, Domains) | ⬜ Pending | Browser QC + `typecheck` + `build` + commit & push |
+| `FE-OVERNIGHT-SLICE-5`: Visual QA & Polish Quản trị Phòng khám `:5174` Phần B (Dashboard, Lịch hẹn, Bệnh nhân, Bệnh án APSO, Bác sĩ, Thu ngân, Báo cáo, Cài đặt) | ⬜ Pending | Browser QC + `typecheck` + `build` + commit & push |
+| `FE-OVERNIGHT-SLICE-6`: Visual QA & Polish Quản trị Nền tảng `:5175` + Toàn cảnh `/overview` + Tổng nghiệm thu docs & build | ⬜ Pending | Browser QC + `sync-overview.ps1 -Check` + `build` + commit & push |
 
 ## Implementation Rules
 
