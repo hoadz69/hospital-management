@@ -40,7 +40,7 @@ public sealed class Wave2GatewayEndpointsTests
     [Fact]
     public void MapWave2Routes_RegistersClinicAdminTenantScopeMetadataForAll18Routes()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddApiGatewayApplication();
         builder.Services.AddApiGatewayInfrastructure(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -424,7 +424,7 @@ public sealed class Wave2GatewayEndpointsTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
 
         var downstream = new RecordingDownstreamHandler();

@@ -66,4 +66,12 @@ public interface IIdentityServiceClient
         PatientVerifyOtpRequest request,
         string? correlationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forward request xoay vòng refresh token sang Identity Service.
+    /// </summary>
+    Task<HttpResponseMessage> RefreshTokenAsync(
+        RefreshTokenRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken);
 }

@@ -55,6 +55,26 @@ public static class PublicIdentityGatewayEndpoints
             .WithName("ApiGatewayClinicAdminLogin")
             .WithSummary("Forwards provider-free Clinic Admin login to Identity Service.");
 
+        endpoints.MapPost("/api/identity/token/refresh", async (
+            RefreshTokenRequest request,
+            IIdentityServiceClient identityServiceClient,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+            {
+                using var response = await identityServiceClient.RefreshTokenAsync(
+                    request,
+                    GetCorrelationId(httpContext),
+                    cancellationToken);
+
+                return await ToGatewayResultAsync(response, httpContext, cancellationToken);
+            })
+            .AllowPlatformScope()
+            .AllowAnonymous()
+            .WithMetadata(new PublicAnonymousForwardingMetadata())
+            .WithTags("Public Identity")
+            .WithName("ApiGatewayRefreshToken")
+            .WithSummary("Forwards refresh token rotation to Identity Service.");
+
         var patientAuth = endpoints.MapGroup("/api/public/tenants/{tenantId:guid}/auth")
             .AllowPlatformScope()
             .AllowAnonymous()

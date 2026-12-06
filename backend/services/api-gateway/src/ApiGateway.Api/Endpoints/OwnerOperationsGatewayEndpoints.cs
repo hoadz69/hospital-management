@@ -135,6 +135,18 @@ public static class OwnerOperationsGatewayEndpoints
     {
         var httpContext = context.HttpContext;
         var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (userContext is { IsAuthenticated: true } && userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return next(context);
+            }
+
+            return ForbiddenOwnerResult();
+        }
+
         var ownerRoleHeader = GetOwnerRoleHeader(httpContext);
         var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
 
@@ -176,7 +188,9 @@ public static class OwnerOperationsGatewayEndpoints
 
     private static string? GetOwnerRoleHeader(HttpContext httpContext)
     {
-        return httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        return ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext)
+            ? httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault()
+            : null;
     }
 
     private static string? ResolveForwardedOwnerRole(HttpContext httpContext)

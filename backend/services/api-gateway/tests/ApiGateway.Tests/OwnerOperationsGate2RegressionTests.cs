@@ -195,7 +195,7 @@ public sealed class OwnerOperationsGate2RegressionTests
 
     private static async Task<RealPipelineFixture> CreateRealPipelineFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();

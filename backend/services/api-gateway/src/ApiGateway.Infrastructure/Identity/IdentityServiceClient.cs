@@ -114,6 +114,19 @@ public sealed class IdentityServiceClient : IIdentityServiceClient
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<HttpResponseMessage> RefreshTokenAsync(
+        RefreshTokenRequest request,
+        string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        return SendPublicPatientAuthAsync(
+            "/api/identity/token/refresh",
+            request,
+            correlationId,
+            cancellationToken);
+    }
+
     private Task<HttpResponseMessage> SendPublicPatientAuthAsync<TRequest>(
         string path,
         TRequest request,

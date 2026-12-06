@@ -34,7 +34,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
     [Fact]
     public void MapPhase4ContractEndpoints_RegistersWebsiteCmsRoutesWithExpectedSecurityMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddSingleton<ITenantServiceClient, ThrowingTenantServiceClient>();
         builder.Services.AddSingleton<IWebsiteCmsServiceClient, ThrowingWebsiteCmsServiceClient>();
         var app = builder.Build();
@@ -300,7 +300,7 @@ public sealed class WebsiteCmsGatewayEndpointMetadataTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var websiteCmsClient = new RecordingWebsiteCmsServiceClient();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();

@@ -160,7 +160,7 @@ public sealed class OwnerTemplateGatewayEndpointTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var templateClient = new RecordingTemplateServiceClient();
         builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();

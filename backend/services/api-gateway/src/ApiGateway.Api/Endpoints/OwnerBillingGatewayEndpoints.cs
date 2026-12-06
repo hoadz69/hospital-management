@@ -777,9 +777,23 @@ public static class OwnerBillingGatewayEndpoints
         EndpointFilterDelegate next)
     {
         var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (userContext is { IsAuthenticated: true }
+                && !userContext.HasRole(RoleNames.Patient)
+                && userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return next(context);
+            }
+
+            return ForbiddenOwnerResult();
+        }
+
         var ownerRoleHeader = GetOwnerRole(httpContext);
         var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
-        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
 
         if (!string.IsNullOrWhiteSpace(clinicRoleHeader) && !IsOwnerSuperAdmin(clinicRoleHeader))
         {
@@ -814,7 +828,19 @@ public static class OwnerBillingGatewayEndpoints
 
     private static string? GetOwnerRole(HttpContext httpContext)
     {
-        return httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        if (ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext))
+        {
+            var header = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(header))
+            {
+                return header;
+            }
+        }
+
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        return userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true
+            ? RoleNames.OwnerSuperAdmin
+            : null;
     }
 
     private static string? GetCorrelationId(HttpContext httpContext)

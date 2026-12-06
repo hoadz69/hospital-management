@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using ClinicSaaS.BuildingBlocks.Authorization;
 using ClinicSaaS.BuildingBlocks.Security;
 using ClinicSaaS.BuildingBlocks.Tenancy;
 using ClinicSaaS.Contracts.Authorization;
@@ -46,9 +47,27 @@ internal static class TenantRouteGuardFilters
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated
+                || userContext.HasRole(RoleNames.Patient)
+                || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated Clinic Admin JWT is required for tenant gateway endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
         var isPatientRole = userContext.HasRole(RoleNames.Patient)
@@ -79,9 +98,27 @@ internal static class TenantRouteGuardFilters
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated
+                || userContext.HasRole(RoleNames.Patient)
+                || !userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated Owner Super Admin JWT is required for platform gateway endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Owner role required"));
+            }
+
+            return next(context);
+        }
+
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
         var hasOwnerHeader = !string.IsNullOrWhiteSpace(ownerRoleHeader);
         var hasClinicHeader = !string.IsNullOrWhiteSpace(clinicRoleHeader);
 
@@ -108,6 +145,11 @@ internal static class TenantRouteGuardFilters
         if (!string.IsNullOrWhiteSpace(fromPrincipal))
         {
             return fromPrincipal.Trim();
+        }
+
+        if (ClinicJwtValidationPolicy.Resolve(httpContext).Enabled)
+        {
+            return null;
         }
 
         var authorization = httpContext.Request.Headers.Authorization.FirstOrDefault();

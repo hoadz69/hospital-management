@@ -98,7 +98,7 @@ public sealed class PatientPortalAndPublicGatewayEndpointTests
     public async Task PublicAnonymousForwardingHandler_StripsAuthAndRoleHeadersOnPublicRoutes_PreservesOnPortalRoutes()
     {
         var recordedRequests = new List<HttpRequestMessage>();
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddTransient<GatewayForwardingHeadersHandler>();
@@ -367,7 +367,7 @@ public sealed class PatientPortalAndPublicGatewayEndpointTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
 
         var tenantProxy = CreateProxy<ITenantServiceClient>();

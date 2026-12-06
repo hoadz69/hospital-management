@@ -375,7 +375,7 @@ public sealed class OwnerBillingGatewayEndpointTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var billingClient = new RecordingBillingServiceClient();
         builder.Services.AddScoped<IUserContextAccessor, UserContextAccessor>();

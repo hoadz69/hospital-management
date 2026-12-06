@@ -1,4 +1,5 @@
 using ApiGateway.Application.Security;
+using ClinicSaaS.BuildingBlocks.Authorization;
 using Microsoft.AspNetCore.Http;
 
 namespace ApiGateway.Infrastructure.Http;
@@ -30,11 +31,25 @@ public sealed class GatewayForwardingHeadersHandler(IHttpContextAccessor httpCon
         if (httpContext is not null)
         {
             var isPublicAnonymousRoute = httpContext.GetEndpoint()?.Metadata.GetMetadata<PublicAnonymousForwardingMetadata>() is not null;
+            var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
             if (!isPublicAnonymousRoute)
             {
                 CopyHeaderIfMissing(httpContext, request, AuthorizationHeaderName);
-                CopyHeaderIfMissing(httpContext, request, ClinicRoleHeaderName);
-                CopyHeaderIfMissing(httpContext, request, OwnerRoleHeaderName);
+                if (allowPlaceholderHeaders)
+                {
+                    CopyHeaderIfMissing(httpContext, request, ClinicRoleHeaderName);
+                    CopyHeaderIfMissing(httpContext, request, OwnerRoleHeaderName);
+                }
+                else
+                {
+                    request.Headers.Remove(ClinicRoleHeaderName);
+                    request.Headers.Remove(OwnerRoleHeaderName);
+                }
+            }
+            else if (!allowPlaceholderHeaders)
+            {
+                request.Headers.Remove(ClinicRoleHeaderName);
+                request.Headers.Remove(OwnerRoleHeaderName);
             }
 
             CopyHeaderIfMissing(httpContext, request, TenantIdHeaderName);

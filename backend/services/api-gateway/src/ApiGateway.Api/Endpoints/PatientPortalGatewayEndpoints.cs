@@ -485,14 +485,23 @@ public static class PatientPortalGatewayEndpoints
     {
         var httpContext = context.HttpContext;
         var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
-        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
 
-        if (!string.IsNullOrWhiteSpace(ownerRoleHeader)
-            || (!string.IsNullOrWhiteSpace(clinicRoleHeader)
-                && !string.Equals(clinicRoleHeader.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase)))
+        if (allowPlaceholderHeaders)
         {
-            return ForbiddenPatientResult("Administrative role headers cannot be used on patient portal routes.");
+            var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+            var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+
+            if (!string.IsNullOrWhiteSpace(ownerRoleHeader)
+                || (!string.IsNullOrWhiteSpace(clinicRoleHeader)
+                    && !string.Equals(clinicRoleHeader.Trim(), RoleNames.Patient, StringComparison.OrdinalIgnoreCase)))
+            {
+                return ForbiddenPatientResult("Administrative role headers cannot be used on patient portal routes.");
+            }
+        }
+        else if (!userContext.IsAuthenticated)
+        {
+            return ForbiddenPatientResult("Authenticated patient JWT is required for patient portal routes.");
         }
 
         if (!userContext.HasRole(RoleNames.Patient))

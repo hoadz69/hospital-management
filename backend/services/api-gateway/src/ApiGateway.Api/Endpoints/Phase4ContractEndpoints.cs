@@ -804,8 +804,24 @@ public static class Phase4ContractEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var ownerRoleHeader = context.HttpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || !userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated Owner Super Admin JWT is required for tenant domain DNS/SSL endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Owner role required"));
+            }
+
+            return next(context);
+        }
+
+        var ownerRoleHeader = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(ownerRoleHeader);
         var headerIsOwner = IsOwnerRole(ownerRoleHeader);
 
@@ -826,9 +842,23 @@ public static class Phase4ContractEndpoints
         EndpointFilterDelegate next)
     {
         var httpContext = context.HttpContext;
-        var ownerRoleHeader = GetOwnerRole(httpContext);
         var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
 
+        if (!allowPlaceholderHeaders)
+        {
+            if (userContext is { IsAuthenticated: true } && userContext.HasRole(RoleNames.OwnerSuperAdmin))
+            {
+                return next(context);
+            }
+
+            return ValueTask.FromResult<object?>(HttpResults.Problem(
+                detail: "Authenticated Owner Super Admin JWT is required for tenant template apply.",
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Owner role required"));
+        }
+
+        var ownerRoleHeader = GetOwnerRole(httpContext);
         if (IsOwnerRole(ownerRoleHeader) || userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true)
         {
             return next(context);
@@ -842,7 +872,19 @@ public static class Phase4ContractEndpoints
 
     private static string? GetOwnerRole(HttpContext httpContext)
     {
-        return httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+        if (ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext))
+        {
+            var header = httpContext.Request.Headers["X-Owner-Role"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(header))
+            {
+                return header;
+            }
+        }
+
+        var userContext = httpContext.RequestServices.GetService<IUserContextAccessor>()?.Current;
+        return userContext?.HasRole(RoleNames.OwnerSuperAdmin) == true
+            ? RoleNames.OwnerSuperAdmin
+            : null;
     }
 
     private static bool IsOwnerRole(string? role)
@@ -855,8 +897,24 @@ public static class Phase4ContractEndpoints
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var userContext = context.HttpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
-        var clinicRoleHeader = context.HttpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
+        var httpContext = context.HttpContext;
+        var userContext = httpContext.RequestServices.GetRequiredService<IUserContextAccessor>().Current;
+        var allowPlaceholderHeaders = ClinicJwtValidationPolicy.IsPlaceholderHeaderFallbackAllowed(httpContext);
+
+        if (!allowPlaceholderHeaders)
+        {
+            if (!userContext.IsAuthenticated || !userContext.HasRole(RoleNames.ClinicAdmin))
+            {
+                return ValueTask.FromResult<object?>(HttpResults.Problem(
+                    detail: "Authenticated Clinic Admin JWT is required for tenant Website CMS endpoints.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Clinic role required"));
+            }
+
+            return next(context);
+        }
+
+        var clinicRoleHeader = httpContext.Request.Headers["X-Clinic-Role"].FirstOrDefault();
         var headerHasRole = !string.IsNullOrWhiteSpace(clinicRoleHeader);
         var headerIsClinicAdmin = IsClinicAdminRole(clinicRoleHeader);
 
@@ -871,7 +929,6 @@ public static class Phase4ContractEndpoints
 
         return next(context);
     }
-
     private static bool IsClinicAdminRole(string? role)
     {
         return string.Equals(role, RoleNames.ClinicAdmin, StringComparison.Ordinal)

@@ -325,7 +325,7 @@ public sealed class OwnerOperationsGatewayEndpointTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync(ClaimsPrincipal? principal = null)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var templateClient = new RecordingTemplateServiceClient();
         var tenantClient = new RecordingTenantServiceClient();

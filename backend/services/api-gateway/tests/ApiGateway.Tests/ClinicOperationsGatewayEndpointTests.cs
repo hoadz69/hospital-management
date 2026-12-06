@@ -27,7 +27,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
     [Fact]
     public void MapClinicOperationRoutes_RegistersClinicAdminTenantMetadata()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddSingleton<ICatalogServiceClient, RecordingCatalogServiceClient>();
         builder.Services.AddSingleton<IBookingServiceClient, RecordingBookingServiceClient>();
         builder.Services.AddSingleton<ICustomerServiceClient, RecordingCustomerServiceClient>();
@@ -637,7 +637,7 @@ public sealed class ClinicOperationsGatewayEndpointTests
 
     private static async Task<GatewayFixture> CreateGatewayFixtureAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer();
         var catalogClient = new RecordingCatalogServiceClient();
         var bookingClient = new RecordingBookingServiceClient();
