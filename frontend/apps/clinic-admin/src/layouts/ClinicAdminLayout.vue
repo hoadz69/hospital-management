@@ -104,6 +104,10 @@ function isGroupExpanded(groupId: string): boolean {
   return websiteGroupExpanded.value;
 }
 
+function isNavItemActive(itemTo: string): boolean {
+  return route.path === itemTo || route.path.startsWith(`${itemTo}/`);
+}
+
 watch(
   () => route.fullPath,
   () => {
@@ -167,7 +171,13 @@ watch(
             class="nav-group-items"
           >
             <template v-for="item in group.items" :key="item.to">
-              <RouterLink v-if="item.enabled" class="nav-item" :to="item.to" @click="closeSidebar">
+              <RouterLink
+                v-if="item.enabled"
+                class="nav-item"
+                :class="{ 'nav-item--active': isNavItemActive(item.to) }"
+                :to="item.to"
+                @click="closeSidebar"
+              >
                 <component :is="item.icon" class="nav-icon" :size="16" :stroke-width="1.85" aria-hidden="true" />
                 <strong>{{ item.label }}</strong>
               </RouterLink>
@@ -442,7 +452,7 @@ watch(
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.nav-item:hover:not(.router-link-active):not(.nav-item--disabled) {
+.nav-item:hover:not(.router-link-active):not(.nav-item--active):not(.nav-item--disabled) {
   background: rgba(255, 255, 255, 0.06);
   color: #FFFFFF;
 }
@@ -466,19 +476,22 @@ watch(
 }
 
 .nav-item.router-link-active,
-.nav-item.router-link-exact-active {
+.nav-item.router-link-exact-active,
+.nav-item.nav-item--active {
   background: rgba(13, 148, 136, 0.22);
   border-left-color: #14B8A6;
   color: #FFFFFF;
 }
 
 .nav-item.router-link-active .nav-icon,
-.nav-item.router-link-exact-active .nav-icon {
+.nav-item.router-link-exact-active .nav-icon,
+.nav-item.nav-item--active .nav-icon {
   color: #2DD4BF;
 }
 
 .nav-item.router-link-active strong,
-.nav-item.router-link-exact-active strong {
+.nav-item.router-link-exact-active strong,
+.nav-item.nav-item--active strong {
   font-weight: 600;
 }
 
@@ -902,6 +915,23 @@ watch(
   .clinic-sidebar,
   .nav-group-chevron {
     transition: none;
+  }
+}
+
+@media print {
+  .clinic-sidebar,
+  .clinic-topbar,
+  .sidebar-backdrop {
+    display: none !important;
+  }
+
+  .clinic-layout {
+    display: block !important;
+    background: #FFFFFF !important;
+  }
+
+  .clinic-content {
+    padding: 0 !important;
   }
 }
 </style>

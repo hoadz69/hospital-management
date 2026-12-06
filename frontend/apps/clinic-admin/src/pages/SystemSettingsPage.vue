@@ -1,5 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { RouterLink } from "vue-router";
+import {
+  AlertCircle,
+  ArrowRight,
+  BellRing,
+  CheckCircle2,
+  FilePenLine,
+  Save
+} from "lucide-vue-next";
 import type {
   AnalyticsTrackerSettings,
   ClinicInfoSettings,
@@ -9,7 +18,7 @@ import type {
   SecurityPolicyToggle,
   WorkingHoursDay
 } from "@clinic-saas/shared-types";
-import { AppButton, StatePanel } from "@clinic-saas/ui";
+import { StatePanel } from "@clinic-saas/ui";
 import {
   buildSystemSettingsSections,
   getSystemSettingsSectionContent,
@@ -27,7 +36,8 @@ const dataSource = ref<ClinicOperationsSource>("mock");
 const settingsActionStatus = ref("");
 const settingsActionError = ref("");
 const lastUpdatedMeta = ref("");
-const auditReason = ref("Cập nhật cài đặt vận hành phòng khám");
+const showAuditReasonField = ref(false);
+const auditReason = ref("");
 
 const clinicInfo = ref<ClinicInfoSettings>({
   clinicName: "",
@@ -51,6 +61,33 @@ const analyticsTracker = ref<AnalyticsTrackerSettings>({
 const securityPolicies = ref<SecurityPolicyToggle[]>([]);
 
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
+
+function formatUpdatedByLabel(raw?: string | null): string {
+  if (!raw) {
+    return "Quản trị viên phòng khám";
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "system" || normalized.startsWith("system.")) {
+    return "Hệ thống khởi tạo";
+  }
+  if (normalized === "clinic-admin" || normalized === "admin") {
+    return "Quản trị viên phòng khám";
+  }
+  return raw;
+}
+
+function formatDateTimeVi(value: string | number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  const hh = String(date.getHours()).padStart(2, "0");
+  const min = String(date.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
 
 function sectionClass(section: SystemSettingsSection) {
   return {
@@ -85,7 +122,7 @@ async function loadSettings() {
     };
     securityPolicies.value = s.securityPolicies.map((item) => ({ ...item }));
     if (s.updatedAtUtc) {
-      lastUpdatedMeta.value = `Cập nhật gần nhất: ${new Date(s.updatedAtUtc).toLocaleString("vi-VN")}${s.updatedBy ? ` · ${s.updatedBy}` : ""}`;
+      lastUpdatedMeta.value = `Cập nhật gần nhất: ${formatDateTimeVi(s.updatedAtUtc)} · ${formatUpdatedByLabel(s.updatedBy)}`;
     }
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Không tải được cài đặt hệ thống.";
@@ -107,10 +144,7 @@ async function saveSettings() {
     return;
   }
 
-  if (!auditReason.value.trim()) {
-    settingsActionError.value = "Vui lòng nhập ghi chú lý do thay đổi trước khi lưu.";
-    return;
-  }
+  const finalReason = auditReason.value.trim() || "Cập nhật cài đặt vận hành phòng khám";
 
   saving.value = true;
   try {
@@ -142,13 +176,15 @@ async function saveSettings() {
         publishValidationRequired: Boolean(analyticsTracker.value.publishValidationRequired)
       },
       securityPolicies: securityPolicies.value.map((row) => ({ ...row })),
-      auditReason: auditReason.value.trim(),
+      auditReason: finalReason,
       updatedBy: "clinic-admin"
     });
 
     dataSource.value = saved.source;
-    lastUpdatedMeta.value = `Đã lưu lúc ${new Date(saved.items.updatedAtUtc || Date.now()).toLocaleString("vi-VN")}`;
+    lastUpdatedMeta.value = `Cập nhật gần nhất: ${formatDateTimeVi(saved.items.updatedAtUtc || Date.now())} · ${formatUpdatedByLabel(saved.items.updatedBy || "clinic-admin")}`;
     settingsActionStatus.value = "Đã lưu thay đổi cài đặt hệ thống thành công.";
+    auditReason.value = "";
+    showAuditReasonField.value = false;
   } catch (error) {
     settingsActionError.value = error instanceof Error ? error.message : "Không lưu được cài đặt hệ thống.";
   } finally {
@@ -159,49 +195,57 @@ async function saveSettings() {
 
 <template>
   <section class="system-settings-page">
-    <aside class="settings-sections" aria-label="Danh mục cài đặt hệ thống">
-      <template v-for="section in sections" :key="section.value">
-        <RouterLink
-          v-if="section.routePath"
-          :to="section.routePath"
-          :class="sectionClass(section)"
-        >
-          {{ section.label }}
-        </RouterLink>
-        <button
-          v-else
-          type="button"
-          :class="sectionClass(section)"
-          @click="selectSection(section)"
-        >
-          {{ section.label }}
-        </button>
-      </template>
+    <!-- Thanh danh mục cài đặt (Sidebar trái trên Desktop, Chip cuộn ngang 1 hàng trên Mobile <= 980px) -->
+    <aside class="settings-nav-column" aria-label="Danh mục cài đặt hệ thống">
+      <div class="settings-sections-scroll">
+        <div class="settings-sections">
+          <template v-for="section in sections" :key="section.value">
+            <RouterLink
+              v-if="section.routePath"
+              :to="section.routePath"
+              :class="sectionClass(section)"
+            >
+              {{ section.label }}
+            </RouterLink>
+            <button
+              v-else
+              type="button"
+              :class="sectionClass(section)"
+              @click="selectSection(section)"
+            >
+              {{ section.label }}
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Thẻ lối tắt nổi bật Cài đặt kênh thông báo (Desktop) -->
+      <RouterLink to="/settings/notifications" class="shortcut-card shortcut-card--sidebar">
+        <span class="shortcut-icon" aria-hidden="true">
+          <BellRing :size="18" />
+        </span>
+        <div class="shortcut-copy">
+          <strong>Cài đặt kênh thông báo</strong>
+          <span>Ma trận Trong hệ thống, Email, SMS, Zalo OA & khung giờ yên lặng</span>
+        </div>
+        <ArrowRight :size="16" class="shortcut-arrow" aria-hidden="true" />
+      </RouterLink>
     </aside>
 
+    <!-- Vùng nội dung chính -->
     <div class="settings-content">
-      <header class="settings-topbar">
-        <div class="settings-topbar-meta">
-          <strong>{{ selectedSectionContent.title }}</strong>
-          <span v-if="lastUpdatedMeta">{{ lastUpdatedMeta }}</span>
-        </div>
-        <div class="settings-topbar-actions">
-          <input
-            v-model="auditReason"
-            type="text"
-            class="audit-reason-input"
-            aria-label="Ghi chú lý do cập nhật"
-            placeholder="Ghi chú lý do cập nhật..."
-          />
-          <AppButton :label="saving ? 'Đang lưu...' : 'Lưu thay đổi'" :disabled="loading || saving" @click="saveSettings" />
-        </div>
-      </header>
-
-      <p v-if="settingsActionError" class="settings-action-status settings-action-status--error" role="alert">
-        {{ settingsActionError }}
+      <p v-if="settingsActionError" class="settings-banner settings-banner--error" role="alert">
+        <AlertCircle :size="16" aria-hidden="true" />
+        <span>{{ settingsActionError }}</span>
       </p>
-      <p v-else-if="settingsActionStatus" class="settings-action-status settings-action-status--success" role="status" aria-live="polite">
-        {{ settingsActionStatus }}
+      <p
+        v-else-if="settingsActionStatus"
+        class="settings-banner settings-banner--success"
+        role="status"
+        aria-live="polite"
+      >
+        <CheckCircle2 :size="16" aria-hidden="true" />
+        <span>{{ settingsActionStatus }}</span>
       </p>
 
       <StatePanel
@@ -219,216 +263,357 @@ async function saveSettings() {
         tone="danger"
       />
 
-      <template v-else>
-        <section
-          v-if="selectedSectionContent.kind === 'clinic-info'"
-          class="settings-card"
-          aria-labelledby="clinic-info-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="clinic-info-title">{{ selectedSectionContent.title }}</h2>
-            <p>Thông tin định danh, giấy phép hoạt động và địa chỉ liên hệ của phòng khám.</p>
+      <section v-else class="settings-main-card" aria-labelledby="active-settings-title">
+        <!-- 1 Header duy nhất (KHÔNG lặp tiêu đề & KHÔNG lặp nút Lưu) -->
+        <header class="card-unified-header">
+          <div class="card-header-copy">
+            <h2 id="active-settings-title">{{ selectedSectionContent.title }}</h2>
+            <p class="card-header-desc">{{ selectedSectionContent.helper }}</p>
+            <span v-if="lastUpdatedMeta" class="card-updated-meta">{{ lastUpdatedMeta }}</span>
+          </div>
+        </header>
+
+        <!-- BODY THEO MỤC ĐANG CHỌN -->
+        <div class="card-section-body">
+          <!-- 1. THÔNG TIN PHÒNG KHÁM (Form 2 cột thoáng) -->
+          <div v-if="selectedSectionContent.kind === 'clinic-info'" class="clinic-info-grid">
+            <label class="field-row field-row--full">
+              <span>Tên phòng khám <em class="req">*</em></span>
+              <input v-model="clinicInfo.clinicName" type="text" placeholder="Phòng khám Đa khoa An Tâm" />
+            </label>
+            <label class="field-row">
+              <span>Mã số doanh nghiệp</span>
+              <input v-model="clinicInfo.taxCode" type="text" placeholder="0314123456" />
+            </label>
+            <label class="field-row">
+              <span>Giấy phép hoạt động</span>
+              <input v-model="clinicInfo.licenseNumber" type="text" placeholder="Số giấy phép Sở Y tế" />
+            </label>
+            <label class="field-row field-row--full">
+              <span>Địa chỉ chính <em class="req">*</em></span>
+              <input v-model="clinicInfo.address" type="text" placeholder="128 Nguyễn Thị Minh Khai, P. Võ Thị Sáu, Q.3, TP.HCM" />
+            </label>
+            <label class="field-row">
+              <span>Hotline</span>
+              <input v-model="clinicInfo.hotline" type="text" placeholder="1900 6868" />
+            </label>
+            <label class="field-row">
+              <span>Email liên hệ</span>
+              <input v-model="clinicInfo.contactEmail" type="email" placeholder="lienhe@antamclinic.vn" />
+            </label>
           </div>
 
-          <label class="field-row">
-            <span>Tên phòng khám <strong>*</strong></span>
-            <input v-model="clinicInfo.clinicName" type="text" />
-          </label>
-          <label class="field-row">
-            <span>Mã số doanh nghiệp</span>
-            <input v-model="clinicInfo.taxCode" type="text" />
-          </label>
-          <label class="field-row">
-            <span>Giấy phép hoạt động</span>
-            <input v-model="clinicInfo.licenseNumber" type="text" />
-          </label>
-          <label class="field-row">
-            <span>Địa chỉ chính <strong>*</strong></span>
-            <input v-model="clinicInfo.address" type="text" />
-          </label>
-          <label class="field-row">
-            <span>Hotline</span>
-            <input v-model="clinicInfo.hotline" type="text" />
-          </label>
-          <label class="field-row">
-            <span>Email liên hệ</span>
-            <input v-model="clinicInfo.contactEmail" type="email" />
-          </label>
-        </section>
+          <!-- 2. GIỜ LÀM VIỆC -->
+          <div v-else-if="selectedSectionContent.kind === 'working-hours'" class="toggle-list">
+            <article v-for="row in workingHours" :key="row.id" class="toggle-item-row toggle-item-row--hours">
+              <div class="toggle-item-lead">
+                <button
+                  type="button"
+                  role="switch"
+                  class="switch-control"
+                  :class="{ 'switch-control--enabled': row.enabled }"
+                  :aria-checked="row.enabled"
+                  :aria-label="`Bật hoặc tắt lịch làm việc ${row.label}`"
+                  @click="row.enabled = !row.enabled"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+                <strong>{{ row.label }}</strong>
+              </div>
 
-        <section
-          v-else-if="selectedSectionContent.kind === 'working-hours'"
-          class="settings-card settings-card--compact"
-          aria-labelledby="working-hours-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="working-hours-title">{{ selectedSectionContent.title }}</h2>
-            <p>Cấu hình khung giờ tiếp nhận bệnh nhân theo ngày trong tuần.</p>
+              <input
+                v-model="row.hours"
+                type="text"
+                class="inline-row-input"
+                :aria-label="`Giờ làm việc ${row.label}`"
+              />
+
+              <span class="state-badge" :class="row.enabled ? 'state-badge--on' : 'state-badge--off'">
+                {{ row.enabled ? "Đang bật" : "Đang tắt" }}
+              </span>
+            </article>
           </div>
 
-          <article v-for="row in workingHours" :key="row.id" class="working-hours-row">
-            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-              <span></span>
-            </span>
-            <strong>{{ row.label }}</strong>
-            <input v-model="row.hours" type="text" class="inline-row-input" :aria-label="`Giờ làm việc ${row.label}`" />
-            <button type="button" @click="row.enabled = !row.enabled">
-              {{ row.enabled ? "Tắt" : "Bật" }}
-            </button>
-          </article>
-        </section>
+          <!-- 3. LỊCH NGHỈ LỄ -->
+          <div v-else-if="selectedSectionContent.kind === 'holiday-calendar'" class="toggle-list">
+            <article v-for="row in holidayCalendar" :key="row.id" class="toggle-item-row toggle-item-row--holiday">
+              <div class="toggle-item-lead">
+                <button
+                  type="button"
+                  role="switch"
+                  class="switch-control"
+                  :class="{ 'switch-control--enabled': row.enabled }"
+                  :aria-checked="row.enabled"
+                  :aria-label="`Bật hoặc tắt lịch nghỉ ${row.label}`"
+                  @click="row.enabled = !row.enabled"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+                <strong>{{ row.label }}</strong>
+              </div>
 
-        <section
-          v-else-if="selectedSectionContent.kind === 'holiday-calendar'"
-          class="settings-card settings-card--compact"
-          aria-labelledby="holiday-calendar-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="holiday-calendar-title">{{ selectedSectionContent.title }}</h2>
-            <p>Lịch nghỉ lễ và phân công trực phòng khám.</p>
+              <input
+                v-model="row.dateRange"
+                type="text"
+                class="inline-row-input"
+                :aria-label="`Khoảng ngày ${row.label}`"
+              />
+              <input
+                v-model="row.staffing"
+                type="text"
+                class="inline-row-input"
+                :aria-label="`Nhân sự trực ${row.label}`"
+              />
+
+              <span class="state-badge" :class="row.enabled ? 'state-badge--on' : 'state-badge--off'">
+                {{ row.enabled ? "Đang bật" : "Đang tắt" }}
+              </span>
+            </article>
           </div>
 
-          <article v-for="row in holidayCalendar" :key="row.id" class="holiday-calendar-row">
-            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-              <span></span>
-            </span>
-            <strong>{{ row.label }}</strong>
-            <input v-model="row.dateRange" type="text" class="inline-row-input" :aria-label="`Khoảng ngày ${row.label}`" />
-            <input v-model="row.staffing" type="text" class="inline-row-input" :aria-label="`Nhân sự trực ${row.label}`" />
-            <button type="button" @click="row.enabled = !row.enabled">
-              {{ row.enabled ? "Tắt" : "Bật" }}
-            </button>
-          </article>
-        </section>
+          <!-- 4. MÃ ĐO LƯỜNG THỐNG KÊ -->
+          <div v-else-if="selectedSectionContent.kind === 'analytics-tracker'" class="analytics-stack">
+            <div class="clinic-info-grid">
+              <label class="field-row">
+                <span>Mã đo lường Google Analytics (GA4)</span>
+                <input v-model="analyticsTracker.gaMeasurementId" type="text" placeholder="G-XXXXXXXXXX" />
+              </label>
+              <label class="field-row">
+                <span>Mã theo dõi Facebook Pixel</span>
+                <input v-model="analyticsTracker.fbPixelId" type="text" placeholder="Tùy chọn" />
+              </label>
+            </div>
 
-        <section
-          v-else-if="selectedSectionContent.kind === 'analytics-tracker'"
-          class="settings-card"
-          aria-labelledby="analytics-tracker-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="analytics-tracker-title">{{ selectedSectionContent.title }}</h2>
-            <p>Quản lý mã đo lường công khai (chỉ lưu ID công khai, không lưu secret).</p>
+            <div class="toggle-list">
+              <article class="toggle-item-row toggle-item-row--policy">
+                <div class="toggle-policy-copy">
+                  <strong>Hiển thị thông báo đồng ý cookie</strong>
+                  <small>Chỉ kích hoạt mã đo lường truy cập sau khi người dùng xác nhận đồng ý cookie.</small>
+                </div>
+                <div class="toggle-right-controls">
+                  <span
+                    class="state-badge"
+                    :class="analyticsTracker.consentBannerEnabled ? 'state-badge--on' : 'state-badge--off'"
+                  >
+                    {{ analyticsTracker.consentBannerEnabled ? "Đang bật" : "Đang tắt" }}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="switch-control"
+                    :class="{ 'switch-control--enabled': analyticsTracker.consentBannerEnabled }"
+                    :aria-checked="analyticsTracker.consentBannerEnabled"
+                    aria-label="Hiển thị thông báo đồng ý cookie"
+                    @click="analyticsTracker.consentBannerEnabled = !analyticsTracker.consentBannerEnabled"
+                  >
+                    <span class="switch-thumb"></span>
+                  </button>
+                </div>
+              </article>
+
+              <article class="toggle-item-row toggle-item-row--policy">
+                <div class="toggle-policy-copy">
+                  <strong>Ẩn danh địa chỉ IP truy cập</strong>
+                  <small>Tự động che phần cuối địa chỉ IP để tăng cường bảo vệ quyền riêng tư bệnh nhân.</small>
+                </div>
+                <div class="toggle-right-controls">
+                  <span
+                    class="state-badge"
+                    :class="analyticsTracker.anonymizeIp ? 'state-badge--on' : 'state-badge--off'"
+                  >
+                    {{ analyticsTracker.anonymizeIp ? "Đang bật" : "Đang tắt" }}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="switch-control"
+                    :class="{ 'switch-control--enabled': analyticsTracker.anonymizeIp }"
+                    :aria-checked="analyticsTracker.anonymizeIp"
+                    aria-label="Ẩn danh địa chỉ IP truy cập"
+                    @click="analyticsTracker.anonymizeIp = !analyticsTracker.anonymizeIp"
+                  >
+                    <span class="switch-thumb"></span>
+                  </button>
+                </div>
+              </article>
+
+              <article class="toggle-item-row toggle-item-row--policy">
+                <div class="toggle-policy-copy">
+                  <strong>Kiểm duyệt trước khi xuất bản</strong>
+                  <small>Nhắc rà soát cấu hình theo dõi trước khi xuất bản phiên bản mới của Website phòng khám.</small>
+                </div>
+                <div class="toggle-right-controls">
+                  <span
+                    class="state-badge"
+                    :class="analyticsTracker.publishValidationRequired ? 'state-badge--on' : 'state-badge--off'"
+                  >
+                    {{ analyticsTracker.publishValidationRequired ? "Đang bật" : "Đang tắt" }}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="switch-control"
+                    :class="{ 'switch-control--enabled': Boolean(analyticsTracker.publishValidationRequired) }"
+                    :aria-checked="Boolean(analyticsTracker.publishValidationRequired)"
+                    aria-label="Kiểm duyệt trước khi xuất bản"
+                    @click="analyticsTracker.publishValidationRequired = !analyticsTracker.publishValidationRequired"
+                  >
+                    <span class="switch-thumb"></span>
+                  </button>
+                </div>
+              </article>
+            </div>
           </div>
 
-          <label class="field-row">
-            <span>Google Analytics Measurement ID</span>
-            <input v-model="analyticsTracker.gaMeasurementId" type="text" placeholder="G-XXXXXXXXXX" />
-          </label>
-          <label class="field-row">
-            <span>Facebook Pixel ID</span>
-            <input v-model="analyticsTracker.fbPixelId" type="text" placeholder="Tùy chọn" />
-          </label>
-          <div class="field-row">
-            <span>Hiển thị thông báo đồng ý cookie</span>
+          <!-- 5. TÍCH HỢP GỬI TIN -->
+          <div v-else-if="selectedSectionContent.kind === 'integrations'" class="toggle-list">
+            <article v-for="row in integrations" :key="row.id" class="toggle-item-row toggle-item-row--policy">
+              <div class="toggle-policy-copy">
+                <div class="toggle-title-line">
+                  <strong>{{ row.label }}</strong>
+                  <span class="channel-chip">{{ row.channel }}</span>
+                </div>
+                <small>{{ row.helper }}</small>
+              </div>
+              <div class="toggle-right-controls">
+                <span class="state-badge" :class="row.enabled ? 'state-badge--on' : 'state-badge--off'">
+                  {{ row.enabled ? "Đang bật" : "Đang tắt" }}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  class="switch-control"
+                  :class="{ 'switch-control--enabled': row.enabled }"
+                  :aria-checked="row.enabled"
+                  :aria-label="`Bật hoặc tắt tích hợp ${row.label}`"
+                  @click="row.enabled = !row.enabled"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </article>
+
+            <!-- Lối tắt tới Cài đặt kênh thông báo ngay cuối tab Tích hợp -->
+            <RouterLink to="/settings/notifications" class="shortcut-card shortcut-card--inline">
+              <span class="shortcut-icon" aria-hidden="true">
+                <BellRing :size="18" />
+              </span>
+              <div class="shortcut-copy">
+                <strong>Cài đặt kênh thông báo chi tiết</strong>
+                <span>Tùy chỉnh ma trận nhận thông báo theo từng sự kiện khám bệnh & khung giờ yên lặng</span>
+              </div>
+              <ArrowRight :size="16" class="shortcut-arrow" aria-hidden="true" />
+            </RouterLink>
+          </div>
+
+          <!-- 6. CỔNG THANH TOÁN -->
+          <div v-else-if="selectedSectionContent.kind === 'payment-provider'" class="toggle-list">
+            <article v-for="row in paymentProviders" :key="row.id" class="toggle-item-row toggle-item-row--policy">
+              <div class="toggle-policy-copy">
+                <div class="toggle-title-line">
+                  <strong>{{ row.label }}</strong>
+                  <span class="channel-chip">{{ row.provider }}</span>
+                </div>
+                <small>{{ row.helper }}</small>
+              </div>
+              <div class="toggle-right-controls">
+                <span class="state-badge" :class="row.enabled ? 'state-badge--on' : 'state-badge--off'">
+                  {{ row.enabled ? "Đang bật" : "Đang tắt" }}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  class="switch-control"
+                  :class="{ 'switch-control--enabled': row.enabled }"
+                  :aria-checked="row.enabled"
+                  :aria-label="`Bật hoặc tắt phương thức ${row.label}`"
+                  @click="row.enabled = !row.enabled"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- 7. BẢO MẬT & 2FA -->
+          <div v-else-if="selectedSectionContent.kind === 'security-2fa'" class="toggle-list">
+            <article v-for="row in securityPolicies" :key="row.id" class="toggle-item-row toggle-item-row--policy">
+              <div class="toggle-policy-copy">
+                <strong>{{ row.label }}</strong>
+                <small>{{ row.description }}</small>
+              </div>
+              <div class="toggle-right-controls">
+                <span class="state-badge" :class="row.enabled ? 'state-badge--on' : 'state-badge--off'">
+                  {{ row.enabled ? "Đang bật" : "Đang tắt" }}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  class="switch-control"
+                  :class="{ 'switch-control--enabled': row.enabled }"
+                  :aria-checked="row.enabled"
+                  :aria-label="row.label"
+                  @click="row.enabled = !row.enabled"
+                >
+                  <span class="switch-thumb"></span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- FALLBACK HANDOFF -->
+          <div v-else class="handoff-box">
+            <p>{{ selectedSectionContent.helper }}</p>
+            <strong>{{ selectedSectionContent.nextScope }}</strong>
+          </div>
+        </div>
+
+        <!-- CHÂN CARD: Nút tùy chọn "+ Thêm ghi chú thay đổi" + Nút Lưu thay đổi -->
+        <footer class="card-footer-bar">
+          <div class="audit-note-area">
             <button
+              v-if="!showAuditReasonField"
               type="button"
-              class="settings-toggle-button"
-              :aria-pressed="analyticsTracker.consentBannerEnabled"
-              @click="analyticsTracker.consentBannerEnabled = !analyticsTracker.consentBannerEnabled"
+              class="btn-add-note"
+              @click="showAuditReasonField = true"
             >
-              {{ analyticsTracker.consentBannerEnabled ? "Đang bật" : "Đang tắt" }}
+              <FilePenLine :size="14" aria-hidden="true" />
+              <span>+ Thêm ghi chú thay đổi</span>
             </button>
-          </div>
-          <div class="field-row">
-            <span>Ẩn danh địa chỉ IP truy cập</span>
-            <button
-              type="button"
-              class="settings-toggle-button"
-              :aria-pressed="analyticsTracker.anonymizeIp"
-              @click="analyticsTracker.anonymizeIp = !analyticsTracker.anonymizeIp"
-            >
-              {{ analyticsTracker.anonymizeIp ? "Đang bật" : "Đang tắt" }}
-            </button>
-          </div>
-          <div class="field-row">
-            <span>Kiểm duyệt trước khi xuất bản</span>
-            <button
-              type="button"
-              class="settings-toggle-button"
-              :aria-pressed="Boolean(analyticsTracker.publishValidationRequired)"
-              @click="analyticsTracker.publishValidationRequired = !analyticsTracker.publishValidationRequired"
-            >
-              {{ analyticsTracker.publishValidationRequired ? "Đang bật" : "Đang tắt" }}
-            </button>
-          </div>
-        </section>
 
-        <section
-          v-else-if="selectedSectionContent.kind === 'integrations'"
-          class="settings-card settings-card--compact"
-          aria-labelledby="integrations-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="integrations-title">{{ selectedSectionContent.title }}</h2>
-            <p>Bật/tắt kênh tích hợp gửi thông báo. Secret/API token luôn quản lý bảo mật ở server vault, không lưu trên UI.</p>
+            <label v-else class="audit-note-field">
+              <span>Ghi chú lý do cập nhật (tùy chọn)</span>
+              <input
+                v-model="auditReason"
+                type="text"
+                placeholder="Ví dụ: Cập nhật hotline và giờ làm việc dịp cuối năm..."
+              />
+            </label>
           </div>
 
-          <article v-for="row in integrations" :key="row.id" class="integration-provider-row">
-            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-              <span></span>
-            </span>
-            <strong>{{ row.label }}</strong>
-            <span>{{ row.channel }}</span>
-            <small>{{ row.helper }}</small>
-            <button type="button" @click="row.enabled = !row.enabled">
-              {{ row.enabled ? "Tắt" : "Bật" }}
-            </button>
-          </article>
-        </section>
+          <button
+            type="button"
+            class="btn-save-primary"
+            :disabled="loading || saving"
+            @click="saveSettings"
+          >
+            <Save :size="15" aria-hidden="true" />
+            <span>{{ saving ? "Đang lưu..." : "Lưu thay đổi" }}</span>
+          </button>
+        </footer>
+      </section>
 
-        <section
-          v-else-if="selectedSectionContent.kind === 'payment-provider'"
-          class="settings-card settings-card--compact"
-          aria-labelledby="payment-provider-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="payment-provider-title">{{ selectedSectionContent.title }}</h2>
-            <p>Bật/tắt phương thức thanh toán hiển thị cho phòng khám (không lưu merchant key hay webhook secret).</p>
-          </div>
-
-          <article v-for="row in paymentProviders" :key="row.id" class="payment-provider-row">
-            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-              <span></span>
-            </span>
-            <strong>{{ row.label }}</strong>
-            <span>{{ row.provider }}</span>
-            <small>{{ row.helper }}</small>
-            <button type="button" @click="row.enabled = !row.enabled">
-              {{ row.enabled ? "Tắt" : "Bật" }}
-            </button>
-          </article>
-        </section>
-
-        <section
-          v-else-if="selectedSectionContent.kind === 'security-2fa'"
-          class="settings-card settings-card--compact"
-          aria-labelledby="security-2fa-title"
-        >
-          <div class="settings-card-heading">
-            <h2 id="security-2fa-title">{{ selectedSectionContent.title }}</h2>
-            <p>Chính sách bảo mật phiên đăng nhập và 2FA của phòng khám.</p>
-          </div>
-
-          <article v-for="row in securityPolicies" :key="row.id" class="security-policy-row">
-            <span class="switch" :class="{ 'switch--enabled': row.enabled }" aria-hidden="true">
-              <span></span>
-            </span>
-            <strong>{{ row.label }}</strong>
-            <small>{{ row.description }}</small>
-            <button type="button" @click="row.enabled = !row.enabled">
-              {{ row.enabled ? "Tắt" : "Bật" }}
-            </button>
-          </article>
-        </section>
-
-        <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
-          <p>Điều hướng cài đặt</p>
-          <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
-          <span>{{ selectedSectionContent.helper }}</span>
-          <strong>{{ selectedSectionContent.nextScope }}</strong>
-        </section>
-      </template>
+      <!-- Thẻ lối tắt Cài đặt kênh thông báo hiển thị riêng cho Mobile (<= 980px) -->
+      <RouterLink to="/settings/notifications" class="shortcut-card shortcut-card--mobile">
+        <span class="shortcut-icon" aria-hidden="true">
+          <BellRing :size="18" />
+        </span>
+        <div class="shortcut-copy">
+          <strong>Cài đặt kênh thông báo</strong>
+          <span>Ma trận Trong hệ thống, Email, SMS, Zalo OA & khung giờ yên lặng</span>
+        </div>
+        <ArrowRight :size="16" class="shortcut-arrow" aria-hidden="true" />
+      </RouterLink>
     </div>
   </section>
 </template>
@@ -436,343 +621,582 @@ async function saveSettings() {
 <style scoped>
 .system-settings-page {
   min-width: 0;
+  max-width: 100%;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 268px minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-4);
+  gap: 18px;
 }
 
-.settings-sections,
-.settings-card,
-.settings-topbar {
+.settings-nav-column {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
+  display: grid;
+  gap: 12px;
+}
+
+.settings-sections-scroll {
+  min-width: 0;
 }
 
 .settings-sections {
-  min-height: calc(100vh - 176px);
   display: grid;
-  align-content: start;
   gap: 4px;
-  padding: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .settings-section-item {
   min-width: 0;
-  min-height: 36px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   border: 0;
-  border-radius: 6px;
-  padding: 0 10px;
+  border-radius: 10px;
+  padding: 0 12px;
   background: transparent;
-  color: var(--color-text-primary);
+  color: #334155;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.settings-section-item:hover:not(.settings-section-item--active) {
+  background: #F8FAFC;
+  color: #0F172A;
 }
 
 .settings-section-item--active {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
-  color: var(--color-brand-primary);
-  font-weight: 800;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-weight: 700;
+}
+
+.shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #99F6E4;
+  border-radius: 14px;
+  padding: 13px 14px;
+  background: #F0FDFA;
+  color: #0F172A;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.shortcut-card:hover {
+  border-color: #0D9488;
+  background: #E6FBF7;
+}
+
+.shortcut-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.shortcut-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+}
+
+.shortcut-copy strong {
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.shortcut-copy span {
+  color: #475569;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+.shortcut-arrow {
+  flex: 0 0 auto;
+  color: #0D9488;
+}
+
+.shortcut-card--inline {
+  margin-top: 6px;
+}
+
+.shortcut-card--mobile {
+  display: none;
 }
 
 .settings-content {
   min-width: 0;
   display: grid;
-  gap: var(--space-4);
+  gap: 14px;
 }
 
-.settings-topbar {
+.settings-banner {
+  margin: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 14px 18px;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
 }
 
-.settings-topbar-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.settings-banner--success {
+  border: 1px solid #99F6E4;
+  background: #F0FDFA;
+  color: #0F766E;
 }
 
-.settings-topbar-meta span {
-  color: var(--color-text-muted);
-  font-size: 11px;
+.settings-banner--error {
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
 }
 
-.settings-topbar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.audit-reason-input {
-  min-width: 220px;
-  min-height: 36px;
-  border: 1px solid #CBD5E1;
-  border-radius: 9px;
-  padding: 0 12px;
+.settings-main-card {
+  min-width: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
   background: #FFFFFF;
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 12.5px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
 }
 
-.settings-card {
-  display: grid;
+.card-unified-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 14px;
   padding: 20px 24px;
+  border-bottom: 1px solid #E2E8F0;
 }
 
-.settings-card--compact {
-  gap: var(--space-2);
-}
-
-.settings-card-heading {
+.card-header-copy {
+  min-width: 0;
+  flex: 1 1 280px;
   display: grid;
   gap: 4px;
 }
 
-.settings-card-heading p {
+.card-header-copy h2 {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  color: #0F172A;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 24px;
 }
 
-.settings-card h2 {
+.card-header-desc {
   margin: 0;
-  color: var(--color-text-primary);
-  font-size: 16px;
-  font-weight: 900;
-  line-height: 22px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 19px;
 }
 
-.settings-card--compact h2 {
-  font-size: 14px;
-  line-height: 20px;
+.card-updated-meta {
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.btn-save-primary {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 16px;
+  background: linear-gradient(135deg, #0D9488, #0F766E);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.24);
+  transition: filter 140ms ease;
+}
+
+.btn-save-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn-save-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.card-section-body {
+  padding: 22px 24px;
+}
+
+/* Form 2 cột */
+.clinic-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.analytics-stack {
+  display: grid;
+  gap: 18px;
 }
 
 .field-row {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
-.field-row span {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 16px;
+.field-row--full {
+  grid-column: 1 / -1;
 }
 
-.field-row input,
-.inline-row-input {
-  min-width: 0;
-  min-height: 38px;
-  border: 1px solid #CBD5E1;
-  border-radius: 9px;
-  padding: 0 12px;
-  background: #FFFFFF;
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 13px;
-}
-
-.inline-row-input {
-  min-height: 30px;
-  font-size: 12px;
-  background: var(--color-surface-elevated);
-}
-
-.settings-toggle-button {
-  justify-self: start;
-  min-height: 32px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.settings-toggle-button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--color-status-success) 46%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-status-success) 12%, var(--color-surface-muted));
-  color: var(--color-status-success);
-}
-
-.holiday-calendar-row,
-.integration-provider-row,
-.payment-provider-row,
-.security-policy-row,
-.working-hours-row {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(140px, 0.8fr) minmax(140px, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
-}
-
-.holiday-calendar-row {
-  grid-template-columns: auto minmax(120px, 0.7fr) minmax(110px, 0.7fr) minmax(130px, 1fr) auto;
-}
-
-.integration-provider-row,
-.payment-provider-row {
-  grid-template-columns: auto minmax(150px, 0.7fr) auto minmax(0, 1.3fr) auto;
-}
-
-.security-policy-row {
-  grid-template-columns: auto minmax(180px, 0.8fr) minmax(0, 1.2fr) auto;
-}
-
-.switch {
-  width: 32px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 2px;
-  background: var(--color-border-strong);
-}
-
-.switch span {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-elevated);
-}
-
-.switch--enabled {
-  justify-content: flex-end;
-  background: var(--color-status-success);
-}
-
-.holiday-calendar-row strong,
-.integration-provider-row strong,
-.payment-provider-row strong,
-.security-policy-row strong,
-.working-hours-row strong {
-  overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.holiday-calendar-row > span:not(.switch),
-.integration-provider-row > span:not(.switch),
-.payment-provider-row > span:not(.switch),
-.integration-provider-row small,
-.payment-provider-row small,
-.security-policy-row small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.holiday-calendar-row button,
-.integration-provider-row button,
-.payment-provider-row button,
-.security-policy-row button,
-.working-hours-row button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--color-brand-primary);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.settings-action-status {
-  margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+.field-row span,
+.audit-note-field span {
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 18px;
 }
 
-.settings-action-status--success {
-  border-color: color-mix(in srgb, var(--color-status-success) 38%, var(--color-border-subtle));
-  color: var(--color-status-success);
+.req {
+  color: #DC2626;
+  font-style: normal;
 }
 
-.settings-action-status--error {
-  border-color: color-mix(in srgb, var(--color-status-danger) 40%, var(--color-border-subtle));
-  color: var(--color-status-danger);
+.field-row input,
+.inline-row-input,
+.audit-note-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font: inherit;
+  font-size: 13.5px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.settings-handoff-card {
+.field-row input:focus,
+.inline-row-input:focus,
+.audit-note-field input:focus {
+  outline: none;
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2);
+}
+
+.inline-row-input {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+/* Danh sách toggle tương tác */
+.toggle-list {
+  display: grid;
+  gap: 10px;
+}
+
+.toggle-item-row {
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 13px 16px;
+  background: #F8FAFC;
+}
+
+.toggle-item-row--hours {
+  grid-template-columns: minmax(170px, 0.9fr) minmax(160px, 1.2fr) auto;
+}
+
+.toggle-item-row--holiday {
+  grid-template-columns: minmax(160px, 0.85fr) minmax(120px, 0.75fr) minmax(140px, 1fr) auto;
+}
+
+.toggle-item-row--policy {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.toggle-item-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toggle-item-lead strong,
+.toggle-policy-copy strong {
+  color: #0F172A;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.toggle-policy-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.toggle-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-.settings-handoff-card p,
-.settings-handoff-card h2,
-.settings-handoff-card span,
-.settings-handoff-card strong {
+.channel-chip {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #E2E8F0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.toggle-policy-copy small {
+  color: #64748B;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.toggle-right-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.state-badge {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.state-badge--on {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.state-badge--off {
+  background: #E2E8F0;
+  color: #475569;
+}
+
+.switch-control {
+  width: 44px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px;
+  background: #CBD5E1;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.switch-control:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25);
+}
+
+.switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+
+.switch-control--enabled {
+  background: #0D9488;
+}
+
+.switch-control--enabled .switch-thumb {
+  transform: translateX(20px);
+}
+
+.handoff-box {
+  display: grid;
+  gap: 8px;
+}
+
+.handoff-box p {
   margin: 0;
+  color: #475569;
+  font-size: 13.5px;
 }
 
-.settings-handoff-card p {
-  color: var(--color-brand-primary);
-  font-size: 12px;
-  font-weight: 800;
+.handoff-box strong {
+  display: block;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 13px;
 }
 
-.settings-handoff-card strong {
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 12px;
+/* Chân card */
+.card-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 24px;
+  border-top: 1px solid #E2E8F0;
+  background: #F8FAFC;
+}
+
+.audit-note-area {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.btn-add-note {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 10px;
+  padding: 0 13px;
+  background: #FFFFFF;
+  color: #475569;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.btn-add-note:hover {
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.audit-note-field {
+  display: grid;
+  gap: 6px;
 }
 
 @media (max-width: 980px) {
   .system-settings-page {
     grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .settings-sections-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  .settings-sections-scroll::-webkit-scrollbar {
+    display: none;
   }
 
   .settings-sections {
-    min-height: 0;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    width: max-content;
+    gap: 6px;
+    border: 0;
+    border-radius: 0;
+    padding: 2px 24px 2px 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .settings-section-item {
+    min-height: 38px;
+    border-radius: 999px;
+    padding: 0 14px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+  }
+
+  .settings-section-item--active {
+    border-color: #0D9488;
+    background: #0D9488;
+    color: #FFFFFF;
+  }
+
+  .shortcut-card--sidebar {
+    display: none;
+  }
+
+  .shortcut-card--mobile {
+    display: flex;
   }
 }
 
-@media (max-width: 640px) {
-  .holiday-calendar-row,
-  .integration-provider-row,
-  .payment-provider-row,
-  .security-policy-row,
-  .working-hours-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+@media (max-width: 720px) {
+  .clinic-info-grid,
+  .toggle-item-row--hours,
+  .toggle-item-row--holiday {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-unified-header,
+  .card-section-body,
+  .card-footer-bar {
+    padding: 16px;
+  }
+
+  .btn-save-primary {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .toggle-item-row--policy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toggle-right-controls {
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid #E2E8F0;
   }
 }
 </style>

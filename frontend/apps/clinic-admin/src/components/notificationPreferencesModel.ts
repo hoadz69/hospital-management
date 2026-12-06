@@ -97,6 +97,11 @@ export const quietHoursPreference: QuietHoursPreference = {
   end: "07:00"
 };
 
+export const quietHoursTimeOptions: readonly string[] = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, "0")}:00`
+);
+
 export const notificationDigestOptions: DigestOption[] = [
   { value: "realtime", label: "Ngay lập tức" },
   { value: "hourly", label: "Tổng hợp mỗi giờ" },
@@ -104,6 +109,23 @@ export const notificationDigestOptions: DigestOption[] = [
 ];
 
 export const defaultDigestMode = "realtime" as const satisfies DigestModeValue;
+
+export function formatPreferenceChannelLabel(channel: string): string {
+  const matched = notificationPreferenceChannels.find((item) => item.value === channel);
+  if (matched) {
+    return matched.label;
+  }
+  switch (channel.toLowerCase()) {
+    case "in_app":
+    case "inapp":
+      return "Trong hệ thống";
+    case "zalo":
+    case "zalo_oa":
+      return "Zalo OA";
+    default:
+      return channel;
+  }
+}
 
 export function isChannelEnabled(
   row: PreferenceRow,
@@ -157,6 +179,22 @@ export function toggleQuietHours(draft: NotificationPreferenceDraft): Notificati
     quietHours: {
       ...draft.quietHours,
       enabled: !draft.quietHours.enabled
+    },
+    rows: draft.rows.map((row) => ({ ...row, enabledChannels: [...row.enabledChannels] }))
+  };
+}
+
+export function updateQuietHoursRange(
+  draft: NotificationPreferenceDraft,
+  start: string,
+  end: string
+): NotificationPreferenceDraft {
+  return {
+    ...draft,
+    quietHours: {
+      ...draft.quietHours,
+      start,
+      end
     },
     rows: draft.rows.map((row) => ({ ...row, enabledChannels: [...row.enabledChannels] }))
   };

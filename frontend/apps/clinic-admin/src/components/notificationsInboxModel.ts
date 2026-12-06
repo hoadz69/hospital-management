@@ -18,6 +18,8 @@ export type NotificationInboxItem = {
   unread: boolean;
   icon: string;
   tone: NotificationInboxTone;
+  actionTo?: string;
+  actionLabel?: string;
 };
 
 export type NotificationFilterCounts = Record<NotificationFilterValue, number>;
@@ -35,63 +37,75 @@ export function buildNotificationFilters(counts: NotificationFilterCounts): Noti
 export const notificationsInboxItems: NotificationInboxItem[] = [
   {
     id: "booking-confirmed",
-    title: "Xác nhận lịch hẹn",
-    message: "BS. Linh đã xác nhận lịch khám của bệnh nhân Trần Thị B vào 14:30 hôm nay",
+    title: "Xác nhận lịch hẹn khám",
+    message: "BS. CKI Lê Thảo Nhi đã xác nhận lịch khám tổng quát cho bệnh nhân Lê Thị Hồng Nhung vào 14:30 ngày 07/12/2026.",
     timeAgo: "2 phút trước",
     type: "booking",
     unread: true,
     icon: "check",
-    tone: "success"
+    tone: "success",
+    actionTo: "/appointments",
+    actionLabel: "Xem lịch hẹn"
   },
   {
     id: "payment-received",
-    title: "Đã nhận thanh toán",
-    message: "Bệnh nhân Nguyễn Văn C đã thanh toán 750.000 ₫ qua VNPay (INV-0584)",
+    title: "Đã nhận thanh toán hóa đơn",
+    message: "Bệnh nhân Trần Quốc Bảo đã thanh toán 750.000 ₫ qua chuyển khoản VietQR cho hóa đơn INV-2026-1208.",
     timeAgo: "15 phút trước",
     type: "payment",
     unread: true,
     icon: "card",
-    tone: "payment"
+    tone: "payment",
+    actionTo: "/billing",
+    actionLabel: "Mở hóa đơn"
   },
   {
     id: "no-show-alert",
-    title: "Cảnh báo vắng mặt",
-    message: "Bệnh nhân Phạm Thị E (Khách VIP) chưa tới lịch hẹn 11:00 sáng nay",
+    title: "Cảnh báo quá giờ hẹn",
+    message: "Bệnh nhân Phạm Văn Khải chưa làm thủ tục tiếp đón cho khung giờ 10:30 hôm nay với BS. CKI Võ Thanh Tùng.",
     timeAgo: "30 phút trước",
     type: "alert",
     unread: true,
     icon: "alert",
-    tone: "danger"
+    tone: "danger",
+    actionTo: "/appointments",
+    actionLabel: "Kiểm tra lịch"
   },
   {
     id: "reschedule-request",
-    title: "Yêu cầu đổi lịch hẹn",
-    message: "Bệnh nhân Lê Hoàng D yêu cầu chuyển lịch từ 16/05 sang 18/05 — chờ duyệt",
+    title: "Yêu cầu đổi khung giờ khám",
+    message: "Bệnh nhân Nguyễn Minh Anh đề nghị dời lịch tái khám từ 08/12/2026 sang 10/12/2026 — đang chờ lễ tân duyệt.",
     timeAgo: "1 giờ trước",
     type: "booking",
     unread: true,
     icon: "clock",
-    tone: "warning"
+    tone: "warning",
+    actionTo: "/appointments",
+    actionLabel: "Duyệt đổi lịch"
   },
   {
-    id: "new-booking",
-    title: "Lịch hẹn mới",
-    message: "Bệnh nhân Vũ Văn H đặt lịch khám tim mạch với BS. Linh vào Thứ 6 (16/05)",
+    id: "lab-record-ready",
+    title: "Cập nhật hồ sơ bệnh án mới",
+    message: "BS. CKI Võ Thanh Tùng vừa hoàn tất kết quả điện tâm đồ và ký duyệt bệnh án cho bệnh nhân Lê Thị Hồng Nhung.",
     timeAgo: "2 giờ trước",
     type: "booking",
     unread: false,
     icon: "calendar",
-    tone: "info"
+    tone: "info",
+    actionTo: "/records",
+    actionLabel: "Xem bệnh án"
   },
   {
     id: "domain-verified",
-    title: "Xác minh tên miền thành công",
-    message: "Tên miền clinic-saigon.vn đã xác minh DNS thành công và kích hoạt SSL",
+    title: "Kích hoạt tên miền & SSL thành công",
+    message: "Tên miền antam.clinicos.vn của Phòng khám Đa khoa An Tâm đã xác minh DNS và gia hạn chứng chỉ SSL an toàn.",
     timeAgo: "3 giờ trước",
     type: "alert",
     unread: false,
     icon: "globe",
-    tone: "success"
+    tone: "success",
+    actionTo: "/website/domains",
+    actionLabel: "Quản lý tên miền"
   }
 ];
 
@@ -122,4 +136,11 @@ export function filterNotificationItems(
 
 export function markNotificationItemsRead(items: readonly NotificationInboxItem[]): NotificationInboxItem[] {
   return items.map((item) => ({ ...item, unread: false }));
+}
+
+export function markSingleNotificationRead(
+  items: readonly NotificationInboxItem[],
+  id: string
+): NotificationInboxItem[] {
+  return items.map((item) => (item.id === id ? { ...item, unread: false } : { ...item }));
 }
