@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CornerDownRight, GripVertical, Plus, Save } from "lucide-vue-next";
 import type {
   WebsiteNavigationItem,
   WebsitePage,
@@ -21,7 +22,7 @@ import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 const navigationRows = ref<BuilderNavigationRow[]>(builderNavigationRows.map((row) => ({ ...row })));
 const selectedPageId = ref(builderContentPages.find((page) => page.isSelected)?.id ?? builderContentPages[0]?.id ?? "home");
-const autosaveStatus = ref("Đang tải page content từ Website CMS...");
+const autosaveStatus = ref("Đang tải nội dung các trang...");
 const pages = ref<WebsitePage[]>([]);
 const settings = ref<WebsiteSettings | null>(null);
 const selectedPage = ref<WebsitePage | null>(null);
@@ -30,19 +31,18 @@ const isSavingPage = ref(false);
 const pageTitleDraft = ref("");
 const pageSubtitleDraft = ref("");
 const publishStatusDraft = ref("draft");
+
 const cmsPageOptions = [
   ...builderContentPages.filter((page) => page.id !== "privacy"),
-  { id: "pricing", label: "Pricing", isSelected: false }
+  { id: "pricing", label: "Bảng giá dịch vụ", isSelected: false }
 ];
 const cmsPageKeySet = new Set(cmsPageOptions.map((page) => page.id));
-type WebsiteMenuActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
-const websiteMenuActionDraft = ref<WebsiteMenuActionDraft | null>(null);
+const visibilityTargetLabel: Record<BuilderNavigationVisibilityTarget, string> = {
+  nav: "Thanh menu",
+  footer: "Chân trang",
+  hidden: "Tạm ẩn"
+};
 
 const visiblePages = computed(() => {
   const persistedPages = pages.value.filter((page) => cmsPageKeySet.has(page.pageKey));
@@ -60,6 +60,10 @@ const visiblePages = computed(() => {
 
   return [...persistedRows, ...missingRows];
 });
+
+const selectedPageLabel = computed(
+  () => visiblePages.value.find((page) => page.id === selectedPageId.value)?.label ?? selectedPageId.value
+);
 
 const nextDraftPage = computed(() => {
   return cmsPageOptions.find((option) => !pages.value.some((page) => page.pageKey === option.id)) ?? null;
@@ -81,14 +85,8 @@ function updateNavigationVisibility(rowId: string, target: BuilderNavigationVisi
       : row
   );
 
-  autosaveStatus.value = `Đã cập nhật visibility draft cho ${rowId}: ${target}. Bấm lưu navigation để ghi Website CMS settings.`;
   const row = navigationRows.value.find((item) => item.id === rowId);
-  websiteMenuActionDraft.value = {
-    label: "Navigation visibility draft",
-    title: row?.label ?? rowId,
-    detail: `${rowId}: visibility đã đổi sang ${target} trong navigation tree draft.`,
-    backendScope: "Website CMS settings API lưu navigation visibility/order; nested menu sâu và publish diff/audit vẫn là scope sau."
-  };
+  autosaveStatus.value = `Đã chuyển mục "${row?.label ?? rowId}" sang chế độ "${visibilityTargetLabel[target]}". Nhấn Lưu cấu trúc menu để áp dụng.`;
 }
 
 function normalizeNavigationRows(source: WebsiteNavigationItem[] | undefined): BuilderNavigationRow[] {
@@ -100,7 +98,7 @@ function normalizeNavigationRows(source: WebsiteNavigationItem[] | undefined): B
     .map((item) => ({
       id: item.itemKey,
       label: item.label,
-      level: item.level === 1 ? 1 as const : 0 as const,
+      level: item.level === 1 ? (1 as const) : (0 as const),
       visibility: {
         nav: item.showInNav,
         footer: item.showInFooter,
@@ -146,11 +144,13 @@ function buildSettingsPayload(): WebsiteSettingsUpdateRequest | null {
 }
 
 function resolvePrimarySection(page: WebsitePage): WebsitePageSection {
-  return page.sections[0] ?? {
-    sectionKey: "hero",
-    componentType: "HeroPrimary",
-    content: {}
-  };
+  return (
+    page.sections[0] ?? {
+      sectionKey: "hero",
+      componentType: "HeroPrimary",
+      content: {}
+    }
+  );
 }
 
 function syncDraftFromPage(page: WebsitePage) {
@@ -162,26 +162,26 @@ function syncDraftFromPage(page: WebsitePage) {
 
 function buildPagePayload(): WebsitePageMutationRequest {
   const existingSections = selectedPage.value?.sections ?? [];
-  const primarySection = resolvePrimarySection(selectedPage.value ?? {
-    tenantId: "",
-    pageKey: selectedPageId.value,
-    sections: [],
-    publishStatus: "draft",
-    lastModifiedAt: ""
-  });
+  const primarySection = resolvePrimarySection(
+    selectedPage.value ?? {
+      tenantId: "",
+      pageKey: selectedPageId.value,
+      sections: [],
+      publishStatus: "draft",
+      lastModifiedAt: ""
+    }
+  );
   const updatedPrimarySection: WebsitePageSection = {
     ...primarySection,
     content: {
       ...primarySection.content,
-      title: pageTitleDraft.value.trim() || selectedPageId.value,
+      title: pageTitleDraft.value.trim() || selectedPageLabel.value,
       subtitle: pageSubtitleDraft.value.trim()
     }
   };
 
   return {
-    sections: existingSections.length > 0
-      ? [updatedPrimarySection, ...existingSections.slice(1)]
-      : [updatedPrimarySection],
+    sections: existingSections.length > 0 ? [updatedPrimarySection, ...existingSections.slice(1)] : [updatedPrimarySection],
     publishStatus: publishStatusDraft.value.trim() || "draft"
   };
 }
@@ -189,18 +189,19 @@ function buildPagePayload(): WebsitePageMutationRequest {
 async function loadPage(pageId: string) {
   selectedPageId.value = pageId;
   isLoadingPages.value = true;
-  autosaveStatus.value = `Đang tải page ${pageId} từ Website CMS...`;
+  const label = cmsPageOptions.find((option) => option.id === pageId)?.label ?? pageId;
+  autosaveStatus.value = `Đang tải nội dung trang "${label}"...`;
 
   try {
     const page = await websiteSettingsClient.getPage(pageId);
     selectedPage.value = page;
     syncDraftFromPage(page);
-    autosaveStatus.value = `Đã tải page ${page.pageKey} từ Website CMS.`;
+    autosaveStatus.value = `Đã tải nội dung trang "${label}".`;
   } catch (error) {
     selectedPage.value = null;
     pageTitleDraft.value = "";
     pageSubtitleDraft.value = "";
-    autosaveStatus.value = error instanceof Error ? error.message : `Không tải được page ${pageId}.`;
+    autosaveStatus.value = error instanceof Error ? error.message : `Không thể tải nội dung trang "${label}".`;
   } finally {
     isLoadingPages.value = false;
   }
@@ -212,7 +213,7 @@ async function selectPage(pageId: string) {
 
 async function loadPages() {
   isLoadingPages.value = true;
-  autosaveStatus.value = "Đang tải danh sách page từ Website CMS...";
+  autosaveStatus.value = "Đang tải danh sách trang và cấu trúc menu...";
 
   try {
     const [snapshot, cmsPages] = await Promise.all([
@@ -228,7 +229,7 @@ async function loadPages() {
     pages.value = [];
     await loadPage(selectedPageId.value);
     if (!selectedPage.value) {
-      autosaveStatus.value = error instanceof Error ? error.message : "Không tải được Website CMS pages.";
+      autosaveStatus.value = error instanceof Error ? error.message : "Không thể tải danh sách trang của Website.";
     }
   } finally {
     isLoadingPages.value = false;
@@ -238,20 +239,20 @@ async function loadPages() {
 async function saveNavigationSettings() {
   const payload = buildSettingsPayload();
   if (!payload) {
-    autosaveStatus.value = "Chưa tải được Website CMS settings; không thể lưu navigation.";
+    autosaveStatus.value = "Chưa tải được cấu hình Website; vui lòng tải lại trang.";
     return;
   }
 
   isSavingPage.value = true;
-  autosaveStatus.value = "Đang lưu navigation visibility qua Website CMS settings...";
+  autosaveStatus.value = "Đang lưu cấu trúc menu điều hướng...";
 
   try {
     const snapshot = await websiteSettingsClient.saveWebsiteSettings(payload);
     settings.value = snapshot.settings;
     navigationRows.value = normalizeNavigationRows(snapshot.settings.navigationItems);
-    autosaveStatus.value = "Đã lưu navigation visibility/order qua Website CMS settings.";
+    autosaveStatus.value = "Đã lưu cấu trúc menu điều hướng thành công.";
   } catch (error) {
-    autosaveStatus.value = error instanceof Error ? error.message : "Không lưu được navigation settings.";
+    autosaveStatus.value = error instanceof Error ? error.message : "Không thể lưu cấu trúc menu.";
   } finally {
     isSavingPage.value = false;
   }
@@ -259,7 +260,7 @@ async function saveNavigationSettings() {
 
 async function saveCurrentPage() {
   isSavingPage.value = true;
-  autosaveStatus.value = `Đang lưu page ${selectedPageId.value} qua Website CMS...`;
+  autosaveStatus.value = `Đang lưu nội dung trang "${selectedPageLabel.value}"...`;
 
   try {
     const page = await websiteSettingsClient.upsertPage(selectedPageId.value, buildPagePayload());
@@ -268,9 +269,9 @@ async function saveCurrentPage() {
     pages.value = pages.value.some((item) => item.pageKey === page.pageKey)
       ? pages.value.map((item) => (item.pageKey === page.pageKey ? page : item))
       : [...pages.value, page];
-    autosaveStatus.value = `Đã lưu page ${page.pageKey} qua Website CMS.`;
+    autosaveStatus.value = `Đã lưu nội dung trang "${selectedPageLabel.value}" thành công.`;
   } catch (error) {
-    autosaveStatus.value = error instanceof Error ? error.message : `Không lưu được page ${selectedPageId.value}.`;
+    autosaveStatus.value = error instanceof Error ? error.message : `Không thể lưu nội dung trang "${selectedPageLabel.value}".`;
   } finally {
     isSavingPage.value = false;
   }
@@ -278,14 +279,14 @@ async function saveCurrentPage() {
 
 async function addDraftPage() {
   if (!nextDraftPage.value) {
-    autosaveStatus.value = "Tất cả page Website CMS được hỗ trợ đã có draft.";
+    autosaveStatus.value = "Tất cả các trang tiêu chuẩn của phòng khám đã được khởi tạo.";
     return;
   }
 
   selectedPageId.value = nextDraftPage.value.id;
   selectedPage.value = null;
   pageTitleDraft.value = nextDraftPage.value.label;
-  pageSubtitleDraft.value = `Nội dung draft cho page ${nextDraftPage.value.label}.`;
+  pageSubtitleDraft.value = `Nội dung giới thiệu cho trang ${nextDraftPage.value.label}.`;
   publishStatusDraft.value = "draft";
   await saveCurrentPage();
 }
@@ -297,7 +298,7 @@ onMounted(loadPages);
   <section class="menu-content-page" aria-labelledby="menu-content-title">
     <aside class="pages-panel" aria-labelledby="menu-content-title">
       <header>
-        <h2 id="menu-content-title">Pages</h2>
+        <h2 id="menu-content-title">Danh sách trang</h2>
         <span>{{ visiblePages.length }} trang</span>
       </header>
 
@@ -310,7 +311,7 @@ onMounted(loadPages);
           :class="{ 'is-selected': selectedPageId === page.id }"
           @click="selectPage(page.id)"
         >
-          <span aria-hidden="true">≡</span>
+          <GripVertical :size="14" class="row-grip" aria-hidden="true" />
           <strong>{{ page.label }}</strong>
         </button>
       </div>
@@ -321,55 +322,70 @@ onMounted(loadPages);
         :disabled="isLoadingPages || isSavingPage || !nextDraftPage"
         @click="addDraftPage"
       >
-        + Tạo draft page còn thiếu
+        <Plus :size="14" aria-hidden="true" />
+        <span>Tạo trang còn thiếu</span>
       </button>
     </aside>
 
     <section class="navigation-panel" aria-labelledby="navigation-tree-title">
       <header>
         <div>
-          <h2 id="navigation-tree-title">Navigation tree</h2>
-          <p>Drag-drop, tối đa 2 level nested cho chuyên khoa con của Services.</p>
+          <h2 id="navigation-tree-title">Cây menu điều hướng & nội dung trang</h2>
+          <p>Hỗ trợ menu phân cấp tối đa 2 tầng cho các chuyên khoa con trong mục Dịch vụ.</p>
         </div>
-        <div class="count-pills" aria-label="Visibility totals">
-          <span>{{ visibilityCounts.nav }} nav</span>
-          <span>{{ visibilityCounts.footer }} footer</span>
-          <span>{{ visibilityCounts.hidden }} hidden</span>
+        <div class="header-right">
+          <div class="count-pills" aria-label="Tổng hợp vị trí hiển thị">
+            <span>{{ visibilityCounts.nav }} Thanh menu</span>
+            <span>{{ visibilityCounts.footer }} Chân trang</span>
+            <span>{{ visibilityCounts.hidden }} Tạm ẩn</span>
+          </div>
+          <button
+            type="button"
+            class="save-nav-btn"
+            :disabled="isLoadingPages || isSavingPage"
+            @click="saveNavigationSettings"
+          >
+            <Save :size="14" aria-hidden="true" />
+            <span>Lưu cấu trúc menu</span>
+          </button>
         </div>
-        <button type="button" :disabled="isLoadingPages || isSavingPage" @click="saveNavigationSettings">
-          Lưu navigation
-        </button>
       </header>
+
       <p class="autosave-status" role="status" aria-live="polite">{{ autosaveStatus }}</p>
 
-      <section
-        v-if="websiteMenuActionDraft"
-        class="menu-action-draft-card"
-        aria-labelledby="menu-action-draft-title"
-      >
-        <p>{{ websiteMenuActionDraft.label }}</p>
-        <h2 id="menu-action-draft-title">{{ websiteMenuActionDraft.title }}</h2>
-        <span>{{ websiteMenuActionDraft.detail }}</span>
-        <small>{{ websiteMenuActionDraft.backendScope }}</small>
-      </section>
-
-      <section class="page-editor" aria-label="Website CMS page content">
+      <section class="page-editor" aria-label="Chỉnh sửa nội dung trang đang chọn">
+        <div class="page-editor-head">
+          <h3>Nội dung trang: {{ selectedPageLabel }}</h3>
+        </div>
         <label>
-          <span>Tiêu đề section chính</span>
-          <input v-model="pageTitleDraft" :disabled="isLoadingPages || isSavingPage" />
+          <span>Tiêu đề phần mở đầu</span>
+          <input
+            v-model="pageTitleDraft"
+            placeholder="Nhập tiêu đề chính của trang"
+            :disabled="isLoadingPages || isSavingPage"
+          />
         </label>
         <label>
-          <span>Phụ đề section chính</span>
-          <textarea v-model="pageSubtitleDraft" :disabled="isLoadingPages || isSavingPage"></textarea>
+          <span>Mô tả ngắn phần mở đầu</span>
+          <textarea
+            v-model="pageSubtitleDraft"
+            placeholder="Nhập mô tả giới thiệu ngắn gọn"
+            :disabled="isLoadingPages || isSavingPage"
+          ></textarea>
         </label>
-        <label>
-          <span>Trạng thái publish</span>
-          <select v-model="publishStatusDraft" :disabled="isLoadingPages || isSavingPage">
-            <option value="draft">draft</option>
-            <option value="published">published</option>
-          </select>
-        </label>
-        <button type="button" :disabled="isLoadingPages || isSavingPage" @click="saveCurrentPage">Lưu page</button>
+        <div class="page-editor-footer">
+          <label>
+            <span>Trạng thái xuất bản</span>
+            <select v-model="publishStatusDraft" :disabled="isLoadingPages || isSavingPage">
+              <option value="draft">Bản nháp</option>
+              <option value="published">Đã xuất bản</option>
+            </select>
+          </label>
+          <button type="button" class="save-page-btn" :disabled="isLoadingPages || isSavingPage" @click="saveCurrentPage">
+            <Save :size="14" aria-hidden="true" />
+            <span>Lưu nội dung trang</span>
+          </button>
+        </div>
       </section>
 
       <div class="navigation-list">
@@ -379,17 +395,17 @@ onMounted(loadPages);
           class="navigation-row"
           :class="{ 'navigation-row--child': row.level === 1 }"
         >
-          <span class="drag-handle" aria-hidden="true">≡</span>
-          <span v-if="row.level === 1" class="nest-marker" aria-hidden="true">└</span>
+          <GripVertical :size="15" class="drag-handle" aria-hidden="true" />
+          <CornerDownRight v-if="row.level === 1" :size="14" class="nest-marker" aria-hidden="true" />
           <strong>{{ row.label }}</strong>
-          <div class="visibility-tags" :aria-label="`${row.label} visibility`">
+          <div class="visibility-tags" :aria-label="`Vị trí hiển thị của ${row.label}`">
             <button
               type="button"
               :data-state="visibilityState(row.visibility, 'nav')"
               :aria-pressed="row.visibility.nav"
               @click="updateNavigationVisibility(row.id, 'nav')"
             >
-              nav
+              Thanh menu
             </button>
             <button
               type="button"
@@ -397,7 +413,7 @@ onMounted(loadPages);
               :aria-pressed="row.visibility.footer"
               @click="updateNavigationVisibility(row.id, 'footer')"
             >
-              footer
+              Chân trang
             </button>
             <button
               type="button"
@@ -405,7 +421,7 @@ onMounted(loadPages);
               :aria-pressed="row.visibility.hidden"
               @click="updateNavigationVisibility(row.id, 'hidden')"
             >
-              hidden
+              Tạm ẩn
             </button>
           </div>
         </article>
@@ -418,27 +434,30 @@ onMounted(loadPages);
 .menu-content-page {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
 }
 
 .pages-panel,
 .navigation-panel {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .pages-panel {
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 16px;
+  gap: 10px;
+  padding: 18px;
 }
 
 .pages-panel header,
 .navigation-panel header,
+.header-right,
 .page-row,
 .navigation-row,
 .count-pills,
@@ -450,67 +469,49 @@ onMounted(loadPages);
 
 .pages-panel header,
 .navigation-panel header {
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+}
+
+.header-right {
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 h2,
+h3,
 p {
   margin: 0;
 }
 
 h2 {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  line-height: 16px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+h3 {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 p,
 .pages-panel header span {
-  color: var(--color-text-muted);
+  color: #64748b;
   font-size: 12px;
   line-height: 18px;
 }
 
 .autosave-status {
-  color: var(--color-text-secondary);
-  font-weight: 700;
-}
-
-.menu-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 8px;
-  padding: 12px;
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
-}
-
-.menu-action-draft-card p,
-.menu-action-draft-card h2,
-.menu-action-draft-card span,
-.menu-action-draft-card small {
-  margin: 0;
-}
-
-.menu-action-draft-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.menu-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.menu-action-draft-card span,
-.menu-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  border: 1px solid #ccfbf1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .page-list,
@@ -521,21 +522,26 @@ p,
 
 .page-row {
   width: 100%;
-  min-height: 34px;
+  min-height: 38px;
   gap: 8px;
-  border: 0;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   padding: 0 10px;
   background: transparent;
-  color: var(--color-text-primary);
+  color: #0f172a;
   text-align: left;
+  cursor: pointer;
 }
 
-.page-row span,
+.page-row:hover {
+  background: #f8fafc;
+}
+
+.row-grip,
 .drag-handle,
 .nest-marker {
-  color: var(--color-text-muted);
-  font-size: 12px;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .page-row strong,
@@ -544,116 +550,164 @@ p,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .page-row.is-selected {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
 .add-page-button {
-  min-height: 34px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 6px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.add-page-button:hover:not(:disabled) {
+  border-color: var(--color-brand-primary, #0d9488);
+  color: var(--color-brand-primary, #0d9488);
 }
 
 .navigation-panel {
   display: grid;
   align-content: start;
-  gap: 10px;
-  padding: 16px;
+  gap: 14px;
+  padding: 20px 22px;
+}
+
+.save-nav-btn,
+.save-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 14px;
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.save-nav-btn:hover:not(:disabled),
+.save-page-btn:hover:not(:disabled) {
+  background: var(--color-brand-primary-strong, #0f766e);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .page-editor {
   display: grid;
-  gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--color-surface-muted);
+  gap: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  background: #f8fafc;
 }
 
 .page-editor label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .page-editor label span {
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .page-editor input,
 .page-editor select,
 .page-editor textarea {
   width: 100%;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 7px;
-  padding: 9px 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: #ffffff;
+  color: #0f172a;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.page-editor input:focus,
+.page-editor select:focus,
+.page-editor textarea:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
 }
 
 .page-editor textarea {
-  min-height: 74px;
+  min-height: 76px;
   resize: vertical;
 }
 
-.page-editor button {
-  min-height: 34px;
-  border: 0;
-  border-radius: 7px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.add-page-button:disabled,
-.page-editor button:disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
+.page-editor-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) auto;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .count-pills,
 .visibility-tags {
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
-.count-pills span,
+.count-pills span {
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .visibility-tags button {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 5px;
-  padding: 4px 7px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 5px 10px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .navigation-row {
-  min-height: 66px;
-  gap: 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
+  min-height: 54px;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #ffffff;
 }
 
 .navigation-row--child {
   padding-left: 36px;
+  background: #f8fafc;
 }
 
 .visibility-tags {
@@ -661,14 +715,9 @@ p,
 }
 
 .visibility-tags button[data-state="active"] {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-}
-
-.visibility-tags button:focus-visible {
-  outline: 2px solid var(--color-brand-primary);
-  outline-offset: 2px;
+  border-color: var(--color-brand-primary, #0d9488);
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
 }
 
 @media (max-width: 900px) {
@@ -677,8 +726,11 @@ p,
   }
 }
 
-@media (max-width: 560px) {
-  .navigation-panel header,
+@media (max-width: 600px) {
+  .page-editor-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .navigation-row {
     align-items: flex-start;
     flex-direction: column;

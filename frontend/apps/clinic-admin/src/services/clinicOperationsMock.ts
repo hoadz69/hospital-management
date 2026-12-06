@@ -44,9 +44,9 @@ let mockServices: ClinicService[] = [
   {
     id: "svc-001",
     tenantId: mockTenant.id,
-    name: "Kham tong quat",
+    name: "Khám tổng quát chuyên sâu",
     category: "general",
-    description: "Kham suc khoe tong quat dinh ky, do huyet ap, xet nghiem co ban.",
+    description: "Khám sức khỏe tổng quát định kỳ, đo huyết áp và xét nghiệm cơ bản.",
     duration: 30,
     price: 350000,
     currency: "VND",
@@ -57,9 +57,9 @@ let mockServices: ClinicService[] = [
   {
     id: "svc-002",
     tenantId: mockTenant.id,
-    name: "Nha khoa - Lay cao rang",
+    name: "Nha khoa - Lấy cao răng siêu âm",
     category: "dental",
-    description: "Lay cao rang sieu am, danh bong men rang.",
+    description: "Lấy cao răng bằng công nghệ siêu âm êm ái và đánh bóng men răng.",
     duration: 45,
     price: 250000,
     currency: "VND",
@@ -73,9 +73,9 @@ const mockStaff: StaffMember[] = [
   {
     id: "staff-001",
     tenantId: mockTenant.id,
-    fullName: "BS. Nguyen Thanh Lan",
+    fullName: "BS. Nguyễn Thành Lan",
     role: "doctor",
-    specialization: "Noi tong quat",
+    specialization: "Nội tổng quát",
     phone: "0901234567",
     email: "lan.nguyen@clinic.local",
     avatarUrl: null,
@@ -92,9 +92,9 @@ const mockStaff: StaffMember[] = [
   {
     id: "staff-002",
     tenantId: mockTenant.id,
-    fullName: "BS. Tran Quoc Huy",
+    fullName: "BS. Trần Quốc Huy",
     role: "doctor",
-    specialization: "Tim mach",
+    specialization: "Tim mạch",
     phone: "0912345678",
     email: "huy.tran@clinic.local",
     avatarUrl: null,
@@ -114,30 +114,30 @@ let mockAppointments: Appointment[] = [
   {
     id: "apt-001",
     tenantId: mockTenant.id,
-    patientName: "Nguyen Minh Anh",
+    patientName: "Nguyễn Minh Anh",
     patientPhone: "0901234567",
     serviceId: "svc-001",
-    serviceName: "Kham tong quat",
+    serviceName: "Khám tổng quát chuyên sâu",
     staffId: "staff-001",
-    staffName: "BS. Nguyen Thanh Lan",
+    staffName: "BS. Nguyễn Thành Lan",
     date: "2026-05-18",
     startTime: "08:30",
     endTime: "09:00",
     status: "in_progress",
     source: "online",
-    notes: "Tai kham dinh ky",
+    notes: "Tái khám định kỳ",
     createdAt: "2026-05-17T10:00:00Z",
     updatedAt: "2026-05-18T08:30:00Z"
   },
   {
     id: "apt-002",
     tenantId: mockTenant.id,
-    patientName: "Tran Quoc Bao",
+    patientName: "Trần Quốc Bảo",
     patientPhone: "0912345678",
     serviceId: "svc-001",
-    serviceName: "Tai kham tim mach",
+    serviceName: "Tái khám tim mạch",
     staffId: "staff-002",
-    staffName: "BS. Tran Quoc Huy",
+    staffName: "BS. Trần Quốc Huy",
     date: "2026-05-18",
     startTime: "09:10",
     endTime: "09:40",
@@ -153,39 +153,39 @@ const mockPatients: Patient[] = [
   {
     id: "pat-001",
     tenantId: mockTenant.id,
-    fullName: "Nguyen Minh Anh",
+    fullName: "Nguyễn Minh Anh",
     gender: "female",
     dateOfBirth: "1990-03-15",
     phone: "0901234567",
     email: "minhanh@email.com",
-    address: "123 Nguyen Hue, Q1, TP.HCM",
+    address: "123 Nguyễn Huệ, Quận 1, TP.HCM",
     status: "active",
     insurance: {
       provider: "BHYT",
       policyCode: "HS-123",
       expiresAt: "2027-12-31",
-      plan: "Goi tieu chuan",
+      plan: "Gói tiêu chuẩn",
       verifyStatus: "verified"
     },
     emergencyContact: {
-      name: "Nguyen Minh Anh",
-      relationship: "Nguoi than",
+      name: "Nguyễn Minh Hoàng",
+      relationship: "Người thân",
       phone: "0901000222"
     },
     medicalBackground: {
       history: {
-        chronic: "Tang huyet ap nhe, theo doi dinh ky",
+        chronic: "Tăng huyết áp nhẹ, theo dõi định kỳ",
         surgeries: "",
-        family: "Me dai thao duong type 2"
+        family: "Mẹ đái tháo đường tuýp 2"
       },
       allergies: {
-        drug: "Penicillin - can xac minh truoc khi ke toa",
-        food: "Hai san - benh nhan tu khai",
-        environmental: "Bui min, phan hoa theo mua"
+        drug: "Penicillin - cần xác minh trước khi kê toa",
+        food: "Hải sản - bệnh nhân tự khai",
+        environmental: "Bụi mịn, phấn hoa theo mùa"
       }
     },
     medicalNotes: [
-      { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyen Thanh Lan", content: "Kham tong quat dinh ky, chi so binh thuong." }
+      { id: "note-1", date: "2026-05-18", staffName: "BS. Nguyễn Thành Lan", content: "Khám tổng quát định kỳ, chỉ số bình thường." }
     ],
     lastVisit: "2026-05-18",
     totalVisits: 8,
@@ -195,30 +195,30 @@ const mockPatients: Patient[] = [
   {
     id: "pat-002",
     tenantId: mockTenant.id,
-    fullName: "Tran Quoc Bao",
+    fullName: "Trần Quốc Bảo",
     gender: "male",
     dateOfBirth: "1985-07-22",
     phone: "0912345678",
     email: "quocbao@email.com",
-    address: "45 Le Loi, Q3, TP.HCM",
+    address: "45 Lê Lợi, Quận 3, TP.HCM",
     status: "active",
     insurance: {
-      provider: "Bao hiem tu nhan",
+      provider: "Bảo hiểm tư nhân",
       policyCode: "VIP-456",
       expiresAt: "2026-10-15",
-      plan: "Tim mach mo rong",
+      plan: "Tim mạch mở rộng",
       verifyStatus: "pending"
     },
     emergencyContact: {
-      name: "Tran Gia Bao",
-      relationship: "Lien he du phong",
+      name: "Trần Gia Bảo",
+      relationship: "Liên hệ dự phòng",
       phone: "0901000333"
     },
     medicalBackground: {
       history: {
-        chronic: "Tang huyet ap, roi loan lipid mau",
+        chronic: "Tăng huyết áp, rối loạn lipid máu",
         surgeries: "",
-        family: "Cha co tien su benh tim mach"
+        family: "Cha có tiền sử bệnh tim mạch"
       },
       allergies: {
         drug: "",
@@ -227,7 +227,7 @@ const mockPatients: Patient[] = [
       }
     },
     medicalNotes: [
-      { id: "note-2", date: "2026-05-10", staffName: "BS. Tran Quoc Huy", content: "Tai kham tim mach, huyet ap on dinh." }
+      { id: "note-2", date: "2026-05-10", staffName: "BS. Trần Quốc Huy", content: "Tái khám tim mạch, huyết áp ổn định." }
     ],
     lastVisit: "2026-05-10",
     totalVisits: 12,
@@ -237,12 +237,12 @@ const mockPatients: Patient[] = [
   {
     id: "pat-003",
     tenantId: mockTenant.id,
-    fullName: "Le Hoang Yen",
+    fullName: "Lê Hoàng Yến",
     gender: "female",
     dateOfBirth: "1995-12-01",
     phone: "0923456789",
     email: "hoangyen@email.com",
-    address: "78 Tran Hung Dao, Q5, TP.HCM",
+    address: "78 Trần Hưng Đạo, Quận 5, TP.HCM",
     status: "active",
     insurance: {
       provider: "",
@@ -277,23 +277,23 @@ const mockPatients: Patient[] = [
   {
     id: "pat-004",
     tenantId: mockTenant.id,
-    fullName: "Pham Van Duc",
+    fullName: "Phạm Văn Đức",
     gender: "male",
     dateOfBirth: "1978-09-30",
     phone: "0934567890",
     email: "vanduc@email.com",
-    address: "12 Hai Ba Trung, Q1, TP.HCM",
+    address: "12 Hai Bà Trưng, Quận 1, TP.HCM",
     status: "inactive",
     insurance: {
       provider: "BHYT",
       policyCode: "HS-789",
       expiresAt: "2025-12-31",
-      plan: "Goi tieu chuan",
+      plan: "Gói tiêu chuẩn",
       verifyStatus: "expired"
     },
     emergencyContact: {
-      name: "Pham Thi Mai",
-      relationship: "Vo",
+      name: "Phạm Thị Mai",
+      relationship: "Vợ",
       phone: "0901000444"
     },
     medicalBackground: {
@@ -309,7 +309,7 @@ const mockPatients: Patient[] = [
       }
     },
     medicalNotes: [
-      { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyen Thanh Lan", content: "Benh nhan khong tai kham theo hen." }
+      { id: "note-3", date: "2025-12-15", staffName: "BS. Nguyễn Thành Lan", content: "Bệnh nhân chưa tái khám theo hẹn." }
     ],
     lastVisit: "2025-12-15",
     totalVisits: 5,
@@ -319,12 +319,12 @@ const mockPatients: Patient[] = [
   {
     id: "pat-005",
     tenantId: mockTenant.id,
-    fullName: "Vo Thi Hoa",
+    fullName: "Võ Thị Hoa",
     gender: "female",
     dateOfBirth: "2000-01-20",
     phone: "0945678901",
     email: "thihoa@email.com",
-    address: "56 Vo Van Tan, Q3, TP.HCM",
+    address: "56 Võ Văn Tần, Quận 3, TP.HCM",
     status: "active",
     insurance: {
       provider: "",
@@ -574,10 +574,10 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
     id: "rec-001",
     tenantId: mockTenant.id,
     patientId: "pat-001",
-    patientName: "Nguyen Minh Anh",
+    patientName: "Nguyễn Minh Anh",
     visitCode: "VIS-2026-0510",
-    visitSummary: "Khám tim mạch tổng quát · 10/05/2026 14:30 · BS. Nguyen Thanh Lan",
-    doctorName: "BS. Nguyen Thanh Lan",
+    visitSummary: "Khám tim mạch tổng quát · 10/05/2026 14:30 · BS. Nguyễn Thành Lan",
+    doctorName: "BS. Nguyễn Thành Lan",
     visitDate: "2026-05-10T14:30:00Z",
     status: "signed",
     assessmentText:
@@ -588,7 +588,7 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
       "Bệnh nhân ghi nhận đau đầu nhẹ vào buổi sáng, thỉnh thoảng hồi hộp khi làm việc căng thẳng. Không đau ngực, không khó thở khi gắng sức nhẹ.",
     objectiveText:
       "Mạch 78 lần/phút, huyết áp 145/92 mmHg sau nghỉ 5 phút. Tim đều, phổi thông khí rõ. ECG không ghi nhận ST-T bất thường, siêu âm tim EF 60%.",
-    signedBy: "BS. Nguyen Thanh Lan",
+    signedBy: "BS. Nguyễn Thành Lan",
     signedAtUtc: "2026-05-10T15:10:00Z",
     createdAtUtc: "2026-05-10T14:30:00Z",
     updatedAtUtc: "2026-05-10T15:10:00Z",
@@ -598,7 +598,7 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
         tenantId: mockTenant.id,
         clinicalRecordId: "rec-001",
         patientId: "pat-001",
-        prescribedBy: "BS. Nguyen Thanh Lan",
+        prescribedBy: "BS. Nguyễn Thành Lan",
         diagnosis: "Tăng huyết áp giai đoạn 1 (I10)",
         items: [
           {
@@ -625,7 +625,7 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
         fileSizeBytes: 245760,
         storageKey: "tenants/demo/records/rec-001/ECG_2026-05-10.pdf",
         category: "cardiology",
-        uploadedBy: "BS. Nguyen Thanh Lan",
+        uploadedBy: "BS. Nguyễn Thành Lan",
         createdAtUtc: "2026-05-10T14:55:00Z"
       },
       {
@@ -637,7 +637,7 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
         fileSizeBytes: 512000,
         storageKey: "tenants/demo/records/rec-001/Echo_2026-05-10.jpg",
         category: "imaging",
-        uploadedBy: "KTV. Tran Minh",
+        uploadedBy: "KTV. Trần Minh",
         createdAtUtc: "2026-05-10T15:00:00Z"
       }
     ],
@@ -647,10 +647,10 @@ const mockClinicalRecords: ClinicalRecordDetail[] = [
     id: "rec-002",
     tenantId: mockTenant.id,
     patientId: "pat-002",
-    patientName: "Tran Quoc Bao",
+    patientName: "Trần Quốc Bảo",
     visitCode: "VIS-2026-0518",
-    visitSummary: "Tái khám rối loạn lipid máu · 18/05/2026 09:30 · BS. Tran Quoc Huy",
-    doctorName: "BS. Tran Quoc Huy",
+    visitSummary: "Tái khám rối loạn lipid máu · 18/05/2026 09:30 · BS. Trần Quốc Huy",
+    doctorName: "BS. Trần Quốc Huy",
     visitDate: "2026-05-18T09:30:00Z",
     status: "draft",
     assessmentText: "Rối loạn lipid máu hỗn hợp đang điều trị duy trì. Dung nạp Statin tốt.",
@@ -1186,11 +1186,11 @@ let mockSystemSettingsState: TenantSystemSettings = {
     publishValidationRequired: false
   },
   securityPolicies: [
-    { id: "require-2fa", label: "Bắt buộc 2FA cho Clinic Admin", description: "Yêu cầu xác thực 2 bước cho tài khoản quản trị.", enabled: false },
+    { id: "require-2fa", label: "Bắt buộc xác thực 2 bước (2FA) cho Quản trị viên phòng khám", description: "Yêu cầu xác thực 2 bước cho tài khoản quản trị.", enabled: false },
     { id: "remember-device", label: "Ghi nhớ thiết bị tin cậy", description: "Cho phép giữ phiên đăng nhập trên thiết bị đã xác minh.", enabled: true },
-    { id: "recovery-code-review", label: "Rà soát recovery code định kỳ", description: "Nhắc quản trị viên kiểm tra mã khôi phục mỗi quý.", enabled: true }
+    { id: "recovery-code-review", label: "Rà soát mã khôi phục định kỳ", description: "Nhắc quản trị viên kiểm tra mã khôi phục mỗi quý.", enabled: true }
   ],
-  auditReason: "Khởi tạo cấu hình mặc định offline",
+  auditReason: "Khởi tạo cấu hình mặc định",
   updatedBy: "clinic-admin",
   updatedAtUtc: "2026-05-18T08:00:00Z",
   source: "mock"

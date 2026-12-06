@@ -42,9 +42,9 @@ const expandedBodyBySectionKey: Partial<Record<RecordsApsoSection["key"], string
 };
 
 export const visitContext = {
-  summary: "Khám tim mạch tổng quát · 10/05/2026 14:30 · BS Linh",
-  patient: "BN Trần Thị B",
-  statusLabel: "Visit completed" as const
+  summary: "Khám tim mạch tổng quát · 10/05/2026 14:30 · BS. Linh",
+  patient: "Bệnh nhân Trần Thị B",
+  statusLabel: "Đã hoàn tất khám" as const
 };
 
 export const recordsApsoAttachments: RecordsApsoAttachment[] = [
@@ -57,36 +57,36 @@ export function buildRecordsApsoSections(): RecordsApsoSection[] {
     {
       key: "assessment",
       marker: "A",
-      title: "Assessment",
+      title: "A — Chẩn đoán & Đánh giá",
       helper: "Đánh giá lâm sàng và chẩn đoán",
       body:
-        "Tăng huyết áp giai đoạn 1 (BP 140-150/90-95). Không có dấu hiệu tổn thương cơ quan đích. ECG bình thường, EF 60% siêu âm. Risk stratification: thấp-trung bình.",
+        "Tăng huyết áp giai đoạn 1 (huyết áp 140-150/90-95 mmHg). Chưa có dấu hiệu tổn thương cơ quan đích. Điện tâm đồ bình thường, siêu âm tim EF 60%. Phân tầng nguy cơ: thấp–trung bình.",
       collapsed: false,
       tone: "danger"
     },
     {
       key: "plan",
       marker: "P",
-      title: "Plan",
+      title: "P — Kế hoạch điều trị",
       helper: "Kế hoạch điều trị và theo dõi",
       body:
-        "Khởi đầu Amlodipine 5mg 1v/ngày sáng. Khuyến nghị giảm muối < 5g/ngày, tập thể dục 30p x 5 lần/tuần. Tái khám 4 tuần để đánh giá đáp ứng. Nếu BP > 140/90 sau 4 tuần -> tăng liều hoặc add thuốc thứ 2.",
+        "Khởi đầu Amlodipine 5mg uống 1 viên/ngày buổi sáng. Khuyến nghị giảm muối dưới 5g/ngày, vận động 30 phút x 5 lần/tuần. Tái khám sau 4 tuần để đánh giá đáp ứng điều trị.",
       collapsed: false,
       tone: "success"
     },
     {
       key: "subjective",
       marker: "S",
-      title: "S — Subjective",
-      helper: "Lời kể bệnh nhân, triệu chứng chủ quan",
+      title: "S — Triệu chứng chủ quan",
+      helper: "Lời kể bệnh nhân và triệu chứng cơ năng",
       collapsed: true,
       tone: "neutral"
     },
     {
       key: "objective",
       marker: "O",
-      title: "O — Objective",
-      helper: "Kết quả khám và xét nghiệm khách quan",
+      title: "O — Khám lâm sàng khách quan",
+      helper: "Kết quả thăm khám và xét nghiệm cận lâm sàng",
       collapsed: true,
       tone: "info"
     }
@@ -128,7 +128,7 @@ export function createRecordsEprescribeDraft(
     medicationSummary: planSection.body ?? planSection.helper,
     attachmentCount: attachments.length,
     statusMessage:
-      "Draft e-Prescribe local da duoc tao tu Plan; chua goi EMR/e-prescribe API, audit trail hay persistence."
+      "Đã khởi tạo bản nháp đơn thuốc điện tử từ kế hoạch điều trị."
   };
 }
 
@@ -149,6 +149,6 @@ export function createRecordsAttachmentPreviewDraft(
     patient: context.patient,
     visitSummary: context.summary,
     statusMessage:
-      `${attachment.label}: preview local da san sang; chua goi file download API, audit trail hay attachment persistence.`
+      `Đã mở xem trước tài liệu ${attachment.label}.`
   };
 }

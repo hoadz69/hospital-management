@@ -81,12 +81,12 @@ export const appointmentCalendarHours = Array.from({ length: 13 }, (_, index) =>
 );
 
 export const appointmentLegendItems: { label: string; tone: AppointmentCalendarTone }[] = [
-  { label: "Pending", tone: "pending" },
-  { label: "Confirmed", tone: "confirmed" },
-  { label: "Checked-in", tone: "checkedIn" },
-  { label: "Done", tone: "done" },
-  { label: "No-show", tone: "noShow" },
-  { label: "Cancelled", tone: "cancelled" }
+  { label: "Chờ xác nhận", tone: "pending" },
+  { label: "Đã xác nhận", tone: "confirmed" },
+  { label: "Đã tiếp nhận", tone: "checkedIn" },
+  { label: "Hoàn thành", tone: "done" },
+  { label: "Vắng mặt", tone: "noShow" },
+  { label: "Đã hủy", tone: "cancelled" }
 ];
 
 export function buildAppointmentDateRange(mode: AppointmentCalendarMode, selectedDate: string): AppointmentDateRange {
@@ -158,17 +158,17 @@ export function appointmentStatusTone(status: AppointmentStatus): AppointmentCal
 export function appointmentStatusLabel(status: AppointmentStatus): string {
   switch (status) {
     case "waiting":
-      return "Pending confirmation";
+      return "Chờ xác nhận";
     case "confirmed":
-      return "Confirmed";
+      return "Đã xác nhận";
     case "in_progress":
-      return "Checked-in";
+      return "Đã tiếp nhận";
     case "completed":
-      return "Done";
+      return "Hoàn thành";
     case "no_show":
-      return "No-show";
+      return "Vắng mặt";
     case "cancelled":
-      return "Cancelled";
+      return "Đã hủy";
     default:
       return status;
   }
@@ -196,21 +196,18 @@ export function buildAppointmentCalendarRows(
 
 export function buildAppointmentDetail(appointment: Appointment): AppointmentDetail {
   return {
-    title: `Appointment #${appointment.id.toUpperCase()}`,
+    title: `Lịch hẹn #${appointment.id.toUpperCase()}`,
     statusLabel: appointmentStatusLabel(appointment.status),
     tone: appointmentStatusTone(appointment.status),
     sections: [
-      { label: "Benh nhan", value: appointment.patientName },
-      { label: "So dien thoai", value: appointment.patientPhone },
-      { label: "Nam sinh", value: "Chua co trong appointment contract" },
-      { label: "Dich vu", value: appointment.serviceName },
-      { label: "Bac si", value: appointment.staffName },
-      { label: "Ngay gio", value: `${appointment.date} ${appointment.startTime} - ${appointment.endTime}` },
-      { label: "Bao hiem", value: "Chua co trong appointment contract" },
-      { label: "Tong phi", value: "Chua co trong appointment contract" }
+      { label: "Bệnh nhân", value: appointment.patientName },
+      { label: "Số điện thoại", value: appointment.patientPhone },
+      { label: "Dịch vụ khám", value: appointment.serviceName },
+      { label: "Bác sĩ phụ trách", value: appointment.staffName },
+      { label: "Thời gian khám", value: `${appointment.date} · ${appointment.startTime} - ${appointment.endTime}` }
     ],
     timeline: buildTimeline(appointment),
-    note: appointment.notes || "Chua co ghi chu noi bo.",
+    note: appointment.notes || "Chưa có ghi chú nội bộ.",
     actions: buildActions(appointment.status)
   };
 }
@@ -219,32 +216,32 @@ function buildTimeline(appointment: Appointment): AppointmentTimelineStep[] {
   const status = appointment.status;
   return [
     {
-      label: "Booked",
+      label: "Đã đặt lịch",
       value: formatShortDateTime(appointment.createdAt),
       tone: "success",
       active: true
     },
     {
-      label: "Confirmed",
-      value: status === "waiting" ? "Pending..." : formatShortDateTime(appointment.updatedAt),
+      label: "Đã xác nhận",
+      value: status === "waiting" ? "Đang chờ..." : formatShortDateTime(appointment.updatedAt),
       tone: status === "waiting" ? "pending" : "success",
       active: status !== "waiting"
     },
     {
-      label: "Checked-in",
-      value: status === "in_progress" || status === "completed" ? formatShortDateTime(appointment.updatedAt) : "-",
+      label: "Đã tiếp nhận",
+      value: status === "in_progress" || status === "completed" ? formatShortDateTime(appointment.updatedAt) : "—",
       tone: status === "in_progress" || status === "completed" ? "checkedIn" : "muted",
       active: status === "in_progress" || status === "completed"
     },
     {
-      label: "In progress",
-      value: status === "in_progress" ? "Now" : "-",
+      label: "Đang khám",
+      value: status === "in_progress" ? "Hiện tại" : "—",
       tone: status === "in_progress" ? "checkedIn" : "muted",
       active: status === "in_progress"
     },
     {
-      label: "Completed",
-      value: status === "completed" ? formatShortDateTime(appointment.updatedAt) : "-",
+      label: "Hoàn thành",
+      value: status === "completed" ? formatShortDateTime(appointment.updatedAt) : "—",
       tone: status === "completed" ? "done" : "muted",
       active: status === "completed"
     }
@@ -253,12 +250,12 @@ function buildTimeline(appointment: Appointment): AppointmentTimelineStep[] {
 
 function buildActions(status: AppointmentStatus): AppointmentAction[] {
   return [
-    { label: "Confirm appointment", status: "confirmed", variant: "primary", enabled: status === "waiting" },
-    { label: "Check-in patient", status: "in_progress", variant: "secondary", enabled: status === "confirmed" },
-    { label: "Mark completed", status: "completed", variant: "secondary", enabled: status === "in_progress" },
-    { label: "Mark no-show", status: "no_show", variant: "danger", enabled: status === "waiting" || status === "confirmed" },
-    { label: "Reschedule", variant: "ghost", enabled: false },
-    { label: "Cancel", status: "cancelled", variant: "secondary", enabled: status === "waiting" || status === "confirmed" }
+    { label: "Xác nhận lịch hẹn", status: "confirmed", variant: "primary", enabled: status === "waiting" },
+    { label: "Tiếp nhận bệnh nhân", status: "in_progress", variant: "secondary", enabled: status === "confirmed" },
+    { label: "Hoàn thành khám", status: "completed", variant: "secondary", enabled: status === "in_progress" },
+    { label: "Đánh dấu vắng mặt", status: "no_show", variant: "danger", enabled: status === "waiting" || status === "confirmed" },
+    { label: "Đổi lịch hẹn", variant: "ghost", enabled: false },
+    { label: "Hủy lịch hẹn", status: "cancelled", variant: "secondary", enabled: status === "waiting" || status === "confirmed" }
   ];
 }
 

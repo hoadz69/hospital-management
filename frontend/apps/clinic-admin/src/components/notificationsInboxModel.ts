@@ -24,29 +24,29 @@ export type NotificationFilterCounts = Record<NotificationFilterValue, number>;
 
 export function buildNotificationFilters(counts: NotificationFilterCounts): NotificationFilter[] {
   return [
-    { value: "unread", label: `Unread (${counts.unread})` },
-    { value: "all", label: `All (${counts.all})` },
-    { value: "booking", label: `Booking (${counts.booking})` },
-    { value: "payment", label: `Payment (${counts.payment})` },
-    { value: "alert", label: `Alert (${counts.alert})` }
+    { value: "unread", label: `Chưa đọc (${counts.unread})` },
+    { value: "all", label: `Tất cả (${counts.all})` },
+    { value: "booking", label: `Lịch hẹn (${counts.booking})` },
+    { value: "payment", label: `Thanh toán (${counts.payment})` },
+    { value: "alert", label: `Cảnh báo (${counts.alert})` }
   ];
 }
 
 export const notificationsInboxItems: NotificationInboxItem[] = [
   {
     id: "booking-confirmed",
-    title: "Booking confirmed",
-    message: "BS Linh đã xác nhận lịch khám của Trần Thị B vào 14:30 hôm nay",
+    title: "Xác nhận lịch hẹn",
+    message: "BS. Linh đã xác nhận lịch khám của bệnh nhân Trần Thị B vào 14:30 hôm nay",
     timeAgo: "2 phút trước",
     type: "booking",
     unread: true,
-    icon: "✓",
+    icon: "check",
     tone: "success"
   },
   {
     id: "payment-received",
-    title: "Payment received",
-    message: "Nguyễn Văn C đã thanh toán 750.000đ qua VNPay (INV-0584)",
+    title: "Đã nhận thanh toán",
+    message: "Bệnh nhân Nguyễn Văn C đã thanh toán 750.000 ₫ qua VNPay (INV-0584)",
     timeAgo: "15 phút trước",
     type: "payment",
     unread: true,
@@ -55,42 +55,42 @@ export const notificationsInboxItems: NotificationInboxItem[] = [
   },
   {
     id: "no-show-alert",
-    title: "No-show alert",
-    message: "Phạm Thị E (BN VIP) đã no-show lịch hẹn 11:00 sáng nay — lần thứ 2",
+    title: "Cảnh báo vắng mặt",
+    message: "Bệnh nhân Phạm Thị E (Khách VIP) chưa tới lịch hẹn 11:00 sáng nay",
     timeAgo: "30 phút trước",
     type: "alert",
     unread: true,
-    icon: "!",
+    icon: "alert",
     tone: "danger"
   },
   {
     id: "reschedule-request",
-    title: "Reschedule request",
-    message: "Lê Hoàng D yêu cầu chuyển lịch từ 16/05 sang 18/05 — chờ duyệt",
+    title: "Yêu cầu đổi lịch hẹn",
+    message: "Bệnh nhân Lê Hoàng D yêu cầu chuyển lịch từ 16/05 sang 18/05 — chờ duyệt",
     timeAgo: "1 giờ trước",
     type: "booking",
     unread: true,
-    icon: "↻",
+    icon: "clock",
     tone: "warning"
   },
   {
     id: "new-booking",
-    title: "New booking",
-    message: "Vũ Văn H đặt lịch khám tim mạch với BS Linh vào T6 16/05",
+    title: "Lịch hẹn mới",
+    message: "Bệnh nhân Vũ Văn H đặt lịch khám tim mạch với BS. Linh vào Thứ 6 (16/05)",
     timeAgo: "2 giờ trước",
     type: "booking",
     unread: false,
-    icon: "17",
+    icon: "calendar",
     tone: "info"
   },
   {
     id: "domain-verified",
-    title: "Domain verified",
-    message: "Domain clinic-saigon.vn đã verify thành công và SSL active",
+    title: "Xác minh tên miền thành công",
+    message: "Tên miền clinic-saigon.vn đã xác minh DNS thành công và kích hoạt SSL",
     timeAgo: "3 giờ trước",
     type: "alert",
     unread: false,
-    icon: "www",
+    icon: "globe",
     tone: "success"
   }
 ];

@@ -26,8 +26,8 @@ export async function confirmBrandPublish(
 
   return {
     response,
-    statusMessage: `Đã publish ${response.version} lên Website CMS lúc ${formatBrandPublishTimestamp(
+    statusMessage: `Đã xuất bản phiên bản ${response.version} lên Website lúc ${formatBrandPublishTimestamp(
       response.publishedAt
-    )} (${response.status}).`
+    )}.`
   };
 }

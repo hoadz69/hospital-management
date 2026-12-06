@@ -23,7 +23,7 @@ const { prefersReducedMotion } = useReducedMotion();
 const dialogTitle = computed(() => `Xuất bản phiên bản ${builderPublishDialog.version}?`);
 const dialogDescription = computed(
   () =>
-    `Bản nháp sẽ được publish lên domain ${builderPublishDialog.domain} cho tất cả khách truy cập.`
+    `Bản nháp sẽ được xuất bản lên tên miền ${builderPublishDialog.domain} để bệnh nhân và khách truy cập có thể xem ngay.`
 );
 
 const focusTrap = useFocusTrap(panelRef, {
@@ -98,8 +98,8 @@ onBeforeUnmount(() => {
 
         <p class="builder-publish-dialog__info">
           <strong aria-hidden="true">i</strong>
-          Có thể rollback về bản {{ builderPublishDialog.previousVersion }} trong {{ builderPublishDialog.rollbackDays }}
-          ngày từ tab Versions.
+          Có thể khôi phục về phiên bản {{ builderPublishDialog.previousVersion }} trong vòng {{ builderPublishDialog.rollbackDays }}
+          ngày tại mục Lịch sử xuất bản.
         </p>
 
         <footer>

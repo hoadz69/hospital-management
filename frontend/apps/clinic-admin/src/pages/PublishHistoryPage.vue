@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Download, Eye, RotateCcw } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import type {
   WebsitePublishHistoryExportResponse,
@@ -21,29 +22,21 @@ import { websiteSettingsClient } from "../services/websiteSettingsClient";
 const historyRows = ref<BuilderPublishHistoryRow[]>([...builderPublishHistoryRows]);
 const selectedHistoryId = ref(builderPublishHistoryRows[1]?.id ?? builderPublishHistoryRows[0].id);
 const activeHistoryAction = ref<BuilderPublishHistoryAction>("diff");
-const actionStatus = ref("Diff preview v23 đang mở từ dữ liệu mock.");
+const actionStatus = ref("");
 const loadingHistory = ref(false);
 const loadingError = ref("");
 const dataSource = ref<"api" | "mock">("mock");
 const diffRowsByVersion = ref<Record<string, BuilderPublishHistoryDiffRow[]>>({});
-const auditRows = ref<{
-  id: string;
-  label: string;
-  detail: string;
-  status: string;
-  createdAt: string;
-  sortKey: string;
-}[]>([]);
-const historyActionDraft = ref<{
-  action: Exclude<BuilderPublishHistoryAction, "export">;
-  versionLabel: string;
-  publishedAt: string;
-  actor: string;
-  diffRowCount: number;
-  statusMessage: string;
-} | null>(null);
-
-const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const auditRows = ref<
+  {
+    id: string;
+    label: string;
+    detail: string;
+    status: string;
+    createdAt: string;
+    sortKey: string;
+  }[]
+>([]);
 
 const selectedHistoryRow = computed(
   () => historyRows.value.find((row) => row.id === selectedHistoryId.value) ?? historyRows.value[0]
@@ -68,8 +61,8 @@ const selectedDiffRows = computed(() => {
   return [
     {
       id: `${row.id}-metadata`,
-      label: "Publish metadata",
-      before: "Version trước đó trong Website CMS",
+      label: "Thông tin phiên bản",
+      before: "Phiên bản trước đó trên Website phòng khám",
       after: row.summary
     }
   ];
@@ -78,7 +71,7 @@ const selectedDiffRows = computed(() => {
 function formatPublishedAt(value: string): string {
   const publishedAt = new Date(value);
   if (Number.isNaN(publishedAt.getTime())) {
-    return value || "Chưa có thời điểm";
+    return value || "Chưa ghi nhận thời gian";
   }
 
   return new Intl.DateTimeFormat("vi-VN", {
@@ -91,21 +84,23 @@ function formatPublishedAt(value: string): string {
 }
 
 function toHistoryRow(item: WebsitePublishHistoryItem, index: number): BuilderPublishHistoryRow {
-  const version = item.version.trim() || `version-${index + 1}`;
+  const version = item.version.trim() || `v${index + 1}`;
   const status = item.status.trim() || "published";
 
   return {
     id: version,
-    versionLabel: index === 0 && status === "published" ? "LIVE" : version,
+    versionLabel: index === 0 && status === "published" ? "ĐANG HIỂN THỊ" : version,
     publishedAt: formatPublishedAt(item.publishedAt),
-    actor: item.publishedBy ?? "Website CMS",
-    summary: `Website CMS ${status} snapshot ${version}`,
+    actor: item.publishedBy ?? "Quản trị viên phòng khám",
+    summary: `Bản lưu xuất bản ${version}`,
     isLive: index === 0 && status === "published",
     canRestore: item.canRestore
   };
 }
 
-function toDiffRows(rows: Awaited<ReturnType<typeof websiteSettingsClient.getPublishDiff>>["rows"]): BuilderPublishHistoryDiffRow[] {
+function toDiffRows(
+  rows: Awaited<ReturnType<typeof websiteSettingsClient.getPublishDiff>>["rows"]
+): BuilderPublishHistoryDiffRow[] {
   return rows.map((row) => ({
     id: row.key,
     label: row.label,
@@ -117,9 +112,9 @@ function toDiffRows(rows: Awaited<ReturnType<typeof websiteSettingsClient.getPub
 function toExportAuditRow(item: WebsitePublishHistoryExportResponse) {
   return {
     id: `export-${item.requestId}`,
-    label: `Export ${item.format.toUpperCase()}`,
-    detail: `${item.itemCount} snapshot · ${item.requestedBy}`,
-    status: item.status,
+    label: `Xuất tệp ${item.format.toUpperCase()}`,
+    detail: `${item.itemCount} phiên bản · ${item.requestedBy}`,
+    status: item.status === "completed" ? "Hoàn tất" : "Đã ghi nhận",
     createdAt: formatPublishedAt(item.createdAt),
     sortKey: item.createdAt
   };
@@ -128,9 +123,9 @@ function toExportAuditRow(item: WebsitePublishHistoryExportResponse) {
 function toRollbackAuditRow(item: WebsitePublishRollbackResponse) {
   return {
     id: `rollback-${item.requestId}`,
-    label: `Rollback ${item.sourceVersion}`,
+    label: `Khôi phục ${item.sourceVersion}`,
     detail: `${item.auditReason} · ${item.requestedBy}`,
-    status: item.status,
+    status: item.status === "restored" ? "Đã khôi phục" : "Đã ghi nhận",
     createdAt: formatPublishedAt(item.createdAt),
     sortKey: item.createdAt
   };
@@ -142,10 +137,7 @@ async function loadPublishAuditHistory() {
       websiteSettingsClient.listPublishHistoryExports(3),
       websiteSettingsClient.listPublishRollbackRequests(3)
     ]);
-    auditRows.value = [
-      ...exports.items.map(toExportAuditRow),
-      ...rollbacks.items.map(toRollbackAuditRow)
-    ]
+    auditRows.value = [...exports.items.map(toExportAuditRow), ...rollbacks.items.map(toRollbackAuditRow)]
       .sort((left, right) => right.sortKey.localeCompare(left.sortKey))
       .slice(0, 4);
   } catch {
@@ -156,22 +148,21 @@ async function loadPublishAuditHistory() {
 async function loadPublishHistory() {
   loadingHistory.value = true;
   loadingError.value = "";
-  historyActionDraft.value = null;
   try {
     const history = await websiteSettingsClient.getPublishHistory();
     dataSource.value = history.source;
     if (history.items.length > 0) {
       historyRows.value = history.items.map(toHistoryRow);
       selectedHistoryId.value = historyRows.value[0]!.id;
-      actionStatus.value = `${dataSourceLabel.value}: đã tải ${history.items.length} publish snapshot từ Website CMS.`;
+      actionStatus.value = `Đã tải ${history.items.length} phiên bản xuất bản gần đây.`;
       return;
     }
 
     historyRows.value = [];
     selectedHistoryId.value = "";
-    actionStatus.value = `${dataSourceLabel.value}: Website CMS chưa có publish snapshot.`;
+    actionStatus.value = "Chưa có phiên bản nào được xuất bản.";
   } catch (error) {
-    loadingError.value = error instanceof Error ? error.message : "Không tải được lịch sử publish.";
+    loadingError.value = error instanceof Error ? error.message : "Không thể tải lịch sử xuất bản.";
     dataSource.value = "mock";
     historyRows.value = [...builderPublishHistoryRows];
     selectedHistoryId.value = historyRows.value[0]?.id ?? "";
@@ -191,19 +182,15 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
   selectedHistoryId.value = row.id;
   activeHistoryAction.value = action;
   if (action === "export") {
-    historyActionDraft.value = null;
-    let exportSource: "api" | "mock" = dataSource.value;
-    let exportStatus = "";
     try {
       const exportAudit = await websiteSettingsClient.recordPublishHistoryExport({
-        requestedBy: "clinic-admin-ui",
-        auditReason: `publish history export for ${historyRows.value.length} snapshots`,
+        requestedBy: "Quản trị viên phòng khám",
+        auditReason: `Xuất nhật ký ${historyRows.value.length} phiên bản`,
         format: "csv"
       });
-      exportSource = exportAudit.source;
-      exportStatus = ` audit ${exportAudit.status} (${exportAudit.itemCount} snapshot).`;
+      dataSource.value = exportAudit.source;
     } catch {
-      exportStatus = " audit chưa gửi được, vẫn export CSV local.";
+      // Vẫn xuất tệp CSV trực tiếp trên trình duyệt
     }
 
     const fileName = buildBuilderPublishHistoryExportFileName(dataSource.value);
@@ -215,9 +202,8 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
     anchor.download = fileName;
     anchor.click();
     URL.revokeObjectURL(url);
-    dataSource.value = exportSource;
-    actionStatus.value =
-      `${dataSourceLabel.value}: đã tạo ${fileName} từ ${historyRows.value.length} publish snapshot.${exportStatus}`;
+    actionStatus.value = `Đã xuất tệp nhật ký ${fileName} gồm ${historyRows.value.length} phiên bản.`;
+    await loadPublishAuditHistory();
     return;
   }
 
@@ -235,47 +221,28 @@ async function selectHistoryAction(rowId: string, action: BuilderPublishHistoryA
         [row.id]: [...selectedDiffRows.value]
       };
     }
+    actionStatus.value = `Đang xem chi tiết thay đổi của phiên bản ${row.versionLabel}.`;
+    return;
   }
 
-  let rollbackStatus: string | null = null;
   if (action === "rollback") {
     if (!row.canRestore) {
-      historyActionDraft.value = {
-        action,
-        versionLabel: row.versionLabel,
-        publishedAt: row.publishedAt,
-        actor: row.actor,
-        diffRowCount: selectedDiffRows.value.length,
-        statusMessage: `${dataSourceLabel.value}: ${row.versionLabel} đang là bản LIVE hoặc không có snapshot restore an toàn; chỉ cho phép xem diff/export.`
-      };
-      actionStatus.value = historyActionDraft.value.statusMessage;
+      actionStatus.value = `Phiên bản ${row.versionLabel} đang hiển thị hoặc không hỗ trợ khôi phục trực tiếp.`;
       return;
     }
 
     try {
       const restore = await websiteSettingsClient.restorePublishSnapshot(row.id, {
-        requestedBy: "clinic-admin-ui",
-        auditReason: `restore requested for ${row.id}`
+        requestedBy: "Quản trị viên phòng khám",
+        auditReason: `Khôi phục phiên bản ${row.id}`
       });
       dataSource.value = restore.source;
-      rollbackStatus = `${dataSourceLabel.value}: đã restore ${restore.restoredPages} page, ${restore.restoredSliders} slider từ ${row.versionLabel}; status ${restore.status}.`;
+      actionStatus.value = `Đã khôi phục ${restore.restoredPages} trang và ${restore.restoredSliders} biểu ngữ từ phiên bản ${row.versionLabel}.`;
+      await loadPublishAuditHistory();
     } catch {
-      rollbackStatus = `${dataSourceLabel.value}: restore chưa gửi được, giữ local rollback draft cho ${row.versionLabel}.`;
+      actionStatus.value = getBuilderPublishHistoryActionMessage(row, action);
     }
   }
-
-  historyActionDraft.value = {
-    action,
-    versionLabel: row.versionLabel,
-    publishedAt: row.publishedAt,
-    actor: row.actor,
-    diffRowCount: selectedDiffRows.value.length,
-    statusMessage:
-      action === "diff"
-        ? `${dataSourceLabel.value}: đã tải diff metadata cho ${row.versionLabel}; restore API đã sẵn sàng khi chọn rollback.`
-        : rollbackStatus ?? `${dataSourceLabel.value}: ${getBuilderPublishHistoryActionMessage(row, action)}`
-  };
-  actionStatus.value = historyActionDraft.value.statusMessage;
 }
 
 onMounted(loadPublishHistory);
@@ -285,27 +252,35 @@ onMounted(loadPublishHistory);
   <section class="publish-history-page" aria-labelledby="publish-history-title">
     <header class="publish-history-header">
       <div>
-        <h2 id="publish-history-title">Lịch sử publish ({{ historyRows.length }})</h2>
-        <p>{{ dataSourceLabel }} version snapshots từ Website CMS. Rollback chỉ bật cho snapshot restorable.</p>
+        <h2 id="publish-history-title">Lịch sử xuất bản Website ({{ historyRows.length }})</h2>
+        <p>Theo dõi các phiên bản đã xuất bản, so sánh thay đổi và khôi phục phiên bản trước khi cần.</p>
       </div>
-      <button type="button" :disabled="!selectedHistoryRow" @click="selectHistoryAction(selectedHistoryRow.id, 'export')">
-        Export log
+      <button
+        type="button"
+        class="export-btn"
+        :disabled="!selectedHistoryRow"
+        @click="selectedHistoryRow && selectHistoryAction(selectedHistoryRow.id, 'export')"
+      >
+        <Download :size="15" aria-hidden="true" />
+        <span>Xuất nhật ký (CSV)</span>
       </button>
     </header>
 
-    <p v-if="loadingHistory" class="history-action-status" role="status">Đang tải publish history từ Website CMS...</p>
-    <p v-else-if="loadingError" class="history-action-status" role="alert">{{ loadingError }}</p>
+    <p v-if="loadingHistory" class="history-action-status" role="status">Đang tải lịch sử xuất bản...</p>
+    <p v-else-if="loadingError" class="history-action-status history-action-status--error" role="alert">
+      {{ loadingError }}
+    </p>
 
-    <div class="history-list" role="table" aria-label="Publish history">
+    <div class="history-list" role="table" aria-label="Danh sách phiên bản xuất bản">
       <p v-if="!loadingHistory && historyRows.length === 0" class="history-empty">
-        Chưa có publish snapshot từ Website CMS.
+        Chưa có phiên bản xuất bản nào được ghi nhận.
       </p>
       <article
         v-for="row in historyRows"
         :key="row.id"
         class="history-row"
         role="row"
-        :data-selected="row.id === selectedHistoryRow.id"
+        :data-selected="row.id === selectedHistoryRow?.id"
       >
         <span class="version-badge" :data-live="row.isLive">{{ row.versionLabel }}</span>
         <strong>{{ row.publishedAt }}</strong>
@@ -314,18 +289,22 @@ onMounted(loadPublishHistory);
         <div class="row-actions">
           <button
             type="button"
-            :aria-pressed="row.id === selectedHistoryRow.id && activeHistoryAction === 'diff'"
+            class="row-btn"
+            :aria-pressed="row.id === selectedHistoryRow?.id && activeHistoryAction === 'diff'"
             @click="selectHistoryAction(row.id, 'diff')"
           >
-            View diff
+            <Eye :size="13" aria-hidden="true" />
+            <span>Xem thay đổi</span>
           </button>
           <button
             type="button"
-            :aria-pressed="row.id === selectedHistoryRow.id && activeHistoryAction === 'rollback'"
+            class="row-btn"
+            :aria-pressed="row.id === selectedHistoryRow?.id && activeHistoryAction === 'rollback'"
             :disabled="!row.canRestore"
             @click="selectHistoryAction(row.id, 'rollback')"
           >
-            Rollback
+            <RotateCcw :size="13" aria-hidden="true" />
+            <span>Khôi phục</span>
           </button>
         </div>
       </article>
@@ -334,22 +313,22 @@ onMounted(loadPublishHistory);
     <aside v-if="selectedHistoryRow" class="history-detail-panel" aria-labelledby="history-detail-title">
       <div class="history-detail-heading">
         <div>
-          <span>{{ activeHistoryAction === "rollback" ? "Rollback handoff" : "Side-by-side diff" }}</span>
+          <span>{{ activeHistoryAction === "rollback" ? "Khôi phục phiên bản" : "So sánh thay đổi" }}</span>
           <h3 id="history-detail-title">{{ selectedHistoryRow.versionLabel }} · {{ selectedHistoryRow.publishedAt }}</h3>
         </div>
         <strong>{{ selectedHistoryRow.actor }}</strong>
       </div>
 
-      <div class="diff-grid" aria-label="Side-by-side diff preview">
+      <div class="diff-grid" aria-label="So sánh trước và sau">
         <div class="diff-column">
-          <h4>Before</h4>
+          <h4>Trước khi đổi</h4>
           <p v-for="item in selectedDiffRows" :key="`${item.id}-before`">
             <strong>{{ item.label }}</strong>
             {{ item.before }}
           </p>
         </div>
         <div class="diff-column">
-          <h4>After</h4>
+          <h4>Sau khi đổi</h4>
           <p v-for="item in selectedDiffRows" :key="`${item.id}-after`">
             <strong>{{ item.label }}</strong>
             {{ item.after }}
@@ -358,16 +337,11 @@ onMounted(loadPublishHistory);
       </div>
 
       <p class="retention-note">{{ builderPublishRetentionNote }}</p>
-      <section v-if="historyActionDraft" class="history-local-draft-card" aria-labelledby="history-local-draft-title">
-        <p>{{ historyActionDraft.action === "rollback" ? "Rollback request" : "Diff metadata" }}</p>
-        <h4 id="history-local-draft-title">{{ historyActionDraft.versionLabel }}</h4>
-        <span>{{ historyActionDraft.publishedAt }} · {{ historyActionDraft.actor }}</span>
-        <small>{{ historyActionDraft.diffRowCount }} diff row; rollback restore chỉ chạy khi snapshot được API đánh dấu restorable.</small>
-      </section>
+
       <section class="history-audit-panel" aria-labelledby="history-audit-title">
         <div class="history-audit-heading">
-          <p id="history-audit-title">Recent audit</p>
-          <span>{{ auditRows.length }} row</span>
+          <p id="history-audit-title">Lịch sử thao tác gần đây</p>
+          <span>{{ auditRows.length }} bản ghi</span>
         </div>
         <div v-if="auditRows.length > 0" class="history-audit-list">
           <p v-for="item in auditRows" :key="item.id">
@@ -376,9 +350,10 @@ onMounted(loadPublishHistory);
             <small>{{ item.detail }}</small>
           </p>
         </div>
-        <small v-else>Chưa có export/rollback audit từ Website CMS runtime.</small>
+        <small v-else>Chưa có thao tác xuất nhật ký hoặc khôi phục nào được ghi nhận.</small>
       </section>
-      <p class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
+
+      <p v-if="actionStatus" class="history-action-status" role="status" aria-live="polite">{{ actionStatus }}</p>
     </aside>
   </section>
 </template>
@@ -387,7 +362,7 @@ onMounted(loadPublishHistory);
 .publish-history-page {
   min-width: 0;
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 
 .publish-history-header,
@@ -400,76 +375,92 @@ onMounted(loadPublishHistory);
 }
 
 .publish-history-header {
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
 }
 
 h2,
+h3,
+h4,
 p {
   margin: 0;
 }
 
 h2 {
-  color: var(--color-text-primary);
+  color: #0f172a;
   font-size: 16px;
-  line-height: 20px;
+  font-weight: 800;
 }
 
 .publish-history-header p {
   margin-top: 4px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 18px;
+  color: #475569;
+  font-size: 13px;
 }
 
-.publish-history-header button,
-.row-actions button {
-  min-height: 30px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 6px;
-  padding: 0 10px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
+.export-btn,
+.row-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
   white-space: nowrap;
 }
 
-.publish-history-header button:disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
+.export-btn:hover:not(:disabled),
+.row-btn:hover:not(:disabled) {
+  border-color: var(--color-brand-primary, #0d9488);
+  color: var(--color-brand-primary, #0d9488);
 }
 
-.row-actions button[aria-pressed="true"] {
-  border-color: var(--color-brand-primary);
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.row-btn[aria-pressed="true"] {
+  border-color: var(--color-brand-primary, #0d9488);
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
+}
+
+.history-list,
+.history-detail-panel {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .history-list {
-  min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
 }
 
 .history-empty {
-  padding: 18px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 700;
+  padding: 20px;
+  color: #64748b;
+  font-size: 13px;
 }
 
 .history-row {
   gap: 16px;
-  min-height: 52px;
-  border-bottom: 1px solid var(--color-border-subtle);
+  min-height: 56px;
+  border-bottom: 1px solid #f1f5f9;
   padding: 12px 18px;
 }
 
 .history-row[data-selected="true"] {
-  background: var(--color-surface-muted);
+  background: #f0fdfa;
 }
 
 .history-row:last-child {
@@ -477,41 +468,41 @@ h2 {
 }
 
 .version-badge {
-  border-radius: 5px;
-  padding: 4px 7px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 10px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
   font-weight: 800;
-  line-height: 11px;
+  white-space: nowrap;
 }
 
 .version-badge[data-live="true"] {
-  background: var(--color-status-success);
-  color: var(--color-on-brand);
+  background: #059669;
+  color: #ffffff;
 }
 
 .history-row strong,
 .history-row span,
 .history-row p {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .history-row strong {
-  flex: 0 0 112px;
-  color: var(--color-text-primary);
+  flex: 0 0 140px;
+  color: #0f172a;
 }
 
 .history-row > span:not(.version-badge) {
-  flex: 0 0 92px;
-  color: var(--color-text-muted);
+  flex: 0 0 150px;
+  color: #64748b;
 }
 
 .history-row p {
   min-width: 0;
   flex: 1 1 auto;
-  color: var(--color-text-primary);
+  color: #0f172a;
 }
 
 .row-actions {
@@ -520,13 +511,9 @@ h2 {
 }
 
 .history-detail-panel {
-  min-width: 0;
   display: grid;
-  gap: 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  padding: 14px;
-  background: var(--color-surface-elevated);
+  gap: 14px;
+  padding: 20px;
 }
 
 .history-detail-heading {
@@ -535,134 +522,96 @@ h2 {
 }
 
 .history-detail-heading span {
-  color: var(--color-text-muted);
+  color: var(--color-brand-primary, #0d9488);
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0;
-  line-height: 14px;
   text-transform: uppercase;
-}
-
-h3,
-h4 {
-  margin: 0;
-  color: var(--color-text-primary);
 }
 
 h3 {
   margin-top: 2px;
-  font-size: 14px;
-  line-height: 18px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .history-detail-heading > strong {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 16px;
+  color: #64748b;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .diff-grid {
-  min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
 .diff-column {
-  min-width: 0;
   display: grid;
   gap: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--color-surface-muted);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px;
+  background: #f8fafc;
 }
 
 h4 {
-  font-size: 12px;
-  line-height: 16px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .diff-column p,
-.retention-note,
-.history-action-status {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+.retention-note {
+  color: #475569;
+  font-size: 13px;
+  line-height: 19px;
 }
 
 .diff-column strong {
   display: block;
-  color: var(--color-text-primary);
+  color: #0f172a;
 }
 
 .retention-note {
-  border: 1px solid var(--color-status-warning);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
-  color: var(--color-text-primary);
-}
-
-.history-action-status {
-  color: var(--color-text-muted);
-}
-
-.history-local-draft-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
-  padding: 12px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  color: #92400e;
 }
 
 .history-audit-panel {
   display: grid;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--color-surface-muted);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px;
+  background: #f8fafc;
 }
 
 .history-audit-heading,
 .history-audit-list p {
-  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-}
-
-.history-audit-heading {
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
-.history-audit-heading p,
-.history-audit-heading span,
-.history-audit-list p,
-.history-audit-list strong,
-.history-audit-list span,
-.history-audit-list small,
-.history-audit-panel > small {
-  margin: 0;
-  font-size: 11px;
-  line-height: 15px;
-}
-
-.history-audit-heading p,
-.history-audit-list strong {
-  color: var(--color-text-primary);
-  font-weight: 900;
+.history-audit-heading p {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .history-audit-heading span,
 .history-audit-list span,
 .history-audit-list small,
 .history-audit-panel > small {
-  color: var(--color-text-muted);
+  color: #64748b;
+  font-size: 12px;
 }
 
 .history-audit-list {
@@ -670,55 +619,32 @@ h4 {
   gap: 8px;
 }
 
-.history-audit-list p {
-  gap: 8px;
-  justify-content: space-between;
-}
-
-.history-audit-list strong,
-.history-audit-list small {
-  min-width: 0;
-  flex: 1 1 0;
-}
-
-.history-audit-list span {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.history-local-draft-card p,
-.history-local-draft-card h4,
-.history-local-draft-card span,
-.history-local-draft-card small {
-  margin: 0;
-}
-
-.history-local-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.history-local-draft-card span,
-.history-local-draft-card small {
-  color: var(--color-text-secondary);
+.history-audit-list strong {
+  color: #0f172a;
   font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
+}
+
+.history-action-status {
+  border: 1px solid #ccfbf1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.history-action-status--error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
 }
 
 @media (max-width: 820px) {
-  .publish-history-header,
   .history-row,
   .history-detail-heading {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .history-row {
-    gap: 8px;
   }
 
   .history-row strong,
@@ -731,7 +657,7 @@ h4 {
   }
 
   .diff-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

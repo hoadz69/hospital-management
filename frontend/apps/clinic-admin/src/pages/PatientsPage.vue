@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { CreatePatientRequest, Patient, PatientProfileAccessAudit, PatientStatus } from "@clinic-saas/shared-types";
-import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { Plus, Search } from "lucide-vue-next";
+import type { CreatePatientRequest, Patient, PatientProfileAccessAudit } from "@clinic-saas/shared-types";
+import { AppButton, EmptyState, StatePanel } from "@clinic-saas/ui";
 import {
   buildPatientDetail,
   filterPatientDirectoryRows,
   patientLastVisitOptions,
+  patientProfileTabLabels,
   patientTagOptions,
   toPatientDirectoryRows,
-  type PatientDirectoryFilter,
-  type PatientLastVisitFilter,
-  type PatientTagTone
+  type PatientDirectoryFilter
 } from "../components/patientDirectoryModel";
 import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
 
@@ -28,14 +28,6 @@ const profileAccessAuditSource = ref<ClinicOperationsSource>("mock");
 const profileAccessAuditRows = ref<PatientProfileAccessAudit[]>([]);
 const showCreatePatientForm = ref(false);
 const creatingPatient = ref(false);
-type PatientDirectoryActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
-const patientDirectoryActionDraft = ref<PatientDirectoryActionDraft | null>(null);
 const filters = ref<PatientDirectoryFilter>({
   query: "",
   status: "active",
@@ -44,7 +36,6 @@ const filters = ref<PatientDirectoryFilter>({
 });
 const createPatientForm = ref<CreatePatientRequest>(buildEmptyCreatePatientForm());
 
-const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const filteredPatients = computed(() => filterPatientDirectoryRows(patients.value, filters.value));
 const directoryRows = computed(() => toPatientDirectoryRows(filteredPatients.value));
 const selectedPatient = computed(() =>
@@ -58,43 +49,17 @@ function selectPatient(patientId: string) {
   detailSource.value = dataSource.value;
   profileAccessAuditRows.value = [];
   profileAccessAuditSource.value = dataSource.value;
-  const patient = patients.value.find((item) => item.id === patientId);
-  patientDirectoryActionDraft.value = {
-    label: dataSource.value === "api" ? "API patient selection" : "Local patient selection",
-    title: patient?.fullName ?? patientId,
-    detail: "Da chon patient row trong directory local va reset detail tab ve History.",
-    backendScope: dataSource.value === "api"
-      ? "Patient detail se refresh tu Customer API; PII access audit va cross-module timeline van la scope sau."
-      : "Patient detail read-model, PII access audit va cross-module timeline can runtime API/seed de dong bo."
-  };
-  patientActionStatus.value =
-    `${patient?.fullName ?? patientId}: dang refresh detail qua Patient API khi kha dung.`;
+  patientActionStatus.value = "";
   void loadPatientDetail(patientId);
 }
 
 function selectPatientDetailTab(tab: string) {
   activeDetailTab.value = tab;
-  patientDirectoryActionDraft.value = {
-    label: "Local patient detail tab",
-    title: `${tab} tab draft`,
-    detail: `${selectedPatient.value?.fullName ?? "Selected patient"}: tab intent da ghi nhan trong UI local.`,
-    backendScope: "Patient history, billing, document, PII audit va permission-gated detail sections van la backend/API scope sau."
-  };
-  patientActionStatus.value =
-    `${tab}: da ghi nhan tab local; detail section API/audit persistence van la backend slice sau.`;
 }
 
-function recordPatientFilterAction(filterLabel: string) {
+function recordPatientFilterAction(_filterLabel: string) {
   selectedPatientId.value = filteredPatients.value[0]?.id ?? null;
   activeDetailTab.value = "History";
-  patientDirectoryActionDraft.value = {
-    label: dataSource.value === "api" ? "API patient filter" : "Local patient filter",
-    title: `${filterLabel} filter draft`,
-    detail: `Query "${filters.value.query || "tat ca"}", status ${filters.value.status}, last visit ${filters.value.lastVisit}, tag ${filters.value.tag}.`,
-    backendScope: "Customer API da nhan query/status filter; last-visit/tag, cursor pagination va audit-friendly query history van la backend scope sau."
-  };
-  patientActionStatus.value =
-    "Da cap nhat filter cho Patient directory; query/status se goi Customer API khi runtime API san sang.";
   void loadPatients();
 }
 
@@ -136,9 +101,9 @@ async function createPatient() {
     activeDetailTab.value = "History";
     showCreatePatientForm.value = false;
     createPatientForm.value = buildEmptyCreatePatientForm();
-    patientActionStatus.value = "Da tao benh nhan moi qua Patient API.";
+    patientActionStatus.value = "Đã tạo hồ sơ bệnh nhân mới thành công.";
   } catch (error) {
-    patientActionStatus.value = error instanceof Error ? error.message : "Khong tao duoc benh nhan moi.";
+    patientActionStatus.value = error instanceof Error ? error.message : "Không thể tạo hồ sơ bệnh nhân mới.";
   } finally {
     creatingPatient.value = false;
   }
@@ -158,7 +123,7 @@ async function loadPatients() {
     detailSource.value = result.source;
     selectedPatientId.value = filteredPatients.value[0]?.id ?? result.items[0]?.id ?? null;
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach benh nhan.";
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được danh sách bệnh nhân.";
   } finally {
     loading.value = false;
   }
@@ -175,21 +140,10 @@ async function loadPatientDetail(patientId: string) {
 
     patients.value = patients.value.map((item) => (item.id === patientId ? result.items : item));
     detailSource.value = result.source;
-    patientDirectoryActionDraft.value = {
-      label: result.source === "api" ? "API patient detail" : "Mock patient detail",
-      title: result.items.fullName,
-      detail: `Detail pane da refresh tu ${result.source === "api" ? "Customer API" : "mock fallback"}.`,
-      backendScope: result.source === "api"
-        ? "Patient detail read path dang dung Customer API; PII audit va section-level permission van la scope sau."
-        : "Patient detail read path can runtime API va seeded patient de thoat mock fallback."
-    };
-    patientActionStatus.value = result.source === "api"
-      ? `${result.items.fullName}: da tai detail tu Patient API.`
-      : `${result.items.fullName}: dang dung mock fallback cho detail.`;
     await recordPatientProfileAccess(result.items);
   } catch (error) {
     if (selectedPatientId.value === patientId) {
-      patientActionStatus.value = error instanceof Error ? error.message : "Khong tai duoc chi tiet benh nhan.";
+      patientActionStatus.value = error instanceof Error ? error.message : "Không tải được chi tiết bệnh nhân.";
     }
   } finally {
     if (selectedPatientId.value === patientId) {
@@ -210,14 +164,9 @@ async function recordPatientProfileAccess(patient: Patient) {
       return;
     }
 
-    patientActionStatus.value = audit.source === "api"
-      ? `${patient.fullName}: detail API-backed va PII access audit da ghi.`
-      : `${patient.fullName}: detail dang dung fallback; PII access audit chua ghi runtime.`;
     await loadPatientProfileAccessAudits(patient.id);
-  } catch (error) {
-    if (selectedPatientId.value === patient.id) {
-      patientActionStatus.value = error instanceof Error ? error.message : "Khong ghi duoc audit doc ho so.";
-    }
+  } catch {
+    // Bỏ qua lỗi ghi nhật ký nếu chưa kết nối
   }
 }
 
@@ -265,48 +214,48 @@ onMounted(loadPatients);
   <section class="patients-directory-page">
     <StatePanel
       v-if="loading"
-      title="Dang tai danh sach benh nhan"
-      description="Dang goi Customer Gateway de tai Patient list theo tenant hien tai."
+      title="Đang tải danh sách bệnh nhân..."
+      description="Đang đồng bộ hồ sơ bệnh nhân của phòng khám."
       tone="loading"
       busy
     />
 
     <StatePanel
       v-else-if="errorMessage"
-      title="Khong tai duoc danh sach benh nhan"
+      title="Không tải được danh sách bệnh nhân"
       :description="errorMessage"
       tone="danger"
     />
 
     <template v-else>
-      <section class="patient-filters" aria-label="Search and filter patients">
+      <section class="patient-filters" aria-label="Tìm kiếm và lọc bệnh nhân">
         <div class="search-field">
-          <span aria-hidden="true">⌕</span>
+          <Search :size="15" aria-hidden="true" />
           <input
             v-model="filters.query"
             type="search"
-            placeholder="Tim ten / SDT / ma BN..."
-            aria-label="Tim kiem benh nhan"
-            @input="recordPatientFilterAction('Search')"
+            placeholder="Tìm họ tên, số điện thoại hoặc mã bệnh nhân..."
+            aria-label="Tìm kiếm bệnh nhân"
+            @input="recordPatientFilterAction('Tìm kiếm')"
           />
         </div>
 
         <select
           v-model="filters.status"
           class="filter-select"
-          aria-label="Loc theo trang thai"
-          @change="recordPatientFilterAction('Status')"
+          aria-label="Lọc theo trạng thái"
+          @change="recordPatientFilterAction('Trạng thái')"
         >
-          <option value="all">Status: Tat ca</option>
-          <option value="active">Status: Active</option>
-          <option value="inactive">Status: Archived</option>
+          <option value="all">Trạng thái: Tất cả</option>
+          <option value="active">Đang theo dõi</option>
+          <option value="inactive">Đã lưu trữ</option>
         </select>
 
         <select
           v-model="filters.lastVisit"
           class="filter-select"
-          aria-label="Loc theo lan kham gan nhat"
-          @change="recordPatientFilterAction('Last visit')"
+          aria-label="Lọc theo lần khám gần nhất"
+          @change="recordPatientFilterAction('Lần khám')"
         >
           <option v-for="option in patientLastVisitOptions" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -316,42 +265,45 @@ onMounted(loadPatients);
         <select
           v-model="filters.tag"
           class="filter-select"
-          aria-label="Loc theo tag"
-          @change="recordPatientFilterAction('Tag')"
+          aria-label="Lọc theo phân loại"
+          @change="recordPatientFilterAction('Phân loại')"
         >
           <option v-for="option in patientTagOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
 
-        <AppButton label="+ Benh nhan moi" @click="openCreatePatientForm" />
-        <StatusPill :label="dataSourceLabel" tone="info" />
+        <AppButton label="Bệnh nhân mới" @click="openCreatePatientForm">
+          <template #icon>
+            <Plus :size="15" />
+          </template>
+        </AppButton>
       </section>
 
       <form
         v-if="showCreatePatientForm"
         class="create-patient-panel"
-        aria-label="Tao benh nhan moi"
+        aria-label="Tạo hồ sơ bệnh nhân mới"
         @submit.prevent="createPatient"
       >
         <label>
-          <span>Ho ten</span>
+          <span>Họ và tên *</span>
           <input v-model="createPatientForm.fullName" type="text" autocomplete="name" required />
         </label>
         <label>
-          <span>Gioi tinh</span>
+          <span>Giới tính</span>
           <select v-model="createPatientForm.gender" required>
-            <option value="female">Nu</option>
+            <option value="female">Nữ</option>
             <option value="male">Nam</option>
-            <option value="other">Khac</option>
+            <option value="other">Khác</option>
           </select>
         </label>
         <label>
-          <span>Ngay sinh</span>
+          <span>Ngày sinh *</span>
           <input v-model="createPatientForm.dateOfBirth" type="date" required />
         </label>
         <label>
-          <span>So dien thoai</span>
+          <span>Số điện thoại *</span>
           <input v-model="createPatientForm.phone" type="tel" autocomplete="tel" required />
         </label>
         <label>
@@ -359,12 +311,12 @@ onMounted(loadPatients);
           <input v-model="createPatientForm.email" type="email" autocomplete="email" />
         </label>
         <label class="create-patient-address">
-          <span>Dia chi</span>
+          <span>Địa chỉ</span>
           <input v-model="createPatientForm.address" type="text" autocomplete="street-address" />
         </label>
         <div class="create-patient-actions">
-          <AppButton label="Huy" variant="secondary" :disabled="creatingPatient" @click="cancelCreatePatient" />
-          <AppButton label="Tao benh nhan" type="submit" :loading="creatingPatient" />
+          <AppButton label="Hủy" variant="secondary" :disabled="creatingPatient" @click="cancelCreatePatient" />
+          <AppButton label="Tạo hồ sơ" type="submit" :loading="creatingPatient" />
         </div>
       </form>
 
@@ -372,42 +324,31 @@ onMounted(loadPatients);
         {{ patientActionStatus }}
       </p>
 
-      <section
-        v-if="patientDirectoryActionDraft"
-        class="patient-directory-draft-card"
-        aria-labelledby="patient-directory-draft-title"
-      >
-        <p>{{ patientDirectoryActionDraft.label }}</p>
-        <h2 id="patient-directory-draft-title">{{ patientDirectoryActionDraft.title }}</h2>
-        <span>{{ patientDirectoryActionDraft.detail }}</span>
-        <small>{{ patientDirectoryActionDraft.backendScope }}</small>
-      </section>
-
       <section class="patients-main-grid">
         <article class="patient-table-card" aria-labelledby="patients-table-title">
           <div class="table-heading">
             <div>
-              <h2 id="patients-table-title">API-backed patient list</h2>
-              <p>ListPatients -> /api/tenants/{tenantId}/patients/</p>
+              <h2 id="patients-table-title">Danh sách bệnh nhân</h2>
+              <p>Nhấn vào từng dòng để xem nhanh lịch sử khám và chỉnh sửa hồ sơ chi tiết.</p>
             </div>
-            <span>{{ directoryRows.length }} rows</span>
+            <span>{{ directoryRows.length }} hồ sơ</span>
           </div>
 
           <EmptyState
             v-if="directoryRows.length === 0"
-            label="Chua co benh nhan phu hop"
-            helper="Khong co benh nhan sau filter; CTA tao benh nhan moi."
+            label="Không có bệnh nhân phù hợp"
+            helper="Thay đổi điều kiện tìm kiếm hoặc bấm 'Bệnh nhân mới' để tiếp nhận hồ sơ mới."
           />
 
           <div v-else class="table-scroll">
-            <div class="patient-table" role="table" aria-label="Danh sach benh nhan">
+            <div class="patient-table" role="table" aria-label="Danh sách bệnh nhân">
               <div class="patient-table-row patient-table-row--head" role="row">
-                <span role="columnheader">Name</span>
-                <span role="columnheader">Phone</span>
+                <span role="columnheader">Họ và tên</span>
+                <span role="columnheader">Số điện thoại</span>
                 <span role="columnheader">Email</span>
-                <span role="columnheader">Last visit</span>
-                <span role="columnheader">Total appt</span>
-                <span role="columnheader">Tag</span>
+                <span role="columnheader">Lần khám cuối</span>
+                <span role="columnheader">Số lượt khám</span>
+                <span role="columnheader">Phân loại</span>
                 <span role="columnheader"></span>
               </div>
 
@@ -432,8 +373,7 @@ onMounted(loadPatients);
                   <span class="tag-pill" :class="`tag-pill--${row.tag.tone}`">{{ row.tag.label }}</span>
                 </span>
                 <span class="row-actions" role="cell">
-                  <span>View</span>
-                  <span>...</span>
+                  <span>Xem</span>
                 </span>
               </button>
             </div>
@@ -446,12 +386,10 @@ onMounted(loadPatients);
             <div>
               <h2 id="patient-detail-title">{{ patientDetail.title }}</h2>
               <p>{{ patientDetail.summary }}</p>
-              <span class="detail-source-status">
-                {{ detailLoading ? "Dang refresh detail..." : detailSource === "api" ? "Detail API-backed" : "Detail mock fallback" }}
-              </span>
+              <span v-if="detailLoading" class="detail-source-status">Đang cập nhật hồ sơ...</span>
             </div>
             <RouterLink v-if="selectedPatient" class="detail-edit-link" :to="`/patients/${selectedPatient.id}/edit`">
-              Edit profile
+              Chỉnh sửa hồ sơ
             </RouterLink>
           </div>
 
@@ -468,7 +406,7 @@ onMounted(loadPatients);
             </div>
           </div>
 
-          <div class="detail-tabs" role="tablist" aria-label="Patient detail tabs">
+          <div class="detail-tabs" role="tablist" aria-label="Phân mục hồ sơ chi tiết">
             <button
               v-for="tab in patientDetail.tabs"
               :key="tab"
@@ -479,12 +417,12 @@ onMounted(loadPatients);
               :aria-selected="activeDetailTab === tab"
               @click="selectPatientDetailTab(tab)"
             >
-              {{ tab }}
+              {{ patientProfileTabLabels[tab] }}
             </button>
           </div>
 
-          <section class="history-panel" aria-label="Timeline appointment">
-            <h3>Timeline appointment ({{ selectedPatient?.totalVisits ?? 0 }} lan kham)</h3>
+          <section class="history-panel" aria-label="Lịch sử khám bệnh">
+            <h3>Lịch sử khám bệnh ({{ selectedPatient?.totalVisits ?? 0 }} lần khám)</h3>
             <article
               v-for="item in patientDetail.timeline"
               :key="`${item.date}-${item.title}`"
@@ -493,7 +431,7 @@ onMounted(loadPatients);
             >
               <div>
                 <strong>{{ item.date }}</strong>
-                <span>{{ item.status }}</span>
+                <span>{{ item.status === "Done" ? "Hoàn tất" : "Chờ khám" }}</span>
               </div>
               <div>
                 <strong>{{ item.title }}</strong>
@@ -502,14 +440,13 @@ onMounted(loadPatients);
             </article>
           </section>
 
-          <section class="audit-box" aria-label="PII guard">
+          <section class="audit-box" aria-label="Nhật ký truy cập thông tin cá nhân">
             <div class="audit-box-heading">
-              <strong>PII access audit</strong>
-              <span>{{ profileAccessAuditSource === "api" ? "API-backed" : "Mock fallback" }}</span>
+              <strong>Nhật ký truy cập hồ sơ</strong>
             </div>
-            <p v-if="profileAccessAuditLoading">Dang tai audit doc ho so...</p>
+            <p v-if="profileAccessAuditLoading">Đang tải nhật ký truy cập...</p>
             <p v-else-if="profileAccessAuditRows.length === 0">
-              Chua co audit runtime cho ho so nay; full PII van can quyen xem ho so.
+              Chưa có lượt truy cập nào được ghi nhận gần đây cho hồ sơ này.
             </p>
             <div v-else class="profile-access-list">
               <article v-for="row in profileAccessAuditRows" :key="row.id" class="profile-access-row">

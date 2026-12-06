@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { ArrowRight, Eye, GripVertical, Plus, RefreshCw, Save, Stethoscope } from "lucide-vue-next";
 import type { ClinicService, ServiceStatus, StaffMember, UpsertServiceRequest } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
@@ -11,14 +12,9 @@ import {
   selectInitialServiceId,
   toServiceEditorDraft
 } from "../components/servicesPricingEditorModel";
-import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 
 type EditorTab = "services" | "categories";
-type ServiceEditorActionDraft = {
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
 const emptyDraft: UpsertServiceRequest = {
   name: "",
@@ -35,8 +31,9 @@ const savingService = ref(false);
 const savingAssignments = ref(false);
 const errorMessage = ref("");
 const formMessage = ref("");
+const formMessageTone = ref<"success" | "danger">("success");
 const assignmentMessage = ref("");
-const dataSource = ref<ClinicOperationsSource>("mock");
+const assignmentMessageTone = ref<"success" | "danger">("success");
 const activeTab = ref<EditorTab>("services");
 const selectedServiceId = ref<string | null>(null);
 const editingService = ref<ClinicService | null>(null);
@@ -44,9 +41,7 @@ const services = ref<ClinicService[]>([]);
 const staff = ref<StaffMember[]>([]);
 const formDraft = ref<UpsertServiceRequest>({ ...emptyDraft });
 const assignmentDraft = ref<Record<string, boolean>>({});
-const serviceEditorActionDraft = ref<ServiceEditorActionDraft | null>(null);
 
-const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
 const groupedServices = computed(() => groupServicesForPricingEditor(services.value));
 const selectedService = computed(() => services.value.find((service) => service.id === selectedServiceId.value) ?? null);
 const doctorAssignmentOptions = computed(() => {
@@ -68,24 +63,19 @@ const categorySummaries = computed(() =>
   categoryOptions
     .filter((option) => option.value !== "all")
     .map((option) => ({
+      value: option.value,
       label: option.label,
       count: services.value.filter((service) => service.category === option.value).length
     }))
 );
 const previewDescription = computed(() => {
   const description = formDraft.value.description.trim();
-  return description ? description : "Mo ta ngan se hien thi tren website cong khai.";
+  return description || "Mô tả ngắn gọn về quy trình khám và quyền lợi sẽ hiển thị trên website phòng khám.";
 });
 const onlineBookingEnabled = computed({
   get: () => formDraft.value.status === "active",
   set: (enabled: boolean) => {
     formDraft.value.status = enabled ? "active" : "inactive";
-    serviceEditorActionDraft.value = {
-      title: "Online booking draft",
-      detail: `${formDraft.value.name || "Dich vu dang soan"}: da ${enabled ? "bat" : "tat"} online booking trong form local.`,
-      backendScope:
-        "Service publish audit, booking eligibility recalculation va public cache invalidation van la backend/provider slice sau."
-    };
   }
 });
 
@@ -96,21 +86,14 @@ function statusTone(status: ServiceStatus) {
 }
 
 function statusLabel(status: ServiceStatus): string {
-  if (status === "active") return "Online";
-  if (status === "draft") return "Nhap";
-  return "An";
+  if (status === "active") return "Đang mở đặt lịch";
+  if (status === "draft") return "Bản nháp";
+  return "Đang tạm ẩn";
 }
 
-function formatPrice(price: number, currency: string): string {
-  return new Intl.NumberFormat("vi-VN", {
-    maximumFractionDigits: 0,
-    style: "currency",
-    currency
-  }).format(price);
-}
-
-function formatPreviewPrice(price: number): string {
-  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(price);
+function formatPriceVnd(price: number): string {
+  const normalized = Number.isFinite(price) ? Math.max(0, Math.round(price)) : 0;
+  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(normalized)} ₫`;
 }
 
 function selectService(service: ClinicService) {
@@ -124,17 +107,6 @@ function selectService(service: ClinicService) {
 
 function selectEditorTab(tab: EditorTab) {
   activeTab.value = tab;
-  serviceEditorActionDraft.value = {
-    title: tab === "services" ? "Services editor draft" : "Categories overview draft",
-    detail:
-      tab === "services"
-        ? "Dang xem service editor voi create/update service API hien co."
-        : `${categorySummaries.value.length} category summary dang render tu snapshot local hien tai.`,
-    backendScope:
-      tab === "services"
-        ? "Pricing audit, public cache invalidation va rich-text/media provider van la backend/provider slice sau."
-        : "Category management API, ordering, SEO metadata va public filter analytics van la backend/provider slice sau."
-  };
 }
 
 function openCreate() {
@@ -145,12 +117,6 @@ function openCreate() {
   assignmentMessage.value = "";
   assignmentDraft.value = {};
   activeTab.value = "services";
-  serviceEditorActionDraft.value = {
-    title: "New service draft",
-    detail: "Da mo form tao dich vu moi trong UI local; chua luu cho den khi bam Luu dich vu.",
-    backendScope:
-      "Service create API hien co se chay khi submit; pricing audit, media/rich-text provider va public cache invalidation van la slice sau."
-  };
 }
 
 function resetDoctorAssignmentDraft() {
@@ -159,20 +125,11 @@ function resetDoctorAssignmentDraft() {
   );
 }
 
-function recordDoctorAssignmentDraft(doctorName: string, assigned: boolean) {
-  const serviceName = (selectedService.value?.name ?? formDraft.value.name) || "Dich vu dang chon";
-  serviceEditorActionDraft.value = {
-    title: "Doctor assignment draft",
-    detail: `${doctorName}: da ${assigned ? "gan vao" : "go khoi"} ${serviceName} trong form local.`,
-    backendScope:
-      "Assigned-service conflict audit, booking eligibility recalculation va public cache invalidation van la backend/provider slice sau."
-  };
-}
-
 async function saveService() {
   const name = formDraft.value.name.trim();
   if (!name) {
-    formMessage.value = "Ten dich vu la bat buoc.";
+    formMessageTone.value = "danger";
+    formMessage.value = "Vui lòng nhập tên dịch vụ.";
     return;
   }
 
@@ -187,9 +144,11 @@ async function saveService() {
       ? services.value.map((item) => (item.id === saved.id ? saved : item))
       : [saved, ...services.value];
     selectService(saved);
-    formMessage.value = "Da luu dich vu.";
+    formMessageTone.value = "success";
+    formMessage.value = "Đã lưu thông tin dịch vụ và bảng giá thành công.";
   } catch (error) {
-    formMessage.value = error instanceof Error ? error.message : "Khong luu duoc dich vu.";
+    formMessageTone.value = "danger";
+    formMessage.value = error instanceof Error ? error.message : "Không thể lưu thông tin dịch vụ.";
   } finally {
     savingService.value = false;
   }
@@ -197,13 +156,17 @@ async function saveService() {
 
 async function saveDoctorAssignments() {
   if (!selectedServiceId.value) {
-    assignmentMessage.value = "Hay chon dich vu truoc khi gan bac si.";
+    assignmentMessageTone.value = "danger";
+    assignmentMessage.value = "Vui lòng chọn hoặc lưu dịch vụ trước khi phân công bác sĩ.";
     return;
   }
 
-  const changedDoctors = doctorAssignmentOptions.value.filter((doctor) => (assignmentDraft.value[doctor.id] ?? false) !== doctor.isAssigned);
+  const changedDoctors = doctorAssignmentOptions.value.filter(
+    (doctor) => (assignmentDraft.value[doctor.id] ?? false) !== doctor.isAssigned
+  );
   if (changedDoctors.length === 0) {
-    assignmentMessage.value = "Chua co thay doi phan cong bac si.";
+    assignmentMessageTone.value = "danger";
+    assignmentMessage.value = "Chưa có thay đổi nào về phân công bác sĩ.";
     return;
   }
 
@@ -215,7 +178,7 @@ async function saveDoctorAssignments() {
       changedDoctors.map((doctor) => {
         const member = staff.value.find((item) => item.id === doctor.id);
         if (!member) {
-          throw new Error("Khong tim thay bac si trong danh sach hien tai.");
+          throw new Error("Không tìm thấy bác sĩ trong danh sách hiện tại.");
         }
 
         return clinicOperationsClient.updateStaffSchedule(
@@ -229,9 +192,11 @@ async function saveDoctorAssignments() {
     );
     staff.value = staff.value.map((member) => updatedStaff.find((item) => item.id === member.id) ?? member);
     resetDoctorAssignmentDraft();
-    assignmentMessage.value = `Da cap nhat ${updatedStaff.length} bac si cho dich vu.`;
+    assignmentMessageTone.value = "success";
+    assignmentMessage.value = `Đã cập nhật phân công cho ${updatedStaff.length} bác sĩ.`;
   } catch (error) {
-    assignmentMessage.value = error instanceof Error ? error.message : "Khong luu duoc phan cong bac si.";
+    assignmentMessageTone.value = "danger";
+    assignmentMessage.value = error instanceof Error ? error.message : "Không thể lưu phân công bác sĩ.";
   } finally {
     savingAssignments.value = false;
   }
@@ -247,7 +212,6 @@ async function loadServices() {
     ]);
     services.value = servicesResult.items;
     staff.value = staffResult.items;
-    dataSource.value = servicesResult.source === "api" && staffResult.source === "api" ? "api" : "mock";
     selectedServiceId.value = selectInitialServiceId(services.value, selectedServiceId.value);
     if (selectedService.value) {
       selectService(selectedService.value);
@@ -255,7 +219,7 @@ async function loadServices() {
       openCreate();
     }
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach dich vu.";
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được danh sách dịch vụ.";
   } finally {
     loading.value = false;
   }
@@ -266,7 +230,7 @@ onMounted(loadServices);
 
 <template>
   <div class="services-pricing-page">
-    <div class="services-tabs" role="tablist" aria-label="Services pricing editor sections">
+    <div class="services-tabs" role="tablist" aria-label="Chế độ xem dịch vụ và danh mục">
       <button
         class="services-tab"
         :class="{ 'services-tab--active': activeTab === 'services' }"
@@ -275,7 +239,7 @@ onMounted(loadServices);
         :aria-selected="activeTab === 'services'"
         @click="selectEditorTab('services')"
       >
-        Services
+        Danh sách dịch vụ ({{ services.length }})
       </button>
       <button
         class="services-tab"
@@ -285,46 +249,42 @@ onMounted(loadServices);
         :aria-selected="activeTab === 'categories'"
         @click="selectEditorTab('categories')"
       >
-        Categories
+        Danh mục ({{ categorySummaries.length }})
       </button>
-      <span class="tabs-source">
-        <StatusPill :label="dataSourceLabel" tone="info" />
-      </span>
+      <div class="tabs-actions">
+        <AppButton label="+ Thêm dịch vụ" size="sm" @click="openCreate">
+          <template #icon>
+            <Plus :size="15" />
+          </template>
+        </AppButton>
+      </div>
     </div>
 
-    <StatePanel v-if="loading" title="Dang tai danh sach dich vu..." tone="info" />
+    <StatePanel v-if="loading" title="Đang tải danh sách dịch vụ..." tone="loading" busy />
     <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
 
     <template v-else>
-      <section
-        v-if="serviceEditorActionDraft"
-        class="service-editor-action-draft-card"
-        aria-labelledby="service-editor-action-draft-title"
-      >
-        <p>Local service draft</p>
-        <h2 id="service-editor-action-draft-title">{{ serviceEditorActionDraft.title }}</h2>
-        <span>{{ serviceEditorActionDraft.detail }}</span>
-        <small>{{ serviceEditorActionDraft.backendScope }}</small>
-      </section>
-
-      <section v-if="activeTab === 'categories'" class="category-board" aria-label="Tong quan danh muc">
-        <article v-for="category in categorySummaries" :key="category.label" class="category-card">
+      <section v-if="activeTab === 'categories'" class="category-board" aria-label="Tổng quan danh mục dịch vụ">
+        <article v-for="category in categorySummaries" :key="category.value" class="category-card">
           <strong>{{ category.label }}</strong>
-          <span>{{ category.count }} dich vu</span>
+          <span>{{ category.count }} dịch vụ đang niêm yết</span>
         </article>
       </section>
 
-      <section v-else class="editor-body" aria-label="Services and pricing editor">
+      <section v-else class="editor-body" aria-label="Quản lý dịch vụ và bảng giá">
         <aside class="service-list-panel">
           <div class="panel-heading">
-            <strong>Dich vu ({{ services.length }})</strong>
-            <AppButton label="+ Them" size="sm" @click="openCreate" />
+            <strong>Dịch vụ ({{ services.length }})</strong>
+            <button type="button" class="add-inline-btn" @click="openCreate">
+              <Plus :size="14" aria-hidden="true" />
+              <span>Thêm mới</span>
+            </button>
           </div>
 
           <EmptyState
             v-if="services.length === 0"
-            label="Chua co dich vu"
-            helper="Tao dich vu dau tien de hien thi tren website cong khai."
+            label="Chưa có dịch vụ nào"
+            helper="Tạo dịch vụ đầu tiên để hiển thị bảng giá trên website công khai."
           />
 
           <div v-else class="group-list">
@@ -338,8 +298,11 @@ onMounted(loadServices);
                 type="button"
                 @click="selectService(service)"
               >
-                <span class="drag-handle" aria-hidden="true">=</span>
-                <span>{{ service.name }}</span>
+                <GripVertical class="drag-handle" :size="14" aria-hidden="true" />
+                <span class="service-row-copy">
+                  <strong class="service-row-name">{{ service.name }}</strong>
+                  <small class="service-row-price">{{ formatPriceVnd(service.price) }}</small>
+                </span>
               </button>
             </section>
           </div>
@@ -348,23 +311,27 @@ onMounted(loadServices);
         <form class="service-editor-panel" @submit.prevent="saveService">
           <div class="editor-heading">
             <div>
-              <h2>{{ editingService ? formDraft.name || "Dich vu" : "Them dich vu moi" }}</h2>
-              <p>{{ categoryLabel(formDraft.category) }} · {{ formatPrice(formDraft.price, formDraft.currency) }}</p>
+              <h2>{{ editingService ? formDraft.name || "Chi tiết dịch vụ" : "Thêm dịch vụ mới" }}</h2>
+              <p>{{ categoryLabel(formDraft.category) }} · {{ formatPriceVnd(formDraft.price) }}</p>
             </div>
-            <StatusPill :label="statusLabel(formDraft.status)" :tone="statusTone(formDraft.status)" />
+            <StatusPill :label="statusLabel(formDraft.status)" :tone="statusTone(formDraft.status)" dot />
           </div>
 
-          <StatePanel v-if="formMessage" :title="formMessage" :tone="formMessage.startsWith('Da ') ? 'success' : 'danger'" />
+          <StatePanel v-if="formMessage" :title="formMessage" :tone="formMessageTone" />
 
           <label class="field field-wide">
-            <span>Ten dich vu *</span>
-            <input v-model="formDraft.name" type="text" required />
+            <span>Tên dịch vụ *</span>
+            <input v-model="formDraft.name" type="text" placeholder="Ví dụ: Khám tổng quát chuyên sâu" required />
           </label>
 
           <label class="field field-wide">
-            <span>Danh muc</span>
+            <span>Danh mục</span>
             <select v-model="formDraft.category">
-              <option v-for="category in categoryOptions.filter((item) => item.value !== 'all')" :key="category.value" :value="category.value">
+              <option
+                v-for="category in categoryOptions.filter((item) => item.value !== 'all')"
+                :key="category.value"
+                :value="category.value"
+              >
                 {{ category.label }}
               </option>
             </select>
@@ -372,46 +339,37 @@ onMounted(loadServices);
 
           <div class="number-row">
             <label class="field">
-              <span>Thoi luong (phut)</span>
-              <input v-model.number="formDraft.duration" type="number" min="1" required />
+              <span>Thời lượng (phút)</span>
+              <input v-model.number="formDraft.duration" type="number" min="5" step="5" required />
             </label>
             <label class="field">
-              <span>Gia (VND)</span>
-              <input v-model.number="formDraft.price" type="number" min="0" required />
+              <span>Giá khám (VNĐ)</span>
+              <input v-model.number="formDraft.price" type="number" min="0" step="10000" required />
             </label>
           </div>
 
           <label class="field field-wide">
-            <span>Mo ta (rich-text)</span>
-            <div class="rich-text-box">
-              <div class="rich-toolbar" aria-hidden="true">
-                <span>B</span>
-                <span>I</span>
-                <span>U</span>
-                <span>•</span>
-                <span>→</span>
-              </div>
-              <textarea v-model="formDraft.description" rows="3" />
-            </div>
+            <span>Mô tả chi tiết</span>
+            <textarea
+              v-model="formDraft.description"
+              rows="4"
+              placeholder="Mô tả quy trình thực hiện, hạng mục bao gồm và lưu ý cho bệnh nhân..."
+            />
           </label>
 
           <div class="doctor-section">
             <div class="doctor-section-heading">
-              <span>Bac si duoc phep kham</span>
-              <small>{{ assignedDoctorNames.length }} dang duoc gan</small>
+              <span>Bác sĩ phụ trách</span>
+              <small>{{ assignedDoctorNames.length }} bác sĩ đang phụ trách</small>
             </div>
 
-            <StatePanel
-              v-if="assignmentMessage"
-              :title="assignmentMessage"
-              :tone="assignmentMessage.startsWith('Da ') ? 'success' : 'danger'"
-            />
+            <StatePanel v-if="assignmentMessage" :title="assignmentMessage" :tone="assignmentMessageTone" />
 
             <div v-if="!selectedServiceId" class="assignment-empty">
-              Luu dich vu truoc khi gan bac si.
+              Vui lòng lưu dịch vụ mới trước khi phân công bác sĩ phụ trách.
             </div>
             <div v-else-if="doctorAssignmentOptions.length === 0" class="assignment-empty">
-              Chua co bac si active de gan dich vu.
+              Chưa có bác sĩ đang làm việc để phân công cho dịch vụ này.
             </div>
             <div v-else class="doctor-assignment-list">
               <label
@@ -424,20 +382,24 @@ onMounted(loadServices);
                   v-model="assignmentDraft[doctor.id]"
                   type="checkbox"
                   :disabled="savingAssignments"
-                  @change="recordDoctorAssignmentDraft(doctor.displayName, assignmentDraft[doctor.id] === true)"
                 />
                 <span class="doctor-assignment-meta">
                   <strong>{{ doctor.displayName }}</strong>
-                  <small>{{ doctor.specialization || "Chua co chuyen khoa" }}</small>
+                  <small>{{ doctor.specialization || "Chưa cập nhật chuyên khoa" }}</small>
                 </span>
-                <span class="doctor-assignment-state">{{ assignmentDraft[doctor.id] ? "Gan" : "Chua gan" }}</span>
+                <span
+                  class="doctor-assignment-state"
+                  :class="{ 'is-assigned': assignmentDraft[doctor.id] }"
+                >
+                  {{ assignmentDraft[doctor.id] ? "Đã gán" : "Chưa gán" }}
+                </span>
               </label>
             </div>
 
-            <div v-if="selectedServiceId" class="doctor-assignment-actions">
-              <span>{{ assignedDoctorNames.length ? assignedDoctorNames.join(", ") : "Chua gan bac si" }}</span>
+            <div v-if="selectedServiceId && doctorAssignmentOptions.length > 0" class="doctor-assignment-actions">
+              <span>{{ assignedDoctorNames.length ? assignedDoctorNames.join(", ") : "Chưa có bác sĩ phụ trách" }}</span>
               <AppButton
-                label="Luu phan cong"
+                label="Lưu phân công"
                 size="sm"
                 variant="secondary"
                 :disabled="savingAssignments || !hasAssignmentChanges"
@@ -452,25 +414,49 @@ onMounted(loadServices);
               <input v-model="onlineBookingEnabled" type="checkbox" />
               <span aria-hidden="true"></span>
             </label>
-            <strong>Online booking</strong>
-            <p>Bac si co the nhan dat lich online cho dich vu nay</p>
+            <div class="toggle-copy">
+              <strong>Cho phép đặt lịch trực tuyến</strong>
+              <p>Hiển thị dịch vụ này trong quy trình đặt lịch khám trực tuyến trên Website phòng khám.</p>
+            </div>
           </div>
 
           <div class="editor-actions">
-            <AppButton label="Tai lai" variant="secondary" :disabled="savingService" @click="loadServices" />
-            <AppButton label="Luu dich vu" type="submit" :loading="savingService" />
+            <AppButton label="Tải lại" variant="secondary" :disabled="savingService" @click="loadServices">
+              <template #icon>
+                <RefreshCw :size="14" />
+              </template>
+            </AppButton>
+            <AppButton label="Lưu dịch vụ" type="submit" :loading="savingService">
+              <template #icon>
+                <Save :size="14" />
+              </template>
+            </AppButton>
           </div>
         </form>
 
-        <aside class="preview-panel">
-          <strong>Live preview public site</strong>
+        <aside class="preview-panel" aria-label="Xem trước hiển thị trên Website">
+          <div class="preview-panel-head">
+            <Eye :size="15" aria-hidden="true" />
+            <strong>Xem trước trên Website</strong>
+          </div>
           <article class="preview-card">
-            <div class="preview-icon" aria-hidden="true">+</div>
-            <h3>{{ formDraft.name || "Ten dich vu" }}</h3>
+            <div class="preview-card-top">
+              <div class="preview-icon" aria-hidden="true">
+                <Stethoscope :size="20" :stroke-width="2" />
+              </div>
+              <span class="preview-category">{{ categoryLabel(formDraft.category) }}</span>
+            </div>
+            <h3>{{ formDraft.name || "Tên dịch vụ khám" }}</h3>
             <p>{{ previewDescription }}</p>
+            <div class="preview-meta">
+              <span>Thời lượng dự kiến: {{ formDraft.duration || 30 }} phút</span>
+            </div>
             <div class="preview-footer">
-              <strong>Tu {{ formatPreviewPrice(formDraft.price) }}d</strong>
-              <span>Xem chi tiet -></span>
+              <strong>Từ {{ formatPriceVnd(formDraft.price) }}</strong>
+              <span class="preview-cta">
+                Xem chi tiết
+                <ArrowRight :size="14" aria-hidden="true" />
+              </span>
             </div>
           </article>
         </aside>
@@ -481,111 +467,108 @@ onMounted(loadServices);
 
 <style scoped>
 .services-pricing-page {
+  min-width: 0;
   display: grid;
   gap: 18px;
 }
 
 .services-tabs {
-  min-height: 48px;
+  min-height: 52px;
   display: flex;
-  align-items: stretch;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 16px;
-  padding: 0 12px;
-  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  border-radius: 14px;
+  padding: 6px 14px;
+  background: var(--color-surface-elevated, #FFFFFF);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .services-tab {
   position: relative;
+  min-height: 38px;
   border: 0;
+  border-radius: 9px;
   padding: 0 16px;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-secondary, #475569);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.services-tab:hover:not(.services-tab--active) {
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
 .services-tab--active {
-  color: var(--color-brand-primary);
+  background: #F0FDFA;
+  color: #0F766E;
+  font-weight: 700;
 }
 
-.services-tab--active::after {
-  position: absolute;
-  right: 16px;
-  bottom: 0;
-  left: 16px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--color-brand-primary);
-  content: "";
-}
-
-.service-editor-action-draft-card {
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.service-editor-action-draft-card p,
-.service-editor-action-draft-card h2,
-.service-editor-action-draft-card span,
-.service-editor-action-draft-card small {
-  margin: 0;
-}
-
-.service-editor-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.service-editor-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.service-editor-action-draft-card span,
-.service-editor-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.tabs-source {
+.tabs-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
 }
 
-.editor-body {
-  min-height: calc(100vh - 220px);
+.category-board {
   display: grid;
-  grid-template-columns: minmax(240px, 320px) minmax(360px, 1fr) minmax(280px, 360px);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  border-radius: 16px;
+  background: var(--color-surface-elevated, #FFFFFF);
+}
+
+.category-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 16px;
+  background: #F8FAFC;
+}
+
+.category-card strong {
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.category-card span {
+  color: #475569;
+  font-size: 12.5px;
+}
+
+.editor-body {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(240px, 300px);
+  align-items: start;
+  gap: 20px;
 }
 
 .service-list-panel,
 .service-editor-panel,
-.preview-panel,
-.category-board {
-  border: 1px solid var(--color-border-subtle);
+.preview-panel {
+  min-width: 0;
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
   border-radius: 16px;
-  background: var(--color-surface-elevated);
+  background: var(--color-surface-elevated, #FFFFFF);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .service-list-panel {
-  min-width: 0;
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 10px;
   padding: 16px;
 }
 
@@ -593,15 +576,30 @@ onMounted(loadServices);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 4px 8px;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
-.panel-heading strong,
-.preview-panel > strong {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  line-height: 17px;
+.panel-heading strong {
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.add-inline-btn {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #99F6E4;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .group-list,
@@ -611,302 +609,307 @@ onMounted(loadServices);
 }
 
 .group-heading {
-  border-radius: 6px;
-  padding: 6px 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
+  border-radius: 7px;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  color: #475569;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .service-row {
   min-width: 0;
-  min-height: 32px;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 0;
-  border-radius: 6px;
-  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 10px;
   background: transparent;
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 12px;
+  color: #0F172A;
   text-align: left;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
 }
 
-.service-row span:last-child {
+.service-row:hover:not(.service-row--active) {
+  background: #F8FAFC;
+  border-color: #E2E8F0;
+}
+
+.service-row--active {
+  border-color: #99F6E4;
+  background: #F0FDFA;
+  color: #0F766E;
+}
+
+.drag-handle {
+  flex: 0 0 auto;
+  color: #94A3B8;
+}
+
+.service-row-copy {
   min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.service-row-name {
+  font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.service-row--active {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+.service-row-price {
+  color: #64748B;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.service-row--active .service-row-name {
   font-weight: 700;
 }
 
-.drag-handle {
-  width: 14px;
-  flex: 0 0 14px;
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
 .service-editor-panel {
-  min-width: 0;
   display: grid;
   align-content: start;
-  gap: 12px;
-  padding: 20px 24px;
+  gap: 16px;
+  padding: 22px 24px;
 }
 
 .editor-heading {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-}
-
-.editor-heading h2,
-.preview-card h3 {
-  margin: 0;
-  color: var(--color-text-primary);
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
 .editor-heading h2 {
-  font-size: 16px;
-  line-height: 20px;
+  margin: 0;
+  color: #0F172A;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 .editor-heading p {
-  margin: 5px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  margin: 4px 0 0;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .field {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .field span,
-.doctor-section > span {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 700;
+.doctor-section-heading > span {
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .field input,
 .field select,
-.rich-text-box {
+.field textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .field input,
 .field select {
-  min-height: 40px;
+  min-height: 42px;
   padding: 0 12px;
 }
 
-.field input:focus,
-.field select:focus,
-.rich-text-box:focus-within {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 35%, transparent);
-  outline-offset: 0;
+.field textarea {
+  padding: 10px 12px;
+  line-height: 20px;
+  resize: vertical;
 }
 
 .number-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.rich-text-box {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-}
-
-.rich-toolbar {
-  display: flex;
-  gap: 4px;
-}
-
-.rich-toolbar span {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 4px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  font-size: 9px;
-  font-weight: 600;
-}
-
-.rich-text-box textarea {
-  min-height: 44px;
-  border: 0;
-  padding: 0;
-  resize: vertical;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.rich-text-box textarea:focus {
-  outline: 0;
+  gap: 14px;
 }
 
 .doctor-section {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  padding-top: 6px;
 }
 
 .doctor-section-heading,
 .doctor-assignment-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .doctor-section-heading small,
 .doctor-assignment-actions span,
 .doctor-assignment-meta small {
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 16px;
+  color: #64748B;
+  font-size: 12px;
 }
 
 .assignment-empty {
-  border: 1px dashed var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 12.5px;
 }
 
 .doctor-assignment-list {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .doctor-assignment-row {
   min-width: 0;
-  min-height: 44px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: var(--color-surface-muted);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  cursor: pointer;
 }
 
 .doctor-assignment-row--selected {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: #99F6E4;
+  background: #F0FDFA;
 }
 
 .doctor-assignment-row input {
   width: 16px;
   height: 16px;
-  accent-color: var(--color-brand-primary);
+  accent-color: #0D9488;
 }
 
 .doctor-assignment-meta {
   min-width: 0;
   display: grid;
-  gap: 1px;
+  gap: 2px;
 }
 
 .doctor-assignment-meta strong {
-  min-width: 0;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .doctor-assignment-state {
-  color: var(--color-text-secondary);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: #F1F5F9;
+  color: #64748B;
   font-size: 11px;
   font-weight: 700;
-}
-
-.doctor-assignment-actions span {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.doctor-assignment-state.is-assigned {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
 .toggle-row {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
-  padding-top: 8px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #F8FAFC;
 }
 
-.toggle-row strong {
-  color: var(--color-text-primary);
+.toggle-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.toggle-copy strong {
+  color: #0F172A;
   font-size: 13px;
+  font-weight: 700;
 }
 
-.toggle-row p {
+.toggle-copy p {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 11px;
+  color: #475569;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-block;
+  margin-top: 2px;
 }
 
 .switch input {
   position: absolute;
   opacity: 0;
-  pointer-events: none;
+  width: 0;
+  height: 0;
 }
 
 .switch span {
-  width: 40px;
-  height: 22px;
-  display: block;
+  position: absolute;
+  inset: 0;
   border-radius: 999px;
-  padding: 2px;
-  background: var(--color-text-muted);
+  background: #CBD5E1;
+  cursor: pointer;
+  transition: background-color 150ms ease;
 }
 
 .switch span::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 18px;
   height: 18px;
-  display: block;
   border-radius: 999px;
-  background: var(--color-surface-elevated);
+  background: #FFFFFF;
   content: "";
-  transition: transform var(--motion-duration-sm) var(--motion-ease-standard);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  transition: transform 150ms ease;
 }
 
 .switch input:checked + span {
-  background: var(--color-status-success);
+  background: #0D9488;
 }
 
 .switch input:checked + span::before {
@@ -915,154 +918,130 @@ onMounted(loadServices);
 
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
 }
 
 .preview-panel {
-  min-width: 0;
   display: grid;
   align-content: start;
-  gap: 12px;
-  padding: 20px;
+  gap: 14px;
+  padding: 18px;
+}
+
+.preview-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0F766E;
+  font-size: 13.5px;
+}
+
+.preview-panel-head strong {
+  color: #0F172A;
 }
 
 .preview-card {
-  min-width: 0;
   display: grid;
+  gap: 12px;
+  border: 1px solid #CCFBF1;
+  border-radius: 16px;
+  padding: 18px;
+  background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 36%);
+  box-shadow: 0 6px 20px rgba(13, 148, 136, 0.08);
+}
+
+.preview-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  padding: 16px;
-  background: var(--color-surface-elevated);
 }
 
 .preview-icon {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: var(--color-status-danger);
-  color: var(--color-on-brand);
-  font-size: 18px;
-  font-weight: 800;
+  border-radius: 12px;
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.preview-category {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .preview-card h3 {
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  line-height: 18px;
+  margin: 0;
+  color: #0F172A;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
 }
 
 .preview-card p {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.preview-footer {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 4px;
-}
-
-.preview-footer strong {
-  color: var(--color-brand-primary);
+  color: #475569;
   font-size: 13px;
+  line-height: 20px;
 }
 
-.preview-footer span {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.category-board {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  padding: 20px;
-}
-
-.category-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  padding: 16px;
-  background: var(--color-surface-muted);
-}
-
-.category-card strong {
-  color: var(--color-text-primary);
-  font-size: 13px;
-}
-
-.category-card span {
-  color: var(--color-text-secondary);
+.preview-meta {
+  color: #64748B;
   font-size: 12px;
 }
 
-@media (max-width: 1280px) {
+.preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.preview-footer strong {
+  color: #0F766E;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0D9488;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 1180px) {
   .editor-body {
-    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
   }
 
   .preview-panel {
-    grid-column: 2;
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 900px) {
-  .services-tabs {
-    overflow-x: auto;
-  }
-
+@media (max-width: 820px) {
   .editor-body {
-    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .preview-panel {
-    grid-column: auto;
-  }
-}
-
-@media (max-width: 640px) {
-  .services-tabs {
-    border-radius: 12px;
-  }
-
-  .service-editor-panel,
-  .service-list-panel,
-  .preview-panel,
-  .category-board {
-    border-radius: 12px;
-  }
-
-  .number-row,
-  .toggle-row {
+  .number-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .editor-heading,
-  .panel-heading,
-  .editor-actions,
-  .preview-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .switch span::before {
-    transition: none;
   }
 }
 </style>

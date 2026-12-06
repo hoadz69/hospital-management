@@ -9,7 +9,7 @@ import type {
   SecurityPolicyToggle,
   WorkingHoursDay
 } from "@clinic-saas/shared-types";
-import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { AppButton, StatePanel } from "@clinic-saas/ui";
 import {
   buildSystemSettingsSections,
   getSystemSettingsSectionContent,
@@ -51,10 +51,6 @@ const analyticsTracker = ref<AnalyticsTrackerSettings>({
 const securityPolicies = ref<SecurityPolicyToggle[]>([]);
 
 const selectedSectionContent = computed(() => getSystemSettingsSectionContent(selectedSection.value));
-const sourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: PostgreSQL API" : "Dữ liệu mẫu offline"
-);
-const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
 function sectionClass(section: SystemSettingsSection) {
   return {
@@ -112,7 +108,7 @@ async function saveSettings() {
   }
 
   if (!auditReason.value.trim()) {
-    settingsActionError.value = "Vui lòng nhập lý do cập nhật (auditReason) trước khi lưu.";
+    settingsActionError.value = "Vui lòng nhập ghi chú lý do thay đổi trước khi lưu.";
     return;
   }
 
@@ -152,10 +148,7 @@ async function saveSettings() {
 
     dataSource.value = saved.source;
     lastUpdatedMeta.value = `Đã lưu lúc ${new Date(saved.items.updatedAtUtc || Date.now()).toLocaleString("vi-VN")}`;
-    settingsActionStatus.value =
-      saved.source === "api"
-        ? "Đã lưu thay đổi cài đặt hệ thống vào PostgreSQL và ghi audit log."
-        : "Đã lưu thay đổi trong dữ liệu mẫu offline (API đang ngắt kết nối).";
+    settingsActionStatus.value = "Đã lưu thay đổi cài đặt hệ thống thành công.";
   } catch (error) {
     settingsActionError.value = error instanceof Error ? error.message : "Không lưu được cài đặt hệ thống.";
   } finally {
@@ -166,7 +159,7 @@ async function saveSettings() {
 
 <template>
   <section class="system-settings-page">
-    <aside class="settings-sections" aria-label="System settings sections">
+    <aside class="settings-sections" aria-label="Danh mục cài đặt hệ thống">
       <template v-for="section in sections" :key="section.value">
         <RouterLink
           v-if="section.routePath"
@@ -189,7 +182,7 @@ async function saveSettings() {
     <div class="settings-content">
       <header class="settings-topbar">
         <div class="settings-topbar-meta">
-          <StatusPill :label="sourceLabel" :tone="sourceTone" />
+          <strong>{{ selectedSectionContent.title }}</strong>
           <span v-if="lastUpdatedMeta">{{ lastUpdatedMeta }}</span>
         </div>
         <div class="settings-topbar-actions">
@@ -197,8 +190,8 @@ async function saveSettings() {
             v-model="auditReason"
             type="text"
             class="audit-reason-input"
-            aria-label="Lý do cập nhật"
-            placeholder="Lý do cập nhật (audit)..."
+            aria-label="Ghi chú lý do cập nhật"
+            placeholder="Ghi chú lý do cập nhật..."
           />
           <AppButton :label="saving ? 'Đang lưu...' : 'Lưu thay đổi'" :disabled="loading || saving" @click="saveSettings" />
         </div>
@@ -213,8 +206,8 @@ async function saveSettings() {
 
       <StatePanel
         v-if="loading"
-        title="Đang tải cài đặt hệ thống"
-        description="Đang đọc cấu hình phòng khám từ Tenant Service."
+        title="Đang tải cài đặt hệ thống..."
+        description="Đang đồng bộ cấu hình vận hành của phòng khám."
         tone="loading"
         busy
       />
@@ -234,7 +227,7 @@ async function saveSettings() {
         >
           <div class="settings-card-heading">
             <h2 id="clinic-info-title">{{ selectedSectionContent.title }}</h2>
-            <p>Thông tin định danh phòng khám lưu trực tiếp trong Tenant System Settings.</p>
+            <p>Thông tin định danh, giấy phép hoạt động và địa chỉ liên hệ của phòng khám.</p>
           </div>
 
           <label class="field-row">
@@ -327,36 +320,36 @@ async function saveSettings() {
             <input v-model="analyticsTracker.fbPixelId" type="text" placeholder="Tùy chọn" />
           </label>
           <div class="field-row">
-            <span>Hiển thị Consent Banner</span>
+            <span>Hiển thị thông báo đồng ý cookie</span>
             <button
               type="button"
               class="settings-toggle-button"
               :aria-pressed="analyticsTracker.consentBannerEnabled"
               @click="analyticsTracker.consentBannerEnabled = !analyticsTracker.consentBannerEnabled"
             >
-              {{ analyticsTracker.consentBannerEnabled ? "Bật" : "Tắt" }}
+              {{ analyticsTracker.consentBannerEnabled ? "Đang bật" : "Đang tắt" }}
             </button>
           </div>
           <div class="field-row">
-            <span>Ẩn danh địa chỉ IP (Anonymize IP)</span>
+            <span>Ẩn danh địa chỉ IP truy cập</span>
             <button
               type="button"
               class="settings-toggle-button"
               :aria-pressed="analyticsTracker.anonymizeIp"
               @click="analyticsTracker.anonymizeIp = !analyticsTracker.anonymizeIp"
             >
-              {{ analyticsTracker.anonymizeIp ? "Bật" : "Tắt" }}
+              {{ analyticsTracker.anonymizeIp ? "Đang bật" : "Đang tắt" }}
             </button>
           </div>
           <div class="field-row">
-            <span>Publish validation</span>
+            <span>Kiểm duyệt trước khi xuất bản</span>
             <button
               type="button"
               class="settings-toggle-button"
               :aria-pressed="Boolean(analyticsTracker.publishValidationRequired)"
               @click="analyticsTracker.publishValidationRequired = !analyticsTracker.publishValidationRequired"
             >
-              {{ analyticsTracker.publishValidationRequired ? "Bật" : "Tắt" }}
+              {{ analyticsTracker.publishValidationRequired ? "Đang bật" : "Đang tắt" }}
             </button>
           </div>
         </section>
@@ -430,7 +423,7 @@ async function saveSettings() {
         </section>
 
         <section v-else class="settings-card settings-handoff-card" aria-labelledby="settings-handoff-title">
-          <p>Handoff route</p>
+          <p>Điều hướng cài đặt</p>
           <h2 id="settings-handoff-title">{{ selectedSectionContent.title }}</h2>
           <span>{{ selectedSectionContent.helper }}</span>
           <strong>{{ selectedSectionContent.nextScope }}</strong>
@@ -528,14 +521,14 @@ async function saveSettings() {
 
 .audit-reason-input {
   min-width: 220px;
-  min-height: 34px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 10px;
-  background: var(--color-surface-muted);
+  min-height: 36px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #FFFFFF;
   color: var(--color-text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .settings-card {
@@ -590,11 +583,11 @@ async function saveSettings() {
 .field-row input,
 .inline-row-input {
   min-width: 0;
-  min-height: 36px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 10px;
-  background: var(--color-surface-muted);
+  min-height: 38px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #FFFFFF;
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;

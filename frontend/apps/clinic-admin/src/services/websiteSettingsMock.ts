@@ -73,7 +73,7 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
       navigationItems: [
         {
           itemKey: "home",
-          label: "Home",
+          label: "Trang chủ",
           order: 1,
           level: 0,
           showInNav: true,
@@ -82,7 +82,7 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
         },
         {
           itemKey: "services",
-          label: "Services",
+          label: "Dịch vụ",
           order: 2,
           level: 0,
           showInNav: true,
@@ -91,7 +91,7 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
         },
         {
           itemKey: "doctors",
-          label: "Doctors",
+          label: "Đội ngũ bác sĩ",
           order: 3,
           level: 0,
           showInNav: true,
@@ -100,7 +100,7 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
         },
         {
           itemKey: "blog",
-          label: "Blog",
+          label: "Tin tức sức khỏe",
           order: 4,
           level: 0,
           showInNav: false,
@@ -109,7 +109,7 @@ export function createMockWebsiteSettingsSnapshot(): WebsiteSettingsSnapshot {
         },
         {
           itemKey: "privacy",
-          label: "Privacy policy",
+          label: "Chính sách bảo mật",
           order: 5,
           level: 0,
           showInNav: false,
@@ -240,15 +240,15 @@ export function createMockWebsitePublishDiff(version: string): WebsitePublishDif
     rows: [
       {
         key: "version",
-        label: "Version",
-        before: version === "LIVE" ? "v23" : "previous-mock",
+        label: "Phiên bản",
+        before: version === "LIVE" ? "v23" : "Phiên bản trước",
         after: version
       },
       {
         key: "status",
-        label: "Publish status",
-        before: "published",
-        after: "published"
+        label: "Trạng thái xuất bản",
+        before: "Đã xuất bản",
+        after: "Đã xuất bản"
       }
     ]
   };

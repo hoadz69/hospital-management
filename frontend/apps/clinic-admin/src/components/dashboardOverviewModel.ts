@@ -26,45 +26,41 @@ export type DashboardQuickAction = {
 };
 
 export const dashboardKpis: DashboardKpi[] = [
-  { label: "Today appt", value: "47", meta: "+8 vs yesterday", tone: "primary" },
-  { label: "Pending approval", value: "12", meta: "Can xac nhan", tone: "warning" },
-  { label: "Revenue today", value: "32.4M", meta: "+18% WoW", tone: "success" },
-  { label: "No-show rate", value: "3.2%", meta: "Muc tieu <5%", tone: "danger" },
-  { label: "New patient", value: "8", meta: "Tuan nay", tone: "accent" },
-  { label: "Online doctors", value: "14/18", meta: "78% online", tone: "specialty" }
+  { label: "Lịch hẹn hôm nay", value: "47", meta: "+8 so với hôm qua", tone: "primary" },
+  { label: "Chờ xác nhận", value: "12", meta: "Cần xác nhận", tone: "warning" },
+  { label: "Doanh thu hôm nay", value: "32,4 tr", meta: "+18% so với tuần trước", tone: "success" },
+  { label: "Tỷ lệ vắng mặt", value: "3,2%", meta: "Mục tiêu < 5%", tone: "danger" },
+  { label: "Bệnh nhân mới", value: "8", meta: "Trong tuần này", tone: "accent" },
+  { label: "Bác sĩ đang trực", value: "14/18", meta: "78% đang làm việc", tone: "specialty" }
 ];
 
 export const dashboardTimelineSlots: DashboardTimelineSlot[] = [
-  { time: "8:00", summary: "BS Linh · Kham tim · 14:30 confirmed", tone: "confirmed" },
-  { time: "9:00", summary: "BS Ha · Nhi · checked-in", tone: "checkedIn" },
-  { time: "10:00", summary: "BS Mai · Da lieu · pending", tone: "confirmed" },
-  { time: "11:00", summary: "BS Linh · Kham tim · 14:30 confirmed", tone: "noShow" },
-  { time: "12:00", summary: "BS Mai · Da lieu · pending", tone: "confirmed" },
-  { time: "13:00", summary: "BS Ha · Nhi · checked-in", tone: "checkedIn" },
-  { time: "14:00", summary: "BS Linh · Kham tim · 14:30 confirmed", tone: "confirmed" },
-  { time: "15:00", summary: "BS Ha · Nhi · checked-in", tone: "checkedIn" },
-  { time: "16:00", summary: "BS Mai · Da lieu · pending", tone: "confirmed" },
-  { time: "17:00", summary: "BS Linh · Kham tim · 14:30 confirmed", tone: "noShow" },
-  { time: "18:00", summary: "BS Mai · Da lieu · pending", tone: "confirmed" },
-  { time: "19:00", summary: "BS Ha · Nhi · checked-in", tone: "checkedIn" }
+  { time: "08:00", summary: "BS. Linh · Khám tim mạch · Đã xác nhận", tone: "confirmed" },
+  { time: "09:00", summary: "BS. Hà · Nhi khoa · Đã tiếp nhận", tone: "checkedIn" },
+  { time: "10:00", summary: "BS. Mai · Da liễu · Chờ xác nhận", tone: "pending" },
+  { time: "11:00", summary: "BS. Linh · Khám tim mạch · Vắng mặt", tone: "noShow" },
+  { time: "12:00", summary: "BS. Mai · Da liễu · Chờ xác nhận", tone: "pending" },
+  { time: "13:00", summary: "BS. Hà · Nhi khoa · Đã tiếp nhận", tone: "checkedIn" },
+  { time: "14:00", summary: "BS. Linh · Khám tim mạch · Đã xác nhận", tone: "confirmed" },
+  { time: "15:00", summary: "BS. Hà · Nhi khoa · Đã tiếp nhận", tone: "checkedIn" }
 ];
 
 export const recentPatientRows: RecentPatientRow[] = [
-  { name: "Benh nhan 1", registeredDate: "11/05/2026" },
-  { name: "Benh nhan 2", registeredDate: "12/05/2026" },
-  { name: "Benh nhan 3", registeredDate: "13/05/2026" },
-  { name: "Benh nhan 4", registeredDate: "14/05/2026" },
-  { name: "Benh nhan 5", registeredDate: "15/05/2026" },
-  { name: "Benh nhan 6", registeredDate: "16/05/2026" }
+  { name: "Nguyễn Minh Anh", registeredDate: "11/05/2026" },
+  { name: "Trần Quốc Bảo", registeredDate: "12/05/2026" },
+  { name: "Lê Hoàng Yến", registeredDate: "13/05/2026" },
+  { name: "Phạm Văn Đức", registeredDate: "14/05/2026" },
+  { name: "Võ Thị Hoa", registeredDate: "15/05/2026" },
+  { name: "Đặng Minh Quân", registeredDate: "16/05/2026" }
 ];
 
 export const dashboardQuickActions: DashboardQuickAction[] = [
-  { label: "+ Lich hen moi", to: "/appointments" },
-  { label: "Dang ky BN", to: "/patients" },
-  { label: "+ Bac si", to: "/staff/new" },
-  { label: "Bao cao doanh thu", to: "/reports" },
-  { label: "Cap nhat slider", to: "/website/sliders" },
-  { label: "Templates", to: "/website/templates" }
+  { label: "+ Tạo lịch hẹn mới", to: "/appointments" },
+  { label: "Hồ sơ bệnh nhân", to: "/patients" },
+  { label: "+ Thêm bác sĩ", to: "/staff/new" },
+  { label: "Báo cáo doanh thu", to: "/reports" },
+  { label: "Cập nhật Slider", to: "/website/sliders" },
+  { label: "Kho giao diện mẫu", to: "/website/templates" }
 ];
 
 export function getDashboardQuickActionRoute(action: DashboardQuickAction): string {

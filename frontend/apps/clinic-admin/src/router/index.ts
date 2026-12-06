@@ -22,32 +22,32 @@ import TemplateLibraryPage from "../pages/TemplateLibraryPage.vue";
 import WebsiteBuilderMenuContentPage from "../pages/WebsiteBuilderMenuContentPage.vue";
 import WebsiteBuilderShellPage from "../pages/WebsiteBuilderShellPage.vue";
 
-export const billingRouteSegment = "billing" as const;
-export const billingRoutePath = `/${billingRouteSegment}` as const;
-export const recordsRoutePath = "/records" as const;
-export const notificationsRoutePath = "/notifications" as const;
-export const settingsRoutePath = "/settings" as const;
-export const notificationPreferencesRoutePath = "/settings/notifications" as const;
-export const patientEditRoutePath = "/patients/:patientId/edit" as const;
-export const doctorCreateRoutePath = "/staff/new" as const;
-export const doctorEditRoutePath = "/staff/:staffId/edit" as const;
-export const websiteRootRoutePath = "/website" as const;
-export const websiteBuilderShellRoutePath = "/website/builder" as const;
-export const menuContentBuilderRoutePath = "/website/menu-content" as const;
-export const publishHistoryRoutePath = "/website/publish-history" as const;
-export const brandLogoRoutePath = "/website/brand-logo" as const;
-export const sliderEditorRoutePath = "/website/sliders" as const;
-export const templateLibraryRoutePath = "/website/templates" as const;
-export const domainSettingsRoutePath = "/website/domains" as const;
-export const websiteBuilderRoutePaths = {
-  builder: websiteBuilderShellRoutePath,
-  menuContent: menuContentBuilderRoutePath,
-  publishHistory: publishHistoryRoutePath,
-  brandLogo: brandLogoRoutePath,
-  sliders: sliderEditorRoutePath,
-  templates: templateLibraryRoutePath,
-  domains: domainSettingsRoutePath
-} as const;
+import {
+  billingRouteSegment,
+  brandLogoRoutePath,
+  websiteBuilderShellRoutePath
+} from "./paths";
+
+export {
+  billingRouteSegment,
+  billingRoutePath,
+  recordsRoutePath,
+  notificationsRoutePath,
+  settingsRoutePath,
+  notificationPreferencesRoutePath,
+  patientEditRoutePath,
+  doctorCreateRoutePath,
+  doctorEditRoutePath,
+  websiteRootRoutePath,
+  websiteBuilderShellRoutePath,
+  menuContentBuilderRoutePath,
+  publishHistoryRoutePath,
+  brandLogoRoutePath,
+  sliderEditorRoutePath,
+  templateLibraryRoutePath,
+  domainSettingsRoutePath,
+  websiteBuilderRoutePaths
+} from "./paths";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -61,168 +61,168 @@ export const clinicAdminChildRoutes = [
     path: "dashboard",
     component: DashboardPage,
     meta: {
-      title: "Dashboard Overview",
-      subtitle: "Theo doi KPI, timeline lich hen va shortcut van hanh theo Figma V3."
+      title: "Tổng quan vận hành",
+      subtitle: "Theo dõi chỉ số KPI, lịch hẹn trong ngày và lối tắt thao tác nhanh."
     }
   },
   {
     path: "services",
     component: ServicesPage,
     meta: {
-      title: "Services & Pricing Editor",
-      subtitle: "Dong bo danh muc dich vu, gia va live preview public site theo Figma V3."
+      title: "Quản lý Dịch vụ & Bảng giá",
+      subtitle: "Đồng bộ danh mục dịch vụ khám, bảng giá niêm yết và xem trước trên Website công khai."
     }
   },
   {
     path: "staff/new",
     component: DoctorFormPage,
     meta: {
-      title: "Create Doctor",
-      subtitle: "Tao ho so bac si qua Catalog staff API va luu schedule/dich vu sau khi tao."
+      title: "Thêm bác sĩ mới",
+      subtitle: "Tạo hồ sơ bác sĩ, phân công dịch vụ khám và cấu hình lịch làm việc hàng tuần."
     }
   },
   {
     path: "staff/:staffId/edit",
     component: DoctorFormPage,
     meta: {
-      title: "Edit Doctor",
-      subtitle: "Cap nhat ho so, status, weekly schedule va assigned services qua Catalog staff APIs."
+      title: "Chỉnh sửa hồ sơ bác sĩ",
+      subtitle: "Cập nhật thông tin chuyên môn, trạng thái làm việc, lịch tuần và dịch vụ phụ trách."
     }
   },
   {
     path: "staff",
     component: StaffPage,
     meta: {
-      title: "Doctors List",
-      subtitle: "Quan ly doctor card grid va schedule grid theo Figma V3."
+      title: "Đội ngũ Bác sĩ",
+      subtitle: "Quản lý danh sách bác sĩ chuyên khoa và lịch làm việc theo tuần."
     }
   },
   {
     path: "appointments",
     component: AppointmentsPage,
     meta: {
-      title: "Appointments Calendar",
-      subtitle: "Theo doi lich hen theo week calendar, filter va detail drawer theo Figma V3."
+      title: "Lịch hẹn khám",
+      subtitle: "Theo dõi lịch hẹn theo ngày/tuần/tháng, bộ lọc chuyên khoa và xử lý trạng thái."
     }
   },
   {
     path: "patients",
     component: PatientsPage,
     meta: {
-      title: "Patients List",
-      subtitle: "API-backed patient list, PII guard va detail tabs theo Figma V3."
+      title: "Hồ sơ Bệnh nhân",
+      subtitle: "Tra cứu hồ sơ bệnh nhân, lịch sử khám bệnh và nhật ký bảo mật thông tin cá nhân."
     }
   },
   {
     path: "patients/:patientId/edit",
     component: PatientProfileEditPage,
     meta: {
-      title: "Patient Full Profile Edit",
-      subtitle: "Ho so day du voi PII/encryption/audit handoff theo missing-frame V3."
+      title: "Chỉnh sửa hồ sơ bệnh nhân",
+      subtitle: "Cập nhật thông tin hành chính, bảo hiểm, liên hệ khẩn cấp, tiền sử và dị ứng."
     }
   },
   {
     path: "records",
     component: RecordsPage,
     meta: {
-      title: "Records APSO — BN Trần Thị B",
-      subtitle: "Ho so kham APSO scan-first voi Assessment va Plan uu tien theo Figma V3."
+      title: "Bệnh án điện tử (EMR)",
+      subtitle: "Ghi nhận hồ sơ khám bệnh chuẩn APSO, kê đơn thuốc điện tử và ký xác nhận."
     }
   },
   {
     path: "website",
     redirect: brandLogoRoutePath,
     meta: {
-      title: "Website phong kham",
-      subtitle: "Cau hinh nhan dien, trang chu va trang thai xuat ban cho website tenant."
+      title: "Website phòng khám",
+      subtitle: "Cấu hình nhận diện thương hiệu, trang chủ và trạng thái xuất bản website."
     }
   },
   {
     path: "website/menu-content",
     component: WebsiteBuilderMenuContentPage,
     meta: {
-      title: "Menu/Content Builder",
-      subtitle: "Quan ly pages, navigation tree va visibility states theo Figma V3."
+      title: "Menu & Nội dung Website",
+      subtitle: "Quản lý danh sách trang, cây điều hướng và chế độ hiển thị trên website."
     }
   },
   {
     path: "website/publish-history",
     component: PublishHistoryPage,
     meta: {
-      title: "Publish History",
-      subtitle: "Theo doi version snapshot, diff va rollback handoff theo Figma V3."
+      title: "Lịch sử xuất bản Website",
+      subtitle: "Theo dõi các phiên bản đã xuất bản, so sánh thay đổi và khôi phục phiên bản."
     }
   },
   {
     path: "website/brand-logo",
     component: BrandLogoSettingsPage,
     meta: {
-      title: "Brand & Logo Settings",
-      subtitle: "Cau hinh nhan dien thuong hieu va preview trang chu theo Figma V3."
+      title: "Thương hiệu & Logo",
+      subtitle: "Cấu hình logo, bảng màu thương hiệu, phông chữ và xem trước trang chủ."
     }
   },
   {
     path: "website/sliders",
     component: SliderEditorPage,
     meta: {
-      title: "Slider Editor",
-      subtitle: "Quan ly hero slider trang chu theo Figma V3."
+      title: "Slider trang chủ",
+      subtitle: "Quản lý danh sách banner trượt và thông điệp nổi bật trên trang chủ."
     }
   },
   {
     path: "website/templates",
     component: TemplateLibraryPage,
     meta: {
-      title: "Template Library",
-      subtitle: "Chon mau giao dien website phong kham theo Figma V3."
+      title: "Kho giao diện mẫu",
+      subtitle: "Lựa chọn và áp dụng mẫu giao diện phù hợp cho chuyên khoa phòng khám."
     }
   },
   {
     path: "website/domains",
     component: DomainSettingsPage,
     meta: {
-      title: "Domain Settings",
-      subtitle: "Quan ly subdomain, custom domain va trang thai DNS theo Figma V3."
+      title: "Cài đặt Tên miền",
+      subtitle: "Quản lý tên miền phụ mặc định, tên miền riêng, cấu hình DNS và chứng chỉ SSL."
     }
   },
   {
     path: "website/settings-legacy",
     component: WebsiteSettingsPage,
     meta: {
-      title: "Website phong kham",
-      subtitle: "Man hinh Website CMS tong hop cu, giu lai lam reference tam thoi."
+      title: "Cài đặt Website",
+      subtitle: "Tổng quan cấu hình thương hiệu, tên miền, slider và khối nội dung trang chủ."
     }
   },
   {
     path: billingRouteSegment,
     component: BillingPage,
     meta: {
-      title: "Payments & Invoices",
-      subtitle: "Theo doi invoices, revenue chart va export/refund flow handoff theo Figma V3."
+      title: "Thu ngân & Hóa đơn",
+      subtitle: "Quản lý hóa đơn khám bệnh, thu tiền, hoàn tiền và biểu đồ doanh thu."
     }
   },
   {
     path: "reports",
     component: ReportsPage,
     meta: {
-      title: "Reports Analytics",
-      subtitle: "Theo doi KPI, tab analytics va export CSV theo Figma V3."
+      title: "Báo cáo thống kê",
+      subtitle: "Phân tích hiệu quả vận hành, chỉ số KPI phòng khám và xuất tệp CSV."
     }
   },
   {
     path: "notifications",
     component: NotificationsPage,
     meta: {
-      title: "Notifications",
-      subtitle: "Inbox notifications voi filter unread/type va mark-read surface theo Figma V3."
+      title: "Thông báo",
+      subtitle: "Hộp thư thông báo lịch hẹn, thanh toán và cảnh báo vận hành phòng khám."
     }
   },
   {
     path: "settings",
     component: SystemSettingsPage,
     meta: {
-      title: "System Settings",
-      subtitle: "Cau hinh clinic info, working hours va integration surface theo Figma V3."
+      title: "Cài đặt hệ thống",
+      subtitle: "Cấu hình thông tin phòng khám, giờ làm việc, tích hợp kênh gửi và bảo mật."
     }
   },
   {
@@ -230,7 +230,7 @@ export const clinicAdminChildRoutes = [
     component: NotificationPreferencesPage,
     meta: {
       title: "Cài đặt thông báo",
-      subtitle: "Channel matrix, quiet hours va digest mode theo missing-frame V3."
+      subtitle: "Cấu hình kênh nhận thông báo, khung giờ yên lặng và chế độ tổng hợp tin."
     }
   }
 ] as const satisfies readonly RouteRecordRaw[];
@@ -243,8 +243,8 @@ export const router = createRouter({
       alias: "/builder",
       component: WebsiteBuilderShellPage,
       meta: {
-        title: "Website Builder",
-        subtitle: "Builder shell V3 theo Figma 83:2."
+        title: "Thiết kế Website",
+        subtitle: "Trình dựng giao diện trực quan cho website phòng khám."
       }
     },
     {

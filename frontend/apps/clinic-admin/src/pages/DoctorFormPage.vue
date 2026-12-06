@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { ArrowLeft, ChevronRight, Save } from "lucide-vue-next";
 import type { ClinicService, StaffMember } from "@clinic-saas/shared-types";
 import { StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
@@ -15,7 +16,8 @@ import {
   type DoctorFormDraft,
   type DoctorFormMode
 } from "../components/doctorFormModel";
-import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { categoryLabel } from "../components/servicesPricingEditorModel";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 
 const route = useRoute();
 const router = useRouter();
@@ -24,27 +26,20 @@ const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref("");
 const saveStatus = ref("");
-const dataSource = ref<ClinicOperationsSource>("mock");
+const saveTone = ref<"success" | "danger">("success");
 const staff = ref<StaffMember[]>([]);
 const services = ref<ClinicService[]>([]);
 const draft = ref<DoctorFormDraft>(createDoctorFormDraft());
-type DoctorFormActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
-const doctorFormActionDraft = ref<DoctorFormActionDraft | null>(null);
 
 const staffId = computed(() => {
   const value = route.params.staffId;
   return typeof value === "string" ? value : null;
 });
-const mode = computed<DoctorFormMode>(() => staffId.value ? doctorFormModes.edit : doctorFormModes.create);
+const mode = computed<DoctorFormMode>(() => (staffId.value ? doctorFormModes.edit : doctorFormModes.create));
 const pageTitle = computed(() => formatDoctorFormMode(mode.value));
-const selectedDoctor = computed(() => staff.value.find((member) => member.id === staffId.value && member.role === "doctor") ?? null);
-const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
+const selectedDoctor = computed(() =>
+  staff.value.find((member) => member.id === staffId.value && member.role === "doctor") ?? null
+);
 const enabledScheduleDays = computed(() => countEnabledScheduleDays(draft.value));
 const serviceOptions = computed(() => buildDoctorServiceOptions(services.value, draft.value.assignedServiceIds));
 const assignedServiceCount = computed(() => draft.value.assignedServiceIds.length);
@@ -70,7 +65,6 @@ async function loadDoctorContext() {
     ]);
     staff.value = staffResult.items;
     services.value = servicesResult.items;
-    dataSource.value = staffResult.source === "api" && servicesResult.source === "api" ? "api" : "mock";
 
     if (staffId.value) {
       const doctor = staffResult.items.find((member) => member.id === staffId.value && member.role === "doctor");
@@ -80,7 +74,7 @@ async function loadDoctorContext() {
 
     draft.value = createDoctorFormDraft();
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc du lieu staff.";
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được dữ liệu bác sĩ.";
   } finally {
     loading.value = false;
   }
@@ -103,10 +97,11 @@ async function saveDoctorForm() {
         requestedBy: "clinic-admin-ui"
       })
     );
-    saveStatus.value =
-      `${dataSourceLabel.value}: Created doctor ${scheduled.fullName} and saved weekly schedule through Catalog staff APIs.`;
+    saveTone.value = "success";
+    saveStatus.value = `Đã tạo hồ sơ bác sĩ ${scheduled.fullName} và lưu lịch làm việc hàng tuần thành công.`;
   } catch (error) {
-    saveStatus.value = error instanceof Error ? error.message : "Khong tao duoc bac si moi.";
+    saveTone.value = "danger";
+    saveStatus.value = error instanceof Error ? error.message : "Không tạo được hồ sơ bác sĩ mới.";
   } finally {
     saving.value = false;
   }
@@ -129,25 +124,27 @@ async function updateDoctorProfile() {
         requestedBy: "clinic-admin-ui"
       })
     );
-    staff.value = staff.value.map((member) => member.id === updated.id
-      ? {
-          ...member,
-          fullName: updated.fullName,
-          role: updated.role,
-          specialization: updated.specialization,
-          phone: updated.phone,
-          email: updated.email,
-          status: updated.status,
-          schedule: scheduled.schedule,
-          assignedServices: scheduled.assignedServices,
-          updatedAt: updated.updatedAt
-        }
-      : member);
-    saveStatus.value =
-      `${dataSourceLabel.value}: Updated doctor ${updated.fullName} profile and status through Catalog staff update. ` +
-      `Weekly schedule (${activeDays} active days) and assigned services were saved through Catalog staff schedule.`;
+    staff.value = staff.value.map((member) =>
+      member.id === updated.id
+        ? {
+            ...member,
+            fullName: updated.fullName,
+            role: updated.role,
+            specialization: updated.specialization,
+            phone: updated.phone,
+            email: updated.email,
+            status: updated.status,
+            schedule: scheduled.schedule,
+            assignedServices: scheduled.assignedServices,
+            updatedAt: updated.updatedAt
+          }
+        : member
+    );
+    saveTone.value = "success";
+    saveStatus.value = `Đã cập nhật hồ sơ ${updated.fullName}, lịch trực (${activeDays} ngày/tuần) và danh sách dịch vụ phụ trách.`;
   } catch (error) {
-    saveStatus.value = error instanceof Error ? error.message : "Khong cap nhat duoc bac si.";
+    saveTone.value = "danger";
+    saveStatus.value = error instanceof Error ? error.message : "Không cập nhật được hồ sơ bác sĩ.";
   } finally {
     saving.value = false;
   }
@@ -156,94 +153,84 @@ async function updateDoctorProfile() {
 function goBackToStaff() {
   void router.push("/staff");
 }
-
-function recordServiceAssignmentDraft(serviceName: string) {
-  doctorFormActionDraft.value = {
-    label: "Local service assignment draft",
-    title: serviceName,
-    detail: `${assignedServiceCount.value} service đang được chọn trong doctor form local.`,
-    backendScope: "Catalog assigned-service conflict audit, booking eligibility recalculation và public cache invalidation vẫn là backend/provider scope sau."
-  };
-  saveStatus.value =
-    `${serviceName}: thay đổi service assignment local đã ghi nhận; save vẫn dùng Catalog staff schedule API hiện có.`;
-}
-
-function recordScheduleDraft(dayLabel: string) {
-  doctorFormActionDraft.value = {
-    label: "Local weekly schedule draft",
-    title: dayLabel,
-    detail: `${enabledScheduleDays.value} ngày đang bật trong weekly schedule local.`,
-    backendScope: "Availability exception API, conflict audit và notification fan-out vẫn là backend/provider scope sau."
-  };
-  saveStatus.value =
-    `${dayLabel}: thay đổi lịch local đã ghi nhận; save vẫn dùng Catalog staff schedule API hiện có.`;
-}
 </script>
 
 <template>
   <div class="doctor-form-page">
-    <StatePanel v-if="loading" title="Dang tai thong tin bac si..." tone="info" />
+    <!-- Thanh điều hướng quay lại + Breadcrumb -->
+    <nav class="subpage-nav" aria-label="Điều hướng trang con">
+      <button class="back-btn" type="button" @click="goBackToStaff">
+        <ArrowLeft :size="15" aria-hidden="true" />
+        <span>Quay lại Đội ngũ Bác sĩ</span>
+      </button>
+      <ol class="subpage-breadcrumb" aria-label="Đường dẫn">
+        <li><RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink></li>
+        <li aria-hidden="true"><ChevronRight :size="13" /></li>
+        <li><RouterLink to="/staff">Đội ngũ Bác sĩ</RouterLink></li>
+        <li aria-hidden="true"><ChevronRight :size="13" /></li>
+        <li aria-current="page">{{ pageTitle }}</li>
+      </ol>
+    </nav>
+
+    <StatePanel v-if="loading" title="Đang tải thông tin bác sĩ..." tone="loading" busy />
     <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
 
     <template v-else>
       <section class="form-header" aria-labelledby="doctor-form-title">
         <div>
-          <button class="back-link" type="button" @click="goBackToStaff">&lt; Doctors</button>
           <h2 id="doctor-form-title">{{ pageTitle }}</h2>
-          <p>Doctor profile and schedule draft</p>
+          <p>Cập nhật thông tin chuyên môn, phân công dịch vụ khám và khung giờ làm việc hàng tuần.</p>
         </div>
-        <div class="header-actions">
-          <StatusPill :label="dataSourceLabel" tone="info" />
-          <StatusPill :label="mode === 'create' ? 'Local draft' : 'Loaded from staff list'" tone="neutral" />
-        </div>
+        <StatusPill :label="mode === 'create' ? 'Hồ sơ mới' : 'Đang chỉnh sửa'" tone="info" />
       </section>
 
       <StatePanel
         v-if="isMissingEditTarget"
-        title="Khong tim thay bac si can sua trong staff list."
-        description="Quay lai Doctors de chon mot ho so dang ton tai."
+        title="Không tìm thấy hồ sơ bác sĩ cần chỉnh sửa"
+        description="Vui lòng quay lại danh sách Đội ngũ Bác sĩ để chọn một hồ sơ hợp lệ."
         tone="warning"
       />
 
       <form v-else class="doctor-form" @submit.prevent="saveDoctorForm">
         <section class="form-panel" aria-labelledby="profile-title">
           <div class="panel-title">
-            <h3 id="profile-title">Profile</h3>
-            <span>{{ draft.role }}</span>
+            <h3 id="profile-title">Thông tin chuyên môn</h3>
+            <span>Vai trò: Bác sĩ chuyên khoa</span>
           </div>
 
           <div class="form-grid">
             <label>
-              <span>Full name</span>
-              <input v-model.trim="draft.fullName" required autocomplete="name" placeholder="BS. Nguyen Van A" />
+              <span>Họ và tên bác sĩ *</span>
+              <input v-model.trim="draft.fullName" required autocomplete="name" placeholder="Ví dụ: BS. Nguyễn Thành Lan" />
             </label>
             <label>
-              <span>Specialization</span>
-              <input v-model.trim="draft.specialization" required placeholder="Noi tong quat" />
+              <span>Chuyên khoa *</span>
+              <input v-model.trim="draft.specialization" required placeholder="Ví dụ: Nội tổng quát" />
             </label>
             <label>
-              <span>Phone</span>
+              <span>Số điện thoại *</span>
               <input v-model.trim="draft.phone" required inputmode="tel" autocomplete="tel" placeholder="0901234567" />
             </label>
             <label>
-              <span>Email</span>
-              <input v-model.trim="draft.email" required type="email" autocomplete="email" placeholder="doctor@clinic.vn" />
+              <span>Email *</span>
+              <input v-model.trim="draft.email" required type="email" autocomplete="email" placeholder="bacsi@phongkham.vn" />
             </label>
             <label>
-              <span>Status</span>
+              <span>Trạng thái làm việc</span>
               <select v-model="draft.status">
-                <option value="active">Active</option>
-                <option value="on_leave">On leave</option>
-                <option value="inactive">Inactive</option>
+                <option value="active">Đang làm việc</option>
+                <option value="on_leave">Đang nghỉ phép</option>
+                <option value="inactive">Tạm ngưng</option>
               </select>
             </label>
+
             <div class="service-assignment-field">
               <div>
-                <span>Assigned services</span>
-                <small>{{ assignedServiceCount }} selected</small>
+                <span>Dịch vụ phụ trách</span>
+                <small>{{ assignedServiceCount }} dịch vụ đang chọn</small>
               </div>
               <p v-if="serviceOptions.length === 0" class="service-empty">
-                Chua co service tu Catalog de gan cho bac si.
+                Chưa có dịch vụ khám nào để gán cho bác sĩ.
               </p>
               <div v-else class="service-option-list">
                 <label
@@ -252,15 +239,10 @@ function recordScheduleDraft(dayLabel: string) {
                   class="service-option-row"
                   :class="{ 'service-option-row--selected': service.isAssigned }"
                 >
-                  <input
-                    v-model="draft.assignedServiceIds"
-                    type="checkbox"
-                    :value="service.id"
-                    @change="recordServiceAssignmentDraft(service.name)"
-                  />
+                  <input v-model="draft.assignedServiceIds" type="checkbox" :value="service.id" />
                   <span>
                     <strong>{{ service.name }}</strong>
-                    <small>{{ service.category }}</small>
+                    <small>{{ categoryLabel(service.category as any) }}</small>
                   </span>
                 </label>
               </div>
@@ -270,46 +252,27 @@ function recordScheduleDraft(dayLabel: string) {
 
         <section class="form-panel" aria-labelledby="schedule-title">
           <div class="panel-title">
-            <h3 id="schedule-title">Weekly schedule</h3>
-            <span>{{ enabledScheduleDays }} active days</span>
+            <h3 id="schedule-title">Lịch làm việc hàng tuần</h3>
+            <span>{{ enabledScheduleDays }} ngày hoạt động</span>
           </div>
 
           <div class="schedule-draft">
             <label v-for="day in draft.schedule" :key="day.dayOfWeek" class="schedule-row">
-              <input v-model="day.enabled" type="checkbox" @change="recordScheduleDraft(day.label)" />
+              <input v-model="day.enabled" type="checkbox" />
               <span class="day-label">{{ day.label }}</span>
-              <input
-                v-model="day.startTime"
-                :disabled="!day.enabled"
-                type="time"
-                @change="recordScheduleDraft(day.label)"
-              />
-              <input
-                v-model="day.endTime"
-                :disabled="!day.enabled"
-                type="time"
-                @change="recordScheduleDraft(day.label)"
-              />
+              <input v-model="day.startTime" :disabled="!day.enabled" type="time" />
+              <input v-model="day.endTime" :disabled="!day.enabled" type="time" />
             </label>
           </div>
         </section>
 
-        <section
-          v-if="doctorFormActionDraft"
-          class="doctor-form-action-card"
-          aria-labelledby="doctor-form-action-title"
-        >
-          <p>{{ doctorFormActionDraft.label }}</p>
-          <h3 id="doctor-form-action-title">{{ doctorFormActionDraft.title }}</h3>
-          <span>{{ doctorFormActionDraft.detail }}</span>
-          <small>{{ doctorFormActionDraft.backendScope }}</small>
-        </section>
+        <StatePanel v-if="saveStatus" :title="saveStatus" :tone="saveTone" />
 
-        <section class="form-footer" aria-label="Doctor form actions">
-          <p v-if="saveStatus" class="save-status" role="status" aria-live="polite">{{ saveStatus }}</p>
-          <button class="secondary-button" type="button" @click="goBackToStaff">Cancel</button>
+        <section class="form-footer" aria-label="Thao tác lưu hồ sơ bác sĩ">
+          <button class="secondary-button" type="button" @click="goBackToStaff">Hủy bỏ</button>
           <button class="primary-button" type="submit" :disabled="saving">
-            {{ saving ? "Saving..." : mode === "create" ? "Create doctor" : "Save doctor" }}
+            <Save :size="15" aria-hidden="true" />
+            <span>{{ saving ? "Đang lưu..." : mode === "create" ? "Tạo hồ sơ bác sĩ" : "Lưu thay đổi" }}</span>
           </button>
         </section>
       </form>
@@ -320,7 +283,57 @@ function recordScheduleDraft(dayLabel: string) {
 <style scoped>
 .doctor-form-page {
   display: grid;
-  gap: var(--space-4);
+  gap: 16px;
+}
+
+.subpage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 14px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.back-btn:hover {
+  border-color: #0D9488;
+  color: #0F766E;
+  background: #F0FDFA;
+}
+
+.subpage-breadcrumb {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #64748B;
+  font-size: 12.5px;
+}
+
+.subpage-breadcrumb a {
+  color: #0D9488;
+  font-weight: 600;
+}
+
+.subpage-breadcrumb li[aria-current="page"] {
+  color: #0F172A;
+  font-weight: 600;
 }
 
 .form-header,
@@ -329,16 +342,15 @@ function recordScheduleDraft(dayLabel: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .form-header h2,
 .panel-title h3 {
   margin: 0;
-  color: var(--color-text-primary);
+  color: #0F172A;
   font-size: 18px;
-  font-weight: 800;
-  line-height: 1.25;
+  font-weight: 700;
 }
 
 .panel-title h3 {
@@ -348,271 +360,212 @@ function recordScheduleDraft(dayLabel: string) {
 .form-header p,
 .panel-title span {
   margin: 4px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.back-link {
-  border: 0;
-  padding: 0;
-  color: var(--color-text-secondary);
-  background: transparent;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  color: #475569;
+  font-size: 13px;
 }
 
 .doctor-form,
-.form-panel,
-.doctor-form-action-card {
+.form-panel {
   display: grid;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .form-panel {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: var(--space-4);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-1);
-}
-
-.doctor-form-action-card {
-  gap: 6px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: 8px;
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
-}
-
-.doctor-form-action-card p,
-.doctor-form-action-card h3,
-.doctor-form-action-card span,
-.doctor-form-action-card small {
-  margin: 0;
-}
-
-.doctor-form-action-card p {
-  color: var(--color-brand-primary);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.doctor-form-action-card h3 {
-  color: var(--color-text-primary);
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.doctor-form-action-card span,
-.doctor-form-action-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px 22px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 14px;
 }
 
-.form-grid label,
-.schedule-row {
+.form-grid label {
   display: grid;
   gap: 6px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.service-assignment-field {
-  display: grid;
-  gap: 8px;
-  grid-column: 1 / -1;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.service-assignment-field > div:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.service-assignment-field small,
-.service-option-row small {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.service-empty {
-  margin: 0;
-  border: 1px dashed var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.service-option-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.service-option-row {
-  min-width: 0;
-  min-height: 44px;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: var(--color-surface-muted);
-}
-
-.service-option-row--selected {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 34%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
-}
-
-.service-option-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--color-brand-primary);
-}
-
-.service-option-row span {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.service-option-row strong {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .form-grid input,
 .form-grid select,
 .schedule-row input[type="time"] {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  color: var(--color-text-primary);
-  background: var(--color-surface-elevated);
+  min-height: 40px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 12px;
+  color: #0F172A;
+  background: #FFFFFF;
   font: inherit;
+  font-size: 13.5px;
+}
+
+.service-assignment-field {
+  display: grid;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.service-assignment-field > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.service-assignment-field > div:first-child span {
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.service-assignment-field small,
+.service-option-row small {
+  color: #64748B;
+  font-size: 12px;
+}
+
+.service-empty {
+  margin: 0;
+  border: 1px dashed #CBD5E1;
+  border-radius: 10px;
+  padding: 12px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 13px;
+}
+
+.service-option-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.service-option-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  cursor: pointer;
+}
+
+.service-option-row--selected {
+  border-color: #99F6E4;
+  background: #F0FDFA;
+}
+
+.service-option-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: #0D9488;
+}
+
+.service-option-row span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.service-option-row strong {
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .schedule-draft {
   display: grid;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .schedule-row {
-  grid-template-columns: 18px 52px repeat(2, minmax(96px, 1fr));
+  display: grid;
+  grid-template-columns: 20px 56px repeat(2, minmax(110px, 1fr));
   align-items: center;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-muted);
+  gap: 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #F8FAFC;
+}
+
+.schedule-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #0D9488;
 }
 
 .day-label {
-  color: var(--color-text-primary);
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .form-footer {
-  flex-wrap: wrap;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: var(--space-3);
-  background: var(--color-surface-elevated);
-}
-
-.save-status {
-  flex: 1 1 100%;
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  justify-content: flex-end;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 14px 18px;
+  background: #FFFFFF;
 }
 
 .primary-button,
 .secondary-button {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 12px;
-  font-weight: 800;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .primary-button {
-  border-color: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  background: var(--color-brand-primary);
+  border: 0;
+  color: #FFFFFF;
+  background: #0D9488;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: #0F766E;
 }
 
 .secondary-button {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-elevated);
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  background: #FFFFFF;
 }
 
 @media (max-width: 720px) {
   .form-header,
-  .form-footer,
-  .header-actions {
+  .form-footer {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .form-footer {
-    flex-wrap: nowrap;
-  }
-
-  .save-status {
-    flex: 0 1 auto;
-  }
-
-  .primary-button,
-  .secondary-button {
-    width: 100%;
-  }
-
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-
+  .form-grid,
   .service-option-list {
     grid-template-columns: 1fr;
   }
 
   .schedule-row {
-    grid-template-columns: 18px 42px repeat(2, minmax(0, 1fr));
+    grid-template-columns: 20px 44px repeat(2, minmax(0, 1fr));
   }
 }
 </style>

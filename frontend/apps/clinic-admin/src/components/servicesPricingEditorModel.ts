@@ -15,16 +15,16 @@ export type DoctorAssignmentOption = {
 };
 
 export const categoryOptions: { value: ServiceCategory | "all"; label: string }[] = [
-  { value: "all", label: "Tat ca" },
-  { value: "general", label: "Tong quat" },
-  { value: "specialist", label: "Chuyen khoa" },
+  { value: "all", label: "Tất cả" },
+  { value: "general", label: "Khám tổng quát" },
+  { value: "specialist", label: "Chuyên khoa" },
   { value: "dental", label: "Nha khoa" },
-  { value: "dermatology", label: "Da lieu" },
-  { value: "nutrition", label: "Dinh duong" },
-  { value: "rehabilitation", label: "Phuc hoi" },
-  { value: "laboratory", label: "Xet nghiem" },
-  { value: "imaging", label: "Chan doan hinh anh" },
-  { value: "other", label: "Khac" }
+  { value: "dermatology", label: "Da liễu" },
+  { value: "nutrition", label: "Dinh dưỡng" },
+  { value: "rehabilitation", label: "Phục hồi chức năng" },
+  { value: "laboratory", label: "Xét nghiệm" },
+  { value: "imaging", label: "Chẩn đoán hình ảnh" },
+  { value: "other", label: "Dịch vụ khác" }
 ];
 
 export function categoryLabel(category: ServiceCategory): string {

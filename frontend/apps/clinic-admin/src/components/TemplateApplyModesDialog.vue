@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useFocusTrap, useReducedMotion } from "@clinic-saas/ui";
+import { Palette, X } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import {
   defaultTemplateApplyMode,
@@ -33,17 +34,16 @@ const selectedModeDefinition = computed(
   () => supportedApplyModes.value.find((mode) => mode.id === selectedMode.value) ?? supportedApplyModes.value[0] ?? templateApplyModes[1]
 );
 
-const dialogTitle = computed(() => `Áp dụng template ${props.templateName}`);
+const dialogTitle = computed(() => `Áp dụng mẫu giao diện ${props.templateName}`);
 const diffAreas = computed(() =>
   props.previewAreas && props.previewAreas.length > 0
     ? props.previewAreas
     : selectedMode.value === "content"
-      ? ["homepage-content", "sample-services", "sample-doctors"]
+      ? ["Nội dung trang chủ", "Dịch vụ mẫu", "Bác sĩ mẫu"]
       : selectedMode.value === "full"
-        ? ["homepage-layout", "theme-colors", "sample-content"]
-        : ["theme-colors", "typography", "spacing"]
+        ? ["Bố cục trang chủ", "Bảng màu thương hiệu", "Nội dung mẫu"]
+        : ["Bảng màu thương hiệu", "Phông chữ", "Khoảng cách bố cục"]
 );
-const diffSourceLabel = computed(() => (props.previewSource === "api" ? "API-backed" : "Mock fallback"));
 
 const focusTrap = useFocusTrap(panelRef, {
   restoreFocus: true,
@@ -110,13 +110,15 @@ onBeforeUnmount(() => {
         tabindex="-1"
       >
         <header class="template-apply-dialog__header">
-          <div class="template-apply-dialog__icon" aria-hidden="true">🎨</div>
+          <div class="template-apply-dialog__icon" aria-hidden="true">
+            <Palette :size="28" :stroke-width="2" />
+          </div>
           <div>
             <h2 id="template-apply-title">{{ dialogTitle }}</h2>
-            <p>Chọn cách áp dụng. Pattern: Wix 3-mode apply.</p>
+            <p>Chọn phương thức áp dụng mẫu giao diện phù hợp với phòng khám.</p>
           </div>
-          <button class="template-apply-dialog__close" type="button" aria-label="Đóng dialog" @click="$emit('close')">
-            ×
+          <button class="template-apply-dialog__close" type="button" aria-label="Đóng hộp thoại" @click="$emit('close')">
+            <X :size="18" />
           </button>
         </header>
 
@@ -142,12 +144,12 @@ onBeforeUnmount(() => {
         </div>
 
         <section class="template-apply-dialog__diff" aria-labelledby="template-apply-diff-title">
-          <h3 id="template-apply-diff-title">Diff preview · {{ diffSourceLabel }}</h3>
+          <h3 id="template-apply-diff-title">Xem trước các thay đổi</h3>
           <div class="template-apply-dialog__diff-grid">
             <article class="template-apply-dialog__diff-card">
               <span>Trước (hiện tại)</span>
               <div class="template-apply-dialog__mini">
-                <strong>Blue hero · Inter Bold</strong>
+                <strong>Banner hiện tại · Be Vietnam Pro</strong>
                 <div>
                   <i></i>
                   <i></i>
@@ -157,9 +159,9 @@ onBeforeUnmount(() => {
             </article>
 
             <article class="template-apply-dialog__diff-card template-apply-dialog__diff-card--after">
-              <span>Sau ({{ selectedModeDefinition.title.replace("Apply ", "") }})</span>
+              <span>Sau ({{ selectedModeDefinition.title }})</span>
               <div class="template-apply-dialog__mini template-apply-dialog__mini--after">
-                <strong>{{ selectedMode === "content" ? "Blue hero · New sample copy" : "Peach hero · Inter Bold" }}</strong>
+                <strong>{{ selectedMode === "content" ? "Giữ giao diện · Nạp nội dung mẫu" : "Bảng màu mới · Be Vietnam Pro" }}</strong>
                 <div>
                   <i></i>
                   <i></i>

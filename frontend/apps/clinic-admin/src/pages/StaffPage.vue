@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { AlertTriangle, ArrowRight, Plus, Save } from "lucide-vue-next";
 import type { StaffMember } from "@clinic-saas/shared-types";
 import { AppButton, EmptyState, StatePanel, StatusPill } from "@clinic-saas/ui";
 import {
@@ -15,33 +16,25 @@ import {
   type OneOffScheduleRow,
   type OneOffScheduleStatus
 } from "../components/doctorDirectoryModel";
-import { doctorCreateRoutePath } from "../router";
-import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { doctorCreateRoutePath } from "../router/paths";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
-type StaffScheduleActionDraft = {
-  title: string;
-  detail: string;
-  backendScope: string;
-};
 
 const loading = ref(false);
 const errorMessage = ref("");
-const dataSource = ref<ClinicOperationsSource>("mock");
 const staff = ref<StaffMember[]>([]);
 const selectedDoctorId = ref<string | null>(null);
 const scheduleMode = ref<"weekly" | "one-off">("weekly");
 const oneOffDraft = ref(createOneOffScheduleDraft(oneOffScheduleRows));
 const staffActionStatus = ref("");
-const staffScheduleActionDraft = ref<StaffScheduleActionDraft | null>(null);
 const savingSchedule = ref(false);
 const router = useRouter();
 
 const doctorCards = computed(() => createDoctorCards(staff.value));
 const selectedDoctor = computed(() => staff.value.find((member) => member.id === selectedDoctorId.value) ?? null);
 const selectedDoctorCard = computed(() => doctorCards.value.find((doctor) => doctor.id === selectedDoctorId.value) ?? null);
-const selectedScheduleGrid = computed(() => selectedDoctor.value ? buildDoctorScheduleGrid(selectedDoctor.value) : null);
-const dataSourceLabel = computed(() => dataSource.value === "api" ? "API-backed" : "Mock fallback");
+const selectedScheduleGrid = computed(() => (selectedDoctor.value ? buildDoctorScheduleGrid(selectedDoctor.value) : null));
 
 watch(doctorCards, () => {
   selectedDoctorId.value = selectInitialDoctorId(staff.value, selectedDoctorId.value);
@@ -74,7 +67,7 @@ function openEditDoctorForm(id: string) {
 async function saveSchedule() {
   const doctor = selectedDoctor.value;
   if (!doctor) {
-    staffActionStatus.value = "Chon bac si truoc khi luu lich lam viec.";
+    staffActionStatus.value = "Vui lòng chọn bác sĩ trước khi lưu lịch làm việc.";
     return;
   }
 
@@ -88,11 +81,11 @@ async function saveSchedule() {
       auditReason: "clinic-admin.staff.schedule.weekly_save",
       requestedBy: "clinic-admin-ui"
     });
-    staff.value = staff.value.map((member) => member.id === saved.id ? saved : member);
+    staff.value = staff.value.map((member) => (member.id === saved.id ? saved : member));
     selectedDoctorId.value = saved.id;
-    staffActionStatus.value = `Da luu lich lam viec cho ${saved.fullName}.`;
+    staffActionStatus.value = `Đã lưu lịch làm việc hàng tuần cho ${saved.fullName}.`;
   } catch (error) {
-    staffActionStatus.value = error instanceof Error ? error.message : "Khong luu duoc lich lam viec.";
+    staffActionStatus.value = error instanceof Error ? error.message : "Không lưu được lịch làm việc.";
   } finally {
     savingSchedule.value = false;
   }
@@ -100,33 +93,12 @@ async function saveSchedule() {
 
 function selectScheduleMode(mode: "weekly" | "one-off") {
   scheduleMode.value = mode;
-  staffActionStatus.value =
-    mode === "weekly"
-      ? "Weekly schedule grid active: dùng staff read/list contract hiện có."
-      : "One-off schedule draft local active; availability exception API vẫn là slice backend sau.";
-  staffScheduleActionDraft.value = {
-    title: mode === "weekly" ? "Weekly schedule view" : "One-off schedule draft",
-    detail:
-      mode === "weekly"
-        ? "Dang xem weekly schedule grid API-backed hien co; Save se dung Catalog staff schedule API."
-        : "Dang mo one-off schedule draft local; Save bi khoa de tranh ghi availability exception khi API chua co.",
-    backendScope:
-      mode === "weekly"
-        ? "Recurring staff schedule update da dung contract hien co; conflict resolution nang cao van la slice sau."
-        : "Availability exception API, conflict audit va notification fan-out van la backend/provider slice sau."
-  };
+  staffActionStatus.value = "";
 }
 
 function selectOneOffSchedule(row: OneOffScheduleRow) {
   oneOffDraft.value = selectOneOffScheduleRow(oneOffDraft.value, row.id);
-  staffActionStatus.value =
-    `${row.dateLabel} ${row.timeWindow}: chọn ${row.label} trong draft local; chưa lưu availability exception.`;
-  staffScheduleActionDraft.value = {
-    title: "One-off availability draft",
-    detail: `${row.label}: ${row.dateLabel} ${row.timeWindow} da chon trong UI local voi trang thai ${row.statusLabel}.`,
-    backendScope:
-      "Catalog availability exception API, provider conflict check va audit persistence van la backend slice sau."
-  };
+  staffActionStatus.value = `Đã chọn lịch ngoại lệ: ${row.label} (${row.dateLabel}, ${row.timeWindow}).`;
 }
 
 function blockClass(tone: DoctorScheduleBlockTone) {
@@ -143,10 +115,9 @@ async function loadStaff() {
   try {
     const result = await clinicOperationsClient.listStaff();
     staff.value = result.items;
-    dataSource.value = result.source;
     selectedDoctorId.value = selectInitialDoctorId(result.items, selectedDoctorId.value);
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc danh sach bac si.";
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được danh sách bác sĩ.";
   } finally {
     loading.value = false;
   }
@@ -157,18 +128,21 @@ onMounted(loadStaff);
 
 <template>
   <div class="doctors-page">
-    <StatePanel v-if="loading" title="Dang tai danh sach bac si..." tone="info" />
+    <StatePanel v-if="loading" title="Đang tải danh sách bác sĩ..." tone="loading" busy />
     <StatePanel v-else-if="errorMessage" :title="errorMessage" tone="danger" />
 
     <template v-else>
       <section class="doctors-header" aria-labelledby="doctors-title">
         <div>
-          <h2 id="doctors-title">Bác sĩ ({{ doctorCards.length }})</h2>
-          <p>Doctor directory</p>
+          <h2 id="doctors-title">Đội ngũ Bác sĩ ({{ doctorCards.length }})</h2>
+          <p>Quản lý thông tin chuyên môn, phân công dịch vụ khám và lịch làm việc theo tuần.</p>
         </div>
         <div class="header-actions">
-          <StatusPill :label="dataSourceLabel" tone="info" />
-          <AppButton label="+ Add doctor" @click="openCreateDoctorForm" />
+          <AppButton label="Thêm bác sĩ" @click="openCreateDoctorForm">
+            <template #icon>
+              <Plus :size="15" />
+            </template>
+          </AppButton>
         </div>
       </section>
 
@@ -176,24 +150,13 @@ onMounted(loadStaff);
         {{ staffActionStatus }}
       </p>
 
-      <section
-        v-if="staffScheduleActionDraft"
-        class="staff-schedule-draft-card"
-        aria-labelledby="staff-schedule-draft-title"
-      >
-        <p>Local schedule draft</p>
-        <h2 id="staff-schedule-draft-title">{{ staffScheduleActionDraft.title }}</h2>
-        <span>{{ staffScheduleActionDraft.detail }}</span>
-        <small>{{ staffScheduleActionDraft.backendScope }}</small>
-      </section>
-
       <EmptyState
         v-if="doctorCards.length === 0"
-        label="Chua co bac si"
-        helper="Danh sach staff hien tai chua co nguoi dung role doctor."
+        label="Chưa có hồ sơ bác sĩ"
+        helper="Bấm 'Thêm bác sĩ' để tạo hồ sơ bác sĩ đầu tiên cho phòng khám."
       />
 
-      <section v-else class="doctor-grid" aria-label="Danh sach bac si">
+      <section v-else class="doctor-grid" aria-label="Danh sách bác sĩ">
         <article
           v-for="doctor in doctorCards"
           :key="doctor.id"
@@ -212,51 +175,55 @@ onMounted(loadStaff);
           </button>
 
           <div class="doctor-card-footer">
-            <span class="doctor-toggle" :class="{ 'doctor-toggle--off': !doctor.active }" aria-hidden="true">
-              <span />
-            </span>
-            <StatusPill :label="doctor.statusLabel" :tone="statusTone(doctor)" />
+            <StatusPill :label="doctor.statusLabel" :tone="statusTone(doctor)" dot />
             <span class="doctor-meta">{{ doctor.scheduleSummary }} · {{ doctor.serviceCount }} dịch vụ</span>
-            <button class="edit-link" type="button" @click="openEditDoctorForm(doctor.id)">Edit →</button>
+            <button class="edit-link" type="button" @click="openEditDoctorForm(doctor.id)">
+              <span>Chỉnh sửa</span>
+              <ArrowRight :size="13" aria-hidden="true" />
+            </button>
           </div>
         </article>
       </section>
 
-      <section v-if="selectedScheduleGrid && selectedDoctorCard" class="schedule-panel" aria-label="Lich lam viec bac si">
+      <section v-if="selectedScheduleGrid && selectedDoctorCard" class="schedule-panel" aria-label="Lịch làm việc của bác sĩ">
         <div class="schedule-toolbar">
           <div>
             <h3>{{ selectedScheduleGrid.doctorName }} — {{ selectedScheduleGrid.weekLabel }}</h3>
-            <p>Weekly schedule grid</p>
+            <p>Lịch khám cố định hàng tuần và các ca điều chỉnh đột xuất</p>
           </div>
 
           <div class="schedule-actions">
-            <div class="mode-tabs" role="tablist" aria-label="Che do lich">
+            <div class="mode-tabs" role="tablist" aria-label="Chế độ xem lịch">
               <button
                 type="button"
                 :class="{ active: scheduleMode === 'weekly' }"
                 @click="selectScheduleMode('weekly')"
               >
-                Weekly recurring
+                Lịch định kỳ tuần
               </button>
               <button
                 type="button"
                 :class="{ active: scheduleMode === 'one-off' }"
                 @click="selectScheduleMode('one-off')"
               >
-                One-off
+                Lịch điều chỉnh lẻ
               </button>
             </div>
             <AppButton
-              label="Save"
+              label="Lưu lịch"
               :loading="savingSchedule"
               :disabled="scheduleMode === 'one-off'"
               @click="saveSchedule"
-            />
+            >
+              <template #icon>
+                <Save :size="14" />
+              </template>
+            </AppButton>
           </div>
         </div>
 
         <div v-if="scheduleMode === 'weekly'" class="conflict-alert" role="status">
-          <strong>!</strong>
+          <AlertTriangle :size="17" aria-hidden="true" />
           <span>{{ selectedScheduleGrid.conflictMessage }}</span>
         </div>
 
@@ -283,7 +250,7 @@ onMounted(loadStaff);
           </div>
         </div>
 
-        <div v-else class="one-off-panel" aria-label="One-off schedule draft">
+        <div v-else class="one-off-panel" aria-label="Danh sách ca khám điều chỉnh">
           <article
             v-for="row in oneOffDraft"
             :key="row.id"
@@ -307,24 +274,24 @@ onMounted(loadStaff);
 <style scoped>
 .doctors-page {
   display: grid;
-  gap: var(--space-4);
+  gap: 18px;
 }
 
 .doctors-header,
 .schedule-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 14px;
 }
 
 .doctors-header h2,
 .schedule-toolbar h3 {
   margin: 0;
-  color: var(--color-text-primary);
+  color: #0F172A;
   font-size: 18px;
   font-weight: 800;
-  line-height: 1.25;
 }
 
 .schedule-toolbar h3 {
@@ -332,58 +299,21 @@ onMounted(loadStaff);
 }
 
 .doctors-header p,
-.schedule-toolbar p,
-.staff-action-status {
+.schedule-toolbar p {
   margin: 4px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  color: #475569;
+  font-size: 13px;
 }
 
 .staff-action-status {
   margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-}
-
-.staff-schedule-draft-card {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.staff-schedule-draft-card p,
-.staff-schedule-draft-card h2,
-.staff-schedule-draft-card span,
-.staff-schedule-draft-card small {
-  margin: 0;
-}
-
-.staff-schedule-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.staff-schedule-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.staff-schedule-draft-card span,
-.staff-schedule-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
+  border: 1px solid #99F6E4;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .header-actions,
@@ -391,37 +321,36 @@ onMounted(loadStaff);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .doctor-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .doctor-card {
   display: grid;
-  min-height: 162px;
-  gap: var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
+  gap: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
   padding: 18px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-1);
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .doctor-card--selected {
-  border-color: var(--color-brand-primary);
-  box-shadow: var(--shadow-elevation-2);
+  border-color: #0D9488;
+  box-shadow: 0 6px 20px rgba(13, 148, 136, 0.12);
 }
 
 .doctor-select {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 60px minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -431,38 +360,21 @@ onMounted(loadStaff);
 
 .doctor-avatar {
   display: grid;
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   place-items: center;
-  border-radius: 8px;
-  color: var(--color-on-brand);
-  font-size: 28px;
-  font-weight: 900;
+  border-radius: 14px;
+  color: #FFFFFF;
+  font-size: 24px;
+  font-weight: 800;
 }
 
-.doctor-avatar--danger {
-  background: var(--color-status-danger);
-}
-
-.doctor-avatar--warning {
-  background: var(--color-status-warning);
-}
-
-.doctor-avatar--secondary {
-  background: var(--color-brand-secondary);
-}
-
-.doctor-avatar--specialty {
-  background: var(--color-status-specialty);
-}
-
-.doctor-avatar--info {
-  background: var(--color-status-info);
-}
-
-.doctor-avatar--accent {
-  background: var(--color-brand-accent);
-}
+.doctor-avatar--danger { background: #0F766E; }
+.doctor-avatar--warning { background: #0D9488; }
+.doctor-avatar--secondary { background: #0284C7; }
+.doctor-avatar--specialty { background: #7C3AED; }
+.doctor-avatar--info { background: #0369A1; }
+.doctor-avatar--accent { background: #059669; }
 
 .doctor-copy {
   display: grid;
@@ -472,303 +384,229 @@ onMounted(loadStaff);
 
 .doctor-copy strong {
   overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 800;
+  color: #0F172A;
+  font-size: 14.5px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .doctor-copy span {
   overflow: hidden;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  color: #0F766E;
+  font-size: 12.5px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .doctor-copy small {
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #64748B;
+  font-size: 11.5px;
 }
 
 .doctor-card-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.doctor-toggle {
-  display: flex;
-  width: 36px;
-  height: 20px;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 2px;
-  background: var(--color-status-success);
-}
-
-.doctor-toggle span {
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-pill);
-  background: var(--color-on-brand);
-}
-
-.doctor-toggle--off {
-  justify-content: flex-end;
-  background: var(--color-text-muted);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
 }
 
 .doctor-meta {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .edit-link {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: 0;
   padding: 0;
-  color: var(--color-text-secondary);
+  color: #0D9488;
   background: transparent;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .schedule-panel {
   display: grid;
-  gap: var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  padding: var(--space-4);
-  background: var(--color-surface-elevated);
+  gap: 14px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px;
+  background: #FFFFFF;
 }
 
 .mode-tabs {
   display: flex;
   gap: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 4px;
-  background: var(--color-surface-elevated);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 3px;
+  background: #F1F5F9;
 }
 
 .mode-tabs button {
   border: 0;
-  border-radius: 6px;
-  padding: 6px 12px;
-  color: var(--color-text-secondary);
+  border-radius: 7px;
+  padding: 7px 14px;
+  color: #475569;
   background: transparent;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .mode-tabs button.active {
-  color: var(--color-on-brand);
-  background: var(--color-brand-primary);
+  color: #FFFFFF;
+  background: #0D9488;
+  font-weight: 700;
 }
 
 .conflict-alert {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  border: 1px solid var(--color-status-warning);
-  border-radius: 8px;
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.conflict-alert strong {
-  color: var(--color-status-warning);
-  font-size: 16px;
+  gap: 10px;
+  border: 1px solid #FDE68A;
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: #92400E;
+  background: #FFFBEB;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .schedule-scroll {
   overflow-x: auto;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid #E2E8F0;
   border-radius: 12px;
 }
 
 .schedule-grid {
   display: grid;
-  grid-template-columns: 50px repeat(7, minmax(112px, 1fr));
-  min-width: 834px;
-  background: var(--color-border-subtle);
+  grid-template-columns: 56px repeat(7, minmax(112px, 1fr));
+  min-width: 840px;
+  gap: 1px;
+  background: #E2E8F0;
 }
 
 .schedule-corner,
 .schedule-day,
 .schedule-hour,
 .schedule-cell {
-  min-height: 50px;
-  background: var(--color-surface-elevated);
+  min-height: 48px;
+  background: #FFFFFF;
 }
 
 .schedule-corner,
 .schedule-day,
 .schedule-hour {
-  background: var(--color-surface-muted);
+  background: #F8FAFC;
 }
 
 .schedule-day {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-2);
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 800;
+  padding: 0 10px;
+  color: #0F172A;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .schedule-day--holiday {
-  color: var(--color-status-danger);
-  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-elevated));
+  color: #DC2626;
+  background: #FEF2F2;
 }
 
 .schedule-hour {
   padding: 8px;
-  color: var(--color-text-secondary);
-  font-size: 9px;
-  font-weight: 800;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .schedule-cell {
-  padding: 2px;
+  padding: 3px;
 }
 
 .schedule-block {
   display: flex;
   height: 100%;
-  min-height: 44px;
-  align-items: flex-start;
-  border-radius: 4px;
-  padding: 5px 6px;
-  color: var(--color-on-brand);
-  font-size: 9px;
-  font-weight: 800;
+  min-height: 42px;
+  align-items: center;
+  border-radius: 7px;
+  padding: 4px 8px;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.schedule-block--morning {
-  background: var(--color-status-success);
-}
-
-.schedule-block--afternoon {
-  background: var(--color-brand-primary);
-}
-
-.schedule-block--consult {
-  background: var(--color-status-specialty);
-}
-
-.schedule-block--holiday {
-  background: var(--color-status-danger);
-}
-
-.schedule-block--vip {
-  background: var(--color-brand-secondary);
-}
+.schedule-block--morning { background: #0D9488; }
+.schedule-block--afternoon { background: #0284C7; }
+.schedule-block--consult { background: #7C3AED; }
+.schedule-block--holiday { background: #DC2626; }
+.schedule-block--vip { background: #D97706; }
 
 .one-off-panel {
   display: grid;
-  gap: var(--space-3);
+  gap: 10px;
 }
 
 .one-off-row {
   display: grid;
-  gap: 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 12px;
-  background: var(--color-surface-muted);
+  gap: 6px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #F8FAFC;
 }
 
 .one-off-row--selected {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 52%, var(--color-border-strong));
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  border-color: #0D9488;
+  background: #F0FDFA;
 }
 
 .one-off-row button {
   display: flex;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
   border: 0;
   padding: 0;
   background: transparent;
-  color: inherit;
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.one-off-row strong,
-.one-off-row small,
-.one-off-row p {
-  display: block;
-}
-
 .one-off-row strong {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  line-height: 18px;
+  display: block;
+  color: #0F172A;
+  font-size: 13.5px;
 }
 
 .one-off-row small,
-.one-off-row p {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-}
-
 .one-off-row p {
   margin: 0;
+  color: #475569;
+  font-size: 12px;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1080px) {
   .doctor-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 640px) {
-  .doctors-header,
-  .schedule-toolbar,
-  .header-actions,
-  .schedule-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
+@media (max-width: 680px) {
   .doctor-grid {
     grid-template-columns: 1fr;
-  }
-
-  .doctor-card {
-    min-height: auto;
-  }
-
-  .doctor-card-footer {
-    flex-wrap: wrap;
-  }
-
-  .doctor-meta {
-    flex: 1 1 100%;
   }
 }
 </style>

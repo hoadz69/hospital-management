@@ -40,53 +40,53 @@ export type NotificationTestProbe = {
 };
 
 export const notificationPreferenceChannels: PreferenceChannel[] = [
-  { value: "in-app", label: "In-app" },
+  { value: "in-app", label: "Trong hệ thống" },
   { value: "email", label: "Email" },
-  { value: "sms", label: "SMS" },
+  { value: "sms", label: "Tin nhắn SMS" },
   { value: "zalo-oa", label: "Zalo OA" }
 ];
 
 export const notificationPreferenceRows: PreferenceRow[] = [
   {
     id: "booking-created",
-    label: "Booking mới",
-    description: "Lịch mới từ public booking hoặc nhân viên tạo",
+    label: "Lịch hẹn mới",
+    description: "Lịch mới từ khách đặt trực tuyến hoặc lễ tân tạo",
     enabledChannels: ["in-app", "email", "zalo-oa"]
   },
   {
     id: "booking-cancelled",
-    label: "Booking hủy",
-    description: "Bệnh nhân hoặc lễ tân hủy lịch",
+    label: "Hủy lịch hẹn",
+    description: "Bệnh nhân hoặc lễ tân hủy lịch khám",
     enabledChannels: ["in-app", "email", "sms"]
   },
   {
     id: "payment-received",
-    label: "Payment received",
-    description: "Thanh toán hóa đơn hoặc đặt cọc đã ghi nhận",
+    label: "Thanh toán thành công",
+    description: "Thanh toán hóa đơn hoặc đặt cọc đã được ghi nhận",
     enabledChannels: ["in-app", "email"]
   },
   {
     id: "no-show",
-    label: "No-show",
-    description: "Lịch hẹn quá giờ nhưng bệnh nhân chưa tới",
+    label: "Khách vắng mặt",
+    description: "Lịch hẹn quá giờ nhưng bệnh nhân chưa đến phòng khám",
     enabledChannels: ["in-app", "sms"]
   },
   {
     id: "reschedule",
-    label: "Reschedule",
-    description: "Đổi bác sĩ, phòng hoặc khung giờ khám",
+    label: "Đổi lịch khám",
+    description: "Thay đổi bác sĩ, phòng khám hoặc khung giờ hẹn",
     enabledChannels: ["in-app", "email", "zalo-oa"]
   },
   {
     id: "lab-result-ready",
-    label: "Lab result ready",
-    description: "Kết quả xét nghiệm sẵn sàng cho bác sĩ hoặc bệnh nhân",
+    label: "Có kết quả xét nghiệm",
+    description: "Kết quả cận lâm sàng đã sẵn sàng cho bác sĩ và bệnh nhân",
     enabledChannels: ["in-app", "email", "zalo-oa"]
   },
   {
     id: "system-alert",
-    label: "System alert",
-    description: "Cảnh báo vận hành, tích hợp hoặc bảo mật",
+    label: "Cảnh báo hệ thống",
+    description: "Cảnh báo vận hành, kết nối tích hợp hoặc bảo mật",
     enabledChannels: ["in-app", "email", "sms", "zalo-oa"]
   }
 ];
@@ -98,9 +98,9 @@ export const quietHoursPreference: QuietHoursPreference = {
 };
 
 export const notificationDigestOptions: DigestOption[] = [
-  { value: "realtime", label: "Realtime" },
-  { value: "hourly", label: "Hourly" },
-  { value: "daily-summary", label: "Daily summary" }
+  { value: "realtime", label: "Ngay lập tức" },
+  { value: "hourly", label: "Tổng hợp mỗi giờ" },
+  { value: "daily-summary", label: "Báo cáo cuối ngày" }
 ];
 
 export const defaultDigestMode = "realtime" as const satisfies DigestModeValue;
@@ -182,7 +182,7 @@ export function createNotificationTestProbe(
 
   return {
     eventId: rowId,
-    eventLabel: row?.label ?? "Unknown event",
+    eventLabel: row?.label ?? "Sự kiện khác",
     channels: row ? [...row.enabledChannels] : [],
     digestMode: draft.digestMode,
     quietHoursEnabled: draft.quietHours.enabled

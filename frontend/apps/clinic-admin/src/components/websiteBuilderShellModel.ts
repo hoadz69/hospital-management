@@ -57,94 +57,94 @@ export type BuilderConflictBannerState = {
 };
 
 export const builderTopbarState = {
-  clinicName: "Phòng Khám Răng Hàm Mặt Hà Đông",
-  statusLabel: "Bản nháp · đã lưu 12s",
-  footerSavedLabel: "Đã lưu lúc 14:32 (autosave 800ms debounce)",
-  conflictLabel: "Linh đang sửa Slider"
+  clinicName: "Phòng khám Đa khoa An Tâm",
+  statusLabel: "Bản nháp · đã lưu 12 giây trước",
+  footerSavedLabel: "Tự động lưu lúc 14:32",
+  conflictLabel: "Nhân sự khác đang chỉnh sửa Slider"
 } as const;
 
 export const builderConflictBanner: BuilderConflictBannerState = {
   code: "409",
   editorName: "Linh",
-  sectionName: "Slider",
-  actionLabel: "update section",
-  message: "Conflict 409 từ /sections/slider/update. Refresh để lấy bản mới hoặc Override để giữ thay đổi local."
+  sectionName: "Slider trang chủ",
+  actionLabel: "cập nhật khối nội dung",
+  message: "Phát hiện xung đột cập nhật đồng thời. Nhấn Tải lại để lấy bản mới nhất hoặc Ghi đè để giữ thay đổi hiện tại."
 };
 
 export const builderBreakpoints: readonly BuilderBreakpoint[] = [
-  { id: "mobile", icon: "📱", label: "Mobile" },
-  { id: "tablet", icon: "💻", label: "Tablet" },
-  { id: "desktop", icon: "🖥", label: "Desktop" }
+  { id: "mobile", icon: "mobile", label: "Điện thoại" },
+  { id: "tablet", icon: "tablet", label: "Máy tính bảng" },
+  { id: "desktop", icon: "desktop", label: "Máy tính" }
 ] as const;
 
 export const builderZoomLevels = ["50%", "75%", "100%", "Fit"] as const;
 
 export const builderSections: readonly BuilderSection[] = [
-  { id: "hero", icon: "🎯", label: "Hero", isVisible: true },
-  { id: "slider", icon: "🖼", label: "Slider", isVisible: true },
-  { id: "specialties", icon: "🩺", label: "Specialties", isVisible: true },
-  { id: "doctors", icon: "👨‍⚕️", label: "Doctors", isVisible: true },
-  { id: "services", icon: "📋", label: "Services", isVisible: true },
-  { id: "testimonials", icon: "💬", label: "Testimonials", isVisible: true },
-  { id: "faq", icon: "❓", label: "FAQ", isVisible: true },
-  { id: "footer", icon: "📍", label: "Footer", isVisible: true }
+  { id: "hero", icon: "hero", label: "Banner đầu trang", isVisible: true },
+  { id: "slider", icon: "slider", label: "Slider trang chủ", isVisible: true },
+  { id: "specialties", icon: "specialties", label: "Chuyên khoa", isVisible: true },
+  { id: "doctors", icon: "doctors", label: "Đội ngũ bác sĩ", isVisible: true },
+  { id: "services", icon: "services", label: "Dịch vụ nổi bật", isVisible: true },
+  { id: "testimonials", icon: "testimonials", label: "Cảm nhận khách hàng", isVisible: true },
+  { id: "faq", icon: "faq", label: "Câu hỏi thường gặp", isVisible: true },
+  { id: "footer", icon: "footer", label: "Chân trang", isVisible: true }
 ] as const;
 
 export const builderInspectorTabs: readonly BuilderInspectorTab[] = [
-  { id: "brand", label: "Brand" },
-  { id: "content", label: "Content" },
-  { id: "layout", label: "Layout" },
-  { id: "advanced", label: "Advanced" }
+  { id: "brand", label: "Thương hiệu" },
+  { id: "content", label: "Nội dung" },
+  { id: "layout", label: "Bố cục" },
+  { id: "advanced", label: "Nâng cao" }
 ] as const;
 
 const heroFields: readonly BuilderInspectorField[] = [
   {
-    label: "Headline",
-    value: "Phòng khám răng hàm mặt hiện đại tại Hà Đông",
+    label: "Tiêu đề chính",
+    value: "Phòng khám Đa khoa chuẩn y khoa tại TP.HCM",
     fieldType: "textarea"
   },
   {
-    label: "Sub headline",
-    value: "8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng",
+    label: "Mô tả ngắn",
+    value: "Đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm · Đã phục vụ hơn 2.400 bệnh nhân",
     fieldType: "textarea"
   },
-  { label: "CTA label", value: "Đặt lịch ngay", fieldType: "text" },
-  { label: "CTA URL", value: "/booking", fieldType: "url" },
-  { label: "Hero image", value: "Drop AVIF/WebP · Max 2MB", fieldType: "upload" },
-  { label: "Alt text (a11y bắt buộc)", value: "Bác sĩ và bệnh nhân tại phòng khám", fieldType: "text" },
-  { label: "Reduced motion preview", value: "Off", fieldType: "toggle" }
+  { label: "Nhãn nút kêu gọi", value: "Đặt lịch ngay", fieldType: "text" },
+  { label: "Đường dẫn nút", value: "/booking", fieldType: "url" },
+  { label: "Ảnh đại diện", value: "Tải ảnh WebP/PNG · Tối đa 2MB", fieldType: "upload" },
+  { label: "Mô tả ảnh (hỗ trợ tiếp cận)", value: "Bác sĩ tư vấn bệnh nhân tại phòng khám", fieldType: "text" },
+  { label: "Giảm hiệu ứng chuyển động", value: "Tắt", fieldType: "toggle" }
 ] as const;
 
 const brandFields: readonly BuilderInspectorField[] = [
   {
-    label: "Primary color",
+    label: "Màu chủ đạo",
     value: "var(--color-brand-primary)",
     fieldType: "color",
     tokenName: "--color-brand-primary"
   },
   {
-    label: "Secondary color",
+    label: "Màu phụ trợ",
     value: "var(--color-brand-accent)",
     fieldType: "color",
     tokenName: "--color-brand-accent"
   },
-  { label: "Logo asset", value: "Light logo · 240x96", fieldType: "upload" },
-  { label: "Heading font", value: "Inter / Semi Bold", fieldType: "text" },
-  { label: "Body font", value: "Inter / Regular", fieldType: "text" }
+  { label: "Logo thương hiệu", value: "Logo nền sáng · 240x96", fieldType: "upload" },
+  { label: "Phông chữ tiêu đề", value: "Be Vietnam Pro / Đậm", fieldType: "text" },
+  { label: "Phông chữ nội dung", value: "Be Vietnam Pro / Thường", fieldType: "text" }
 ] as const;
 
 const layoutFields: readonly BuilderInspectorField[] = [
-  { label: "Max content width", value: "1180px", fieldType: "text" },
-  { label: "Section padding", value: "56px top · 48px sides", fieldType: "text" },
-  { label: "Column layout", value: "3 cards on desktop", fieldType: "text" },
-  { label: "Stack on mobile", value: "On", fieldType: "toggle" }
+  { label: "Chiều rộng tối đa", value: "1180px", fieldType: "text" },
+  { label: "Khoảng cách lề khối", value: "56px trên · 48px hai bên", fieldType: "text" },
+  { label: "Bố cục cột", value: "3 thẻ trên máy tính", fieldType: "text" },
+  { label: "Xếp dọc trên điện thoại", value: "Bật", fieldType: "toggle" }
 ] as const;
 
 const advancedFields: readonly BuilderInspectorField[] = [
-  { label: "Anchor URL", value: "#hero", fieldType: "url" },
-  { label: "Analytics event", value: "hero_cta_click", fieldType: "text" },
-  { label: "Custom CSS", value: "Locked by plan · request Growth upgrade", fieldType: "textarea" },
-  { label: "Search indexing", value: "Visible", fieldType: "toggle" }
+  { label: "Đường dẫn neo (Anchor)", value: "#hero", fieldType: "url" },
+  { label: "Sự kiện theo dõi", value: "hero_cta_click", fieldType: "text" },
+  { label: "CSS tùy chỉnh", value: "Khả dụng từ gói Tăng trưởng trở lên", fieldType: "textarea" },
+  { label: "Lập chỉ mục tìm kiếm", value: "Cho phép", fieldType: "toggle" }
 ] as const;
 
 export function getBuilderInspectorFields(
@@ -161,7 +161,7 @@ export function getBuilderInspectorFields(
 
   if (tabId === "advanced") {
     return [
-      { label: "Anchor URL", value: `#${sectionId}`, fieldType: "url" },
+      { label: "Đường dẫn neo (Anchor)", value: `#${sectionId}`, fieldType: "url" },
       ...advancedFields.slice(1)
     ] as const;
   }
@@ -171,20 +171,20 @@ export function getBuilderInspectorFields(
   }
 
   return [
-    { label: "Section title", value: builderSections.find((section) => section.id === sectionId)?.label ?? "Section", fieldType: "text" },
-    { label: "Visibility", value: "Visible on public website", fieldType: "toggle" },
-    { label: "Anchor URL", value: `#${sectionId}`, fieldType: "url" }
+    { label: "Tiêu đề khối", value: builderSections.find((section) => section.id === sectionId)?.label ?? "Khối nội dung", fieldType: "text" },
+    { label: "Hiển thị công khai", value: "Hiển thị trên Website phòng khám", fieldType: "toggle" },
+    { label: "Đường dẫn neo (Anchor)", value: `#${sectionId}`, fieldType: "url" }
   ] as const;
 }
 
 export function getBuilderPreviewServices(): readonly BuilderPreviewService[] {
   return [
-    { icon: "🦷", label: "Tẩy trắng răng" },
-    { icon: "😬", label: "Niềng răng" },
-    { icon: "🔩", label: "Implant" },
-    { icon: "🔧", label: "Trám răng" },
-    { icon: "🩺", label: "Chữa tủy" },
-    { icon: "✨", label: "Nhổ răng khôn" }
+    { icon: "sparkle", label: "Khám tổng quát" },
+    { icon: "stethoscope", label: "Nội khoa chuyên sâu" },
+    { icon: "heart-pulse", label: "Tim mạch & Huyết áp" },
+    { icon: "shield", label: "Khám Nhi khoa" },
+    { icon: "activity", label: "Siêu âm & Xét nghiệm" },
+    { icon: "star", label: "Tư vấn dinh dưỡng" }
   ] as const;
 }
 

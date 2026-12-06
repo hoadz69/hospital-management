@@ -62,7 +62,7 @@ export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEd
   return {
     id: patient.id,
     avatarInitial: patient.fullName.charAt(0),
-    status: patient.status === "active" ? "Active" : "Archived",
+    status: patient.status === "active" ? "Đang theo dõi" : "Đã lưu trữ",
     tags: buildProfileTags(patient),
     info: {
       fullName: patient.fullName,
@@ -70,7 +70,7 @@ export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEd
       email: patient.email,
       dateOfBirth: formatDateInput(patient.dateOfBirth),
       gender: genderLabel(patient.gender),
-      identityNumber: "CCCD chờ customer-service encrypted field",
+      identityNumber: "Chưa cập nhật số CCCD",
       address: patient.address
     },
     insurance: {
@@ -82,8 +82,8 @@ export function buildPatientProfileEditDraft(patient: Patient): PatientProfileEd
     },
     emergencyContacts: [
       {
-        name: patient.emergencyContact.name || "Chưa có liên hệ khẩn",
-        relationship: patient.emergencyContact.relationship || "Chờ Customer emergency contact API",
+        name: patient.emergencyContact.name || "Chưa có liên hệ khẩn cấp",
+        relationship: patient.emergencyContact.relationship || "Chưa cập nhật quan hệ",
         phone: patient.emergencyContact.phone || "Chưa có số điện thoại"
       }
     ],

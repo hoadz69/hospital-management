@@ -1,5 +1,39 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, type Component } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import {
+  ArrowLeft,
+  Building2,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  GripVertical,
+  HeartPulse,
+  HelpCircle,
+  Images,
+  Layers,
+  MapPin,
+  Menu,
+  MessageSquareQuote,
+  Monitor,
+  MoreVertical,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  Rocket,
+  Save,
+  Smartphone,
+  Sparkles,
+  Stethoscope,
+  Tablet,
+  UserRoundCheck,
+  X
+} from "lucide-vue-next";
 import {
   mockTenant,
   type WebsiteHomepageModule,
@@ -8,6 +42,7 @@ import {
   type WebsiteSettings
 } from "@clinic-saas/shared-types";
 import { StatusPill } from "@clinic-saas/ui";
+import { clinicAdminNavGroups, publicWebsitePreviewUrl } from "../components/clinicNavigation";
 import {
   builderBreakpoints,
   builderInspectorTabs,
@@ -19,7 +54,6 @@ import {
   toggleBuilderShellPanel,
   type BuilderBreakpointId,
   type BuilderInspectorTabId,
-  type BuilderSection,
   type BuilderSectionId
 } from "../components/websiteBuilderShellModel";
 import { clinicApiContext } from "../services/clinicApiContext";
@@ -27,41 +61,62 @@ import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type EditableModule = {
   id: string;
-  icon: string;
   label: string;
   isVisible: boolean;
   componentType: string;
   content: Record<string, string>;
 };
 
-const SECTION_ICON_MAP: Record<string, string> = {
-  hero: "🎯",
-  intro: "🏥",
-  slider: "🖼",
-  specialties: "🩺",
-  services: "📋",
-  doctors: "👨‍⚕️",
-  articles: "📰",
-  testimonials: "💬",
-  faq: "❓",
-  footer: "📍"
+const router = useRouter();
+const adminMenuOpen = ref(false);
+
+const SECTION_ICON_MAP: Record<string, Component> = {
+  hero: Sparkles,
+  intro: Building2,
+  slider: Images,
+  specialties: Stethoscope,
+  services: Stethoscope,
+  doctors: UserRoundCheck,
+  articles: FileText,
+  testimonials: MessageSquareQuote,
+  faq: HelpCircle,
+  footer: MapPin
+};
+
+const BREAKPOINT_ICON_MAP: Record<BuilderBreakpointId, Component> = {
+  desktop: Monitor,
+  tablet: Tablet,
+  mobile: Smartphone
+};
+
+const BREAKPOINT_LABEL_MAP: Record<BuilderBreakpointId, string> = {
+  desktop: "Máy tính",
+  tablet: "Máy tính bảng",
+  mobile: "Điện thoại"
+};
+
+const INSPECTOR_TAB_LABEL_MAP: Record<BuilderInspectorTabId, string> = {
+  brand: "Thương hiệu",
+  content: "Nội dung",
+  layout: "Bố cục",
+  advanced: "Nâng cao"
 };
 
 const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
   hero: {
-    title: "Phòng khám răng hàm mặt hiện đại tại Hà Đông",
-    subtitle: "8 bác sĩ chuyên khoa · Đã phục vụ 2.400+ khách hàng",
-    ctaLabel: "Đặt lịch ngay",
+    title: "Phòng khám Đa khoa & Răng Hàm Mặt chuẩn y khoa",
+    subtitle: "Đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm · Đặt lịch nhanh chỉ 60 giây",
+    ctaLabel: "Đặt lịch khám ngay",
     ctaUrl: "/booking",
-    badgeText: "Hôm nay 14:30",
-    imageAlt: "Bác sĩ và bệnh nhân tại phòng khám",
+    badgeText: "Sớm nhất hôm nay 14:30",
+    imageAlt: "Bác sĩ tư vấn cho bệnh nhân tại phòng khám",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px top · 48px sides",
-    layoutColumns: "2 columns",
-    stackOnMobile: "On",
+    layoutPadding: "56px trên · 48px hai bên",
+    layoutColumns: "2 cột trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: "#hero",
     analyticsEvent: "hero_cta_click",
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   },
   intro: {
     title: "Chăm sóc sức khỏe chủ động, chuẩn y khoa",
@@ -71,25 +126,25 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
     badgeText: "Sớm nhất hôm nay 14:30",
     imageAlt: "Bác sĩ tư vấn cho bệnh nhân tại phòng khám",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px top · 48px sides",
-    layoutColumns: "2 columns",
-    stackOnMobile: "On",
+    layoutPadding: "56px trên · 48px hai bên",
+    layoutColumns: "2 cột trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: "#intro",
     analyticsEvent: "intro_cta_click",
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   },
   services: {
-    title: "Dịch vụ nha khoa & chuyên khoa nổi bật",
+    title: "Dịch vụ chuyên khoa nổi bật",
     subtitle: "Quy trình chuẩn y khoa, minh bạch chi phí trước khi thực hiện.",
     ctaLabel: "Xem tất cả dịch vụ",
     ctaUrl: "/services",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px top · 48px sides",
-    layoutColumns: "3 cards on desktop",
-    stackOnMobile: "On",
+    layoutPadding: "56px trên · 48px hai bên",
+    layoutColumns: "3 thẻ trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: "#services",
     analyticsEvent: "services_view",
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   },
   doctors: {
     title: "Đội ngũ bác sĩ phụ trách",
@@ -97,12 +152,12 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
     ctaLabel: "Xem tất cả bác sĩ",
     ctaUrl: "/doctors",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px top · 48px sides",
-    layoutColumns: "4 cards on desktop",
-    stackOnMobile: "On",
+    layoutPadding: "56px trên · 48px hai bên",
+    layoutColumns: "4 thẻ trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: "#doctors",
     analyticsEvent: "doctors_view",
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   },
   articles: {
     title: "Bài viết & kiến thức sức khỏe",
@@ -110,12 +165,12 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
     ctaLabel: "Đọc thêm bài viết",
     ctaUrl: "/blog",
     layoutMaxWidth: "1180px",
-    layoutPadding: "56px top · 48px sides",
-    layoutColumns: "3 cards on desktop",
-    stackOnMobile: "On",
+    layoutPadding: "56px trên · 48px hai bên",
+    layoutColumns: "3 thẻ trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: "#articles",
     analyticsEvent: "articles_view",
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   }
 };
 
@@ -138,18 +193,18 @@ const loadedSettings = ref<WebsiteSettings | null>(null);
 const loadedHomePage = ref<WebsitePage | null>(null);
 const modules = ref<EditableModule[]>([]);
 const brandDraft = ref({
-  clinicTitle: mockTenant.clinicName,
+  clinicTitle: "Phòng khám Đa khoa An Tâm",
   seoDescription: "",
-  primaryColor: "#0e7c86",
-  secondaryColor: "#14b8a6",
+  primaryColor: "#0D9488",
+  secondaryColor: "#14B8A6",
   logoUrl: ""
 });
 const publishVersionLabel = ref("Bản nháp");
 
 const previewCanvasConfig: Record<BuilderBreakpointId, { label: string; width: number; minHeight: number }> = {
-  mobile: { label: "390 width", width: 390, minHeight: 760 },
-  tablet: { label: "768 width", width: 768, minHeight: 980 },
-  desktop: { label: "840 canvas", width: 840, minHeight: 1180 }
+  mobile: { label: "Khung 390px", width: 390, minHeight: 760 },
+  tablet: { label: "Khung 768px", width: 768, minHeight: 980 },
+  desktop: { label: "Khung 840px", width: 840, minHeight: 1180 }
 };
 
 const dataSource = computed<"api" | "mock">(() =>
@@ -161,7 +216,7 @@ const dataSource = computed<"api" | "mock">(() =>
     : "mock"
 );
 const sourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: MongoDB CMS" : "Dữ liệu mẫu offline"
+  dataSource.value === "api" ? "Nguồn: CMS trực tuyến" : "Dữ liệu mẫu cục bộ"
 );
 const sourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -173,14 +228,15 @@ const zoomScale = computed(() => {
 });
 
 const selectedModule = computed<EditableModule>(
-  () => modules.value.find((item) => item.id === selectedSectionId.value) ?? modules.value[0] ?? {
-    id: "hero",
-    icon: "🎯",
-    label: "Hero",
-    isVisible: true,
-    componentType: "HeroPrimary",
-    content: { ...DEFAULT_SECTION_CONTENT.hero }
-  }
+  () =>
+    modules.value.find((item) => item.id === selectedSectionId.value) ??
+    modules.value[0] ?? {
+      id: "hero",
+      label: "Khối giới thiệu đầu trang",
+      isVisible: true,
+      componentType: "HeroPrimary",
+      content: { ...DEFAULT_SECTION_CONTENT.hero }
+    }
 );
 
 const previewServices = computed(() => getBuilderPreviewServices());
@@ -196,12 +252,20 @@ const previewPageStyle = computed(() => ({
   width: `${activePreviewCanvas.value.width}px`,
   minHeight: `${activePreviewCanvas.value.minHeight}px`,
   transform: `scale(${zoomScale.value})`,
-  "--builder-preview-primary": brandDraft.value.primaryColor || "var(--color-brand-primary)",
-  "--builder-preview-accent": brandDraft.value.secondaryColor || "var(--color-brand-accent)"
+  "--builder-preview-primary": brandDraft.value.primaryColor || "var(--color-brand-primary, #0D9488)",
+  "--builder-preview-accent": brandDraft.value.secondaryColor || "var(--color-brand-accent, #14B8A6)"
 }));
 
 const isSectionRailCollapsed = computed(() => layoutState.value.isSectionRailCollapsed);
 const isPropertyPanelCollapsed = computed(() => layoutState.value.isPropertyPanelCollapsed);
+
+function getSectionIcon(sectionId: string): Component {
+  return SECTION_ICON_MAP[sectionId] ?? Layers;
+}
+
+function goBackToClinicAdmin() {
+  void router.push("/dashboard");
+}
 
 function defaultContentFor(moduleKey: string, label: string): Record<string, string> {
   const preset = DEFAULT_SECTION_CONTENT[moduleKey];
@@ -214,12 +278,12 @@ function defaultContentFor(moduleKey: string, label: string): Record<string, str
     ctaLabel: "Tìm hiểu thêm",
     ctaUrl: "/booking",
     layoutMaxWidth: "1180px",
-    layoutPadding: "48px top · 48px sides",
-    layoutColumns: "3 cards on desktop",
-    stackOnMobile: "On",
+    layoutPadding: "48px trên · 48px hai bên",
+    layoutColumns: "3 thẻ trên máy tính",
+    stackOnMobile: "Bật",
     anchorUrl: `#${moduleKey}`,
     analyticsEvent: `${moduleKey}_view`,
-    searchIndexing: "Visible"
+    searchIndexing: "Cho phép"
   };
 }
 
@@ -228,20 +292,19 @@ function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
   loadedHomePage.value = homePage;
 
   brandDraft.value = {
-    clinicTitle: settings.seoMeta.title || mockTenant.clinicName,
+    clinicTitle: settings.seoMeta.title || "Phòng khám Đa khoa An Tâm",
     seoDescription: settings.seoMeta.description || "",
-    primaryColor: settings.brandColors.primary?.startsWith("#") ? settings.brandColors.primary : "#0e7c86",
+    primaryColor: settings.brandColors.primary?.startsWith("#") ? settings.brandColors.primary : "#0D9488",
     secondaryColor:
       settings.brandColors.secondary?.startsWith("#")
         ? settings.brandColors.secondary
         : settings.brandColors.accent?.startsWith("#")
           ? settings.brandColors.accent
-          : "#14b8a6",
+          : "#14B8A6",
     logoUrl: settings.logoUrl ?? ""
   };
 
-  publishVersionLabel.value =
-    homePage.publishStatus === "published" ? "Đã xuất bản" : "Bản nháp";
+  publishVersionLabel.value = homePage.publishStatus === "published" ? "Đã xuất bản" : "Bản nháp";
 
   const sectionByKey = new Map<string, WebsitePageSection>();
   for (const sec of homePage.sections) {
@@ -258,13 +321,12 @@ function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
           isEnabled: sec.isVisible
         }));
 
-  // Đảm bảo section trong homePage cũng hiện diện để người dùng sửa được nội dung hero/intro
   const mergedKeys = new Set(baseModules.map((m) => m.moduleKey));
   const extraPageModules: WebsiteHomepageModule[] = homePage.sections
     .filter((sec) => !mergedKeys.has(sec.sectionKey))
     .map((sec, idx) => ({
       moduleKey: sec.sectionKey,
-      label: sec.sectionKey === "hero" ? "Hero Banner" : sec.sectionKey,
+      label: sec.sectionKey === "hero" ? "Banner đầu trang" : sec.sectionKey,
       order: idx === 0 && sec.sectionKey === "hero" ? 0 : baseModules.length + idx + 1,
       isEnabled: true
     }));
@@ -276,7 +338,6 @@ function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
     const defaults = defaultContentFor(mod.moduleKey, mod.label);
     return {
       id: mod.moduleKey,
-      icon: SECTION_ICON_MAP[mod.moduleKey] ?? "🧩",
       label: mod.label,
       isVisible: mod.isEnabled,
       componentType:
@@ -304,7 +365,7 @@ async function loadBuilder() {
     ]);
     hydrateBuilderState(snapshot.settings, homePage);
   } catch (error) {
-    builderError.value = error instanceof Error ? error.message : "Không tải được Website Builder từ CMS.";
+    builderError.value = error instanceof Error ? error.message : "Không tải được dữ liệu Thiết kế Website.";
   } finally {
     loading.value = false;
   }
@@ -327,7 +388,7 @@ function moveSection(sectionId: string, direction: "up" | "down") {
     .filter((item): item is EditableModule => Boolean(item));
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = null;
-  builderActionStatus.value = `Đã di chuyển khối ${sectionId} (${direction}). Bấm 'Lưu nháp' hoặc 'Publish' để đồng bộ MongoDB.`;
+  builderActionStatus.value = `Đã di chuyển khối ${direction === "up" ? "lên trên" : "xuống dưới"}. Bấm "Lưu nháp" hoặc "Xuất bản" để lưu.`;
 }
 
 function handleDragStart(sectionId: string) {
@@ -351,7 +412,7 @@ function handleDrop(targetSectionId: string) {
   const [moved] = list.splice(fromIndex, 1);
   list.splice(toIndex, 0, moved);
   modules.value = list;
-  builderActionStatus.value = `Đã sắp xếp lại vị trí khối '${moved.label}'. Bấm 'Lưu nháp' hoặc 'Publish' để lưu.`;
+  builderActionStatus.value = `Đã sắp xếp lại vị trí khối "${moved.label}". Bấm "Lưu nháp" hoặc "Xuất bản" để lưu.`;
 }
 
 function toggleSectionVisibility(sectionId: string) {
@@ -362,7 +423,7 @@ function toggleSectionVisibility(sectionId: string) {
   target.isVisible = !target.isVisible;
   selectedSectionId.value = sectionId;
   openSectionMenuId.value = null;
-  builderActionStatus.value = `Khối '${target.label}' đã ${target.isVisible ? "bật hiển thị" : "ẩn"} trong draft.`;
+  builderActionStatus.value = `Khối "${target.label}" đã ${target.isVisible ? "bật hiển thị" : "tạm ẩn"} trong bản nháp.`;
 }
 
 function addCustomSection() {
@@ -371,7 +432,6 @@ function addCustomSection() {
   const label = `Khối nội dung ${index}`;
   modules.value.push({
     id: newKey,
-    icon: "🧩",
     label,
     isVisible: true,
     componentType: "TextBlock",
@@ -379,7 +439,7 @@ function addCustomSection() {
   });
   selectedSectionId.value = newKey;
   activeTab.value = "content";
-  builderActionStatus.value = `Đã thêm '${label}'. Chỉnh nội dung ở Inspector và bấm Lưu/Publish.`;
+  builderActionStatus.value = `Đã thêm "${label}". Chỉnh nội dung ở bảng thuộc tính bên phải rồi bấm Lưu nháp hoặc Xuất bản.`;
 }
 
 function toggleSectionMenu(sectionId: string) {
@@ -390,9 +450,11 @@ function toggleSectionMenu(sectionId: string) {
 function toggleSectionFieldFlag(key: "stackOnMobile" | "searchIndexing") {
   const mod = selectedModule.value;
   if (key === "stackOnMobile") {
-    mod.content.stackOnMobile = mod.content.stackOnMobile === "Off" ? "On" : "Off";
+    const isOff = mod.content.stackOnMobile === "Tắt" || mod.content.stackOnMobile === "Off";
+    mod.content.stackOnMobile = isOff ? "Bật" : "Tắt";
   } else {
-    mod.content.searchIndexing = mod.content.searchIndexing === "Hidden" ? "Visible" : "Hidden";
+    const isHidden = mod.content.searchIndexing === "Ẩn" || mod.content.searchIndexing === "Hidden";
+    mod.content.searchIndexing = isHidden ? "Cho phép" : "Ẩn";
   }
 }
 
@@ -431,16 +493,16 @@ async function persistDraft(publishStatus: "draft" | "published") {
     faviconUrl: base?.faviconUrl ?? null,
     brandColors: {
       ...(base?.brandColors ?? {}),
-      primary: brandDraft.value.primaryColor.trim() || "#0e7c86",
-      secondary: brandDraft.value.secondaryColor.trim() || "#14b8a6",
-      accent: brandDraft.value.secondaryColor.trim() || "#14b8a6"
+      primary: brandDraft.value.primaryColor.trim() || "#0D9488",
+      secondary: brandDraft.value.secondaryColor.trim() || "#14B8A6",
+      accent: brandDraft.value.secondaryColor.trim() || "#14B8A6"
     },
     contactInfo: base?.contactInfo ?? { phone: null, email: null, address: null, mapUrl: null },
     socialLinks: base?.socialLinks ?? {},
     seoMeta: {
-      title: brandDraft.value.clinicTitle.trim() || mockTenant.clinicName,
+      title: brandDraft.value.clinicTitle.trim() || "Phòng khám Đa khoa MediCare",
       description: brandDraft.value.seoDescription.trim() || base?.seoMeta.description || "",
-      keywords: base?.seoMeta.keywords ?? ["clinic", "booking"],
+      keywords: base?.seoMeta.keywords ?? ["phòng khám", "đặt lịch khám"],
       ogImageUrl: base?.seoMeta.ogImageUrl ?? null
     },
     customDomain: base?.customDomain ?? null,
@@ -465,9 +527,9 @@ async function handleSaveDraft() {
   try {
     const currentStatus = loadedHomePage.value?.publishStatus === "published" ? "published" : "draft";
     await persistDraft(currentStatus);
-    builderActionStatus.value = `Đã lưu thay đổi vào MongoDB (${new Date().toLocaleTimeString("vi-VN")}).`;
+    builderActionStatus.value = `Đã lưu bản nháp lúc ${new Date().toLocaleTimeString("vi-VN")}.`;
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Không lưu được Website Builder.";
+    const msg = error instanceof Error ? error.message : "Không lưu được Thiết kế Website.";
     if (msg.includes("409")) {
       conflictMessage.value = msg;
     } else {
@@ -485,7 +547,7 @@ async function handlePublish() {
   try {
     await persistDraft("published");
     const published = await websiteSettingsClient.publishWebsite();
-    publishVersionLabel.value = `Live · ${published.version}`;
+    publishVersionLabel.value = `Đang hiển thị · ${published.version}`;
     builderActionStatus.value = `Đã xuất bản phiên bản ${published.version} lên Website công khai lúc ${new Date(published.publishedAt || Date.now()).toLocaleTimeString("vi-VN")}.`;
   } catch (error) {
     builderError.value = error instanceof Error ? error.message : "Không xuất bản được website.";
@@ -499,25 +561,107 @@ async function handlePreview() {
   try {
     await persistDraft(loadedHomePage.value?.publishStatus === "published" ? "published" : "draft");
   } catch {
-    // Vẫn mở tab Preview ngay cả khi server offline để kiểm tra local
+    // Vẫn mở tab xem trước để kiểm tra giao diện cục bộ
   }
-  const previewUrl = import.meta.env.VITE_PUBLIC_WEB_URL ?? "http://localhost:5173";
-  window.open(previewUrl, "_blank", "noopener,noreferrer");
-  builderActionStatus.value = `Đã mở trang Public Website Preview tại ${previewUrl}.`;
+  window.open(publicWebsitePreviewUrl, "_blank", "noopener,noreferrer");
+  builderActionStatus.value = `Đã mở Website thực tế tại ${publicWebsitePreviewUrl}.`;
 }
 </script>
 
 <template>
   <section class="builder-shell" aria-labelledby="builder-shell-title">
+    <!-- Thanh điều hướng quản trị cố định chống kẹt màn hình -->
+    <nav class="builder-admin-bar" aria-label="Điều hướng Quản trị Phòng khám">
+      <div class="builder-admin-bar__left">
+        <button class="admin-back-btn" type="button" @click="goBackToClinicAdmin">
+          <ArrowLeft :size="16" :stroke-width="2.2" aria-hidden="true" />
+          <span>Quay lại Quản trị Phòng khám</span>
+        </button>
+
+        <span class="bar-divider" aria-hidden="true"></span>
+
+        <ol class="builder-breadcrumb" aria-label="Đường dẫn trang">
+          <li>
+            <RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink>
+          </li>
+          <li aria-hidden="true" class="crumb-sep">
+            <ChevronRight :size="14" />
+          </li>
+          <li aria-current="page">Thiết kế Website</li>
+        </ol>
+      </div>
+
+      <div class="builder-admin-bar__right">
+        <button
+          class="admin-drawer-btn"
+          type="button"
+          :aria-expanded="adminMenuOpen"
+          aria-controls="builder-admin-drawer"
+          @click="adminMenuOpen = !adminMenuOpen"
+        >
+          <Menu :size="16" :stroke-width="2" aria-hidden="true" />
+          <span>Menu Quản trị</span>
+        </button>
+
+        <a
+          class="admin-external-btn"
+          :href="publicWebsitePreviewUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLink :size="15" :stroke-width="2" aria-hidden="true" />
+          <span>Xem Website thực tế</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Ngăn kéo Menu Quản trị cho phép chuyển nhanh sang bất kỳ mục nào của Clinic Admin -->
+    <div v-if="adminMenuOpen" class="drawer-backdrop" aria-hidden="true" @click="adminMenuOpen = false"></div>
+    <aside
+      id="builder-admin-drawer"
+      class="admin-drawer"
+      :class="{ 'is-open': adminMenuOpen }"
+      aria-label="Danh mục Quản trị Phòng khám"
+    >
+      <div class="admin-drawer__head">
+        <div class="drawer-brand">
+          <span class="drawer-brand__mark" aria-hidden="true">
+            <HeartPulse :size="16" :stroke-width="2.2" />
+          </span>
+          <strong>Quản trị Phòng khám</strong>
+        </div>
+        <button class="drawer-close-btn" type="button" aria-label="Đóng Menu Quản trị" @click="adminMenuOpen = false">
+          <X :size="18" />
+        </button>
+      </div>
+
+      <div class="admin-drawer__nav">
+        <div v-for="group in clinicAdminNavGroups" :key="group.id" class="drawer-group">
+          <p v-if="group.title" class="drawer-group__title">{{ group.title }}</p>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.to"
+            class="drawer-link"
+            :to="item.to"
+            @click="adminMenuOpen = false"
+          >
+            <component :is="item.icon" :size="16" :stroke-width="1.9" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Thanh công cụ Thiết kế Website -->
     <header class="builder-topbar">
       <div class="tenant-switcher">
-        <span aria-hidden="true">🏥</span>
+        <Building2 :size="16" class="tenant-icon" aria-hidden="true" />
         <strong>{{ brandDraft.clinicTitle }}</strong>
         <StatusPill :label="sourceLabel" :tone="sourceTone" />
       </div>
 
-      <div class="builder-topbar__center" aria-label="Preview controls">
-        <div class="breakpoint-switcher" role="group" aria-label="Breakpoint preview">
+      <div class="builder-topbar__center" aria-label="Chế độ xem theo thiết bị">
+        <div class="breakpoint-switcher" role="group" aria-label="Chọn kích thước màn hình xem trước">
           <button
             v-for="breakpoint in builderBreakpoints"
             :key="breakpoint.id"
@@ -525,8 +669,8 @@ async function handlePreview() {
             :class="{ 'is-active': activeBreakpoint === breakpoint.id }"
             @click="activeBreakpoint = breakpoint.id"
           >
-            <span aria-hidden="true">{{ breakpoint.icon }}</span>
-            {{ breakpoint.label }}
+            <component :is="BREAKPOINT_ICON_MAP[breakpoint.id]" :size="15" aria-hidden="true" />
+            <span>{{ BREAKPOINT_LABEL_MAP[breakpoint.id] }}</span>
           </button>
         </div>
       </div>
@@ -537,22 +681,27 @@ async function handlePreview() {
           {{ publishVersionLabel }}
         </span>
         <button class="secondary-action" type="button" :disabled="saving || publishing" @click="handleSaveDraft">
-          {{ saving ? "Đang lưu..." : "💾 Lưu nháp" }}
+          <Save :size="14" aria-hidden="true" />
+          <span>{{ saving ? "Đang lưu..." : "Lưu nháp" }}</span>
         </button>
-        <button class="secondary-action" type="button" @click="handlePreview">👁 Preview</button>
+        <button class="secondary-action" type="button" @click="handlePreview">
+          <Eye :size="14" aria-hidden="true" />
+          <span>Xem trước</span>
+        </button>
         <button class="primary-action" type="button" :disabled="saving || publishing" @click="handlePublish">
-          {{ publishing ? "Đang xuất bản..." : "🚀 Publish" }}
+          <Rocket :size="14" aria-hidden="true" />
+          <span>{{ publishing ? "Đang xuất bản..." : "Xuất bản" }}</span>
         </button>
       </div>
     </header>
 
-    <section v-if="conflictMessage" class="builder-conflict-banner" aria-label="Website Builder conflict 409">
+    <section v-if="conflictMessage" class="builder-conflict-banner" aria-label="Cảnh báo xung đột phiên bản">
       <span class="builder-conflict-banner__icon" aria-hidden="true">!</span>
       <div>
         <strong>Phát hiện xung đột phiên bản (409)</strong>
         <p>{{ conflictMessage }}</p>
       </div>
-      <button type="button" @click="loadBuilder">Refresh</button>
+      <button type="button" @click="loadBuilder">Tải lại dữ liệu</button>
     </section>
 
     <p v-if="builderError" class="builder-error-banner" role="alert">{{ builderError }}</p>
@@ -564,21 +713,25 @@ async function handlePreview() {
         'is-property-panel-collapsed': isPropertyPanelCollapsed
       }"
     >
-      <aside class="section-rail" :aria-label="isSectionRailCollapsed ? 'Collapsed website sections' : 'Website sections'">
+      <aside class="section-rail" :aria-label="isSectionRailCollapsed ? 'Danh sách khối nội dung đang thu gọn' : 'Danh sách khối nội dung'">
         <header>
-          <h2 id="builder-shell-title" :class="{ 'is-visually-hidden': isSectionRailCollapsed }">Sections</h2>
+          <h2 id="builder-shell-title" :class="{ 'is-visually-hidden': isSectionRailCollapsed }">Khối nội dung</h2>
           <button
             class="panel-collapse-button"
             type="button"
-            :aria-label="isSectionRailCollapsed ? 'Expand sections panel' : 'Collapse sections panel'"
+            :aria-label="isSectionRailCollapsed ? 'Mở rộng danh sách khối' : 'Thu gọn danh sách khối'"
             :aria-expanded="!isSectionRailCollapsed"
             @click="toggleSectionRail"
           >
-            {{ isSectionRailCollapsed ? "→" : "←" }}
+            <PanelLeftOpen v-if="isSectionRailCollapsed" :size="16" />
+            <PanelLeftClose v-else :size="16" />
           </button>
-          <button v-if="!isSectionRailCollapsed" type="button" @click="addCustomSection">+ Thêm</button>
+          <button v-if="!isSectionRailCollapsed" class="add-section-btn" type="button" @click="addCustomSection">
+            <Plus :size="14" aria-hidden="true" />
+            <span>Thêm khối</span>
+          </button>
         </header>
-        <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Sections</div>
+        <div v-if="isSectionRailCollapsed" class="collapsed-panel-label" aria-hidden="true">Khối nội dung</div>
         <div v-else class="section-list">
           <article
             v-for="(section, index) in modules"
@@ -590,29 +743,33 @@ async function handlePreview() {
             @dragover.prevent
             @drop="handleDrop(section.id)"
           >
-            <span class="drag-handle" aria-hidden="true" title="Kéo để sắp xếp">⋮⋮</span>
-            <span aria-hidden="true">{{ section.icon }}</span>
+            <span class="drag-handle" aria-hidden="true" title="Kéo để sắp xếp thứ tự">
+              <GripVertical :size="14" />
+            </span>
+            <component :is="getSectionIcon(section.id)" :size="15" class="section-icon" aria-hidden="true" />
             <button class="section-select-button" type="button" @click="selectSection(section.id)">
               <strong>{{ section.label }}</strong>
             </button>
             <button
               class="visibility-toggle-button"
               type="button"
-              :aria-label="`${section.isVisible ? 'Hide' : 'Show'} ${section.label} section`"
+              :aria-label="`${section.isVisible ? 'Ẩn' : 'Hiển thị'} khối ${section.label}`"
               :aria-pressed="section.isVisible"
+              :title="section.isVisible ? 'Đang hiển thị (bấm để ẩn)' : 'Đang ẩn (bấm để hiển thị)'"
               @click="toggleSectionVisibility(section.id)"
             >
-              <span aria-hidden="true">{{ section.isVisible ? "👁" : "—" }}</span>
+              <Eye v-if="section.isVisible" :size="14" />
+              <EyeOff v-else :size="14" />
             </button>
             <div class="section-kebab">
               <button
                 class="section-kebab__trigger"
                 type="button"
-                :aria-label="`Section actions for ${section.label}`"
+                :aria-label="`Tùy chọn cho khối ${section.label}`"
                 :aria-expanded="openSectionMenuId === section.id"
                 @click="toggleSectionMenu(section.id)"
               >
-                ⋮
+                <MoreVertical :size="14" />
               </button>
               <div v-if="openSectionMenuId === section.id" class="section-kebab__menu" role="menu">
                 <button
@@ -621,7 +778,7 @@ async function handlePreview() {
                   :disabled="index === 0"
                   @click="moveSection(section.id, 'up')"
                 >
-                  Move up
+                  Di chuyển lên
                 </button>
                 <button
                   type="button"
@@ -629,7 +786,7 @@ async function handlePreview() {
                   :disabled="index === modules.length - 1"
                   @click="moveSection(section.id, 'down')"
                 >
-                  Move down
+                  Di chuyển xuống
                 </button>
               </div>
             </div>
@@ -637,10 +794,10 @@ async function handlePreview() {
         </div>
       </aside>
 
-      <main class="canvas-stage" aria-label="Live preview canvas">
+      <main class="canvas-stage" aria-label="Khung xem trước trực tiếp">
         <div class="canvas-stage__toolbar">
-          <span>{{ activeBreakpoint.charAt(0).toUpperCase() + activeBreakpoint.slice(1) }} · {{ activePreviewCanvas.label }}</span>
-          <div class="zoom-switcher" role="group" aria-label="Canvas zoom">
+          <span>{{ BREAKPOINT_LABEL_MAP[activeBreakpoint] }} · {{ activePreviewCanvas.label }}</span>
+          <div class="zoom-switcher" role="group" aria-label="Tỷ lệ thu phóng">
             <button
               v-for="zoom in builderZoomLevels"
               :key="zoom"
@@ -648,19 +805,22 @@ async function handlePreview() {
               :class="{ 'is-active': activeZoom === zoom }"
               @click="activeZoom = zoom"
             >
-              {{ zoom }}
+              {{ zoom === "Fit" ? "Vừa khung" : zoom }}
             </button>
           </div>
         </div>
 
         <div class="preview-viewport" :class="{ 'is-fit': activeZoom === 'Fit' }" :style="previewViewportStyle">
-          <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Live preview">
+          <article class="preview-page" :style="previewPageStyle" role="document" aria-label="Bản xem trước trang chủ">
             <header class="preview-page__nav">
-              <strong>✚ {{ brandDraft.clinicTitle }}</strong>
-              <button type="button" @click="selectSection('hero')">Đặt lịch</button>
+              <strong class="preview-brand-name">
+                <HeartPulse :size="16" aria-hidden="true" />
+                <span>{{ brandDraft.clinicTitle }}</span>
+              </strong>
+              <button type="button" @click="selectSection('hero')">Đặt lịch khám</button>
             </header>
 
-            <p v-if="loading" class="preview-loading">Đang đồng bộ cấu trúc trang chủ từ MongoDB...</p>
+            <p v-if="loading" class="preview-loading">Đang đồng bộ cấu trúc trang chủ từ hệ thống...</p>
 
             <template v-else v-for="mod in modules" :key="mod.id">
               <section
@@ -669,10 +829,13 @@ async function handlePreview() {
                 :class="{ 'is-selected': selectedSectionId === mod.id }"
                 @click="selectSection(mod.id)"
               >
-                <span class="time-pill">🕐 {{ mod.content.badgeText || "Hôm nay 14:30" }}</span>
+                <span class="time-pill">
+                  <Clock :size="12" aria-hidden="true" />
+                  <span>{{ mod.content.badgeText || "Sớm nhất hôm nay 14:30" }}</span>
+                </span>
                 <h2>{{ mod.content.title || mod.label }}</h2>
                 <p>{{ mod.content.subtitle }}</p>
-                <button type="button">{{ mod.content.ctaLabel || "Đặt lịch ngay" }} →</button>
+                <button type="button">{{ mod.content.ctaLabel || "Đặt lịch khám ngay" }} →</button>
               </section>
 
               <section
@@ -683,9 +846,11 @@ async function handlePreview() {
               >
                 <h2>{{ mod.content.title || mod.label }}</h2>
                 <p class="preview-sub">{{ mod.content.subtitle }}</p>
-                <div>
+                <div class="preview-service-grid">
                   <article v-for="service in previewServices" :key="service.label">
-                    <span aria-hidden="true">{{ service.icon }}</span>
+                    <span class="preview-service-icon" aria-hidden="true">
+                      <Stethoscope :size="16" />
+                    </span>
                     <strong>{{ service.label }}</strong>
                   </article>
                 </div>
@@ -697,7 +862,7 @@ async function handlePreview() {
                 :class="{ 'is-selected': selectedSectionId === mod.id }"
                 @click="selectSection(mod.id)"
               >
-                <small>{{ mod.icon }} {{ mod.label }}</small>
+                <small>{{ mod.label }}</small>
                 <h2>{{ mod.content.title || mod.label }}</h2>
                 <p>{{ mod.content.subtitle }}</p>
               </section>
@@ -706,9 +871,9 @@ async function handlePreview() {
         </div>
       </main>
 
-      <aside class="property-panel" :aria-label="isPropertyPanelCollapsed ? 'Collapsed section properties' : 'Section properties'">
+      <aside class="property-panel" :aria-label="isPropertyPanelCollapsed ? 'Bảng thuộc tính đang thu gọn' : 'Thuộc tính khối nội dung'">
         <div class="property-panel__header">
-          <div v-if="!isPropertyPanelCollapsed" class="property-tabs" role="tablist" aria-label="Property tabs">
+          <div v-if="!isPropertyPanelCollapsed" class="property-tabs" role="tablist" aria-label="Nhóm thuộc tính">
             <button
               v-for="tab in builderInspectorTabs"
               :key="tab.id"
@@ -718,132 +883,133 @@ async function handlePreview() {
               :class="{ 'is-active': activeTab === tab.id }"
               @click="activeTab = tab.id"
             >
-              {{ tab.label }}
+              {{ INSPECTOR_TAB_LABEL_MAP[tab.id] }}
             </button>
           </div>
           <button
             class="panel-collapse-button"
             type="button"
-            :aria-label="isPropertyPanelCollapsed ? 'Expand properties panel' : 'Collapse properties panel'"
+            :aria-label="isPropertyPanelCollapsed ? 'Mở rộng bảng thuộc tính' : 'Thu gọn bảng thuộc tính'"
             :aria-expanded="!isPropertyPanelCollapsed"
             @click="togglePropertyPanel"
           >
-            {{ isPropertyPanelCollapsed ? "←" : "→" }}
+            <PanelRightOpen v-if="isPropertyPanelCollapsed" :size="16" />
+            <PanelRightClose v-else :size="16" />
           </button>
         </div>
 
-        <div v-if="isPropertyPanelCollapsed" class="collapsed-panel-label" aria-hidden="true">Properties</div>
+        <div v-if="isPropertyPanelCollapsed" class="collapsed-panel-label" aria-hidden="true">Thuộc tính</div>
         <div v-else class="property-content">
-          <p class="property-kicker">{{ selectedModule.label.toUpperCase() }} · {{ activeTab.toUpperCase() }}</p>
+          <p class="property-kicker">{{ selectedModule.label }} · {{ INSPECTOR_TAB_LABEL_MAP[activeTab] }}</p>
 
           <template v-if="activeTab === 'brand'">
             <label class="property-field">
-              <span>Tên phòng khám (SEO Title)</span>
+              <span>Tên phòng khám (Tiêu đề trang)</span>
               <input v-model="brandDraft.clinicTitle" type="text" />
             </label>
             <label class="property-field">
               <span>Mô tả SEO</span>
-              <textarea v-model="brandDraft.seoDescription" rows="2" />
+              <textarea v-model="brandDraft.seoDescription" rows="2" placeholder="Mô tả ngắn hiển thị trên công cụ tìm kiếm..." />
             </label>
             <label class="property-field">
-              <span>Primary color</span>
+              <span>Màu thương hiệu chính</span>
               <div class="color-edit-row">
                 <input v-model="brandDraft.primaryColor" type="color" class="color-picker" />
                 <input v-model="brandDraft.primaryColor" type="text" />
               </div>
             </label>
             <label class="property-field">
-              <span>Secondary / Accent color</span>
+              <span>Màu nhấn phụ</span>
               <div class="color-edit-row">
                 <input v-model="brandDraft.secondaryColor" type="color" class="color-picker" />
                 <input v-model="brandDraft.secondaryColor" type="text" />
               </div>
             </label>
             <label class="property-field">
-              <span>Logo URL</span>
+              <span>Đường dẫn Logo</span>
               <input v-model="brandDraft.logoUrl" type="text" placeholder="/assets/logo.svg" />
             </label>
           </template>
 
           <template v-else-if="activeTab === 'content'">
             <label class="property-field">
-              <span>Tên khối (Sidebar label)</span>
+              <span>Tên khối hiển thị</span>
               <input v-model="selectedModule.label" type="text" />
             </label>
             <label class="property-field">
-              <span>Tiêu đề chính (Headline / Title)</span>
+              <span>Tiêu đề chính</span>
               <textarea v-model="selectedModule.content.title" rows="2" />
             </label>
             <label class="property-field">
-              <span>Mô tả phụ (Subtitle)</span>
+              <span>Mô tả phụ</span>
               <textarea v-model="selectedModule.content.subtitle" rows="3" />
             </label>
             <label class="property-field">
-              <span>Nhãn nút CTA</span>
+              <span>Nhãn nút hành động (CTA)</span>
               <input v-model="selectedModule.content.ctaLabel" type="text" />
             </label>
             <label class="property-field">
-              <span>Đường dẫn CTA URL</span>
-              <input v-model="selectedModule.content.ctaUrl" type="url" />
+              <span>Đường dẫn nút hành động</span>
+              <input v-model="selectedModule.content.ctaUrl" type="text" />
             </label>
             <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
-              <span>Badge nổi bật</span>
+              <span>Nhãn nổi bật</span>
               <input v-model="selectedModule.content.badgeText" type="text" />
             </label>
             <label v-if="selectedModule.id === 'hero' || selectedModule.id === 'intro'" class="property-field">
-              <span>Alt text hình ảnh (a11y)</span>
+              <span>Mô tả hình ảnh (hỗ trợ tiếp cận)</span>
               <input v-model="selectedModule.content.imageAlt" type="text" />
             </label>
           </template>
 
           <template v-else-if="activeTab === 'layout'">
             <label class="property-field">
-              <span>Max content width</span>
+              <span>Chiều rộng nội dung tối đa</span>
               <input v-model="selectedModule.content.layoutMaxWidth" type="text" />
             </label>
             <label class="property-field">
-              <span>Section padding</span>
+              <span>Khoảng đệm khối</span>
               <input v-model="selectedModule.content.layoutPadding" type="text" />
             </label>
             <label class="property-field">
-              <span>Column layout</span>
+              <span>Bố cục cột</span>
               <input v-model="selectedModule.content.layoutColumns" type="text" />
             </label>
             <div class="property-field">
-              <span>Stack on mobile</span>
+              <span>Xếp dọc trên điện thoại</span>
               <button
                 type="button"
                 class="toggle-field"
                 @click="toggleSectionFieldFlag('stackOnMobile')"
               >
-                <span>{{ selectedModule.content.stackOnMobile || "On" }}</span>
-                <i :class="{ 'is-on': selectedModule.content.stackOnMobile !== 'Off' }" aria-hidden="true"></i>
+                <span>{{ selectedModule.content.stackOnMobile === "Off" || selectedModule.content.stackOnMobile === "Tắt" ? "Tắt" : "Bật" }}</span>
+                <i :class="{ 'is-on': selectedModule.content.stackOnMobile !== 'Off' && selectedModule.content.stackOnMobile !== 'Tắt' }" aria-hidden="true"></i>
               </button>
             </div>
           </template>
 
           <template v-else>
             <label class="property-field">
-              <span>Anchor URL</span>
+              <span>Đường dẫn neo (#anchor)</span>
               <input v-model="selectedModule.content.anchorUrl" type="text" />
             </label>
             <label class="property-field">
-              <span>Analytics event</span>
+              <span>Sự kiện thống kê</span>
               <input v-model="selectedModule.content.analyticsEvent" type="text" />
             </label>
             <label class="property-field">
               <span>Ghi chú cấu hình nâng cao</span>
-              <textarea v-model="selectedModule.content.customNote" rows="2" placeholder="Ghi chú nội bộ..." />
+              <textarea v-model="selectedModule.content.customNote" rows="2" placeholder="Ghi chú nội bộ cho đội vận hành..." />
             </label>
             <div class="property-field">
-              <span>Search indexing</span>
+              <span>Cho phép công cụ tìm kiếm lập chỉ mục</span>
               <button
                 type="button"
                 class="toggle-field"
                 @click="toggleSectionFieldFlag('searchIndexing')"
               >
-                <span>{{ selectedModule.content.searchIndexing || "Visible" }}</span>
-                <i :class="{ 'is-on': selectedModule.content.searchIndexing !== 'Hidden' }" aria-hidden="true"></i>
+                <span>{{ selectedModule.content.searchIndexing === "Hidden" || selectedModule.content.searchIndexing === "Ẩn" ? "Ẩn" : "Cho phép" }}</span>
+                <i :class="{ 'is-on': selectedModule.content.searchIndexing !== 'Hidden' && selectedModule.content.searchIndexing !== 'Ẩn' }" aria-hidden="true"></i>
               </button>
             </div>
           </template>
@@ -854,7 +1020,7 @@ async function handlePreview() {
     <footer class="builder-footer">
       <span role="status" aria-live="polite">
         <i aria-hidden="true"></i>
-        {{ builderActionStatus || "Chỉnh sửa section ở Inspector và bấm 'Lưu nháp' hoặc 'Publish' để đồng bộ Public Web." }}
+        {{ builderActionStatus || 'Chỉnh sửa nội dung từng khối ở bảng thuộc tính bên phải, sau đó bấm "Lưu nháp" hoặc "Xuất bản".' }}
       </span>
       <strong>{{ modules.filter((m) => m.isVisible).length }}/{{ modules.length }} khối đang hiển thị</strong>
     </footer>
@@ -866,20 +1032,240 @@ async function handlePreview() {
   min-width: 0;
   min-height: 100vh;
   display: grid;
-  grid-template-rows: 56px auto minmax(0, 1fr) 32px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  grid-template-rows: auto auto auto minmax(0, 1fr) 36px;
+  background: var(--color-surface-page, #F8FAFC);
+  color: var(--color-text-primary, #0F172A);
 }
 
+/* Thanh điều hướng quản trị cố định chống mất menu */
+.builder-admin-bar {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #0F172A;
+  color: #F8FAFC;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.builder-admin-bar__left,
+.builder-admin-bar__right {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-back-btn {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #0D9488;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.admin-back-btn:hover {
+  background: #0F766E;
+}
+
+.bar-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.builder-breadcrumb {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.builder-breadcrumb a {
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.builder-breadcrumb a:hover {
+  color: #FFFFFF;
+}
+
+.crumb-sep {
+  display: inline-flex;
+  color: #64748B;
+}
+
+.builder-breadcrumb li[aria-current="page"] {
+  color: #FFFFFF;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-drawer-btn,
+.admin-external-btn {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 9px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #F8FAFC;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.admin-drawer-btn:hover,
+.admin-external-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.admin-external-btn {
+  border-color: rgba(45, 212, 191, 0.35);
+  color: #5EEAD4;
+}
+
+/* Ngăn kéo Menu Quản trị */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.admin-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 70;
+  width: min(290px, 86vw);
+  display: flex;
+  flex-direction: column;
+  background: #0F172A;
+  color: #F8FAFC;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.45);
+  transform: translateX(-100%);
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  overflow-y: auto;
+}
+
+.admin-drawer.is-open {
+  transform: translateX(0);
+}
+
+.admin-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drawer-brand__mark {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #0D9488;
+  color: #FFFFFF;
+}
+
+.drawer-close-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #E2E8F0;
+  cursor: pointer;
+}
+
+.admin-drawer__nav {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}
+
+.drawer-group {
+  display: grid;
+  gap: 3px;
+}
+
+.drawer-group__title {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  color: #64748B;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.drawer-link {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #CBD5E1;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.drawer-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+.drawer-link.router-link-active {
+  background: #0D9488;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+/* Thanh công cụ Builder */
 .builder-topbar {
   min-width: 0;
+  min-height: 58px;
   display: grid;
   grid-template-columns: minmax(220px, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 0 16px;
-  background: var(--color-surface-elevated);
+  gap: 14px;
+  border-bottom: 1px solid var(--color-border-subtle, #E2E8F0);
+  padding: 8px 16px;
+  background: var(--color-surface-elevated, #FFFFFF);
 }
 
 .tenant-switcher,
@@ -898,18 +1284,25 @@ async function handlePreview() {
 
 .tenant-switcher {
   gap: 8px;
-  border-radius: 8px;
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  border-radius: 10px;
   padding: 6px 10px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: #F8FAFC;
+  color: var(--color-text-primary, #0F172A);
+}
+
+.tenant-icon {
+  color: #0D9488;
+  flex: 0 0 auto;
 }
 
 .tenant-switcher strong {
-  max-width: 220px;
+  max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+  font-weight: 700;
 }
 
 .builder-topbar__center {
@@ -919,19 +1312,20 @@ async function handlePreview() {
 
 .breakpoint-switcher,
 .zoom-switcher {
-  border-radius: 8px;
-  padding: 4px;
-  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle, #E2E8F0);
+  border-radius: 10px;
+  padding: 3px;
+  background: #F1F5F9;
 }
 
 .breakpoint-switcher button,
 .zoom-switcher button {
-  min-height: 28px;
+  min-height: 30px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   padding: 0 12px;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-secondary, #475569);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -945,56 +1339,72 @@ async function handlePreview() {
 
 .breakpoint-switcher button.is-active,
 .zoom-switcher button.is-active {
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  box-shadow: var(--shadow-button);
+  background: #FFFFFF;
+  color: #0F766E;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .builder-actions {
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .draft-pill {
   gap: 6px;
-  border-radius: var(--radius-pill);
-  padding: 5px 10px;
-  background: color-mix(in srgb, var(--color-brand-accent) 14%, var(--color-surface-elevated));
-  color: var(--color-brand-accent);
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .draft-pill i,
 .builder-footer i {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-accent);
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #0D9488;
 }
 
 .secondary-action,
 .primary-action {
-  min-height: 34px;
-  border-radius: 8px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
   padding: 0 14px;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 12.5px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .secondary-action {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #0F172A;
+}
+
+.secondary-action:hover:not(:disabled) {
+  background: #F8FAFC;
+  border-color: #94A3B8;
 }
 
 .primary-action {
   border: 0;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  box-shadow: var(--shadow-button);
+  background: #0D9488;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+}
+
+.primary-action:hover:not(:disabled) {
+  background: #0F766E;
 }
 
 .secondary-action:disabled,
@@ -1008,31 +1418,55 @@ async function handlePreview() {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-status-warning) 35%, var(--color-border-subtle));
+  border-bottom: 1px solid #FDE68A;
   padding: 10px 16px;
-  background: color-mix(in srgb, var(--color-status-warning) 12%, var(--color-surface-elevated));
+  background: #FFFBEB;
+}
+
+.builder-conflict-banner__icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #F59E0B;
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.builder-conflict-banner button {
+  min-height: 32px;
+  border: 1px solid #D97706;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #FFFFFF;
+  color: #B45309;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .builder-error-banner {
   margin: 0;
-  padding: 8px 16px;
-  background: color-mix(in srgb, var(--color-status-danger) 10%, var(--color-surface-elevated));
-  color: var(--color-status-danger);
-  font-size: 12px;
-  font-weight: 700;
+  padding: 10px 16px;
+  background: #FEF2F2;
+  color: #DC2626;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1px solid #FECACA;
 }
 
 .builder-body {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 320px;
+  grid-template-columns: 280px minmax(0, 1fr) 330px;
   overflow: hidden;
   transition: grid-template-columns 180ms ease;
 }
 
 .builder-body.is-section-rail-collapsed {
-  grid-template-columns: 48px minmax(0, 1fr) 320px;
+  grid-template-columns: 48px minmax(0, 1fr) 330px;
 }
 
 .builder-body.is-property-panel-collapsed {
@@ -1048,21 +1482,23 @@ async function handlePreview() {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  background: var(--color-surface-elevated);
+  background: #FFFFFF;
 }
 
 .section-rail {
-  border-right: 1px solid var(--color-border-subtle);
-  padding: 16px;
+  border-right: 1px solid #E2E8F0;
+  padding: 14px;
 }
 
 .section-rail header {
-  min-height: 52px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #F1F5F9;
+  margin-bottom: 10px;
 }
 
 .section-rail h2,
@@ -1073,42 +1509,45 @@ async function handlePreview() {
 
 .section-rail h2 {
   font-size: 14px;
+  font-weight: 700;
 }
 
-.section-rail header button {
-  min-height: 26px;
-  border: 0;
-  border-radius: 6px;
-  padding: 0 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 800;
+.add-section-btn {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #99F6E4;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .panel-collapse-button {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 900;
+  border: 1px solid #E2E8F0;
+  border-radius: 7px;
+  background: #F8FAFC;
+  color: #475569;
   cursor: pointer;
 }
 
 .collapsed-panel-label {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  margin: 12px auto 0;
-  color: var(--color-text-muted);
+  margin: 14px auto 0;
+  color: #64748B;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .is-visually-hidden {
@@ -1122,7 +1561,7 @@ async function handlePreview() {
 
 .section-list {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .section-row {
@@ -1134,12 +1573,18 @@ async function handlePreview() {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 8px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #FFFFFF;
+  color: #0F172A;
   cursor: grab;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.section-row:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
 }
 
 .section-row.is-hidden-section {
@@ -1147,37 +1592,45 @@ async function handlePreview() {
 }
 
 .section-select-button {
+  width: 100%;
   min-width: 0;
+  overflow: hidden;
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--color-text-primary);
+  color: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .section-row.is-selected {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 30%, var(--color-border-subtle));
-  background: var(--color-surface-muted);
+  border-color: #0D9488;
+  background: #F0FDFA;
+}
+
+.section-icon {
+  color: #0D9488;
 }
 
 .section-row strong {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+  font-weight: 600;
 }
 
 .drag-handle,
-.visibility-toggle-button {
-  color: var(--color-text-muted);
-  font-weight: 900;
+.visibility-toggle-button,
+.section-kebab__trigger {
+  color: #64748B;
 }
 
 .visibility-toggle-button,
 .section-kebab__trigger {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border: 0;
@@ -1185,6 +1638,12 @@ async function handlePreview() {
   padding: 0;
   background: transparent;
   cursor: pointer;
+}
+
+.visibility-toggle-button:hover,
+.section-kebab__trigger:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0F172A;
 }
 
 .section-kebab {
@@ -1195,30 +1654,34 @@ async function handlePreview() {
 
 .section-kebab__menu {
   position: absolute;
-  z-index: 3;
+  z-index: 10;
   top: 28px;
   right: 0;
-  width: 128px;
+  width: 146px;
   display: grid;
   gap: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
   padding: 6px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-2);
+  background: #FFFFFF;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
 }
 
 .section-kebab__menu button {
-  min-height: 28px;
+  min-height: 30px;
   border: 0;
-  border-radius: 6px;
-  padding: 0 8px;
+  border-radius: 7px;
+  padding: 0 10px;
   background: transparent;
-  color: var(--color-text-primary);
+  color: #0F172A;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+.section-kebab__menu button:hover:not(:disabled) {
+  background: #F1F5F9;
 }
 
 .section-kebab__menu button:disabled {
@@ -1234,8 +1697,8 @@ async function handlePreview() {
   gap: 16px;
   justify-items: center;
   overflow: auto;
-  padding: 24px;
-  background: var(--color-surface-muted);
+  padding: 20px 24px;
+  background: #F1F5F9;
 }
 
 .canvas-stage__toolbar {
@@ -1245,19 +1708,19 @@ async function handlePreview() {
 }
 
 .canvas-stage__toolbar span {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .zoom-switcher {
-  background: var(--color-surface-elevated);
+  background: #FFFFFF;
 }
 
 .zoom-switcher button {
-  min-height: 24px;
+  min-height: 26px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 .preview-viewport {
@@ -1269,35 +1732,48 @@ async function handlePreview() {
   min-height: 1180px;
   position: relative;
   overflow: hidden;
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-elevation-3);
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
   transform-origin: top center;
 }
 
 .preview-loading {
   padding: 40px;
   text-align: center;
-  color: var(--color-text-muted);
+  color: #64748B;
   font-size: 13px;
 }
 
 .preview-page__nav {
-  min-height: 48px;
+  min-height: 56px;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  padding: 0 24px;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 0 28px;
+}
+
+.preview-brand-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0F172A;
+  font-size: 14px;
+}
+
+.preview-brand-name svg {
+  color: var(--builder-preview-primary, #0D9488);
 }
 
 .preview-page__nav button {
   border: 0;
-  border-radius: 8px;
-  padding: 6px 14px;
-  background: var(--builder-preview-primary, var(--color-brand-primary));
-  color: var(--color-on-brand);
-  font-size: 11px;
-  font-weight: 800;
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: var(--builder-preview-primary, #0D9488);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .preview-hero,
@@ -1310,84 +1786,100 @@ async function handlePreview() {
 .preview-hero {
   display: grid;
   justify-items: start;
-  gap: 12px;
+  gap: 14px;
   padding: 48px;
-  background: var(--color-surface-page);
+  background: linear-gradient(135deg, #F0FDFA 0%, #F8FAFC 100%);
 }
 
 .preview-hero.is-selected,
 .preview-services.is-selected,
 .preview-generic.is-selected {
-  border-color: var(--builder-preview-primary, var(--color-brand-primary));
+  border-color: var(--builder-preview-primary, #0D9488);
 }
 
 .time-pill {
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  background: color-mix(in srgb, var(--builder-preview-accent, var(--color-brand-accent)) 14%, var(--color-surface-elevated));
-  color: var(--builder-preview-accent, var(--color-brand-accent));
-  font-size: 10px;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .preview-hero h2 {
   max-width: 620px;
-  color: var(--color-text-primary);
-  font-size: 32px;
-  line-height: 40px;
+  color: #0F172A;
+  font-size: 30px;
+  line-height: 38px;
 }
 
 .preview-hero p,
 .preview-sub,
 .preview-generic p {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: #475569;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 22px;
 }
 
 .preview-hero button {
   border: 0;
-  border-radius: 12px;
-  padding: 10px 18px;
-  background: var(--builder-preview-primary, var(--color-brand-primary));
-  color: var(--color-on-brand);
+  border-radius: 999px;
+  padding: 11px 22px;
+  background: var(--builder-preview-primary, #0D9488);
+  color: #FFFFFF;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .preview-services,
 .preview-generic {
   display: grid;
-  gap: 10px;
-  padding: 28px 48px;
+  gap: 12px;
+  padding: 32px 48px;
 }
 
 .preview-generic small {
-  color: var(--builder-preview-primary, var(--color-brand-primary));
+  color: var(--builder-preview-primary, #0D9488);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.preview-services div {
+.preview-service-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.preview-services article {
-  min-height: 86px;
+.preview-service-grid article {
+  min-height: 82px;
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid #E2E8F0;
   border-radius: 12px;
-  padding: 12px;
+  padding: 12px 14px;
+  background: #FFFFFF;
+}
+
+.preview-service-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #F0FDFA;
+  color: #0D9488;
+  flex: 0 0 auto;
 }
 
 .property-panel {
-  border-left: 1px solid var(--color-border-subtle);
+  border-left: 1px solid #E2E8F0;
 }
 
 .property-panel__header {
@@ -1395,7 +1887,8 @@ async function handlePreview() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-bottom: 1px solid var(--color-border-subtle);
+  padding-right: 8px;
+  border-bottom: 1px solid #E2E8F0;
 }
 
 .property-tabs {
@@ -1407,28 +1900,32 @@ async function handlePreview() {
   min-height: 48px;
   border: 0;
   border-bottom: 2px solid transparent;
+  padding: 0 4px;
   background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  color: #64748B;
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .property-tabs button.is-active {
-  border-color: var(--color-brand-primary);
-  color: var(--color-brand-primary);
+  border-color: #0D9488;
+  color: #0F766E;
+  font-weight: 700;
 }
 
 .property-content {
   display: grid;
   gap: 14px;
-  padding: 18px 16px;
+  padding: 16px;
 }
 
 .property-kicker {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 900;
+  color: #0F766E;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .property-field {
@@ -1439,9 +1936,9 @@ async function handlePreview() {
 
 .property-field > span,
 .toggle-field span {
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 800;
+  color: #0F172A;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .property-field input,
@@ -1449,22 +1946,22 @@ async function handlePreview() {
 .toggle-field {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .property-field input {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 38px;
+  padding: 0 12px;
 }
 
 .property-field textarea {
-  padding: 8px 10px;
-  line-height: 18px;
+  padding: 9px 12px;
+  line-height: 19px;
   resize: vertical;
 }
 
@@ -1477,12 +1974,12 @@ async function handlePreview() {
 
 .color-picker {
   padding: 2px !important;
-  height: 36px;
+  height: 38px;
   cursor: pointer;
 }
 
 .toggle-field {
-  min-height: 36px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1491,39 +1988,44 @@ async function handlePreview() {
 }
 
 .toggle-field i {
-  width: 32px;
-  height: 18px;
-  border-radius: var(--radius-pill);
-  background: var(--color-border-strong);
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: #CBD5E1;
 }
 
 .toggle-field i.is-on {
-  background: var(--color-status-success);
+  background: #0D9488;
 }
 
 .builder-footer {
   justify-content: space-between;
   gap: 16px;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid #E2E8F0;
   padding: 0 16px;
-  background: var(--color-surface-page);
+  background: #FFFFFF;
 }
 
 .builder-footer span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 800;
+  gap: 7px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .builder-footer strong {
-  color: var(--color-text-secondary);
-  font-size: 11px;
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 @media (max-width: 1180px) {
+  .builder-admin-bar {
+    flex-wrap: wrap;
+  }
+
   .builder-topbar {
     grid-template-columns: 1fr;
     padding: 12px 16px;
@@ -1536,7 +2038,14 @@ async function handlePreview() {
 
   .property-panel {
     border-left: 0;
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid #E2E8F0;
+  }
+}
+
+@media (max-width: 640px) {
+  .builder-breadcrumb,
+  .bar-divider {
+    display: none;
   }
 }
 </style>

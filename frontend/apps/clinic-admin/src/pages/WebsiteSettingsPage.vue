@@ -3,7 +3,6 @@ import type { WebsiteHomepageModule, WebsitePublishResponse, WebsiteSettings, We
 import { mockTenant } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
-import { clinicApiContext } from "../services/clinicApiContext";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PillTone = "info" | "success" | "warning" | "danger" | "neutral";
@@ -24,13 +23,6 @@ type WebsiteModule = {
   enabled: boolean;
 };
 
-type WebsiteSettingsActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
 type PublishStep = {
   label: string;
   detail: string;
@@ -44,13 +36,12 @@ const pageMessage = ref<string | undefined>();
 const settings = ref<WebsiteSettings | null>(null);
 const sliders = ref<WebsiteSlider[]>([]);
 const publishResult = ref<WebsitePublishResponse | null>(null);
-const websiteSettingsActionDraft = ref<WebsiteSettingsActionDraft | null>(null);
 
 const defaultModules: WebsiteModule[] = [
   {
     moduleKey: "intro",
     label: "Giới thiệu phòng khám",
-    description: "Thông tin chuyên khoa, giờ làm việc và đội ngũ chính.",
+    description: "Thông tin chuyên khoa, giờ làm việc và đội ngũ nòng cốt.",
     order: 1,
     enabled: true
   },
@@ -64,14 +55,14 @@ const defaultModules: WebsiteModule[] = [
   {
     moduleKey: "doctors",
     label: "Bác sĩ phụ trách",
-    description: "Danh sách bác sĩ và lịch làm việc công khai.",
+    description: "Danh sách bác sĩ chuyên khoa và lịch khám công khai.",
     order: 3,
     enabled: true
   },
   {
     moduleKey: "articles",
     label: "Bài viết sức khỏe",
-    description: "CMS nội dung tư vấn, tin tức và hướng dẫn sau khám.",
+    description: "Nội dung tư vấn, tin tức y khoa và hướng dẫn chăm sóc sau khám.",
     order: 4,
     enabled: false
   }
@@ -79,58 +70,54 @@ const defaultModules: WebsiteModule[] = [
 
 const modules = ref<WebsiteModule[]>(defaultModules.map((module) => ({ ...module })));
 
-const sourceLabel = computed(() =>
-  clinicApiContext.mode === "mock" || settings.value?.tenantId === mockTenant.id ? "Mock fallback" : "API-backed"
-);
-
 const enabledModuleCount = computed(() => modules.value.filter((module) => module.enabled).length);
 
 const brandFields = computed<BrandField[]>(() => [
   {
     label: "Tên hiển thị",
-    value: settings.value?.seoMeta.title || mockTenant.clinicName,
-    helper: "Dùng ở header, footer và metadata trang chủ."
+    value: settings.value?.seoMeta.title || "Phòng khám Đa khoa An Tâm",
+    helper: "Hiển thị tại thanh tiêu đề, chân trang và thông tin SEO trang chủ."
   },
   {
     label: "Màu thương hiệu",
-    value: settings.value?.brandColors.primary ?? "#0e7c86",
-    helper: "Áp dụng cho CTA chính và điểm nhấn trên website."
+    value: settings.value?.brandColors.primary ?? "#0D9488",
+    helper: "Áp dụng cho nút đặt lịch chính và các điểm nhấn trên Website."
   },
   {
-    label: "Đường dây tiếp nhận",
+    label: "Tổng đài tiếp nhận",
     value: settings.value?.contactInfo.phone ?? "1900 6688",
-    helper: "Hiển thị ở topbar và khối liên hệ nhanh."
+    helper: "Hiển thị trên thanh liên hệ nhanh và chân trang."
   }
 ]);
 
 const heroSlides = computed(() =>
   sliders.value.map((slide, index) => ({
     title: slide.title,
-    subtitle: slide.subtitle ?? "Nội dung slide đang được Website CMS trả về.",
-    badge: slide.isEnabled ? "Đang hiển thị" : "Bản nháp",
+    subtitle: slide.subtitle ?? "Thông điệp giới thiệu phòng khám trên trang chủ.",
+    badge: slide.isEnabled ? "Đang hiển thị" : "Đang ẩn",
     tone: slide.isEnabled ? ("success" as const) : index % 2 === 0 ? ("neutral" as const) : ("warning" as const)
   }))
 );
 
 const publishSteps = computed<PublishStep[]>(() => [
   {
-    label: "Domain",
+    label: "Tên miền",
     detail: settings.value?.customDomain ?? mockTenant.defaultDomainName,
-    status: "Verified",
+    status: "Đã xác minh",
     tone: "success"
   },
   {
-    label: "CMS",
-    detail: settings.value?.updatedAt ? `Cập nhật ${formatTimestamp(settings.value.updatedAt)}` : "Đang chờ đồng bộ",
-    status: sourceLabel.value,
-    tone: sourceLabel.value === "API-backed" ? "success" : "info"
+    label: "Đồng bộ nội dung",
+    detail: settings.value?.updatedAt ? `Cập nhật lúc ${formatTimestamp(settings.value.updatedAt)}` : "Sẵn sàng đồng bộ",
+    status: "Đang hoạt động",
+    tone: "success"
   },
   {
-    label: "Publish",
+    label: "Xuất bản",
     detail: publishResult.value
       ? `${publishResult.value.version} · ${formatTimestamp(publishResult.value.publishedAt)}`
-      : "Chưa publish trong phiên hiện tại",
-    status: publishResult.value?.status ?? "Draft",
+      : "Chưa xuất bản thay đổi trong phiên này",
+    status: publishResult.value ? "Đã xuất bản" : "Bản nháp",
     tone: publishResult.value ? "success" : "warning"
   }
 ]);
@@ -147,21 +134,14 @@ async function loadWebsiteSettings() {
     pageState.value = "ready";
   } catch (error) {
     pageState.value = "error";
-    pageMessage.value = error instanceof Error ? error.message : "Không tải được Website CMS settings.";
+    pageMessage.value = error instanceof Error ? error.message : "Không thể tải cài đặt Website phòng khám.";
   }
 }
 
 function toggleModule(target: WebsiteModule) {
   target.enabled = !target.enabled;
   saveState.value = "idle";
-  websiteSettingsActionDraft.value = {
-    label: "Homepage module draft",
-    title: target.label,
-    detail: `${target.enabled ? "Bật" : "Tắt"} module "${target.label}" trong cấu hình draft; bấm Lưu nháp để ghi qua Website CMS settings API.`,
-    backendScope: "Website CMS settings API lưu module order/visibility; preview diff và publish audit chi tiết vẫn là scope sau."
-  };
-  pageMessage.value =
-    `${target.label}: thay đổi module đã ghi vào draft; Lưu nháp sẽ persist qua Website CMS settings API.`;
+  pageMessage.value = `Đã ${target.enabled ? "bật" : "tắt"} khối "${target.label}". Nhấn Lưu bản nháp để áp dụng.`;
 }
 
 function buildSettingsPayload() {
@@ -170,8 +150,8 @@ function buildSettingsPayload() {
     logoUrl: settings.value?.logoUrl ?? null,
     faviconUrl: settings.value?.faviconUrl ?? null,
     brandColors: settings.value?.brandColors ?? {
-      primary: "#0e7c86",
-      accent: "#f59e0b"
+      primary: "#0D9488",
+      accent: "#14B8A6"
     },
     contactInfo: settings.value?.contactInfo ?? {
       phone: "1900 6688",
@@ -181,8 +161,8 @@ function buildSettingsPayload() {
     },
     socialLinks: settings.value?.socialLinks ?? {},
     seoMeta: settings.value?.seoMeta ?? {
-      title: mockTenant.clinicName,
-      description: `Website chính thức của ${mockTenant.clinicName}.`,
+      title: "Phòng khám Đa khoa An Tâm",
+      description: "Website chính thức của Phòng khám Đa khoa An Tâm.",
       keywords: [mockTenant.specialty],
       ogImageUrl: null
     },
@@ -204,7 +184,7 @@ async function saveDraft() {
     saveState.value = "success";
   } catch (error) {
     saveState.value = "error";
-    pageMessage.value = error instanceof Error ? error.message : "Không lưu được Website CMS settings.";
+    pageMessage.value = error instanceof Error ? error.message : "Không thể lưu bản nháp cài đặt Website.";
   }
 }
 
@@ -217,15 +197,13 @@ async function publishWebsite() {
     saveState.value = "success";
   } catch (error) {
     saveState.value = "error";
-    pageMessage.value = error instanceof Error ? error.message : "Không publish được website.";
+    pageMessage.value = error instanceof Error ? error.message : "Không thể xuất bản Website phòng khám.";
   }
 }
 
 function normalizeHomepageModules(source: WebsiteHomepageModule[] | undefined): WebsiteModule[] {
   const defaultsByKey = new Map(defaultModules.map((module) => [module.moduleKey, module]));
-  const persistedModules = source && source.length > 0
-    ? source
-    : defaultModules.map(toHomepageModulePayload);
+  const persistedModules = source && source.length > 0 ? source : defaultModules.map(toHomepageModulePayload);
 
   return persistedModules
     .map((module, index) => {
@@ -233,7 +211,7 @@ function normalizeHomepageModules(source: WebsiteHomepageModule[] | undefined): 
       return {
         moduleKey: module.moduleKey,
         label: module.label || fallback?.label || module.moduleKey,
-        description: fallback?.description ?? "Module trang chủ được Website CMS cấu hình.",
+        description: fallback?.description ?? "Khối nội dung hiển thị trên trang chủ phòng khám.",
         order: Number.isFinite(module.order) ? module.order : index + 1,
         enabled: module.isEnabled
       };
@@ -271,15 +249,15 @@ onMounted(loadWebsiteSettings);
   <section class="website-page">
     <StatePanel
       v-if="pageState === 'loading'"
-      title="Đang tải Website CMS"
-      description="Clinic Admin đang đọc settings và slider từ Website CMS client."
+      title="Đang tải cài đặt Website"
+      description="Hệ thống đang đọc cấu hình thương hiệu, biểu ngữ và các khối trang chủ."
       tone="loading"
       busy
     />
     <StatePanel
       v-else-if="pageState === 'error'"
-      title="Không tải được Website CMS"
-      :description="pageMessage ?? 'Kiểm tra tenant context hoặc API gateway rồi thử lại.'"
+      title="Không tải được cài đặt Website"
+      :description="pageMessage ?? 'Vui lòng kiểm tra kết nối và thử lại.'"
       tone="danger"
     >
       <template #action>
@@ -287,166 +265,159 @@ onMounted(loadWebsiteSettings);
       </template>
     </StatePanel>
 
-    <StatePanel
-      v-if="saveState === 'saving'"
-      title="Đang lưu bản nháp website"
-      description="Thay đổi đang được gửi tới Website CMS contract."
-      tone="loading"
-      busy
-    />
-    <StatePanel
-      v-else-if="saveState === 'publishing'"
-      title="Đang publish website"
-      description="Website CMS đang tạo phiên bản publish mới cho tenant hiện tại."
-      tone="loading"
-      busy
-    />
-    <StatePanel
-      v-else-if="saveState === 'success'"
-      title="Website CMS đã ghi nhận"
-      description="Settings hoặc publish action đã được xử lý qua client hiện tại."
-      tone="success"
-    />
-    <StatePanel
-      v-else-if="saveState === 'error'"
-      title="Không xử lý được website"
-      :description="pageMessage ?? 'Website CMS client trả lỗi trong lúc xử lý action.'"
-      tone="danger"
-    >
-      <template #action>
-        <AppButton label="Thử lưu lại" variant="secondary" @click="saveDraft" />
-      </template>
-    </StatePanel>
+    <template v-else>
+      <StatePanel
+        v-if="saveState === 'saving'"
+        title="Đang lưu bản nháp Website"
+        description="Hệ thống đang ghi nhận cấu hình trang chủ mới."
+        tone="loading"
+        busy
+      />
+      <StatePanel
+        v-else-if="saveState === 'publishing'"
+        title="Đang xuất bản Website"
+        description="Hệ thống đang tạo phiên bản xuất bản mới cho Website phòng khám."
+        tone="loading"
+        busy
+      />
+      <StatePanel
+        v-else-if="saveState === 'success'"
+        title="Đã cập nhật cài đặt Website"
+        description="Thay đổi của phòng khám đã được lưu thành công."
+        tone="success"
+      />
+      <StatePanel
+        v-else-if="saveState === 'error'"
+        title="Không thể xử lý yêu cầu"
+        :description="pageMessage ?? 'Đã xảy ra lỗi khi lưu hoặc xuất bản Website.'"
+        tone="danger"
+      >
+        <template #action>
+          <AppButton label="Thử lưu lại" variant="secondary" @click="saveDraft" />
+        </template>
+      </StatePanel>
 
-    <section class="settings-hero" aria-labelledby="website-settings-title">
-      <div>
-        <p>Website tenant</p>
-        <h2 id="website-settings-title">{{ settings?.customDomain ?? mockTenant.defaultDomainName }}</h2>
-        <span>{{ enabledModuleCount }}/{{ modules.length }} module trang chủ đang bật</span>
-      </div>
-      <div class="hero-actions">
-        <StatusPill :label="sourceLabel" :tone="sourceLabel === 'API-backed' ? 'success' : 'info'" />
-        <AppButton label="Lưu bản nháp" :loading="saveState === 'saving'" @click="saveDraft" />
-        <AppButton
-          label="Xuất bản"
-          variant="secondary"
-          :loading="saveState === 'publishing'"
-          @click="publishWebsite"
-        />
-      </div>
-    </section>
-
-    <div class="settings-grid">
-      <section class="settings-panel brand-panel" aria-labelledby="brand-title">
-        <div class="panel-heading">
-          <div>
-            <p>Brand</p>
-            <h2 id="brand-title">Nhận diện thương hiệu</h2>
-          </div>
-          <StatusPill :label="settings?.themeKey ?? 'clinic-growth'" tone="neutral" />
+      <section class="settings-hero" aria-labelledby="website-settings-title">
+        <div>
+          <p>Website phòng khám</p>
+          <h2 id="website-settings-title">{{ settings?.customDomain ?? mockTenant.defaultDomainName }}</h2>
+          <span>{{ enabledModuleCount }}/{{ modules.length }} khối nội dung trang chủ đang hiển thị</span>
         </div>
-
-        <div class="brand-list">
-          <article v-for="field in brandFields" :key="field.label" class="brand-row">
-            <span>{{ field.label }}</span>
-            <strong>{{ field.value }}</strong>
-            <p>{{ field.helper }}</p>
-          </article>
+        <div class="hero-actions">
+          <AppButton label="Lưu bản nháp" :loading="saveState === 'saving'" @click="saveDraft" />
+          <AppButton
+            label="Xuất bản Website"
+            variant="secondary"
+            :loading="saveState === 'publishing'"
+            @click="publishWebsite"
+          />
         </div>
       </section>
 
-      <section class="settings-panel publish-panel" aria-labelledby="publish-title">
-        <div class="panel-heading">
-          <div>
-            <p>Publish</p>
-            <h2 id="publish-title">Domain và xuất bản</h2>
-          </div>
-          <StatusPill label="Tenant scoped" tone="info" />
-        </div>
+      <p v-if="pageMessage && saveState === 'idle'" class="inline-notice" role="status">{{ pageMessage }}</p>
 
-        <div class="publish-list">
-          <article v-for="step in publishSteps" :key="step.label" class="publish-row">
+      <div class="settings-grid">
+        <section class="settings-panel brand-panel" aria-labelledby="brand-title">
+          <div class="panel-heading">
             <div>
-              <strong>{{ step.label }}</strong>
-              <span>{{ step.detail }}</span>
+              <p>Thương hiệu</p>
+              <h2 id="brand-title">Nhận diện thương hiệu</h2>
             </div>
-            <StatusPill :label="step.status" :tone="step.tone" />
+            <StatusPill label="Đang áp dụng" tone="success" />
+          </div>
+
+          <div class="brand-list">
+            <article v-for="field in brandFields" :key="field.label" class="brand-row">
+              <span>{{ field.label }}</span>
+              <strong>{{ field.value }}</strong>
+              <p>{{ field.helper }}</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="settings-panel publish-panel" aria-labelledby="publish-title">
+          <div class="panel-heading">
+            <div>
+              <p>Xuất bản</p>
+              <h2 id="publish-title">Tên miền và trạng thái xuất bản</h2>
+            </div>
+            <StatusPill label="Theo phòng khám" tone="info" />
+          </div>
+
+          <div class="publish-list">
+            <article v-for="step in publishSteps" :key="step.label" class="publish-row">
+              <div>
+                <strong>{{ step.label }}</strong>
+                <span>{{ step.detail }}</span>
+              </div>
+              <StatusPill :label="step.status" :tone="step.tone" />
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <section class="settings-panel slides-panel" aria-labelledby="slides-title">
+        <div class="panel-heading">
+          <div>
+            <p>Trang chủ</p>
+            <h2 id="slides-title">Biểu ngữ trình chiếu (Slider)</h2>
+          </div>
+          <StatusPill :label="`${heroSlides.length} biểu ngữ`" tone="success" />
+        </div>
+
+        <div class="slide-grid">
+          <article v-for="slide in heroSlides" :key="slide.title" class="slide-card">
+            <StatusPill :label="slide.badge" :tone="slide.tone" />
+            <h3>{{ slide.title }}</h3>
+            <p>{{ slide.subtitle }}</p>
           </article>
         </div>
       </section>
-    </div>
 
-    <section class="settings-panel slides-panel" aria-labelledby="slides-title">
-      <div class="panel-heading">
-        <div>
-          <p>Homepage</p>
-          <h2 id="slides-title">Hero slider</h2>
-        </div>
-        <StatusPill :label="`${heroSlides.length} slides`" tone="success" />
-      </div>
-
-      <div class="slide-grid">
-        <article v-for="slide in heroSlides" :key="slide.title" class="slide-card">
-          <StatusPill :label="slide.badge" :tone="slide.tone" />
-          <h3>{{ slide.title }}</h3>
-          <p>{{ slide.subtitle }}</p>
-        </article>
-      </div>
-    </section>
-
-    <section
-      v-if="websiteSettingsActionDraft"
-      class="website-settings-action-card"
-      aria-labelledby="website-settings-action-title"
-    >
-      <p>{{ websiteSettingsActionDraft.label }}</p>
-      <h2 id="website-settings-action-title">{{ websiteSettingsActionDraft.title }}</h2>
-      <span>{{ websiteSettingsActionDraft.detail }}</span>
-      <small>{{ websiteSettingsActionDraft.backendScope }}</small>
-    </section>
-
-    <section class="settings-panel modules-panel" aria-labelledby="modules-title">
-      <div class="panel-heading">
-        <div>
-          <p>Template</p>
-          <h2 id="modules-title">Module trang chủ</h2>
-        </div>
-        <StatusPill :label="`${enabledModuleCount} active`" tone="success" />
-      </div>
-
-      <div class="module-list">
-        <article v-for="module in modules" :key="module.moduleKey" class="module-row">
+      <section class="settings-panel modules-panel" aria-labelledby="modules-title">
+        <div class="panel-heading">
           <div>
-            <strong>{{ module.label }}</strong>
-            <span>{{ module.description }}</span>
+            <p>Bố cục trang chủ</p>
+            <h2 id="modules-title">Các khối nội dung trang chủ</h2>
           </div>
-          <button
-            class="module-toggle"
-            type="button"
-            :aria-pressed="module.enabled"
-            :data-enabled="module.enabled"
-            @click="toggleModule(module)"
-          >
-            {{ module.enabled ? "Bật" : "Tắt" }}
-          </button>
-        </article>
-      </div>
-    </section>
+          <StatusPill :label="`${enabledModuleCount} đang bật`" tone="success" />
+        </div>
+
+        <div class="module-list">
+          <article v-for="module in modules" :key="module.moduleKey" class="module-row">
+            <div>
+              <strong>{{ module.label }}</strong>
+              <span>{{ module.description }}</span>
+            </div>
+            <button
+              class="module-toggle"
+              type="button"
+              :aria-pressed="module.enabled"
+              :data-enabled="module.enabled"
+              @click="toggleModule(module)"
+            >
+              {{ module.enabled ? "Đang bật" : "Đang tắt" }}
+            </button>
+          </article>
+        </div>
+      </section>
+    </template>
   </section>
 </template>
 
 <style scoped>
 .website-page {
+  min-width: 0;
   display: grid;
   gap: 18px;
 }
 
 .settings-hero,
-.settings-panel,
-.website-settings-action-card {
-  border: 1px solid #d9e2ec;
-  border-radius: 8px;
+.settings-panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
   background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .settings-hero {
@@ -454,7 +425,7 @@ onMounted(loadWebsiteSettings);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 18px;
-  padding: 20px;
+  padding: 22px 24px;
 }
 
 .settings-hero p,
@@ -476,26 +447,27 @@ onMounted(loadWebsiteSettings);
 
 .settings-hero p,
 .panel-heading p {
-  color: #0e7c86;
+  color: var(--color-brand-primary, #0d9488);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
 .settings-hero h2 {
   margin-top: 4px;
-  color: #102a43;
-  font-size: 26px;
-  line-height: 32px;
+  color: #0f172a;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 30px;
   overflow-wrap: anywhere;
 }
 
 .settings-hero span {
   display: block;
-  margin-top: 8px;
-  color: #486581;
+  margin-top: 6px;
+  color: #475569;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .hero-actions {
@@ -506,51 +478,27 @@ onMounted(loadWebsiteSettings);
   gap: 10px;
 }
 
+.inline-notice {
+  margin: 0;
+  border: 1px solid #ccfbf1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.75fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  gap: 16px;
 }
 
 .settings-panel {
   display: grid;
   gap: 14px;
-  padding: 18px;
-}
-
-.website-settings-action-card {
-  display: grid;
-  gap: 6px;
-  border-style: dashed;
-  padding: 14px 16px;
-  background: color-mix(in srgb, #0e7c86 6%, #ffffff);
-}
-
-.website-settings-action-card p,
-.website-settings-action-card h2,
-.website-settings-action-card span,
-.website-settings-action-card small {
-  margin: 0;
-}
-
-.website-settings-action-card p {
-  color: #0e7c86;
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.website-settings-action-card h2 {
-  color: #102a43;
-  font-size: 15px;
-  line-height: 20px;
-}
-
-.website-settings-action-card span,
-.website-settings-action-card small {
-  color: #627d98;
-  font-size: 12px;
-  line-height: 18px;
+  padding: 20px 22px;
 }
 
 .panel-heading {
@@ -562,8 +510,9 @@ onMounted(loadWebsiteSettings);
 
 .panel-heading h2 {
   margin-top: 4px;
-  color: #102a43;
-  font-size: 18px;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 800;
   line-height: 24px;
 }
 
@@ -577,29 +526,29 @@ onMounted(loadWebsiteSettings);
 .brand-row,
 .publish-row,
 .module-row {
-  border: 1px solid #edf2f7;
-  border-radius: 8px;
-  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
   background: #f8fafc;
 }
 
 .brand-row {
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
 
 .brand-row span {
-  color: #627d98;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .brand-row strong,
 .publish-row strong,
 .module-row strong {
-  color: #102a43;
+  color: #0f172a;
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
@@ -607,9 +556,8 @@ onMounted(loadWebsiteSettings);
 .publish-row span,
 .module-row span,
 .slide-card p {
-  color: #627d98;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 700;
   line-height: 18px;
 }
 
@@ -634,50 +582,52 @@ onMounted(loadWebsiteSettings);
 }
 
 .slide-card {
-  min-height: 154px;
+  min-height: 144px;
   display: grid;
   align-content: start;
-  gap: 12px;
-  border: 1px solid #edf2f7;
-  border-radius: 8px;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   padding: 14px;
   background: #f8fafc;
 }
 
 .slide-card h3 {
-  color: #102a43;
-  font-size: 17px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
   line-height: 22px;
 }
 
 .module-toggle {
-  min-width: 64px;
+  min-width: 84px;
   min-height: 36px;
-  border: 1px solid #bcccdc;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 0 12px;
   background: #ffffff;
-  color: #486581;
+  color: #475569;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .module-toggle[data-enabled="true"] {
-  border-color: #047857;
-  background: #ecfdf5;
-  color: #047857;
+  border-color: var(--color-brand-primary, #0d9488);
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
 @media (max-width: 1080px) {
   .settings-grid,
   .slide-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 720px) {
   .settings-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .hero-actions,
@@ -687,7 +637,7 @@ onMounted(loadWebsiteSettings);
 
   .publish-row,
   .module-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
   }
 }

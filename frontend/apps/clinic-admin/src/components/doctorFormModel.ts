@@ -115,7 +115,7 @@ export function createDoctorStaffScheduleRequest(
 }
 
 export function formatDoctorFormMode(mode: DoctorFormMode): string {
-  return mode === "create" ? "Create doctor" : "Edit doctor";
+  return mode === "create" ? "Thêm bác sĩ mới" : "Chỉnh sửa hồ sơ bác sĩ";
 }
 
 function createScheduleDraft(schedule: WorkSchedule[]): DoctorFormScheduleDraft[] {

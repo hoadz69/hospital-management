@@ -48,20 +48,28 @@ const fullDateFormatter = new Intl.DateTimeFormat("vi-VN");
 
 export const patientProfileTabs: PatientProfileTab[] = ["Info", "History", "Files", "Notes", "Communication log"];
 
+export const patientProfileTabLabels: Record<PatientProfileTab, string> = {
+  Info: "Thông tin",
+  History: "Lịch sử khám",
+  Files: "Tài liệu",
+  Notes: "Ghi chú",
+  "Communication log": "Nhật ký liên hệ"
+};
+
 export const patientLastVisitOptions: { value: PatientLastVisitFilter; label: string }[] = [
-  { value: "all", label: "Last visit: Tat ca" },
-  { value: "recent", label: "Gan day" },
-  { value: "stale", label: "Qua 30 ngay" },
-  { value: "none", label: "Chua kham" }
+  { value: "all", label: "Lần khám: Tất cả" },
+  { value: "recent", label: "Gần đây (30 ngày)" },
+  { value: "stale", label: "Quá 30 ngày" },
+  { value: "none", label: "Chưa khám" }
 ];
 
 export const patientTagOptions: { value: PatientTagTone | "all"; label: string }[] = [
-  { value: "all", label: "Tag: Tat ca" },
-  { value: "vip", label: "VIP" },
-  { value: "insurance", label: "Insurance" },
-  { value: "chronic", label: "Chronic" },
-  { value: "senior", label: "Senior" },
-  { value: "active", label: "Active" }
+  { value: "all", label: "Phân loại: Tất cả" },
+  { value: "vip", label: "Khách VIP" },
+  { value: "insurance", label: "Bảo hiểm" },
+  { value: "chronic", label: "Bệnh mạn tính" },
+  { value: "senior", label: "Cao tuổi" },
+  { value: "active", label: "Đang theo dõi" }
 ];
 
 export function maskPatientPhone(phone: string): string {
@@ -76,22 +84,22 @@ export function maskPatientPhone(phone: string): string {
 export function getPatientTag(patient: Patient): PatientTag {
   const text = `${patient.fullName} ${patient.address} ${patient.medicalNotes.map((note) => note.content).join(" ")}`.toLowerCase();
   if (patient.totalVisits >= 12) {
-    return { label: "VIP", tone: "vip" };
+    return { label: "Khách VIP", tone: "vip" };
   }
-  if (text.includes("bao hiem") || text.includes("insurance")) {
-    return { label: "Insurance", tone: "insurance" };
+  if (text.includes("bảo hiểm") || text.includes("bao hiem") || text.includes("insurance")) {
+    return { label: "Bảo hiểm", tone: "insurance" };
   }
   if (text.includes("nhi") || text.includes("pediatric")) {
-    return { label: "Pediatric", tone: "pediatric" };
+    return { label: "Nhi khoa", tone: "pediatric" };
   }
-  if (text.includes("man tinh") || text.includes("chronic") || patient.totalVisits >= 8) {
-    return { label: "Chronic", tone: "chronic" };
+  if (text.includes("mạn tính") || text.includes("man tinh") || text.includes("chronic") || patient.totalVisits >= 8) {
+    return { label: "Bệnh mạn tính", tone: "chronic" };
   }
   if (getAge(patient.dateOfBirth) >= 60) {
-    return { label: "Senior", tone: "senior" };
+    return { label: "Cao tuổi", tone: "senior" };
   }
 
-  return { label: patient.status === "active" ? "Active" : "Archived", tone: "active" };
+  return { label: patient.status === "active" ? "Đang theo dõi" : "Lưu trữ", tone: "active" };
 }
 
 export function toPatientDirectoryRows(patients: Patient[]): PatientDirectoryRow[] {
@@ -127,18 +135,18 @@ export function buildPatientDetail(patient: Patient): PatientDetail {
   const tag = getPatientTag(patient);
   return {
     title: patient.fullName,
-    summary: `${getBirthYear(patient.dateOfBirth)} (${getAge(patient.dateOfBirth)} tuoi) · ${genderLabel(patient.gender)}`,
+    summary: `Năm sinh ${getBirthYear(patient.dateOfBirth)} (${getAge(patient.dateOfBirth)} tuổi) · ${genderLabel(patient.gender)}`,
     tags: [
       tag,
-      { label: `${patient.totalVisits} lan kham`, tone: "active" }
+      { label: `${patient.totalVisits} lần khám`, tone: "active" }
     ],
     tabs: patientProfileTabs,
     timeline: buildTimeline(patient),
     piiRows: [
-      { label: "Phone", value: maskPatientPhone(patient.phone) },
-      { label: "Email", value: patient.email },
-      { label: "DOB", value: formatDate(patient.dateOfBirth) },
-      { label: "Last visit", value: formatDate(patient.lastVisit) }
+      { label: "Số điện thoại", value: maskPatientPhone(patient.phone) },
+      { label: "Email", value: patient.email || "Chưa cập nhật" },
+      { label: "Ngày sinh", value: formatDate(patient.dateOfBirth) },
+      { label: "Lần khám gần nhất", value: formatDate(patient.lastVisit) }
     ]
   };
 }
@@ -159,8 +167,8 @@ function buildTimeline(patient: Patient): PatientTimelineItem[] {
     {
       date: formatDate(patient.lastVisit),
       status: patient.lastVisit ? "Done" : "Pending",
-      title: "Chua co timeline chi tiet",
-      summary: patient.lastVisit ? "Da co lan kham gan nhat tu Customer API." : "Chua co lan kham nao."
+      title: "Chưa có ghi chú khám chi tiết",
+      summary: patient.lastVisit ? "Đã ghi nhận lần khám gần nhất trong hồ sơ." : "Bệnh nhân chưa phát sinh lần khám nào."
     }
   ];
 }
@@ -184,7 +192,7 @@ function matchesLastVisitFilter(lastVisit: string | null, filter: PatientLastVis
 
 function formatDate(value: string | null): string {
   if (!value) {
-    return "Chua kham";
+    return "Chưa khám";
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
@@ -214,6 +222,6 @@ function getAge(value: string): number {
 
 function genderLabel(value: Patient["gender"]): string {
   if (value === "male") return "Nam";
-  if (value === "female") return "Nu";
-  return "Khac";
+  if (value === "female") return "Nữ";
+  return "Khác";
 }

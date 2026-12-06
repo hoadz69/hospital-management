@@ -354,13 +354,13 @@ function createMockNotificationDeliveryOutboxDetailResponse(
 ): TenantNotificationDeliveryOutboxDetailResponse {
   return {
     ...createMockNotificationDeliveryOutboxRetryResponse(outboxId, tenantId),
-    eventLabel: "Local delivery payload",
+    eventLabel: "Dữ liệu gửi dự phòng",
     providerPayloadJson: JSON.stringify(
       {
         eventId: "system-alert",
         channel: "in-app",
         source: "mock",
-        message: "Provider payload fallback is local because Notification API is unavailable."
+        message: "Đang hiển thị dữ liệu dự phòng cục bộ do dịch vụ thông báo chưa phản hồi."
       },
       null,
       2
@@ -562,7 +562,7 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       const fallback = () => {
         const appointment = listMockAppointments({}).find((item) => item.id === appointmentId);
         if (!appointment) {
-          throw new Error("Khong tim thay lich hen trong mock fallback.");
+          throw new Error("Không tìm thấy lịch hẹn trong dữ liệu mẫu.");
         }
 
         return appointment;
@@ -620,7 +620,7 @@ export function createClinicOperationsClient(options: ClinicOperationsClientOpti
       const fallback = () => {
         const patient = listMockPatients().find((item) => item.id === patientId);
         if (!patient) {
-          throw new Error("Khong tim thay benh nhan trong mock fallback.");
+          throw new Error("Không tìm thấy bệnh nhân trong dữ liệu mẫu.");
         }
 
         return patient;

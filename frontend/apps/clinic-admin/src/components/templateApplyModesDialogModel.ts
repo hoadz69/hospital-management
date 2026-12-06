@@ -15,30 +15,30 @@ export const defaultTemplateApplyMode = "style" as const satisfies TemplateApply
 export const templateApplyModes = [
   {
     id: "full",
-    title: "Apply Full Template",
-    description: "Đổi style + content + layout. Override toàn bộ tuỳ chỉnh hiện tại.",
-    badge: "⚠ Override custom changes",
+    title: "Áp dụng toàn bộ mẫu",
+    description: "Thay đổi đồng bộ màu sắc, bố cục và nội dung mẫu. Ghi đè toàn bộ tùy chỉnh hiện tại.",
+    badge: "Ghi đè tùy chỉnh hiện có",
     tone: "danger",
     recommended: false,
-    actionLabel: "Áp dụng Full Template →"
+    actionLabel: "Áp dụng toàn bộ mẫu →"
   },
   {
     id: defaultTemplateApplyMode,
-    title: "Apply Style Only",
-    description: "Đổi color + typography + spacing. Giữ nguyên content (services, doctors, pages).",
-    badge: "🛡 An toàn — Recommended",
+    title: "Chỉ đổi giao diện & màu sắc",
+    description: "Cập nhật bảng màu, phông chữ và khoảng cách. Giữ nguyên dịch vụ, bác sĩ và nội dung hiện tại.",
+    badge: "An toàn — Khuyên dùng",
     tone: "success",
     recommended: true,
-    actionLabel: "Áp dụng Style Only →"
+    actionLabel: "Áp dụng giao diện →"
   },
   {
     id: "content",
-    title: "Apply Content Only",
-    description: "Nạp content mẫu (sample services, doctors, slider). Giữ nguyên style hiện tại.",
-    badge: "ℹ Sample data — chỉnh sau khi áp dụng",
+    title: "Chỉ nạp nội dung mẫu",
+    description: "Nạp nội dung minh họa (dịch vụ, bác sĩ, slider mẫu). Giữ nguyên màu sắc thương hiệu hiện tại.",
+    badge: "Dữ liệu mẫu — Có thể chỉnh sửa sau",
     tone: "info",
     recommended: false,
-    actionLabel: "Áp dụng Content Only →"
+    actionLabel: "Nạp nội dung mẫu →"
   }
 ] as const satisfies readonly TemplateApplyModeDefinition[];
 

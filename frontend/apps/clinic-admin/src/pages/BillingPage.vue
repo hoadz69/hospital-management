@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { X } from "lucide-vue-next";
 import type {
   ClinicInvoice,
   ClinicInvoiceLineItem,
@@ -74,11 +75,6 @@ const collectPaymentForm = ref<{
 const refundPaymentTarget = ref<ClinicPayment | null>(null);
 const refundReasonInput = ref("");
 
-const sourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: PostgreSQL API" : "Dữ liệu mẫu offline"
-);
-const sourceTone = computed<PillTone>(() => (dataSource.value === "api" ? "success" : "warning"));
-
 const invoiceDraftSubtotal = computed(() =>
   invoiceForm.value.lineItems.reduce(
     (sum, item) => sum + Math.max(1, Number(item.quantity) || 1) * Math.max(0, Number(item.unitPriceVnd) || 0),
@@ -104,7 +100,20 @@ const revenueChartBars = computed(() => {
 });
 
 function formatVnd(amount: number): string {
-  return `${new Intl.NumberFormat("vi-VN").format(Math.round(amount || 0))}đ`;
+  return `${new Intl.NumberFormat("vi-VN").format(Math.round(amount || 0))} ₫`;
+}
+
+function formatPaymentMethod(method: string): string {
+  switch (method) {
+    case "Cash":
+      return "Tiền mặt";
+    case "Card":
+      return "Thẻ ngân hàng";
+    case "Insurance":
+      return "Bảo hiểm";
+    default:
+      return method;
+  }
 }
 
 function formatDate(value: string | null | undefined): string {
@@ -459,7 +468,7 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
 <template>
   <section class="payments-page">
     <div class="billing-topbar">
-      <div class="tabs" role="tablist" aria-label="Payments views">
+      <div class="tabs" role="tablist" aria-label="Chế độ xem thu ngân">
         <button
           type="button"
           role="tab"
@@ -467,7 +476,7 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
           :class="{ active: activeTab === 'invoices' }"
           @click="activeTab = 'invoices'"
         >
-          Invoices ({{ invoices.length }})
+          Hóa đơn ({{ invoices.length }})
         </button>
         <button
           type="button"
@@ -476,14 +485,13 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
           :class="{ active: activeTab === 'payments' }"
           @click="activeTab = 'payments'"
         >
-          Payments ({{ payments.length }})
+          Giao dịch thanh toán ({{ payments.length }})
         </button>
       </div>
 
       <div class="billing-topbar-actions">
-        <StatusPill :label="sourceLabel" :tone="sourceTone" />
         <AppButton
-          :label="showCreateInvoiceForm ? 'Đóng form hóa đơn' : '+ Tạo hóa đơn'"
+          :label="showCreateInvoiceForm ? 'Đóng biểu mẫu hóa đơn' : '+ Tạo hóa đơn'"
           @click="showCreateInvoiceForm = !showCreateInvoiceForm"
         />
       </div>
@@ -491,8 +499,8 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
 
     <StatePanel
       v-if="loading"
-      title="Đang tải dữ liệu thu ngân"
-      description="Đang đồng bộ hóa đơn, giao dịch thanh toán và doanh thu từ PostgreSQL."
+      title="Đang tải dữ liệu thu ngân..."
+      description="Đang đồng bộ hóa đơn, giao dịch thanh toán và doanh thu phòng khám."
       tone="loading"
       busy
     />
@@ -541,10 +549,11 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
             <button
               type="button"
               class="remove-item-btn"
+              aria-label="Xóa dòng dịch vụ"
               :disabled="invoiceForm.lineItems.length <= 1"
               @click="removeInvoiceLineItem(idx)"
             >
-              ×
+              <X :size="14" />
             </button>
           </div>
           <AppButton label="+ Thêm dòng dịch vụ" variant="secondary" @click="addInvoiceLineItem" />
@@ -584,7 +593,7 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
               <span>Đã hoàn: <strong>{{ formatVnd(revenueSummary.refundedVnd) }}</strong></span>
             </div>
           </div>
-          <div class="range-tabs" role="tablist" aria-label="Revenue range">
+          <div class="range-tabs" role="tablist" aria-label="Khoảng thời gian doanh thu">
             <button
               v-for="range in paymentChartRanges"
               :key="range.value"
@@ -646,12 +655,12 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
 
         <template v-else>
           <div class="invoice-row invoice-row--head" role="row">
-            <span role="columnheader">Invoice #</span>
-            <span role="columnheader">Patient</span>
-            <span role="columnheader">Date</span>
-            <span role="columnheader">Amount / Paid</span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader" aria-label="Actions" />
+            <span role="columnheader">Mã hóa đơn</span>
+            <span role="columnheader">Bệnh nhân</span>
+            <span role="columnheader">Ngày lập</span>
+            <span role="columnheader">Tổng tiền / Đã thu</span>
+            <span role="columnheader">Trạng thái</span>
+            <span role="columnheader" aria-label="Thao tác" />
           </div>
 
           <article v-for="invoice in invoices" :key="invoice.id" class="invoice-row" role="row">
@@ -668,7 +677,7 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
               <StatusPill :label="invoiceStatusLabel(invoice.status)" :tone="invoiceStatusTone(invoice.status)" />
             </div>
             <div class="row-actions" role="cell">
-              <AppButton label="View" variant="secondary" @click="viewInvoiceDetail(invoice)" />
+              <AppButton label="Xem chi tiết" variant="secondary" @click="viewInvoiceDetail(invoice)" />
               <AppButton
                 v-if="invoice.status !== 'paid' && invoice.status !== 'refunded' && invoice.status !== 'void'"
                 label="Thu tiền"
@@ -694,12 +703,12 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
           <label class="form-field">
             <span>Phương thức thanh toán</span>
             <select v-model="collectPaymentForm.method">
-              <option value="Cash">Tiền mặt (Cash)</option>
-              <option value="VietQR">VietQR</option>
+              <option value="Cash">Tiền mặt</option>
+              <option value="VietQR">Chuyển khoản VietQR</option>
               <option value="VNPay">VNPay</option>
-              <option value="MoMo">MoMo</option>
-              <option value="Card">Thẻ (Card)</option>
-              <option value="Insurance">Bảo hiểm (Insurance)</option>
+              <option value="MoMo">Ví MoMo</option>
+              <option value="Card">Thẻ ngân hàng</option>
+              <option value="Insurance">Bảo hiểm y tế</option>
             </select>
           </label>
           <label class="form-field">
@@ -780,18 +789,18 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
         <EmptyState
           v-if="payments.length === 0"
           label="Chưa có giao dịch thanh toán"
-          helper="Thu tiền trên hóa đơn ở tab Invoices để tạo bản ghi giao dịch."
+          helper="Thu tiền trên hóa đơn ở mục Hóa đơn để ghi nhận giao dịch mới."
         />
 
         <template v-else>
           <div class="payment-row payment-row--head" role="row">
-            <span role="columnheader">Payment #</span>
-            <span role="columnheader">Invoice</span>
-            <span role="columnheader">Method</span>
-            <span role="columnheader">Collected</span>
-            <span role="columnheader">Amount</span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader" aria-label="Actions" />
+            <span role="columnheader">Mã giao dịch</span>
+            <span role="columnheader">Mã hóa đơn</span>
+            <span role="columnheader">Phương thức</span>
+            <span role="columnheader">Thời gian thu</span>
+            <span role="columnheader">Số tiền</span>
+            <span role="columnheader">Trạng thái</span>
+            <span role="columnheader" aria-label="Thao tác" />
           </div>
 
           <article
@@ -803,14 +812,14 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
           >
             <strong role="cell">{{ payment.paymentNumber }}</strong>
             <span role="cell">{{ payment.invoiceNumber || payment.invoiceId }}</span>
-            <span role="cell">{{ payment.method }}</span>
+            <span role="cell">{{ formatPaymentMethod(payment.method) }}</span>
             <span role="cell">{{ formatDate(payment.collectedAtUtc) }}</span>
             <strong role="cell">{{ formatVnd(payment.amountVnd) }}</strong>
             <div role="cell">
               <StatusPill :label="paymentStatusLabel(payment.status)" :tone="paymentStatusTone(payment.status)" />
             </div>
             <div class="row-actions" role="cell">
-              <AppButton label="View" variant="secondary" @click="selectedPayment = payment" />
+              <AppButton label="Xem chi tiết" variant="secondary" @click="selectedPayment = payment" />
               <AppButton
                 v-if="payment.status === 'matched' || payment.status === 'pending'"
                 label="Yêu cầu hoàn"

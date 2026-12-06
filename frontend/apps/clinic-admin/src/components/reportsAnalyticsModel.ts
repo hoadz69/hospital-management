@@ -32,58 +32,58 @@ export type ReportsChartPlaceholder = {
 };
 
 export const reportsAnalyticsTabs: ReportsAnalyticsTab[] = [
-  { value: "overview", label: "Overview" },
-  { value: "appointments", label: "Appointments" },
-  { value: "services", label: "Services" },
-  { value: "doctors", label: "Doctors" },
-  { value: "revenue", label: "Revenue" },
-  { value: "customers", label: "Customers" }
+  { value: "overview", label: "Tổng quan" },
+  { value: "appointments", label: "Lịch hẹn" },
+  { value: "services", label: "Dịch vụ" },
+  { value: "doctors", label: "Bác sĩ" },
+  { value: "revenue", label: "Doanh thu" },
+  { value: "customers", label: "Bệnh nhân" }
 ];
 
 export const reportsAnalyticsRanges: ReportsAnalyticsRange[] = [
-  { value: "week", label: "This week" },
-  { value: "month", label: "This month" },
-  { value: "quarter", label: "This quarter" },
-  { value: "custom", label: "Custom..." }
+  { value: "week", label: "Tuần này" },
+  { value: "month", label: "Tháng này" },
+  { value: "quarter", label: "Quý này" },
+  { value: "custom", label: "Tùy chọn" }
 ];
 
 export const reportsChartPlaceholders: ReportsChartPlaceholder[] = [
   {
     id: "appointments-by-service",
-    title: "Appointments by service (pie)",
-    label: "Appointments by service (pie)"
+    title: "Tỷ trọng lịch hẹn theo dịch vụ",
+    label: "Biểu đồ cơ cấu lịch hẹn theo nhóm dịch vụ khám"
   },
   {
     id: "appointment-trend",
-    title: "Appointment trend (line 12m)",
-    label: "Appointment trend (line 12m)"
+    title: "Xu hướng lượt khám 12 tháng gần nhất",
+    label: "Biểu đồ xu hướng lượt đặt hẹn theo tháng"
   }
 ];
 
 export function buildReportsAnalyticsMetrics(): ReportsAnalyticsMetric[] {
   return [
     {
-      label: "Total appointments",
-      value: "1,248",
-      meta: "+12% MoM",
+      label: "Tổng lịch hẹn",
+      value: "1.248",
+      meta: "+12% so với tháng trước",
       tone: "primary"
     },
     {
-      label: "Revenue",
-      value: "584M VND",
-      meta: "+18% MoM",
+      label: "Doanh thu",
+      value: "584 tr ₫",
+      meta: "+18% so với tháng trước",
       tone: "success"
     },
     {
-      label: "No-show rate",
-      value: "3.2%",
-      meta: "-0.4% MoM",
+      label: "Tỷ lệ vắng mặt",
+      value: "3,2%",
+      meta: "-0,4% so với tháng trước",
       tone: "warning"
     },
     {
-      label: "Patient satisfaction",
-      value: "4.87/5",
-      meta: "184 reviews",
+      label: "Mức độ hài lòng",
+      value: "4,87/5",
+      meta: "184 lượt đánh giá",
       tone: "secondary"
     }
   ];

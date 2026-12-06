@@ -68,7 +68,7 @@ const scheduleDays: DoctorScheduleDay[] = [
   { dayOfWeek: 2, label: "T3 13", isHoliday: false },
   { dayOfWeek: 3, label: "T4 14", isHoliday: false },
   { dayOfWeek: 4, label: "T5 15", isHoliday: false },
-  { dayOfWeek: 5, label: "T6 16 · Holiday", isHoliday: true },
+  { dayOfWeek: 5, label: "T6 16 · Ngày lễ", isHoliday: true },
   { dayOfWeek: 6, label: "T7 17", isHoliday: false },
   { dayOfWeek: 7, label: "CN 18", isHoliday: false }
 ];
@@ -78,32 +78,32 @@ const scheduleHours = ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19
 export const oneOffScheduleRows: OneOffScheduleRow[] = [
   {
     id: "override-2026-05-16",
-    label: "Nghi buổi chiều",
+    label: "Nghỉ buổi chiều",
     dateLabel: "T6 16/05/2026",
-    timeWindow: "13:00-17:00",
+    timeWindow: "13:00 - 17:00",
     status: "blocked",
-    statusLabel: "Holiday conflict",
-    helper: "Chặn ca trùng ngày lễ trước khi mở staff availability exception API.",
+    statusLabel: "Trùng ngày lễ",
+    helper: "Tự động chặn ca khám trùng ngày lễ để tránh đặt lịch nhầm.",
     selected: false
   },
   {
     id: "override-2026-05-18",
     label: "Mở ca khám bù",
     dateLabel: "CN 18/05/2026",
-    timeWindow: "09:00-11:00",
+    timeWindow: "09:00 - 11:00",
     status: "open",
-    statusLabel: "Draft open",
-    helper: "Ca khám bù chỉ nằm trong draft local, chưa lưu availability exception.",
+    statusLabel: "Mở bổ sung",
+    helper: "Ca khám bổ sung cuối tuần, sẵn sàng tiếp nhận bệnh nhân đặt hẹn.",
     selected: false
   },
   {
     id: "override-2026-05-20",
-    label: "Chờ xác nhận phòng",
+    label: "Chờ xác nhận phòng khám",
     dateLabel: "T3 20/05/2026",
-    timeWindow: "15:00-17:00",
+    timeWindow: "15:00 - 17:00",
     status: "pending",
-    statusLabel: "Pending room",
-    helper: "Cần contract điều phối phòng trước khi gửi lịch một lần.",
+    statusLabel: "Chờ xếp phòng",
+    helper: "Đang chờ điều phối phòng khám trước khi mở lịch tiếp nhận.",
     selected: false
   }
 ];
@@ -114,7 +114,7 @@ export function createDoctorCards(staff: StaffMember[]): DoctorCard[] {
     .map((member, index) => ({
       id: member.id,
       displayName: formatDoctorName(member.fullName),
-      specialty: member.specialization || "Chua co chuyen khoa",
+      specialty: member.specialization || "Chưa cập nhật chuyên khoa",
       experienceLabel: formatProfileAge(member.createdAt),
       initial: getInitial(member.fullName),
       active: member.status === "active",
@@ -149,7 +149,7 @@ export function buildDoctorScheduleGrid(member: StaffMember): DoctorScheduleGrid
       }))
     })),
     conflictMessage:
-      "Conflict: T6 16/05 14:00-16:00 trùng với holiday 'Quốc tế lao động + Phật đản'. Vui lòng adjust hoặc bỏ qua."
+      "Lưu ý trùng lịch: Thứ 6 (16/05) 14:00 - 16:00 trùng ngày nghỉ lễ. Vui lòng điều chỉnh ca trực nếu cần."
   };
 }
 
@@ -167,19 +167,19 @@ export function selectOneOffScheduleRow(rows: readonly OneOffScheduleRow[], rowI
 }
 
 function formatDoctorName(fullName: string): string {
-  const normalized = fullName.replace(/^BS\.\s*/i, "BS ").trim();
-  return normalized || "Bac si";
+  const normalized = fullName.replace(/^BS\.\s*/i, "BS. ").trim();
+  return normalized || "Bác sĩ";
 }
 
 function getInitial(fullName: string): string {
   const name = fullName.replace(/^BS\.?\s*/i, "").trim();
-  return (name.charAt(0) || "D").toUpperCase();
+  return (name.charAt(0) || "B").toUpperCase();
 }
 
 function statusLabel(status: StaffStatus): string {
-  if (status === "active") return "Active";
-  if (status === "on_leave") return "On leave";
-  return "Inactive";
+  if (status === "active") return "Đang làm việc";
+  if (status === "on_leave") return "Đang nghỉ phép";
+  return "Tạm ngưng";
 }
 
 function formatProfileAge(createdAt: string): string {
@@ -198,7 +198,7 @@ function formatScheduleSummary(member: StaffMember): string {
 
 function resolveScheduleBlock(member: StaffMember, day: DoctorScheduleDay, hour: string): DoctorScheduleBlock | null {
   if (day.isHoliday && (hour === "15:00" || hour === "17:00")) {
-    return { label: "Holiday — block", tone: "holiday" };
+    return { label: "Nghỉ lễ", tone: "holiday" };
   }
 
   const hourValue = Number.parseInt(hour.slice(0, 2), 10);

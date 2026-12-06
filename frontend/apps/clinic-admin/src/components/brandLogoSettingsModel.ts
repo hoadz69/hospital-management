@@ -54,5 +54,5 @@ export function createBrandMediaSettingsPayload(
 }
 
 export function createBrandRefreshStatusMessage(sectionName: string, updatedAt: string): string {
-  return `Đã refresh ${sectionName} từ Website CMS settings cập nhật ${updatedAt || "vừa xong"}.`;
+  return `Đã tải lại dữ liệu ${sectionName} mới nhất (${updatedAt || "vừa xong"}).`;
 }

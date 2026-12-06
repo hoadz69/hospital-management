@@ -41,26 +41,26 @@ export type BuilderPublishHistoryAction = "diff" | "rollback" | "export";
 export type BuilderPublishHistoryDataSource = "api" | "mock";
 
 export const builderContentPages: readonly BuilderContentPage[] = [
-  { id: "home", label: "Home", isSelected: true },
-  { id: "services", label: "Services", isSelected: false },
-  { id: "doctors", label: "Doctors", isSelected: false },
-  { id: "about", label: "About", isSelected: false },
-  { id: "contact", label: "Contact", isSelected: false },
-  { id: "faq", label: "FAQ", isSelected: false },
-  { id: "blog", label: "Blog", isSelected: false },
-  { id: "privacy", label: "Privacy policy", isSelected: false }
+  { id: "home", label: "Trang chủ", isSelected: true },
+  { id: "services", label: "Dịch vụ", isSelected: false },
+  { id: "doctors", label: "Đội ngũ bác sĩ", isSelected: false },
+  { id: "about", label: "Giới thiệu", isSelected: false },
+  { id: "contact", label: "Liên hệ", isSelected: false },
+  { id: "faq", label: "Câu hỏi thường gặp", isSelected: false },
+  { id: "blog", label: "Tin tức sức khỏe", isSelected: false },
+  { id: "privacy", label: "Chính sách bảo mật", isSelected: false }
 ] as const;
 
 export const builderNavigationRows: readonly BuilderNavigationRow[] = [
   {
     id: "home",
-    label: "Home",
+    label: "Trang chủ",
     level: 0,
     visibility: { nav: true, footer: false, hidden: false }
   },
   {
     id: "services",
-    label: "Services",
+    label: "Dịch vụ",
     level: 0,
     visibility: { nav: true, footer: false, hidden: false }
   },
@@ -84,25 +84,25 @@ export const builderNavigationRows: readonly BuilderNavigationRow[] = [
   },
   {
     id: "doctors",
-    label: "Doctors",
+    label: "Đội ngũ bác sĩ",
     level: 0,
     visibility: { nav: true, footer: false, hidden: false }
   },
   {
     id: "about",
-    label: "About",
+    label: "Giới thiệu",
     level: 0,
     visibility: { nav: true, footer: false, hidden: false }
   },
   {
     id: "blog",
-    label: "Blog",
+    label: "Tin tức sức khỏe",
     level: 0,
     visibility: { nav: false, footer: true, hidden: false }
   },
   {
     id: "privacy",
-    label: "Privacy policy",
+    label: "Chính sách bảo mật",
     level: 0,
     visibility: { nav: false, footer: false, hidden: true }
   }
@@ -111,10 +111,10 @@ export const builderNavigationRows: readonly BuilderNavigationRow[] = [
 export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
   {
     id: "live",
-    versionLabel: "LIVE",
+    versionLabel: "ĐANG HIỂN THỊ",
     publishedAt: "2026-05-10 14:32",
-    actor: "Mai (Admin)",
-    summary: "Cập nhật slider hero + thêm 2 dịch vụ mới",
+    actor: "Mai (Quản trị viên)",
+    summary: "Cập nhật banner trang chủ và bổ sung 2 dịch vụ mới",
     isLive: true,
     canRestore: false
   },
@@ -122,8 +122,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     id: "v23",
     versionLabel: "v23",
     publishedAt: "2026-05-09 10:18",
-    actor: "Mai (Admin)",
-    summary: "Áp dụng template Dermatology Studio (Style Only)",
+    actor: "Mai (Quản trị viên)",
+    summary: "Áp dụng giao diện mẫu Chuyên khoa Da liễu (Chỉ đổi giao diện)",
     isLive: false,
     canRestore: true
   },
@@ -131,8 +131,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     id: "v22",
     versionLabel: "v22",
     publishedAt: "2026-05-07 16:45",
-    actor: "Hoa (Editor)",
-    summary: "Sửa text hero + đổi favicon",
+    actor: "Hoa (Biên tập viên)",
+    summary: "Cập nhật nội dung đầu trang và biểu tượng trang web",
     isLive: false,
     canRestore: true
   },
@@ -140,8 +140,8 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     id: "v21",
     versionLabel: "v21",
     publishedAt: "2026-05-05 09:22",
-    actor: "Mai (Admin)",
-    summary: "Thêm bác sĩ Hà vào doctor list",
+    actor: "Mai (Quản trị viên)",
+    summary: "Bổ sung BS. Hà vào danh sách đội ngũ bác sĩ",
     isLive: false,
     canRestore: true
   },
@@ -149,85 +149,85 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     id: "v20",
     versionLabel: "v20",
     publishedAt: "2026-05-03 11:10",
-    actor: "Mai (Admin)",
-    summary: "Thêm subdomain custom clinic-saigon.vn",
+    actor: "Mai (Quản trị viên)",
+    summary: "Liên kết tên miền riêng clinic-saigon.vn",
     isLive: false,
     canRestore: true
   }
 ] as const;
 
 export const builderPublishRetentionNote =
-  "Retention: 90 day rolling window. Rollback restore chỉ bật cho snapshot có dữ liệu restorable và không phải bản LIVE hiện tại.";
+  "Lưu trữ phiên bản trong 90 ngày gần nhất. Chỉ hỗ trợ khôi phục các phiên bản đã lưu bản sao đầy đủ.";
 
 const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHistoryDiffRow[]> = {
   live: [
     {
       id: "hero-slider",
-      label: "Hero slider",
-      before: "Slider cũ: Health check tổng quát",
-      after: "Slider live: Tim mạch chuyên sâu + CTA đặt lịch"
+      label: "Slider trang chủ",
+      before: "Biểu ngữ cũ: Gói khám sức khỏe tổng quát",
+      after: "Biểu ngữ mới: Tim mạch chuyên sâu kèm nút đặt lịch"
     },
     {
       id: "services",
-      label: "Services",
+      label: "Dịch vụ khám",
       before: "7 dịch vụ công khai",
-      after: "9 dịch vụ công khai, thêm Da liễu và Nhi khoa"
+      after: "9 dịch vụ công khai, bổ sung Da liễu và Nhi khoa"
     }
   ],
   v23: [
     {
       id: "template",
-      label: "Template",
-      before: "Family Clinic layout",
-      after: "Dermatology Studio style only"
+      label: "Giao diện mẫu",
+      before: "Bố cục Phòng khám Gia đình",
+      after: "Áp dụng màu sắc giao diện Da liễu"
     },
     {
       id: "palette",
-      label: "Brand tokens",
-      before: "Teal primary + coral accent",
-      after: "Dermatology palette, giữ nguyên content"
+      label: "Bảng màu thương hiệu",
+      before: "Xanh ngọc chủ đạo và màu cam nhấn",
+      after: "Bảng màu y khoa hiện đại, giữ nguyên nội dung"
     }
   ],
   v22: [
     {
       id: "hero-copy",
-      label: "Hero copy",
+      label: "Nội dung đầu trang",
       before: "Chăm sóc sức khỏe toàn diện",
       after: "Đặt lịch khám nhanh trong 60 giây"
     },
     {
       id: "favicon",
-      label: "Favicon",
-      before: "Default clinic mark",
-      after: "Custom medicare-demo icon"
+      label: "Biểu tượng tab (Favicon)",
+      before: "Biểu tượng phòng khám mặc định",
+      after: "Biểu tượng thương hiệu tùy chỉnh"
     }
   ],
   v21: [
     {
       id: "doctor-list",
-      label: "Doctor list",
+      label: "Danh sách bác sĩ",
       before: "3 bác sĩ hiển thị",
       after: "4 bác sĩ hiển thị, thêm BS Hà"
     },
     {
       id: "profile-link",
-      label: "Profile link",
-      before: "Không có profile công khai",
-      after: "Có thẻ doctor profile trong navigation"
+      label: "Liên kết hồ sơ",
+      before: "Chưa có trang hồ sơ công khai",
+      after: "Đã thêm trang đội ngũ bác sĩ trên menu"
     }
   ],
   v20: [
     {
       id: "domain",
-      label: "Custom domain",
-      before: "medicare-demo.clinicos.local",
-      after: "clinic-saigon.vn pending DNS verify"
+      label: "Tên miền riêng",
+      before: "antam.clinicos.vn",
+      after: "phongkhamantam.vn (đang chờ xác minh DNS)"
     },
     {
       id: "seo",
-      label: "SEO canonical",
-      before: "Subdomain canonical",
-      after: "Custom domain canonical queued"
+      label: "Đường dẫn chuẩn SEO",
+      before: "Tên miền phụ mặc định",
+      after: "Đã cấu hình tên miền riêng chính thức"
     }
   ]
 };
@@ -243,16 +243,16 @@ export function getBuilderPublishHistoryActionMessage(
   action: BuilderPublishHistoryAction
 ) {
   if (action === "diff") {
-    return `Diff preview ${row.versionLabel}: side-by-side content/style snapshot từ Website CMS khi API khả dụng.`;
+    return `Đang xem so sánh chi tiết thay đổi của phiên bản ${row.versionLabel}.`;
   }
 
   if (action === "rollback") {
     return row.canRestore
-      ? `Rollback ${row.versionLabel}: restore content + style trong một atomic transaction khi API khả dụng.`
-      : `Rollback ${row.versionLabel}: snapshot hiện tại hoặc thiếu dữ liệu restore nên chỉ xem diff.`;
+      ? `Khôi phục phiên bản ${row.versionLabel}: khôi phục đồng bộ nội dung và giao diện.`
+      : `Phiên bản ${row.versionLabel} đang là bản hiển thị trực tiếp hoặc chưa có bản sao khôi phục.`;
   }
 
-  return `Export log ${row.versionLabel}: CSV đã được tạo từ publish history hiện đang load; audit export API ghi nhận khi runtime khả dụng.`;
+  return `Đã xuất nhật ký phiên bản ${row.versionLabel} ra tệp CSV.`;
 }
 
 function escapeCsvCell(value: string): string {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { ArrowLeft, ChevronRight, Save, ShieldCheck } from "lucide-vue-next";
 import type {
   Patient,
   UpdatePatientEmergencyContactRequest,
@@ -14,15 +15,16 @@ import {
   patientProfileEditTabs,
   type PatientProfileEditTab
 } from "../components/patientProfileEditModel";
-import { clinicOperationsClient, type ClinicOperationsSource } from "../services/clinicOperationsClient";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 
 const route = useRoute();
+const router = useRouter();
 const loading = ref(false);
 const errorMessage = ref("");
-const dataSource = ref<ClinicOperationsSource>("mock");
 const patients = ref<Patient[]>([]);
 const activeTab = ref<PatientProfileEditTab>("Thông tin");
 const editStatus = ref("");
+const editTone = ref<"success" | "danger">("success");
 const saving = ref(false);
 const coreForm = ref<UpdatePatientRequest | null>(null);
 const insuranceForm = ref<UpdatePatientInsuranceRequest | null>(null);
@@ -32,15 +34,7 @@ const medicalBackgroundForm = ref<UpdatePatientMedicalBackgroundRequest | null>(
 const patientId = computed(() => String(route.params.patientId ?? ""));
 const patient = computed(() => patients.value.find((item) => item.id === patientId.value) ?? null);
 const draft = computed(() => (patient.value ? buildPatientProfileEditDraft(patient.value) : null));
-const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
-const patientSensitiveAuditReason = "Clinic Admin cập nhật field PII bệnh nhân từ màn hình hồ sơ.";
-type PatientProfileEditActionDraft = {
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
-const profileEditActionDraft = ref<PatientProfileEditActionDraft | null>(null);
+const patientSensitiveAuditReason = "Quản trị phòng khám cập nhật thông tin hồ sơ bệnh nhân.";
 
 function buildCoreForm(patientRecord: Patient): UpdatePatientRequest {
   return {
@@ -83,18 +77,16 @@ function buildMedicalBackgroundForm(patientRecord: Patient): UpdatePatientMedica
 }
 
 async function saveCoreProfile() {
-  if (!patient.value || !coreForm.value) {
-    return;
-  }
-
+  if (!patient.value || !coreForm.value) return;
   saving.value = true;
   editStatus.value = "";
   try {
     const saved = await clinicOperationsClient.updatePatient(patient.value.id, coreForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
-    editStatus.value =
-      "Đã lưu thông tin cơ bản qua Customer patient update API.";
+    editTone.value = "success";
+    editStatus.value = "Đã lưu thông tin hành chính của bệnh nhân thành công.";
   } catch (error) {
+    editTone.value = "danger";
     editStatus.value = error instanceof Error ? error.message : "Không lưu được hồ sơ bệnh nhân.";
   } finally {
     saving.value = false;
@@ -102,18 +94,16 @@ async function saveCoreProfile() {
 }
 
 async function saveInsuranceProfile() {
-  if (!patient.value || !insuranceForm.value) {
-    return;
-  }
-
+  if (!patient.value || !insuranceForm.value) return;
   saving.value = true;
   editStatus.value = "";
   try {
     const saved = await clinicOperationsClient.updatePatientInsurance(patient.value.id, insuranceForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
-    editStatus.value =
-      "Đã lưu bảo hiểm qua Customer patient insurance API với audit reason cho field PII.";
+    editTone.value = "success";
+    editStatus.value = "Đã cập nhật thông tin bảo hiểm y tế thành công.";
   } catch (error) {
+    editTone.value = "danger";
     editStatus.value = error instanceof Error ? error.message : "Không lưu được thông tin bảo hiểm.";
   } finally {
     saving.value = false;
@@ -121,37 +111,33 @@ async function saveInsuranceProfile() {
 }
 
 async function saveEmergencyContactProfile() {
-  if (!patient.value || !emergencyContactForm.value) {
-    return;
-  }
-
+  if (!patient.value || !emergencyContactForm.value) return;
   saving.value = true;
   editStatus.value = "";
   try {
     const saved = await clinicOperationsClient.updatePatientEmergencyContact(patient.value.id, emergencyContactForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
-    editStatus.value =
-      "Đã lưu liên hệ khẩn qua Customer patient emergency contact API với audit reason cho field PII.";
+    editTone.value = "success";
+    editStatus.value = "Đã lưu thông tin người liên hệ khẩn cấp.";
   } catch (error) {
-    editStatus.value = error instanceof Error ? error.message : "Không lưu được liên hệ khẩn.";
+    editTone.value = "danger";
+    editStatus.value = error instanceof Error ? error.message : "Không lưu được thông tin liên hệ khẩn cấp.";
   } finally {
     saving.value = false;
   }
 }
 
 async function saveMedicalBackgroundProfile() {
-  if (!patient.value || !medicalBackgroundForm.value) {
-    return;
-  }
-
+  if (!patient.value || !medicalBackgroundForm.value) return;
   saving.value = true;
   editStatus.value = "";
   try {
     const saved = await clinicOperationsClient.updatePatientMedicalBackground(patient.value.id, medicalBackgroundForm.value);
     patients.value = patients.value.map((item) => (item.id === saved.id ? saved : item));
-    editStatus.value =
-      "Đã lưu tiền sử và dị ứng qua Customer patient medical-background API với audit reason cho field PII.";
+    editTone.value = "success";
+    editStatus.value = "Đã lưu tiền sử bệnh và thông tin dị ứng thành công.";
   } catch (error) {
+    editTone.value = "danger";
     editStatus.value = error instanceof Error ? error.message : "Không lưu được tiền sử và dị ứng.";
   } finally {
     saving.value = false;
@@ -163,38 +149,24 @@ function saveActiveSection() {
     void saveInsuranceProfile();
     return;
   }
-
   if (activeTab.value === "Liên hệ khẩn") {
     void saveEmergencyContactProfile();
     return;
   }
-
   if (activeTab.value === "Tiền sử" || activeTab.value === "Dị ứng") {
     void saveMedicalBackgroundProfile();
     return;
   }
-
   void saveCoreProfile();
 }
 
 function selectProfileEditTab(tab: PatientProfileEditTab) {
   activeTab.value = tab;
-  profileEditActionDraft.value = {
-    title: `${tab} edit draft`,
-    detail:
-      tab === "Thông tin"
-        ? "Dang chinh sua core patient profile qua Customer patient update API hien co."
-        : `${tab}: form nhay sang field nhay cam/PII va se gui audit reason khi bam Luu.`,
-    backendScope:
-      tab === "Thông tin"
-        ? "Patient profile history/versioning va audit read-model van la backend slice sau."
-        : "PII audit viewer, attachment evidence, insurer verification va granular permission policy van la backend/provider slice sau."
-  };
+  editStatus.value = "";
 }
 
-function recordCancelAction() {
-  editStatus.value =
-    "Hủy chỉnh sửa cục bộ và quay về danh sách bệnh nhân.";
+function goBackToPatients() {
+  void router.push("/patients");
 }
 
 async function loadPatients() {
@@ -203,7 +175,6 @@ async function loadPatients() {
   try {
     const result = await clinicOperationsClient.listPatients();
     patients.value = result.items;
-    dataSource.value = result.source;
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Không tải được hồ sơ bệnh nhân.";
   } finally {
@@ -227,10 +198,25 @@ watch(
 
 <template>
   <section class="patient-profile-edit-page" aria-labelledby="patient-profile-edit-title">
+    <!-- Thanh điều hướng quay lại + Breadcrumb -->
+    <nav class="subpage-nav" aria-label="Điều hướng trang con">
+      <button class="back-btn" type="button" @click="goBackToPatients">
+        <ArrowLeft :size="15" aria-hidden="true" />
+        <span>Quay lại Hồ sơ Bệnh nhân</span>
+      </button>
+      <ol class="subpage-breadcrumb" aria-label="Đường dẫn">
+        <li><RouterLink to="/dashboard">Quản trị Phòng khám</RouterLink></li>
+        <li aria-hidden="true"><ChevronRight :size="13" /></li>
+        <li><RouterLink to="/patients">Hồ sơ Bệnh nhân</RouterLink></li>
+        <li aria-hidden="true"><ChevronRight :size="13" /></li>
+        <li aria-current="page">{{ draft?.info.fullName || "Chỉnh sửa hồ sơ" }}</li>
+      </ol>
+    </nav>
+
     <StatePanel
       v-if="loading"
-      title="Đang tải hồ sơ bệnh nhân"
-      description="Đang đọc danh sách bệnh nhân hiện có để dựng form chỉnh sửa."
+      title="Đang tải hồ sơ bệnh nhân..."
+      description="Đang đồng bộ thông tin chi tiết của bệnh nhân."
       tone="loading"
       busy
     />
@@ -244,27 +230,26 @@ watch(
 
     <StatePanel
       v-else-if="!draft"
-      title="Không tìm thấy bệnh nhân"
-      :description="`Không có patient id ${patientId} trong danh sách hiện tại.`"
-      tone="danger"
+      title="Không tìm thấy hồ sơ bệnh nhân"
+      description="Vui lòng quay lại danh sách Hồ sơ Bệnh nhân để chọn một hồ sơ hợp lệ."
+      tone="warning"
     />
 
     <template v-else>
       <header class="profile-edit-header">
         <div class="profile-avatar" aria-hidden="true">{{ draft.avatarInitial }}</div>
         <div>
-          <p>Patient profile edit</p>
+          <p>Chỉnh sửa hồ sơ bệnh nhân</p>
           <h2 id="patient-profile-edit-title">{{ draft.info.fullName }}</h2>
           <div class="profile-tags">
             <StatusPill :label="draft.status" tone="info" />
-            <StatusPill :label="dataSourceLabel" tone="info" />
             <span v-for="tag in draft.tags" :key="tag">{{ tag }}</span>
           </div>
         </div>
       </header>
 
-      <section class="profile-edit-card" aria-label="Patient profile tabs form">
-        <div class="edit-tabs" role="tablist" aria-label="Patient full profile edit tabs">
+      <section class="profile-edit-card" aria-label="Biểu mẫu chỉnh sửa hồ sơ bệnh nhân">
+        <div class="edit-tabs" role="tablist" aria-label="Phân mục hồ sơ">
           <button
             v-for="tab in patientProfileEditTabs"
             :key="tab"
@@ -281,7 +266,7 @@ watch(
 
         <div v-if="activeTab === 'Thông tin' && coreForm" class="field-grid">
           <label class="profile-field">
-            <span>Họ tên</span>
+            <span>Họ và tên</span>
             <input v-model="coreForm.fullName" autocomplete="name" />
           </label>
           <label class="profile-field">
@@ -305,29 +290,29 @@ watch(
             </select>
           </label>
           <label class="profile-field">
-            <span>Trạng thái</span>
+            <span>Trạng thái hồ sơ</span>
             <select v-model="coreForm.status">
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
+              <option value="active">Đang theo dõi</option>
+              <option value="inactive">Đã lưu trữ</option>
             </select>
           </label>
           <label class="profile-field profile-field--wide">
-            <span>Địa chỉ</span>
+            <span>Địa chỉ liên hệ</span>
             <input v-model="coreForm.address" autocomplete="street-address" />
           </label>
         </div>
 
         <div v-else-if="activeTab === 'Bảo hiểm' && insuranceForm" class="field-grid">
           <label class="profile-field">
-            <span>Provider</span>
-            <input v-model="insuranceForm.provider" autocomplete="off" />
+            <span>Đơn vị bảo hiểm</span>
+            <input v-model="insuranceForm.provider" autocomplete="off" placeholder="BHYT / Bảo Việt / PVI..." />
           </label>
           <label class="profile-field">
-            <span>Policy code</span>
+            <span>Mã thẻ / Số hợp đồng</span>
             <input v-model="insuranceForm.policyCode" autocomplete="off" />
           </label>
           <label class="profile-field">
-            <span>Expires at</span>
+            <span>Ngày hết hạn</span>
             <input
               :value="insuranceForm.expiresAt ?? ''"
               type="date"
@@ -335,41 +320,46 @@ watch(
             />
           </label>
           <label class="profile-field">
-            <span>Plan</span>
+            <span>Gói quyền lợi</span>
             <input v-model="insuranceForm.plan" autocomplete="off" />
           </label>
           <label class="profile-field profile-field--wide">
-            <span>Verify status</span>
-            <input v-model="insuranceForm.verifyStatus" autocomplete="off" />
+            <span>Trạng thái xác minh</span>
+            <select v-model="insuranceForm.verifyStatus">
+              <option value="verified">Đã xác minh</option>
+              <option value="pending">Đang chờ xác minh</option>
+              <option value="not_verified">Chưa xác minh</option>
+              <option value="expired">Đã hết hạn</option>
+            </select>
           </label>
         </div>
 
         <div v-else-if="activeTab === 'Liên hệ khẩn' && emergencyContactForm" class="field-grid">
           <label class="profile-field">
-            <span>Tên liên hệ</span>
+            <span>Họ tên người liên hệ</span>
             <input v-model="emergencyContactForm.name" autocomplete="off" />
           </label>
           <label class="profile-field">
             <span>Mối quan hệ</span>
-            <input v-model="emergencyContactForm.relationship" autocomplete="off" />
+            <input v-model="emergencyContactForm.relationship" autocomplete="off" placeholder="Vợ/Chồng, Cha/Mẹ, Người thân..." />
           </label>
           <label class="profile-field">
-            <span>Số điện thoại</span>
+            <span>Số điện thoại khẩn cấp</span>
             <input v-model="emergencyContactForm.phone" autocomplete="tel" />
           </label>
         </div>
 
         <div v-else-if="activeTab === 'Tiền sử' && medicalBackgroundForm" class="field-grid">
           <label class="profile-field profile-field--wide">
-            <span>Bệnh mạn tính</span>
+            <span>Bệnh lý mạn tính</span>
             <textarea v-model="medicalBackgroundForm.history.chronic" rows="3"></textarea>
           </label>
           <label class="profile-field profile-field--wide">
-            <span>Phẫu thuật/thủ thuật</span>
+            <span>Tiền sử phẫu thuật / thủ thuật</span>
             <textarea v-model="medicalBackgroundForm.history.surgeries" rows="3"></textarea>
           </label>
           <label class="profile-field profile-field--wide">
-            <span>Tiền sử gia đình</span>
+            <span>Tiền sử bệnh gia đình</span>
             <textarea v-model="medicalBackgroundForm.history.family" rows="3"></textarea>
           </label>
         </div>
@@ -384,48 +374,40 @@ watch(
             <textarea v-model="medicalBackgroundForm.allergies.food" rows="3"></textarea>
           </label>
           <label class="profile-field profile-field--wide">
-            <span>Dị ứng môi trường</span>
+            <span>Dị ứng môi trường / thời tiết</span>
             <textarea v-model="medicalBackgroundForm.allergies.environmental" rows="3"></textarea>
           </label>
         </div>
       </section>
 
-      <section
-        v-if="profileEditActionDraft"
-        class="profile-edit-action-draft-card"
-        aria-labelledby="profile-edit-action-draft-title"
-      >
-        <p>Local profile draft</p>
-        <h2 id="profile-edit-action-draft-title">{{ profileEditActionDraft.title }}</h2>
-        <span>{{ profileEditActionDraft.detail }}</span>
-        <small>{{ profileEditActionDraft.backendScope }}</small>
+      <section class="pii-note" aria-label="Lưu ý bảo mật dữ liệu y tế">
+        <ShieldCheck :size="18" class="pii-icon" aria-hidden="true" />
+        <div>
+          <strong>Thông tin cá nhân và y khoa được bảo mật theo quy chuẩn phòng khám</strong>
+          <p>Mọi thao tác chỉnh sửa bảo hiểm, liên hệ khẩn cấp, tiền sử và dị ứng đều được ghi nhận nhật ký truy cập.</p>
+        </div>
       </section>
 
-      <section class="pii-note" aria-label="PII audit note">
-        <strong>Thông tin được mã hóa. Mỗi truy cập được ghi audit log.</strong>
-        <p>Thông tin bảo hiểm, liên hệ khẩn, tiền sử và dị ứng gửi kèm audit reason khi lưu qua Customer patient API.</p>
-      </section>
+      <StatePanel v-if="editStatus" :title="editStatus" :tone="editTone" />
 
       <footer class="edit-actions">
-        <RouterLink to="/patients" class="secondary-action" @click="recordCancelAction">Hủy</RouterLink>
+        <RouterLink to="/patients" class="secondary-action">Hủy bỏ</RouterLink>
         <button
           type="button"
+          class="primary-action"
           :disabled="
-            saving
-              || (!coreForm && activeTab === 'Thông tin')
-              || (!insuranceForm && activeTab === 'Bảo hiểm')
-              || (!emergencyContactForm && activeTab === 'Liên hệ khẩn')
-              || (!medicalBackgroundForm && (activeTab === 'Tiền sử' || activeTab === 'Dị ứng'))
+            saving ||
+            (!coreForm && activeTab === 'Thông tin') ||
+            (!insuranceForm && activeTab === 'Bảo hiểm') ||
+            (!emergencyContactForm && activeTab === 'Liên hệ khẩn') ||
+            (!medicalBackgroundForm && (activeTab === 'Tiền sử' || activeTab === 'Dị ứng'))
           "
           @click="saveActiveSection"
         >
-          {{ saving ? "Đang lưu" : "Lưu" }}
+          <Save :size="15" aria-hidden="true" />
+          <span>{{ saving ? "Đang lưu..." : "Lưu thay đổi" }}</span>
         </button>
       </footer>
-
-      <p v-if="editStatus" class="edit-status" role="status" aria-live="polite">
-        {{ editStatus }}
-      </p>
     </template>
   </section>
 </template>
@@ -434,143 +416,157 @@ watch(
 .patient-profile-edit-page {
   min-width: 0;
   display: grid;
-  gap: var(--space-4);
+  gap: 16px;
+}
+
+.subpage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-btn {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 0 14px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.back-btn:hover {
+  border-color: #0D9488;
+  color: #0F766E;
+  background: #F0FDFA;
+}
+
+.subpage-breadcrumb {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #64748B;
+  font-size: 12.5px;
+}
+
+.subpage-breadcrumb a {
+  color: #0D9488;
+  font-weight: 600;
+}
+
+.subpage-breadcrumb li[aria-current="page"] {
+  color: #0F172A;
+  font-weight: 600;
 }
 
 .profile-edit-header,
 .profile-edit-card,
-.profile-edit-action-draft-card,
-.pii-note,
-.edit-status {
+.pii-note {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-elevated);
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .profile-edit-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
+  gap: 16px;
   padding: 20px 24px;
 }
 
 .profile-avatar {
-  width: 64px;
-  height: 64px;
+  width: 60px;
+  height: 60px;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-muted));
-  color: var(--color-brand-primary);
-  font-size: 24px;
-  font-weight: 900;
+  border-radius: 999px;
+  background: #CCFBF1;
+  color: #0F766E;
+  font-size: 22px;
+  font-weight: 800;
 }
 
 .profile-edit-header p,
-.pii-note p,
-.profile-tags span,
-.profile-field span,
-.contact-card span {
+.pii-note p {
   margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
+  color: #475569;
+  font-size: 12.5px;
   line-height: 18px;
 }
 
 .profile-edit-header h2 {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: 24px;
-  font-weight: 900;
-  line-height: 32px;
+  margin: 2px 0 0;
+  color: #0F172A;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 28px;
 }
 
 .profile-tags {
-  min-width: 0;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
 
 .profile-tags span {
-  border-radius: var(--radius-pill);
-  padding: 4px 8px;
-  background: var(--color-surface-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .profile-edit-card {
   display: grid;
-  gap: var(--space-4);
+  gap: 18px;
   padding: 20px 24px;
-}
-
-.profile-edit-action-draft-card {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border-color: color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.profile-edit-action-draft-card p,
-.profile-edit-action-draft-card h2,
-.profile-edit-action-draft-card span,
-.profile-edit-action-draft-card small {
-  margin: 0;
-}
-
-.profile-edit-action-draft-card p {
-  color: var(--color-status-info);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.profile-edit-action-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.profile-edit-action-draft-card span,
-.profile-edit-action-draft-card small {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 16px;
 }
 
 .edit-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
 .edit-tab {
   min-height: 38px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 0 14px;
+  background: #FFFFFF;
+  color: #475569;
   font: inherit;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .edit-tab--active {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 32%, var(--color-border-subtle));
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
-  color: var(--color-brand-primary);
+  border-color: #0D9488;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-weight: 700;
 }
 
-.field-grid,
-.contacts-grid {
+.field-grid {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -587,45 +583,47 @@ watch(
   grid-column: 1 / -1;
 }
 
+.profile-field span {
+  color: #0F172A;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .profile-field input,
 .profile-field select,
 .profile-field textarea {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
   padding: 10px 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  background: #FFFFFF;
+  color: #0F172A;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   resize: vertical;
 }
 
-.profile-field select {
-  appearance: auto;
-}
-
-.contact-card {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-  border-radius: 8px;
-  padding: 14px;
-  background: var(--color-surface-muted);
-}
-
-.contact-card strong,
-.pii-note strong {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 18px;
-}
-
 .pii-note {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #F0FDFA;
+  border-color: #99F6E4;
+}
+
+.pii-icon {
+  color: #0D9488;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.pii-note strong {
+  display: block;
+  color: #0F766E;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 2px;
 }
 
 .edit-actions {
@@ -634,82 +632,51 @@ watch(
   gap: 10px;
 }
 
-.edit-actions button,
+.primary-action,
 .secondary-action {
   min-height: 40px;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 0 18px;
   font: inherit;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.edit-actions button {
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+.primary-action {
+  border: 0;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
-.edit-actions button:disabled {
+.primary-action:hover:not(:disabled) {
+  background: #0F766E;
+}
+
+.primary-action:disabled {
   cursor: not-allowed;
-  opacity: 0.64;
+  opacity: 0.6;
 }
 
 .secondary-action {
-  display: inline-flex;
-  align-items: center;
-  background: var(--color-surface-elevated);
-  color: var(--color-brand-primary);
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
   text-decoration: none;
-}
-
-.edit-tab:focus-visible,
-.edit-actions button:focus-visible,
-.secondary-action:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 36%, transparent);
-  outline-offset: 3px;
-}
-
-.edit-status {
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
 }
 
 @media (max-width: 760px) {
   .profile-edit-header,
-  .profile-edit-card,
-  .profile-edit-action-draft-card,
-  .pii-note,
-  .edit-status {
-    border-radius: 10px;
-  }
-
-  .profile-edit-header {
+  .field-grid {
     grid-template-columns: minmax(0, 1fr);
-    padding: 18px 16px;
-  }
-
-  .field-grid,
-  .contacts-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profile-edit-card {
-    padding: 18px 16px;
   }
 
   .edit-actions {
     display: grid;
-  }
-
-  .edit-actions button,
-  .secondary-action {
-    justify-content: center;
   }
 }
 </style>

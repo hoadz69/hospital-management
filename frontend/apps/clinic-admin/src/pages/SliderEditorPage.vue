@@ -1,18 +1,24 @@
 <script setup lang="ts">
 import type { WebsiteSlider, WebsiteSliderMutationRequest } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Image as ImageIcon,
+  Plus,
+  Save
+} from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 type PageState = "loading" | "ready" | "error";
 type SliderDraft = WebsiteSliderMutationRequest;
-type SliderPreviewDraft = {
-  direction: "previous" | "next";
-  slideId: string;
-  slideTitle: string;
-  order: number;
-  statusMessage: string;
-};
 
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
@@ -20,7 +26,6 @@ const slides = ref<WebsiteSlider[]>([]);
 const selectedSlideId = ref<string | null>(null);
 const sliderActionStatus = ref("");
 const isSavingSlider = ref(false);
-const sliderPreviewDraft = ref<SliderPreviewDraft | null>(null);
 const sliderDraft = ref<SliderDraft>({
   title: "",
   subtitle: null,
@@ -35,8 +40,8 @@ const fallbackSlides: WebsiteSlider[] = [
   {
     id: "fallback-welcome",
     tenantId: "local",
-    title: "Welcome to ClinicOS",
-    subtitle: "Đội ngũ bác sĩ chuyên khoa với hơn 12 năm kinh nghiệm",
+    title: "Chăm sóc sức khỏe chủ động cho cả gia đình",
+    subtitle: "Đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm — đặt lịch khám nhanh trong 60 giây",
     imageUrl: "",
     ctaText: "Đặt lịch ngay",
     ctaUrl: "/booking",
@@ -46,10 +51,10 @@ const fallbackSlides: WebsiteSlider[] = [
   {
     id: "fallback-doctors",
     tenantId: "local",
-    title: "Đội ngũ bác sĩ",
-    subtitle: "Chuyên khoa tận tâm, lịch khám linh hoạt",
+    title: "Đội ngũ bác sĩ chuyên khoa đầu ngành",
+    subtitle: "Chuyên môn vững vàng, tư vấn tận tâm và lịch khám linh hoạt",
     imageUrl: "",
-    ctaText: "Xem bác sĩ",
+    ctaText: "Xem đội ngũ bác sĩ",
     ctaUrl: "/doctors",
     order: 2,
     isEnabled: true
@@ -57,34 +62,12 @@ const fallbackSlides: WebsiteSlider[] = [
   {
     id: "fallback-screening",
     tenantId: "local",
-    title: "Tầm soát ung thư miễn phí",
-    subtitle: "Ưu đãi cho khách hàng đặt lịch trong tháng này",
+    title: "Gói tầm soát sức khỏe tổng quát",
+    subtitle: "Quy trình chuẩn y khoa, minh bạch chi phí trước khi thực hiện",
     imageUrl: "",
-    ctaText: "Xem chương trình",
+    ctaText: "Xem bảng giá dịch vụ",
     ctaUrl: "/services",
     order: 3,
-    isEnabled: true
-  },
-  {
-    id: "fallback-promo",
-    tenantId: "local",
-    title: "Khuyến mãi tháng 5",
-    subtitle: "Các gói khám tổng quát với chi phí tối ưu",
-    imageUrl: "",
-    ctaText: "Xem ưu đãi",
-    ctaUrl: "/pricing",
-    order: 4,
-    isEnabled: false
-  },
-  {
-    id: "fallback-vaccine",
-    tenantId: "local",
-    title: "Chương trình tiêm chủng",
-    subtitle: "Nhắc lịch và theo dõi hồ sơ tiêm chủng dễ dàng",
-    imageUrl: "",
-    ctaText: "Đặt lịch",
-    ctaUrl: "/booking",
-    order: 5,
     isEnabled: true
   }
 ];
@@ -100,7 +83,6 @@ const selectedSlide = computed(() => {
 
 function selectSlide(slide: WebsiteSlider) {
   selectedSlideId.value = slide.id;
-  sliderPreviewDraft.value = null;
   syncDraftFromSlide(slide);
 }
 
@@ -128,7 +110,7 @@ function syncDraftFromSlide(slide: WebsiteSlider) {
 function toSliderPayload(): SliderDraft {
   const title = sliderDraft.value.title.trim();
   return {
-    title: title.length > 0 ? title : "Slide homepage",
+    title: title.length > 0 ? title : "Biểu ngữ trang chủ",
     subtitle: toNullableTrimmed(sliderDraft.value.subtitle),
     imageUrl: sliderDraft.value.imageUrl.trim() || "/assets/clinic-slide-primary.webp",
     ctaText: toNullableTrimmed(sliderDraft.value.ctaText),
@@ -156,10 +138,10 @@ function isFallbackSlide(slider: WebsiteSlider) {
 
 function buildNewSlidePayload(): SliderDraft {
   return {
-    title: `Slide homepage ${orderedSlides.value.length + 1}`,
-    subtitle: "Thong diep noi bat cho public website.",
+    title: `Biểu ngữ trang chủ ${orderedSlides.value.length + 1}`,
+    subtitle: "Thông điệp nổi bật giới thiệu dịch vụ phòng khám.",
     imageUrl: "/assets/clinic-slide-primary.webp",
-    ctaText: "Dat lich",
+    ctaText: "Đặt lịch khám",
     ctaUrl: "/booking",
     order: orderedSlides.value.length + 1,
     isEnabled: true
@@ -168,14 +150,14 @@ function buildNewSlidePayload(): SliderDraft {
 
 async function createSlide() {
   isSavingSlider.value = true;
-  sliderActionStatus.value = "Đang tạo slide mới qua Website CMS...";
+  sliderActionStatus.value = "Đang tạo biểu ngữ mới...";
 
   try {
     const slider = await websiteSettingsClient.createSlider(buildNewSlidePayload());
     replaceSlide(slider);
-    sliderActionStatus.value = `Đã tạo slide "${slider.title}" qua Website CMS.`;
+    sliderActionStatus.value = `Đã tạo biểu ngữ "${slider.title}" thành công.`;
   } catch (error) {
-    sliderActionStatus.value = error instanceof Error ? error.message : "Không tạo được slide mới.";
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không thể tạo biểu ngữ mới.";
   } finally {
     isSavingSlider.value = false;
   }
@@ -187,16 +169,16 @@ async function saveSelectedSlide() {
   }
 
   isSavingSlider.value = true;
-  sliderActionStatus.value = "Đang lưu slide qua Website CMS...";
+  sliderActionStatus.value = "Đang lưu thay đổi biểu ngữ...";
 
   try {
     const slider = isFallbackSlide(selectedSlide.value)
       ? await websiteSettingsClient.createSlider(toSliderPayload())
       : await websiteSettingsClient.updateSlider(selectedSlide.value.id, toSliderPayload());
     replaceSlide(slider);
-    sliderActionStatus.value = `Đã lưu slide "${slider.title}" qua Website CMS.`;
+    sliderActionStatus.value = `Đã lưu biểu ngữ "${slider.title}" thành công.`;
   } catch (error) {
-    sliderActionStatus.value = error instanceof Error ? error.message : "Không lưu được slide.";
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không thể lưu biểu ngữ.";
   } finally {
     isSavingSlider.value = false;
   }
@@ -208,19 +190,19 @@ async function disableSelectedSlide() {
   }
 
   if (isFallbackSlide(selectedSlide.value)) {
-    sliderActionStatus.value = "Slide mẫu chưa tồn tại trong Website CMS; hãy lưu slide trước khi tắt.";
+    sliderActionStatus.value = "Vui lòng lưu biểu ngữ này trước khi tắt hiển thị.";
     return;
   }
 
   isSavingSlider.value = true;
-  sliderActionStatus.value = "Đang tắt slide qua Website CMS...";
+  sliderActionStatus.value = "Đang ẩn biểu ngữ...";
 
   try {
     const slider = await websiteSettingsClient.deleteSlider(selectedSlide.value.id);
     replaceSlide(slider);
-    sliderActionStatus.value = `Đã tắt slide "${slider.title}".`;
+    sliderActionStatus.value = `Đã ẩn biểu ngữ "${slider.title}".`;
   } catch (error) {
-    sliderActionStatus.value = error instanceof Error ? error.message : "Không tắt được slide.";
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không thể ẩn biểu ngữ.";
   } finally {
     isSavingSlider.value = false;
   }
@@ -239,15 +221,7 @@ function selectPreviewSlide(direction: "previous" | "next") {
   }
 
   selectedSlideId.value = nextSlide.id;
-  sliderPreviewDraft.value = {
-    direction,
-    slideId: nextSlide.id,
-    slideTitle: nextSlide.title,
-    order: nextSlide.order,
-    statusMessage:
-      `Dang preview ${nextSlide.title} bang dieu huong ${direction}; chua luu thu tu/autoplay vao Website CMS.`
-  };
-  sliderActionStatus.value = sliderPreviewDraft.value.statusMessage;
+  syncDraftFromSlide(nextSlide);
 }
 
 async function persistSlideOrder(direction: "previous" | "next") {
@@ -257,18 +231,17 @@ async function persistSlideOrder(direction: "previous" | "next") {
   const targetSlide = slidesToReorder[targetIndex];
 
   if (currentIndex < 0 || !targetSlide) {
-    sliderActionStatus.value = direction === "previous" ? "Slide đã ở đầu danh sách." : "Slide đã ở cuối danh sách.";
+    sliderActionStatus.value = direction === "previous" ? "Biểu ngữ đang ở vị trí đầu tiên." : "Biểu ngữ đang ở vị trí cuối cùng.";
     return;
   }
 
   if (isFallbackSlide(selectedSlide.value) || isFallbackSlide(targetSlide)) {
-    sliderActionStatus.value = "Slide mẫu chưa tồn tại trong Website CMS; hãy lưu slide trước khi đổi thứ tự.";
+    sliderActionStatus.value = "Vui lòng lưu các biểu ngữ mẫu trước khi đổi thứ tự.";
     return;
   }
 
   isSavingSlider.value = true;
-  sliderPreviewDraft.value = null;
-  sliderActionStatus.value = "Đang lưu thứ tự slide qua Website CMS...";
+  sliderActionStatus.value = "Đang cập nhật thứ tự hiển thị...";
 
   const currentPayload: SliderDraft = {
     ...toSliderDraft(selectedSlide.value),
@@ -288,9 +261,9 @@ async function persistSlideOrder(direction: "previous" | "next") {
     replaceSlide(targetUpdated);
     selectedSlideId.value = currentUpdated.id;
     syncDraftFromSlide(currentUpdated);
-    sliderActionStatus.value = `Đã lưu thứ tự "${currentUpdated.title}" và "${targetUpdated.title}" qua Website CMS.`;
+    sliderActionStatus.value = `Đã cập nhật thứ tự hiển thị cho "${currentUpdated.title}".`;
   } catch (error) {
-    sliderActionStatus.value = error instanceof Error ? error.message : "Không lưu được thứ tự slide.";
+    sliderActionStatus.value = error instanceof Error ? error.message : "Không thể cập nhật thứ tự biểu ngữ.";
   } finally {
     isSavingSlider.value = false;
   }
@@ -308,7 +281,7 @@ async function loadSliderSettings() {
     pageState.value = "ready";
   } catch (error) {
     pageState.value = "error";
-    pageMessage.value = error instanceof Error ? error.message : "Không tải được slider từ Website CMS.";
+    pageMessage.value = error instanceof Error ? error.message : "Không thể tải danh sách slider trang chủ.";
   }
 }
 
@@ -319,24 +292,25 @@ onMounted(loadSliderSettings);
   <section class="slider-editor-page" aria-labelledby="slider-editor-title">
     <StatePanel
       v-if="pageState === 'loading'"
-      title="Đang tải Slider Editor"
-      description="Clinic Admin đang đọc danh sách slider từ Website CMS client."
+      title="Đang tải danh sách Slider trang chủ"
+      description="Hệ thống đang đọc các biểu ngữ trang chủ của phòng khám."
       tone="loading"
       busy
     />
     <StatePanel
       v-else-if="pageState === 'error'"
-      title="Không tải được Slider Editor"
-      :description="pageMessage ?? 'Kiểm tra tenant context hoặc API gateway rồi thử lại.'"
+      title="Không tải được Slider trang chủ"
+      :description="pageMessage ?? 'Vui lòng kiểm tra kết nối và thử lại.'"
       tone="danger"
     />
 
     <template v-else>
-      <aside class="slide-list-panel" aria-label="Slides">
+      <aside class="slide-list-panel" aria-label="Danh sách biểu ngữ trang chủ">
         <header>
-          <h2 id="slider-editor-title">Slides ({{ orderedSlides.length }})</h2>
-          <button type="button" :disabled="isSavingSlider" @click="createSlide">
-            <span aria-hidden="true">+</span> Thêm slide
+          <h2 id="slider-editor-title">Danh sách biểu ngữ ({{ orderedSlides.length }})</h2>
+          <button type="button" class="add-slide-btn" :disabled="isSavingSlider" @click="createSlide">
+            <Plus :size="14" aria-hidden="true" />
+            <span>Thêm biểu ngữ</span>
           </button>
         </header>
 
@@ -348,112 +322,124 @@ onMounted(loadSliderSettings);
           type="button"
           @click="selectSlide(slide)"
         >
-          <span class="drag-handle" aria-hidden="true">≡</span>
-          <span class="slide-thumb" aria-hidden="true"></span>
+          <GripVertical :size="15" class="drag-handle" aria-hidden="true" />
+          <span class="slide-thumb" aria-hidden="true">
+            <ImageIcon :size="15" />
+          </span>
           <span class="slide-copy">
             <strong>{{ slide.title }}</strong>
-            <small>Slide {{ index + 1 }}</small>
+            <small>Vị trí {{ index + 1 }}</small>
           </span>
-          <span class="visibility-badge" :data-enabled="slide.isEnabled" aria-hidden="true">
-            {{ slide.isEnabled ? "👁" : "×" }}
+          <span
+            class="visibility-badge"
+            :data-enabled="slide.isEnabled"
+            :title="slide.isEnabled ? 'Đang hiển thị' : 'Đang ẩn'"
+          >
+            <Eye v-if="slide.isEnabled" :size="13" aria-hidden="true" />
+            <EyeOff v-else :size="13" aria-hidden="true" />
           </span>
-          <span class="row-menu" aria-hidden="true">⋮</span>
         </button>
       </aside>
 
       <div class="editor-stack">
-        <section class="editor-panel" aria-label="Chỉnh sửa slide">
+        <section class="editor-panel" aria-label="Chỉnh sửa biểu ngữ">
           <header class="editor-panel-header">
-            <h2>Chỉnh sửa slide {{ selectedSlide.order }} — {{ selectedSlide.title }}</h2>
-            <div class="editor-actions" aria-label="Slider actions">
+            <h2>Chỉnh sửa biểu ngữ #{{ selectedSlide.order }}</h2>
+            <div class="editor-actions" aria-label="Thao tác biểu ngữ">
               <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="disableSelectedSlide">
-                Tắt slide
+                Ẩn biểu ngữ
               </button>
-              <button type="button" :disabled="isSavingSlider" @click="saveSelectedSlide">Lưu slide</button>
+              <button type="button" class="primary-action" :disabled="isSavingSlider" @click="saveSelectedSlide">
+                <Save :size="14" aria-hidden="true" />
+                <span>Lưu biểu ngữ</span>
+              </button>
             </div>
           </header>
 
           <label class="field-row">
-            <span>Tiêu đề *</span>
-            <input v-model.trim="sliderDraft.title" />
+            <span>Tiêu đề chính *</span>
+            <input v-model.trim="sliderDraft.title" placeholder="Nhập tiêu đề nổi bật trên trang chủ" />
           </label>
 
           <label class="field-row">
-            <span>Phụ đề</span>
-            <input v-model="sliderDraft.subtitle" />
+            <span>Mô tả ngắn</span>
+            <input v-model="sliderDraft.subtitle" placeholder="Nhập thông điệp giới thiệu phòng khám" />
           </label>
 
           <div class="field-row">
-            <span>URL hình nền *</span>
+            <span>Đường dẫn hình nền *</span>
             <div class="image-picker">
-              <span class="image-thumb" aria-hidden="true"></span>
+              <span class="image-thumb" aria-hidden="true">
+                <ImageIcon :size="18" />
+              </span>
               <span>
                 <strong>{{ sliderDraft.imageUrl || "/assets/clinic-slide-primary.webp" }}</strong>
-                <small>Website CMS slider API lưu URL ảnh; upload media riêng là slice sau.</small>
+                <small>Khuyến nghị ảnh ngang tỷ lệ 16:7, độ phân giải tối thiểu 1440×630px.</small>
               </span>
             </div>
-            <input v-model.trim="sliderDraft.imageUrl" />
+            <input v-model.trim="sliderDraft.imageUrl" placeholder="/assets/clinic-slide-primary.webp" />
           </div>
 
           <div class="field-grid">
             <label class="field-row">
-              <span>CTA label</span>
-              <input v-model="sliderDraft.ctaText" />
+              <span>Nhãn nút kêu gọi (CTA)</span>
+              <input v-model="sliderDraft.ctaText" placeholder="Ví dụ: Đặt lịch ngay" />
             </label>
             <label class="field-row">
-              <span>CTA URL</span>
-              <input v-model="sliderDraft.ctaUrl" />
+              <span>Đường dẫn khi nhấn nút</span>
+              <input v-model="sliderDraft.ctaUrl" placeholder="Ví dụ: /booking" />
             </label>
           </div>
 
           <div class="field-grid">
             <label class="field-row">
-              <span>Thứ tự</span>
+              <span>Thứ tự hiển thị</span>
               <input v-model.number="sliderDraft.order" min="1" type="number" />
             </label>
             <label class="toggle-row">
               <input v-model="sliderDraft.isEnabled" type="checkbox" />
-              <span>Hiển thị trên public website</span>
+              <span>Hiển thị trên Website phòng khám</span>
             </label>
           </div>
         </section>
 
-        <section class="preview-panel" aria-label="Live preview slider">
+        <section class="preview-panel" aria-label="Xem trước trình chiếu trang chủ">
           <header>
-            <h2>Live preview slider</h2>
-            <span>Auto-play 5s · Pause on hover</span>
+            <h2>Xem trước trình chiếu</h2>
+            <span>Tự động chuyển sau 5 giây · Tạm dừng khi rê chuột</span>
           </header>
 
           <div class="slider-preview">
-            <button type="button" aria-label="Previous slide" @click="selectPreviewSlide('previous')">‹</button>
+            <button type="button" class="nav-arrow-btn" aria-label="Biểu ngữ trước" @click="selectPreviewSlide('previous')">
+              <ChevronLeft :size="18" aria-hidden="true" />
+            </button>
             <div class="preview-copy">
-              <h3>{{ selectedSlide.title }}</h3>
-              <p>{{ selectedSlide.subtitle ?? "Đội ngũ bác sĩ chuyên khoa với hơn 12 năm kinh nghiệm" }}</p>
-              <a :href="selectedSlide.ctaUrl ?? '/booking'">{{ selectedSlide.ctaText ?? "Đặt lịch ngay" }} →</a>
+              <h3>{{ sliderDraft.title || selectedSlide.title }}</h3>
+              <p>{{ sliderDraft.subtitle || selectedSlide.subtitle || "Đội ngũ bác sĩ chuyên khoa tận tâm, đặt lịch dễ dàng" }}</p>
+              <span class="preview-cta">
+                {{ sliderDraft.ctaText || selectedSlide.ctaText || "Đặt lịch ngay" }}
+                <ArrowRight :size="14" aria-hidden="true" />
+              </span>
             </div>
-            <button type="button" aria-label="Next slide" @click="selectPreviewSlide('next')">›</button>
+            <button type="button" class="nav-arrow-btn" aria-label="Biểu ngữ tiếp theo" @click="selectPreviewSlide('next')">
+              <ChevronRight :size="18" aria-hidden="true" />
+            </button>
           </div>
 
           <div class="dots" aria-hidden="true">
             <span v-for="slide in orderedSlides" :key="slide.id" :class="{ active: selectedSlide.id === slide.id }"></span>
           </div>
 
-          <div class="preview-order-actions" aria-label="Lưu thứ tự slide">
+          <div class="preview-order-actions" aria-label="Đổi thứ tự biểu ngữ">
             <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="persistSlideOrder('previous')">
-              Đưa lên trước
+              <ArrowUp :size="14" aria-hidden="true" />
+              <span>Đưa lên trước</span>
             </button>
             <button type="button" class="secondary-action" :disabled="isSavingSlider" @click="persistSlideOrder('next')">
-              Đưa xuống sau
+              <ArrowDown :size="14" aria-hidden="true" />
+              <span>Đưa xuống sau</span>
             </button>
           </div>
-        </section>
-
-        <section v-if="sliderPreviewDraft" class="slider-preview-draft-card" aria-labelledby="slider-preview-draft-title">
-          <p>Local preview navigation</p>
-          <h2 id="slider-preview-draft-title">{{ sliderPreviewDraft.slideTitle }}</h2>
-          <span>Slide {{ sliderPreviewDraft.order }} · {{ sliderPreviewDraft.direction }}</span>
-          <small>{{ sliderPreviewDraft.slideId }}</small>
-          <strong>{{ sliderPreviewDraft.statusMessage }}</strong>
         </section>
 
         <p v-if="sliderActionStatus" class="slider-action-status" role="status" aria-live="polite">
@@ -470,32 +456,33 @@ onMounted(loadSliderSettings);
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
   align-items: start;
-  gap: 24px;
+  gap: 20px;
 }
 
 .slide-list-panel,
 .editor-panel,
 .preview-panel {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle, #e2e8f0);
+  border-radius: 14px;
+  background: var(--color-surface-elevated, #ffffff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 
 .slide-list-panel {
-  min-height: min(760px, calc(100vh - 176px));
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 20px;
+  gap: 10px;
+  padding: 18px;
 }
 
 .slide-list-panel header,
 .preview-panel header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .slide-list-panel h2,
@@ -513,184 +500,212 @@ onMounted(loadSliderSettings);
 }
 
 .slide-list-panel h2 {
-  color: var(--color-text-primary);
+  color: var(--color-text-primary, #0f172a);
   font-size: 14px;
-  line-height: 18px;
+  font-weight: 800;
 }
 
-.slide-list-panel header button {
-  min-height: 30px;
+.add-slide-btn,
+.primary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
   border: 0;
   border-radius: 8px;
-  padding: 0 10px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-size: 11px;
+  padding: 0 12px;
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
+  font-size: 12px;
   font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-slide-btn:hover:not(:disabled),
+.primary-action:hover:not(:disabled) {
+  background: var(--color-brand-primary-strong, #0f766e);
 }
 
 .slide-row {
   min-width: 0;
   width: 100%;
-  min-height: 76px;
+  min-height: 68px;
   display: grid;
-  grid-template-columns: 14px 60px minmax(0, 1fr) auto 13px;
+  grid-template-columns: 16px 46px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   padding: 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  background: #ffffff;
+  color: var(--color-text-primary, #0f172a);
   text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.slide-row:hover {
+  border-color: #99f6e4;
 }
 
 .slide-row--active {
-  border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-muted));
+  border-color: var(--color-brand-primary, #0d9488);
+  background: #f0fdfa;
 }
 
-.drag-handle,
-.row-menu {
-  color: var(--color-text-muted);
-  text-align: center;
+.drag-handle {
+  color: #94a3b8;
 }
 
 .slide-thumb {
-  width: 60px;
-  height: 36px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--color-brand-primary) 14%, var(--color-surface-muted));
+  width: 46px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #ccfbf1;
+  color: #0f766e;
 }
 
 .slide-copy {
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
 
 .slide-copy strong {
   overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: 11px;
-  line-height: 14px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .slide-copy small {
-  color: var(--color-text-muted);
-  font-size: 9px;
-  line-height: 12px;
+  color: #64748b;
+  font-size: 11px;
 }
 
 .visibility-badge {
-  min-width: 24px;
-  min-height: 20px;
+  width: 26px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  background: var(--color-status-success);
-  color: var(--color-on-brand);
-  font-size: 10px;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #059669;
 }
 
 .visibility-badge[data-enabled="false"] {
-  background: var(--color-text-muted);
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .editor-stack {
   min-width: 0;
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .editor-panel {
   display: grid;
-  gap: 14px;
-  padding: 24px 28px;
+  gap: 16px;
+  padding: 22px 24px;
 }
 
 .editor-panel-header,
 .editor-actions {
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
-.editor-panel h2 {
-  color: var(--color-text-primary);
+.editor-panel h2,
+.preview-panel h2 {
+  color: #0f172a;
   font-size: 16px;
-  line-height: 20px;
+  font-weight: 800;
 }
 
-.editor-actions button {
+.secondary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 34px;
-  border: 0;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 0 12px;
-  background: var(--color-brand-primary);
-  color: var(--color-on-brand);
-  font-size: 11px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
   font-weight: 700;
+  cursor: pointer;
 }
 
-.editor-actions .secondary-action {
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+.secondary-action:hover:not(:disabled) {
+  border-color: var(--color-brand-primary, #0d9488);
+  color: var(--color-brand-primary, #0d9488);
 }
 
-.slide-list-panel header button:disabled,
-.editor-actions button:disabled {
+button:disabled {
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 0.55;
 }
 
 .field-row {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .field-row span {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  line-height: 15px;
+  color: #0f172a;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .field-row input {
   width: 100%;
   min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
-  padding: 0 14px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
+  padding: 0 12px;
+  background: #ffffff;
+  color: #0f172a;
   font-size: 13px;
+}
+
+.field-row input:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
 }
 
 .image-picker {
   min-width: 0;
-  min-height: 60px;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   padding: 10px 12px;
-  background: color-mix(in srgb, var(--color-brand-primary) 12%, var(--color-surface-muted));
+  background: #f8fafc;
 }
 
 .image-thumb {
-  width: 64px;
-  height: 40px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--color-brand-primary) 28%, var(--color-surface-muted));
+  width: 52px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #ccfbf1;
+  color: #0f766e;
 }
 
 .image-picker span:nth-child(2) {
@@ -700,82 +715,16 @@ onMounted(loadSliderSettings);
 }
 
 .image-picker strong {
-  color: var(--color-text-primary);
+  color: #0f172a;
   font-size: 12px;
-  line-height: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .image-picker small {
-  color: var(--color-text-secondary);
+  color: #64748b;
   font-size: 11px;
-  line-height: 14px;
-}
-
-.image-picker button {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 6px;
-  padding: 6px 10px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.slider-action-status {
-  margin: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.slider-preview-draft-card {
-  display: grid;
-  gap: 8px;
-  border: 1px solid color-mix(in srgb, var(--color-status-info) 36%, var(--color-border-subtle));
-  border-radius: 8px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--color-status-info) 8%, var(--color-surface-elevated));
-}
-
-.slider-preview-draft-card p,
-.slider-preview-draft-card h2,
-.slider-preview-draft-card span,
-.slider-preview-draft-card small,
-.slider-preview-draft-card strong {
-  margin: 0;
-}
-
-.slider-preview-draft-card p {
-  color: var(--color-status-info);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 15px;
-  text-transform: uppercase;
-}
-
-.slider-preview-draft-card h2 {
-  color: var(--color-text-primary);
-  font-size: 16px;
-  font-weight: 900;
-  line-height: 22px;
-}
-
-.slider-preview-draft-card span,
-.slider-preview-draft-card small,
-.slider-preview-draft-card strong {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.slider-preview-draft-card strong {
-  color: var(--color-text-primary);
 }
 
 .field-grid {
@@ -790,112 +739,87 @@ onMounted(loadSliderSettings);
   align-items: center;
   gap: 10px;
   align-self: end;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 0 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 700;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .toggle-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--color-brand-primary);
-}
-
-.schedule-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-
-.schedule-row span {
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 0 12px;
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.schedule-row strong {
-  color: var(--color-text-secondary);
-  font-size: 14px;
+  accent-color: var(--color-brand-primary, #0d9488);
 }
 
 .preview-panel {
   display: grid;
-  gap: 8px;
-  padding: 16px 20px;
-}
-
-.preview-panel h2 {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  line-height: 16px;
+  gap: 14px;
+  padding: 20px 24px;
 }
 
 .preview-panel header span {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 14px;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .slider-preview {
-  min-height: 280px;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   border-radius: 12px;
-  padding: 32px;
-  background: color-mix(in srgb, var(--color-brand-primary) 42%, var(--color-surface-muted));
+  padding: 24px 18px;
+  background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+  color: #ffffff;
 }
 
-.slider-preview > button {
-  width: 40px;
-  height: 40px;
-  border: 0;
+.nav-arrow-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  font-size: 18px;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.nav-arrow-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .preview-copy {
   min-width: 0;
   display: grid;
-  justify-items: start;
   gap: 8px;
-  color: var(--color-on-brand);
 }
 
 .preview-copy h3 {
-  color: var(--color-on-brand);
-  font-size: 28px;
-  line-height: 34px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 24px;
 }
 
 .preview-copy p {
-  color: var(--color-on-brand);
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
+  opacity: 0.9;
 }
 
-.preview-copy a {
+.preview-cta {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
   border-radius: 8px;
-  padding: 8px 16px;
-  background: var(--color-brand-secondary);
-  color: var(--color-text-primary);
-  font-size: 12px;
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #0f766e;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -909,57 +833,41 @@ onMounted(loadSliderSettings);
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--color-text-muted);
+  background: #cbd5e1;
 }
 
 .dots span.active {
-  width: 24px;
-  background: var(--color-brand-primary);
+  width: 22px;
+  background: var(--color-brand-primary, #0d9488);
 }
 
 .preview-order-actions {
   display: flex;
-  justify-content: center;
-  gap: 10px;
-  padding-top: 16px;
   flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-@media (max-width: 1180px) {
+.slider-action-status {
+  margin: 0;
+  border: 1px solid #ccfbf1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
   .slider-editor-page {
-    grid-template-columns: 1fr;
-  }
-
-  .slide-list-panel {
-    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 760px) {
-  .slider-editor-page,
-  .editor-stack {
-    gap: 16px;
-  }
-
-  .editor-panel {
-    padding: 20px;
-  }
-
-  .field-grid,
-  .schedule-row,
-  .image-picker,
-  .slider-preview {
-    grid-template-columns: 1fr;
-  }
-
-  .slider-preview {
-    justify-items: start;
-    padding: 24px;
-  }
-
-  .preview-copy h3 {
-    font-size: 22px;
-    line-height: 28px;
+@media (max-width: 640px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

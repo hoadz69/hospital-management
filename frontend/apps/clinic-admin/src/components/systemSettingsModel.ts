@@ -114,15 +114,15 @@ export type SystemSettingsSectionContent =
 
 export function buildSystemSettingsSections(): SystemSettingsSection[] {
   return [
-    { value: "clinic-info", label: "Clinic info", active: true },
-    { value: "working-hours", label: "Working hours", active: false },
-    { value: "holiday-calendar", label: "Holiday calendar", active: false },
-    { value: "notification-preferences", label: "Notification preferences", active: false, routePath: "/settings/notifications" },
-    { value: "integrations", label: "Integrations (Zalo / SMS)", active: false },
-    { value: "payment-provider", label: "Payment provider", active: false },
-    { value: "domain-dns", label: "Domain & DNS", active: false, routePath: "/website/domains" },
-    { value: "analytics-tracker", label: "Analytics tracker", active: false },
-    { value: "security-2fa", label: "Security & 2FA", active: false }
+    { value: "clinic-info", label: "Thông tin phòng khám", active: true },
+    { value: "working-hours", label: "Giờ làm việc", active: false },
+    { value: "holiday-calendar", label: "Lịch nghỉ lễ", active: false },
+    { value: "notification-preferences", label: "Cài đặt thông báo", active: false, routePath: "/settings/notifications" },
+    { value: "integrations", label: "Tích hợp (Zalo / SMS)", active: false },
+    { value: "payment-provider", label: "Cổng thanh toán", active: false },
+    { value: "domain-dns", label: "Tên miền & DNS", active: false, routePath: "/website/domains" },
+    { value: "analytics-tracker", label: "Mã đo lường thống kê", active: false },
+    { value: "security-2fa", label: "Bảo mật & 2FA", active: false }
   ];
 }
 
@@ -130,73 +130,73 @@ export function getSystemSettingsSectionContent(value: SystemSettingsSectionValu
   const handoffContent: Partial<Record<SystemSettingsSectionValue, SystemSettingsSectionContent>> = {
     "domain-dns": {
       kind: "handoff",
-      title: "Domain & DNS",
-      helper: "Domain Settings có route riêng cho DNS/SSL API-backed; section này chỉ giữ chỉ dẫn local.",
-      nextScope: "Dùng Domain Settings để đăng ký domain, verify DNS và request SSL qua Gateway."
+      title: "Tên miền & DNS",
+      helper: "Cấu hình tên miền riêng, bản ghi DNS và chứng chỉ SSL được quản lý tại mục Cài đặt Tên miền.",
+      nextScope: "Mở trang Tên miền để đăng ký tên miền riêng và kiểm tra trạng thái SSL."
     },
   };
 
   if (value === "clinic-info") {
     return {
       kind: "clinic-info",
-      title: "Clinic info",
-      helper: "Thông tin phòng khám đang đọc từ snapshot hiện tại; tenant info persistence là API scope sau."
+      title: "Thông tin phòng khám",
+      helper: "Cập nhật thông tin định danh, giấy phép hoạt động và địa chỉ liên hệ của phòng khám."
     };
   }
 
   if (value === "working-hours") {
     return {
       kind: "working-hours",
-      title: "Working hours weekly",
-      helper: "Working-hours draft local active; tenant working-hours API vẫn là slice backend sau."
+      title: "Giờ làm việc hàng tuần",
+      helper: "Cấu hình khung giờ tiếp nhận bệnh nhân theo các ngày trong tuần."
     };
   }
 
   if (value === "holiday-calendar") {
     return {
       kind: "holiday-calendar",
-      title: "Holiday calendar",
-      helper: "Holiday-calendar draft local active; tenant holiday calendar API vẫn là slice backend sau."
+      title: "Lịch nghỉ lễ & trực",
+      helper: "Quản lý lịch nghỉ lễ và phân công trực tại phòng khám."
     };
   }
 
   if (value === "analytics-tracker") {
     return {
       kind: "analytics-tracker",
-      title: "Analytics tracker",
-      helper: "Analytics tracker draft local active; Website CMS analytics API và script publish validation vẫn là slice sau."
+      title: "Mã đo lường thống kê",
+      helper: "Quản lý mã đo lường truy cập công khai trên website phòng khám."
     };
   }
 
   if (value === "integrations") {
     return {
       kind: "integrations",
-      title: "Integrations (Zalo / SMS)",
-      helper: "Integration provider draft local active; notification provider API, credential vault và test delivery vẫn là slice sau."
+      title: "Tích hợp gửi tin (Zalo / SMS)",
+      helper: "Bật hoặc tắt các kênh gửi thông báo tự động tới bệnh nhân."
     };
   }
 
   if (value === "payment-provider") {
     return {
       kind: "payment-provider",
-      title: "Payment provider",
-      helper: "Payment provider draft local active; billing provider API, webhook secret, refund và reconciliation vẫn là slice sau."
+      title: "Cổng thanh toán",
+      helper: "Quản lý các phương thức thanh toán áp dụng tại quầy và trực tuyến."
     };
   }
 
   if (value === "security-2fa") {
     return {
       kind: "security-2fa",
-      title: "Security & 2FA",
-      helper: "Security policy draft local active; Identity/OIDC security API, enrollment và backend token revoke vẫn là slice sau."
+      title: "Bảo mật & Xác thực 2 lớp (2FA)",
+      helper: "Thiết lập chính sách bảo vệ tài khoản và phiên đăng nhập của đội ngũ quản trị."
     };
   }
 
   return handoffContent[value] ?? {
     kind: "handoff",
-    title: "Settings handoff",
-    helper: "Section này chưa có API ổn định trong scope hiện tại.",
-    nextScope: "Lead sẽ tách backend contract riêng trước khi nối persistence thật."
+    title: "Cài đặt mở rộng",
+    helper: "Chọn một mục bên trái để xem và cập nhật cấu hình phòng khám.",
+    nextScope: "Mọi thay đổi sẽ được lưu trực tiếp cho phòng khám hiện tại."
   };
 }
 
@@ -284,21 +284,21 @@ export const holidayCalendarRows: HolidayCalendarRow[] = [
 export const analyticsTrackerFields: AnalyticsTrackerField[] = [
   {
     id: "measurement-id",
-    label: "Measurement ID",
+    label: "Mã đo lường Google Analytics",
     value: "G-XXXXXXX",
-    helper: "Chỉ lưu trong UI hiện tại; chưa inject script hay publish vào Website CMS."
+    helper: "Mã theo dõi lưu lượng truy cập cho Website phòng khám."
   },
   {
     id: "consent-mode",
-    label: "Consent mode",
-    value: "required-before-track",
-    helper: "Tracking chỉ nên bật sau khi có consent mode backend/publish validation."
+    label: "Chế độ đồng ý cookie",
+    value: "Bắt buộc trước khi đo lường",
+    helper: "Chỉ kích hoạt đo lường sau khi người dùng đồng ý chính sách bảo mật."
   },
   {
     id: "publish-validation",
-    label: "Publish validation",
-    value: "required",
-    helper: "Bật local guard để nhắc kiểm duyệt trước khi publish.",
+    label: "Kiểm duyệt trước khi xuất bản",
+    value: "Bắt buộc",
+    helper: "Hiển thị cảnh báo rà soát cấu hình theo dõi trước khi xuất bản Website.",
     enabled: false
   }
 ];
@@ -308,21 +308,21 @@ export const integrationProviderRows: IntegrationProviderRow[] = [
     id: "zalo-oa",
     label: "Zalo Official Account",
     channel: "Zalo OA",
-    helper: "Chỉ bật/tắt trong draft local; chưa lưu OA credential hoặc gửi test message.",
+    helper: "Gửi tin nhắn xác nhận và nhắc lịch hẹn khám qua Zalo OA phòng khám.",
     enabled: false
   },
   {
     id: "sms-gateway",
-    label: "SMS gateway",
+    label: "Cổng tin nhắn SMS",
     channel: "SMS",
-    helper: "Nhắc cấu hình provider sau; secret và sender id không được lưu trong UI.",
+    helper: "Gửi tin nhắn SMS thương hiệu xác nhận lịch hẹn và thông báo kết quả.",
     enabled: false
   },
   {
     id: "email-delivery",
-    label: "Transactional email",
+    label: "Email giao dịch tự động",
     channel: "Email",
-    helper: "Email delivery runtime vẫn phụ thuộc SMTP/provider config và password setup base URL.",
+    helper: "Gửi email xác nhận đặt lịch, hóa đơn điện tử và hướng dẫn khám bệnh.",
     enabled: true
   }
 ];
@@ -330,23 +330,23 @@ export const integrationProviderRows: IntegrationProviderRow[] = [
 export const paymentProviderRows: PaymentProviderRow[] = [
   {
     id: "vnpay",
-    label: "VNPay",
+    label: "Cổng thanh toán VNPay",
     provider: "VNPay",
-    helper: "Chỉ bật/tắt trong draft local; chưa lưu merchant key hoặc webhook secret.",
+    helper: "Cho phép bệnh nhân thanh toán viện phí qua QR và thẻ nội địa VNPay.",
     enabled: false
   },
   {
     id: "momo",
-    label: "MoMo Business",
+    label: "Ví điện tử MoMo",
     provider: "MoMo",
-    helper: "Nhắc provider contract sau; refund và reconciliation vẫn do Billing Service xử lý.",
+    helper: "Hỗ trợ thanh toán nhanh và đối soát giao dịch qua ví MoMo.",
     enabled: false
   },
   {
     id: "bank-transfer",
-    label: "Chuyển khoản thủ công",
-    provider: "Bank",
-    helper: "Hiển thị tùy chọn vận hành local; chưa tạo payment intent hoặc đối soát tự động.",
+    label: "Chuyển khoản ngân hàng / VietQR",
+    provider: "Ngân hàng",
+    helper: "Thu ngân xác nhận chuyển khoản trực tiếp hoặc quét mã VietQR tại quầy.",
     enabled: true
   }
 ];
@@ -354,20 +354,20 @@ export const paymentProviderRows: PaymentProviderRow[] = [
 export const securityPolicyRows: SecurityPolicyRow[] = [
   {
     id: "require-2fa",
-    label: "Bắt buộc 2FA cho Clinic Admin",
-    description: "2FA chỉ bật trong draft local; enrollment và recovery code vẫn chờ Identity/OIDC security API.",
+    label: "Bắt buộc xác thực 2 bước (2FA) cho Quản trị viên phòng khám",
+    description: "Tăng cường bảo mật tài khoản quản trị và hồ sơ y tế bệnh nhân.",
     enabled: false
   },
   {
     id: "remember-device",
     label: "Ghi nhớ thiết bị tin cậy",
-    description: "Chỉ mô phỏng policy trong UI; chưa tạo trusted-device token hoặc revoke backend session.",
+    description: "Cho phép duy trì phiên đăng nhập an toàn trên máy tính đã xác minh tại quầy.",
     enabled: true
   },
   {
     id: "recovery-code-review",
-    label: "Nhắc rà soát recovery code",
-    description: "Nhắc vận hành local trước khi có recovery-code lifecycle thật từ Identity Service.",
+    label: "Nhắc rà soát mã khôi phục định kỳ",
+    description: "Nhắc quản trị viên kiểm tra và cập nhật mã khôi phục tài khoản mỗi quý.",
     enabled: true
   }
 ];

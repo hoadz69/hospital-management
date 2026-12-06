@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { Paperclip, X } from "lucide-vue-next";
 import type {
   ClinicalPrescriptionItem,
   ClinicalRecordAttachment,
@@ -84,11 +85,6 @@ const attachmentForm = ref({
   uploadedBy: "BS. Phụ trách"
 });
 const previewedAttachment = ref<ClinicalRecordAttachment | null>(null);
-
-const sourceLabel = computed(() =>
-  dataSource.value === "api" ? "Nguồn: PostgreSQL API" : "Dữ liệu mẫu offline"
-);
-const sourceTone = computed<PillTone>(() => (dataSource.value === "api" ? "success" : "warning"));
 
 const isSignedOrAmended = computed(
   () => activeRecord.value?.status === "signed" || activeRecord.value?.status === "amended"
@@ -285,11 +281,11 @@ async function saveApsoSections() {
   recordsActionError.value = "";
   recordsActionStatus.value = "";
   if (isSignedOrAmended.value && !amendmentMode.value) {
-    recordsActionError.value = "Hồ sơ đã ký: vui lòng bật chế độ Đính chính (Amendment) và nhập lý do.";
+    recordsActionError.value = "Hồ sơ đã ký xác nhận: vui lòng bật chế độ Đính chính và nhập lý do.";
     return;
   }
   if (isSignedOrAmended.value && amendmentMode.value && !amendmentReason.value.trim()) {
-    recordsActionError.value = "Vui lòng nhập lý do đính chính (auditReason) khi sửa hồ sơ đã ký.";
+    recordsActionError.value = "Vui lòng nhập lý do đính chính khi cập nhật hồ sơ đã ký.";
     return;
   }
 
@@ -313,8 +309,8 @@ async function saveApsoSections() {
     syncDraftsFromDetail(updated.items);
     recordsActionStatus.value =
       updated.items.status === "amended"
-        ? "Đã lưu bản đính chính (Amendment) vào PostgreSQL."
-        : "Đã lưu nội dung APSO thành công.";
+        ? "Đã lưu bản đính chính hồ sơ thành công."
+        : "Đã lưu nội dung bệnh án APSO thành công.";
     await loadRecordsForSelection(updated.items.id);
   } catch (error) {
     recordsActionError.value = error instanceof Error ? error.message : "Không lưu được nội dung APSO.";
@@ -416,7 +412,7 @@ async function submitPrescription() {
       { medicationName: "", dosage: "", frequency: "", durationDays: 7, instructions: "" }
     ];
     prescriptionDraft.value.notes = "";
-    recordsActionStatus.value = "Đã lưu đơn thuốc điện tử (e-Prescribe) cho lần khám.";
+    recordsActionStatus.value = "Đã lưu đơn thuốc điện tử cho lần khám.";
     await loadRecordDetail(activeRecord.value.id);
   } catch (error) {
     recordsActionError.value = error instanceof Error ? error.message : "Không lưu được đơn thuốc.";
@@ -510,9 +506,8 @@ function formatFileSize(bytes: number): string {
       </div>
 
       <div class="toolbar-actions">
-        <StatusPill :label="sourceLabel" :tone="sourceTone" />
         <AppButton
-          :label="showNewRecordForm ? 'Đóng form tạo mới' : '+ Tạo lần khám mới'"
+          :label="showNewRecordForm ? 'Đóng biểu mẫu' : '+ Tạo lần khám mới'"
           variant="primary"
           @click="openCreateRecordForm"
         />
@@ -551,19 +546,19 @@ function formatFileSize(bytes: number): string {
 
       <div class="form-grid-2">
         <label class="form-field">
-          <span>A — Assessment (Chẩn đoán)</span>
+          <span>A — Đánh giá & Chẩn đoán</span>
           <textarea v-model="newRecordForm.assessmentText" rows="3" placeholder="Đánh giá lâm sàng và chẩn đoán..." />
         </label>
         <label class="form-field">
-          <span>P — Plan (Kế hoạch điều trị)</span>
+          <span>P — Kế hoạch điều trị</span>
           <textarea v-model="newRecordForm.planText" rows="3" placeholder="Phác đồ điều trị, hẹn tái khám..." />
         </label>
         <label class="form-field">
-          <span>S — Subjective (Triệu chứng chủ quan)</span>
+          <span>S — Triệu chứng chủ quan</span>
           <textarea v-model="newRecordForm.subjectiveText" rows="2" placeholder="Lời kể bệnh nhân..." />
         </label>
         <label class="form-field">
-          <span>O — Objective (Khám & xét nghiệm)</span>
+          <span>O — Khám thực thể & Xét nghiệm</span>
           <textarea v-model="newRecordForm.objectiveText" rows="2" placeholder="Sinh hiệu, kết quả cận lâm sàng..." />
         </label>
       </div>
@@ -575,8 +570,8 @@ function formatFileSize(bytes: number): string {
 
     <StatePanel
       v-if="loading || detailLoading"
-      title="Đang tải hồ sơ khám"
-      description="Records APSO đang đồng bộ dữ liệu từ hệ thống EMR."
+      title="Đang tải bệnh án điện tử..."
+      description="Đang đồng bộ dữ liệu hồ sơ khám bệnh APSO."
       tone="loading"
       busy
     />
@@ -614,11 +609,11 @@ function formatFileSize(bytes: number): string {
       <section v-if="isSignedOrAmended" class="immutability-bar" aria-label="Chính sách khóa bệnh án đã ký">
         <div>
           <strong>Hồ sơ đã được ký xác nhận</strong>
-          <span>Bật chế độ Đính chính (Amendment) và ghi rõ lý do nếu cần bổ sung thông tin lâm sàng.</span>
+          <span>Bật chế độ Đính chính và ghi rõ lý do nếu cần bổ sung thông tin lâm sàng.</span>
         </div>
         <label class="amendment-toggle">
           <input v-model="amendmentMode" type="checkbox" />
-          <span>Bổ sung / Đính chính (Amendment)</span>
+          <span>Bổ sung / Đính chính hồ sơ</span>
         </label>
         <input
           v-if="amendmentMode"
@@ -629,13 +624,13 @@ function formatFileSize(bytes: number): string {
         />
       </section>
 
-      <section class="primary-apso-grid" aria-label="Assessment and Plan">
+      <section class="primary-apso-grid" aria-label="Đánh giá và Kế hoạch điều trị">
         <article class="apso-card apso-card--danger">
           <header class="section-heading">
             <span class="section-marker section-marker--danger" aria-hidden="true">A</span>
             <div>
-              <h2>Assessment</h2>
-              <p>Đánh giá lâm sàng và chẩn đoán</p>
+              <h2>Đánh giá & Chẩn đoán</h2>
+              <p>Đánh giá lâm sàng và kết luận chẩn đoán</p>
             </div>
           </header>
 
@@ -652,10 +647,10 @@ function formatFileSize(bytes: number): string {
           <header class="section-heading">
             <span class="section-marker section-marker--success" aria-hidden="true">P</span>
             <div>
-              <h2>Plan</h2>
-              <p>Kế hoạch điều trị và theo dõi</p>
+              <h2>Kế hoạch điều trị</h2>
+              <p>Phác đồ điều trị, kê đơn và lịch tái khám</p>
             </div>
-            <AppButton label="e-Prescribe" @click="openEprescribeForm" />
+            <AppButton label="Kê đơn thuốc" @click="openEprescribeForm" />
           </header>
 
           <textarea
@@ -666,14 +661,16 @@ function formatFileSize(bytes: number): string {
             placeholder="Nhập kế hoạch điều trị, thuốc và hẹn tái khám..."
           />
 
-          <div class="attachment-row" aria-label="File đính kèm">
+          <div class="attachment-row" aria-label="Tài liệu đính kèm">
             <button
               v-for="attachment in activeRecord.attachments"
               :key="attachment.id"
               type="button"
+              class="attachment-chip"
               @click="previewedAttachment = attachment"
             >
-              📎 {{ attachment.fileName }}
+              <Paperclip :size="13" aria-hidden="true" />
+              <span>{{ attachment.fileName }}</span>
             </button>
             <button type="button" class="add-attachment-btn" @click="showAttachmentForm = !showAttachmentForm">
               {{ showAttachmentForm ? "Đóng đính kèm" : "+ Đính kèm tài liệu" }}
@@ -682,16 +679,16 @@ function formatFileSize(bytes: number): string {
         </article>
       </section>
 
-      <section class="collapsed-apso-grid" aria-label="Subjective and Objective">
+      <section class="collapsed-apso-grid" aria-label="Triệu chứng chủ quan và Khám thực thể">
         <article class="collapsed-card" :class="{ 'collapsed-card--expanded': subjectiveExpanded }">
           <div class="collapsed-card__head">
             <span class="section-marker section-marker--neutral" aria-hidden="true">S</span>
             <div>
-              <h2>S — Subjective</h2>
+              <h2>S — Triệu chứng chủ quan</h2>
               <p>{{ subjectiveExpanded ? "Lời kể bệnh nhân, triệu chứng chủ quan" : (subjectiveDraft || "Lời kể bệnh nhân, triệu chứng chủ quan") }}</p>
             </div>
             <button type="button" @click="subjectiveExpanded = !subjectiveExpanded">
-              {{ subjectiveExpanded ? "Thu gọn" : "Expand" }}
+              {{ subjectiveExpanded ? "Thu gọn" : "Mở rộng" }}
             </button>
           </div>
           <textarea
@@ -708,11 +705,11 @@ function formatFileSize(bytes: number): string {
           <div class="collapsed-card__head">
             <span class="section-marker section-marker--info" aria-hidden="true">O</span>
             <div>
-              <h2>O — Objective</h2>
+              <h2>O — Khám thực thể & Cận lâm sàng</h2>
               <p>{{ objectiveExpanded ? "Kết quả khám và xét nghiệm khách quan" : (objectiveDraft || "Kết quả khám và xét nghiệm khách quan") }}</p>
             </div>
             <button type="button" @click="objectiveExpanded = !objectiveExpanded">
-              {{ objectiveExpanded ? "Thu gọn" : "Expand" }}
+              {{ objectiveExpanded ? "Thu gọn" : "Mở rộng" }}
             </button>
           </div>
           <textarea
@@ -729,7 +726,7 @@ function formatFileSize(bytes: number): string {
       <section class="apso-actions-bar">
         <div class="apso-actions-left">
           <AppButton
-            :label="saving ? 'Đang lưu...' : isSignedOrAmended ? 'Lưu đính chính (Amendment)' : 'Lưu APSO'"
+            :label="saving ? 'Đang lưu...' : isSignedOrAmended ? 'Lưu đính chính' : 'Lưu bệnh án'"
             :disabled="saving || isApsoLocked"
             @click="saveApsoSections"
           />
@@ -762,16 +759,16 @@ function formatFileSize(bytes: number): string {
 
       <section v-if="showAttachmentForm" class="records-form-card" aria-labelledby="attachment-form-title">
         <div class="form-card-header">
-          <h2 id="attachment-form-title">Thêm metadata tài liệu đính kèm</h2>
+          <h2 id="attachment-form-title">Thêm tài liệu đính kèm</h2>
           <AppButton label="Đóng" variant="secondary" @click="showAttachmentForm = false" />
         </div>
         <div class="form-grid-3">
           <label class="form-field">
-            <span>Tên file *</span>
+            <span>Tên tệp *</span>
             <input v-model="attachmentForm.fileName" type="text" placeholder="ECG_2026-05-18.pdf" />
           </label>
           <label class="form-field">
-            <span>Loại nội dung</span>
+            <span>Định dạng tệp</span>
             <input v-model="attachmentForm.contentType" type="text" placeholder="application/pdf" />
           </label>
           <label class="form-field">
@@ -786,11 +783,11 @@ function formatFileSize(bytes: number): string {
         </div>
         <div class="form-grid-3">
           <label class="form-field">
-            <span>Dung lượng (bytes)</span>
+            <span>Dung lượng (byte)</span>
             <input v-model.number="attachmentForm.fileSizeBytes" type="number" min="1" />
           </label>
           <label class="form-field">
-            <span>Storage key</span>
+            <span>Mã lưu trữ</span>
             <input v-model="attachmentForm.storageKey" type="text" placeholder="Tự sinh nếu để trống" />
           </label>
           <label class="form-field">
@@ -806,7 +803,7 @@ function formatFileSize(bytes: number): string {
       <section v-if="showEprescribeForm" class="eprescribe-draft-card" aria-labelledby="eprescribe-form-title">
         <div class="form-card-header">
           <div>
-            <p>e-Prescribe (PostgreSQL)</p>
+            <p>Đơn thuốc điện tử</p>
             <h2 id="eprescribe-form-title">Kê đơn thuốc cho {{ activeRecord.patientName }}</h2>
           </div>
           <AppButton label="Đóng" variant="secondary" @click="showEprescribeForm = false" />
@@ -833,10 +830,11 @@ function formatFileSize(bytes: number): string {
             <button
               type="button"
               class="rx-remove-btn"
+              aria-label="Xóa dòng thuốc"
               :disabled="prescriptionDraft.items.length <= 1"
               @click="removePrescriptionItem(index)"
             >
-              ×
+              <X :size="14" />
             </button>
           </div>
         </div>
@@ -857,7 +855,7 @@ function formatFileSize(bytes: number): string {
         <article v-for="rx in activeRecord.prescriptions" :key="rx.id" class="prescription-card">
           <header>
             <strong>{{ rx.diagnosis || "Đơn thuốc ngoại trú" }}</strong>
-            <StatusPill :label="rx.status" tone="success" />
+            <StatusPill :label="rx.status === 'active' ? 'Đang áp dụng' : rx.status" tone="success" />
           </header>
           <span>BS: {{ rx.prescribedBy }} · {{ formatDateTime(rx.createdAtUtc) }}</span>
           <ul>
@@ -877,7 +875,7 @@ function formatFileSize(bytes: number): string {
           {{ previewedAttachment.contentType }} · {{ formatFileSize(previewedAttachment.fileSizeBytes) }} ·
           Nhóm: {{ previewedAttachment.category }} · Tải lên bởi {{ previewedAttachment.uploadedBy }}
         </span>
-        <small>Storage key: {{ previewedAttachment.storageKey }} · {{ formatDateTime(previewedAttachment.createdAtUtc) }}</small>
+        <small>Cập nhật lúc: {{ formatDateTime(previewedAttachment.createdAtUtc) }}</small>
       </section>
     </template>
   </section>
@@ -940,13 +938,13 @@ function formatFileSize(bytes: number): string {
 .reason-input,
 .rx-item-row input {
   min-width: 0;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: var(--color-surface-muted);
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: #FFFFFF;
   color: var(--color-text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .toolbar-actions {

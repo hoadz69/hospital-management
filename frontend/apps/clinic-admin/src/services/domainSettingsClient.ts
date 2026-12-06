@@ -44,7 +44,7 @@ const mockDomainStates: DomainDnsSslState[] = [
         expectedValue: "cname.clinicos.vn",
         actualValue: "cname.clinicos.vn",
         status: "verified",
-        message: "CNAME verified."
+        message: "Đã xác minh bản ghi CNAME."
       },
       {
         recordType: "TXT",
@@ -52,7 +52,7 @@ const mockDomainStates: DomainDnsSslState[] = [
         expectedValue: "clinicos-tenant-verify=8a7f3e2c",
         actualValue: "clinicos-tenant-verify=8a7f3e2c",
         status: "verified",
-        message: "TXT verified."
+        message: "Đã xác minh bản ghi TXT."
       }
     ],
     lastCheckedAt: now,
@@ -61,7 +61,7 @@ const mockDomainStates: DomainDnsSslState[] = [
     sslStatus: "issued",
     sslIssuer: "ACME staging",
     expiresAt: "2026-08-12T00:00:00.000Z",
-    message: "Domain active."
+    message: "Tên miền đang hoạt động."
   },
   {
     domainId: "22222222-2222-2222-2222-222222222222",
@@ -74,7 +74,7 @@ const mockDomainStates: DomainDnsSslState[] = [
         expectedValue: "cname.clinicos.vn",
         actualValue: "pending",
         status: "propagating",
-        message: "DNS is propagating."
+        message: "Đang đồng bộ DNS toàn cầu."
       }
     ],
     lastCheckedAt: now,
@@ -83,7 +83,7 @@ const mockDomainStates: DomainDnsSslState[] = [
     sslStatus: "none",
     sslIssuer: null,
     expiresAt: null,
-    message: "Waiting for DNS propagation."
+    message: "Đang chờ hệ thống DNS cập nhật."
   }
 ];
 

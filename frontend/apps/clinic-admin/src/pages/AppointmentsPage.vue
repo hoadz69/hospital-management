@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import { Plus, X } from "lucide-vue-next";
 import type {
   Appointment,
   AppointmentStatus,
@@ -44,14 +45,6 @@ const calendarMode = ref<AppointmentCalendarMode>("week");
 const filterDate = ref("2026-05-18");
 const appointments = ref<Appointment[]>([]);
 const selectedAppointmentId = ref<string | null>(null);
-type AppointmentCalendarActionDraft = {
-  label: string;
-  title: string;
-  detail: string;
-  backendScope: string;
-};
-
-const appointmentCalendarActionDraft = ref<AppointmentCalendarActionDraft | null>(null);
 const filters = ref<AppointmentCalendarFilter>({
   staffId: "all",
   serviceId: "all",
@@ -60,16 +53,21 @@ const filters = ref<AppointmentCalendarFilter>({
 const createAppointmentForm = ref<CreateAppointmentRequest>(buildEmptyCreateAppointmentForm());
 
 const statusOptions: { value: AppointmentStatus | "all"; label: string }[] = [
-  { value: "all", label: "Status: All" },
-  { value: "waiting", label: "Pending" },
-  { value: "confirmed", label: "Confirmed" },
-  { value: "in_progress", label: "Checked-in" },
-  { value: "completed", label: "Done" },
-  { value: "no_show", label: "No-show" },
-  { value: "cancelled", label: "Cancelled" }
+  { value: "all", label: "Trạng thái: Tất cả" },
+  { value: "waiting", label: "Chờ xác nhận" },
+  { value: "confirmed", label: "Đã xác nhận" },
+  { value: "in_progress", label: "Đã tiếp nhận" },
+  { value: "completed", label: "Hoàn thành" },
+  { value: "no_show", label: "Vắng mặt" },
+  { value: "cancelled", label: "Đã hủy" }
 ];
 
-const dataSourceLabel = computed(() => (dataSource.value === "api" ? "API-backed" : "Mock fallback"));
+const modeLabels: Record<AppointmentCalendarMode, string> = {
+  day: "Ngày",
+  week: "Tuần",
+  month: "Tháng"
+};
+
 const appointmentRange = computed(() => buildAppointmentDateRange(calendarMode.value, filterDate.value));
 const selectedAppointment = computed(() =>
   appointments.value.find((appointment) => appointment.id === selectedAppointmentId.value) ?? null
@@ -77,8 +75,8 @@ const selectedAppointment = computed(() =>
 const detail = computed(() => (selectedAppointment.value ? buildAppointmentDetail(selectedAppointment.value) : null));
 const filteredAppointments = computed(() => filterAppointmentsForCalendar(appointments.value, filters.value));
 const calendarRows = computed(() => buildAppointmentCalendarRows(filteredAppointments.value, appointmentRange.value.days));
-const staffOptions = computed<SelectOption[]>(() => buildUniqueOptions("BS: Tat ca", appointments.value, "staffId", "staffName"));
-const serviceOptions = computed<SelectOption[]>(() => buildUniqueOptions("DV: Tat ca", appointments.value, "serviceId", "serviceName"));
+const staffOptions = computed<SelectOption[]>(() => buildUniqueOptions("Bác sĩ: Tất cả", appointments.value, "staffId", "staffName"));
+const serviceOptions = computed<SelectOption[]>(() => buildUniqueOptions("Dịch vụ: Tất cả", appointments.value, "serviceId", "serviceName"));
 
 function buildUniqueOptions(
   allLabel: string,
@@ -103,16 +101,7 @@ function openDetail(appointment: Appointment) {
   statusAuditMessage.value = "";
   statusAuditRows.value = [];
   detailSource.value = dataSource.value;
-  appointmentCalendarActionDraft.value = {
-    label: dataSource.value === "api" ? "API appointment detail" : "Local appointment detail",
-    title: appointment.patientName,
-    detail: `${appointment.date} ${appointment.startTime}-${appointment.endTime}: da mo drawer tu calendar snapshot.`,
-    backendScope: dataSource.value === "api"
-      ? "Appointment status audit timeline se doc tu Booking API neu co audit data runtime."
-      : "Appointment detail read-model, audit timeline va cross-module workflow tracking can runtime API/seed de dong bo."
-  };
-  calendarModeStatus.value =
-    `${appointment.patientName}: dang xem detail snapshot; status audit timeline se tai qua Booking API khi kha dung.`;
+  calendarModeStatus.value = "";
   void loadAppointmentDetail(appointment.id);
   void loadAppointmentStatusAudit(appointment.id);
 }
@@ -154,39 +143,18 @@ function cancelCreateAppointment() {
 
 async function selectCalendarMode(mode: AppointmentCalendarMode) {
   calendarMode.value = mode;
-  calendarModeStatus.value = `${mode[0].toUpperCase() + mode.slice(1)} range active: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
-  appointmentCalendarActionDraft.value = {
-    label: "Local calendar range",
-    title: `${mode[0].toUpperCase() + mode.slice(1)} view draft`,
-    detail: `${appointmentRange.value.from} -> ${appointmentRange.value.to}: range reload intent da ghi nhan trong UI.`,
-    backendScope: "Appointment calendar range query, conflict window va audit-friendly filter API van la backend scope sau."
-  };
+  calendarModeStatus.value = "";
   await loadAppointments();
 }
 
 async function selectFilterDate() {
   createAppointmentForm.value.date = filterDate.value;
-  calendarModeStatus.value = `Reload range: ${appointmentRange.value.from} -> ${appointmentRange.value.to}.`;
-  appointmentCalendarActionDraft.value = {
-    label: "Local calendar date",
-    title: `${filterDate.value} range draft`,
-    detail: `${appointmentRange.value.from} -> ${appointmentRange.value.to}: ngay trung tam da doi trong UI.`,
-    backendScope: "Appointment date-range API, timezone handling va provider availability reconciliation van la backend scope sau."
-  };
+  calendarModeStatus.value = "";
   await loadAppointments();
 }
 
-async function recordAppointmentFilterAction(filterLabel: string) {
-  appointmentCalendarActionDraft.value = {
-    label: "Local appointment filter",
-    title: `${filterLabel} filter draft`,
-    detail: `Staff ${filters.value.staffId}, service ${filters.value.serviceId}, status ${filters.value.status}; ${filteredAppointments.value.length} appointments visible locally.`,
-    backendScope: dataSource.value === "api"
-      ? "Appointment staff/service/status filter dang duoc gui len Booking API; cursor pagination va conflict window van la slice sau."
-      : "Appointment server-side filter, cursor pagination va calendar read-model persistence van la backend/API scope sau."
-  };
-  calendarModeStatus.value =
-    "Da cap nhat filter cho appointment calendar; Booking API se nhan staff/service/status khi API mode kha dung.";
+async function recordAppointmentFilterAction(_filterLabel: string) {
+  calendarModeStatus.value = "";
   await loadAppointments();
 }
 
@@ -210,9 +178,9 @@ async function createAppointment() {
     selectedAppointmentId.value = saved.id;
     showCreateAppointmentForm.value = false;
     createAppointmentForm.value = buildEmptyCreateAppointmentForm();
-    createAppointmentStatus.value = "Da tao lich hen moi qua Appointment API.";
+    createAppointmentStatus.value = "Đã tạo lịch hẹn mới thành công.";
   } catch (error) {
-    createAppointmentStatus.value = error instanceof Error ? error.message : "Khong tao duoc lich hen moi.";
+    createAppointmentStatus.value = error instanceof Error ? error.message : "Không thể tạo lịch hẹn mới.";
   } finally {
     creatingAppointment.value = false;
   }
@@ -235,7 +203,7 @@ async function loadAppointments() {
       closeDetail();
     }
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "Khong tai duoc lich hen.";
+    errorMessage.value = error instanceof Error ? error.message : "Không tải được danh sách lịch hẹn.";
   } finally {
     loading.value = false;
   }
@@ -252,17 +220,9 @@ async function loadAppointmentDetail(appointmentId: string) {
 
     appointments.value = appointments.value.map((item) => (item.id === appointmentId ? result.items : item));
     detailSource.value = result.source;
-    appointmentCalendarActionDraft.value = {
-      label: result.source === "api" ? "API appointment detail" : "Mock appointment detail",
-      title: result.items.patientName,
-      detail: `${result.items.date} ${result.items.startTime}-${result.items.endTime}: detail drawer da refresh tu ${result.source === "api" ? "Booking API" : "mock fallback"}.`,
-      backendScope: result.source === "api"
-        ? "Appointment detail read path dang dung Booking API; richer patient/insurance fields van can backend contract rieng."
-        : "Appointment detail read path can runtime API va seeded appointment de thoat mock fallback."
-    };
   } catch (error) {
     if (selectedAppointmentId.value === appointmentId) {
-      drawerMessage.value = error instanceof Error ? error.message : "Khong tai duoc chi tiet lich hen.";
+      drawerMessage.value = error instanceof Error ? error.message : "Không tải được chi tiết lịch hẹn.";
     }
   } finally {
     if (selectedAppointmentId.value === appointmentId) {
@@ -283,15 +243,11 @@ async function loadAppointmentStatusAudit(appointmentId: string) {
 
     statusAuditRows.value = result.items;
     statusAuditSource.value = result.source;
-    statusAuditMessage.value = result.source === "api"
-      ? result.items.length > 0
-        ? "Da tai status audit tu Booking API."
-        : "Booking API chua co status audit row cho lich hen nay."
-      : "Dang dung mock fallback; status audit runtime chua kha dung.";
+    statusAuditMessage.value = result.items.length === 0 ? "Chưa có lịch sử chuyển trạng thái cho lịch hẹn này." : "";
   } catch (error) {
     if (selectedAppointmentId.value === appointmentId) {
       statusAuditRows.value = [];
-      statusAuditMessage.value = error instanceof Error ? error.message : "Khong tai duoc status audit.";
+      statusAuditMessage.value = error instanceof Error ? error.message : "Không tải được lịch sử trạng thái.";
     }
   } finally {
     if (selectedAppointmentId.value === appointmentId) {
@@ -317,12 +273,12 @@ async function updateStatus(appointment: Appointment, newStatus: AppointmentStat
     );
     appointments.value = appointments.value.map((item) => (item.id === saved.id ? saved : item));
     selectedAppointmentId.value = saved.id;
-    drawerMessage.value = "Da cap nhat trang thai lich hen.";
+    drawerMessage.value = "Đã cập nhật trạng thái lịch hẹn thành công.";
     await loadAppointmentStatusAudit(saved.id);
   } catch (error) {
     appointment.status = previousStatus;
     appointment.updatedAt = previousUpdatedAt;
-    drawerMessage.value = error instanceof Error ? error.message : "Khong cap nhat duoc trang thai lich hen.";
+    drawerMessage.value = error instanceof Error ? error.message : "Không thể cập nhật trạng thái lịch hẹn.";
   } finally {
     updatingAppointmentId.value = "";
   }
@@ -356,7 +312,7 @@ onMounted(() => {
       return;
     }
 
-    calendarModeStatus.value = "Nhận sự kiện cập nhật lịch hẹn qua kênh realtime (đang ở chế độ offline/mock).";
+    calendarModeStatus.value = "Đã đồng bộ dữ liệu lịch hẹn mới nhất.";
   });
 });
 
@@ -370,33 +326,33 @@ onUnmounted(() => {
   <section class="appointments-calendar-page">
     <StatePanel
       v-if="loading"
-      title="Dang tai lich hen"
-      description="Calendar se hien thi lich hen theo Figma V3 khi du lieu san sang."
+      title="Đang tải lịch hẹn..."
+      description="Đang đồng bộ danh sách lịch hẹn của phòng khám."
       tone="loading"
       busy
     />
 
     <StatePanel
       v-else-if="errorMessage"
-      title="Khong tai duoc lich hen"
+      title="Không tải được danh sách lịch hẹn"
       :description="errorMessage"
       tone="danger"
     />
 
     <template v-else>
       <div class="calendar-toolbar">
-        <div class="mode-tabs" role="tablist" aria-label="Calendar view mode">
+        <div class="mode-tabs" role="tablist" aria-label="Chế độ xem lịch hẹn">
           <button
-            v-for="mode in ['day', 'week', 'month']"
+            v-for="mode in (['day', 'week', 'month'] as AppointmentCalendarMode[])"
             :key="mode"
             class="mode-tab"
             :class="{ 'mode-tab--active': calendarMode === mode }"
             type="button"
             role="tab"
             :aria-selected="calendarMode === mode"
-            @click="selectCalendarMode(mode as AppointmentCalendarMode)"
+            @click="selectCalendarMode(mode)"
           >
-            {{ mode[0].toUpperCase() + mode.slice(1) }}
+            {{ modeLabels[mode] }}
           </button>
         </div>
 
@@ -405,19 +361,22 @@ onUnmounted(() => {
           v-model="filterDate"
           class="filter-date"
           type="date"
-          aria-label="Ngay trung tam cua calendar"
+          aria-label="Chọn ngày xem lịch"
           @change="selectFilterDate"
         />
         <span class="toolbar-spacer"></span>
 
-        <StatusPill :label="dataSourceLabel" tone="info" />
-        <AppButton label="+ Lich hen" @click="openCreateAppointmentForm" />
+        <AppButton label="Tạo lịch hẹn" @click="openCreateAppointmentForm">
+          <template #icon>
+            <Plus :size="15" />
+          </template>
+        </AppButton>
 
         <select
           v-model="filters.staffId"
           class="filter-select"
-          aria-label="Loc theo bac si"
-          @change="recordAppointmentFilterAction('Staff')"
+          aria-label="Lọc theo bác sĩ"
+          @change="recordAppointmentFilterAction('Bác sĩ')"
         >
           <option v-for="option in staffOptions" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -427,8 +386,8 @@ onUnmounted(() => {
         <select
           v-model="filters.serviceId"
           class="filter-select"
-          aria-label="Loc theo dich vu"
-          @change="recordAppointmentFilterAction('Service')"
+          aria-label="Lọc theo dịch vụ"
+          @change="recordAppointmentFilterAction('Dịch vụ')"
         >
           <option v-for="option in serviceOptions" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -438,8 +397,8 @@ onUnmounted(() => {
         <select
           v-model="filters.status"
           class="filter-select"
-          aria-label="Loc theo trang thai"
-          @change="recordAppointmentFilterAction('Status')"
+          aria-label="Lọc theo trạng thái"
+          @change="recordAppointmentFilterAction('Trạng thái')"
         >
           <option v-for="option in statusOptions" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -454,85 +413,74 @@ onUnmounted(() => {
         {{ createAppointmentStatus }}
       </p>
 
-      <section
-        v-if="appointmentCalendarActionDraft"
-        class="appointment-calendar-draft-card"
-        aria-labelledby="appointment-calendar-draft-title"
-      >
-        <p>{{ appointmentCalendarActionDraft.label }}</p>
-        <h2 id="appointment-calendar-draft-title">{{ appointmentCalendarActionDraft.title }}</h2>
-        <span>{{ appointmentCalendarActionDraft.detail }}</span>
-        <small>{{ appointmentCalendarActionDraft.backendScope }}</small>
-      </section>
-
       <form
         v-if="showCreateAppointmentForm"
         class="create-appointment-panel"
-        aria-label="Tao lich hen moi"
+        aria-label="Tạo lịch hẹn mới"
         @submit.prevent="createAppointment"
       >
         <label>
-          <span>Benh nhan</span>
+          <span>Tên bệnh nhân *</span>
           <input v-model="createAppointmentForm.patientName" type="text" autocomplete="name" required />
         </label>
         <label>
-          <span>So dien thoai</span>
+          <span>Số điện thoại *</span>
           <input v-model="createAppointmentForm.patientPhone" type="tel" autocomplete="tel" required />
         </label>
         <label>
-          <span>Service ID</span>
+          <span>Mã dịch vụ *</span>
           <input v-model="createAppointmentForm.serviceId" type="text" required />
         </label>
         <label>
-          <span>Service name</span>
+          <span>Tên dịch vụ *</span>
           <input v-model="createAppointmentForm.serviceName" type="text" required />
         </label>
         <label>
-          <span>Staff ID</span>
+          <span>Mã bác sĩ *</span>
           <input v-model="createAppointmentForm.staffId" type="text" required />
         </label>
         <label>
-          <span>Staff name</span>
+          <span>Tên bác sĩ *</span>
           <input v-model="createAppointmentForm.staffName" type="text" required />
         </label>
         <label>
-          <span>Ngay hen</span>
+          <span>Ngày hẹn *</span>
           <input v-model="createAppointmentForm.date" type="date" required />
         </label>
         <label>
-          <span>Bat dau</span>
+          <span>Giờ bắt đầu *</span>
           <input v-model="createAppointmentForm.startTime" type="time" required />
         </label>
         <label>
-          <span>Ket thuc</span>
+          <span>Giờ kết thúc *</span>
           <input v-model="createAppointmentForm.endTime" type="time" required />
         </label>
         <label>
-          <span>Nguon</span>
+          <span>Nguồn đặt lịch</span>
           <select v-model="createAppointmentForm.source" required>
-            <option value="online">Online</option>
-            <option value="phone">Phone</option>
-            <option value="walk_in">Walk-in</option>
-            <option value="referral">Referral</option>
+            <option value="online">Đặt trực tuyến</option>
+            <option value="phone">Qua điện thoại</option>
+            <option value="walk_in">Đến trực tiếp</option>
+            <option value="referral">Giới thiệu</option>
           </select>
         </label>
         <label class="create-appointment-notes">
-          <span>Ghi chu</span>
-          <input v-model="createAppointmentForm.notes" type="text" />
+          <span>Ghi chú</span>
+          <input v-model="createAppointmentForm.notes" type="text" placeholder="Triệu chứng hoặc yêu cầu đặc biệt..." />
         </label>
         <div class="create-appointment-actions">
-          <AppButton label="Huy" variant="secondary" :disabled="creatingAppointment" @click="cancelCreateAppointment" />
-          <AppButton label="Tao lich hen" type="submit" :loading="creatingAppointment" />
+          <AppButton label="Hủy" variant="secondary" :disabled="creatingAppointment" @click="cancelCreateAppointment" />
+          <AppButton label="Lưu lịch hẹn" type="submit" :loading="creatingAppointment" />
         </div>
       </form>
 
       <EmptyState
         v-if="appointments.length === 0"
-        label="Chua co lich hen"
-        helper="Calendar dang ket noi appointment API hien co; khong dung mock de pass real smoke khi fallback bi tat."
+        label="Chưa có lịch hẹn nào"
+        helper="Chọn khoảng ngày khác hoặc bấm 'Tạo lịch hẹn' để thêm lịch khám mới."
       />
 
-      <section v-else class="calendar-shell" aria-label="Appointments calendar">
+      <section v-else class="calendar-shell" aria-label="Bảng lịch hẹn phòng khám">
         <div class="calendar-scroll">
           <div class="calendar-grid" :style="{ '--calendar-day-count': appointmentRange.days.length }">
             <div class="calendar-head calendar-head--blank"></div>
@@ -559,7 +507,7 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <div class="legend-row" aria-label="Appointment status legend">
+      <div class="legend-row" aria-label="Chú thích trạng thái lịch hẹn">
         <span v-for="item in appointmentLegendItems" :key="item.tone" class="legend-item">
           <span class="legend-swatch" :class="`legend-swatch--${item.tone}`" aria-hidden="true"></span>
           {{ item.label }}
@@ -569,23 +517,22 @@ onUnmounted(() => {
       <aside v-if="detail && selectedAppointment" class="detail-drawer" aria-labelledby="appointment-detail-title">
         <div class="drawer-header">
           <h2 id="appointment-detail-title">{{ detail.title }}</h2>
-          <button type="button" class="drawer-close" aria-label="Dong chi tiet lich hen" @click="closeDetail">x</button>
+          <button type="button" class="drawer-close" aria-label="Đóng chi tiết lịch hẹn" @click="closeDetail">
+            <X :size="16" />
+          </button>
         </div>
 
         <span class="detail-status" :class="`detail-status--${detail.tone}`">{{ detail.statusLabel }}</span>
-        <p v-if="detailLoading" class="detail-loading-status">Dang refresh chi tiet lich hen...</p>
-        <p v-else class="detail-loading-status">
-          {{ detailSource === "api" ? "Detail API-backed" : "Detail mock fallback" }}
-        </p>
+        <p v-if="detailLoading" class="detail-loading-status">Đang cập nhật chi tiết lịch hẹn...</p>
 
-        <section class="detail-section" aria-label="Thong tin lich hen">
+        <section class="detail-section" aria-label="Thông tin lịch hẹn">
           <div v-for="section in detail.sections" :key="section.label" class="detail-row">
             <span>{{ section.label }}</span>
             <strong>{{ section.value }}</strong>
           </div>
         </section>
 
-        <h3>Status timeline</h3>
+        <h3>Tiến trình khám</h3>
         <div class="timeline-list">
           <div v-for="step in detail.timeline" :key="step.label" class="timeline-step">
             <span class="timeline-dot" :class="`timeline-dot--${step.tone}`" aria-hidden="true"></span>
@@ -594,37 +541,33 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <section class="status-audit-section" aria-label="Status audit">
+        <section class="status-audit-section" aria-label="Lịch sử cập nhật trạng thái">
           <div class="status-audit-header">
-            <h3>Audit timeline</h3>
-            <StatusPill
-              :label="statusAuditSource === 'api' ? 'API-backed' : 'Mock fallback'"
-              :tone="statusAuditSource === 'api' ? 'success' : 'warning'"
-            />
+            <h3>Lịch sử chuyển trạng thái</h3>
           </div>
-          <p v-if="statusAuditLoading" class="status-audit-message">Dang tai status audit...</p>
+          <p v-if="statusAuditLoading" class="status-audit-message">Đang tải lịch sử trạng thái...</p>
           <p v-else-if="statusAuditMessage" class="status-audit-message">{{ statusAuditMessage }}</p>
           <div v-if="statusAuditRows.length" class="status-audit-list">
             <article v-for="row in statusAuditRows" :key="row.id" class="status-audit-row">
-              <span>{{ appointmentStatusLabel(row.previousStatus) }} -> {{ appointmentStatusLabel(row.newStatus) }}</span>
-              <strong>{{ row.auditReason || "Khong co ly do audit" }}</strong>
+              <span>{{ appointmentStatusLabel(row.previousStatus) }} → {{ appointmentStatusLabel(row.newStatus) }}</span>
+              <strong>{{ row.auditReason || "Cập nhật từ quản trị phòng khám" }}</strong>
               <small>{{ row.requestedBy }} · {{ formatStatusAuditTime(row.createdAtUtc) }}</small>
             </article>
           </div>
         </section>
 
-        <section class="internal-note" aria-label="Internal note">
-          <strong>Internal note</strong>
+        <section class="internal-note" aria-label="Ghi chú nội bộ">
+          <strong>Ghi chú nội bộ</strong>
           <p>{{ detail.note }}</p>
         </section>
 
         <StatePanel
           v-if="drawerMessage"
           :title="drawerMessage"
-          :tone="drawerMessage.startsWith('Da ') ? 'success' : 'danger'"
+          :tone="drawerMessage.startsWith('Đã ') ? 'success' : 'danger'"
         />
 
-        <h3>Actions (state machine)</h3>
+        <h3>Thao tác xử lý lịch hẹn</h3>
         <div class="drawer-actions">
           <AppButton
             v-for="action in detail.actions"

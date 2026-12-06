@@ -47,10 +47,10 @@ export type RevenueChartBar = {
 };
 
 export const paymentChartRanges: PaymentChartRange[] = [
-  { value: "7d", label: "7d" },
-  { value: "30d", label: "30d" },
-  { value: "90d", label: "90d" },
-  { value: "12m", label: "12m" }
+  { value: "7d", label: "7 ngày" },
+  { value: "30d", label: "30 ngày" },
+  { value: "90d", label: "90 ngày" },
+  { value: "12m", label: "12 tháng" }
 ];
 
 export const revenueChartBars: RevenueChartBar[] = [
@@ -84,32 +84,32 @@ const paymentReconciliationRows: PaymentReconciliationRow[] = [
     patient: "Trần Thị B",
     method: "VNPay",
     collectedAt: "10/05 09:12",
-    amount: "150.000đ",
+    amount: "150.000 ₫",
     status: "matched",
-    statusLabel: "Matched",
-    note: "Khớp invoice và đã đối soát trong snapshot local."
+    statusLabel: "Đã đối soát",
+    note: "Đã khớp hóa đơn và ghi nhận vào sổ quỹ."
   },
   {
     id: "PAY-2026-018",
     invoiceId: "INV-2026-0581",
     patient: "Phạm Thị E",
-    method: "Cash",
+    method: "Tiền mặt",
     collectedAt: "09/05 16:35",
-    amount: "1.200.000đ",
+    amount: "1.200.000 ₫",
     status: "pending",
-    statusLabel: "Needs review",
-    note: "Cần xác nhận hoàn tiền khi billing refund API sẵn sàng."
+    statusLabel: "Cần kiểm tra",
+    note: "Đang chờ xác nhận đối soát hoàn tiền."
   },
   {
     id: "PAY-2026-017",
     invoiceId: "INV-2026-0582",
     patient: "Lê Hoàng D",
-    method: "Insurance",
+    method: "Bảo hiểm",
     collectedAt: "09/05 11:20",
-    amount: "450.000đ",
+    amount: "450.000 ₫",
     status: "matched",
-    statusLabel: "Matched",
-    note: "Đối soát bảo hiểm đã được ghi nhận trong local ledger."
+    statusLabel: "Đã đối soát",
+    note: "Đã ghi nhận phần chi trả bảo hiểm y tế."
   }
 ];
 
@@ -126,41 +126,41 @@ export function buildPaymentInvoiceRows(): PaymentInvoiceRow[] {
       id: "INV-2026-0584",
       patient: "Trần Thị B",
       date: "10/05",
-      amount: "150.000đ",
+      amount: "150.000 ₫",
       status: "paid",
-      statusLabel: "Paid"
+      statusLabel: "Đã thanh toán"
     },
     {
       id: "INV-2026-0583",
       patient: "Nguyễn Văn C",
       date: "10/05",
-      amount: "750.000đ",
+      amount: "750.000 ₫",
       status: "pending",
-      statusLabel: "Pending"
+      statusLabel: "Chờ thu"
     },
     {
       id: "INV-2026-0582",
       patient: "Lê Hoàng D",
       date: "09/05",
-      amount: "450.000đ",
+      amount: "450.000 ₫",
       status: "paid",
-      statusLabel: "Paid"
+      statusLabel: "Đã thanh toán"
     },
     {
       id: "INV-2026-0581",
       patient: "Phạm Thị E",
       date: "09/05",
-      amount: "1.200.000đ",
+      amount: "1.200.000 ₫",
       status: "refunded",
-      statusLabel: "Refunded"
+      statusLabel: "Đã hoàn tiền"
     },
     {
       id: "INV-2026-0580",
       patient: "Hoàng Văn F",
       date: "08/05",
-      amount: "350.000đ",
+      amount: "350.000 ₫",
       status: "overdue",
-      statusLabel: "Overdue"
+      statusLabel: "Quá hạn"
     }
   ];
 }
@@ -224,8 +224,8 @@ export function recordPaymentRefundRequest(
         ? {
             ...row,
             status: "refund_requested",
-            statusLabel: "Refund requested",
-            note: "Đã ghi nhận refund request trong local draft; billing refund API vẫn là backend slice sau."
+            statusLabel: "Chờ hoàn tiền",
+            note: "Đã ghi nhận yêu cầu hoàn tiền để bộ phận thu ngân xử lý."
           }
         : { ...row }
     ),

@@ -32,26 +32,26 @@ export const builderPublishChanges: BuilderPublishChange[] = [
   {
     id: "hero-headline",
     marker: "+",
-    text: "Hero: cập nhật headline và CTA URL",
+    text: "Khối giới thiệu đầu trang: cập nhật tiêu đề và đường dẫn nút đặt lịch",
     tone: "success"
   },
   {
     id: "slider-images",
     marker: "~",
-    text: "Slider: đổi 3 ảnh mới",
+    text: "Slider trang chủ: cập nhật 3 ảnh banner mới",
     tone: "info"
   },
   {
     id: "promotions-hidden",
     marker: "-",
-    text: "Section 'Promotions' đã ẩn",
+    text: "Khối Ưu đãi khuyến mãi đã được tạm ẩn",
     tone: "neutral"
   }
 ];
 
 export const builderConflictState: BuilderConflictState = {
   editorName: "Linh",
-  sectionName: "Slider",
+  sectionName: "Slider trang chủ",
   editedAgo: "2 phút trước",
-  message: "Bạn đang xem bản cũ. Refresh để load bản mới hoặc Override để giữ thay đổi của bạn."
+  message: "Bạn đang xem bản cũ hơn. Hãy tải lại phiên bản mới nhất hoặc chọn Ghi đè để giữ thay đổi của bạn."
 };
