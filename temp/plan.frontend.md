@@ -1,14 +1,14 @@
 # Kế Hoạch Frontend - Active Plan
 
-Ngày cập nhật: 2026-12-07 (MULTI-AGENT DEEP UI/UX & FIGMA OVERHAUL · 14 SLICES)
+Ngày cập nhật: 2026-12-07 (PHONGKHAMDEMO-STANDALONE-VPS-24x7 · STATIC SPA LIVE 24/7 ON VPS)
 
 File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý do cleanup/token và backlog dài nằm ở `temp/codex-token-workflow-audit.md`. History lạnh nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Current Active Slice
 
-**Trạng thái: HOÀN TẤT 14 / 14 SLICES (`DEEP-OVERHAUL-SLICE-01` → `SLICE-14`) — 100% 3 CỔNG WEB (58/58 trang) & 100% FIGMA PAGE `65:2` (95/95 Hi-Fi Medical Teal frames, 0 wireframe)!**
+**Trạng thái: HOÀN TẤT 14/14 SLICES + `PHONGKHAMDEMO-STANDALONE-VPS-24x7` (3 bản build tĩnh Vue SPA phục vụ trực tiếp từ Nginx VPS tại `https://phongkhamdemo.online/`, `/admin/`, `/management/`, `/tong-quan`, `typecheck` & `build` 0 lỗi, `sync-overview.ps1 -Check` PASS, public HTTPS smoke 15/15 HTTP 200 với 0 task nền local)!**
 
-Last stopping point: Hoàn tất tổng duyệt nghiệm thu `SLICE-14` xuyên 3 cổng `:5173` ↔ `:5174` ↔ `:5175` + `hospital_management_overview.html` (`20/20` kiểm thử Desktop `1440px` & Mobile `390px` PASS, `5/5` E2E cross-portal flows PASS, xử lý triệt để chồng lấn Hero Rating card trên `:5173/` `HomePage.vue` `gapPx = 36px` Desktop / `44px` Mobile, `sync-overview.ps1 -Check` PASS, `typecheck` & `build` 0 lỗi, Independent QC đạt **A 9.1/10 · B 9.2/10 — PASS**). Chờ quyết định tiếp theo của owner cho hạng mục mới.
+Last stopping point: Đã build production tĩnh & triển khai 24/7 cả 3 cổng FE + `hospital_management_overview.html` lên Nginx VPS, tắt sạch 2 task nền local, sẵn sàng commit & push lên GitHub.
 
 ## Progress Checklist
 

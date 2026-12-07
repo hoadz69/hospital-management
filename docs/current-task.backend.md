@@ -1,10 +1,17 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngày cập nhật: 2026-12-07 (EYE-CLINIC-REAL-DB-CUTOVER-01 · 100% GREEN & LIVE VERIFIED)
+Ngày cập nhật: 2026-12-07 (PHONGKHAMDEMO-STANDALONE-VPS-24x7 · 13/13 DOCKER + STATIC NGINX LIVE 24/7)
 
 File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nhanh. Chi tiết plan active nằm trong `temp/plan.backend.md`. History cũ nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Active State
+
+- **PHONGKHAMDEMO-DOMAIN-CUTOVER-01 — Chuyển sang `phongkhamdemo.online` (`/`, `/admin/`, `/management/`) & Hoàn trả `thucphamthuytrang.site`**: **100% DONE / LIVE PUBLIC HTTPS VERIFIED**.
+  - Thay toàn bộ tham chiếu `thucphamthuytrang.site` → `phongkhamdemo.online` trong `bootstrap-eye-clinic.sql`, `bootstrap-eye-clinic-mongo.js`, `normalize-vietnamese-*.{sql,js}`, `domain-service`, `tenant-service`, `report-service` và `scripts/runtime/control-server.mjs` (`clinic-admin` `/admin/`, `owner-admin` `/management/`).
+  - Chạy `seed-dev-data.ps1` cập nhật live PostgreSQL + MongoDB CMS + Redis `FLUSHDB` sang `phongkhamdemo.online` (`Active`/`issued`).
+  - Trên Spaceship: tắt **Auto-renew** cho `phongkhamdemo.online` và trỏ 2 bản ghi `A` (`@`, `*`, TTL 5 phút) về server (giữ nguyên 100% `thucphamthuytrang.site`).
+  - Trên server từ xa: vô hiệu hóa `clinic-preview-temp.conf` (đóng hẳn cổng `39173..39175`, trả nguyên trạng `https://thucphamthuytrang.site/` WordPress **HTTP 200**), cấp chứng chỉ Let's Encrypt qua `certbot` (`phongkhamdemo.online`, `www.phongkhamdemo.online`, hết hạn `2027-03-07`), nâng `/www/server/panel/vhost/nginx/phongkhamdemo.online.conf` lên HTTPS `:443 ssl` (HTTP `:80` → `301 https`) định tuyến 3 phân hệ + `/tong-quan` + `/super-admin` + `/api/` + `/api/control/` + `/hubs/`.
+  - Khởi chạy độc lập 24/7 trên VPS: publish Release cả 13 `.NET 9` microservices lên `/opt/clinic-saas/services/*`, chạy bằng `/opt/clinic-saas/docker-compose.yml` (`mcr.microsoft.com/dotnet/aspnet:9.0`, `restart: unless-stopped`, `DOTNET_gcServer=0`, gắn mạng Docker `shared-infra-net` nối trực tiếp `clinic-saas-postgres`/`clinic-saas-mongodb`/`clinic-saas-redis`, chỉ bind loopback `127.0.0.1:15018` & `127.0.0.1:15035`), phục vụ 3 bản build tĩnh Vue SPA trực tiếp từ Nginx VPS (`/www/wwwroot/phongkhamdemo.online/{public-web,admin,management}`), và tắt sạch `0` task nền trên máy Windows. Smoke công khai HTTPS **15/15 HTTP 200** (`13/13` services `healthy` `1–34 ms`).
 
 - **EYE-CLINIC-REAL-DB-CUTOVER-01 — Dapper `DateTimeOffset` HTTP 500 Fixes, Public Domain `:port` Resolve & Single Real Eye Clinic DB Cutover**: **DONE / LIVE VERIFIED**.
   - Sửa triệt để lỗi Dapper materialization `DateTime -> DateTimeOffset` trên positional records tại `report-service` (`DapperReportExportRepository`), `notification-service` (`DapperTenantNotificationRepository`), và `billing-service` (`DapperTenantBillingOperationRequestRepository`) bằng private parameterless Row DTOs + bổ sung unit test cho cả 3 service.
@@ -39,7 +46,7 @@ File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nha
 - `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 suites, 1,036/1,036 tests Passed, 0 Failed, 0 Skipped**:
   - `ApiGateway` `299`, `TenantService` `204`, `BillingService` `87`, `WebsiteCmsService` `85`, `IdentityService` `83`, `CustomerService` `78`, `RealtimeGateway` `49`, `BookingService` `47`, `CatalogService` `26`, `ReportService` `23`, `NotificationService` `21`, `TemplateService` `19`, `DomainService` `15`.
 - **Live DB Cutover (`seed-dev-data.ps1`)**: **PASS** — PostgreSQL (`clinic_saas_dev`: `1` tenant thật `e1e00001-2026-4000-8000-000000000001`, `0` tenant smoke/test; `8` services, `6` staff, `8` patients, `6` appointments / `3` hôm nay, `5` clinical records, `5` clinic invoices), MongoDB (`clinic_saas_cms_dev`: `1` settings, `6` sliders, `8` pages, `1` publish history `v1`), Redis (`FLUSHDB OK`).
-- **Live Stack & E2E API Smoke (Local `:5018`/`:5199` + Public HTTPS `thucphamthuytrang.site:39173..39175`)**: **PASS** — **17/17** units running, `GET /api/tenants` (`total=1`), `GET /api/public/tenants/resolve` (plain & `:39173` -> `Active`), `/services` (`8`), `/staff` (`6`), `/website/snapshot`, `/reports/export-requests` (**HTTP 200**), `/notifications` & `/delivery-outbox` (**HTTP 200**), 7 endpoint Owner Billing (**HTTP 200**), `https://thucphamthuytrang.site:39175/api/control/status` (`17/17`, `tenantCount=1`) & 4 cổng HTTPS đều **HTTP 200**.
+- **Standalone 24/7 VPS & Public HTTPS Smoke (`https://phongkhamdemo.online` + `https://thucphamthuytrang.site`, 0 local tasks)**: **PASS (15/15 HTTP 200, TLS strict)** — **13/13** Docker containers `Up` & `healthy` (`1–34 ms`), VPS còn `4.9 GiB` RAM trống; `/`, `/booking`, `/admin/`, `/admin/appointments`, `/management/`, `/management/clinics`, `/super-admin` (→ `/management/`), `/tong-quan`, `/health`, `/api/public/tenants/resolve?domain=phongkhamdemo.online` (`Active`), `/catalog/services` (`8`), `/website/snapshot`, `/api/owner/monitoring/health` (`13/13 healthy`), `/api/tenants` (`1`) đều **HTTP 200**; cổng `39173..39175` đã đóng và `https://thucphamthuytrang.site/` giữ nguyên WordPress *Thực phẩm Thủy Trang* **HTTP 200**.
 
 ## Active Blockers / Caveats
 
@@ -47,4 +54,4 @@ File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nha
 
 ## Next
 
-- Chờ owner review diff (working tree chưa commit/push theo guardrail) và quyết định chia commit / push nhánh.
+- Chia commit theo nhóm tri thức & push đồng bộ lên `origin/agentv3` + `origin/main` theo yêu cầu owner.

@@ -1,15 +1,15 @@
 # Kế Hoạch Backend/DevOps - Active Plan
 
-Ngày cập nhật: 2026-12-07 (EYE-CLINIC-REAL-DB-CUTOVER-01 · LIVE VERIFIED)
+Ngày cập nhật: 2026-12-07 (PHONGKHAMDEMO-STANDALONE-VPS-24x7 · 100% LIVE 24/7 ON VPS)
 
 File này là active plan cho lane Backend/DevOps. Lịch sử dài và audit token nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**Completed `EYE-CLINIC-REAL-DB-CUTOVER-01` & Waves 1–5: 13/13 `.NET 9` microservices (`0` warnings / `0` errors), 1,036/1,036 unit/endpoint tests PASS across 13 suites, sửa triệt để lỗi Dapper HTTP 500 (`report-service`, `notification-service`, `billing-service`) & hỗ trợ `:port` trên public domain resolve (`domain-service`, `tenant-service`), cutover DB thật sang duy nhất 1 phòng khám Nhãn khoa (`Phòng Khám Chuyên Khoa Mắt Ánh Sáng`, `e1e00001-2026-4000-8000-000000000001`, `thucphamthuytrang.site`), và live verify 17/17 units Control Center `:5199` + toàn bộ endpoint local `:5018` & public HTTPS (`:39173..39175`) đều HTTP `200 OK`.**
-**Next Active Slice: Chờ owner duyệt chia commit / push hoặc mở backlog tích hợp provider thanh toán/nhắn tin production.**
+**Completed `PHONGKHAMDEMO-STANDALONE-VPS-24x7`: Toàn bộ 13 `.NET 9` microservices (`/opt/clinic-saas/docker-compose.yml`, `restart: unless-stopped`, mạng `shared-infra-net`, `13/13 healthy`) + 3 bản build tĩnh Vue SPA (`/`, `/admin/`, `/management/`, `/tong-quan`) đã triển khai độc lập 24/7 trên VPS `https://phongkhamdemo.online` (SSL Let's Encrypt `2027-03-07`, Spaceship `Auto-renew OFF` + DNS `A` `@`/`*`, 0 task nền local), và đã hoàn trả nguyên trạng `https://thucphamthuytrang.site/`.**
+**Next Active Slice: Chia commit sạch theo lane & push lên `origin/agentv3` + `origin/main` theo yêu cầu owner.**
 
-Last stopping point: hoàn tất cutover DB thật Phòng Khám Chuyên Khoa Mắt Ánh Sáng, verify 1,036/1,036 tests & live E2E local + HTTPS `200 OK`.
+Last stopping point: hoàn tất triển khai 24/7 trên VPS, tắt sạch 2 task nền local, verify 15/15 public HTTPS endpoints HTTP 200 (`13/13` services `healthy`).
 
 ## Progress Checklist
 
@@ -22,6 +22,7 @@ Last stopping point: hoàn tất cutover DB thật Phòng Khám Chuyên Khoa M�
 | Wave 4 (`PHASE-8-HARDENING-01`): HMAC-SHA256 JWT validation, Prod header lockdown, Refresh token rotation `0003`, Redis SignalR Backplane + internal publish fan-out, Gateway Rate Limiting + Security Headers, `Dockerfile.service`/`Dockerfile.app` + 17-service `docker-compose.prod.yml` + `.github/workflows/ci.yml` | ✅ Done | `dotnet build` 0/0; **1,007/1,007 PASS** across 13 suites; `docker compose config` PASS |
 | Wave 5 (`LIVE-CONTROL-AND-REPORT-01`): Docs/Progress/Roadmap/Plans sync (`M5.1B`) & Live Daemon Boot (`M5.2`) | ✅ Done | Control Center `:5199` `17/17` running + public HTTPS `:39173..39175` HTTP `200 OK` |
 | `EYE-CLINIC-REAL-DB-CUTOVER-01`: Dapper `DateTimeOffset` fixes (`report`/`notification`/`billing`), public domain `:port` resolve (`domain`/`tenant`), Eye Clinic PG+Mongo+Redis bootstrap (`seed-dev-data.ps1`) & full E2E smoke | ✅ Done | `dotnet build` 0/0; **1,036/1,036 PASS** (13 suites); `1` tenant thật (`0` smoke/test), mọi endpoint HTTP `200 OK` |
+| `PHONGKHAMDEMO-DOMAIN-CUTOVER-01` & `STANDALONE-VPS-24x7`: Cutover `phongkhamdemo.online` (`/`, `/admin/`, `/management/`), trả `thucphamthuytrang.site` nguyên trạng, Spaceship DNS + Auto-renew OFF, Let's Encrypt SSL, 13 Docker BE + 3 Static SPA 24/7 trên VPS | ✅ Done | Build/1,036 tests/DB seed/Spaceship/Certbot SSL/13 Docker `healthy`/Public HTTPS smoke **15/15 HTTP 200 PASS** (0 local tasks) |
 
 ## Implementation Rules
 
@@ -35,7 +36,7 @@ Last stopping point: hoàn tất cutover DB thật Phòng Khám Chuyên Khoa M�
 
 - Build: `dotnet build backend/ClinicSaaS.Backend.sln` -> **0 warnings, 0 errors** (13/13 microservices).
 - Test: `dotnet test backend/ClinicSaaS.Backend.sln` -> **1,036/1,036 PASS** across 13 suites (`ApiGateway` 299, `TenantService` 204, `BillingService` 87, `WebsiteCmsService` 85, `IdentityService` 83, `CustomerService` 78, `RealtimeGateway` 49, `BookingService` 47, `CatalogService` 26, `ReportService` 23, `NotificationService` 21, `TemplateService` 19, `DomainService` 15).
-- Seed / Cutover: `infrastructure/scripts/seed-dev-data.ps1` -> **PASS** (`bootstrap-eye-clinic.sql`, `bootstrap-eye-clinic-mongo.js`, Redis `FLUSHDB`) cho `Phòng Khám Chuyên Khoa Mắt Ánh Sáng` (`e1e00001-2026-4000-8000-000000000001`, `thucphamthuytrang.site`).
+- Seed / Cutover: `infrastructure/scripts/seed-dev-data.ps1` -> **PASS** (`bootstrap-eye-clinic.sql`, `bootstrap-eye-clinic-mongo.js`, Redis `FLUSHDB`) cho `Phòng Khám Chuyên Khoa Mắt Ánh Sáng` (`e1e00001-2026-4000-8000-000000000001`, `phongkhamdemo.online`).
 
 ## Blockers / Caveats
 

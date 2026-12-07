@@ -1,11 +1,14 @@
 # Current Task Frontend - Active Dashboard
 
-Ngày cập nhật: 2026-12-07 (EYE-CLINIC-REAL-DB-CUTOVER-01 · BRAND CUTOVER & LIVE VERIFIED)
+Ngày cập nhật: 2026-12-07 (PHONGKHAMDEMO-STANDALONE-VPS-24x7 · STATIC SPA ON NGINX VPS, 0 LOCAL TASKS)
 
 File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Chi tiết active plan nằm trong `temp/plan.frontend.md`. History cũ nằm ở `docs/archive/frontend-history-2026-05.md` và `temp/archive/plan.frontend.history.md`.
 
 ## Active State
 
+- **PHONGKHAMDEMO-DOMAIN-CUTOVER-01 — Single-Domain Subpath Routing (`/`, `/admin/`, `/management/`) & Domain Cutover (`phongkhamdemo.online`)**: **100% DONE / LIVE PUBLIC HTTPS VERIFIED**.
+  - Cấu hình Vite `base` và Vue Router `createWebHistory(import.meta.env.BASE_URL)` cho `clinic-admin` (`/admin/`) và `owner-admin` (`/management/`), cập nhật `PlatformPanoramaPage.vue` dùng `${import.meta.env.BASE_URL}hospital_management_overview.html`.
+  - Thay toàn bộ tham chiếu `thucphamthuytrang.site` sang `phongkhamdemo.online` trên 3 cổng FE & `docs/overview/hospital_management_overview.html` (đã đồng bộ sang `frontend/apps/owner-admin/public/hospital_management_overview.html`, `0` chuỗi cũ còn sót).
 - **EYE-CLINIC-REAL-DB-CUTOVER-01 — Chuyển đổi Thương hiệu & Nội dung Nhãn khoa (`Phòng Khám Chuyên Khoa Mắt Ánh Sáng`)**: **100% DONE / LIVE VERIFIED**.
   - Bảo toàn 100% layout & CSS V3 Medical Teal trên cả 3 cổng (`public-web`, `clinic-admin`, `owner-admin`) và `docs/overview/hospital_management_overview.html` (synced sang `frontend/apps/owner-admin/public/hospital_management_overview.html`).
   - Thay thế toàn bộ dữ liệu fallback/editorial phòng khám đa khoa cũ bằng **Phòng Khám Chuyên Khoa Mắt Ánh Sáng** (`e1e00001-2026-4000-8000-000000000001`, `thucphamthuytrang.site`, hotline `1900 8668`, `lienhe@thucphamthuytrang.site`, `268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh`), ưu tiên API/CMS trước và fallback chuẩn Nhãn khoa (0 chuỗi `An Tâm`/`Đa khoa Sài Gòn`/`27+` còn sót).
@@ -20,8 +23,8 @@ File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Ch
 
 - `npm --prefix frontend run typecheck`: **PASS — 0 Errors** (3 apps + 5 shared packages + toàn bộ `type-tests`).
 - `npm --prefix frontend run build`: **PASS — 0 Errors** (`public-web` **23** trang, `clinic-admin` **21** trang, `owner-admin` **14** trang = **58 trang** + 5 packages).
-- `.\scripts\docs\sync-overview.ps1 -Check`: **PASS (`OVERVIEW IN SYNC (1737F674F573)`)**.
-- Live HTTPS Preview (`https://thucphamthuytrang.site:39173/`, `:39174/`, `:39175/`, `:39175/tong-quan`, `:39175/api/control/status`): **HTTP 200**, **17/17** Control Center units running, `activeTenantId = e1e00001-2026-4000-8000-000000000001`, `tenantCount = 1`.
+- `.\scripts\docs\sync-overview.ps1 -Check`: **PASS (`OVERVIEW IN SYNC (9B42A36C049E)`)**.
+- Live Standalone Public HTTPS Smoke (`https://phongkhamdemo.online/`, `/booking`, `/admin/`, `/admin/appointments`, `/management/`, `/management/clinics`, `/super-admin`, `/tong-quan`, 0 local tasks): **HTTP 200 (TLS strict)**, **13/13** backend Docker services `healthy` trên VPS.
 - Cross-Portal Live QA & Independent QC Final Audit (Slice 14 — Desktop `1440×900` & Mobile `390×844`): **20/20 DOM PASS** (`0` FE console/page/img/overflow errors, `100%` `Be Vietnam Pro`, `17/17` Control Center live) — **QC Tổng duyệt: (A) Thẩm mỹ `9.1/10` · (B) Dễ dùng `9.2/10` → PASS**.
 - Figma Page `65:2`: **95 / 95 Hi-Fi Medical Teal Frames** (`0` `(wireframe)`, `0` chồng lấn, `docs/figma-3-groups-map.md` đã đồng bộ); tracker `docs/project-progress.md` đạt **61 / 61 = 100%**.
 
@@ -31,4 +34,4 @@ File này chỉ giữ trạng thái frontend hiện tại để resume nhanh. Ch
 
 ## Next
 
-- Chờ owner review diff và quyết định chia commit / push sau đợt **Eye Clinic Real DB & Brand Cutover**.
+- Chia commit theo nhóm tri thức & push lên GitHub theo yêu cầu owner.
