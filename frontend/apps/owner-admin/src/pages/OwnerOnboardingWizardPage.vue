@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
             <input
               v-model="draft.contactEmail"
               type="email"
-              placeholder="vd: lienhe@thucphamthuytrang.site"
+              placeholder="vd: lienhe@phongkhamdemo.online"
               required
               :aria-invalid="fieldHasConflict('contactEmail')"
             />
@@ -543,7 +543,7 @@ onBeforeUnmount(() => {
           </label>
           <label>
             <span>Tên miền riêng (tùy chọn)</span>
-            <input v-model="draft.customDomainName" placeholder="vd: thucphamthuytrang.site" />
+            <input v-model="draft.customDomainName" placeholder="vd: phongkhamdemo.online" />
           </label>
           <div class="domain-note wide">
             <strong>Hướng dẫn cấu hình tên miền</strong>

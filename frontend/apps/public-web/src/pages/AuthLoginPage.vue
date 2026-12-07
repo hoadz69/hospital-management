@@ -336,7 +336,7 @@ function formatExpiry(expiresAtUtc: string): string {
                   :name="field.id"
                   :type="field.id === 'password' ? (showPassword ? 'text' : 'password') : field.type"
                   :autocomplete="field.autocomplete"
-                  :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@thucphamthuytrang.site' : field.placeholder"
+                  :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@phongkhamdemo.online' : field.placeholder"
                   :class="{ 'has-toggle': field.id === 'password' }"
                   required
                   :disabled="isSubmitting"

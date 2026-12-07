@@ -27,7 +27,7 @@ type PanoramaQuickLink = {
   tone: "info" | "success" | "warning" | "neutral";
 };
 
-const overviewUrl = "/hospital_management_overview.html";
+const overviewUrl = `${import.meta.env.BASE_URL}hospital_management_overview.html`;
 const viewMode = ref<"embedded" | "expanded">("embedded");
 const iframeLoaded = ref(false);
 const iframeKey = ref(0);

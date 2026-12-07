@@ -537,7 +537,7 @@ onBeforeUnmount(() => {
 
               <div class="mini-browser__chrome" aria-hidden="true">
                 <span class="chrome-dots"><i></i><i></i><i></i></span>
-                <span class="chrome-url">thucphamthuytrang.site</span>
+                <span class="chrome-url">phongkhamdemo.online</span>
               </div>
 
               <div class="mini-browser__canvas" aria-hidden="true">
@@ -698,7 +698,7 @@ onBeforeUnmount(() => {
             >
               <div class="stage-chrome">
                 <span class="chrome-dots"><i></i><i></i><i></i></span>
-                <span class="stage-url">https://thucphamthuytrang.site</span>
+                <span class="stage-url">https://phongkhamdemo.online</span>
               </div>
 
               <div class="stage-body">

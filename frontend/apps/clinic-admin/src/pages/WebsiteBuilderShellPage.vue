@@ -1706,7 +1706,7 @@ async function handlePreview() {
               <input
                 v-model="brandDraft.logoUrl"
                 type="text"
-                placeholder="https://thucphamthuytrang.site/logo.svg"
+                placeholder="https://phongkhamdemo.online/logo.svg"
                 @input="logoLoadFailed = false"
               />
             </label>

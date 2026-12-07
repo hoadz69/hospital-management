@@ -203,7 +203,7 @@ const heroImageUrl = computed(
 
 const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 8668");
 const contactPhoneHref = computed(() => `tel:${contactPhone.value.replace(/\s+/g, "")}`);
-const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@thucphamthuytrang.site");
+const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@phongkhamdemo.online");
 const contactAddress = computed(() => {
   const addr = settings.value?.contactInfo.address;
   return isPlaceholderCopy(addr)

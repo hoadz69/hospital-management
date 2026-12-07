@@ -23,7 +23,7 @@ const router = useRouter();
 const query = ref("");
 
 const recentClinics: OwnerCommandItem[] = [
-  { id: "clinic-mat-anh-sang", label: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng", meta: "thucphamthuytrang.site", to: "/clinics" }
+  { id: "clinic-mat-anh-sang", label: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng", meta: "phongkhamdemo.online", to: "/clinics" }
 ];
 
 // Danh sách lệnh điều hướng nhanh (Ctrl+K) cho toàn bộ phân hệ Quản trị Nền tảng.

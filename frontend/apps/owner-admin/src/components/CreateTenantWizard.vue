@@ -43,10 +43,10 @@ const form = reactive<TenantCreateRequest>({
   clinicName: "Công ty TNHH Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
   planCode: "growth",
   specialty: "Chuyên khoa Mắt",
-  contactEmail: "lienhe@thucphamthuytrang.site",
+  contactEmail: "lienhe@phongkhamdemo.online",
   phoneNumber: "1900 8668",
   addressLine: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
-  defaultDomainName: "thucphamthuytrang.site",
+  defaultDomainName: "phongkhamdemo.online",
   moduleCodes: ["website", "booking", "catalog"]
 });
 

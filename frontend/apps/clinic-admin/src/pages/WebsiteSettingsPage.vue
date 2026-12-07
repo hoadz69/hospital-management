@@ -101,7 +101,7 @@ const heroSlides = computed(() =>
 const publishSteps = computed<PublishStep[]>(() => [
   {
     label: "Tên miền",
-    detail: settings.value?.customDomain ?? "thucphamthuytrang.site",
+    detail: settings.value?.customDomain ?? "phongkhamdemo.online",
     status: "Đã xác minh",
     tone: "success"
   },
@@ -154,7 +154,7 @@ function buildSettingsPayload() {
     },
     contactInfo: settings.value?.contactInfo ?? {
       phone: "1900 8668",
-      email: "lienhe@thucphamthuytrang.site",
+      email: "lienhe@phongkhamdemo.online",
       address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
       mapUrl: null
     },
@@ -165,7 +165,7 @@ function buildSettingsPayload() {
       keywords: ["nhãn khoa", "khám mắt", "ortho-k", "phẫu thuật phaco"],
       ogImageUrl: null
     },
-    customDomain: settings.value?.customDomain ?? "thucphamthuytrang.site",
+    customDomain: settings.value?.customDomain ?? "phongkhamdemo.online",
     homepageModules: modules.value.map(toHomepageModulePayload),
     navigationItems: settings.value?.navigationItems ?? []
   };
@@ -299,7 +299,7 @@ onMounted(loadWebsiteSettings);
       <section class="settings-hero" aria-labelledby="website-settings-title">
         <div>
           <p>Website phòng khám</p>
-          <h2 id="website-settings-title">{{ settings?.customDomain ?? "thucphamthuytrang.site" }}</h2>
+          <h2 id="website-settings-title">{{ settings?.customDomain ?? "phongkhamdemo.online" }}</h2>
           <span>{{ enabledModuleCount }}/{{ modules.length }} khối nội dung trang chủ đang hiển thị</span>
         </div>
         <div class="hero-actions">

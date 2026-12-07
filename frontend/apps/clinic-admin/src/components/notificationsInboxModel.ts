@@ -98,7 +98,7 @@ export const notificationsInboxItems: NotificationInboxItem[] = [
   {
     id: "domain-verified",
     title: "Kích hoạt tên miền & SSL thành công",
-    message: "Tên miền thucphamthuytrang.site của Phòng Khám Chuyên Khoa Mắt Ánh Sáng đã xác minh DNS và gia hạn chứng chỉ SSL an toàn.",
+    message: "Tên miền phongkhamdemo.online của Phòng Khám Chuyên Khoa Mắt Ánh Sáng đã xác minh DNS và gia hạn chứng chỉ SSL an toàn.",
     timeAgo: "3 giờ trước",
     type: "alert",
     unread: false,

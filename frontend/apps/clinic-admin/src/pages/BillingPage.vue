@@ -677,7 +677,7 @@ function printSelectedInvoice() {
 function downloadInvoiceSummary(invoice: ClinicInvoice) {
   const lines = [
     "PHÒNG KHÁM CHUYÊN KHOA MẮT ÁNH SÁNG",
-    "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Hotline: 1900 8668 · lienhe@thucphamthuytrang.site",
+    "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Hotline: 1900 8668 · lienhe@phongkhamdemo.online",
     "========================================",
     `PHIẾU THU / HÓA ĐƠN KHÁM BỆNH: ${invoice.invoiceNumber}`,
     `Bệnh nhân: ${invoice.patientName}`,
@@ -1554,7 +1554,7 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
                 <div>
                   <strong>Phòng Khám Chuyên Khoa Mắt Ánh Sáng</strong>
                   <p>268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh</p>
-                  <p>Hotline: 1900 8668 · lienhe@thucphamthuytrang.site</p>
+                  <p>Hotline: 1900 8668 · lienhe@phongkhamdemo.online</p>
                 </div>
               </div>
               <StatusPill

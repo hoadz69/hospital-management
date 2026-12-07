@@ -150,7 +150,7 @@ export const builderPublishHistoryRows: readonly BuilderPublishHistoryRow[] = [
     versionLabel: "v20",
     publishedAt: "03/05/2026 11:10",
     actor: "Mai (Quản trị viên)",
-    summary: "Liên kết tên miền riêng thucphamthuytrang.site",
+    summary: "Liên kết tên miền riêng phongkhamdemo.online",
     isLive: false,
     canRestore: true
   }
@@ -221,7 +221,7 @@ const builderPublishHistoryDiffRows: Record<string, readonly BuilderPublishHisto
       id: "domain",
       label: "Tên miền riêng",
       before: "mat-anh-sang.clinicos.vn",
-      after: "thucphamthuytrang.site (đã xác minh DNS & SSL)"
+      after: "phongkhamdemo.online (đã xác minh DNS & SSL)"
     },
     {
       id: "seo",

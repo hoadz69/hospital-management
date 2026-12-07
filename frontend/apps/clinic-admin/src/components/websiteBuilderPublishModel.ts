@@ -24,7 +24,7 @@ export type BuilderConflictState = {
 export const builderPublishDialog: BuilderPublishDialogState = {
   version: 12,
   previousVersion: 11,
-  domain: "thucphamthuytrang.site",
+  domain: "phongkhamdemo.online",
   rollbackDays: 30
 };
 

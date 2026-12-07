@@ -20,7 +20,7 @@ const mockWebsiteSettings: WebsiteSettings = {
   },
   contactInfo: {
     phone: "1900 8668",
-    email: "lienhe@thucphamthuytrang.site",
+    email: "lienhe@phongkhamdemo.online",
     address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     mapUrl: null
   },
@@ -31,7 +31,7 @@ const mockWebsiteSettings: WebsiteSettings = {
     keywords: ["phòng khám mắt", "nhãn khoa", "khám mắt", "ortho-k", "phẫu thuật phaco", "đặt lịch khám mắt"],
     ogImageUrl: null
   },
-  customDomain: "thucphamthuytrang.site",
+  customDomain: "phongkhamdemo.online",
   homepageModules: [
     {
       moduleKey: "intro",
@@ -180,7 +180,7 @@ const mockStaff: StaffMember[] = [
     role: "doctor",
     specialization: "Khúc xạ & Ortho-K",
     phone: "0901234567",
-    email: "quang.nguyen@thucphamthuytrang.site",
+    email: "quang.nguyen@phongkhamdemo.online",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 1, startTime: "08:00", endTime: "17:00", isAvailable: true }],
@@ -195,7 +195,7 @@ const mockStaff: StaffMember[] = [
     role: "doctor",
     specialization: "Phẫu thuật Phaco & Võng mạc",
     phone: "0912345678",
-    email: "ngoc.tran@thucphamthuytrang.site",
+    email: "ngoc.tran@phongkhamdemo.online",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 3, startTime: "08:00", endTime: "17:00", isAvailable: true }],

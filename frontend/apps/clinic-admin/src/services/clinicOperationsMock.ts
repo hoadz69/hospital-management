@@ -1155,7 +1155,7 @@ let mockSystemSettingsState: TenantSystemSettings = {
     licenseNumber: "SYT-HCM-2026-001",
     address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     hotline: "1900 8668",
-    contactEmail: "lienhe@thucphamthuytrang.site"
+    contactEmail: "lienhe@phongkhamdemo.online"
   },
   workingHours: [
     { id: "weekday", label: "Thứ 2 - Thứ 6", hours: "07:00 - 20:00", enabled: true },

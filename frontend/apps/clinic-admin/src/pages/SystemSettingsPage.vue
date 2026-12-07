@@ -299,7 +299,7 @@ async function saveSettings() {
             </label>
             <label class="field-row">
               <span>Email liên hệ</span>
-              <input v-model="clinicInfo.contactEmail" type="email" placeholder="lienhe@thucphamthuytrang.site" />
+              <input v-model="clinicInfo.contactEmail" type="email" placeholder="lienhe@phongkhamdemo.online" />
             </label>
           </div>
 

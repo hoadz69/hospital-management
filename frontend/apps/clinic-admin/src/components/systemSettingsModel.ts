@@ -226,7 +226,7 @@ export const clinicInfoFields: ClinicInfoField[] = [
   {
     id: "contact-email",
     label: "Email liên hệ",
-    value: "lienhe@thucphamthuytrang.site"
+    value: "lienhe@phongkhamdemo.online"
   }
 ];
 

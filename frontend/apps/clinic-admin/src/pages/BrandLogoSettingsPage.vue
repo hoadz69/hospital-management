@@ -91,7 +91,7 @@ const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
 const brandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 const clinicDisplayName = ref("268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh");
-const clinicDomain = ref("thucphamthuytrang.site");
+const clinicDomain = ref("phongkhamdemo.online");
 const publishDialogOpen = ref(false);
 const savingAll = ref(false);
 const uploadingAssetKey = ref<AssetKey | null>(null);
@@ -354,7 +354,7 @@ async function loadSettings() {
     currentSettings.value = settings;
     brandName.value = settings.seoMeta.title || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
     clinicDisplayName.value = settings.seoMeta.description || "Chăm sóc thị lực toàn diện tại TP. Hồ Chí Minh";
-    clinicDomain.value = settings.customDomain || "thucphamthuytrang.site";
+    clinicDomain.value = settings.customDomain || "phongkhamdemo.online";
 
     brandColors.value = {
       primary: toEditableBrandColor("primary", settings.brandColors.primary),

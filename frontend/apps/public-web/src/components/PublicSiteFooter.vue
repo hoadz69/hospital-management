@@ -27,7 +27,7 @@ const props = withDefaults(
   {
     brandName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     phone: "1900 8668",
-    email: "lienhe@thucphamthuytrang.site",
+    email: "lienhe@phongkhamdemo.online",
     address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
   }
 );

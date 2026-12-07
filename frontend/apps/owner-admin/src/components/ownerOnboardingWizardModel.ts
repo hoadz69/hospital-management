@@ -145,14 +145,14 @@ export function createSampleOwnerOnboardingDraft(): OwnerOnboardingDraft {
     ownerName: "BS. CKII Nguyễn Minh Quang",
     planCode: "growth",
     specialty: "Chuyên khoa Mắt",
-    contactEmail: "lienhe@thucphamthuytrang.site",
+    contactEmail: "lienhe@phongkhamdemo.online",
     phoneNumber: "1900 8668",
     addressLine: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     defaultDomainName: "mat-anh-sang.clinicos.vn",
     moduleCodes: modulesForPlan("growth"),
     logoFileName: "",
     selectedTemplateId: "eye-center",
-    customDomainName: "thucphamthuytrang.site"
+    customDomainName: "phongkhamdemo.online"
   };
 }
 

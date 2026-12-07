@@ -344,8 +344,8 @@ export function createRegistry() {
       category: "frontend",
       port: 5174,
       npmScript: "dev:clinic",
-      healthUrl: "http://127.0.0.1:5174/",
-      appUrl: "http://localhost:5174",
+      healthUrl: "http://127.0.0.1:5174/admin/",
+      appUrl: "http://localhost:5174/admin",
       order: 3,
     },
     {
@@ -354,8 +354,8 @@ export function createRegistry() {
       category: "frontend",
       port: 5175,
       npmScript: "dev:owner",
-      healthUrl: "http://127.0.0.1:5175/",
-      appUrl: "http://localhost:5175",
+      healthUrl: "http://127.0.0.1:5175/management/",
+      appUrl: "http://localhost:5175/management",
       order: 3,
     },
   ];

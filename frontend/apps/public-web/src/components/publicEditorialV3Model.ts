@@ -458,7 +458,7 @@ export const defaultAboutMilestones: readonly AboutTimelineMilestone[] = [
   {
     year: "2026",
     title: "Nền tảng phòng khám mắt số toàn diện",
-    description: "Kết nối liền mạch từ đặt lịch khám mắt 60 giây trên thucphamthuytrang.site đến Sổ khám bệnh nhãn khoa điện tử thời gian thực."
+    description: "Kết nối liền mạch từ đặt lịch khám mắt 60 giây trên phongkhamdemo.online đến Sổ khám bệnh nhãn khoa điện tử thời gian thực."
   }
 ];
 
@@ -664,7 +664,7 @@ export function resolveClinicBrandInfo(settings: WebsiteSettings | null | undefi
     brandName,
     logoUrl: settings?.logoUrl ?? null,
     phone: settings?.contactInfo.phone || "1900 8668",
-    email: settings?.contactInfo.email || "lienhe@thucphamthuytrang.site",
+    email: settings?.contactInfo.email || "lienhe@phongkhamdemo.online",
     address
   };
 }

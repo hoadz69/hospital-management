@@ -22,7 +22,7 @@ const websiteGroupExpanded = ref(true);
 const isBrowserOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
 
 const DEFAULT_CLINIC_DISPLAY_NAME = "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
-const DEFAULT_CLINIC_DOMAIN = "thucphamthuytrang.site";
+const DEFAULT_CLINIC_DOMAIN = "phongkhamdemo.online";
 const clinicDisplayName = ref(DEFAULT_CLINIC_DISPLAY_NAME);
 const clinicDomainLabel = ref(DEFAULT_CLINIC_DOMAIN);
 const topbarTitle = computed(() => route.meta.title ?? "Quản trị Phòng khám");
@@ -102,7 +102,7 @@ async function loadClinicIdentity() {
       clinicDomainLabel.value = domain;
     }
   } catch {
-    // Giữ tên miền mặc định thucphamthuytrang.site
+    // Giữ tên miền mặc định phongkhamdemo.online
   }
 }
 

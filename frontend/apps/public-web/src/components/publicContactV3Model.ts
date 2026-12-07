@@ -94,7 +94,7 @@ export function buildPublicContactInfo(settings: WebsiteSettings | undefined): P
   return {
     address: cleanAddress,
     phone: settings?.contactInfo.phone || "1900 8668",
-    email: settings?.contactInfo.email || "lienhe@thucphamthuytrang.site",
+    email: settings?.contactInfo.email || "lienhe@phongkhamdemo.online",
     mapUrl: settings?.contactInfo.mapUrl || ""
   };
 }
