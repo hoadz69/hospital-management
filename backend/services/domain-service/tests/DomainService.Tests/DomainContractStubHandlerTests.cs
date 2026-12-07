@@ -124,6 +124,63 @@ public sealed class DomainContractStubHandlerTests
         Assert.Equal("domains.not_found", result.Error.Code);
     }
 
+    /// <summary>
+    /// Xác nhận resolver tách port hợp lệ từ host public như <c>thucphamthuytrang.site:39173</c> trước khi gọi Tenant Service.
+    /// </summary>
+    /// <param name="rawHost">Host công khai trình duyệt gửi lên, có thể kèm port hoặc chữ hoa.</param>
+    /// <returns>Task hoàn tất sau khi xác minh domain đã chuẩn hóa và tenantId trả về.</returns>
+    [Theory]
+    [InlineData("thucphamthuytrang.site")]
+    [InlineData("thucphamthuytrang.site:39173")]
+    [InlineData("THUCPHAMTHUYTRANG.SITE:443")]
+    public async Task ResolveDomainAsync_CustomDomainWithOptionalPort_NormalizesAndResolvesTenant(string rawHost)
+    {
+        var eyeClinicTenantId = Guid.Parse("e1e00001-2026-4000-8000-000000000001");
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(TenantContext.Empty);
+        var client = new FakeTenantDomainManagementClient
+        {
+            ResolveResult = Result<ResolveDomainResponse>.Success(new ResolveDomainResponse(
+                eyeClinicTenantId,
+                "thucphamthuytrang.site",
+                "thucphamthuytrang.site",
+                "Active",
+                true))
+        };
+        var handler = new DomainContractStubHandler(accessor, client);
+
+        var result = await handler.ResolveDomainAsync(rawHost, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(eyeClinicTenantId, result.Value!.TenantId);
+        Assert.Equal("thucphamthuytrang.site", client.LastDomainName);
+    }
+
+    /// <summary>
+    /// Xác nhận resolver từ chối host kèm scheme hoặc port không hợp lệ.
+    /// </summary>
+    /// <param name="invalidHost">Chuỗi host sai định dạng.</param>
+    /// <returns>Task hoàn tất sau khi xác minh trả lỗi validation và không gọi Tenant Service.</returns>
+    [Theory]
+    [InlineData("https://thucphamthuytrang.site/path")]
+    [InlineData("thucphamthuytrang.site:abc")]
+    [InlineData("thucphamthuytrang.site:0")]
+    [InlineData("thucphamthuytrang.site:70000")]
+    [InlineData(":39173")]
+    public async Task ResolveDomainAsync_InvalidSchemeOrPort_ReturnsValidation(string invalidHost)
+    {
+        var accessor = new TenantContextAccessor();
+        accessor.SetCurrent(TenantContext.Empty);
+        var client = new FakeTenantDomainManagementClient();
+        var handler = new DomainContractStubHandler(accessor, client);
+
+        var result = await handler.ResolveDomainAsync(invalidHost, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.validation", result.Error.Code);
+        Assert.Null(client.LastDomainName);
+    }
+
     private sealed class FakeTenantDomainManagementClient : ITenantDomainResolverClient, ITenantDomainManagementClient
     {
         public string? LastDomainName { get; private set; }

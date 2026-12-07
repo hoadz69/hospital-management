@@ -174,8 +174,6 @@ public sealed class DomainContractStubHandler
             : DomainContractErrors.TenantMismatch;
     }
 
-    private static string NormalizeDomain(string domainName) => domainName.Trim().TrimEnd('.').ToLowerInvariant();
-
     private static string? NormalizePublicDomain(string? domainName)
     {
         if (string.IsNullOrWhiteSpace(domainName))
@@ -183,13 +181,37 @@ public sealed class DomainContractStubHandler
             return null;
         }
 
-        var normalized = NormalizeDomain(domainName);
-        return normalized.Length == 0
+        var normalized = domainName.Trim().ToLowerInvariant();
+        if (normalized.Length == 0
             || normalized.Contains('/', StringComparison.Ordinal)
             || normalized.Contains('\\', StringComparison.Ordinal)
-            || normalized.Contains(':', StringComparison.Ordinal)
-            || normalized.Any(char.IsWhiteSpace)
-                ? null
-                : normalized;
+            || normalized.Any(char.IsWhiteSpace))
+        {
+            return null;
+        }
+
+        // Hỗ trợ `window.location.host` có kèm port (ví dụ `thucphamthuytrang.site:39173`) nhưng vẫn chặn scheme/port sai.
+        var colonIndex = normalized.IndexOf(':');
+        if (colonIndex >= 0)
+        {
+            if (normalized.IndexOf(':', colonIndex + 1) >= 0)
+            {
+                return null;
+            }
+
+            var portPart = normalized[(colonIndex + 1)..];
+            if (portPart.Length == 0
+                || !portPart.All(char.IsAsciiDigit)
+                || !int.TryParse(portPart, out var port)
+                || port is < 1 or > 65535)
+            {
+                return null;
+            }
+
+            normalized = normalized[..colonIndex];
+        }
+
+        normalized = normalized.TrimEnd('.');
+        return normalized.Length == 0 ? null : normalized;
     }
 }

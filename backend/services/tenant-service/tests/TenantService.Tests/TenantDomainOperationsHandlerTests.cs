@@ -498,6 +498,50 @@ public sealed class TenantDomainOperationsHandlerTests
         Assert.Null(repository.LastResolvedDomain);
     }
 
+    /// <summary>
+    /// Xác nhận public resolver tách port hợp lệ từ host <c>thucphamthuytrang.site:39173</c> và resolve đúng tenant Active.
+    /// </summary>
+    /// <param name="rawHost">Host public trình duyệt gửi lên có thể kèm port.</param>
+    /// <returns>Task hoàn tất sau khi xác minh domain lookup và kết quả resolve.</returns>
+    [Theory]
+    [InlineData("thucphamthuytrang.site")]
+    [InlineData("thucphamthuytrang.site:39173")]
+    [InlineData(" THUCPHAMTHUYTRANG.SITE:443 ")]
+    public async Task ResolvePublicDomainAsync_HostWithOptionalPort_StripsPortAndResolvesTenant(string rawHost)
+    {
+        var eyeClinicTenantId = Guid.Parse("e1e00001-2026-4000-8000-000000000001");
+        var repository = new FakeTenantDomainOperationsRepository(eyeClinicTenantId);
+        var handler = new TenantDomainOperationsHandler(repository);
+
+        var result = await handler.ResolvePublicDomainAsync(rawHost, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(eyeClinicTenantId, result.Value!.TenantId);
+        Assert.Equal("thucphamthuytrang.site", repository.LastResolvedDomain);
+    }
+
+    /// <summary>
+    /// Xác nhận public resolver từ chối host có port sai hoặc không có hostname.
+    /// </summary>
+    /// <param name="invalidHost">Host sai định dạng cần bị chặn.</param>
+    /// <returns>Task hoàn tất sau khi xác minh trả lỗi validation.</returns>
+    [Theory]
+    [InlineData("thucphamthuytrang.site:abc")]
+    [InlineData("thucphamthuytrang.site:0")]
+    [InlineData("thucphamthuytrang.site:99999")]
+    [InlineData(":39173")]
+    public async Task ResolvePublicDomainAsync_InvalidPort_ReturnsValidation(string invalidHost)
+    {
+        var repository = new FakeTenantDomainOperationsRepository(Guid.NewGuid());
+        var handler = new TenantDomainOperationsHandler(repository);
+
+        var result = await handler.ResolvePublicDomainAsync(invalidHost, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("domains.validation", result.Error.Code);
+        Assert.Null(repository.LastResolvedDomain);
+    }
+
     private enum FakeResolveDomainResult
     {
         Active,

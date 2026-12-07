@@ -458,7 +458,7 @@ public sealed class TenantDomainOperationsHandler
             details["tenantId"] = ["Tenant id must be a non-empty UUID."];
         }
 
-        var normalized = NormalizePublicDomain(request.DomainName);
+        var normalized = NormalizeDomainForRegistration(request.DomainName);
         if (normalized is null)
         {
             details["domainName"] = ["Domain name must be a valid host name."];
@@ -491,7 +491,7 @@ public sealed class TenantDomainOperationsHandler
                 : null;
     }
 
-    private static string? NormalizePublicDomain(string? domainName)
+    private static string? NormalizeDomainForRegistration(string? domainName)
     {
         if (string.IsNullOrWhiteSpace(domainName))
         {
@@ -508,19 +508,60 @@ public sealed class TenantDomainOperationsHandler
                 : normalized;
     }
 
+    private static string? NormalizePublicDomain(string? domainName)
+    {
+        if (string.IsNullOrWhiteSpace(domainName))
+        {
+            return null;
+        }
+
+        var normalized = domainName.Trim().ToLowerInvariant();
+        if (normalized.Length == 0
+            || normalized.Contains('/', StringComparison.Ordinal)
+            || normalized.Contains('\\', StringComparison.Ordinal)
+            || normalized.Any(char.IsWhiteSpace))
+        {
+            return null;
+        }
+
+        // Cho phép host public có kèm port từ `window.location.host` (ví dụ `thucphamthuytrang.site:39173`) nhưng vẫn chặn scheme/port không hợp lệ.
+        var colonIndex = normalized.IndexOf(':');
+        if (colonIndex >= 0)
+        {
+            if (normalized.IndexOf(':', colonIndex + 1) >= 0)
+            {
+                return null;
+            }
+
+            var portPart = normalized[(colonIndex + 1)..];
+            if (portPart.Length == 0
+                || !portPart.All(char.IsAsciiDigit)
+                || !int.TryParse(portPart, out var port)
+                || port is < 1 or > 65535)
+            {
+                return null;
+            }
+
+            normalized = normalized[..colonIndex];
+        }
+
+        normalized = normalized.TrimEnd('.');
+        return normalized.Length == 0 ? null : normalized;
+    }
+
     private static bool IsPubliclyResolvable(PublicDomainResolution resolution)
     {
-        return string.Equals(resolution.TenantStatus, "Active", StringComparison.Ordinal)
-            && (string.Equals(resolution.DomainStatus, "Active", StringComparison.Ordinal)
+        return string.Equals(resolution.TenantStatus, "Active", StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(resolution.DomainStatus, "Active", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(resolution.DnsStatus, "verified", StringComparison.OrdinalIgnoreCase)
-                || (string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.Ordinal)
-                    && string.Equals(resolution.DomainStatus, "Pending", StringComparison.Ordinal)));
+                || (string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(resolution.DomainStatus, "Pending", StringComparison.OrdinalIgnoreCase)));
     }
 
     private static string GetPublicResolveStatus(PublicDomainResolution resolution)
     {
-        return string.Equals(resolution.DomainStatus, "Active", StringComparison.Ordinal)
-            || string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.Ordinal)
+        return string.Equals(resolution.DomainStatus, "Active", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(resolution.DomainType, "DefaultSubdomain", StringComparison.OrdinalIgnoreCase)
             ? "Active"
             : "Verified";
     }

@@ -1,3 +1,4 @@
+using System.Data;
 using ClinicSaaS.Contracts.Reports;
 using Dapper;
 using Npgsql;
@@ -25,15 +26,20 @@ public sealed class DapperReportExportRepository : IReportExportRepository
         'read-model' AS Source
         """;
 
-    private readonly string _connectionString;
+    private readonly Func<IDbConnection> _connectionFactory;
 
     /// <summary>
     /// Tạo repository với connection string ReportDb đã validate ở DI.
     /// </summary>
     /// <param name="connectionString">Connection string PostgreSQL của Report Service.</param>
     public DapperReportExportRepository(string connectionString)
+        : this(() => new NpgsqlConnection(connectionString))
     {
-        _connectionString = connectionString;
+    }
+
+    internal DapperReportExportRepository(Func<IDbConnection> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
     }
 
     /// <inheritdoc />
@@ -42,7 +48,7 @@ public sealed class DapperReportExportRepository : IReportExportRepository
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         await db.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO report.report_export_requests
@@ -78,7 +84,7 @@ public sealed class DapperReportExportRepository : IReportExportRepository
         int limit,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         var command = new CommandDefinition(
             $"""
             SELECT {SelectColumns}
@@ -95,8 +101,9 @@ public sealed class DapperReportExportRepository : IReportExportRepository
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);
-        var items = (await grid.ReadAsync<ReportExportResponse>()).AsList();
+        var rows = (await grid.ReadAsync<ReportExportRow>()).AsList();
         var total = await grid.ReadSingleAsync<int>();
+        var items = rows.Select(row => row.ToResponse()).ToArray();
         return new ReportExportQueryResult(items, total);
     }
 
@@ -106,8 +113,8 @@ public sealed class DapperReportExportRepository : IReportExportRepository
         Guid exportRequestId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<ReportExportResponse>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<ReportExportRow>(new CommandDefinition(
             $"""
             SELECT {SelectColumns}
             FROM report.report_export_requests
@@ -117,7 +124,51 @@ public sealed class DapperReportExportRepository : IReportExportRepository
             """,
             new { TenantId = tenantId, ExportRequestId = exportRequestId },
             cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
     }
 
-    private NpgsqlConnection CreateConnection() => new(_connectionString);
+    private static DateTimeOffset ToUtcOffset(DateTime value)
+        => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private sealed class ReportExportRow
+    {
+        public Guid Id { get; init; }
+
+        public Guid TenantId { get; init; }
+
+        public string ReportKey { get; init; } = string.Empty;
+
+        public string RangeKey { get; init; } = string.Empty;
+
+        public string Format { get; init; } = string.Empty;
+
+        public string FileName { get; init; } = string.Empty;
+
+        public int MetricCount { get; init; }
+
+        public string Status { get; init; } = string.Empty;
+
+        public string? RequestedBy { get; init; }
+
+        public string AuditReason { get; init; } = string.Empty;
+
+        public DateTime CreatedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public ReportExportResponse ToResponse() => new(
+            Id,
+            TenantId,
+            ReportKey,
+            RangeKey,
+            Format,
+            FileName,
+            MetricCount,
+            Status,
+            RequestedBy,
+            AuditReason,
+            ToUtcOffset(CreatedAtUtc),
+            Source);
+    }
 }

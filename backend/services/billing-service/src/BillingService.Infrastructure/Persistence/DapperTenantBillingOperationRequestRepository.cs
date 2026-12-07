@@ -302,7 +302,7 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
-        return await db.QuerySingleAsync<TenantBillingOperationSummaryResponse>(
+        var row = await db.QuerySingleAsync<TenantBillingOperationSummaryRow>(
             new CommandDefinition(
                 """
                 select
@@ -322,6 +322,8 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 """,
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
+
+        return row.ToResponse();
     }
 
     /// <inheritdoc />
@@ -365,7 +367,7 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
-        return await db.QuerySingleAsync<TenantBillingRefundLedgerSummaryResponse>(
+        var row = await db.QuerySingleAsync<TenantBillingRefundLedgerSummaryRow>(
             new CommandDefinition(
                 """
                 select
@@ -388,6 +390,8 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 """,
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
+
+        return row.ToResponse();
     }
 
     /// <inheritdoc />
@@ -465,7 +469,7 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
         CancellationToken cancellationToken)
     {
         using var db = _connectionFactory();
-        return await db.QuerySingleAsync<TenantBillingRefundProviderOutboxSummaryResponse>(
+        var row = await db.QuerySingleAsync<TenantBillingRefundProviderOutboxSummaryRow>(
             new CommandDefinition(
                 """
                 select
@@ -484,6 +488,8 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 """,
                 new { TenantId = tenantId },
                 cancellationToken: cancellationToken));
+
+        return row.ToResponse();
     }
 
     /// <inheritdoc />
@@ -865,5 +871,125 @@ public sealed class DapperTenantBillingOperationRequestRepository : ITenantBilli
                 ToUtcOffset(CreatedAt),
                 ToUtcOffset(UpdatedAt));
         }
+    }
+
+    private sealed class TenantBillingOperationSummaryRow
+    {
+        public Guid TenantId { get; init; }
+
+        public int Total { get; init; }
+
+        public int Queued { get; init; }
+
+        public int Processing { get; init; }
+
+        public int Completed { get; init; }
+
+        public int Failed { get; init; }
+
+        public int Cancelled { get; init; }
+
+        public DateTime? OldestQueuedAtUtc { get; init; }
+
+        public DateTime? LatestFailedAtUtc { get; init; }
+
+        public DateTime? LatestCompletedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantBillingOperationSummaryResponse ToResponse() => new(
+            TenantId,
+            Total,
+            Queued,
+            Processing,
+            Completed,
+            Failed,
+            Cancelled,
+            ToUtcOffset(OldestQueuedAtUtc),
+            ToUtcOffset(LatestFailedAtUtc),
+            ToUtcOffset(LatestCompletedAtUtc),
+            Source);
+    }
+
+    private sealed class TenantBillingRefundLedgerSummaryRow
+    {
+        public Guid TenantId { get; init; }
+
+        public int Total { get; init; }
+
+        public int Requested { get; init; }
+
+        public int Processing { get; init; }
+
+        public int Settled { get; init; }
+
+        public int Failed { get; init; }
+
+        public int Cancelled { get; init; }
+
+        public decimal RequestedAmountTotal { get; init; }
+
+        public decimal SettledAmountTotal { get; init; }
+
+        public decimal FailedAmountTotal { get; init; }
+
+        public DateTime? OldestRequestedAtUtc { get; init; }
+
+        public DateTime? LatestFailedAtUtc { get; init; }
+
+        public DateTime? LatestSettledAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantBillingRefundLedgerSummaryResponse ToResponse() => new(
+            TenantId,
+            Total,
+            Requested,
+            Processing,
+            Settled,
+            Failed,
+            Cancelled,
+            RequestedAmountTotal,
+            SettledAmountTotal,
+            FailedAmountTotal,
+            ToUtcOffset(OldestRequestedAtUtc),
+            ToUtcOffset(LatestFailedAtUtc),
+            ToUtcOffset(LatestSettledAtUtc),
+            Source);
+    }
+
+    private sealed class TenantBillingRefundProviderOutboxSummaryRow
+    {
+        public Guid TenantId { get; init; }
+
+        public int Total { get; init; }
+
+        public int QueuedProviderFree { get; init; }
+
+        public int Claimed { get; init; }
+
+        public int Failed { get; init; }
+
+        public int Sent { get; init; }
+
+        public int Cancelled { get; init; }
+
+        public DateTime? OldestQueuedAtUtc { get; init; }
+
+        public DateTime? LatestFailedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantBillingRefundProviderOutboxSummaryResponse ToResponse() => new(
+            TenantId,
+            Total,
+            QueuedProviderFree,
+            Claimed,
+            Failed,
+            Sent,
+            Cancelled,
+            ToUtcOffset(OldestQueuedAtUtc),
+            ToUtcOffset(LatestFailedAtUtc),
+            Source);
     }
 }

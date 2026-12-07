@@ -48,15 +48,20 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         provider_payload_json::text AS ProviderPayloadJson
         """;
 
-    private readonly string _connectionString;
+    private readonly Func<IDbConnection> _connectionFactory;
 
     /// <summary>
     /// Tạo repository với connection string NotificationDb đã validate ở DI.
     /// </summary>
     /// <param name="connectionString">Connection string PostgreSQL của Notification Service.</param>
     public DapperTenantNotificationRepository(string connectionString)
+        : this(() => new NpgsqlConnection(connectionString))
     {
-        _connectionString = connectionString;
+    }
+
+    internal DapperTenantNotificationRepository(Func<IDbConnection> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
     }
 
     /// <inheritdoc />
@@ -67,7 +72,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         int limit,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         var command = new CommandDefinition(
             $"""
             SELECT {NotificationSelectColumns}
@@ -94,9 +99,10 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);
-        var items = (await grid.ReadAsync<TenantNotificationInboxItem>()).AsList();
+        var rows = (await grid.ReadAsync<TenantNotificationInboxRow>()).AsList();
         var total = await grid.ReadSingleAsync<int>();
         var unread = await grid.ReadSingleAsync<int>();
+        var items = rows.Select(row => row.ToItem()).ToArray();
         return new TenantNotificationInboxQueryResult(items, total, unread);
     }
 
@@ -110,9 +116,9 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        await db.OpenAsync(cancellationToken);
-        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        using var db = _connectionFactory();
+        await OpenConnectionAsync(db, cancellationToken);
+        using var transaction = db.BeginTransaction();
         var ids = notificationIds?.ToArray();
         var updateSql = ids is { Length: > 0 }
             ? """
@@ -154,7 +160,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             actorId,
             correlationId,
             cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
         return markedRead;
     }
 
@@ -164,7 +170,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         int limit,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         var command = new CommandDefinition(
             """
             SELECT event_id AS EventId,
@@ -215,9 +221,9 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        await db.OpenAsync(cancellationToken);
-        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        using var db = _connectionFactory();
+        await OpenConnectionAsync(db, cancellationToken);
+        using var transaction = db.BeginTransaction();
         var updated = 0;
 
         foreach (var item in items)
@@ -274,7 +280,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             correlationId,
             cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
         return updated;
     }
 
@@ -287,9 +293,9 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? correlationId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        await db.OpenAsync(cancellationToken);
-        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        using var db = _connectionFactory();
+        await OpenConnectionAsync(db, cancellationToken);
+        using var transaction = db.BeginTransaction();
 
         await db.ExecuteAsync(new CommandDefinition(
             """
@@ -377,7 +383,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             transaction,
             cancellationToken: cancellationToken));
 
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
         return probe;
     }
 
@@ -387,7 +393,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         int limit,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         var command = new CommandDefinition(
             """
             SELECT id AS Id,
@@ -425,7 +431,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
                 row.DigestMode,
                 row.QuietHoursEnabled,
                 row.Status,
-                row.CreatedAtUtc,
+                ToUtcOffset(row.CreatedAtUtc),
                 row.Source))
             .ToArray();
 
@@ -454,7 +460,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string? cancelState,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
+        using var db = _connectionFactory();
         var command = new CommandDefinition(
             $"""
             SELECT {DeliveryOutboxSelectColumns}
@@ -569,8 +575,9 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             cancellationToken: cancellationToken);
 
         using var grid = await db.QueryMultipleAsync(command);
-        var items = (await grid.ReadAsync<TenantNotificationDeliveryOutboxItem>()).AsList();
+        var rows = (await grid.ReadAsync<TenantNotificationDeliveryOutboxRow>()).AsList();
         var total = await grid.ReadSingleAsync<int>();
+        var items = rows.Select(row => row.ToItem()).ToArray();
         return new TenantNotificationDeliveryOutboxQueryResult(items, total);
     }
 
@@ -579,8 +586,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleAsync<TenantNotificationDeliveryOutboxSummaryResponse>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleAsync<TenantNotificationDeliveryOutboxSummaryRow>(new CommandDefinition(
             """
             SELECT
                 @TenantId AS TenantId,
@@ -598,6 +605,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             """,
             new { TenantId = tenantId },
             cancellationToken: cancellationToken));
+
+        return row.ToResponse();
     }
 
     /// <inheritdoc />
@@ -606,8 +615,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         Guid outboxId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxRow>(new CommandDefinition(
             $"""
             SELECT {DeliveryOutboxSelectColumns}
             FROM notification.tenant_notification_delivery_outbox
@@ -617,6 +626,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             """,
             new { TenantId = tenantId, OutboxId = outboxId },
             cancellationToken: cancellationToken));
+
+        return row?.ToItem();
     }
 
     /// <inheritdoc />
@@ -625,8 +636,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         Guid outboxId,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxDetailResponse>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxDetailRow>(new CommandDefinition(
             $"""
             SELECT {DeliveryOutboxDetailSelectColumns}
             FROM notification.tenant_notification_delivery_outbox
@@ -636,6 +647,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             """,
             new { TenantId = tenantId, OutboxId = outboxId },
             cancellationToken: cancellationToken));
+
+        return row?.ToResponse();
     }
 
     /// <inheritdoc />
@@ -646,8 +659,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string reason,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxRow>(new CommandDefinition(
             $"""
             UPDATE notification.tenant_notification_delivery_outbox
             SET status = 'queued-provider-free',
@@ -666,6 +679,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             """,
             new { TenantId = tenantId, OutboxId = outboxId, RequestedBy = requestedBy, Reason = reason },
             cancellationToken: cancellationToken));
+
+        return row?.ToItem();
     }
 
     /// <inheritdoc />
@@ -676,8 +691,8 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         string reason,
         CancellationToken cancellationToken)
     {
-        await using var db = CreateConnection();
-        return await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxItem>(new CommandDefinition(
+        using var db = _connectionFactory();
+        var row = await db.QuerySingleOrDefaultAsync<TenantNotificationDeliveryOutboxRow>(new CommandDefinition(
             $"""
             UPDATE notification.tenant_notification_delivery_outbox
             SET status = 'cancelled',
@@ -696,9 +711,31 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
             """,
             new { TenantId = tenantId, OutboxId = outboxId, RequestedBy = requestedBy, Reason = reason },
             cancellationToken: cancellationToken));
+
+        return row?.ToItem();
     }
 
-    private NpgsqlConnection CreateConnection() => new(_connectionString);
+    private static async Task OpenConnectionAsync(IDbConnection db, CancellationToken cancellationToken)
+    {
+        if (db.State == ConnectionState.Open)
+        {
+            return;
+        }
+
+        if (db is NpgsqlConnection npgsqlConnection)
+        {
+            await npgsqlConnection.OpenAsync(cancellationToken);
+            return;
+        }
+
+        db.Open();
+    }
+
+    private static DateTimeOffset ToUtcOffset(DateTime value)
+        => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static DateTimeOffset? ToUtcOffset(DateTime? value)
+        => value is null ? null : ToUtcOffset(value.Value);
 
     private static Task InsertReadAuditAsync(
         IDbConnection db,
@@ -858,6 +895,164 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
         public string DigestMode { get; init; } = "realtime";
     }
 
+    private sealed class TenantNotificationInboxRow
+    {
+        public Guid Id { get; init; }
+
+        public Guid TenantId { get; init; }
+
+        public string Title { get; init; } = string.Empty;
+
+        public string Message { get; init; } = string.Empty;
+
+        public string Type { get; init; } = string.Empty;
+
+        public string Tone { get; init; } = string.Empty;
+
+        public string Icon { get; init; } = string.Empty;
+
+        public bool IsRead { get; init; }
+
+        public DateTime CreatedAtUtc { get; init; }
+
+        public DateTime? ReadAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantNotificationInboxItem ToItem() => new(
+            Id,
+            TenantId,
+            Title,
+            Message,
+            Type,
+            Tone,
+            Icon,
+            IsRead,
+            ToUtcOffset(CreatedAtUtc),
+            ToUtcOffset(ReadAtUtc),
+            Source);
+    }
+
+    private sealed class TenantNotificationDeliveryOutboxRow
+    {
+        public Guid Id { get; init; }
+
+        public Guid TenantId { get; init; }
+
+        public string SourceType { get; init; } = string.Empty;
+
+        public Guid SourceId { get; init; }
+
+        public string EventId { get; init; } = string.Empty;
+
+        public string EventLabel { get; init; } = string.Empty;
+
+        public string Channel { get; init; } = string.Empty;
+
+        public string DigestMode { get; init; } = string.Empty;
+
+        public bool QuietHoursEnabled { get; init; }
+
+        public string Status { get; init; } = string.Empty;
+
+        public DateTime CreatedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantNotificationDeliveryOutboxItem ToItem() => new(
+            Id,
+            TenantId,
+            SourceType,
+            SourceId,
+            EventId,
+            EventLabel,
+            Channel,
+            DigestMode,
+            QuietHoursEnabled,
+            Status,
+            ToUtcOffset(CreatedAtUtc),
+            Source);
+    }
+
+    private sealed class TenantNotificationDeliveryOutboxDetailRow
+    {
+        public Guid Id { get; init; }
+
+        public Guid TenantId { get; init; }
+
+        public string SourceType { get; init; } = string.Empty;
+
+        public Guid SourceId { get; init; }
+
+        public string EventId { get; init; } = string.Empty;
+
+        public string EventLabel { get; init; } = string.Empty;
+
+        public string Channel { get; init; } = string.Empty;
+
+        public string DigestMode { get; init; } = string.Empty;
+
+        public bool QuietHoursEnabled { get; init; }
+
+        public string Status { get; init; } = string.Empty;
+
+        public DateTime CreatedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public string ProviderPayloadJson { get; init; } = "{}";
+
+        public TenantNotificationDeliveryOutboxDetailResponse ToResponse() => new(
+            Id,
+            TenantId,
+            SourceType,
+            SourceId,
+            EventId,
+            EventLabel,
+            Channel,
+            DigestMode,
+            QuietHoursEnabled,
+            Status,
+            ToUtcOffset(CreatedAtUtc),
+            Source,
+            ProviderPayloadJson);
+    }
+
+    private sealed class TenantNotificationDeliveryOutboxSummaryRow
+    {
+        public Guid TenantId { get; init; }
+
+        public int Total { get; init; }
+
+        public int QueuedProviderFree { get; init; }
+
+        public int Claimed { get; init; }
+
+        public int Failed { get; init; }
+
+        public int Sent { get; init; }
+
+        public int Cancelled { get; init; }
+
+        public DateTime? OldestQueuedAtUtc { get; init; }
+
+        public DateTime? LastFailedAtUtc { get; init; }
+
+        public string Source { get; init; } = "read-model";
+
+        public TenantNotificationDeliveryOutboxSummaryResponse ToResponse() => new(
+            TenantId,
+            Total,
+            QueuedProviderFree,
+            Claimed,
+            Failed,
+            Sent,
+            Cancelled,
+            ToUtcOffset(OldestQueuedAtUtc),
+            ToUtcOffset(LastFailedAtUtc),
+            Source);
+    }
+
     private sealed class TenantNotificationTestProbeRow
     {
         public Guid Id { get; init; }
@@ -876,7 +1071,7 @@ public sealed class DapperTenantNotificationRepository : ITenantNotificationRepo
 
         public string Status { get; init; } = "queued-provider-free";
 
-        public DateTimeOffset CreatedAtUtc { get; init; }
+        public DateTime CreatedAtUtc { get; init; }
 
         public string Source { get; init; } = "read-model";
     }
