@@ -42,21 +42,21 @@ export const ownerOnboardingSteps: OwnerOnboardingStep[] = [
 export const ownerOnboardingPlans: OwnerOnboardingPlanCard[] = [
   {
     code: "starter",
-    label: "Gói Cơ bản (Starter)",
+    label: "Gói Khởi đầu",
     price: "1.225.000 ₫/tháng",
     helper: "Website giới thiệu phòng khám và tên miền phụ mặc định",
     modules: ["website"]
   },
   {
     code: "growth",
-    label: "Gói Tăng trưởng (Growth)",
+    label: "Gói Tăng trưởng",
     price: "3.225.000 ₫/tháng",
     helper: "Đặt lịch trực tuyến, danh mục dịch vụ và vận hành phòng khám",
     modules: ["website", "booking", "catalog"]
   },
   {
     code: "premium",
-    label: "Gói Chuyên nghiệp (Premium)",
+    label: "Gói Chuyên nghiệp",
     price: "7.475.000 ₫/tháng",
     helper: "Đầy đủ thu ngân, báo cáo phân tích và thông báo tự động",
     modules: ["website", "booking", "catalog", "payments", "reports", "notifications"]
@@ -112,12 +112,37 @@ export function modulesForPlan(planCode: TenantPlanCode): TenantModuleCode[] {
   return ownerOnboardingPlans.find((plan) => plan.code === planCode)?.modules ?? ["website"];
 }
 
+/**
+ * Khởi tạo biểu mẫu trắng sạch để quản trị viên nhập thông tin phòng khám mới.
+ */
 export function createOwnerOnboardingDraft(): OwnerOnboardingDraft {
+  return {
+    slug: "",
+    displayName: "",
+    clinicName: "",
+    ownerName: "",
+    planCode: "growth",
+    specialty: "",
+    contactEmail: "",
+    phoneNumber: "",
+    addressLine: "",
+    defaultDomainName: "",
+    moduleCodes: modulesForPlan("growth"),
+    logoFileName: "",
+    selectedTemplateId: "multi-specialty",
+    customDomainName: ""
+  };
+}
+
+/**
+ * Tạo bộ dữ liệu mẫu tiếng Việt chuẩn để quản trị viên điền thử nhanh ở Bước 1.
+ */
+export function createSampleOwnerOnboardingDraft(): OwnerOnboardingDraft {
   return {
     slug: "phong-kham-binh-minh",
     displayName: "Phòng khám Đa khoa Bình Minh",
     clinicName: "Công ty TNHH Phòng khám Đa khoa Bình Minh",
-    ownerName: "Nguyễn Minh Anh",
+    ownerName: "BS. Nguyễn Minh Anh",
     planCode: "growth",
     specialty: "Đa khoa",
     contactEmail: "lienhe@binhminhclinic.vn",
@@ -147,5 +172,6 @@ export function buildTenantCreateRequest(draft: OwnerOnboardingDraft): TenantCre
 }
 
 export function syncDomainFromSlug(slug: string) {
-  return `${slug.trim().toLowerCase() || "phong-kham"}.clinicos.vn`;
+  const cleaned = slug.trim().toLowerCase();
+  return cleaned ? `${cleaned}.clinicos.vn` : "";
 }

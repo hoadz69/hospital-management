@@ -177,6 +177,7 @@ onBeforeUnmount(() => {
 
 .layout-content {
   min-width: 0;
+  max-width: 100%;
   padding: var(--space-6) var(--space-6) var(--space-10);
   overflow-x: hidden;
 }

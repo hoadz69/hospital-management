@@ -34,32 +34,32 @@ const iframeKey = ref(0);
 
 const platformKpis = [
   {
-    label: "3 Phân hệ sản phẩm",
-    value: "58 màn hình",
-    meta: "Bệnh nhân (23) · Phòng khám (21) · Nền tảng (14)",
+    label: "Toàn bộ nền tảng",
+    value: "3 phân hệ · 58 trang",
+    meta: "Đồng bộ trải nghiệm y tế đa phòng khám",
     tone: "primary" as const,
-    sparkline: [17, 21, 35, 52, 56, 58]
+    sparkline: [17, 24, 35, 48, 54, 58]
   },
   {
-    label: "Dịch vụ hệ thống",
-    value: "13 dịch vụ · 1.007 bài kiểm thử",
-    meta: "Cổng API, thời gian thực và 11 dịch vụ nghiệp vụ",
+    label: "Cổng Bệnh nhân",
+    value: "23 trang (:5173)",
+    meta: "Đặt lịch nhanh, sổ khám bệnh & tra cứu",
     tone: "success" as const,
-    sparkline: [655, 780, 845, 910, 991, 1007]
+    sparkline: [8, 12, 16, 19, 21, 23]
   },
   {
-    label: "Hệ thống thiết kế",
-    value: "95 màn hình · 3 phân hệ",
-    meta: "Chuẩn màu xanh ngọc y khoa đồng nhất toàn hệ thống",
+    label: "Quản trị Phòng khám",
+    value: "21 trang (:5174)",
+    meta: "Lịch hẹn, hồ sơ bệnh án EMR & Thiết kế Website",
     tone: "specialty" as const,
-    sparkline: [24, 42, 58, 74, 88, 95]
+    sparkline: [7, 11, 14, 17, 19, 21]
   },
   {
-    label: "Cơ sở dữ liệu thực tế",
-    value: "42 bản di trú · 5 bộ sưu tập",
-    meta: "PostgreSQL 16, MongoDB 7 và bộ nhớ đệm Redis 7",
-    tone: "warning" as const,
-    sparkline: [18, 26, 33, 37, 40, 42]
+    label: "Quản trị Nền tảng",
+    value: "14 trang (:5175)",
+    meta: "Điều phối đa phòng khám, gói cước & tên miền",
+    tone: "info" as const,
+    sparkline: [5, 8, 10, 12, 13, 14]
   }
 ];
 
@@ -114,7 +114,7 @@ const quickLinks: PanoramaQuickLink[] = [
   },
   {
     title: "Giám sát hệ thống",
-    description: "Theo dõi tình trạng hoạt động của 13 dịch vụ backend, cơ sở dữ liệu và độ ổn định SLA.",
+    description: "Theo dõi sức khỏe nền tảng, tình trạng vận hành theo thời gian thực và độ ổn định SLA.",
     to: "/monitoring",
     badge: "Giám sát",
     icon: Activity,
@@ -159,9 +159,9 @@ function handleIframeLoad() {
     <section class="page-heading">
       <div>
         <p class="eyebrow">Toàn cảnh nền tảng y tế</p>
-        <h2>Toàn cảnh kiến trúc &amp; Trung tâm Điều khiển</h2>
+        <h2>Toàn cảnh sản phẩm &amp; Trung tâm Điều khiển</h2>
         <p class="heading-copy">
-          Báo cáo trực quan 3 phân hệ sản phẩm (Bệnh nhân, Phòng khám, Nền tảng), Trung tâm Điều khiển hệ thống và cửa sổ xem trực tiếp 4 cổng vận hành.
+          Báo cáo trực quan 3 phân hệ sản phẩm (Bệnh nhân, Phòng khám, Nền tảng), Trung tâm Điều khiển hệ thống và lối tắt điều hướng nhanh.
         </p>
       </div>
       <div class="heading-actions">
@@ -215,7 +215,7 @@ function handleIframeLoad() {
         <div>
           <h3>Báo cáo toàn cảnh &amp; điều khiển trực tiếp</h3>
           <p>
-            Đường dẫn báo cáo: <code>{{ overviewUrl }}</code> · Tự động co giãn theo kích thước màn hình.
+            Hiển thị trực quan toàn bộ hệ sinh thái ClinicOS, tự động co giãn theo kích thước màn hình.
           </p>
         </div>
         <div class="preview-badges">
@@ -285,8 +285,10 @@ function handleIframeLoad() {
 <style scoped>
 .panorama-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   min-width: 0;
+  max-width: 100%;
 }
 
 .page-heading {
@@ -326,6 +328,7 @@ function handleIframeLoad() {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
   font-size: 24px;
+  font-weight: 700;
   line-height: 32px;
 }
 
@@ -353,7 +356,7 @@ function handleIframeLoad() {
 }
 
 .mode-btn {
-  min-height: 34px;
+  min-height: 36px;
   border: 0;
   border-radius: 8px;
   padding: 0 var(--space-3);
@@ -363,6 +366,7 @@ function handleIframeLoad() {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
 }
 
 .mode-btn.active {
@@ -377,8 +381,16 @@ function handleIframeLoad() {
   gap: var(--space-3);
 }
 
+.kpi-grid :deep(.kpi-tile__value) {
+  font-size: clamp(19px, 1.45vw, 22px);
+  line-height: 28px;
+  white-space: nowrap;
+}
+
 .preview-card {
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .preview-header {
@@ -394,6 +406,7 @@ function handleIframeLoad() {
 
 .preview-header h3 {
   font-size: 16px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
@@ -403,19 +416,11 @@ function handleIframeLoad() {
   color: var(--color-text-secondary);
 }
 
-.preview-header code {
-  font-family: var(--font-family-mono);
-  font-size: 12px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--color-surface-teal-soft, #ccfbf1);
-  color: var(--color-brand-primary-strong, #0f766e);
-}
-
 .preview-badges {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .inline-open-link {
@@ -470,6 +475,7 @@ function handleIframeLoad() {
 
 .section-header h3 {
   font-size: 18px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
@@ -526,6 +532,7 @@ function handleIframeLoad() {
 
 .quick-link-card strong {
   font-size: 15px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 

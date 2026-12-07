@@ -96,6 +96,10 @@ export const router = createRouter({
           redirect: ownerTenantOnboardingRoutePath
         },
         {
+          path: "clinics/new",
+          redirect: ownerTenantOnboardingRoutePath
+        },
+        {
           path: "plans",
           component: PlanModuleCatalogPage,
           meta: {
@@ -136,7 +140,7 @@ export const router = createRouter({
           component: OwnerMonitoringPage,
           meta: {
             title: "Báo cáo & Giám sát hệ thống",
-            subtitle: "Theo dõi trạng thái hoạt động của 13 dịch vụ backend, cơ sở dữ liệu và độ ổn định SLA.",
+            subtitle: "Theo dõi sức khỏe nền tảng, hiệu năng vận hành và độ ổn định SLA.",
             showCreateAction: false
           }
         },

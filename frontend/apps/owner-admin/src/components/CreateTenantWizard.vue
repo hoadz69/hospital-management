@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// Wizard 4 bước cho luồng tạo tenant của Owner Admin theo Figma `V2 - Owner Admin Tenant Operations`.
-// Bước: 1) Thông tin phòng khám, 2) Plan và module, 3) Domain mặc định, 4) Preview xác nhận.
-// Khi nhận `conflict` từ parent (HTTP 409), wizard giữ nguyên form data và auto-focus field lỗi đầu tiên.
+// Wizard 4 bước cho luồng tạo phòng khám của Quản trị viên Nền tảng.
+// Bước: 1) Thông tin phòng khám, 2) Gói & Tính năng, 3) Tên miền mặc định, 4) Xác nhận.
 import type {
   ApiConflictError,
   TenantConflictField,
@@ -12,13 +11,13 @@ import type {
 import { AppButton, AppCard, ModuleChips, PlanBadge } from "@clinic-saas/ui";
 import { Check, Plus } from "lucide-vue-next";
 import { computed, nextTick, reactive, ref, watch } from "vue";
+import { formatModuleCode, formatPlanLabel } from "../services/labels";
 import ConflictState from "./ConflictState.vue";
-import { formatModuleCode } from "../services/labels";
 
 const props = defineProps<{
-  /** Lỗi conflict 409 do parent đẩy xuống để wizard hiển thị banner và highlight field. */
+  /** Lỗi trùng dữ liệu do parent đẩy xuống để wizard hiển thị banner và highlight trường lỗi. */
   conflict?: ApiConflictError;
-  /** Cờ submitting để khóa nút và tránh submit double. */
+  /** Cờ submitting để khóa nút và tránh gửi lặp. */
   submitting?: boolean;
 }>();
 
@@ -26,10 +25,9 @@ const emit = defineEmits<{
   submit: [payload: TenantCreateRequest];
 }>();
 
-const steps = ["Phòng khám", "Gói & Module", "Tên miền", "Xác nhận"];
+const steps = ["Phòng khám", "Gói & Tính năng", "Tên miền", "Xác nhận"];
 const activeStep = ref(0);
 
-// Module options: dùng formatModuleCode để label hiển thị tiếng Việt, value vẫn là enum backend.
 const moduleOptions: { label: string; value: TenantModuleCode }[] = [
   { label: formatModuleCode("website"), value: "website" },
   { label: formatModuleCode("booking"), value: "booking" },
@@ -39,7 +37,6 @@ const moduleOptions: { label: string; value: TenantModuleCode }[] = [
   { label: formatModuleCode("notifications"), value: "notifications" }
 ];
 
-// Form data mặc định để Owner Admin có context demo nhanh; vẫn cho phép sửa toàn bộ.
 const form = reactive<TenantCreateRequest>({
   slug: "nha-khoa-binh-minh",
   displayName: "Nha khoa Bình Minh",
@@ -53,12 +50,10 @@ const form = reactive<TenantCreateRequest>({
   moduleCodes: ["website", "booking", "catalog"]
 });
 
-// Refs cho input để auto focus khi conflict trỏ tới field cụ thể.
 const slugInput = ref<HTMLInputElement | null>(null);
 const domainInput = ref<HTMLInputElement | null>(null);
 const emailInput = ref<HTMLInputElement | null>(null);
 
-// Map field conflict sang step tương ứng để wizard tự nhảy đến bước có field lỗi.
 const fieldToStep: Record<TenantConflictField, number> = {
   slug: 0,
   contactEmail: 0,
@@ -68,15 +63,7 @@ const fieldToStep: Record<TenantConflictField, number> = {
 const conflictFields = computed(() => props.conflict?.fields ?? []);
 
 function planLabel(planCode: TenantPlanCode) {
-  if (planCode === "starter") {
-    return "Starter";
-  }
-
-  if (planCode === "growth") {
-    return "Growth";
-  }
-
-  return "Premium";
+  return formatPlanLabel(planCode);
 }
 
 function planTone(planCode: TenantPlanCode) {
@@ -110,7 +97,6 @@ function focusFirstConflictField() {
     return;
   }
 
-  // Chuyển tới bước chứa field lỗi đầu tiên trước khi focus.
   activeStep.value = fieldToStep[firstField] ?? 0;
 
   void nextTick(() => {
@@ -145,7 +131,7 @@ function setPlan(planCode: TenantPlanCode) {
   }
 
   if (planCode === "premium") {
-    form.moduleCodes = ["website", "booking", "catalog", "payments", "reports"];
+    form.moduleCodes = ["website", "booking", "catalog", "payments", "reports", "notifications"];
   }
 }
 
@@ -158,19 +144,6 @@ function toggleModule(moduleCode: TenantModuleCode) {
   form.moduleCodes = [...form.moduleCodes, moduleCode];
 }
 
-/**
- * Kiểm tra một bước wizard đã đủ điều kiện để chuyển sang bước kế hay chưa.
- * Vì Vue conditional render unmount input của bước trước, HTML5 `required` trên
- * `<form @submit>` chỉ chặn được khi field thuộc bước cuối còn trong DOM. Nếu user
- * điền step 0, Tiếp tục, rồi quay lại clear field thì khi submit ở step 3 các input
- * step 0/2 đã unmount, required không kích hoạt được. Hàm này đóng vai gate-keeper:
- * - Step 0 (Phòng khám): các field nghiệp vụ bắt buộc phải truthy + trim non-empty.
- * - Step 1 (Gói & Module): phải chọn ít nhất 1 module.
- * - Step 2 (Tên miền): tên miền mặc định bắt buộc + trim non-empty.
- * - Step 3 (Xác nhận): bước review, luôn cho phép (submit có HTML5 required defense-in-depth).
- * @param step Index bước đang đứng (0..steps.length-1).
- * @returns true nếu bước đã đủ dữ liệu để chuyển bước hoặc submit.
- */
 function isStepValid(step: number): boolean {
   if (step === 0) {
     return (
@@ -192,12 +165,10 @@ function isStepValid(step: number): boolean {
     return form.defaultDomainName.trim() !== "";
   }
 
-  // Step 3 (xác nhận) là bước review; submit cuối có HTML5 required ở các field còn mounted.
   return true;
 }
 
 function next() {
-  // Gate validation trước khi tăng step để chặn user nhảy step với field rỗng.
   if (!isStepValid(activeStep.value)) {
     return;
   }
@@ -246,7 +217,7 @@ function submit() {
             <input v-model="form.clinicName" required />
           </label>
           <label :class="{ conflict: fieldHasConflict('slug') }">
-            <span>Slug phòng khám</span>
+            <span>Mã định danh phòng khám</span>
             <input ref="slugInput" v-model="form.slug" required />
           </label>
           <label>
@@ -270,16 +241,16 @@ function submit() {
         <section v-else-if="activeStep === 1" class="form-section">
           <div class="plan-options">
             <button type="button" :class="{ selected: form.planCode === 'starter' }" @click="setPlan('starter')">
-              <strong>Starter</strong>
+              <strong>{{ formatPlanLabel("starter") }}</strong>
               <span>Website giới thiệu phòng khám</span>
             </button>
             <button type="button" :class="{ selected: form.planCode === 'growth' }" @click="setPlan('growth')">
-              <strong>Growth</strong>
+              <strong>{{ formatPlanLabel("growth") }}</strong>
               <span>Đặt lịch và danh mục dịch vụ</span>
             </button>
             <button type="button" :class="{ selected: form.planCode === 'premium' }" @click="setPlan('premium')">
-              <strong>Premium</strong>
-              <span>Thanh toán và báo cáo</span>
+              <strong>{{ formatPlanLabel("premium") }}</strong>
+              <span>Thu ngân, báo cáo và thông báo</span>
             </button>
           </div>
 
@@ -317,7 +288,7 @@ function submit() {
             <strong>{{ form.displayName }}</strong>
           </div>
           <div>
-            <span>Gói</span>
+            <span>Gói dịch vụ</span>
             <PlanBadge :label="planLabel(form.planCode)" :tone="planTone(form.planCode)" />
           </div>
           <div>
@@ -325,13 +296,13 @@ function submit() {
             <strong>{{ form.defaultDomainName }}</strong>
           </div>
           <div>
-            <span>Module</span>
+            <span>Tính năng</span>
             <ModuleChips :items="moduleChipItems(form.moduleCodes)" :total="moduleOptions.length" />
           </div>
         </section>
 
         <div class="wizard-actions">
-          <AppButton label="Quay lại" variant="secondary" :disabled="activeStep === 0 || submitting" @click="back" />
+          <AppButton v-if="activeStep > 0" label="Quay lại" variant="secondary" :disabled="submitting" @click="back" />
           <AppButton
             v-if="activeStep < steps.length - 1"
             label="Tiếp tục"
@@ -353,7 +324,7 @@ function submit() {
     <AppCard class="side-preview">
       <p class="preview-eyebrow">Xem trước thiết lập</p>
       <h2>{{ form.displayName }}</h2>
-      <p>Phòng khám {{ form.specialty }} đang đăng ký gói {{ planLabel(form.planCode) }}.</p>
+      <p>Phòng khám {{ form.specialty }} đang đăng ký {{ planLabel(form.planCode) }}.</p>
       <PlanBadge :label="planLabel(form.planCode)" :tone="planTone(form.planCode)" />
       <div class="preview-domain">{{ form.defaultDomainName }}</div>
       <ModuleChips :items="moduleChipItems(form.moduleCodes)" :total="moduleOptions.length" />
@@ -395,10 +366,11 @@ function submit() {
   align-items: center;
   gap: 10px;
   border: 0;
-  background: var(--color-surface-elevated);
+  background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-weight: 800;
+  font: inherit;
+  font-weight: 700;
   text-align: left;
 }
 
@@ -406,7 +378,7 @@ function submit() {
   content: "";
   position: absolute;
   right: 12px;
-  left: 136px;
+  left: 148px;
   top: 50%;
   height: 2px;
   background: var(--color-border-subtle);
@@ -431,7 +403,8 @@ function submit() {
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .stepper button.active .step-number,
@@ -443,9 +416,8 @@ function submit() {
 .step-label {
   position: relative;
   z-index: 1;
-  max-width: 120px;
+  max-width: 132px;
   min-width: 0;
-  background: color-mix(in srgb, var(--color-surface-muted) 52%, var(--color-surface-elevated));
   padding-right: 10px;
 }
 
@@ -477,28 +449,30 @@ label {
 label span {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 input {
   box-sizing: border-box;
   width: 100%;
   min-height: 42px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 12px;
-  background: var(--color-surface-elevated);
+  background: #ffffff;
   color: var(--color-text-primary);
+  font: inherit;
 }
 
 input:focus {
-  outline: 2px solid var(--color-brand-primary);
-  outline-offset: 2px;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.22));
+  outline: none;
 }
 
 label.conflict input {
   border-color: var(--color-status-danger);
-  background: color-mix(in srgb, var(--color-status-danger) 6%, var(--color-surface-elevated));
+  background: color-mix(in srgb, var(--color-status-danger) 6%, #ffffff);
 }
 
 .wide {
@@ -524,10 +498,11 @@ label.conflict input {
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
   padding: 12px;
-  background: var(--color-surface-elevated);
+  background: #ffffff;
   color: var(--color-text-primary);
   cursor: pointer;
   text-align: left;
+  font: inherit;
   transition:
     border-color var(--motion-duration-xs) var(--motion-ease-standard),
     background var(--motion-duration-xs) var(--motion-ease-standard),
@@ -535,7 +510,7 @@ label.conflict input {
 }
 
 .module-options button {
-  min-height: 32px;
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -543,19 +518,19 @@ label.conflict input {
   border-radius: 999px;
   padding: 0 14px;
   text-align: center;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .plan-options button.selected,
 .module-options button.selected {
   border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 8%, var(--color-surface-elevated));
+  background: var(--color-surface-hero-mint, #f0fdfa);
   color: var(--color-text-primary);
 }
 
 .module-options button.selected {
-  background: color-mix(in srgb, var(--color-brand-primary) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
 }
 
 .plan-options button:hover,
@@ -588,7 +563,7 @@ label.conflict input {
 
 .note-title {
   color: var(--color-text-primary);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .note-copy {
@@ -605,7 +580,7 @@ label.conflict input {
 .preview-eyebrow {
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -649,10 +624,12 @@ label.conflict input {
   margin-top: 18px;
   border-radius: var(--radius-input);
   padding: 12px;
-  background: color-mix(in srgb, var(--color-brand-accent) 10%, var(--color-surface-elevated));
-  color: var(--color-brand-accent);
+  background: var(--color-surface-teal-soft, #ccfbf1);
+  color: var(--color-brand-primary-strong, #0f766e);
   overflow-wrap: anywhere;
-  font-weight: 800;
+  font-family: var(--font-family-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 @media (max-width: 1080px) {
@@ -714,7 +691,7 @@ label.conflict input {
   }
 
   .module-options button {
-    min-height: 30px;
+    min-height: 36px;
     padding: 0 var(--space-3);
     font-size: 12px;
   }
@@ -725,6 +702,7 @@ label.conflict input {
 
   .wizard-actions :deep(.app-button) {
     width: 100%;
+    min-height: 44px;
   }
 }
 </style>

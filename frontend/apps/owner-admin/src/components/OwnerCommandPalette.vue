@@ -36,7 +36,7 @@ const actions: OwnerCommandItem[] = [
   { id: "domains-ssl", label: "Quản lý tên miền & chứng chỉ SSL", meta: "DNS/SSL", hint: "Ctrl D", to: "/domains" },
   { id: "templates-library", label: "Kho giao diện mẫu chuyên khoa (6 mẫu)", meta: "Giao diện", hint: "G T", to: "/templates" },
   { id: "billing-overview", label: "Thanh toán & doanh thu nền tảng", meta: "Thanh toán", hint: "G B", to: "/billing" },
-  { id: "monitoring-health", label: "Báo cáo & giám sát 13 dịch vụ hệ thống", meta: "Giám sát", hint: "G M", to: "/monitoring" },
+  { id: "monitoring-health", label: "Báo cáo & giám sát sức khỏe hệ thống", meta: "Giám sát", hint: "G M", to: "/monitoring" },
   { id: "audit-log", label: "Xem nhật ký bảo mật đa phòng khám", meta: "Bảo mật", hint: "Ctrl L", to: "/audit-logs" },
   { id: "platform-settings", label: "Cài đặt cấu hình nền tảng", meta: "Cài đặt", hint: "G S", to: "/settings" }
 ];

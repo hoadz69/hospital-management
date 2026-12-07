@@ -14,6 +14,7 @@ import {
   ShieldCheck
 } from "lucide-vue-next";
 import { type Component, computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import { tenantClient } from "../services/tenantClient";
 
 type NavItem = {
@@ -22,14 +23,14 @@ type NavItem = {
   enabled: boolean;
   icon: Component;
   count?: string;
-  featured?: boolean;
 };
 
+const route = useRoute();
 const clinicCount = ref<number | null>(null);
 
 // Danh mục điều hướng chính phân hệ Quản trị Nền tảng dùng 100% icon SVG Lucide.
 const navItems = computed<NavItem[]>(() => [
-  { label: "Toàn cảnh dự án", to: "/overview", enabled: true, icon: Compass, featured: true },
+  { label: "Toàn cảnh dự án", to: "/overview", enabled: true, icon: Compass },
   { label: "Tổng quan", to: "/dashboard", enabled: true, icon: LayoutDashboard },
   {
     label: "Phòng khám",
@@ -50,6 +51,20 @@ const navItems = computed<NavItem[]>(() => [
 const emit = defineEmits<{
   (event: "navigate"): void;
 }>();
+
+function isItemActive(to: string): boolean {
+  const path = route.path;
+  if (to === "/overview") {
+    return path === "/overview";
+  }
+  if (to === "/dashboard") {
+    return path === "/dashboard";
+  }
+  if (to === "/clinics") {
+    return path === "/clinics" || path.startsWith("/clinics/") || path === "/owner/tenants/onboard";
+  }
+  return path === to || path.startsWith(`${to}/`);
+}
 
 function handleNavigate() {
   emit("navigate");
@@ -84,7 +99,8 @@ onMounted(async () => {
         <RouterLink
           v-if="item.enabled"
           class="nav-item"
-          :class="{ 'nav-item--featured': item.featured }"
+          :class="{ 'nav-item--active': isItemActive(item.to) }"
+          :aria-current="isItemActive(item.to) ? 'page' : undefined"
           :to="item.to"
           @click="handleNavigate"
         >
@@ -115,7 +131,7 @@ onMounted(async () => {
 
     <div class="sidebar-footer">
       <RouterLink to="/owner/tenants/onboard" class="sidebar-create" @click="handleNavigate">
-        <Plus :size="16" :stroke-width="2.2" aria-hidden="true" />
+        <Plus :size="16" :stroke-width="2.1" aria-hidden="true" />
         <span>Tạo phòng khám mới</span>
       </RouterLink>
     </div>
@@ -139,14 +155,14 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
+  min-height: 52px;
   color: var(--color-surface-elevated);
   text-decoration: none;
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: inline-grid;
   place-items: center;
   border-radius: 10px;
@@ -185,8 +201,8 @@ onMounted(async () => {
 
 .nav-list {
   display: grid;
-  gap: 6px;
-  margin-top: var(--space-2);
+  gap: 4px;
+  margin-top: var(--space-1);
 }
 
 .nav-item {
@@ -221,25 +237,14 @@ onMounted(async () => {
   outline-offset: 2px;
 }
 
-.nav-item--featured {
-  border-color: rgba(45, 212, 191, 0.32);
-  background: rgba(13, 148, 136, 0.14);
-  color: #ccfbf1;
-}
-
-.nav-item--featured:hover:not(.disabled):not(:disabled) {
-  background: rgba(13, 148, 136, 0.24);
-  color: #ffffff;
-}
-
-.nav-item.router-link-active {
+.nav-item--active {
   border-color: rgba(45, 212, 191, 0.48);
   background: linear-gradient(135deg, rgba(13, 148, 136, 0.34), rgba(15, 118, 110, 0.24));
   color: #ffffff;
   font-weight: 700;
 }
 
-.nav-item.router-link-active .nav-icon {
+.nav-item--active .nav-icon {
   color: #5eead4;
 }
 
@@ -256,10 +261,6 @@ onMounted(async () => {
   place-items: center;
   flex-shrink: 0;
   color: rgba(148, 163, 184, 0.9);
-}
-
-.nav-item--featured .nav-icon {
-  color: #2dd4bf;
 }
 
 .nav-label {
@@ -295,6 +296,7 @@ onMounted(async () => {
 .sidebar-footer {
   margin-top: auto;
   padding-top: var(--space-3);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .sidebar-create {
@@ -303,19 +305,20 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  border-radius: var(--radius-pill, 999px);
-  background: linear-gradient(135deg, #0d9488, #0f766e);
-  color: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.28);
-  transition: filter 150ms ease, transform 150ms ease;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .sidebar-create:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
+  border-color: rgba(45, 212, 191, 0.55);
+  background: rgba(13, 148, 136, 0.18);
+  color: #ffffff;
 }
 
 @media (max-width: 1023px) {

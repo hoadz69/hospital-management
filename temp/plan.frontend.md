@@ -6,10 +6,10 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Active Slice: `DEEP-OVERHAUL-SLICE-11` — Quản trị viên Nền tảng `:5175` (Phần A): Tinh chỉnh Shell, `/overview`, `/dashboard`, `/clinics`, Drawer chi tiết, `/clinics/:tenantId`, `/clinics/new` (thêm route trước `:tenantId`) và Wizard `/owner/tenants/onboard`.**
-**Tiến độ tổng thể: `10 / 14` Slices hoàn tất — CHỐT 100% CỔNG 1 (`:5173`) & CỔNG 2 (`:5174`) (`SLICE-01` `9.0/8.9` · `SLICE-02` `9.1/9.2` · `SLICE-03` `9.2/9.1` · `SLICE-04` `9.1/8.9` · `SLICE-05` `9.3/9.2` · `SLICE-06` `9.1/9.0` · `SLICE-07` `9.2/9.1` · `SLICE-08` `9.2/9.3` · `SLICE-09` `9.0/8.9` · `SLICE-10` `9.1/9.0`).**
+**Active Slice: `DEEP-OVERHAUL-SLICE-12` — Quản trị viên Nền tảng `:5175` (Phần B — Chốt 100% Cổng 3): `/domains`, `/plans`, `/templates`, `/billing`, `/clinics/:tenantId/billing`, `/monitoring`, `/audit-logs`, `/settings` + nâng cấp `docs/overview/hospital_management_overview.html` & chạy `sync-overview.ps1`.**
+**Tiến độ tổng thể: `11 / 14` Slices hoàn tất (`SLICE-01` `9.0/8.9` · `SLICE-02` `9.1/9.2` · `SLICE-03` `9.2/9.1` · `SLICE-04` `9.1/8.9` · `SLICE-05` `9.3/9.2` · `SLICE-06` `9.1/9.0` · `SLICE-07` `9.2/9.1` · `SLICE-08` `9.2/9.3` · `SLICE-09` `9.0/8.9` · `SLICE-10` `9.1/9.0` · `SLICE-11` `9.1/9.2`).**
 
-Last stopping point: Hoàn tất & push `SLICE-10` (**CHỐT 21/21 TRANG CỔNG 2 `:5174`**): `ClinicAdminLayout` highlight Sidebar `/settings/notifications` + `@media print`; `/billing` biểu đồ cột SVG trục Y 4 bước chẵn + co trọn 30 ngày Mobile + Card Stack + Drawer Phiếu thu in được; `/reports` đập bỏ 2 hộp placeholder → Donut + Area/Line SVG sống động cập nhật theo tab/kỳ + CSV UTF-8 BOM; `/notifications` xóa sạch tên giả, giữ chấm chưa đọc trên Mobile + nút sang `/settings/notifications`; `/settings/notifications` ma trận 2×2 Mobile + chọn giờ yên lặng 24h; `/settings` dịch `system.bootstrap` → `Hệ thống khởi tạo`, 1 nút `Lưu thay đổi`, chip ngang Mobile & thẻ lối tắt Thông báo.
+Last stopping point: Hoàn tất & push `SLICE-11` (thêm route `/clinics/new` redirect mượt sang `/owner/tenants/onboard` trước `:tenantId`; sửa Sidebar active chính xác 1 mục & 1 nút CTA chính Topbar; triệt tiêu `403 GET /api/tenants/:id/domains` trên `/clinics/:tenantId`; đồng bộ 100% dữ liệu Bảng `/clinics` ↔ Drawer ↔ Dashboard qua `hydrateTenantSummaries`; `ModuleChips` compact thẳng 1 hàng; `TenantTable` `<colgroup>` đủ 8/8 cột không cắt `NGÀY TẠO`/`>` + Mobile Card Stack; `DashboardPage` thu gọn 5 dòng ưu tiên DNS/SSL + tỷ lệ `37,0%`; `OwnerOnboardingWizardPage` form sạch + upload logo tiếng Việt + Mobile Stepper ngang).
 
 ## Progress Checklist
 
@@ -25,9 +25,9 @@ Last stopping point: Hoàn tất & push `SLICE-10` (**CHỐT 21/21 TRANG CỔNG 
 | `SLICE-07`: Cổng `:5174` — `/website/builder` (thanh thoát + Menu Quản trị), `/website/brand`, `/website/sliders`, `/website/menu-content` | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.2/10 · B 9.1/10**; `ce46d7e` |
 | `SLICE-08`: Cổng `:5174` — `/services` (form 2 cột + Live Preview chuẩn `:5173`), `/website/templates`, `/website/domain`, `/website/publish-history` | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.2/10 · B 9.3/10**; `f23853f` |
 | `SLICE-09`: Cổng `:5174` — `/patients`, `/patients/:id/edit`, `/records` (EMR APSO & kê đơn), `/staff`, `/staff/new` | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.0/10 · B 8.9/10**; `3e59dd5` |
-| `SLICE-10`: Cổng `:5174` — `/billing`, `/reports`, `/notifications`, `/settings/notifications`, `/settings` | ✅ Done | **CHỐT 21/21 TRANG CỔNG 2**; QC **A 9.1/10 · B 9.0/10** |
-| `SLICE-11`: Cổng `:5175` — Phần A (Shell, `/overview`, `/dashboard`, `/clinics`, Drawer, `/clinics/new`, Wizard `/owner/tenants/onboard`) | 🔄 In Progress | Desktop 1440 + Mobile 390 QC ≥ 8.5/10 |
-| `SLICE-12`: Cổng `:5175` — Phần B (`/domains`, `/plans`, `/templates`, `/billing`, `/clinics/:id/billing`, `/monitoring`, `/audit-logs`, `/settings` + `hospital_management_overview.html`) | ⬜ Pending | `sync-overview.ps1 -Check` PASS + QC ≥ 8.5/10 |
+| `SLICE-10`: Cổng `:5174` — `/billing`, `/reports`, `/notifications`, `/settings/notifications`, `/settings` | ✅ Done | **CHỐT 21/21 TRANG CỔNG 2**; QC **A 9.1/10 · B 9.0/10**; `6bc2657` |
+| `SLICE-11`: Cổng `:5175` — Phần A (Shell, `/overview`, `/dashboard`, `/clinics`, Drawer, `/clinics/new`, Wizard `/owner/tenants/onboard`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10** |
+| `SLICE-12`: Cổng `:5175` — Phần B (`/domains`, `/plans`, `/templates`, `/billing`, `/clinics/:id/billing`, `/monitoring`, `/audit-logs`, `/settings` + `hospital_management_overview.html`) | 🔄 In Progress | `sync-overview.ps1 -Check` PASS + QC ≥ 8.5/10 |
 | `SLICE-13`: Figma Page `65:2` — Nâng cấp Hi-Fi Medical Teal toàn bộ các frame `(wireframe)` nhóm Clinic Admin & Owner Admin | ⬜ Pending | Figma `get_screenshot` verified + cập nhật `docs/figma-3-groups-map.md` |
 | `SLICE-14`: Tổng duyệt nghiệm thu xuyên cổng `:5173` ↔ `:5174` ↔ `:5175` + Docs & Final Push | ⬜ Pending | Full `typecheck` + `build` + QC ≥ 8.5/10 + `main == agentv3` |
 

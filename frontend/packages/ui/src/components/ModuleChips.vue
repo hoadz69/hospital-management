@@ -37,7 +37,25 @@ function itemTitle(item: ModuleChipItem): string {
 </script>
 
 <template>
-  <div class="module-chips" :class="{ 'module-chips--compact': compact }">
+  <!-- Chế độ compact: căn thẳng 1 hàng ngang duy nhất (chấm trạng thái trái + badge số lượng phải) -->
+  <div v-if="compact" class="module-chips module-chips--compact">
+    <div class="module-chips__list" :aria-label="label">
+      <span
+        v-for="item in items"
+        :key="item.key"
+        class="module-chips__item"
+        :data-tone="item.tone ?? 'success'"
+        :data-enabled="item.enabled !== false"
+        :title="itemTitle(item)"
+      ></span>
+    </div>
+    <slot name="extra">
+      <span v-if="showCount" class="module-chips__count">{{ enabledCount }}/{{ totalCount }}</span>
+    </slot>
+  </div>
+
+  <!-- Chế độ đầy đủ -->
+  <div v-else class="module-chips">
     <div v-if="label || showCount || $slots.extra" class="module-chips__header">
       <div class="module-chips__heading">
         <p v-if="label" class="module-chips__label">{{ label }}</p>
@@ -58,7 +76,7 @@ function itemTitle(item: ModuleChipItem): string {
         :title="itemTitle(item)"
       >
         <span class="module-chips__dot" aria-hidden="true"></span>
-        <span v-if="!compact" class="module-chips__text">{{ item.label }}</span>
+        <span class="module-chips__text">{{ item.label }}</span>
       </span>
     </div>
   </div>
@@ -68,6 +86,14 @@ function itemTitle(item: ModuleChipItem): string {
 .module-chips {
   display: grid;
   gap: var(--space-2, 8px);
+  min-width: 0;
+}
+
+.module-chips--compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
   min-width: 0;
 }
 
@@ -116,6 +142,7 @@ function itemTitle(item: ModuleChipItem): string {
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .module-chips__list {
@@ -123,6 +150,13 @@ function itemTitle(item: ModuleChipItem): string {
   flex-wrap: wrap;
   gap: var(--space-2, 8px);
   min-width: 0;
+}
+
+.module-chips--compact .module-chips__list {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 .module-chips__item {
@@ -143,11 +177,13 @@ function itemTitle(item: ModuleChipItem): string {
 
 .module-chips--compact .module-chips__item {
   width: 8px;
+  height: 8px;
   min-height: 8px;
+  flex: 0 0 auto;
   border: 0;
-  border-radius: 3px;
+  border-radius: 999px;
   padding: 0;
-  background: var(--chip-dot, var(--color-status-success));
+  background: var(--chip-dot, var(--color-status-success, #059669));
 }
 
 .module-chips__item[data-enabled="false"] {
@@ -174,10 +210,6 @@ function itemTitle(item: ModuleChipItem): string {
   height: 7px;
   background: transparent;
   border: 1.5px solid #94A3B8;
-}
-
-.module-chips--compact .module-chips__dot {
-  display: none;
 }
 
 .module-chips__text {

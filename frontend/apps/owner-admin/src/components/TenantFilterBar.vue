@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Filter bar tenant theo Figma `V2 - Owner Admin Tenant Operations`.
-// Component dùng v-model nhận object filters từ parent để giữ stateless và dễ test.
+// Thanh bộ lọc danh sách phòng khám 2 tầng thoáng rộng, chuẩn Medical Teal.
 import type { TenantDomainStatus, TenantPlanCode, TenantStatus } from "@clinic-saas/shared-types";
 import { AppButton } from "@clinic-saas/ui";
-import { formatDomainStatus, formatModuleCode, formatTenantStatus } from "../services/labels";
+import { ChevronDown, Download, RotateCcw } from "lucide-vue-next";
+import { formatDomainStatus, formatModuleCode, formatPlanLabel, formatTenantStatus } from "../services/labels";
 
 export type TenantFilters = {
   status: "all" | TenantStatus;
@@ -24,20 +24,19 @@ defineEmits<{
   export: [];
 }>();
 
-// Option list cho từng select. Giá trị giữ nguyên enum backend, label dùng formatter tiếng Việt.
 const statusOptions: { value: "all" | TenantStatus; label: string }[] = [
   { value: "all", label: "Tất cả trạng thái" },
-  { value: "Draft", label: formatTenantStatus("Draft") },
   { value: "Active", label: formatTenantStatus("Active") },
+  { value: "Draft", label: formatTenantStatus("Draft") },
   { value: "Suspended", label: formatTenantStatus("Suspended") },
   { value: "Archived", label: formatTenantStatus("Archived") }
 ];
 
 const planOptions: { value: "all" | TenantPlanCode; label: string }[] = [
-  { value: "all", label: "Tất cả gói" },
-  { value: "starter", label: "Starter" },
-  { value: "growth", label: "Growth" },
-  { value: "premium", label: "Premium" }
+  { value: "all", label: "Tất cả gói dịch vụ" },
+  { value: "starter", label: formatPlanLabel("starter") },
+  { value: "growth", label: formatPlanLabel("growth") },
+  { value: "premium", label: formatPlanLabel("premium") }
 ];
 
 const domainOptions: { value: "all" | TenantDomainStatus; label: string }[] = [
@@ -49,7 +48,7 @@ const domainOptions: { value: "all" | TenantDomainStatus; label: string }[] = [
 ];
 
 const moduleOptions: { value: TenantFilters["moduleCode"]; label: string }[] = [
-  { value: "all", label: "Tất cả module" },
+  { value: "all", label: "Tất cả tính năng" },
   { value: "website", label: formatModuleCode("website") },
   { value: "booking", label: formatModuleCode("booking") },
   { value: "catalog", label: formatModuleCode("catalog") },
@@ -62,80 +61,90 @@ function setStatus(value: TenantFilters["status"]) {
   filters.value.status = value;
 }
 
-function setPlan(value: TenantFilters["plan"]) {
-  filters.value.plan = value;
-}
-
-function setDomainStatus(value: TenantFilters["domainStatus"]) {
-  filters.value.domainStatus = value;
-}
-
-function setModuleCode(value: TenantFilters["moduleCode"]) {
-  filters.value.moduleCode = value;
-}
-
 function setPlanFromEvent(event: Event) {
-  setPlan((event.target as HTMLSelectElement).value as TenantFilters["plan"]);
+  filters.value.plan = (event.target as HTMLSelectElement).value as TenantFilters["plan"];
 }
 
 function setDomainStatusFromEvent(event: Event) {
-  setDomainStatus((event.target as HTMLSelectElement).value as TenantFilters["domainStatus"]);
+  filters.value.domainStatus = (event.target as HTMLSelectElement).value as TenantFilters["domainStatus"];
 }
 
 function setModuleCodeFromEvent(event: Event) {
-  setModuleCode((event.target as HTMLSelectElement).value as TenantFilters["moduleCode"]);
+  filters.value.moduleCode = (event.target as HTMLSelectElement).value as TenantFilters["moduleCode"];
 }
 </script>
 
 <template>
   <div class="filter-bar">
-    <div class="filter-group filter-group-status">
-      <span class="group-label">Trạng thái</span>
-      <div class="status-segment" role="group" aria-label="Lọc theo trạng thái">
-        <button
-          v-for="opt in statusOptions"
-          :key="opt.value"
-          type="button"
-          class="filter-chip"
-          :class="{ active: filters.status === opt.value }"
-          :aria-pressed="filters.status === opt.value"
-          @click="setStatus(opt.value)"
+    <div class="filter-tier-top">
+      <div class="filter-group filter-group-status">
+        <span class="group-label">Trạng thái phòng khám</span>
+        <div class="status-pills" role="group" aria-label="Lọc theo trạng thái">
+          <button
+            v-for="opt in statusOptions"
+            :key="opt.value"
+            type="button"
+            class="filter-chip"
+            :class="{ active: filters.status === opt.value }"
+            :aria-pressed="filters.status === opt.value"
+            @click="setStatus(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <AppButton label="Đặt lại" variant="secondary" size="sm" @click="$emit('reset')">
+          <template #icon>
+            <RotateCcw :size="14" :stroke-width="2" />
+          </template>
+        </AppButton>
+        <AppButton
+          label="Xuất danh sách (CSV)"
+          variant="secondary"
+          size="sm"
+          :disabled="exportDisabled"
+          :loading="exporting"
+          @click="$emit('export')"
         >
-          {{ opt.label }}
-        </button>
+          <template #icon>
+            <Download :size="14" :stroke-width="2" />
+          </template>
+        </AppButton>
       </div>
     </div>
 
-    <label class="filter-group">
-      <span class="group-label">Gói</span>
-      <select class="filter-select" :value="filters.plan" @change="setPlanFromEvent">
-        <option v-for="opt in planOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-      </select>
-    </label>
+    <div class="filter-tier-selects">
+      <label class="filter-group">
+        <span class="group-label">Gói dịch vụ</span>
+        <div class="select-wrap">
+          <select class="filter-select" :value="filters.plan" @change="setPlanFromEvent">
+            <option v-for="opt in planOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          </select>
+          <ChevronDown :size="16" :stroke-width="2" class="select-chevron" aria-hidden="true" />
+        </div>
+      </label>
 
-    <label class="filter-group">
-      <span class="group-label">Tên miền</span>
-      <select class="filter-select" :value="filters.domainStatus" @change="setDomainStatusFromEvent">
-        <option v-for="opt in domainOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-      </select>
-    </label>
+      <label class="filter-group">
+        <span class="group-label">Tên miền</span>
+        <div class="select-wrap">
+          <select class="filter-select" :value="filters.domainStatus" @change="setDomainStatusFromEvent">
+            <option v-for="opt in domainOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          </select>
+          <ChevronDown :size="16" :stroke-width="2" class="select-chevron" aria-hidden="true" />
+        </div>
+      </label>
 
-    <label class="filter-group">
-      <span class="group-label">Module</span>
-      <select class="filter-select" :value="filters.moduleCode" @change="setModuleCodeFromEvent">
-        <option v-for="opt in moduleOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-      </select>
-    </label>
-
-    <div class="filter-actions">
-      <AppButton label="Đặt lại" variant="secondary" @click="$emit('reset')" />
-      <AppButton
-        label="Xuất file"
-        variant="ghost"
-        :disabled="exportDisabled"
-        :loading="exporting"
-        @click="$emit('export')"
-      />
+      <label class="filter-group">
+        <span class="group-label">Tính năng</span>
+        <div class="select-wrap">
+          <select class="filter-select" :value="filters.moduleCode" @change="setModuleCodeFromEvent">
+            <option v-for="opt in moduleOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          </select>
+          <ChevronDown :size="16" :stroke-width="2" class="select-chevron" aria-hidden="true" />
+        </div>
+      </label>
     </div>
   </div>
 </template>
@@ -143,114 +152,169 @@ function setModuleCodeFromEvent(event: Event) {
 <style scoped>
 .filter-bar {
   display: grid;
-  grid-template-columns: minmax(280px, 1.45fr) repeat(3, minmax(150px, 0.7fr)) auto;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filter-tier-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: var(--space-3);
-  align-items: end;
+  flex-wrap: wrap;
+}
+
+.filter-tier-selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle, #e2e8f0);
 }
 
 .filter-group {
   display: grid;
-  gap: var(--space-2);
+  gap: 6px;
   min-width: 0;
+}
+
+.filter-group-status {
+  flex: 1 1 420px;
 }
 
 .group-label {
-  color: var(--color-text-muted);
+  color: var(--color-text-muted, #64748b);
   font-size: 11px;
-  font-weight: 800;
-  line-height: 14px;
+  font-weight: 700;
+  line-height: 16px;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.status-segment {
-  min-width: 0;
-  display: inline-flex;
+.status-pills {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  overflow-x: auto;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  padding: 3px;
-  background: var(--color-surface-muted);
+  gap: 8px;
 }
 
 .filter-chip {
-  min-height: 30px;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 8px;
-  padding: 0 var(--space-2);
-  background: transparent;
-  color: var(--color-text-secondary);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-subtle, #e2e8f0);
+  border-radius: var(--radius-pill, 999px);
+  padding: 0 14px;
+  background: #ffffff;
+  color: var(--color-text-secondary, #475569);
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.filter-chip:hover,
+.filter-chip:hover {
+  border-color: var(--color-brand-primary, #0d9488);
+  color: var(--color-brand-primary-strong, #0f766e);
+  background: var(--color-surface-hero-mint, #f0fdfa);
+}
+
 .filter-chip:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
-  outline-offset: 0;
+  outline: 2px solid var(--color-brand-primary, #0d9488);
+  outline-offset: 2px;
 }
 
 .filter-chip.active {
-  background: var(--color-text-primary);
-  color: var(--color-surface-elevated);
+  border-color: var(--color-brand-primary, #0d9488);
+  background: var(--color-brand-primary, #0d9488);
+  color: #ffffff;
+}
+
+.filter-chip.active:hover {
+  background: var(--color-brand-primary-strong, #0f766e);
+  color: #ffffff;
+}
+
+.select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .filter-select {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
-  min-height: 38px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
-  padding: 0 var(--space-3);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  min-height: 40px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
+  padding: 0 36px 0 12px;
+  background: #ffffff;
+  color: var(--color-text-primary, #0f172a);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.filter-select:focus-visible {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 36%, var(--color-border-subtle));
-  outline: 2px solid color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
-  outline-offset: 2px;
+.filter-select:hover {
+  border-color: #94a3b8;
+}
+
+.filter-select:focus {
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.22));
+  outline: none;
+}
+
+.select-chevron {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--color-text-muted, #64748b);
 }
 
 .filter-actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  justify-content: end;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 
-@media (max-width: 1180px) {
-  .filter-bar {
-    grid-template-columns: minmax(0, 1fr) minmax(150px, 0.5fr) minmax(150px, 0.5fr);
-  }
-
-  .filter-group-status,
-  .filter-actions {
-    grid-column: 1 / -1;
-  }
-
-  .filter-actions {
-    justify-content: flex-start;
+@media (max-width: 820px) {
+  .filter-tier-selects {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 640px) {
-  .filter-bar {
-    grid-template-columns: 1fr;
+  .filter-tier-top {
+    align-items: stretch;
+    flex-direction: column;
   }
 
-  .status-segment {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow-x: visible;
+  .filter-chip {
+    min-height: 40px;
+  }
+
+  .filter-select {
+    min-height: 44px;
   }
 
   .filter-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .filter-actions :deep(.app-button) {
+    width: 100%;
+    min-height: 44px;
   }
 }
 </style>
