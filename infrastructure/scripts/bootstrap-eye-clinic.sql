@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Clinic SaaS - Khởi tạo dữ liệu chuẩn Phòng Khám Chuyên Khoa Mắt Ánh Sáng
 -- Tenant duy nhất: e1e00001-2026-4000-8000-000000000001 (mat-anh-sang)
--- Tên miền chính:  thucphamthuytrang.site | Phụ: mat-anh-sang.clinicos.vn
+-- Tên miền chính:  phongkhamdemo.online | Phụ: mat-anh-sang.clinicos.vn
 -- Đặc tính:        UTF-8, chạy trong 1 transaction (BEGIN ... COMMIT), idempotent.
 --                  Dọn sạch toàn bộ dữ liệu phòng khám cũ và khởi tạo lại 1 phòng khám Mắt duy nhất.
 --                  Tuyệt đối không chứa mật khẩu thô, khóa SSH, IP hay connection string thật.
@@ -205,7 +205,7 @@ VALUES (
         {"id":"notif-zns","name":"Zalo ZNS","channel":"ZNS","enabled":false,"modeNote":"Chưa kích hoạt mẫu tin nhắn Zalo ZNS"},
         {"id":"notif-realtime","name":"Cập nhật thời gian thực","channel":"Thời gian thực","enabled":true,"modeNote":"Đẩy thông báo tức thời tới quầy tiếp đón"}
     ]'::jsonb,
-    'admin@thucphamthuytrang.site',
+    'admin@phongkhamdemo.online',
     'Khởi tạo cấu hình nền tảng chuẩn hóa cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng.',
     now(),
     now()
@@ -252,7 +252,7 @@ INSERT INTO platform.tenant_profiles (
 VALUES (
     'e1e00001-2026-4000-8000-000000000001',
     'Phòng Khám Chuyên Khoa Mắt Ánh Sáng',
-    'lienhe@thucphamthuytrang.site',
+    'lienhe@phongkhamdemo.online',
     '1900 8668',
     '268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
     'Nhãn khoa chuyên sâu · Khúc xạ · Phaco · Đáy mắt & Glaucoma · Nhãn nhi'
@@ -268,8 +268,8 @@ VALUES
     (
         'e1e00001-2026-4000-8100-000000000001',
         'e1e00001-2026-4000-8000-000000000001',
-        'thucphamthuytrang.site',
-        'thucphamthuytrang.site',
+        'phongkhamdemo.online',
+        'phongkhamdemo.online',
         'Custom',
         'Active',
         true,
@@ -277,8 +277,8 @@ VALUES
         TIMESTAMPTZ '2026-11-09T22:00:49Z',
         'verified',
         '[
-            {"recordType":"CNAME","host":"thucphamthuytrang.site","expectedValue":"edge.clinicos.vn","actualValue":"edge.clinicos.vn","status":"verified","message":"Đã xác thực bản ghi tên miền chính thành công."},
-            {"recordType":"TXT","host":"_clinicos.thucphamthuytrang.site","expectedValue":"clinicos-verify=mat-anh-sang","actualValue":"clinicos-verify=mat-anh-sang","status":"verified","message":"Đã xác minh quyền sở hữu tên miền."}
+            {"recordType":"CNAME","host":"phongkhamdemo.online","expectedValue":"edge.clinicos.vn","actualValue":"edge.clinicos.vn","status":"verified","message":"Đã xác thực bản ghi tên miền chính thành công."},
+            {"recordType":"TXT","host":"_clinicos.phongkhamdemo.online","expectedValue":"clinicos-verify=mat-anh-sang","actualValue":"clinicos-verify=mat-anh-sang","status":"verified","message":"Đã xác minh quyền sở hữu tên miền."}
         ]'::jsonb,
         now(),
         0,
@@ -287,7 +287,7 @@ VALUES
         'Let''s Encrypt',
         TIMESTAMPTZ '2027-02-07T22:00:48Z',
         'Tên miền chính đã xác thực DNS và chứng chỉ bảo mật HTTPS đang hoạt động ổn định.',
-        'cert-store/thucphamthuytrang-site-20261109',
+        'cert-store/phongkhamdemo-online-20261109',
         'a4c8e1f09b2d47c3e6a18f50d2b94e7c1f3a6d8e9b0c2f4a7d1e3b5c8a9f0e12',
         TIMESTAMPTZ '2026-11-09T22:00:49Z',
         TIMESTAMPTZ '2027-01-24T22:00:48Z'
@@ -335,7 +335,7 @@ VALUES (
     'USD',
     'active',
     'Kích hoạt gói Growth cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng.',
-    'admin@thucphamthuytrang.site',
+    'admin@phongkhamdemo.online',
     TIMESTAMPTZ '2026-10-01T02:15:00Z',
     now(),
     1
@@ -382,7 +382,7 @@ VALUES (
         'licenseNumber', '00892/HCM-GPHĐ',
         'address', '268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
         'hotline', '1900 8668',
-        'contactEmail', 'lienhe@thucphamthuytrang.site'
+        'contactEmail', 'lienhe@phongkhamdemo.online'
     ),
     '[
         {"id":"weekday","label":"Thứ 2 - Thứ 6","hours":"07:30 - 19:30","enabled":true},
@@ -412,7 +412,7 @@ VALUES (
         {"id":"session-timeout","label":"Tự động đăng xuất sau 30 phút không hoạt động","description":"Bảo vệ hồ sơ thị lực và ảnh đáy mắt bệnh nhân tại máy tính quầy tiếp đón.","enabled":true},
         {"id":"audit-log-export-lock","label":"Bắt buộc nhập lý do khi xuất nhật ký & báo cáo","description":"Ghi nhận đầy đủ mục đích kiểm tra khi xuất dữ liệu vận hành phòng khám.","enabled":true}
     ]'::jsonb,
-    'quanly@thucphamthuytrang.site',
+    'quanly@phongkhamdemo.online',
     'Khởi tạo cấu hình vận hành chính thức cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng.',
     now(),
     now()
@@ -425,7 +425,7 @@ VALUES (
     'e1e00001-2026-4000-8000-000000000001',
     'optic-care-v3',
     'full',
-    'quanly@thucphamthuytrang.site',
+    'quanly@phongkhamdemo.online',
     'Áp dụng giao diện chuyên khoa Nhãn khoa tông Xanh Ngọc Y Khoa (Medical Teal) cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng.',
     TIMESTAMPTZ '2026-11-09T22:15:00Z',
     now(),
@@ -444,8 +444,8 @@ VALUES
     (
         'e1e00001-2026-4000-8200-000000000001',
         'e1e00001-2026-4000-8000-000000000001',
-        'admin@thucphamthuytrang.site',
-        'admin@thucphamthuytrang.site',
+        'admin@phongkhamdemo.online',
+        'admin@phongkhamdemo.online',
         'pbkdf2_sha256$100000$4eAAASAmQACAAAAAAAAAAQ==$HkuI7UMG3TUUO43c9oL3T7l1ECZEoZZLr/u6V4A+axo=',
         'active',
         TIMESTAMPTZ '2026-10-01T02:00:00Z',
@@ -454,8 +454,8 @@ VALUES
     (
         'e1e00001-2026-4000-8200-000000000002',
         'e1e00001-2026-4000-8000-000000000001',
-        'quanly@thucphamthuytrang.site',
-        'quanly@thucphamthuytrang.site',
+        'quanly@phongkhamdemo.online',
+        'quanly@phongkhamdemo.online',
         'pbkdf2_sha256$100000$4eAAASAmQACAAAAAAAAAAg==$grqH6YgvrWBiRGODPyPDRT3UerlcoCkl1IDlvgbfEb0=',
         'active',
         TIMESTAMPTZ '2026-10-01T02:10:00Z',
@@ -595,7 +595,7 @@ VALUES
         'doctor',
         'Giám đốc chuyên môn · Phẫu thuật Phaco & Khúc xạ',
         '0901 866 801',
-        'bs.quang@thucphamthuytrang.site',
+        'bs.quang@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '30 days',
@@ -608,7 +608,7 @@ VALUES
         'doctor',
         'Dịch kính võng mạc · Đáy mắt & Glaucoma',
         '0901 866 802',
-        'bs.ha@thucphamthuytrang.site',
+        'bs.ha@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '29 days',
@@ -621,7 +621,7 @@ VALUES
         'doctor',
         'Phẫu thuật khúc xạ Femto LASIK / SMILE Pro & Giác mạc',
         '0901 866 803',
-        'bs.nam@thucphamthuytrang.site',
+        'bs.nam@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '28 days',
@@ -634,7 +634,7 @@ VALUES
         'doctor',
         'Nhãn nhi · Kiểm soát cận thị học đường & Ortho-K',
         '0901 866 804',
-        'bs.mai@thucphamthuytrang.site',
+        'bs.mai@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '27 days',
@@ -647,7 +647,7 @@ VALUES
         'doctor',
         'Bề mặt nhãn cầu · Khô mắt IPL & Tiểu phẫu mí mắt',
         '0901 866 805',
-        'bs.minh@thucphamthuytrang.site',
+        'bs.minh@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '26 days',
@@ -660,7 +660,7 @@ VALUES
         'technician',
         'Cử nhân Khúc xạ nhãn khoa · Chẩn đoán hình ảnh OCT & Pentacam',
         '0901 866 806',
-        'kx.thao@thucphamthuytrang.site',
+        'kx.thao@phongkhamdemo.online',
         NULL,
         'active',
         now() - interval '25 days',
@@ -753,7 +753,7 @@ VALUES
         'female',
         DATE '1994-04-18',
         '0908 412 668',
-        'thaovy.nguyen@thucphamthuytrang.site',
+        'thaovy.nguyen@phongkhamdemo.online',
         '142 Võ Văn Tần, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
         'active',
         now() - interval '2 days',
@@ -782,7 +782,7 @@ VALUES
         'male',
         DATE '1958-09-12',
         '0913 789 234',
-        'minhquan.tran@thucphamthuytrang.site',
+        'minhquan.tran@phongkhamdemo.online',
         '58 Nguyễn Đình Chiểu, Phường Đa Kao, Quận 1, TP. Hồ Chí Minh',
         'active',
         now() - interval '3 days',
@@ -811,7 +811,7 @@ VALUES
         'male',
         DATE '1966-01-25',
         '0909 652 819',
-        'hoangphuc.le@thucphamthuytrang.site',
+        'hoangphuc.le@phongkhamdemo.online',
         '315 Lý Thường Kiệt, Phường 15, Quận 11, TP. Hồ Chí Minh',
         'active',
         now() - interval '4 days',
@@ -840,7 +840,7 @@ VALUES
         'female',
         DATE '2014-08-09',
         '0918 532 741',
-        'phuhuynh.giahan@thucphamthuytrang.site',
+        'phuhuynh.giahan@phongkhamdemo.online',
         '86 Phan Xích Long, Phường 2, Quận Phú Nhuận, TP. Hồ Chí Minh',
         'active',
         now() - interval '1 day',
@@ -869,7 +869,7 @@ VALUES
         'male',
         DATE '1961-11-03',
         '0903 918 402',
-        'thanhhung.vo@thucphamthuytrang.site',
+        'thanhhung.vo@phongkhamdemo.online',
         '24 Nguyễn Tri Phương, Phường 6, Quận 5, TP. Hồ Chí Minh',
         'active',
         now() - interval '5 days',
@@ -898,7 +898,7 @@ VALUES
         'female',
         DATE '1998-06-21',
         '0938 221 709',
-        'baongoc.dang@thucphamthuytrang.site',
+        'baongoc.dang@phongkhamdemo.online',
         '195 Pasteur, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
         'active',
         now(),
@@ -927,7 +927,7 @@ VALUES
         'male',
         DATE '1979-02-14',
         '0907 345 612',
-        'quocdung.huynh@thucphamthuytrang.site',
+        'quocdung.huynh@phongkhamdemo.online',
         '74 Hoàng Hoa Thám, Phường 12, Quận Tân Bình, TP. Hồ Chí Minh',
         'active',
         now() - interval '2 days',
@@ -956,7 +956,7 @@ VALUES
         'female',
         DATE '1986-12-05',
         '0902 764 518',
-        'kimoanh.bui@thucphamthuytrang.site',
+        'kimoanh.bui@phongkhamdemo.online',
         '402 Điện Biên Phủ, Phường 11, Quận 10, TP. Hồ Chí Minh',
         'active',
         now() - interval '1 day',
@@ -989,7 +989,7 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'e1e00001-2026-4000-8500-000000000001',
         'Nguyễn Thị Thảo Vy',
-        'thaovy.nguyen@thucphamthuytrang.site',
+        'thaovy.nguyen@phongkhamdemo.online',
         '0908 412 668',
         'pbkdf2_sha256$100000$4eAAASAmQACAAAAAAAAAEQ==$d0p4FIB36gJxJDxYIPdYmhVQL33KIT3/gg9QpVLfzws=',
         true,
@@ -1003,7 +1003,7 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'e1e00001-2026-4000-8500-000000000002',
         'Trần Minh Quân',
-        'minhquan.tran@thucphamthuytrang.site',
+        'minhquan.tran@phongkhamdemo.online',
         '0913 789 234',
         'pbkdf2_sha256$100000$4eAAASAmQACAAAAAAAAAEg==$HDjh0z+lcAiVxhRkMwQm4cjfWHCY0Bc1kJSpYONfRWg=',
         true,
@@ -1017,7 +1017,7 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'e1e00001-2026-4000-8500-000000000003',
         'Lê Hoàng Phúc',
-        'hoangphuc.le@thucphamthuytrang.site',
+        'hoangphuc.le@phongkhamdemo.online',
         '0909 652 819',
         'pbkdf2_sha256$100000$4eAAASAmQACAAAAAAAAAEw==$zjPqxc6DmS5qIgt6+T08NhhMPJZaLUl1Ugm19Zg9oYA=',
         true,
@@ -1917,7 +1917,7 @@ VALUES
     ('e1e00001-2026-4000-8910-000000000004', 'e1e00001-2026-4000-8000-000000000001', 'no-show', 'Bệnh nhân không đến khám', 'Thông báo cuối ca khi bệnh nhân vắng mặt để bộ phận CSKH liên hệ đặt lại lịch.', ARRAY['in-app']::text[], true, '22:00', '07:00', 'hourly', now(), now()),
     ('e1e00001-2026-4000-8910-000000000005', 'e1e00001-2026-4000-8000-000000000001', 'reschedule', 'Yêu cầu đổi khung giờ khám', 'Thông báo khi bệnh nhân gửi yêu cầu dời lịch từ Sổ khám bệnh điện tử.', ARRAY['in-app', 'email']::text[], true, '22:00', '07:00', 'realtime', now(), now()),
     ('e1e00001-2026-4000-8910-000000000006', 'e1e00001-2026-4000-8000-000000000001', 'lab-result-ready', 'Kết quả chụp OCT / Pentacam sẵn sàng', 'Thông báo bác sĩ và bệnh nhân khi kết quả chẩn đoán hình ảnh nhãn khoa đã phát hành.', ARRAY['in-app', 'email']::text[], true, '22:00', '07:00', 'realtime', now(), now()),
-    ('e1e00001-2026-4000-8910-000000000007', 'e1e00001-2026-4000-8000-000000000001', 'system-alert', 'Cảnh báo hệ thống & SSL tên miền', 'Thông báo trạng thái tên miền thucphamthuytrang.site và chứng chỉ HTTPS.', ARRAY['in-app', 'email']::text[], false, '22:00', '07:00', 'realtime', now(), now());
+    ('e1e00001-2026-4000-8910-000000000007', 'e1e00001-2026-4000-8000-000000000001', 'system-alert', 'Cảnh báo hệ thống & SSL tên miền', 'Thông báo trạng thái tên miền phongkhamdemo.online và chứng chỉ HTTPS.', ARRAY['in-app', 'email']::text[], false, '22:00', '07:00', 'realtime', now(), now());
 
 INSERT INTO report.report_export_requests (
     id, tenant_id, report_key, range_key, format, file_name, metric_count, status,
@@ -1933,7 +1933,7 @@ VALUES
         'bao-cao-tong-quan-mat-anh-sang-thang-12.csv',
         12,
         'recorded-provider-free',
-        'quanly@thucphamthuytrang.site',
+        'quanly@phongkhamdemo.online',
         'Tổng hợp công suất khám khúc xạ, chụp OCT 3D và doanh thu tháng 12/2026.',
         'corr-mat-report-20261201',
         now() - interval '2 days'
@@ -1947,7 +1947,7 @@ VALUES
         'bao-cao-doanh-thu-mat-anh-sang-tuan-nay.csv',
         8,
         'recorded-provider-free',
-        'quanly@thucphamthuytrang.site',
+        'quanly@phongkhamdemo.online',
         'Đối soát doanh thu quầy thu ngân VietQR và tiền mặt định kỳ hàng tuần.',
         'corr-mat-report-20261205',
         now() - interval '12 hours'
@@ -1968,7 +1968,7 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'mat-anh-sang',
         'Phòng Khám Chuyên Khoa Mắt Ánh Sáng',
-        'admin@thucphamthuytrang.site',
+        'admin@phongkhamdemo.online',
         'owner.super_admin',
         'corr-mat-activate-001',
         '6y-hipaa',
@@ -1985,12 +1985,12 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'mat-anh-sang',
         'Phòng Khám Chuyên Khoa Mắt Ánh Sáng',
-        'admin@thucphamthuytrang.site',
+        'admin@phongkhamdemo.online',
         'owner.super_admin',
         'corr-mat-ssl-002',
         '90d-linear',
-        'Xác thực DNS và cấp chứng chỉ HTTPS thành công cho tên miền chính thucphamthuytrang.site.',
-        '{"domainName":"thucphamthuytrang.site","dnsStatus":"verified","sslStatus":"issued"}'::jsonb,
+        'Xác thực DNS và cấp chứng chỉ HTTPS thành công cho tên miền chính phongkhamdemo.online.',
+        '{"domainName":"phongkhamdemo.online","dnsStatus":"verified","sslStatus":"issued"}'::jsonb,
         TIMESTAMPTZ '2026-11-09T22:00:49Z'
     ),
     (
@@ -2002,7 +2002,7 @@ VALUES
         'e1e00001-2026-4000-8000-000000000001',
         'mat-anh-sang',
         'Phòng Khám Chuyên Khoa Mắt Ánh Sáng',
-        'admin@thucphamthuytrang.site',
+        'admin@phongkhamdemo.online',
         'owner.super_admin',
         'corr-mat-bootstrap-003',
         '90d-linear',

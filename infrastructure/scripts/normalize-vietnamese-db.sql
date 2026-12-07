@@ -85,7 +85,7 @@ WHERE id = 'e1e00001-2026-4000-8000-000000000001';
 
 UPDATE platform.tenant_profiles
 SET clinic_name = 'Phòng Khám Chuyên Khoa Mắt Ánh Sáng',
-    contact_email = 'lienhe@thucphamthuytrang.site',
+    contact_email = 'lienhe@phongkhamdemo.online',
     phone_number = '1900 8668',
     address_line = '268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
     specialty = 'Nhãn khoa chuyên sâu · Khúc xạ · Phaco · Đáy mắt & Glaucoma · Nhãn nhi'
@@ -100,7 +100,7 @@ SET clinic_info_json = jsonb_build_object(
         'licenseNumber', '00892/HCM-GPHĐ',
         'address', '268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
         'hotline', '1900 8668',
-        'contactEmail', 'lienhe@thucphamthuytrang.site'
+        'contactEmail', 'lienhe@phongkhamdemo.online'
     ),
     last_audit_reason = 'Chuẩn hóa tiếng Việt có dấu cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng.',
     updated_at_utc = now()
@@ -110,7 +110,7 @@ UPDATE platform.tenant_domains
 SET status_message = 'Tên miền chính đã xác thực DNS và chứng chỉ bảo mật HTTPS đang hoạt động ổn định.',
     ssl_issuer = 'Let''s Encrypt'
 WHERE tenant_id = 'e1e00001-2026-4000-8000-000000000001'
-  AND normalized_domain_name = 'thucphamthuytrang.site';
+  AND normalized_domain_name = 'phongkhamdemo.online';
 
 UPDATE platform.tenant_domains
 SET status_message = 'Tên miền phụ mặc định đã được cấp chứng chỉ HTTPS và sẵn sàng định tuyến.',

@@ -26,7 +26,7 @@ cmsDb.website_settings.updateOne(
       },
       contact_info: {
         phone: "1900 8668",
-        email: "lienhe@thucphamthuytrang.site",
+        email: "lienhe@phongkhamdemo.online",
         address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
         map_url: "https://maps.google.com/?q=268+Dien+Bien+Phu+Phuong+Vo+Thi+Sau+Quan+3+TPHCM"
       },
@@ -50,7 +50,7 @@ cmsDb.website_settings.updateOne(
         ],
         og_image_url: null
       },
-      custom_domain: "thucphamthuytrang.site",
+      custom_domain: "phongkhamdemo.online",
       updated_at_utc: now
     }
   }

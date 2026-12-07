@@ -2,7 +2,7 @@
 // Clinic SaaS - Khởi tạo dữ liệu Website CMS MongoDB cho Phòng Khám Chuyên Khoa Mắt Ánh Sáng
 // Database:   clinic_saas_cms_dev
 // Tenant ID:  e1e00001-2026-4000-8000-000000000001
-// Domain:     thucphamthuytrang.site (Phụ: mat-anh-sang.clinicos.vn)
+// Domain:     phongkhamdemo.online (Phụ: mat-anh-sang.clinicos.vn)
 // Đặc tính:   Idempotent. Dọn sạch toàn bộ dữ liệu cũ của các tenant trước đó và
 //             khởi tạo đồng bộ website_settings, website_sliders (6 banner),
 //             website_pages (8 trang chuẩn published) & website_publish_history (v1).
@@ -69,7 +69,7 @@ const settingsDocument = {
   },
   contact_info: {
     phone: "1900 8668",
-    email: "lienhe@thucphamthuytrang.site",
+    email: "lienhe@phongkhamdemo.online",
     address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     map_url: "https://maps.google.com/?q=268+Dien+Bien+Phu+Phuong+Vo+Thi+Sau+Quan+3+TPHCM"
   },
@@ -93,7 +93,7 @@ const settingsDocument = {
     ],
     og_image_url: null
   },
-  custom_domain: "thucphamthuytrang.site",
+  custom_domain: "phongkhamdemo.online",
   homepage_modules: homepageModules,
   navigation_items: navigationItems,
   updated_at_utc: now
@@ -398,7 +398,7 @@ const pageDocuments = [
         component_type: "HeroPrimary",
         content: {
           title: "Liên hệ Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
-          subtitle: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Hotline 1900 8668 · Email lienhe@thucphamthuytrang.site.",
+          subtitle: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Hotline 1900 8668 · Email lienhe@phongkhamdemo.online.",
           isVisible: "true"
         }
       }
@@ -459,7 +459,7 @@ const publishHistoryV1 = {
   version: "v1",
   status: "published",
   published_at_utc: now,
-  published_by: "quanly@thucphamthuytrang.site",
+  published_by: "quanly@phongkhamdemo.online",
   settings_snapshot: settingsDocument,
   slider_snapshots: sliderDocuments,
   page_snapshots: pageDocuments
