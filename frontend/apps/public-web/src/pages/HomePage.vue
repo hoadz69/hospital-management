@@ -165,13 +165,13 @@ const showStandaloneFaq = computed(() => !configuredModuleKeySet.value.has("faq"
 
 const brandName = computed(() => {
   const title = settings.value?.seoMeta.title;
-  return isPlaceholderCopy(title) ? "Phòng khám Đa khoa An Tâm" : title!.trim();
+  return isPlaceholderCopy(title) ? "Phòng Khám Chuyên Khoa Mắt Ánh Sáng" : title!.trim();
 });
 
 const heroTitle = computed(() => {
   const candidate = homeHeroSection.value?.content.title || heroSlide.value?.title;
   return isPlaceholderCopy(candidate)
-    ? "Chăm sóc sức khỏe nhanh hơn, an tâm hơn"
+    ? "Chăm sóc thị lực toàn diện, sáng rõ mỗi ngày"
     : candidate!.trim();
 });
 
@@ -181,7 +181,7 @@ const heroDescription = computed(() => {
     || heroSlide.value?.subtitle
     || settings.value?.seoMeta.description;
   return isPlaceholderCopy(candidate)
-    ? "Đặt lịch khám trực tuyến trong 60 giây không cần tài khoản — Chọn đúng bác sĩ chuyên khoa, bảng giá công khai và nhận kết quả ngay trên Sổ khám bệnh."
+    ? "Đặt lịch khám mắt trực tuyến trong 60 giây không cần tài khoản — Chọn đúng bác sĩ nhãn khoa, bảng giá công khai và nhận kết quả ngay trên Sổ khám bệnh."
     : candidate!.trim();
 });
 
@@ -201,13 +201,13 @@ const heroImageUrl = computed(
   () => heroSlide.value?.imageUrl || "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80"
 );
 
-const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 6868");
+const contactPhone = computed(() => settings.value?.contactInfo.phone || "1900 8668");
 const contactPhoneHref = computed(() => `tel:${contactPhone.value.replace(/\s+/g, "")}`);
-const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@antamclinic.vn");
+const contactEmail = computed(() => settings.value?.contactInfo.email || "lienhe@thucphamthuytrang.site");
 const contactAddress = computed(() => {
   const addr = settings.value?.contactInfo.address;
   return isPlaceholderCopy(addr)
-    ? "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
+    ? "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
     : addr!.trim();
 });
 

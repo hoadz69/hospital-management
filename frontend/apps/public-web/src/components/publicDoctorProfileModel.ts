@@ -117,7 +117,7 @@ export function buildDoctorDirectoryItem(
   return {
     id: doctor.id,
     name: doctor.fullName,
-    specialty: doctor.specialization || "Bác sĩ đa khoa",
+    specialty: doctor.specialization || "Chuyên khoa Mắt",
     avatarUrl: doctor.avatarUrl ?? null,
     tone: meta.tone,
     rating: meta.rating,
@@ -152,7 +152,7 @@ function buildDoctorReviews(doctorName: string, specialty: string, baseDate: Dat
       date: daysAgo(3),
       rating: 5,
       serviceName: `Khám & tư vấn ${lowerSpec}`,
-      comment: `${doctorName} thăm khám rất nhẹ nhàng, hỏi kỹ tiền sử bệnh và giải thích rõ từng chỉ số xét nghiệm. Tôi đặt lịch trực tuyến trước nên tới là được vào khám ngay, không phải chờ lâu.`,
+      comment: `${doctorName} thăm khám mắt rất nhẹ nhàng, hỏi kỹ tiền sử thị lực và giải thích rõ từng chỉ số chụp OCT, đo nhãn áp. Tôi đặt lịch trực tuyến trước nên tới là được vào khám ngay, không phải chờ lâu.`,
       highlights: ["Tư vấn tận tâm", "Đúng giờ hẹn", "Giải thích dễ hiểu"]
     },
     {
@@ -161,7 +161,7 @@ function buildDoctorReviews(doctorName: string, specialty: string, baseDate: Dat
       date: daysAgo(9),
       rating: 5,
       serviceName: "Tái khám định kỳ theo phác đồ",
-      comment: `Sau 2 tuần theo hướng dẫn của bác sĩ, triệu chứng của tôi cải thiện rõ rệt. Bác sĩ dặn dò chi tiết chế độ ăn uống, sinh hoạt và cách theo dõi tại nhà nên gia đình rất an tâm.`,
+      comment: `Sau 2 tuần theo hướng dẫn của bác sĩ, tình trạng khô mỏi mắt và thị lực của tôi cải thiện rõ rệt. Bác sĩ dặn dò chi tiết cách nhỏ thuốc, chăm sóc mắt và lịch tái khám nên gia đình rất yên tâm.`,
       highlights: ["Phác đồ hiệu quả", "Theo dõi sát sao"]
     },
     {
@@ -178,15 +178,15 @@ function buildDoctorReviews(doctorName: string, specialty: string, baseDate: Dat
       author: "Anh Phạm Hoàng Nam",
       date: daysAgo(24),
       rating: 4,
-      serviceName: "Tư vấn sức khỏe tổng quát",
-      comment: `Bác sĩ chuyên môn vững, tư vấn kỹ càng và minh bạch chi phí trước khi chỉ định thêm cận lâm sàng. Rất đáng tin cậy khi cần khám chuyên khoa.`,
+      serviceName: "Tư vấn & tầm soát thị lực tổng quát",
+      comment: `Bác sĩ chuyên môn nhãn khoa vững, tư vấn kỹ càng và minh bạch chi phí trước khi chỉ định chụp OCT hay đo bản đồ giác mạc. Rất đáng tin cậy khi cần khám mắt chuyên sâu.`,
       highlights: ["Chuyên môn cao", "Chi phí minh bạch"]
     }
   ];
 }
 
 export function buildPublicDoctorProfile(doctor: StaffMember): PublicDoctorProfile {
-  const specialty = doctor.specialization || "Bác sĩ đa khoa";
+  const specialty = doctor.specialization || "Chuyên khoa Mắt";
   const lowerSpec = specialty.toLocaleLowerCase("vi-VN");
   const now = new Date();
   const meta = resolveDoctorSeedMeta(doctor, now);
@@ -213,10 +213,10 @@ export function buildPublicDoctorProfile(doctor: StaffMember): PublicDoctorProfi
     ],
     focusAreas: [
       specialty,
-      "Tầm soát & phát hiện sớm",
-      "Quản lý bệnh lý mạn tính",
-      "Tư vấn phác đồ cá thể hóa",
-      "Theo dõi phục hồi sau điều trị"
+      "Tầm soát & phát hiện sớm bệnh lý mắt",
+      "Kiểm soát tật khúc xạ & bảo vệ thị lực",
+      "Tư vấn phác đồ nhãn khoa cá thể hóa",
+      "Theo dõi phục hồi sau điều trị & phẫu thuật"
     ],
     avatarUrl: doctor.avatarUrl ?? null,
     tone: meta.tone,
@@ -241,8 +241,8 @@ export function buildPublicDoctorProfile(doctor: StaffMember): PublicDoctorProfi
       {
         period: `${currentYear - 4} – Nay`,
         title: `Bác sĩ phụ trách chuyên khoa ${specialty}`,
-        organization: "Hệ thống Phòng khám Đa khoa & Chuyên khoa",
-        detail: "Trực tiếp thăm khám, hội chẩn ca phức tạp và xây dựng quy trình theo dõi sức khỏe dài hạn cho bệnh nhân."
+        organization: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+        detail: "Trực tiếp thăm khám nhãn khoa, hội chẩn ca phức tạp và xây dựng quy trình theo dõi thị lực dài hạn cho người bệnh."
       },
       {
         period: `${specGradYear} – ${currentYear - 4}`,
@@ -252,10 +252,10 @@ export function buildPublicDoctorProfile(doctor: StaffMember): PublicDoctorProfi
       }
     ],
     certificates: [
-      "Chứng chỉ hành nghề khám bệnh, chữa bệnh do Bộ Y tế cấp",
+      "Chứng chỉ hành nghề khám bệnh, chữa bệnh chuyên khoa Mắt do Bộ Y tế cấp",
       `Chứng nhận đào tạo liên tục (CME) chuyên ngành ${specialty}`,
-      "Chứng chỉ đọc kết quả cận lâm sàng & siêu âm ứng dụng trong thực hành",
-      "Thành viên Hội Y học Việt Nam & tham gia hội thảo chuyên khoa thường niên"
+      "Chứng chỉ đọc kết quả chụp OCT võng mạc, bản đồ giác mạc & sinh hiển vi đèn khe",
+      "Thành viên Hội Nhãn khoa Việt Nam & tham gia hội thảo nhãn khoa thường niên"
     ],
     reviews: buildDoctorReviews(doctor.fullName, specialty, now),
     ratingBreakdown: [

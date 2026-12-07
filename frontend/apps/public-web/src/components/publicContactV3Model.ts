@@ -88,13 +88,13 @@ export function buildPublicContactInfo(settings: WebsiteSettings | undefined): P
   const rawAddress = settings?.contactInfo.address?.trim() || "";
   const cleanAddress =
     !rawAddress || rawAddress.toLowerCase().includes("123 clinic street")
-      ? "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
+      ? "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
       : rawAddress;
 
   return {
     address: cleanAddress,
-    phone: settings?.contactInfo.phone || "1900 6868",
-    email: settings?.contactInfo.email || "lienhe@antamclinic.vn",
+    phone: settings?.contactInfo.phone || "1900 8668",
+    email: settings?.contactInfo.email || "lienhe@thucphamthuytrang.site",
     mapUrl: settings?.contactInfo.mapUrl || ""
   };
 }

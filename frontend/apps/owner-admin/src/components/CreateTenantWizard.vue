@@ -38,15 +38,15 @@ const moduleOptions: { label: string; value: TenantModuleCode }[] = [
 ];
 
 const form = reactive<TenantCreateRequest>({
-  slug: "nha-khoa-binh-minh",
-  displayName: "Nha khoa Bình Minh",
-  clinicName: "Công ty TNHH Nha khoa Bình Minh",
+  slug: "mat-anh-sang",
+  displayName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+  clinicName: "Công ty TNHH Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
   planCode: "growth",
-  specialty: "Răng Hàm Mặt",
-  contactEmail: "lienhe@nhakhoabinhminh.vn",
-  phoneNumber: "028 3822 1201",
-  addressLine: "12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
-  defaultDomainName: "nha-khoa-binh-minh.clinicos.vn",
+  specialty: "Chuyên khoa Mắt",
+  contactEmail: "lienhe@thucphamthuytrang.site",
+  phoneNumber: "1900 8668",
+  addressLine: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
+  defaultDomainName: "thucphamthuytrang.site",
   moduleCodes: ["website", "booking", "catalog"]
 });
 

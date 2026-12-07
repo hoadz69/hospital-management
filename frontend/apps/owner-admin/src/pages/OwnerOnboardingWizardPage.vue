@@ -396,7 +396,7 @@ onBeforeUnmount(() => {
             <span>Mã định danh (đường dẫn) *</span>
             <input
               :value="draft.slug"
-              placeholder="vd: phong-kham-an-tam"
+              placeholder="vd: mat-anh-sang"
               required
               :aria-invalid="fieldHasConflict('slug')"
               @input="updateSlug(($event.target as HTMLInputElement).value)"
@@ -404,33 +404,33 @@ onBeforeUnmount(() => {
           </label>
           <label>
             <span>Tên hiển thị *</span>
-            <input v-model="draft.displayName" placeholder="vd: Phòng khám Đa khoa An Tâm" required />
+            <input v-model="draft.displayName" placeholder="vd: Phòng Khám Chuyên Khoa Mắt Ánh Sáng" required />
           </label>
           <label>
             <span>Tên pháp lý phòng khám *</span>
-            <input v-model="draft.clinicName" placeholder="vd: Công ty TNHH PK Đa khoa An Tâm" required />
+            <input v-model="draft.clinicName" placeholder="vd: Công ty TNHH PK Chuyên Khoa Mắt Ánh Sáng" required />
           </label>
           <label>
             <span>Chuyên khoa chính *</span>
-            <input v-model="draft.specialty" placeholder="vd: Đa khoa, Nha khoa, Nhi khoa..." required />
+            <input v-model="draft.specialty" placeholder="vd: Chuyên khoa Mắt, Khúc xạ, Phẫu thuật Phaco..." required />
           </label>
           <label>
             <span>Người đại diện / Chủ phòng khám *</span>
-            <input v-model="draft.ownerName" placeholder="vd: BS. Nguyễn Minh Anh" required />
+            <input v-model="draft.ownerName" placeholder="vd: BS. CKII Nguyễn Minh Quang" required />
           </label>
           <label :class="{ conflict: fieldHasConflict('contactEmail') }">
             <span>Email quản trị liên hệ *</span>
             <input
               v-model="draft.contactEmail"
               type="email"
-              placeholder="vd: lienhe@phongkham.vn"
+              placeholder="vd: lienhe@thucphamthuytrang.site"
               required
               :aria-invalid="fieldHasConflict('contactEmail')"
             />
           </label>
           <label>
             <span>Số điện thoại *</span>
-            <input v-model="draft.phoneNumber" placeholder="vd: 028 3822 2233" required />
+            <input v-model="draft.phoneNumber" placeholder="vd: 1900 8668" required />
           </label>
 
           <!-- Khối tải logo tiếng Việt tùy biến — không dùng native file input hiển thị ra UI -->
@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
             <span>Địa chỉ phòng khám *</span>
             <input
               v-model="draft.addressLine"
-              placeholder="vd: 24 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh"
+              placeholder="vd: 268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
               required
             />
           </label>
@@ -536,14 +536,14 @@ onBeforeUnmount(() => {
             <span>Tên miền phụ mặc định *</span>
             <input
               v-model="draft.defaultDomainName"
-              placeholder="vd: phong-kham-an-tam.clinicos.vn"
+              placeholder="vd: mat-anh-sang.clinicos.vn"
               required
               :aria-invalid="fieldHasConflict('defaultDomainName')"
             />
           </label>
           <label>
             <span>Tên miền riêng (tùy chọn)</span>
-            <input v-model="draft.customDomainName" placeholder="vd: phongkhamcuaban.vn" />
+            <input v-model="draft.customDomainName" placeholder="vd: thucphamthuytrang.site" />
           </label>
           <div class="domain-note wide">
             <strong>Hướng dẫn cấu hình tên miền</strong>

@@ -54,7 +54,7 @@ export const publicAuthRegisterFields: PublicAuthRegisterField[] = [
     type: "text",
     required: false,
     autocomplete: "organization",
-    placeholder: "Phòng khám Đa khoa An Tâm"
+    placeholder: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng"
   }
 ];
 

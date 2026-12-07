@@ -139,20 +139,20 @@ export function createOwnerOnboardingDraft(): OwnerOnboardingDraft {
  */
 export function createSampleOwnerOnboardingDraft(): OwnerOnboardingDraft {
   return {
-    slug: "phong-kham-binh-minh",
-    displayName: "Phòng khám Đa khoa Bình Minh",
-    clinicName: "Công ty TNHH Phòng khám Đa khoa Bình Minh",
-    ownerName: "BS. Nguyễn Minh Anh",
+    slug: "mat-anh-sang",
+    displayName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+    clinicName: "Công ty TNHH Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+    ownerName: "BS. CKII Nguyễn Minh Quang",
     planCode: "growth",
-    specialty: "Đa khoa",
-    contactEmail: "lienhe@binhminhclinic.vn",
-    phoneNumber: "028 3822 2233",
-    addressLine: "24 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
-    defaultDomainName: "phong-kham-binh-minh.clinicos.vn",
+    specialty: "Chuyên khoa Mắt",
+    contactEmail: "lienhe@thucphamthuytrang.site",
+    phoneNumber: "1900 8668",
+    addressLine: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
+    defaultDomainName: "mat-anh-sang.clinicos.vn",
     moduleCodes: modulesForPlan("growth"),
     logoFileName: "",
-    selectedTemplateId: "multi-specialty",
-    customDomainName: ""
+    selectedTemplateId: "eye-center",
+    customDomainName: "thucphamthuytrang.site"
   };
 }
 

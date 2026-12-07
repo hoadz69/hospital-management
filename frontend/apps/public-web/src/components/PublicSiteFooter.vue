@@ -25,17 +25,17 @@ const props = withDefaults(
     address?: string;
   }>(),
   {
-    brandName: "Phòng khám Đa khoa An Tâm",
-    phone: "1900 6868",
-    email: "lienhe@antamclinic.vn",
-    address: "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
+    brandName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+    phone: "1900 8668",
+    email: "lienhe@thucphamthuytrang.site",
+    address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh"
   }
 );
 
 const cleanBrandName = computed(() => {
   const raw = props.brandName?.trim() || "";
   if (!raw || raw.toLowerCase() === "demo clinic" || raw.toLowerCase().includes("smoke clinic")) {
-    return "Phòng khám Đa khoa An Tâm";
+    return "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
   }
   return raw;
 });
@@ -58,7 +58,7 @@ const patientTarget = computed(() =>
           <strong>{{ cleanBrandName }}</strong>
         </div>
         <p>
-          Hệ thống phòng khám đa khoa tận tâm, minh bạch — Đặt lịch khám trực tuyến không cần tài khoản và tra cứu hồ sơ sức khỏe an toàn trên Sổ khám bệnh điện tử.
+          Phòng khám chuyên khoa Nhãn khoa tận tâm, minh bạch — Đặt lịch khám mắt trực tuyến không cần tài khoản và tra cứu hồ sơ thị lực an toàn trên Sổ khám bệnh điện tử.
         </p>
         <div class="v3-footer-trust">
           <ShieldCheck :size="15" :stroke-width="2" aria-hidden="true" />

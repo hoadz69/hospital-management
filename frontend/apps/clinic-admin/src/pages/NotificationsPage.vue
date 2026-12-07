@@ -297,7 +297,7 @@ function formatNotificationTimeAgo(value: string) {
       <div class="sync-notice-copy">
         <Info :size="16" class="sync-notice-icon" aria-hidden="true" />
         <span>
-          Dịch vụ đồng bộ hộp thư đang tạm gián đoạn. Đang hiển thị danh sách thông báo vận hành gần nhất của Phòng khám Đa khoa An Tâm.
+          Dịch vụ đồng bộ hộp thư đang tạm gián đoạn. Đang hiển thị danh sách thông báo vận hành gần nhất của Phòng Khám Chuyên Khoa Mắt Ánh Sáng.
         </span>
       </div>
       <button

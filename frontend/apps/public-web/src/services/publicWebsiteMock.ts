@@ -1,4 +1,3 @@
-import { mockTenant } from "@clinic-saas/shared-types";
 import type { ClinicService, StaffMember, WebsitePage, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
 
 export type PublicWebsiteSnapshot = {
@@ -8,9 +7,10 @@ export type PublicWebsiteSnapshot = {
 };
 
 const now = "2026-05-19T00:00:00.000Z";
+const defaultEyeClinicTenantId = "e1e00001-2026-4000-8000-000000000001";
 
 const mockWebsiteSettings: WebsiteSettings = {
-  tenantId: mockTenant.id,
+  tenantId: defaultEyeClinicTenantId,
   themeKey: "default",
   logoUrl: null,
   faviconUrl: null,
@@ -19,19 +19,19 @@ const mockWebsiteSettings: WebsiteSettings = {
     accent: "#14B8A6"
   },
   contactInfo: {
-    phone: "1900 6868",
-    email: "lienhe@antamclinic.vn",
-    address: "128 Nguyễn Thị Minh Khai, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
+    phone: "1900 8668",
+    email: "lienhe@thucphamthuytrang.site",
+    address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     mapUrl: null
   },
   socialLinks: {},
   seoMeta: {
-    title: "Phòng khám Đa khoa An Tâm",
-    description: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn với đội ngũ bác sĩ chuyên khoa giàu kinh nghiệm và đặt lịch khám không cần đăng nhập.",
-    keywords: ["phòng khám", "đặt lịch khám", "chăm sóc sức khỏe"],
+    title: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+    description: "Chăm sóc thị lực toàn diện với đội ngũ bác sĩ nhãn khoa giàu kinh nghiệm, công nghệ chụp OCT võng mạc và đặt lịch khám mắt không cần đăng nhập.",
+    keywords: ["phòng khám mắt", "nhãn khoa", "khám mắt", "ortho-k", "phẫu thuật phaco", "đặt lịch khám mắt"],
     ogImageUrl: null
   },
-  customDomain: mockTenant.defaultDomainName,
+  customDomain: "thucphamthuytrang.site",
   homepageModules: [
     {
       moduleKey: "intro",
@@ -41,13 +41,13 @@ const mockWebsiteSettings: WebsiteSettings = {
     },
     {
       moduleKey: "services",
-      label: "Dịch vụ nổi bật",
+      label: "Dịch vụ nhãn khoa nổi bật",
       order: 2,
       isEnabled: true
     },
     {
       moduleKey: "doctors",
-      label: "Đội ngũ bác sĩ",
+      label: "Đội ngũ bác sĩ nhãn khoa",
       order: 3,
       isEnabled: true
     }
@@ -87,9 +87,9 @@ const mockWebsiteSettings: WebsiteSettings = {
 const mockWebsiteSliders: WebsiteSlider[] = [
   {
     id: "slide-001",
-    tenantId: mockTenant.id,
-    title: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn",
-    subtitle: "Đặt lịch khám trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ chuyên khoa và nhận xác nhận tức thì.",
+    tenantId: defaultEyeClinicTenantId,
+    title: "Chăm sóc thị lực toàn diện, sáng rõ mỗi ngày",
+    subtitle: "Đặt lịch khám mắt trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ nhãn khoa và nhận xác nhận tức thì.",
     imageUrl: "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=1200&q=80",
     ctaText: "Đặt lịch khám ngay",
     ctaUrl: "/booking",
@@ -100,15 +100,15 @@ const mockWebsiteSliders: WebsiteSlider[] = [
 
 const mockWebsitePages: WebsitePage[] = [
   {
-    tenantId: mockTenant.id,
+    tenantId: defaultEyeClinicTenantId,
     pageKey: "home",
     sections: [
       {
         sectionKey: "hero",
         componentType: "HeroPrimary",
         content: {
-          title: "Chăm sóc sức khỏe nhanh hơn, an tâm hơn",
-          subtitle: "Đặt lịch khám trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ chuyên khoa và nhận xác nhận tức thì."
+          title: "Chăm sóc thị lực toàn diện, sáng rõ mỗi ngày",
+          subtitle: "Đặt lịch khám mắt trực tuyến trong 60 giây không cần đăng nhập — Chọn bác sĩ nhãn khoa và nhận xác nhận tức thì."
         }
       }
     ],
@@ -120,12 +120,12 @@ const mockWebsitePages: WebsitePage[] = [
 const mockServices: ClinicService[] = [
   {
     id: "svc-001",
-    tenantId: mockTenant.id,
-    name: "Khám tổng quát chuyên sâu",
+    tenantId: defaultEyeClinicTenantId,
+    name: "Khám mắt tổng quát & Đo khúc xạ chuyên sâu",
     category: "general",
-    description: "Sàng lọc sức khỏe định kỳ, đo huyết áp, xét nghiệm cơ bản và tư vấn phòng bệnh.",
+    description: "Đo thị lực, đo khúc xạ tự động, soi sinh hiển vi đèn khe, đo nhãn áp không tiếp xúc và kê đơn kính chuẩn xác.",
     duration: 30,
-    price: 350000,
+    price: 250000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -133,12 +133,12 @@ const mockServices: ClinicService[] = [
   },
   {
     id: "svc-002",
-    tenantId: mockTenant.id,
-    name: "Siêu âm & Tư vấn Tim mạch",
+    tenantId: defaultEyeClinicTenantId,
+    name: "Chụp cắt lớp võng mạc OCT & Tầm soát Glaucoma",
     category: "specialist",
-    description: "Đo điện tâm đồ 12 chuyển đạo, siêu âm Doppler tim mạch và tư vấn huyết áp.",
+    description: "Quét vi cấu trúc hoàng điểm, gai thị RNFL và chụp ảnh đáy mắt giúp phát hiện sớm Glaucoma và võng mạc đái tháo đường.",
     duration: 45,
-    price: 550000,
+    price: 650000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -146,12 +146,12 @@ const mockServices: ClinicService[] = [
   },
   {
     id: "svc-003",
-    tenantId: mockTenant.id,
-    name: "Khám Nha khoa tổng quát & Cạo vôi răng",
-    category: "dental",
-    description: "Cạo vôi răng siêu âm, đánh bóng men răng và kiểm tra sức khỏe răng miệng toàn diện.",
+    tenantId: defaultEyeClinicTenantId,
+    name: "Tư vấn & Kiểm soát cận thị học đường Ortho-K",
+    category: "specialist",
+    description: "Đo bản đồ giác mạc 3D, đo chiều dài trục nhãn cầu và thiết kế kính áp tròng ban đêm Ortho-K cho trẻ từ 7–18 tuổi.",
     duration: 45,
-    price: 400000,
+    price: 500000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -159,12 +159,12 @@ const mockServices: ClinicService[] = [
   },
   {
     id: "svc-004",
-    tenantId: mockTenant.id,
-    name: "Tư vấn dinh dưỡng & Kiểm soát bệnh mạn tính",
-    category: "nutrition",
-    description: "Xây dựng thực đơn cá thể hóa theo chỉ số xét nghiệm và mục tiêu sức khỏe.",
+    tenantId: defaultEyeClinicTenantId,
+    name: "Khám & Điều trị hội chứng khô mắt chuyên sâu",
+    category: "specialist",
+    description: "Đánh giá thời gian vỡ phim nước mắt, chụp tuyến Meibomius bờ mi và xây dựng phác đồ phục hồi bề mặt nhãn cầu.",
     duration: 40,
-    price: 300000,
+    price: 380000,
     currency: "VND",
     status: "active",
     createdAt: now,
@@ -175,31 +175,31 @@ const mockServices: ClinicService[] = [
 const mockStaff: StaffMember[] = [
   {
     id: "staff-001",
-    tenantId: mockTenant.id,
-    fullName: "BS.CKII Nguyễn Minh Khoa",
+    tenantId: defaultEyeClinicTenantId,
+    fullName: "BS.CKII Nguyễn Minh Quang",
     role: "doctor",
-    specialization: "Nội Tổng Quát",
+    specialization: "Khúc xạ & Ortho-K",
     phone: "0901234567",
-    email: "khoa.nguyen@antamclinic.vn",
+    email: "quang.nguyen@thucphamthuytrang.site",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 1, startTime: "08:00", endTime: "17:00", isAvailable: true }],
-    assignedServices: ["svc-001"],
+    assignedServices: ["svc-001", "svc-003"],
     createdAt: now,
     updatedAt: now
   },
   {
     id: "staff-002",
-    tenantId: mockTenant.id,
+    tenantId: defaultEyeClinicTenantId,
     fullName: "ThS.BS Trần Bảo Ngọc",
     role: "doctor",
-    specialization: "Tim Mạch",
+    specialization: "Phẫu thuật Phaco & Võng mạc",
     phone: "0912345678",
-    email: "ngoc.tran@antamclinic.vn",
+    email: "ngoc.tran@thucphamthuytrang.site",
     avatarUrl: null,
     status: "active",
     schedule: [{ dayOfWeek: 3, startTime: "08:00", endTime: "17:00", isAvailable: true }],
-    assignedServices: ["svc-002"],
+    assignedServices: ["svc-002", "svc-004"],
     createdAt: now,
     updatedAt: now
   }

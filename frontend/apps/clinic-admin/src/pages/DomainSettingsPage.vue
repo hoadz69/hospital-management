@@ -136,7 +136,7 @@ const defaultSubdomainState = computed(
 );
 
 const defaultSubdomainName = computed(
-  () => defaultSubdomainState.value?.domainName ?? "antam.clinicos.vn"
+  () => defaultSubdomainState.value?.domainName ?? "thucphamthuytrang.site"
 );
 
 const customOnlyDomainStates = computed(() =>
@@ -339,7 +339,7 @@ function setStatusMessage(message: string, tone: "info" | "error" = "info") {
 async function registerDomain() {
   const request = createRegisterDomainRequest();
   if (!request.domainName || !request.domainName.includes(".")) {
-    setStatusMessage("Vui lòng nhập tên miền hợp lệ, ví dụ: phongkhamantam.vn.", "error");
+    setStatusMessage("Vui lòng nhập tên miền hợp lệ, ví dụ: thucphamthuytrang.site.", "error");
     return;
   }
 
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
       <header class="custom-domain-header">
         <div>
           <h2 id="custom-domain-title">Tên miền riêng của phòng khám</h2>
-          <p>Kết nối tên miền thương hiệu riêng (ví dụ: phongkhamantam.vn) để tăng uy tín và nhận diện với bệnh nhân.</p>
+          <p>Kết nối tên miền thương hiệu riêng (ví dụ: thucphamthuytrang.site) để tăng uy tín và nhận diện với bệnh nhân.</p>
         </div>
         <button
           v-if="customOnlyDomains.length > 0 && !addDomainOpen"
@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
             type="text"
             inputmode="url"
             autocomplete="off"
-            placeholder="Ví dụ: phongkhamantam.vn"
+            placeholder="Ví dụ: thucphamthuytrang.site"
             :disabled="addDomainBusy"
           />
         </label>

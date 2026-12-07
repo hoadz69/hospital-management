@@ -204,7 +204,7 @@ export const clinicInfoFields: ClinicInfoField[] = [
   {
     id: "clinic-name",
     label: "Tên phòng khám",
-    value: "Phòng khám Đa khoa Sài Gòn Q1",
+    value: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     required: true
   },
   {
@@ -215,18 +215,18 @@ export const clinicInfoFields: ClinicInfoField[] = [
   {
     id: "primary-address",
     label: "Địa chỉ chính",
-    value: "256 Trần Hưng Đạo, Phường Cô Giang, Q1, TP.HCM",
+    value: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
     required: true
   },
   {
     id: "hotline",
     label: "Hotline",
-    value: "1900-XXXX"
+    value: "1900 8668"
   },
   {
     id: "contact-email",
     label: "Email liên hệ",
-    value: "contact@clinicos.vn"
+    value: "lienhe@thucphamthuytrang.site"
   }
 ];
 

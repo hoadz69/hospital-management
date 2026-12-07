@@ -676,8 +676,8 @@ function printSelectedInvoice() {
 
 function downloadInvoiceSummary(invoice: ClinicInvoice) {
   const lines = [
-    "PHÒNG KHÁM ĐA KHOA AN TÂM",
-    "128 Nguyễn Thị Minh Khai, P. Võ Thị Sáu, Q.3, TP.HCM · Hotline: 1900 6868 · lienhe@antamclinic.vn",
+    "PHÒNG KHÁM CHUYÊN KHOA MẮT ÁNH SÁNG",
+    "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Hotline: 1900 8668 · lienhe@thucphamthuytrang.site",
     "========================================",
     `PHIẾU THU / HÓA ĐƠN KHÁM BỆNH: ${invoice.invoiceNumber}`,
     `Bệnh nhân: ${invoice.patientName}`,
@@ -1552,9 +1552,9 @@ function downloadInvoiceSummary(invoice: ClinicInvoice) {
                   <Building2 :size="18" />
                 </span>
                 <div>
-                  <strong>Phòng khám Đa khoa An Tâm</strong>
-                  <p>128 Nguyễn Thị Minh Khai, P. Võ Thị Sáu, Q.3, TP.HCM</p>
-                  <p>Hotline: 1900 6868 · lienhe@antamclinic.vn</p>
+                  <strong>Phòng Khám Chuyên Khoa Mắt Ánh Sáng</strong>
+                  <p>268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh</p>
+                  <p>Hotline: 1900 8668 · lienhe@thucphamthuytrang.site</p>
                 </div>
               </div>
               <StatusPill

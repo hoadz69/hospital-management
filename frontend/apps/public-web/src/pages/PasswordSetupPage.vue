@@ -9,11 +9,13 @@ import {
   Info,
   KeyRound
 } from "lucide-vue-next";
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import { homeRoutePath } from "../router/paths";
 import { publicIdentityClient } from "../services/publicIdentityClient";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const form = reactive({
@@ -26,6 +28,16 @@ const isSubmitting = ref(false);
 const statusMessage = ref("");
 const errorMessage = ref("");
 const activatedTenantId = ref("");
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
+
+onMounted(async () => {
+  try {
+    const snapshot = await publicWebsiteClient.getWebsiteSnapshot();
+    clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
+});
 
 const tokenId = computed(() => readQueryValue(route.query.tokenId));
 const token = computed(() => readQueryValue(route.query.token));
@@ -112,7 +124,7 @@ const loginRoute = computed(() => ({
           <span aria-hidden="true">
             <HeartPulse :size="18" :stroke-width="2" />
           </span>
-          <strong>Phòng khám Đa khoa An Tâm</strong>
+          <strong>{{ clinicBrandName }}</strong>
         </RouterLink>
 
         <div class="setup-badge" aria-hidden="true">

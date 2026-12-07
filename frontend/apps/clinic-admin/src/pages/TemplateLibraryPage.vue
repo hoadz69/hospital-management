@@ -87,10 +87,19 @@ const templateDiffAreas = ref<string[]>([]);
 const templateDiffSource = ref<TemplateLibrarySource>("mock");
 
 const presentedTemplates = computed<PresentedTemplateCard[]>(() =>
-  templates.value.map((raw) => ({
-    raw,
-    presentation: presentTemplateLibraryItem(raw)
-  }))
+  templates.value
+    .map((raw) => ({
+      raw,
+      presentation: presentTemplateLibraryItem(raw)
+    }))
+    .sort((left, right) => {
+      if (left.raw.applied !== right.raw.applied) {
+        return left.raw.applied ? -1 : 1;
+      }
+      const leftEye = left.presentation.specialty === "Mắt" ? 0 : 1;
+      const rightEye = right.presentation.specialty === "Mắt" ? 0 : 1;
+      return leftEye - rightEye;
+    })
 );
 
 const activeFilterCount = computed(() => {
@@ -528,7 +537,7 @@ onBeforeUnmount(() => {
 
               <div class="mini-browser__chrome" aria-hidden="true">
                 <span class="chrome-dots"><i></i><i></i><i></i></span>
-                <span class="chrome-url">antam.clinicos.vn</span>
+                <span class="chrome-url">thucphamthuytrang.site</span>
               </div>
 
               <div class="mini-browser__canvas" aria-hidden="true">
@@ -689,7 +698,7 @@ onBeforeUnmount(() => {
             >
               <div class="stage-chrome">
                 <span class="chrome-dots"><i></i><i></i><i></i></span>
-                <span class="stage-url">https://antam.clinicos.vn</span>
+                <span class="stage-url">https://thucphamthuytrang.site</span>
               </div>
 
               <div class="stage-body">
@@ -698,7 +707,7 @@ onBeforeUnmount(() => {
                     <span class="stage-brand-icon">
                       <Stethoscope :size="14" aria-hidden="true" />
                     </span>
-                    <strong>Phòng khám An Tâm</strong>
+                    <strong>Phòng Khám Chuyên Khoa Mắt Ánh Sáng</strong>
                   </div>
                   <div v-if="previewViewport === 'desktop'" class="stage-links">
                     <span>Trang chủ</span>

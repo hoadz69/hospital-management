@@ -279,7 +279,7 @@ async function saveSettings() {
           <div v-if="selectedSectionContent.kind === 'clinic-info'" class="clinic-info-grid">
             <label class="field-row field-row--full">
               <span>Tên phòng khám <em class="req">*</em></span>
-              <input v-model="clinicInfo.clinicName" type="text" placeholder="Phòng khám Đa khoa An Tâm" />
+              <input v-model="clinicInfo.clinicName" type="text" placeholder="Phòng Khám Chuyên Khoa Mắt Ánh Sáng" />
             </label>
             <label class="field-row">
               <span>Mã số doanh nghiệp</span>
@@ -291,15 +291,15 @@ async function saveSettings() {
             </label>
             <label class="field-row field-row--full">
               <span>Địa chỉ chính <em class="req">*</em></span>
-              <input v-model="clinicInfo.address" type="text" placeholder="128 Nguyễn Thị Minh Khai, P. Võ Thị Sáu, Q.3, TP.HCM" />
+              <input v-model="clinicInfo.address" type="text" placeholder="268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh" />
             </label>
             <label class="field-row">
               <span>Hotline</span>
-              <input v-model="clinicInfo.hotline" type="text" placeholder="1900 6868" />
+              <input v-model="clinicInfo.hotline" type="text" placeholder="1900 8668" />
             </label>
             <label class="field-row">
               <span>Email liên hệ</span>
-              <input v-model="clinicInfo.contactEmail" type="email" placeholder="lienhe@antamclinic.vn" />
+              <input v-model="clinicInfo.contactEmail" type="email" placeholder="lienhe@thucphamthuytrang.site" />
             </label>
           </div>
 

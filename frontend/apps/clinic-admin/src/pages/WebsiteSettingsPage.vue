@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { WebsiteHomepageModule, WebsitePublishResponse, WebsiteSettings, WebsiteSlider } from "@clinic-saas/shared-types";
-import { mockTenant } from "@clinic-saas/shared-types";
 import { AppButton, StatePanel, StatusPill } from "@clinic-saas/ui";
 import { computed, onMounted, ref } from "vue";
 import { websiteSettingsClient } from "../services/websiteSettingsClient";
@@ -75,7 +74,7 @@ const enabledModuleCount = computed(() => modules.value.filter((module) => modul
 const brandFields = computed<BrandField[]>(() => [
   {
     label: "Tên hiển thị",
-    value: settings.value?.seoMeta.title || "Phòng khám Đa khoa An Tâm",
+    value: settings.value?.seoMeta.title || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     helper: "Hiển thị tại thanh tiêu đề, chân trang và thông tin SEO trang chủ."
   },
   {
@@ -85,7 +84,7 @@ const brandFields = computed<BrandField[]>(() => [
   },
   {
     label: "Tổng đài tiếp nhận",
-    value: settings.value?.contactInfo.phone ?? "1900 6688",
+    value: settings.value?.contactInfo.phone ?? "1900 8668",
     helper: "Hiển thị trên thanh liên hệ nhanh và chân trang."
   }
 ]);
@@ -102,7 +101,7 @@ const heroSlides = computed(() =>
 const publishSteps = computed<PublishStep[]>(() => [
   {
     label: "Tên miền",
-    detail: settings.value?.customDomain ?? mockTenant.defaultDomainName,
+    detail: settings.value?.customDomain ?? "thucphamthuytrang.site",
     status: "Đã xác minh",
     tone: "success"
   },
@@ -154,19 +153,19 @@ function buildSettingsPayload() {
       accent: "#14B8A6"
     },
     contactInfo: settings.value?.contactInfo ?? {
-      phone: "1900 6688",
-      email: mockTenant.contactEmail,
-      address: null,
+      phone: "1900 8668",
+      email: "lienhe@thucphamthuytrang.site",
+      address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
       mapUrl: null
     },
     socialLinks: settings.value?.socialLinks ?? {},
     seoMeta: settings.value?.seoMeta ?? {
-      title: "Phòng khám Đa khoa An Tâm",
-      description: "Website chính thức của Phòng khám Đa khoa An Tâm.",
-      keywords: [mockTenant.specialty],
+      title: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
+      description: "Website chính thức của Phòng Khám Chuyên Khoa Mắt Ánh Sáng.",
+      keywords: ["nhãn khoa", "khám mắt", "ortho-k", "phẫu thuật phaco"],
       ogImageUrl: null
     },
-    customDomain: settings.value?.customDomain ?? mockTenant.defaultDomainName,
+    customDomain: settings.value?.customDomain ?? "thucphamthuytrang.site",
     homepageModules: modules.value.map(toHomepageModulePayload),
     navigationItems: settings.value?.navigationItems ?? []
   };
@@ -300,7 +299,7 @@ onMounted(loadWebsiteSettings);
       <section class="settings-hero" aria-labelledby="website-settings-title">
         <div>
           <p>Website phòng khám</p>
-          <h2 id="website-settings-title">{{ settings?.customDomain ?? mockTenant.defaultDomainName }}</h2>
+          <h2 id="website-settings-title">{{ settings?.customDomain ?? "thucphamthuytrang.site" }}</h2>
           <span>{{ enabledModuleCount }}/{{ modules.length }} khối nội dung trang chủ đang hiển thị</span>
         </div>
         <div class="hero-actions">

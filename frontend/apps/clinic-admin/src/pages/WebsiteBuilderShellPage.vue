@@ -316,7 +316,7 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
   },
   testimonials: {
     title: "Cảm nhận từ bệnh nhân đã thăm khám",
-    subtitle: "Đánh giá thực tế từ khách hàng sử dụng dịch vụ tại Phòng khám Đa khoa An Tâm.",
+    subtitle: "Đánh giá thực tế từ khách hàng sử dụng dịch vụ tại Phòng Khám Chuyên Khoa Mắt Ánh Sáng.",
     ctaLabel: "Xem thêm đánh giá",
     ctaUrl: "/about",
     layoutMaxWidth: "1180px",
@@ -368,8 +368,8 @@ const DEFAULT_SECTION_CONTENT: Record<string, Record<string, string>> = {
   },
   footer: {
     title: "Liên hệ & Chỉ đường đến phòng khám",
-    subtitle: "128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM · Mở cửa 07:30 – 20:00 (Thứ 2 – Chủ nhật)",
-    ctaLabel: "Gọi tổng đài 1900 6868",
+    subtitle: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh · Mở cửa 07:30 – 20:00 (Thứ 2 – Chủ nhật)",
+    ctaLabel: "Gọi tổng đài 1900 8668",
     ctaUrl: "/contact",
     layoutMaxWidth: "1180px",
     layoutPadding: "40px trên · 40px hai bên",
@@ -400,7 +400,7 @@ const loadedSettings = ref<WebsiteSettings | null>(null);
 const loadedHomePage = ref<WebsitePage | null>(null);
 const modules = ref<EditableModule[]>([]);
 const brandDraft = ref({
-  clinicTitle: "Phòng khám Đa khoa An Tâm",
+  clinicTitle: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
   seoDescription: "",
   primaryColor: "#0D9488",
   secondaryColor: "#14B8A6",
@@ -457,7 +457,7 @@ const previewLogoSrc = computed(() => {
     "heart",
     brandDraft.value.primaryColor || "#0D9488",
     "light",
-    brandDraft.value.clinicTitle || "Phòng khám An Tâm"
+    brandDraft.value.clinicTitle || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng"
   );
 });
 
@@ -573,7 +573,7 @@ function hydrateBuilderState(settings: WebsiteSettings, homePage: WebsitePage) {
   logoLoadFailed.value = false;
 
   brandDraft.value = {
-    clinicTitle: settings.seoMeta.title || "Phòng khám Đa khoa An Tâm",
+    clinicTitle: settings.seoMeta.title || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     seoDescription: settings.seoMeta.description || "",
     primaryColor: settings.brandColors.primary?.startsWith("#") ? settings.brandColors.primary : "#0D9488",
     secondaryColor:
@@ -844,7 +844,7 @@ async function persistDraft(publishStatus: "draft" | "published") {
     contactInfo: base?.contactInfo ?? { phone: null, email: null, address: null, mapUrl: null },
     socialLinks: base?.socialLinks ?? {},
     seoMeta: {
-      title: brandDraft.value.clinicTitle.trim() || "Phòng khám Đa khoa An Tâm",
+      title: brandDraft.value.clinicTitle.trim() || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
       description: brandDraft.value.seoDescription.trim() || base?.seoMeta.description || "",
       keywords: base?.seoMeta.keywords ?? ["phòng khám", "đặt lịch khám"],
       ogImageUrl: base?.seoMeta.ogImageUrl ?? null
@@ -1566,7 +1566,7 @@ async function handlePreview() {
                     <h2>{{ mod.content.title || mod.label }}</h2>
                     <p class="contact-line">
                       <MapPin :size="14" aria-hidden="true" />
-                      <span>128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM</span>
+                      <span>{{ loadedSettings?.contactInfo.address || "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh" }}</span>
                     </p>
                     <p class="contact-line">
                       <Clock :size="14" aria-hidden="true" />
@@ -1577,7 +1577,7 @@ async function handlePreview() {
                     <span>Tổng đài hỗ trợ & Đặt lịch</span>
                     <strong class="hotline-number">
                       <Phone :size="15" aria-hidden="true" />
-                      1900 6868
+                      {{ loadedSettings?.contactInfo.phone || "1900 8668" }}
                     </strong>
                   </div>
                 </div>
@@ -1706,7 +1706,7 @@ async function handlePreview() {
               <input
                 v-model="brandDraft.logoUrl"
                 type="text"
-                placeholder="https://antam.clinicos.vn/logo.svg"
+                placeholder="https://thucphamthuytrang.site/logo.svg"
                 @input="logoLoadFailed = false"
               />
             </label>

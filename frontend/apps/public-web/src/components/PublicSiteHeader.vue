@@ -24,9 +24,9 @@ const props = withDefaults(
     phone?: string;
   }>(),
   {
-    brandName: "Phòng khám Đa khoa An Tâm",
+    brandName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     logoUrl: null,
-    phone: "1900 6868"
+    phone: "1900 8668"
   }
 );
 
@@ -55,7 +55,7 @@ watch(
 const cleanBrandName = computed(() => {
   const raw = props.brandName?.trim() || "";
   if (!raw || raw.toLowerCase() === "demo clinic" || raw.toLowerCase().includes("smoke clinic")) {
-    return "Phòng khám Đa khoa An Tâm";
+    return "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
   }
   return raw;
 });
@@ -77,7 +77,7 @@ const brandNameParts = computed(() => {
   };
 });
 
-const cleanPhone = computed(() => props.phone?.trim() || "1900 6868");
+const cleanPhone = computed(() => props.phone?.trim() || "1900 8668");
 const phoneHref = computed(() => `tel:${cleanPhone.value.replace(/\s+/g, "")}`);
 
 const showLogoImage = computed(() => {

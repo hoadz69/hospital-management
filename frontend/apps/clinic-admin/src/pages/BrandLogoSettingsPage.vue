@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mockTenant, type WebsiteSettings } from "@clinic-saas/shared-types";
+import type { WebsiteSettings } from "@clinic-saas/shared-types";
 import { StatePanel } from "@clinic-saas/ui";
 import {
   Activity,
@@ -76,9 +76,9 @@ const BODY_FONT_OPTIONS = [
 ] as const;
 
 const PREVIEW_SERVICES: readonly { name: string; price: string; icon: Component }[] = [
-  { name: "Khám tổng quát", price: "Từ 350.000 ₫", icon: Stethoscope },
-  { name: "Khám Nhi khoa", price: "Từ 300.000 ₫", icon: Baby },
-  { name: "Siêu âm tổng quát", price: "Từ 420.000 ₫", icon: Activity }
+  { name: "Khám mắt tổng quát", price: "Từ 250.000 ₫", icon: Stethoscope },
+  { name: "Kiểm soát cận thị Ortho-K", price: "Từ 500.000 ₫", icon: Baby },
+  { name: "Chụp cắt lớp võng mạc OCT", price: "Từ 650.000 ₫", icon: Activity }
 ];
 
 const defaultBrandColors = {
@@ -89,9 +89,9 @@ const defaultBrandColors = {
 
 const pageState = ref<PageState>("loading");
 const pageMessage = ref<string | undefined>();
-const brandName = ref("Phòng khám Đa khoa An Tâm");
-const clinicDisplayName = ref("128 Nguyễn Thị Minh Khai, Quận 3, TP.HCM");
-const clinicDomain = ref("antam.clinicos.vn");
+const brandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
+const clinicDisplayName = ref("268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh");
+const clinicDomain = ref("thucphamthuytrang.site");
 const publishDialogOpen = ref(false);
 const savingAll = ref(false);
 const uploadingAssetKey = ref<AssetKey | null>(null);
@@ -352,9 +352,9 @@ async function loadSettings() {
     const snapshot = await websiteSettingsClient.loadWebsiteSettings();
     const settings = snapshot.settings;
     currentSettings.value = settings;
-    brandName.value = settings.seoMeta.title || "Phòng khám Đa khoa An Tâm";
-    clinicDisplayName.value = settings.seoMeta.description || mockTenant.clinicName;
-    clinicDomain.value = settings.customDomain || "antam.clinicos.vn";
+    brandName.value = settings.seoMeta.title || "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
+    clinicDisplayName.value = settings.seoMeta.description || "Chăm sóc thị lực toàn diện tại TP. Hồ Chí Minh";
+    clinicDomain.value = settings.customDomain || "thucphamthuytrang.site";
 
     brandColors.value = {
       primary: toEditableBrandColor("primary", settings.brandColors.primary),

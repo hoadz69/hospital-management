@@ -22,11 +22,13 @@ import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import { publicAuthLoginFormFields } from "../components/publicAuthLoginModel";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import { bookingRoutePath, homeRoutePath, patientDashboardRoutePath } from "../router/paths";
 import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { storeClinicAdminSession } from "../services/clinicAdminSession";
 import { storePatientSession } from "../services/patientSession";
 import { publicIdentityClient } from "../services/publicIdentityClient";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 type LoginMode = "patient" | "clinic-admin";
 
@@ -48,6 +50,7 @@ const resolvedTenantId = ref<string>(
 const authStatus = ref("");
 const authError = ref("");
 const isSubmitting = ref(false);
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 
 const tenantId = computed(() => readQueryValue(route.query.tenantId) ?? resolvedTenantId.value);
 const redirectTarget = computed(() => {
@@ -185,6 +188,12 @@ onMounted(async () => {
       // Giữ trạng thái an toàn nếu chưa cấu hình phòng khám
     }
   }
+  try {
+    const snapshot = await publicWebsiteClient.getWebsiteSnapshot();
+    clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
 });
 
 function readQueryValue(value: unknown): string | null {
@@ -210,7 +219,7 @@ function formatExpiry(expiresAtUtc: string): string {
         <span class="mobile-bar-icon" aria-hidden="true">
           <HeartPulse :size="17" :stroke-width="2" />
         </span>
-        <strong>Phòng khám Đa khoa An Tâm</strong>
+        <strong>{{ clinicBrandName }}</strong>
       </RouterLink>
       <RouterLink :to="homeRoutePath" class="mobile-bar-back">
         <ArrowLeft :size="14" :stroke-width="2.1" aria-hidden="true" />
@@ -228,7 +237,7 @@ function formatExpiry(expiresAtUtc: string): string {
         <span aria-hidden="true">
           <HeartPulse :size="20" :stroke-width="2" />
         </span>
-        <strong>Phòng khám Đa khoa An Tâm</strong>
+        <strong>{{ clinicBrandName }}</strong>
       </RouterLink>
 
       <div class="brand-copy">
@@ -327,7 +336,7 @@ function formatExpiry(expiresAtUtc: string): string {
                   :name="field.id"
                   :type="field.id === 'password' ? (showPassword ? 'text' : 'password') : field.type"
                   :autocomplete="field.autocomplete"
-                  :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@antamclinic.vn' : field.placeholder"
+                  :placeholder="activeMode === 'clinic-admin' && field.id === 'email' ? 'nhansu@thucphamthuytrang.site' : field.placeholder"
                   :class="{ 'has-toggle': field.id === 'password' }"
                   required
                   :disabled="isSubmitting"

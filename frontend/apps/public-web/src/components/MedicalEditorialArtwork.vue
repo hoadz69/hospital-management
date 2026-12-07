@@ -425,7 +425,7 @@ const preserveAspect = computed(() =>
         </text>
 
         <!-- Tuyến đường chính (viền + lòng đường trắng) -->
-        <!-- Đường Nguyễn Thị Minh Khai (ngang chéo nhẹ) -->
+        <!-- Đường Điện Biên Phủ (ngang chéo nhẹ) -->
         <path d="M-10 142L570 112" stroke="#CBD5E1" stroke-width="24" stroke-linecap="round" />
         <path d="M-10 142L570 112" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
         <path d="M-10 142L570 112" stroke="#0D9488" stroke-opacity="0.25" stroke-width="2" stroke-dasharray="8 8" />
@@ -451,7 +451,7 @@ const preserveAspect = computed(() =>
         <g>
           <rect x="24" y="114" width="120" height="20" rx="10" fill="#0F172A" fill-opacity="0.78" />
           <text x="84" y="128" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="600" font-family="Be Vietnam Pro, sans-serif">
-            Nguyễn Thị Minh Khai
+            Điện Biên Phủ
           </text>
         </g>
         <g>
@@ -487,7 +487,7 @@ const preserveAspect = computed(() =>
           <!-- Thẻ nổi tên vị trí -->
           <rect x="-74" y="-86" width="148" height="24" rx="12" fill="#0F172A" />
           <text x="0" y="-70" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Be Vietnam Pro, sans-serif">
-            128 Nguyễn Thị Minh Khai
+            268 Điện Biên Phủ
           </text>
         </g>
 

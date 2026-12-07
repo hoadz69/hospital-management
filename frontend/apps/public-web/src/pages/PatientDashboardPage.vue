@@ -25,6 +25,7 @@ import { RouterLink, useRouter } from "vue-router";
 import PatientMobileShell from "../components/PatientMobileShell.vue";
 import PatientPortalTopbar from "../components/PatientPortalTopbar.vue";
 import { createPatientMobileRefreshDraft } from "../components/patientMobileNavModel";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import {
   authLoginRoutePath,
   bookingRoutePath,
@@ -35,6 +36,7 @@ import {
 } from "../router/paths";
 import { getActivePatientPortalClient } from "../services/patientPortalClient";
 import { logoutPatientSession, readPatientSession } from "../services/patientSession";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 type PortalState = "loading" | "ready" | "error";
 
@@ -47,6 +49,7 @@ const livePatient = ref<Patient | null>(null);
 const liveAppointments = ref<PatientAppointmentHistory[]>([]);
 const liveLabResults = ref<PatientLabResult[]>([]);
 const liveMessages = ref<PatientMessageThread[]>([]);
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 const router = useRouter();
 
 const activeSession = computed(() => readPatientSession());
@@ -212,6 +215,14 @@ function formatViTimestamp(value: string): string {
 
 onMounted(() => {
   void loadDashboardData(false);
+  void publicWebsiteClient
+    .getWebsiteSnapshot()
+    .then((snapshot) => {
+      clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+    })
+    .catch(() => {
+      // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+    });
 });
 
 async function loadDashboardData(isManualRefresh = false) {
@@ -337,7 +348,7 @@ function logoutFromPatientPortal() {
               <span>Lịch hẹn sắp tới · {{ upcomingAppointment.status }}</span>
             </span>
             <h2 id="upcoming-title">{{ upcomingAppointment.service }}</h2>
-            <p>{{ upcomingAppointment.doctor }} · Phòng khám Đa khoa An Tâm</p>
+            <p>{{ upcomingAppointment.doctor }} · {{ clinicBrandName }}</p>
           </div>
           <div class="upcoming-right">
             <div class="appointment-time">

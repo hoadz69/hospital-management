@@ -5,10 +5,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PublicPageBreadcrumb from "../components/PublicPageBreadcrumb.vue";
 import { publicAuthVerifyOtpDigits } from "../components/publicAuthVerifyOtpModel";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import { bookingRoutePath, homeRoutePath, patientDashboardRoutePath } from "../router/paths";
 import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { publicIdentityClient } from "../services/publicIdentityClient";
 import { storePatientSession } from "../services/patientSession";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const router = useRouter();
@@ -48,6 +50,7 @@ const otpError = ref("");
 const isSubmitting = ref(false);
 const isResending = ref(false);
 const resendCooldown = ref(0);
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 let cooldownTimer: ReturnType<typeof setInterval> | null = null;
 
 const resolvedTenantId = ref<string>(
@@ -267,6 +270,12 @@ onMounted(async () => {
       // Giữ trạng thái an toàn
     }
   }
+  try {
+    const snapshot = await publicWebsiteClient.getWebsiteSnapshot();
+    clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
 });
 
 onBeforeUnmount(() => {
@@ -296,7 +305,7 @@ onBeforeUnmount(() => {
           <span aria-hidden="true">
             <HeartPulse :size="18" :stroke-width="2" />
           </span>
-          <strong>Phòng khám Đa khoa An Tâm</strong>
+          <strong>{{ clinicBrandName }}</strong>
         </RouterLink>
 
         <div class="otp-badge" aria-hidden="true">

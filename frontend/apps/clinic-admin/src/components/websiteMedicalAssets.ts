@@ -22,7 +22,7 @@ export type MedicalBannerPreset = {
 
 export const MEDICAL_LOGO_PRESETS: readonly MedicalLogoPreset[] = [
   { id: "heart", label: "Trái tim Y khoa", caption: "Đa khoa & Gia đình" },
-  { id: "cross", label: "Chữ thập An Tâm", caption: "Chuẩn bệnh viện" },
+  { id: "cross", label: "Chữ thập Nhãn khoa", caption: "Chuẩn bệnh viện" },
   { id: "stethoscope", label: "Ống nghe Đa khoa", caption: "Tận tâm chẩn đoán" },
   { id: "shield", label: "Lá chắn Sức khỏe", caption: "Bảo vệ toàn diện" }
 ] as const;
@@ -80,7 +80,7 @@ export function buildMedicalLogoCrestDataUri(
   presetId: MedicalLogoPresetId,
   primaryColor = "#0D9488",
   variant: "light" | "dark" = "light",
-  clinicName = "Phòng khám An Tâm"
+  clinicName = "Phòng Khám Mắt Ánh Sáng"
 ): string {
   const color = normalizeHex(primaryColor);
   const textColor = variant === "dark" ? "#F8FAFC" : "#0F172A";
@@ -125,7 +125,7 @@ export function buildMedicalFaviconDataUri(
  * Tạo ảnh chia sẻ mạng xã hội 1200x630 chuẩn y khoa làm mặc định hoặc fallback.
  */
 export function buildMedicalOgImageDataUri(
-  clinicName = "Phòng khám Đa khoa An Tâm",
+  clinicName = "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
   primaryColor = "#0D9488"
 ): string {
   const color = normalizeHex(primaryColor);

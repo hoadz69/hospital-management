@@ -8,9 +8,11 @@ import {
   publicAuthForgotPasswordField,
   publicAuthForgotPasswordSecurityNotes
 } from "../components/publicAuthForgotPasswordModel";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import { bookingRoutePath, homeRoutePath } from "../router/paths";
 import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { publicIdentityClient } from "../services/publicIdentityClient";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const email = ref("");
@@ -18,6 +20,7 @@ const resetStatus = ref("");
 const resetError = ref("");
 const isSubmitting = ref(false);
 const resetResponse = ref<PatientForgotPasswordResponse | null>(null);
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 const resolvedTenantId = ref<string>(
   (typeof route.query.tenantId === "string" ? route.query.tenantId.trim() : "")
     || import.meta.env.VITE_PUBLIC_TENANT_ID
@@ -75,6 +78,12 @@ onMounted(async () => {
       // Giữ trạng thái mặc định
     }
   }
+  try {
+    const snapshot = await publicWebsiteClient.getWebsiteSnapshot();
+    clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
 });
 </script>
 
@@ -97,7 +106,7 @@ onMounted(async () => {
           <span aria-hidden="true">
             <HeartPulse :size="18" :stroke-width="2" />
           </span>
-          <strong>Phòng khám Đa khoa An Tâm</strong>
+          <strong>{{ clinicBrandName }}</strong>
         </RouterLink>
 
         <div class="reset-badge" aria-hidden="true">

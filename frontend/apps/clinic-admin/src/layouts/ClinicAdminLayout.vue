@@ -12,14 +12,19 @@ import {
   X
 } from "lucide-vue-next";
 import { clinicAdminNavGroups, publicWebsitePreviewUrl } from "../components/clinicNavigation";
+import { clinicOperationsClient } from "../services/clinicOperationsClient";
 import { clinicRealtimeService } from "../services/clinicRealtimeService";
+import { websiteSettingsClient } from "../services/websiteSettingsClient";
 
 const route = useRoute();
 const sidebarOpen = ref(false);
 const websiteGroupExpanded = ref(true);
 const isBrowserOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
 
-const clinicDisplayName = "Phòng khám Đa khoa An Tâm";
+const DEFAULT_CLINIC_DISPLAY_NAME = "Phòng Khám Chuyên Khoa Mắt Ánh Sáng";
+const DEFAULT_CLINIC_DOMAIN = "thucphamthuytrang.site";
+const clinicDisplayName = ref(DEFAULT_CLINIC_DISPLAY_NAME);
+const clinicDomainLabel = ref(DEFAULT_CLINIC_DOMAIN);
 const topbarTitle = computed(() => route.meta.title ?? "Quản trị Phòng khám");
 const topbarSubtitle = computed(() => route.meta.subtitle ?? "");
 const isDashboardRoute = computed(() => route.path === "/dashboard");
@@ -71,8 +76,39 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
+function isPlaceholderBrandName(value: string | null | undefined): boolean {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return !normalized || normalized === "demo clinic" || normalized.includes("smoke clinic");
+}
+
+async function loadClinicIdentity() {
+  try {
+    const settingsRes = await clinicOperationsClient.getSystemSettings();
+    const loadedName = settingsRes.items.clinicInfo.clinicName;
+    if (!isPlaceholderBrandName(loadedName)) {
+      clinicDisplayName.value = loadedName.trim();
+    }
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
+
+  try {
+    const websiteRes = await websiteSettingsClient.loadWebsiteSettings();
+    if (clinicDisplayName.value === DEFAULT_CLINIC_DISPLAY_NAME && !isPlaceholderBrandName(websiteRes.settings.seoMeta.title)) {
+      clinicDisplayName.value = websiteRes.settings.seoMeta.title.trim();
+    }
+    const domain = websiteRes.settings.customDomain?.trim();
+    if (domain) {
+      clinicDomainLabel.value = domain;
+    }
+  } catch {
+    // Giữ tên miền mặc định thucphamthuytrang.site
+  }
+}
+
 onMounted(() => {
   void clinicRealtimeService.start();
+  void loadClinicIdentity();
   window.addEventListener("online", handleOnline);
   window.addEventListener("offline", handleOffline);
   window.addEventListener("keydown", handleKeydown);
@@ -133,7 +169,7 @@ watch(
         </span>
         <div class="brand-copy">
           <strong>Quản trị Phòng khám</strong>
-          <small>ClinicOS · Cổng vận hành</small>
+          <small>{{ clinicDomainLabel }}</small>
         </div>
         <button class="sidebar-close-btn" type="button" aria-label="Đóng danh mục" @click="closeSidebar">
           <X :size="18" />

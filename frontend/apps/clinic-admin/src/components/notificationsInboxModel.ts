@@ -86,7 +86,7 @@ export const notificationsInboxItems: NotificationInboxItem[] = [
   {
     id: "lab-record-ready",
     title: "Cập nhật hồ sơ bệnh án mới",
-    message: "BS. CKI Võ Thanh Tùng vừa hoàn tất kết quả điện tâm đồ và ký duyệt bệnh án cho bệnh nhân Lê Thị Hồng Nhung.",
+    message: "BS. CKII Nguyễn Minh Quang vừa hoàn tất kết quả chụp OCT võng mạc và ký duyệt bệnh án cho bệnh nhân Lê Thị Hồng Nhung.",
     timeAgo: "2 giờ trước",
     type: "booking",
     unread: false,
@@ -98,7 +98,7 @@ export const notificationsInboxItems: NotificationInboxItem[] = [
   {
     id: "domain-verified",
     title: "Kích hoạt tên miền & SSL thành công",
-    message: "Tên miền antam.clinicos.vn của Phòng khám Đa khoa An Tâm đã xác minh DNS và gia hạn chứng chỉ SSL an toàn.",
+    message: "Tên miền thucphamthuytrang.site của Phòng Khám Chuyên Khoa Mắt Ánh Sáng đã xác minh DNS và gia hạn chứng chỉ SSL an toàn.",
     timeAgo: "3 giờ trước",
     type: "alert",
     unread: false,

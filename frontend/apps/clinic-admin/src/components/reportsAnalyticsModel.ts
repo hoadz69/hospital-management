@@ -301,7 +301,7 @@ export function buildServiceShareData(
     appointments: [
       { id: "web", label: "Đặt lịch trực tuyến (Website)", baseCount: 540 },
       { id: "walkin", label: "Tiếp đón trực tiếp tại quầy", baseCount: 330 },
-      { id: "hotline", label: "Đặt qua tổng đài 1900 6868", baseCount: 218 },
+      { id: "hotline", label: "Đặt qua tổng đài 1900 8668", baseCount: 218 },
       { id: "followup", label: "Tái khám theo hẹn bác sĩ", baseCount: 112 },
       { id: "zalo", label: "Đặt qua Zalo OA", baseCount: 48 }
     ],

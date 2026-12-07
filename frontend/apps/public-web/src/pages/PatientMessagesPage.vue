@@ -229,7 +229,7 @@ async function submitFirstInquiry() {
       {
         id: `${newThreadId}-msg-2`,
         sender: "doctor",
-        body: "Đã tiếp nhận câu hỏi — Điều dưỡng & Bác sĩ trực sẽ phản hồi sớm nhất trong khung giờ làm việc. Với trường hợp khẩn cấp, anh/chị vui lòng gọi 115 hoặc hotline 1900 6868.",
+        body: "Đã tiếp nhận câu hỏi — Điều dưỡng & Bác sĩ trực sẽ phản hồi sớm nhất trong khung giờ làm việc. Với trường hợp khẩn cấp, anh/chị vui lòng gọi 115 hoặc hotline 1900 8668.",
         timestamp: nowTime
       }
     ]
@@ -432,7 +432,7 @@ function logoutFromPatientPortal() {
         </span>
         <p>
           <strong>Lưu ý an toàn y khoa:</strong> Tin nhắn chỉ dùng cho tư vấn không khẩn cấp. Nếu gặp dấu hiệu cấp cứu, vui lòng gọi ngay
-          <strong>115</strong> hoặc hotline phòng khám <strong>1900 6868</strong> (hỗ trợ 24/7).
+          <strong>115</strong> hoặc hotline phòng khám <strong>1900 8668</strong> (hỗ trợ 24/7).
         </p>
       </aside>
 

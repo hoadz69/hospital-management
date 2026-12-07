@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div>
                   <dt>Chuyên khoa</dt>
-                  <dd>{{ tenant.specialty || "Đa khoa" }}</dd>
+                  <dd>{{ tenant.specialty || "Chuyên khoa Mắt" }}</dd>
                 </div>
                 <div v-if="tenant.ownerName">
                   <dt>Chủ sở hữu</dt>

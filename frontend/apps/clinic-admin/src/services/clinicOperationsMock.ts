@@ -1150,12 +1150,12 @@ export function getMockDashboardOverview(): DashboardOverviewResponse {
 let mockSystemSettingsState: TenantSystemSettings = {
   tenantId: mockTenant.id,
   clinicInfo: {
-    clinicName: "Phòng khám Đa khoa Sài Gòn Q1",
+    clinicName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
     taxCode: "0314123456",
     licenseNumber: "SYT-HCM-2026-001",
-    address: "256 Trần Hưng Đạo, Phường Cô Giang, Q1, TP.HCM",
-    hotline: "1900 6688",
-    contactEmail: "contact@clinicos.vn"
+    address: "268 Điện Biên Phủ, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh",
+    hotline: "1900 8668",
+    contactEmail: "lienhe@thucphamthuytrang.site"
   },
   workingHours: [
     { id: "weekday", label: "Thứ 2 - Thứ 6", hours: "07:00 - 20:00", enabled: true },

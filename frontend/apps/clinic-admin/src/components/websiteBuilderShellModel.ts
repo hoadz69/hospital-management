@@ -57,7 +57,7 @@ export type BuilderConflictBannerState = {
 };
 
 export const builderTopbarState = {
-  clinicName: "Phòng khám Đa khoa An Tâm",
+  clinicName: "Phòng Khám Chuyên Khoa Mắt Ánh Sáng",
   statusLabel: "Bản nháp · đã lưu 12 giây trước",
   footerSavedLabel: "Tự động lưu lúc 14:32",
   conflictLabel: "Nhân sự khác đang chỉnh sửa Biểu ngữ đầu trang"

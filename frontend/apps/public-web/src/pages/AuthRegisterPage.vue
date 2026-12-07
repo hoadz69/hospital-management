@@ -18,9 +18,11 @@ import {
   publicAuthRegisterPlanChip,
   publicAuthRegisterTrustNotes
 } from "../components/publicAuthRegisterModel";
+import { resolveClinicBrandInfo } from "../components/publicEditorialV3Model";
 import { bookingRoutePath, homeRoutePath } from "../router/paths";
 import { extractApiErrorMessage, resolveAuthTenantId } from "../services/authTenantHelper";
 import { publicIdentityClient } from "../services/publicIdentityClient";
+import { publicWebsiteClient } from "../services/publicWebsiteClient";
 
 const route = useRoute();
 const formValues = ref<Record<string, string>>({
@@ -37,6 +39,7 @@ const registerStatus = ref("");
 const registerError = ref("");
 const isSubmitting = ref(false);
 const registerResult = ref<PatientRegisterResponse | null>(null);
+const clinicBrandName = ref("Phòng Khám Chuyên Khoa Mắt Ánh Sáng");
 const resolvedTenantId = ref<string>(
   (typeof route.query.tenantId === "string" ? route.query.tenantId.trim() : "")
     || import.meta.env.VITE_PUBLIC_TENANT_ID
@@ -141,6 +144,12 @@ onMounted(async () => {
       // Giữ trạng thái an toàn
     }
   }
+  try {
+    const snapshot = await publicWebsiteClient.getWebsiteSnapshot();
+    clinicBrandName.value = resolveClinicBrandInfo(snapshot.data.settings).brandName;
+  } catch {
+    // Giữ tên mặc định Phòng Khám Chuyên Khoa Mắt Ánh Sáng
+  }
 });
 </script>
 
@@ -152,7 +161,7 @@ onMounted(async () => {
         <span class="mobile-bar-icon" aria-hidden="true">
           <HeartPulse :size="17" :stroke-width="2" />
         </span>
-        <strong>Phòng khám Đa khoa An Tâm</strong>
+        <strong>{{ clinicBrandName }}</strong>
       </RouterLink>
       <RouterLink :to="homeRoutePath" class="mobile-bar-back">
         <ArrowLeft :size="14" :stroke-width="2.1" aria-hidden="true" />
@@ -166,7 +175,7 @@ onMounted(async () => {
         <span aria-hidden="true">
           <HeartPulse :size="20" :stroke-width="2" />
         </span>
-        <strong>Phòng khám Đa khoa An Tâm</strong>
+        <strong>{{ clinicBrandName }}</strong>
       </RouterLink>
 
       <div class="brand-copy">
