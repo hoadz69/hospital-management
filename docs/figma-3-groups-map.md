@@ -151,6 +151,11 @@
 
 ## Kiểm Chứng Tự Động & Thực Thi
 
-- **Số lượng đối chiếu:** `33 + 29 + 22 + 11 = 95 / 95` frames (0 thiếu, 0 trùng lặp).
+- **Số lượng đối chiếu:** `33 + 29 + 22 + 11 = 95 / 95` frames (0 thiếu, 0 trùng lặp, **0 frame `(wireframe)` còn sót**, **0 chồng lấn**).
 - **Đồng bộ Medical Teal (`#0F766E` / `#0D9488`) & Tiếng Việt trên 7 frame đại diện:** `68:2`, `81:2`, `244:2`, `348:2`, `119:2`, `83:2`, `350:166` (cộng `66:2` Design Tokens).
 - **Trạng thái thực thi (Slice 1 — 2026-12-07):** **ĐÃ HOÀN TẤT & CHỤP ẢNH KIỂM CHỨNG (`get_screenshot`)**. Đã chạy [reorganize-figma-3-groups.js](file:///d:/project/hospital-management/scripts/figma/reorganize-figma-3-groups.js) (Pass 1: `216` colorUpdates + `22` textUpdates) + Pass 2 tinh chỉnh sâu (`112` mutations, `0` lỗi, `0` cảnh báo) qua `use_figma` trên file `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2` (Page `0:1` & `36:2` bảo toàn nguyên vẹn). Đã xác nhận trực quan toàn cảnh 4 Section (`373:4`, `373:11`, `373:18`, `373:25`) và 7 frame chủ đạo (`68:2`, `81:2`, `244:2`, `348:2`, `83:2`, `119:2`, `350:166`) + `66:2`.
+- **Trạng thái nâng cấp Hi-Fi toàn bộ 23 frame `(wireframe)` (Slice 13 — 2026-12-07):** **ĐÃ HOÀN TẤT 23/23 FRAMES (95/95 HI-FI MEDICAL TEAL) & XÁC NHẬN TRỰC QUAN (`get_screenshot`)**.
+  - **14 frame Clinic Admin (`373:11`):** `121:2`, `121:433`, `122:2`, `122:81`, `122:279`, `123:171`, `122:377`, `123:2`, `123:251`, `123:398`, `123:490`, `123:594`, `121:167`, `121:340`.
+  - **2 frame Owner Admin (`373:18`):** `126:2`, `126:173`.
+  - **7 frame phụ trợ (`373:4` & `373:25`):** `109:122`, `109:144`, `109:168`, `109:251`, `128:2`, `128:84`, `128:178`.
+  - **Audit tự động + Visual Polish:** `2.024` text nodes 100% `Be Vietnam Pro`, `0` từ cấm (`wireframe`/`Starter`/`Growth`/`Premium`/`V3`/`ActionDraft`/`MongoDB`), `0` ảnh bitmap phẳng (100% editable auto-layout/vector + biểu đồ Donut `arcData` native), `0` text cắt/tràn sau lượt polish (`textAutoResize = "HEIGHT"` cho 371 text nodes), `0` chồng lấn trong 4 Section; Page `0:1` & `36:2` nguyên vẹn 100%.
