@@ -44,61 +44,15 @@ const emit = defineEmits<{
 
 const selectedFilter = ref<DnsFilterKey>("all");
 
-const fallbackRows: DomainDnsRetryRow[] = [
-  {
-    id: "dns-phongkham-q1",
-    domainName: "phongkham-q1.net",
-    tenantSlug: "clinic-saigon-q1",
-    recordType: "TXT",
-    host: "_clinicos.phongkham-q1.net",
-    issue: "Bản ghi TXT chưa khớp",
-    lastCheck: "2 phút trước",
-    status: "failed",
-    selected: true,
-    expanded: true,
-    expected: "clinicos-tenant-verify=8a7f3e2c",
-    actual: "clinicos-tenant-verify=8a7f3e2c-OLD-2025"
-  },
-  {
-    id: "dns-hongduc",
-    domainName: "hongduc-obgyn.com.vn",
-    tenantSlug: "hongduc-obgyn",
-    recordType: "CNAME",
-    host: "www.hongduc-obgyn.com.vn",
-    issue: "Chưa tìm thấy bản ghi TXT",
-    lastCheck: "2 phút trước",
-    status: "pending",
-    selected: true
-  },
-  {
-    id: "dns-phuongmai",
-    domainName: "phuongmaiclinic.com",
-    tenantSlug: "phuong-mai-clinic",
-    recordType: "CNAME",
-    host: "phuongmaiclinic.com",
-    issue: "Hết thời gian phản hồi DNS",
-    lastCheck: "2 phút trước",
-    status: "propagating",
-    selected: true
-  },
-  {
-    id: "dns-saigonkids",
-    domainName: "saigonkidsclinic.vn",
-    tenantSlug: "saigon-kids",
-    recordType: "TXT",
-    host: "_acme-challenge.saigonkidsclinic.vn",
-    issue: "Lỗi xác thực chứng chỉ",
-    lastCheck: "2 phút trước",
-    status: "failed"
-  }
-];
-
 const displayRows = computed(() => {
   if (props.state === "empty") {
     return [];
   }
-  return props.rows.length > 0 ? props.rows : fallbackRows;
+  return props.rows;
 });
+const isHealthyEmpty = computed(
+  () => props.state === "empty" || (props.state === "ready" && displayRows.value.length === 0)
+);
 const filteredRows = computed(() => {
   if (selectedFilter.value === "all") {
     return displayRows.value;
@@ -220,7 +174,7 @@ function emitBulkRetry() {
       />
     </div>
 
-    <div v-if="state === 'empty'" class="healthy-empty-card" role="status">
+    <div v-if="isHealthyEmpty" class="healthy-empty-card" role="status">
       <span class="healthy-empty-icon" aria-hidden="true">
         <CheckCircle2 :size="22" :stroke-width="2" />
       </span>
@@ -242,7 +196,7 @@ function emitBulkRetry() {
       </template>
     </StatePanel>
 
-    <div v-if="state !== 'loading' && state !== 'empty'" class="dns-table-scroll">
+    <div v-if="state !== 'loading' && !isHealthyEmpty" class="dns-table-scroll">
       <div class="dns-table" role="table" aria-label="Danh sách bản ghi DNS cần xác minh lại">
         <div class="dns-table-head" role="row">
           <span></span>

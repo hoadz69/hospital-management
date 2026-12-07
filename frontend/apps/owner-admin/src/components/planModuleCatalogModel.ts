@@ -4,6 +4,7 @@ import type {
   OwnerTenantPlanAssignment,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
+import { formatPlanLabel } from "../services/labels";
 
 export type BulkChangeTargetPlanState = {
   selectedCount: number;
@@ -70,7 +71,7 @@ export function getBulkChangeTargetPlanState(assignments: OwnerTenantPlanAssignm
     changedCount,
     targetPlan,
     canSubmit: targetPlan !== null,
-    message: `${changedCount}/${selected.length} phòng khám sẽ chuyển sang gói ${targetPlan ?? "mới"} từ kỳ gia hạn tiếp theo.`
+    message: `${changedCount}/${selected.length} phòng khám sẽ chuyển sang ${targetPlan ? formatPlanLabel(targetPlan) : "gói mới"} từ kỳ gia hạn tiếp theo.`
   };
 }
 

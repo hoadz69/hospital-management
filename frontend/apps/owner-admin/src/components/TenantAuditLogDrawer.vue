@@ -2,6 +2,7 @@
 import { AppButton, StatePanel, StatusPill, useFocusTrap } from "@clinic-saas/ui";
 import { X } from "lucide-vue-next";
 import { computed, nextTick, ref, watch } from "vue";
+import { formatActorLabel } from "../services/labels";
 
 export type TenantAuditEventType = "lifecycle" | "domain" | "plan" | "mock";
 export type TenantAuditEvent = {
@@ -171,7 +172,7 @@ watch(
             <span>Người thực hiện</span>
             <select v-model="actorFilter">
               <option v-for="actor in actorOptions" :key="actor" :value="actor">
-                {{ actor === "all" ? "Tất cả" : actor }}
+                {{ actor === "all" ? "Tất cả" : formatActorLabel(actor) }}
               </option>
             </select>
           </label>
@@ -224,7 +225,7 @@ watch(
               <h3>{{ event.title }}</h3>
               <p>{{ event.detail }}</p>
               <div class="event-meta">
-                <span>{{ event.actor }}</span>
+                <span>{{ formatActorLabel(event.actor) }}</span>
                 <span v-for="item in event.metadata" :key="item">{{ item }}</span>
               </div>
             </article>
@@ -281,9 +282,10 @@ watch(
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -291,6 +293,7 @@ watch(
   margin-top: var(--space-1);
   color: var(--color-text-primary);
   font-size: 22px;
+  font-weight: 700;
   line-height: 28px;
 }
 
@@ -299,18 +302,20 @@ watch(
   margin-top: var(--space-1);
   color: var(--color-text-secondary);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .close-button {
   width: 36px;
   height: 36px;
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-input);
   background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-weight: 900;
+  font-weight: 600;
 }
 
 .audit-toolbar {
@@ -328,21 +333,29 @@ watch(
 .audit-toolbar span {
   color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .audit-toolbar select {
   width: 100%;
-  min-height: 38px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  min-height: 40px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-elevated);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 600;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.audit-toolbar select:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .audit-toolbar select:focus-visible,

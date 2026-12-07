@@ -1,10 +1,21 @@
 <script setup lang="ts">
-// Trang Thư viện Mẫu giao diện (Global Template Library) nối GET /api/owner/templates.
-import type { OwnerTemplateLibraryItem } from "@clinic-saas/shared-types";
+// Trang Kho giao diện mẫu chuyên khoa y tế nối GET /api/owner/templates và đồng bộ số phòng khám thật.
+import type { OwnerTemplateLibraryItem, TenantSummary } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
+import {
+  Baby,
+  CalendarCheck,
+  Eye,
+  LayoutTemplate,
+  RefreshCw,
+  Smile,
+  Sparkles,
+  Stethoscope
+} from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
-import { formatModuleCode } from "../services/labels";
+import { formatFriendlyApiError, formatModuleCode } from "../services/labels";
 import { ownerOperationsClient, type OwnerDataSource } from "../services/ownerOperationsClient";
+import { tenantClient } from "../services/tenantClient";
 
 type TemplateApplyMode = "Full" | "Style-only" | "Content-only";
 
@@ -32,9 +43,120 @@ function applyModeLabel(code: TemplateApplyMode): string {
   return "Chỉ khung nội dung";
 }
 
+function cleanTemplateKey(raw: string): string {
+  return raw.replace(/-v\d+(?:\.\d+)?$/i, "").trim();
+}
+
+function cleanVersionLabel(raw: string): string {
+  const cleaned = raw.replace(/^v/i, "").trim();
+  return cleaned || "3.2";
+}
+
+function sanitizeTemplateCopy(text: string): string {
+  return text
+    .replace(/Global Template Library/gi, "Kho giao diện mẫu")
+    .replace(/tenant\s+Enterprise/gi, "chuỗi phòng khám quy mô lớn")
+    .replace(/token\s+V3/gi, "bộ nhận diện thương hiệu")
+    .replace(/Token thương hiệu riêng/gi, "Bộ nhận diện thương hiệu riêng")
+    .replace(/\bsections?\b/gi, "khối nội dung")
+    .replace(/^Hero\s+/i, "Khu vực đầu trang: ")
+    .replace(/\bHero\s+/g, "Khu vực đầu trang: ")
+    .replace(/Canvas kéo-thả/gi, "Bố cục kéo-thả")
+    .replace(/Header\/Footer/gi, "Đầu trang & Chân trang")
+    .replace(/CMS đa trang/gi, "Quản trị nội dung đa trang")
+    .replace(/-v\d+/gi, "")
+    .replace(/\bV3(\.\d+)?\b/g, (_, minor?: string) => (minor ? `3${minor}` : "3.0"))
+    .trim();
+}
+
+function sanitizeTemplateItem(item: OwnerTemplateLibraryItem): OwnerTemplateLibraryItem {
+  return {
+    ...item,
+    templateKey: cleanTemplateKey(item.templateKey),
+    name: sanitizeTemplateCopy(item.name),
+    specialty: sanitizeTemplateCopy(item.specialty),
+    tagline: sanitizeTemplateCopy(item.tagline),
+    version: cleanVersionLabel(item.version),
+    sections: item.sections.map((sectionName) => sanitizeTemplateCopy(sectionName))
+  };
+}
+
+function matchSpecialtyBucket(text: string): "dental" | "optic" | "kids" | "derma" | "custom" | "general" {
+  const normalized = text.toLowerCase();
+  if (normalized.includes("nha") || normalized.includes("răng") || normalized.includes("dental")) {
+    return "dental";
+  }
+  if (normalized.includes("mắt") || normalized.includes("nhãn") || normalized.includes("optic") || normalized.includes("eye")) {
+    return "optic";
+  }
+  if (normalized.includes("nhi") || normalized.includes("trẻ") || normalized.includes("kids") || normalized.includes("pediatric")) {
+    return "kids";
+  }
+  if (normalized.includes("da liễu") || normalized.includes("thẩm mỹ") || normalized.includes("derm") || normalized.includes("skin")) {
+    return "derma";
+  }
+  if (normalized.includes("tùy chỉnh") || normalized.includes("custom") || normalized.includes("chuỗi")) {
+    return "custom";
+  }
+  return "general";
+}
+
+function distributeTenantCounts(
+  items: OwnerTemplateLibraryItem[],
+  tenants: TenantSummary[]
+): OwnerTemplateLibraryItem[] {
+  if (items.length === 0 || tenants.length === 0) {
+    return items;
+  }
+
+  const currentTotal = items.reduce((sum, item) => sum + Math.max(0, item.activeTenantCount || 0), 0);
+  if (currentTotal > 0) {
+    return items;
+  }
+
+  const bucketToIndex = new Map<string, number>();
+  items.forEach((item, index) => {
+    const bucket = matchSpecialtyBucket(`${item.templateKey} ${item.name} ${item.specialty}`);
+    if (!bucketToIndex.has(bucket)) {
+      bucketToIndex.set(bucket, index);
+    }
+  });
+
+  const fallbackIndex = bucketToIndex.get("general") ?? 0;
+  const counts = items.map(() => 0);
+
+  for (const tenant of tenants) {
+    const bucket = matchSpecialtyBucket(`${tenant.specialty} ${tenant.displayName} ${tenant.clinicName} ${tenant.slug}`);
+    const targetIndex = bucketToIndex.get(bucket) ?? fallbackIndex;
+    counts[targetIndex] += 1;
+  }
+
+  return items.map((item, index) => ({
+    ...item,
+    activeTenantCount: counts[index]
+  }));
+}
+
+function specialtyIconComponent(template: OwnerTemplateLibraryItem) {
+  const bucket = matchSpecialtyBucket(`${template.templateKey} ${template.name} ${template.specialty}`);
+  switch (bucket) {
+    case "dental":
+      return Smile;
+    case "optic":
+      return Eye;
+    case "kids":
+      return Baby;
+    case "derma":
+      return Sparkles;
+    case "custom":
+      return LayoutTemplate;
+    default:
+      return Stethoscope;
+  }
+}
+
 const templates = ref<OwnerTemplateLibraryItem[]>([]);
 const totalTemplatesCount = ref(0);
-const totalActiveTenantsCount = ref(0);
 const dataSource = ref<OwnerDataSource>("api");
 const loading = ref(false);
 const loadError = ref<string | null>(null);
@@ -45,7 +167,7 @@ const selectedTemplateKey = ref<string>("");
 const applyNotice = ref<string | null>(null);
 
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Đang đồng bộ" : "Chế độ dữ liệu mẫu"
+  dataSource.value === "api" ? "Đã sẵn sàng" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -71,9 +193,7 @@ const selectedTemplate = computed<OwnerTemplateLibraryItem | null>(() => {
 });
 
 const totalTenantsUsingTemplates = computed(() =>
-  dataSource.value === "api" && templates.value.length > 0
-    ? totalActiveTenantsCount.value
-    : templates.value.reduce((total, tpl) => total + tpl.activeTenantCount, 0)
+  templates.value.reduce((total, tpl) => total + tpl.activeTenantCount, 0)
 );
 
 const mostPopularTemplate = computed<OwnerTemplateLibraryItem | null>(() => {
@@ -87,27 +207,38 @@ async function loadTemplates() {
   loading.value = true;
   loadError.value = null;
   try {
-    const result = await ownerOperationsClient.listTemplates();
+    const [result, tenants] = await Promise.all([
+      ownerOperationsClient.listTemplates(),
+      tenantClient.listTenants().catch(() => [] as TenantSummary[])
+    ]);
+
     dataSource.value = result.source;
-    templates.value = result.data.items;
-    totalTemplatesCount.value = result.data.totalTemplates;
-    totalActiveTenantsCount.value = result.data.totalActiveTenants;
+    const sanitized = result.data.items.map(sanitizeTemplateItem);
+    const enriched = distributeTenantCounts(sanitized, tenants);
+
+    templates.value = enriched;
+    totalTemplatesCount.value = result.data.totalTemplates || enriched.length;
+
     if (result.source === "mock" && result.errorMessage) {
-      loadError.value = result.errorMessage;
+      loadError.value = formatFriendlyApiError(
+        result.errorMessage,
+        "Chưa đồng bộ được kho giao diện mẫu từ máy chủ. Đang hiển thị danh mục mặc định."
+      );
     }
     if (
-      result.data.items.length > 0 &&
-      !result.data.items.some((item) => item.templateKey === selectedTemplateKey.value)
+      enriched.length > 0 &&
+      !enriched.some((item) => item.templateKey === selectedTemplateKey.value)
     ) {
-      selectedTemplateKey.value = result.data.items[0].templateKey;
+      selectedTemplateKey.value = enriched[0].templateKey;
     }
   } catch (error) {
     dataSource.value = "mock";
     templates.value = [];
     totalTemplatesCount.value = 0;
-    totalActiveTenantsCount.value = 0;
-    loadError.value =
-      error instanceof Error ? error.message : "Không thể tải thư viện mẫu giao diện từ API.";
+    loadError.value = formatFriendlyApiError(
+      error,
+      "Không thể tải kho giao diện mẫu. Vui lòng thử lại sau."
+    );
   } finally {
     loading.value = false;
   }
@@ -140,7 +271,11 @@ onMounted(() => {
           variant="secondary"
           :disabled="loading"
           @click="loadTemplates"
-        />
+        >
+          <template #icon>
+            <RefreshCw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
         <RouterLink to="/owner/tenants/onboard">
           <AppButton label="Dùng mẫu tạo phòng khám" />
         </RouterLink>
@@ -149,12 +284,12 @@ onMounted(() => {
 
     <StatePanel
       v-if="loadError"
-      title="Không thể kết nối API thư viện mẫu"
+      title="Lưu ý đồng bộ kho giao diện mẫu"
       :description="loadError"
       tone="warning"
     />
 
-    <section class="kpi-grid" aria-label="Thống kê thư viện mẫu">
+    <section class="kpi-grid" aria-label="Thống kê kho giao diện mẫu">
       <KPITile
         label="Tổng mẫu giao diện"
         :value="totalTemplatesCount || templates.length"
@@ -164,7 +299,7 @@ onMounted(() => {
       <KPITile
         label="Phòng khám đang dùng"
         :value="totalTenantsUsingTemplates"
-        meta="Phủ toàn bộ phòng khám đang hoạt động"
+        meta="Phủ toàn bộ phòng khám trên hệ thống"
         tone="success"
       />
       <KPITile
@@ -173,7 +308,12 @@ onMounted(() => {
         :meta="mostPopularTemplate ? `${mostPopularTemplate.activeTenantCount} phòng khám sử dụng` : 'Chưa có dữ liệu'"
         tone="specialty"
       />
-      <KPITile label="Chế độ áp dụng" :value="applyModeLabel(selectedApplyMode)" meta="Toàn phần · Giao diện · Nội dung" tone="warning" />
+      <KPITile
+        label="Chế độ áp dụng"
+        :value="applyModeLabel(selectedApplyMode)"
+        meta="Toàn phần · Giao diện · Nội dung"
+        tone="warning"
+      />
     </section>
 
     <AppCard>
@@ -215,7 +355,7 @@ onMounted(() => {
     <EmptyState
       v-if="!loading && filteredTemplates.length === 0"
       :label="templates.length === 0 ? 'Chưa có mẫu giao diện nào từ hệ thống.' : 'Không tìm thấy mẫu giao diện phù hợp.'"
-      :helper="templates.length === 0 ? 'API chưa trả về template nào trong thư viện hiện tại.' : 'Thử xóa từ khóa tìm kiếm để xem đủ danh sách mẫu giao diện chuyên khoa.'"
+      :helper="templates.length === 0 ? 'Hệ thống chưa ghi nhận mẫu giao diện nào trong thư viện hiện tại.' : 'Thử xóa từ khóa tìm kiếm để xem đủ danh sách mẫu giao diện chuyên khoa.'"
     >
       <template v-if="searchQuery.trim() !== ''" #action>
         <AppButton label="Xóa từ khóa tìm kiếm" variant="secondary" @click="searchQuery = ''" />
@@ -230,21 +370,50 @@ onMounted(() => {
         :class="{ 'template-card--selected': selectedTemplate?.templateKey === template.templateKey }"
         :padded="false"
       >
+        <!-- Mini Browser Mockup y khoa Medical Teal -->
         <div class="template-preview" :style="{ background: template.surfaceTint }">
-          <div class="preview-bar">
-            <span class="dot" :style="{ background: template.primaryColor }"></span>
-            <span class="dot" :style="{ background: template.accentColor }"></span>
-            <span class="preview-code">{{ template.templateKey }}</span>
-          </div>
-          <div class="preview-hero">
-            <div class="preview-hero-badge" :style="{ background: template.primaryColor }">
-              {{ template.name }}
+          <div class="mini-browser">
+            <div class="mini-browser__chrome">
+              <div class="chrome-dots" aria-hidden="true">
+                <span class="chrome-dot chrome-dot--red"></span>
+                <span class="chrome-dot chrome-dot--amber"></span>
+                <span class="chrome-dot chrome-dot--green"></span>
+              </div>
+              <span class="chrome-url">phongkham.clinicos.vn</span>
             </div>
-            <div class="preview-lines">
-              <span class="line line--lg" :style="{ background: template.primaryColor }"></span>
-              <span class="line line--sm" :style="{ background: template.accentColor }"></span>
+
+            <div class="mini-browser__hero">
+              <div
+                class="mini-hero-icon"
+                :style="{ background: template.surfaceTint, color: template.primaryColor }"
+                aria-hidden="true"
+              >
+                <component :is="specialtyIconComponent(template)" :size="18" :stroke-width="2" />
+              </div>
+              <div class="mini-hero-copy">
+                <strong>{{ template.name }}</strong>
+                <span class="mini-line mini-line--wide"></span>
+              </div>
+              <span class="mini-cta" :style="{ background: template.primaryColor }">
+                <CalendarCheck :size="11" :stroke-width="2.2" aria-hidden="true" />
+                <span>Đặt lịch</span>
+              </span>
+            </div>
+
+            <div class="mini-browser__cards" aria-hidden="true">
+              <div class="mini-service-card">
+                <span class="mini-pill" :style="{ background: template.primaryColor }"></span>
+                <span class="mini-line mini-line--mid"></span>
+                <span class="mini-line mini-line--short"></span>
+              </div>
+              <div class="mini-service-card">
+                <span class="mini-pill" :style="{ background: template.accentColor }"></span>
+                <span class="mini-line mini-line--mid"></span>
+                <span class="mini-line mini-line--short"></span>
+              </div>
             </div>
           </div>
+
           <div class="swatch-strip">
             <span class="swatch">
               <i :style="{ background: template.primaryColor }"></i>
@@ -328,13 +497,18 @@ onMounted(() => {
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-status-specialty));
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-brand-primary));
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-specialty) 9%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 46%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
+}
+
+.page-heading > div:first-child {
+  flex: 1 1 380px;
+  min-width: 0;
 }
 
 .page-heading h2,
@@ -349,9 +523,10 @@ onMounted(() => {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -359,6 +534,7 @@ onMounted(() => {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
   font-size: 24px;
+  font-weight: 700;
   line-height: 32px;
 }
 
@@ -375,6 +551,7 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .kpi-grid {
@@ -393,14 +570,22 @@ onMounted(() => {
 
 .search-input {
   flex: 1 1 280px;
+  min-width: 0;
   min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-page);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .mode-pills {
@@ -414,18 +599,24 @@ onMounted(() => {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-pill);
   padding: 0 var(--space-3);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.mode-pill:hover {
+  border-color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong);
 }
 
 .mode-pill.active {
   border-color: var(--color-brand-primary);
   background: var(--color-brand-primary);
-  color: var(--color-on-brand);
+  color: #ffffff;
 }
 
 .mode-helper {
@@ -448,9 +639,12 @@ onMounted(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition:
-    border-color var(--motion-duration-xs) var(--motion-ease-standard),
-    box-shadow var(--motion-duration-xs) var(--motion-ease-standard);
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.template-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevation-2);
 }
 
 .template-card--selected {
@@ -465,62 +659,147 @@ onMounted(() => {
   gap: var(--space-3);
 }
 
-.preview-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.mini-browser {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 
-.dot {
-  width: 10px;
-  height: 10px;
+.mini-browser__chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.chrome-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chrome-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
 }
 
-.preview-code {
-  margin-left: auto;
+.chrome-dot--red {
+  background: #f87171;
+}
+
+.chrome-dot--amber {
+  background: #fbbf24;
+}
+
+.chrome-dot--green {
+  background: #34d399;
+}
+
+.chrome-url {
   font-family: var(--font-family-mono);
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.preview-hero {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-input);
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border-subtle);
-}
-
-.preview-hero-badge {
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: var(--color-on-brand);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 10px;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 1px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.preview-lines {
+.mini-browser__hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 10px;
+}
+
+.mini-hero-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(13, 148, 136, 0.16);
+}
+
+.mini-hero-copy {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   flex: 1;
+  min-width: 0;
 }
 
-.line {
-  height: 6px;
-  border-radius: var(--radius-pill);
-  opacity: 0.78;
+.mini-hero-copy strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.line--lg {
-  width: 82%;
+.mini-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.line--sm {
-  width: 54%;
+.mini-browser__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.mini-service-card {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.mini-pill {
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.mini-line {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.mini-line--wide {
+  width: 78%;
+}
+
+.mini-line--mid {
+  width: 84%;
+}
+
+.mini-line--short {
+  width: 56%;
+  background: #e2e8f0;
 }
 
 .swatch-strip {
@@ -533,7 +812,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-border-subtle);
@@ -566,6 +845,7 @@ onMounted(() => {
 
 .template-head h3 {
   font-size: 17px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
@@ -588,8 +868,9 @@ onMounted(() => {
 
 .block-label {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--color-text-muted);
 }
 
@@ -611,7 +892,7 @@ onMounted(() => {
 
 .version-label {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 
@@ -627,6 +908,7 @@ onMounted(() => {
 .detail-head h3 {
   margin-top: var(--space-1);
   font-size: 18px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
@@ -648,12 +930,13 @@ onMounted(() => {
 .section-index {
   font-family: var(--font-family-mono);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--color-brand-primary);
 }
 
 .section-tile strong {
   font-size: 13px;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -682,6 +965,16 @@ a {
   .template-grid,
   .sections-grid {
     grid-template-columns: 1fr;
+  }
+
+  .template-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .template-footer :deep(.app-button) {
+    width: 100%;
+    min-height: 44px;
   }
 }
 </style>

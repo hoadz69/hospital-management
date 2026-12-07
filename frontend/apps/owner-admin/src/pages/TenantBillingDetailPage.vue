@@ -16,10 +16,11 @@ import type {
   OwnerBillingRefundLedger,
   OwnerBillingRefundLedgerSummary,
   OwnerBillingUsageDetail,
+  TenantDetail,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
-import { ArrowLeft, ChevronRight } from "lucide-vue-next";
+import { ArrowLeft, ArrowRight, ChevronRight, CreditCard, RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import {
   buildTenantBillingDetailFromContract,
@@ -27,7 +28,7 @@ import {
   type TenantBillingDetail,
   type TenantInvoiceStatus
 } from "../components/tenantBillingDetailModel";
-import { formatVnd } from "../services/labels";
+import { formatActorLabel, formatFriendlyApiError, formatPlanLabel, formatVnd } from "../services/labels";
 import { ownerBillingClient } from "../services/ownerBillingClient";
 import { tenantClient } from "../services/tenantClient";
 
@@ -38,6 +39,8 @@ const props = defineProps<{
 const activeTab = ref<TenantBillingTab>("Invoices");
 const loading = ref(false);
 const error = ref<string | null>(null);
+const tenantInfo = ref<TenantDetail | null>(null);
+const billingNotInitialized = ref(false);
 const tenantBilling = ref<TenantBillingDetail>();
 const actionStatus = ref("Đang tải dữ liệu hóa đơn và lịch sử thanh toán của phòng khám...");
 const actionLoading = ref<OwnerBillingOperationType | null>(null);
@@ -48,6 +51,7 @@ const operationError = ref<string | null>(null);
 const operationSummary = ref<OwnerBillingOperationSummary | null>(null);
 const operationSummaryLoading = ref(false);
 const operationSummaryError = ref<string | null>(null);
+const operationSummarySyncing = ref(false);
 const operationStatusFilter = ref<OwnerBillingOperation["status"] | "all">("all");
 const operationTypeFilter = ref<OwnerBillingOperationType | "all">("all");
 const selectedOperation = ref<OwnerBillingOperation | null>(null);
@@ -92,6 +96,7 @@ const refundLedgerError = ref<string | null>(null);
 const refundLedgerSummary = ref<OwnerBillingRefundLedgerSummary | null>(null);
 const refundLedgerSummaryLoading = ref(false);
 const refundLedgerSummaryError = ref<string | null>(null);
+const refundLedgerSummarySyncing = ref(false);
 const refundLedgerStatusFilter = ref<OwnerBillingRefundLedger["status"] | "all">("all");
 const selectedRefundLedger = ref<OwnerBillingRefundLedger | null>(null);
 const selectedRefundLedgerLoading = ref(false);
@@ -103,6 +108,7 @@ const refundProviderOutboxStatusFilter = ref<OwnerBillingRefundProviderOutbox["s
 const refundProviderOutboxSummary = ref<OwnerBillingRefundProviderOutboxSummary | null>(null);
 const refundProviderOutboxSummaryLoading = ref(false);
 const refundProviderOutboxSummaryError = ref<string | null>(null);
+const refundProviderOutboxSummarySyncing = ref(false);
 const selectedRefundProviderOutbox = ref<OwnerBillingRefundProviderOutboxDetail | null>(null);
 const selectedRefundProviderOutboxLoading = ref(false);
 const selectedRefundProviderOutboxError = ref<string | null>(null);
@@ -110,6 +116,53 @@ const retryingRefundProviderOutboxId = ref<string | null>(null);
 const cancellingRefundProviderOutboxId = ref<string | null>(null);
 
 const billing = computed(() => tenantBilling.value);
+const hasAdvancedSyncing = computed(
+  () =>
+    operationSummarySyncing.value ||
+    refundLedgerSummarySyncing.value ||
+    refundProviderOutboxSummarySyncing.value
+);
+const displayTenantName = computed(() => {
+  if (tenantBilling.value?.tenantName) {
+    return tenantBilling.value.tenantName;
+  }
+  if (tenantInfo.value?.displayName || tenantInfo.value?.clinicName) {
+    return tenantInfo.value.displayName || tenantInfo.value.clinicName;
+  }
+  return loading.value ? "Đang tải hồ sơ phòng khám..." : "Hồ sơ phòng khám";
+});
+
+function extractErrorText(caught: unknown): string {
+  if (caught instanceof Error) return caught.message;
+  if (typeof caught === "string") return caught;
+  if (typeof caught === "object" && caught !== null && "message" in caught) {
+    return String((caught as { message?: unknown }).message ?? "");
+  }
+  return "";
+}
+
+function isHttp404Error(caught: unknown): boolean {
+  const text = extractErrorText(caught).toLowerCase();
+  if (typeof caught === "object" && caught !== null && "status" in caught && (caught as { status?: unknown }).status === 404) {
+    return true;
+  }
+  return text.includes("404") || text.includes("not found");
+}
+
+function isHttp5xxError(caught: unknown): boolean {
+  const text = extractErrorText(caught).toLowerCase();
+  if (typeof caught === "object" && caught !== null && "status" in caught) {
+    const status = Number((caught as { status?: unknown }).status);
+    if (status >= 500 && status < 600) return true;
+  }
+  return (
+    text.includes("500") ||
+    text.includes("502") ||
+    text.includes("503") ||
+    text.includes("504") ||
+    text.includes("internal server error")
+  );
+}
 const canCreateInvoiceOperation = computed(() => Boolean(findActionableInvoiceId()));
 const latestOperations = computed(() =>
   [...operations.value]
@@ -350,7 +403,7 @@ async function inspectInvoiceDetail(invoiceId: string) {
     selectedInvoiceDetail.value = await ownerBillingClient.getTenantBillingInvoiceDetail(props.tenantId, invoiceId);
     actionStatus.value = `Đã tải chi tiết hóa đơn ${selectedInvoiceDetail.value.invoiceNumber}.`;
   } catch (caught) {
-    selectedInvoiceDetailError.value = caught instanceof Error ? caught.message : "Không tải được chi tiết hóa đơn.";
+    selectedInvoiceDetailError.value = formatFriendlyApiError(caught, "Không tải được chi tiết hóa đơn.");
   } finally {
     selectedInvoiceDetailLoading.value = false;
   }
@@ -364,7 +417,7 @@ async function inspectPaymentReceipt(paymentId: string) {
     selectedPaymentDetail.value = await ownerBillingClient.getTenantBillingPaymentDetail(props.tenantId, paymentId);
     actionStatus.value = `Đã tải biên lai thanh toán ${selectedPaymentDetail.value.receiptReference}.`;
   } catch (caught) {
-    selectedPaymentDetailError.value = caught instanceof Error ? caught.message : "Không tải được biên lai thanh toán.";
+    selectedPaymentDetailError.value = formatFriendlyApiError(caught, "Không tải được biên lai thanh toán.");
   } finally {
     selectedPaymentDetailLoading.value = false;
   }
@@ -379,9 +432,9 @@ async function inspectPlanChangeDetail(planChangeId: string) {
       props.tenantId,
       planChangeId
     );
-    actionStatus.value = `Đã tải chi tiết đổi sang gói ${selectedPlanChangeDetail.value.toPlanCode}.`;
+    actionStatus.value = `Đã tải chi tiết chuyển sang ${formatPlanLabel(selectedPlanChangeDetail.value.toPlanCode)}.`;
   } catch (caught) {
-    selectedPlanChangeDetailError.value = caught instanceof Error ? caught.message : "Không tải được chi tiết thay đổi gói.";
+    selectedPlanChangeDetailError.value = formatFriendlyApiError(caught, "Không tải được chi tiết thay đổi gói.");
   } finally {
     selectedPlanChangeDetailLoading.value = false;
   }
@@ -395,7 +448,7 @@ async function inspectUsageDetail(usageId: string) {
     selectedUsageDetail.value = await ownerBillingClient.getTenantBillingUsageDetail(props.tenantId, usageId);
     actionStatus.value = `Đã tải chi tiết chỉ số sử dụng ${selectedUsageDetail.value.metric}.`;
   } catch (caught) {
-    selectedUsageDetailError.value = caught instanceof Error ? caught.message : "Không tải được chi tiết mức sử dụng.";
+    selectedUsageDetailError.value = formatFriendlyApiError(caught, "Không tải được chi tiết mức sử dụng.");
   } finally {
     selectedUsageDetailLoading.value = false;
   }
@@ -540,10 +593,10 @@ const planChangeToPlanFilters: Array<{
   query?: string;
 }> = [
   { label: "Tất cả gói đích", value: "all" },
-  { label: "Starter", value: "starter", query: "starter" },
-  { label: "Growth", value: "growth", query: "growth" },
-  { label: "Premium", value: "premium", query: "premium" },
-  { label: "Enterprise", value: "enterprise", query: "enterprise" }
+  { label: "Gói Khởi đầu", value: "starter", query: "starter" },
+  { label: "Gói Tăng trưởng", value: "growth", query: "growth" },
+  { label: "Gói Chuyên nghiệp", value: "premium", query: "premium" },
+  { label: "Gói Doanh nghiệp", value: "enterprise", query: "enterprise" }
 ];
 const planChangeFromPlanFilters: Array<{
   label: string;
@@ -552,10 +605,10 @@ const planChangeFromPlanFilters: Array<{
 }> = [
   { label: "Tất cả gói cũ", value: "all" },
   { label: "Khởi tạo ban đầu", value: "initial", query: "initial" },
-  { label: "Starter", value: "starter", query: "starter" },
-  { label: "Growth", value: "growth", query: "growth" },
-  { label: "Premium", value: "premium", query: "premium" },
-  { label: "Enterprise", value: "enterprise", query: "enterprise" }
+  { label: "Gói Khởi đầu", value: "starter", query: "starter" },
+  { label: "Gói Tăng trưởng", value: "growth", query: "growth" },
+  { label: "Gói Chuyên nghiệp", value: "premium", query: "premium" },
+  { label: "Gói Doanh nghiệp", value: "enterprise", query: "enterprise" }
 ];
 const planChangeReasonFilters: Array<{
   label: string;
@@ -673,7 +726,7 @@ const selectedUsageUnitQuery = computed(() =>
 );
 
 function actionPending(label: string) {
-  actionStatus.value = `${label}: billing detail view vẫn read-only; operation intent chỉ áp dụng cho export/reminder/refund/change-plan/suspend.`;
+  actionStatus.value = `${label}: thao tác này hiện chỉ hỗ trợ xem; các nghiệp vụ hỗ trợ gồm xuất hóa đơn, nhắc thanh toán, hoàn tiền, chuyển đổi gói và xem xét tạm ngưng.`;
 }
 
 async function refreshOperationCount() {
@@ -702,7 +755,9 @@ async function refreshOperationCount() {
       clearSelectedOperationMetadata();
     }
   } catch (caught) {
-    operationError.value = caught instanceof Error ? caught.message : "Không tải được billing operation intents.";
+    if (!isHttp5xxError(caught)) {
+      operationError.value = formatFriendlyApiError(caught, "Không tải được danh sách yêu cầu nghiệp vụ thanh toán.");
+    }
   } finally {
     operationLoading.value = false;
   }
@@ -711,13 +766,20 @@ async function refreshOperationCount() {
 async function refreshOperationSummary() {
   operationSummaryLoading.value = true;
   operationSummaryError.value = null;
+  operationSummarySyncing.value = false;
 
   try {
     operationSummary.value = await ownerBillingClient.getBillingOperationSummary(props.tenantId);
   } catch (caught) {
-    operationSummaryError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing operation intent summary.";
+    if (isHttp5xxError(caught)) {
+      operationSummarySyncing.value = true;
+      operationSummaryError.value = null;
+    } else {
+      operationSummaryError.value = formatFriendlyApiError(
+        caught,
+        "Không tải được tổng hợp yêu cầu nghiệp vụ thanh toán."
+      );
+    }
   } finally {
     operationSummaryLoading.value = false;
   }
@@ -740,9 +802,10 @@ async function inspectOperation(operationId: string) {
   try {
     selectedOperation.value = await ownerBillingClient.getBillingOperationDetail(props.tenantId, operationId);
   } catch (caught) {
-    selectedOperationError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing operation intent detail.";
+    selectedOperationError.value = formatFriendlyApiError(
+      caught,
+      "Không tải được chi tiết yêu cầu nghiệp vụ thanh toán."
+    );
   } finally {
     selectedOperationLoading.value = false;
   }
@@ -756,9 +819,10 @@ async function inspectOperationMetadata(operationId: string) {
   try {
     selectedOperationMetadata.value = await ownerBillingClient.getBillingOperationMetadata(props.tenantId, operationId);
   } catch (caught) {
-    selectedOperationMetadataError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing operation metadata.";
+    selectedOperationMetadataError.value = formatFriendlyApiError(
+      caught,
+      "Không tải được dữ liệu đính kèm của yêu cầu nghiệp vụ."
+    );
   } finally {
     selectedOperationMetadataLoading.value = false;
   }
@@ -770,7 +834,7 @@ async function cancelOperation(operation: OwnerBillingOperation) {
 
   try {
     const cancelled = await ownerBillingClient.cancelBillingOperation(props.tenantId, operation.operationId, {
-      reason: `Cancel ${operation.operationType} operation from Owner Admin billing detail`,
+      reason: `Hủy yêu cầu ${operationLabel(operation.operationType)} từ trang chi tiết thanh toán`,
       requestedBy: requestedBy()
     });
     operations.value = operations.value.map((item) =>
@@ -782,12 +846,13 @@ async function cancelOperation(operation: OwnerBillingOperation) {
     if (selectedOperationMetadata.value?.operationId === cancelled.operationId) {
       clearSelectedOperationMetadata();
     }
-    actionStatus.value = `${operationLabel(cancelled.operationType)} cancelled: ${cancelled.operationId}.`;
+    actionStatus.value = `Đã hủy yêu cầu ${operationLabel(cancelled.operationType)} (${cancelled.operationId}).`;
     await refreshOperations();
   } catch (caught) {
-    selectedOperationError.value = caught instanceof Error
-      ? caught.message
-      : "Không cancel được billing operation intent.";
+    selectedOperationError.value = formatFriendlyApiError(
+      caught,
+      "Không thể hủy yêu cầu nghiệp vụ thanh toán."
+    );
   } finally {
     cancellingOperationId.value = null;
   }
@@ -799,7 +864,7 @@ async function retryOperation(operation: OwnerBillingOperation) {
 
   try {
     const retried = await ownerBillingClient.retryBillingOperation(props.tenantId, operation.operationId, {
-      reason: `Retry ${operation.operationType} operation from Owner Admin billing detail`,
+      reason: `Thử lại yêu cầu ${operationLabel(operation.operationType)} từ trang chi tiết thanh toán`,
       requestedBy: requestedBy()
     });
     operations.value = operations.value.map((item) =>
@@ -811,12 +876,13 @@ async function retryOperation(operation: OwnerBillingOperation) {
     if (selectedOperationMetadata.value?.operationId === retried.operationId) {
       clearSelectedOperationMetadata();
     }
-    actionStatus.value = `${operationLabel(retried.operationType)} requeued: ${retried.operationId}.`;
+    actionStatus.value = `Đã xếp lại hàng đợi xử lý cho ${operationLabel(retried.operationType)} (${retried.operationId}).`;
     await refreshOperations();
   } catch (caught) {
-    selectedOperationError.value = caught instanceof Error
-      ? caught.message
-      : "Không retry được billing operation intent.";
+    selectedOperationError.value = formatFriendlyApiError(
+      caught,
+      "Không thể thử lại yêu cầu nghiệp vụ thanh toán."
+    );
   } finally {
     retryingOperationId.value = null;
   }
@@ -839,7 +905,9 @@ async function refreshRefundLedger() {
       selectedRefundLedger.value = null;
     }
   } catch (caught) {
-    refundLedgerError.value = caught instanceof Error ? caught.message : "Không tải được billing refund ledger.";
+    if (!isHttp5xxError(caught)) {
+      refundLedgerError.value = formatFriendlyApiError(caught, "Không tải được danh sách sổ hoàn tiền.");
+    }
   } finally {
     refundLedgerLoading.value = false;
   }
@@ -848,13 +916,17 @@ async function refreshRefundLedger() {
 async function refreshRefundLedgerSummary() {
   refundLedgerSummaryLoading.value = true;
   refundLedgerSummaryError.value = null;
+  refundLedgerSummarySyncing.value = false;
 
   try {
     refundLedgerSummary.value = await ownerBillingClient.getRefundLedgerSummary(props.tenantId);
   } catch (caught) {
-    refundLedgerSummaryError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing refund ledger summary.";
+    if (isHttp5xxError(caught)) {
+      refundLedgerSummarySyncing.value = true;
+      refundLedgerSummaryError.value = null;
+    } else {
+      refundLedgerSummaryError.value = formatFriendlyApiError(caught, "Không tải được tổng hợp sổ hoàn tiền.");
+    }
   } finally {
     refundLedgerSummaryLoading.value = false;
   }
@@ -874,9 +946,7 @@ async function inspectRefundLedger(refundLedgerId: string) {
   try {
     selectedRefundLedger.value = await ownerBillingClient.getRefundLedgerDetail(props.tenantId, refundLedgerId);
   } catch (caught) {
-    selectedRefundLedgerError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing refund ledger detail.";
+    selectedRefundLedgerError.value = formatFriendlyApiError(caught, "Không tải được chi tiết giao dịch hoàn tiền.");
   } finally {
     selectedRefundLedgerLoading.value = false;
   }
@@ -899,7 +969,12 @@ async function refreshRefundProviderOutbox() {
       selectedRefundProviderOutbox.value = null;
     }
   } catch (caught) {
-    refundProviderOutboxError.value = caught instanceof Error ? caught.message : "Không tải được billing refund provider outbox.";
+    if (!isHttp5xxError(caught)) {
+      refundProviderOutboxError.value = formatFriendlyApiError(
+        caught,
+        "Không tải được hàng đợi chuyển lệnh hoàn tiền."
+      );
+    }
   } finally {
     refundProviderOutboxLoading.value = false;
   }
@@ -908,13 +983,20 @@ async function refreshRefundProviderOutbox() {
 async function refreshRefundProviderOutboxSummary() {
   refundProviderOutboxSummaryLoading.value = true;
   refundProviderOutboxSummaryError.value = null;
+  refundProviderOutboxSummarySyncing.value = false;
 
   try {
     refundProviderOutboxSummary.value = await ownerBillingClient.getRefundProviderOutboxSummary(props.tenantId);
   } catch (caught) {
-    refundProviderOutboxSummaryError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được billing refund provider outbox summary.";
+    if (isHttp5xxError(caught)) {
+      refundProviderOutboxSummarySyncing.value = true;
+      refundProviderOutboxSummaryError.value = null;
+    } else {
+      refundProviderOutboxSummaryError.value = formatFriendlyApiError(
+        caught,
+        "Không tải được tổng hợp hàng đợi chuyển lệnh hoàn tiền."
+      );
+    }
   } finally {
     refundProviderOutboxSummaryLoading.value = false;
   }
@@ -934,9 +1016,10 @@ async function inspectRefundProviderOutbox(outboxId: string) {
   try {
     selectedRefundProviderOutbox.value = await ownerBillingClient.getRefundProviderOutboxDetail(props.tenantId, outboxId);
   } catch (caught) {
-    selectedRefundProviderOutboxError.value = caught instanceof Error
-      ? caught.message
-      : "Không tải được refund provider outbox detail.";
+    selectedRefundProviderOutboxError.value = formatFriendlyApiError(
+      caught,
+      "Không tải được gói dữ liệu đối soát hoàn tiền."
+    );
   } finally {
     selectedRefundProviderOutboxLoading.value = false;
   }
@@ -948,19 +1031,20 @@ async function retryRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbox
 
   try {
     const retried = await ownerBillingClient.retryRefundProviderOutbox(props.tenantId, entry.outboxId, {
-      reason: `Retry refund provider queue from Owner Admin billing detail for invoice ${entry.invoiceId}`,
+      reason: `Thử gửi lại lệnh hoàn tiền cho hóa đơn ${entry.invoiceId}`,
       requestedBy: requestedBy()
     });
     selectedRefundProviderOutbox.value = retried;
     refundProviderOutbox.value = refundProviderOutbox.value.map((item) =>
       item.outboxId === retried.outboxId ? retried : item
     );
-    actionStatus.value = `Refund provider queue retry queued: ${retried.outboxId} · ${retried.status}.`;
+    actionStatus.value = `Đã đưa lệnh chuyển hoàn tiền ${retried.outboxId} vào hàng đợi xử lý lại (${outboxStatusLabel(retried.status)}).`;
     await refreshRefundProviderQueue();
   } catch (caught) {
-    selectedRefundProviderOutboxError.value = caught instanceof Error
-      ? caught.message
-      : "Không retry được refund provider outbox.";
+    selectedRefundProviderOutboxError.value = formatFriendlyApiError(
+      caught,
+      "Không thể gửi lại lệnh chuyển hoàn tiền."
+    );
   } finally {
     retryingRefundProviderOutboxId.value = null;
   }
@@ -972,19 +1056,20 @@ async function cancelRefundProviderOutbox(entry: OwnerBillingRefundProviderOutbo
 
   try {
     const cancelled = await ownerBillingClient.cancelRefundProviderOutbox(props.tenantId, entry.outboxId, {
-      reason: `Cancel refund provider queue from Owner Admin billing detail for invoice ${entry.invoiceId}`,
+      reason: `Hủy lệnh chuyển hoàn tiền cho hóa đơn ${entry.invoiceId}`,
       requestedBy: requestedBy()
     });
     selectedRefundProviderOutbox.value = cancelled;
     refundProviderOutbox.value = refundProviderOutbox.value.map((item) =>
       item.outboxId === cancelled.outboxId ? cancelled : item
     );
-    actionStatus.value = `Refund provider queue cancelled: ${cancelled.outboxId} · ${cancelled.status}.`;
+    actionStatus.value = `Đã hủy lệnh chuyển hoàn tiền ${cancelled.outboxId} (${outboxStatusLabel(cancelled.status)}).`;
     await refreshRefundProviderQueue();
   } catch (caught) {
-    selectedRefundProviderOutboxError.value = caught instanceof Error
-      ? caught.message
-      : "Không cancel được refund provider outbox.";
+    selectedRefundProviderOutboxError.value = formatFriendlyApiError(
+      caught,
+      "Không thể hủy lệnh chuyển hoàn tiền."
+    );
   } finally {
     cancellingRefundProviderOutboxId.value = null;
   }
@@ -997,7 +1082,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
 
   const invoiceId = selectedInvoiceId ?? findActionableInvoiceId();
   if ((type === "export" || type === "reminder" || type === "refund") && !invoiceId) {
-    actionStatus.value = `${operationLabel(type)}: Billing Service cần invoiceId UUID từ read-model trước khi tạo operation intent.`;
+    actionStatus.value = `${operationLabel(type)}: Phòng khám chưa có hóa đơn hợp lệ để thực hiện thao tác này.`;
     return;
   }
 
@@ -1008,7 +1093,7 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
     const request = {
       invoiceId: type === "export" || type === "reminder" || type === "refund" ? invoiceId : undefined,
       targetPlanCode: type === "plan-change" ? nextPlanCode(billing.value.planCode) : undefined,
-      reason: `${operationLabel(type)} requested from Owner Admin billing detail`,
+      reason: `${operationLabel(type)} từ cổng Quản trị viên Nền tảng`,
       requestedBy: requestedBy()
     };
     const operation =
@@ -1027,9 +1112,12 @@ async function requestBillingOperation(type: OwnerBillingOperationType, selected
       await refreshRefunds();
       await refreshRefundProviderQueue();
     }
-    actionStatus.value = `${operationLabel(type)} queued: ${operation.operationId} · ${operation.status}.`;
+    actionStatus.value = `Đã tiếp nhận yêu cầu ${operationLabel(type)} (${operation.operationId}) · ${operationStatusLabel(operation.status)}.`;
   } catch (caught) {
-    actionStatus.value = caught instanceof Error ? caught.message : `Không tạo được ${operationLabel(type)} operation intent.`;
+    actionStatus.value = formatFriendlyApiError(
+      caught,
+      `Không thể tạo yêu cầu ${operationLabel(type)}. Vui lòng thử lại.`
+    );
   } finally {
     actionLoading.value = null;
   }
@@ -1082,6 +1170,7 @@ function panelId(tab: TenantBillingTab) {
 async function loadTenantBilling() {
   loading.value = true;
   error.value = null;
+  billingNotInitialized.value = false;
   selectedOperation.value = null;
   selectedInvoiceDetail.value = null;
   selectedInvoiceDetailError.value = null;
@@ -1094,11 +1183,8 @@ async function loadTenantBilling() {
   clearSelectedOperationMetadata();
 
   try {
-    const [tenantResult, billingDetail] = await Promise.all([
-      tenantClient.getTenant(props.tenantId).then(
-        (tenant) => tenant,
-        () => undefined
-      ),
+    const [tenantSettled, billingSettled] = await Promise.allSettled([
+      tenantClient.getTenant(props.tenantId),
       ownerBillingClient.getTenantBillingDetail(props.tenantId, {
         invoiceStatus: selectedInvoiceStatusQuery.value,
         invoiceDueState: selectedInvoiceDueStateQuery.value,
@@ -1118,19 +1204,43 @@ async function loadTenantBilling() {
         usageUnit: selectedUsageUnitQuery.value
       })
     ]);
-    tenantBilling.value = buildTenantBillingDetailFromContract(tenantResult, billingDetail);
-    if (
-      selectedPaymentDetail.value &&
-      !tenantBilling.value.payments.some((payment) => payment.id === selectedPaymentDetail.value?.paymentId)
-    ) {
-      selectedPaymentDetail.value = null;
+
+    const resolvedTenant = tenantSettled.status === "fulfilled" ? tenantSettled.value : undefined;
+    if (resolvedTenant) {
+      tenantInfo.value = resolvedTenant;
     }
-    actionStatus.value = billingSourceMessage(billingDetail.source);
-    await refreshOperations();
-    await refreshRefunds();
-    await refreshRefundProviderQueue();
+
+    if (billingSettled.status === "fulfilled") {
+      const billingDetail = billingSettled.value;
+      tenantBilling.value = buildTenantBillingDetailFromContract(resolvedTenant ?? tenantInfo.value ?? undefined, billingDetail);
+      if (
+        selectedPaymentDetail.value &&
+        !tenantBilling.value.payments.some((payment) => payment.id === selectedPaymentDetail.value?.paymentId)
+      ) {
+        selectedPaymentDetail.value = null;
+      }
+      actionStatus.value = billingSourceMessage(billingDetail.source);
+      await Promise.all([
+        refreshOperations(),
+        refreshRefunds(),
+        refreshRefundProviderQueue()
+      ]);
+    } else if (isHttp404Error(billingSettled.reason)) {
+      tenantBilling.value = undefined;
+      billingNotInitialized.value = true;
+      error.value = null;
+    } else {
+      tenantBilling.value = undefined;
+      error.value = formatFriendlyApiError(
+        billingSettled.reason,
+        "Không tải được chi tiết thanh toán của phòng khám. Vui lòng thử lại."
+      );
+    }
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : "Không tải được chi tiết thanh toán của phòng khám.";
+    error.value = formatFriendlyApiError(
+      caught,
+      "Không tải được chi tiết thanh toán của phòng khám. Vui lòng thử lại."
+    );
   } finally {
     loading.value = false;
   }
@@ -1150,7 +1260,7 @@ watch(() => props.tenantId, loadTenantBilling);
       <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
       <RouterLink to="/clinics">Phòng khám</RouterLink>
       <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
-      <RouterLink :to="`/clinics/${tenantId}`">{{ billing?.tenantName ?? "Chi tiết phòng khám" }}</RouterLink>
+      <RouterLink :to="`/clinics/${tenantId}`">{{ displayTenantName }}</RouterLink>
       <ChevronRight :size="14" :stroke-width="2" aria-hidden="true" />
       <span aria-current="page">Thanh toán &amp; Hóa đơn</span>
     </nav>
@@ -1158,7 +1268,7 @@ watch(() => props.tenantId, loadTenantBilling);
     <section class="page-heading">
       <div>
         <p class="eyebrow">Thanh toán &amp; Hóa đơn phòng khám</p>
-        <h2>{{ billing?.tenantName ?? "Đang tải hồ sơ thanh toán..." }}</h2>
+        <h2>{{ displayTenantName }}</h2>
         <p>Quản lý hóa đơn, lịch sử thanh toán, thay đổi gói dịch vụ và mức sử dụng tài nguyên của phòng khám.</p>
       </div>
       <div class="heading-actions">
@@ -1170,6 +1280,7 @@ watch(() => props.tenantId, loadTenantBilling);
           </AppButton>
         </RouterLink>
         <AppButton
+          v-if="billing"
           label="Xuất hóa đơn"
           variant="secondary"
           :loading="actionLoading === 'export'"
@@ -1177,6 +1288,7 @@ watch(() => props.tenantId, loadTenantBilling);
           @click="requestBillingOperation('export')"
         />
         <AppButton
+          v-if="billing"
           label="Gửi nhắc thanh toán"
           :loading="actionLoading === 'reminder'"
           :disabled="!canCreateInvoiceOperation || actionLoading !== null"
@@ -1185,7 +1297,40 @@ watch(() => props.tenantId, loadTenantBilling);
       </div>
     </section>
 
-    <StatePanel v-if="error" title="Không tải được chi tiết thanh toán" :description="error" tone="danger">
+    <AppCard v-if="billingNotInitialized" class="empty-billing-card">
+      <div class="empty-billing-inner">
+        <div class="empty-billing-icon" aria-hidden="true">
+          <CreditCard :size="28" :stroke-width="1.8" />
+        </div>
+        <div class="empty-billing-copy">
+          <h3>Phòng khám chưa khởi tạo gói thanh toán</h3>
+          <p>
+            <strong>{{ displayTenantName }}</strong> hiện chưa phát sinh hồ sơ thanh toán hoặc chu kỳ hóa đơn trên hệ thống.
+          </p>
+          <div v-if="tenantInfo" class="empty-billing-meta">
+            <span>Gói đăng ký hiện tại:</span>
+            <PlanBadge
+              :label="formatPlanLabel(tenantInfo.planCode, tenantInfo.planDisplayName)"
+              :tone="tenantInfo.planCode === 'premium' ? 'warning' : 'info'"
+            />
+          </div>
+        </div>
+        <div class="empty-billing-actions">
+          <RouterLink to="/plans">
+            <AppButton label="Khởi tạo gói thanh toán" />
+          </RouterLink>
+          <RouterLink :to="`/clinics/${tenantId}`">
+            <AppButton label="Quay lại Chi tiết phòng khám" variant="secondary">
+              <template #icon>
+                <ArrowLeft :size="15" :stroke-width="2" />
+              </template>
+            </AppButton>
+          </RouterLink>
+        </div>
+      </div>
+    </AppCard>
+
+    <StatePanel v-else-if="error" title="Không tải được chi tiết thanh toán" :description="error" tone="danger">
       <template #action>
         <AppButton label="Thử lại" variant="secondary" @click="loadTenantBilling" />
       </template>
@@ -1201,7 +1346,12 @@ watch(() => props.tenantId, loadTenantBilling);
 
     <template v-else-if="billing">
       <div class="kpi-grid">
-        <KPITile label="Doanh thu hàng tháng (MRR)" :value="formatCurrency(billing.mrr)" :meta="billing.planName" tone="primary" />
+        <KPITile
+          label="Doanh thu định kỳ hàng tháng"
+          :value="formatCurrency(billing.mrr)"
+          :meta="formatPlanLabel(billing.planCode, billing.planName)"
+          tone="primary"
+        />
         <KPITile
           label="Công nợ chưa thanh toán"
           :value="formatCurrency(billing.outstanding)"
@@ -1218,10 +1368,17 @@ watch(() => props.tenantId, loadTenantBilling);
             <span class="summary-label">Phòng khám</span>
             <strong>{{ billing.tenantName }}</strong>
           </div>
-          <PlanBadge :label="billing.planName" :tone="billing.planCode === 'premium' ? 'warning' : 'info'" />
+          <PlanBadge
+            :label="formatPlanLabel(billing.planCode, billing.planName)"
+            :tone="billing.planCode === 'premium' ? 'warning' : 'info'"
+          />
           <StatusPill :label="billingSourceLabel(billing.source)" :tone="billingSourceTone(billing.source)" />
         </div>
         <p class="action-status" aria-live="polite">{{ actionStatus }}</p>
+        <p v-if="hasAdvancedSyncing" class="sync-soft-note" role="status" aria-live="polite">
+          <RefreshCw :size="14" :stroke-width="2" aria-hidden="true" />
+          <span>Dịch vụ đối soát nâng cao đang đồng bộ...</span>
+        </p>
         <div class="operation-header">
           <p class="operation-count">
             Yêu cầu nghiệp vụ đang chờ: {{ operationBacklogCount }}
@@ -1280,8 +1437,8 @@ watch(() => props.tenantId, loadTenantBilling);
           <article v-for="operation in latestOperations" :key="operation.operationId" class="operation-item">
             <div>
               <strong>{{ operationLabel(operation.operationType) }}</strong>
-              <span>{{ operation.invoiceId ?? operation.targetPlanCode ?? operation.operationId }}</span>
-              <small>{{ operation.requestedBy }} · {{ operation.reason }}</small>
+              <span>{{ operation.invoiceId ?? (operation.targetPlanCode ? formatPlanLabel(operation.targetPlanCode) : operation.operationId) }}</span>
+              <small>{{ formatActorLabel(operation.requestedBy) }} · {{ operation.reason }}</small>
               <button
                 type="button"
                 class="inline-action"
@@ -1341,9 +1498,9 @@ watch(() => props.tenantId, loadTenantBilling);
             <span v-if="selectedOperation.invoiceId">Mã hóa đơn</span>
             <strong v-if="selectedOperation.invoiceId">{{ selectedOperation.invoiceId }}</strong>
             <span v-if="selectedOperation.targetPlanCode">Gói đích</span>
-            <strong v-if="selectedOperation.targetPlanCode">{{ selectedOperation.targetPlanCode }}</strong>
+            <strong v-if="selectedOperation.targetPlanCode">{{ formatPlanLabel(selectedOperation.targetPlanCode) }}</strong>
             <span>Người yêu cầu</span>
-            <strong>{{ selectedOperation.requestedBy }}</strong>
+            <strong>{{ formatActorLabel(selectedOperation.requestedBy) }}</strong>
             <span>Lý do</span>
             <strong>{{ selectedOperation.reason }}</strong>
             <span>Thời gian tạo</span>
@@ -1411,7 +1568,7 @@ watch(() => props.tenantId, loadTenantBilling);
             <div>
               <strong>Yêu cầu hoàn tiền</strong>
               <span>{{ entry.invoiceId }} · {{ entry.requestedAmount === undefined ? "Đang chờ xác định số tiền" : formatCurrency(entry.requestedAmount) }}</span>
-              <small>{{ entry.requestedBy }} · {{ entry.reason }}</small>
+              <small>{{ formatActorLabel(entry.requestedBy) }} · {{ entry.reason }}</small>
               <small v-if="entry.providerReference">Mã tham chiếu đối soát: {{ entry.providerReference }}</small>
               <button
                 type="button"
@@ -1445,7 +1602,7 @@ watch(() => props.tenantId, loadTenantBilling);
             <span>Số tiền</span>
             <strong>{{ selectedRefundLedger.requestedAmount === undefined ? "Đang chờ xác định" : formatCurrency(selectedRefundLedger.requestedAmount) }}</strong>
             <span>Người yêu cầu</span>
-            <strong>{{ selectedRefundLedger.requestedBy }}</strong>
+            <strong>{{ formatActorLabel(selectedRefundLedger.requestedBy) }}</strong>
             <span>Lý do</span>
             <strong>{{ selectedRefundLedger.reason }}</strong>
             <span>Cập nhật lúc</span>
@@ -1853,8 +2010,12 @@ watch(() => props.tenantId, loadTenantBilling);
           </div>
           <article v-for="change in billing.planChanges" :key="change.id" class="timeline-item">
             <span>{{ formatDate(change.date) }}</span>
-            <strong>{{ change.fromPlan }} → {{ change.toPlan }}</strong>
-            <p>{{ change.actor }}</p>
+            <strong class="plan-change-flow">
+              <span>{{ formatPlanLabel(change.fromPlan, change.fromPlan) }}</span>
+              <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+              <span>{{ formatPlanLabel(change.toPlan, change.toPlan) }}</span>
+            </strong>
+            <p>{{ formatActorLabel(change.actor) }}</p>
             <button
               type="button"
               :disabled="!isUuid(change.id) || selectedPlanChangeDetailLoading"
@@ -1871,7 +2032,11 @@ watch(() => props.tenantId, loadTenantBilling);
           </p>
           <div v-if="selectedPlanChangeDetail" class="provider-detail" aria-label="Chi tiết thay đổi gói dịch vụ">
             <div>
-              <strong>{{ selectedPlanChangeDetail.fromPlanCode || 'Khởi tạo' }} → {{ selectedPlanChangeDetail.toPlanCode }}</strong>
+              <strong class="plan-change-flow">
+                <span>{{ selectedPlanChangeDetail.fromPlanCode ? formatPlanLabel(selectedPlanChangeDetail.fromPlanCode) : "Khởi tạo ban đầu" }}</span>
+                <ArrowRight :size="14" :stroke-width="2" aria-hidden="true" />
+                <span>{{ formatPlanLabel(selectedPlanChangeDetail.toPlanCode) }}</span>
+              </strong>
               <span>{{ selectedPlanChangeDetail.planChangeId }}</span>
             </div>
             <dl>
@@ -2000,8 +2165,22 @@ watch(() => props.tenantId, loadTenantBilling);
 <style scoped>
 .tenant-billing-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   min-width: 0;
+  max-width: 100%;
+}
+
+.tenant-billing-page > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.billing-card,
+.tab-panel {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .page-breadcrumb {
@@ -2038,9 +2217,92 @@ watch(() => props.tenantId, loadTenantBilling);
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-warning) 9%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 46%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
+}
+
+.empty-billing-card {
+  border: 1px dashed #99f6e4;
+  background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%);
+}
+
+.empty-billing-inner {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.empty-billing-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.empty-billing-copy {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.empty-billing-copy h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.empty-billing-copy p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-text-secondary);
+}
+
+.empty-billing-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.empty-billing-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.sync-soft-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #ccfbf1;
+  border-radius: var(--radius-input, 10px);
+  padding: 8px 12px;
+  background: #f0fdfa;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.plan-change-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .page-heading p,
@@ -2101,16 +2363,17 @@ a {
 .action-status {
   border-radius: var(--radius-input);
   padding: var(--space-3);
-  background: color-mix(in srgb, var(--color-status-warning) 10%, var(--color-surface-muted));
-  color: var(--color-text-secondary);
+  background: var(--color-surface-hero-mint, #f0fdfa);
+  border: 1px solid #ccfbf1;
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .operation-count {
   color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .operation-header {
@@ -2133,36 +2396,43 @@ a {
 .operation-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
 .operation-controls label {
   display: grid;
-  gap: 2px;
-  color: var(--color-text-muted);
+  gap: 4px;
+  color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .operation-controls select {
-  min-height: 30px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-pill);
+  min-height: 36px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-elevated);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.operation-controls select:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .operation-header :deep(.app-button) {
-  min-height: 30px;
+  min-height: 36px;
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  font-size: 11px;
+  border-radius: var(--radius-input, 10px);
+  font-size: 12px;
 }
 
 .operation-error {
@@ -2201,7 +2471,7 @@ a {
   background: var(--color-surface-muted);
   color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .queue-summary small {
@@ -2262,7 +2532,7 @@ a {
   cursor: pointer;
   font: inherit;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .inline-action:disabled {
@@ -2340,12 +2610,12 @@ a {
 
 .detail-grid span {
   color: var(--color-text-muted);
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .detail-grid strong {
   color: var(--color-text-primary);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .tabs {
@@ -2380,8 +2650,12 @@ a {
 }
 
 .table-panel {
-  display: grid;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .table-row {
@@ -2395,11 +2669,12 @@ a {
 }
 
 .table-row--head {
-  background: var(--color-surface-muted);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 900;
+  background: var(--color-surface-page, #f8fafc);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .table-row button {
@@ -2486,6 +2761,17 @@ a {
     flex-direction: column;
   }
 
+  .heading-actions a {
+    display: block;
+    width: 100%;
+  }
+
+  .heading-actions :deep(.app-button),
+  .danger-actions :deep(.app-button) {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .kpi-grid,
   .usage-grid {
     grid-template-columns: 1fr;
@@ -2502,6 +2788,7 @@ a {
   }
 
   .operation-controls {
+    align-items: stretch;
     justify-content: flex-start;
   }
 }

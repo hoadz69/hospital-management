@@ -5,7 +5,9 @@ import type {
   PlatformToggleIntegration
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { RefreshCw, RotateCcw, Save } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
+import { formatActorLabel, formatFriendlyApiError } from "../services/labels";
 import {
   createDefaultPlatformSettings,
   ownerOperationsClient,
@@ -129,17 +131,22 @@ async function loadPlatformSettings() {
     applySettingsSnapshot(result.data);
     if (result.source === "mock" && result.errorMessage) {
       feedbackState.value = {
-        title: "Chế độ offline · chưa kết nối API cấu hình",
-        description: result.errorMessage,
+        title: "Đang dùng cấu hình mặc định tạm thời",
+        description: formatFriendlyApiError(
+          result.errorMessage,
+          "Chưa thể đồng bộ cấu hình hệ thống mới nhất. Đang hiển thị bộ cấu hình mặc định."
+        ),
         tone: "warning"
       };
     }
   } catch (error) {
     dataSource.value = "mock";
     feedbackState.value = {
-      title: "Chế độ offline · chưa tải được cấu hình từ server",
-      description:
-        error instanceof Error ? error.message : "Không thể kết nối GET /api/owner/platform-settings.",
+      title: "Chưa tải được cấu hình nền tảng",
+      description: formatFriendlyApiError(
+        error,
+        "Không thể kết nối tới dịch vụ cấu hình nền tảng. Vui lòng thử lại sau."
+      ),
       tone: "warning"
     };
   } finally {
@@ -180,26 +187,27 @@ async function savePlatformSettings() {
     if (result.source === "api") {
       auditReason.value = "";
       feedbackState.value = {
-        title: "Đã lưu cài đặt nền tảng lên server",
-        description: `Cấu hình (*.${result.data.defaultSubdomainSuffix}, ${result.data.linearAuditDays} ngày Linear / ${result.data.hipaaArchiveYears} năm HIPAA) đã được lưu và ghi nhận vào nhật ký kiểm toán platform.`,
+        title: "Đã lưu cài đặt nền tảng thành công",
+        description: `Cấu hình (*.${result.data.defaultSubdomainSuffix}, lưu trữ ${result.data.linearAuditDays} ngày tra cứu nhanh / ${result.data.hipaaArchiveYears} năm lưu trữ dài hạn) đã được cập nhật và ghi nhận vào nhật ký bảo mật.`,
         tone: "success"
       };
     } else {
       feedbackState.value = {
-        title: "Chế độ offline · chưa lưu lên server",
-        description: result.errorMessage
-          ? `Không thể gọi PUT /api/owner/platform-settings (${result.errorMessage}). Thay đổi hiện chỉ giữ tạm trên trình duyệt.`
-          : "Đang chạy ở chế độ dữ liệu mẫu offline. Thay đổi chỉ giữ tạm trên trình duyệt, chưa lưu lên server.",
+        title: "Chưa lưu được lên hệ thống",
+        description: formatFriendlyApiError(
+          result.errorMessage,
+          "Chưa thể đồng bộ thay đổi cấu hình lên hệ thống. Thay đổi hiện chỉ được giữ tạm trên trình duyệt."
+        ),
         tone: "warning"
       };
     }
   } catch (error) {
     feedbackState.value = {
-      title: "Chế độ offline · chưa lưu lên server",
-      description:
-        error instanceof Error
-          ? error.message
-          : "Lỗi khi gửi PUT /api/owner/platform-settings.",
+      title: "Không thể lưu cài đặt nền tảng",
+      description: formatFriendlyApiError(
+        error,
+        "Đã xảy ra sự cố khi lưu cấu hình nền tảng. Vui lòng thử lại sau."
+      ),
       tone: "warning"
     };
   } finally {
@@ -213,7 +221,7 @@ function resetDefaults() {
   feedbackState.value = {
     title: "Đã khôi phục giá trị mặc định trên biểu mẫu",
     description:
-      "Các trường đã trở về cấu hình mặc định chuẩn. Nhập lý do kiểm toán và nhấn 'Lưu cài đặt nền tảng' để áp dụng lên server.",
+      "Các trường đã trở về cấu hình mặc định chuẩn. Nhập lý do thay đổi và nhấn 'Lưu cài đặt nền tảng' để áp dụng toàn hệ thống.",
     tone: "info"
   };
 }
@@ -240,18 +248,30 @@ onMounted(() => {
           variant="secondary"
           :disabled="loading || saving"
           @click="loadPlatformSettings"
-        />
+        >
+          <template #icon>
+            <RefreshCw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
         <AppButton
           label="Khôi phục mặc định"
           variant="secondary"
           :disabled="saving"
           @click="resetDefaults"
-        />
+        >
+          <template #icon>
+            <RotateCcw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
         <AppButton
           :label="saving ? 'Đang lưu...' : 'Lưu cài đặt nền tảng'"
           :disabled="loading || saving"
           @click="savePlatformSettings"
-        />
+        >
+          <template #icon>
+            <Save :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
       </div>
     </section>
 
@@ -290,7 +310,7 @@ onMounted(() => {
           </div>
           <div>
             <span>Người thực hiện</span>
-            <strong>{{ updatedBy ?? "Mặc định hệ thống" }}</strong>
+            <strong>{{ formatActorLabel(updatedBy) }}</strong>
           </div>
           <div>
             <span>Lý do gần nhất</span>
@@ -416,7 +436,7 @@ onMounted(() => {
             <div class="integration-info">
               <div class="integration-title">
                 <strong>{{ worker.name }}</strong>
-                <StatusPill :label="worker.enabled ? 'Đang chạy' : 'Tạm tắt'" :tone="worker.enabled ? 'success' : 'neutral'" />
+                <StatusPill :label="worker.enabled ? 'Đang bật' : 'Đang tắt'" :tone="worker.enabled ? 'success' : 'neutral'" />
               </div>
               <small>{{ worker.channel }} · {{ worker.modeNote }}</small>
             </div>
@@ -582,13 +602,22 @@ onMounted(() => {
 
 .text-input {
   min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-page);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .toggle-row,

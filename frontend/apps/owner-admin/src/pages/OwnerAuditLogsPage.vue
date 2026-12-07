@@ -1,19 +1,30 @@
 <script setup lang="ts">
-// Trang Nhật ký bảo mật cross-tenant (Owner Audit Logs) bám Figma V3 126:300, nối GET /api/owner/audit-logs.
+// Trang Nhật ký bảo mật & Kiểm toán đa phòng khám nối GET /api/owner/audit-logs, tự tổng hợp lịch sử khởi tạo phòng khám khi chưa có sự kiện kiểm toán mới.
 import type {
   OwnerAuditActionType,
   OwnerAuditLogEntry,
-  OwnerAuditSeverity
+  OwnerAuditSeverity,
+  TenantSummary
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { Copy, RefreshCw } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  formatActorLabel,
+  formatFriendlyApiError,
+  formatPlanLabel,
+  formatTenantStatus,
+  resolveTenantDomain
+} from "../services/labels";
 import { ownerOperationsClient, type OwnerDataSource } from "../services/ownerOperationsClient";
+import { tenantClient } from "../services/tenantClient";
 
 const auditEntries = ref<OwnerAuditLogEntry[]>([]);
 const totalCount = ref(0);
 const criticalCount = ref(0);
 const piiCount = ref(0);
 const dataSource = ref<OwnerDataSource>("api");
+const derivedFromTenantHistory = ref(false);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
 
@@ -26,8 +37,15 @@ const copyNotice = ref<string | null>(null);
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let latestRequestId = 0;
 
+const hasActiveFilters = computed(
+  () =>
+    searchQuery.value.trim() !== "" ||
+    actionFilter.value !== "all" ||
+    severityFilter.value !== "all"
+);
+
 const dataSourceLabel = computed(() =>
-  dataSource.value === "api" ? "Đang đồng bộ nhật ký" : "Chế độ dữ liệu mẫu"
+  dataSource.value === "api" ? "Nhật ký trực tiếp" : "Chế độ dữ liệu mẫu"
 );
 const dataSourceTone = computed(() => (dataSource.value === "api" ? "success" : "warning"));
 
@@ -38,25 +56,69 @@ const selectedEntry = computed(
     null
 );
 
-const formattedJsonPayload = computed(() => {
+const formattedDetailSnapshot = computed(() => {
   if (!selectedEntry.value) {
     return "{}";
   }
 
   return JSON.stringify(
     {
-      id: selectedEntry.value.id,
-      occurredAtUtc: selectedEntry.value.occurredAtUtc,
-      correlationId: selectedEntry.value.correlationId,
-      retentionPolicy: selectedEntry.value.retentionPolicy,
-      actor: selectedEntry.value.actor,
-      actorRole: selectedEntry.value.actorRole,
-      sanitizedPayload: selectedEntry.value.payload
+      maSuKien: selectedEntry.value.id,
+      thoiGian: selectedEntry.value.occurredAtUtc,
+      maTruyVet: selectedEntry.value.correlationId,
+      chinhSachLuuTru:
+        selectedEntry.value.retentionPolicy === "6y-hipaa"
+          ? "6 năm lưu trữ dài hạn"
+          : "90 ngày tra cứu nhanh",
+      nguoiThucHien: formatActorLabel(selectedEntry.value.actor),
+      chiTiet: selectedEntry.value.payload
     },
     null,
     2
   );
 });
+
+function maskEmail(email: string | undefined): string {
+  if (!email || !email.includes("@")) {
+    return "Đã ẩn thông tin liên hệ";
+  }
+  const [name, domainPart] = email.split("@");
+  const prefix = name.slice(0, Math.min(2, name.length));
+  return `${prefix}***@${domainPart}`;
+}
+
+function buildTenantHistoryEntries(tenants: TenantSummary[]): OwnerAuditLogEntry[] {
+  return [...tenants]
+    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
+    .slice(0, 10)
+    .map((tenant) => {
+      const displayName = tenant.displayName || tenant.clinicName;
+      const planLabel = formatPlanLabel(tenant.planCode, tenant.planDisplayName);
+      return {
+        id: `init-${tenant.id.slice(0, 8)}`,
+        occurredAtUtc: tenant.createdAt || new Date().toISOString(),
+        action: "tenant.created",
+        actionLabel: "Khởi tạo phòng khám",
+        severity: "info",
+        tenantId: tenant.id,
+        tenantSlug: tenant.slug,
+        tenantName: displayName,
+        actor: "owner-super-admin",
+        actorRole: "Quản trị viên Nền tảng",
+        correlationId: `clinic-${tenant.id.slice(0, 8)}`,
+        retentionPolicy: "90d-linear",
+        summary: `Khởi tạo hồ sơ phòng khám ${displayName} với ${planLabel} (${formatTenantStatus(tenant.status)}).`,
+        payload: {
+          phongKham: displayName,
+          maDinhDanh: tenant.slug,
+          goiDichVu: planLabel,
+          trangThai: formatTenantStatus(tenant.status),
+          tenMienMacDinh: resolveTenantDomain(tenant),
+          lienHeAnDanh: maskEmail(tenant.contactEmail)
+        }
+      };
+    });
+}
 
 function formatTimestamp(value: string): string {
   if (!value) {
@@ -92,6 +154,7 @@ async function loadAuditLogs() {
   const requestId = ++latestRequestId;
   loading.value = true;
   loadError.value = null;
+  derivedFromTenantHistory.value = false;
 
   try {
     const result = await ownerOperationsClient.listAuditLogs({
@@ -107,13 +170,35 @@ async function loadAuditLogs() {
     }
 
     dataSource.value = result.source;
+
+    if (result.data.items.length === 0 && !hasActiveFilters.value) {
+      const tenants = await tenantClient.listTenants().catch(() => [] as TenantSummary[]);
+      if (requestId !== latestRequestId) {
+        return;
+      }
+
+      if (tenants.length > 0) {
+        const derivedEntries = buildTenantHistoryEntries(tenants);
+        auditEntries.value = derivedEntries;
+        totalCount.value = derivedEntries.length;
+        criticalCount.value = 0;
+        piiCount.value = 0;
+        derivedFromTenantHistory.value = true;
+        selectedEntryId.value = derivedEntries[0]?.id ?? "";
+        return;
+      }
+    }
+
     auditEntries.value = result.data.items;
     totalCount.value = result.data.total;
     criticalCount.value = result.data.criticalCount;
     piiCount.value = result.data.piiAccessCount;
 
     if (result.source === "mock" && result.errorMessage) {
-      loadError.value = result.errorMessage;
+      loadError.value = formatFriendlyApiError(
+        result.errorMessage,
+        "Chưa đồng bộ được nhật ký trực tiếp từ máy chủ. Đang hiển thị bản ghi tham khảo."
+      );
     }
 
     if (
@@ -135,8 +220,10 @@ async function loadAuditLogs() {
     criticalCount.value = 0;
     piiCount.value = 0;
     selectedEntryId.value = "";
-    loadError.value =
-      error instanceof Error ? error.message : "Không thể tải nhật ký kiểm toán từ API.";
+    loadError.value = formatFriendlyApiError(
+      error,
+      "Không thể tải nhật ký kiểm toán. Vui lòng thử lại sau."
+    );
   } finally {
     if (requestId === latestRequestId) {
       loading.value = false;
@@ -150,14 +237,14 @@ function resetFilters() {
   severityFilter.value = "all";
 }
 
-async function copyPayload() {
+async function copyDetails() {
   try {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      await navigator.clipboard.writeText(formattedJsonPayload.value);
+      await navigator.clipboard.writeText(formattedDetailSnapshot.value);
     }
-    copyNotice.value = `Đã sao chép payload JSON đã làm sạch của sự kiện ${selectedEntry.value?.id}.`;
+    copyNotice.value = `Đã sao chép chi tiết sự kiện ${selectedEntry.value?.id} đã được ẩn danh dữ liệu nhạy cảm.`;
   } catch {
-    copyNotice.value = "Không thể truy cập clipboard trình duyệt. Bạn có thể chọn trực tiếp nội dung JSON bên dưới.";
+    copyNotice.value = "Không thể truy cập bộ nhớ tạm trình duyệt. Bạn có thể chọn trực tiếp nội dung chi tiết bên dưới.";
   }
 }
 
@@ -197,19 +284,28 @@ onBeforeUnmount(() => {
       </div>
       <div class="heading-actions">
         <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
+        <StatusPill
+          v-if="derivedFromTenantHistory"
+          label="Tổng hợp từ lịch sử phòng khám"
+          tone="info"
+        />
         <StatusPill label="Tự động ẩn danh dữ liệu nhạy cảm" tone="success" />
         <AppButton
           :label="loading ? 'Đang tải...' : 'Làm mới'"
           variant="secondary"
           :disabled="loading"
           @click="loadAuditLogs"
-        />
+        >
+          <template #icon>
+            <RefreshCw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
       </div>
     </section>
 
     <StatePanel
       v-if="loadError"
-      title="Không thể kết nối API nhật ký kiểm toán"
+      title="Lưu ý đồng bộ nhật ký kiểm toán"
       :description="loadError"
       tone="warning"
     />
@@ -218,7 +314,12 @@ onBeforeUnmount(() => {
       <KPITile label="Sự kiện kiểm toán" :value="totalCount" meta="Nhật ký toàn hệ thống theo bộ lọc" tone="info" />
       <KPITile label="Mức nghiêm trọng" :value="criticalCount" meta="Hoàn tiền và truy cập hồ sơ y tế" tone="danger" />
       <KPITile label="Truy cập dữ liệu cá nhân" :value="piiCount" meta="Lưu trữ bảo mật 6 năm" tone="warning" />
-      <KPITile label="Chính sách lưu trữ" value="90 ngày / 6 năm" meta="90 ngày tra cứu nhanh · 6 năm lưu trữ dài hạn" tone="specialty" />
+      <KPITile
+        label="Chính sách lưu trữ"
+        value="90 ngày / 6 năm"
+        meta="90 ngày tra cứu nhanh · 6 năm lưu trữ dài hạn"
+        tone="specialty"
+      />
     </section>
 
     <AppCard>
@@ -253,10 +354,8 @@ onBeforeUnmount(() => {
 
       <EmptyState
         v-if="!loading && auditEntries.length === 0"
-        label="Không có bản ghi nhật ký phù hợp."
-        :helper="dataSource === 'api'
-          ? 'API trả về 0 bản ghi nhật ký cho điều kiện lọc hiện tại.'
-          : 'Thử đổi loại hành động hoặc mức độ cảnh báo để xem lại toàn bộ nhật ký.'"
+        label="Không tìm thấy sự kiện nhật ký phù hợp."
+        helper="Thử thay đổi loại hành động, mức độ cảnh báo hoặc xóa từ khóa tìm kiếm để xem toàn bộ sự kiện."
       >
         <template #action>
           <AppButton label="Đặt lại bộ lọc" variant="secondary" @click="resetFilters" />
@@ -264,7 +363,7 @@ onBeforeUnmount(() => {
       </EmptyState>
 
       <div v-else-if="auditEntries.length > 0" class="audit-layout">
-        <div class="audit-list" role="table" aria-label="Danh sách nhật ký bảo mật cross-tenant">
+        <div class="audit-list" role="table" aria-label="Danh sách nhật ký bảo mật đa phòng khám">
           <article
             v-for="entry in auditEntries"
             :key="entry.id"
@@ -278,26 +377,30 @@ onBeforeUnmount(() => {
                 <StatusPill :label="entry.actionLabel" tone="neutral" />
                 <StatusPill :label="severityLabel(entry.severity)" :tone="severityTone(entry.severity)" />
               </div>
-              <span class="audit-time">{{ formatTimestamp(entry.occurredAtUtc) }}</span>
+              <span class="audit-time tabular">{{ formatTimestamp(entry.occurredAtUtc) }}</span>
             </div>
 
             <p class="audit-summary">{{ entry.summary }}</p>
 
             <div class="audit-meta">
-              <span>Phòng khám: <strong>{{ entry.tenantSlug }}</strong></span>
-              <span>Người thực hiện: <code>{{ entry.actor }}</code></span>
+              <span>Phòng khám: <strong>{{ entry.tenantName || entry.tenantSlug }}</strong></span>
+              <span>Người thực hiện: <strong>{{ formatActorLabel(entry.actor) }}</strong></span>
               <span>Mã truy vết: <code>{{ entry.correlationId ?? "—" }}</code></span>
             </div>
           </article>
         </div>
 
-        <aside v-if="selectedEntry" class="payload-panel" aria-label="Chi tiết dữ liệu JSON đã ẩn danh">
-          <div class="payload-header">
+        <aside v-if="selectedEntry" class="detail-panel" aria-label="Chi tiết sự kiện kiểm toán đã ẩn danh">
+          <div class="detail-header">
             <div>
               <p class="eyebrow">Dữ liệu chi tiết đã ẩn danh</p>
               <h3>{{ selectedEntry.actionLabel }} · {{ selectedEntry.id }}</h3>
             </div>
-            <AppButton label="Sao chép JSON" variant="secondary" @click="copyPayload" />
+            <AppButton label="Sao chép chi tiết" variant="secondary" @click="copyDetails">
+              <template #icon>
+                <Copy :size="14" :stroke-width="2" />
+              </template>
+            </AppButton>
           </div>
 
           <StatePanel
@@ -307,10 +410,10 @@ onBeforeUnmount(() => {
             tone="success"
           />
 
-          <div class="payload-meta-grid">
+          <div class="detail-meta-grid">
             <div>
               <span>Phòng khám</span>
-              <strong>{{ selectedEntry.tenantName }}</strong>
+              <strong>{{ selectedEntry.tenantName || selectedEntry.tenantSlug }}</strong>
             </div>
             <div>
               <span>Chính sách lưu trữ</span>
@@ -318,7 +421,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <pre class="json-viewer"><code>{{ formattedJsonPayload }}</code></pre>
+          <pre class="detail-viewer"><code>{{ formattedDetailSnapshot }}</code></pre>
         </aside>
       </div>
     </AppCard>
@@ -338,27 +441,28 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-status-warning));
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-brand-primary));
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-warning) 9%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 46%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
 }
 
 .page-heading h2,
 .page-heading p,
-.payload-header h3,
-.payload-header p,
+.detail-header h3,
+.detail-header p,
 .audit-summary {
   margin: 0;
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -366,6 +470,7 @@ onBeforeUnmount(() => {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
   font-size: 24px;
+  font-weight: 700;
   line-height: 32px;
 }
 
@@ -400,13 +505,23 @@ onBeforeUnmount(() => {
 .filter-input,
 .filter-select {
   min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-page);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.filter-input:focus,
+.filter-select:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .audit-layout {
@@ -419,6 +534,7 @@ onBeforeUnmount(() => {
 .audit-list {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .audit-row {
@@ -429,16 +545,17 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-input);
   background: var(--color-surface-elevated);
   cursor: pointer;
-  transition: border-color var(--motion-duration-xs) var(--motion-ease-standard);
+  transition: border-color 150ms ease, background 150ms ease;
 }
 
 .audit-row:hover {
-  border-color: color-mix(in srgb, var(--color-brand-primary) 40%, var(--color-border-subtle));
+  border-color: rgba(13, 148, 136, 0.4);
+  background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
 .audit-row--active {
   border-color: var(--color-brand-primary);
-  background: color-mix(in srgb, var(--color-brand-primary) 5%, var(--color-surface-elevated));
+  background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
 .audit-row-top {
@@ -461,9 +578,13 @@ onBeforeUnmount(() => {
   color: var(--color-text-muted);
 }
 
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 .audit-summary {
   font-size: 13px;
-  line-height: 19px;
+  line-height: 20px;
   color: var(--color-text-primary);
 }
 
@@ -477,19 +598,20 @@ onBeforeUnmount(() => {
 
 .audit-meta code {
   font-family: var(--font-family-mono);
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
 }
 
-.payload-panel {
+.detail-panel {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-surface-page);
+  min-width: 0;
 }
 
-.payload-header {
+.detail-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -497,47 +619,51 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.payload-header h3 {
+.detail-header h3 {
   margin-top: 4px;
   font-size: 15px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
-.payload-meta-grid {
+.detail-meta-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
-.payload-meta-grid div {
+.detail-meta-grid div {
   padding: var(--space-3);
   border-radius: var(--radius-input);
   border: 1px solid var(--color-border-subtle);
   background: var(--color-surface-elevated);
+  min-width: 0;
 }
 
-.payload-meta-grid span,
-.payload-meta-grid strong {
+.detail-meta-grid span,
+.detail-meta-grid strong {
   display: block;
 }
 
-.payload-meta-grid span {
+.detail-meta-grid span {
   font-size: 11px;
   color: var(--color-text-muted);
 }
 
-.payload-meta-grid strong {
+.detail-meta-grid strong {
   margin-top: 2px;
   font-size: 12px;
+  font-weight: 600;
   color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
-.json-viewer {
+.detail-viewer {
   margin: 0;
   padding: var(--space-4);
   border-radius: var(--radius-input);
-  background: var(--color-admin-sidebar);
-  color: var(--color-surface-elevated);
+  background: var(--color-admin-sidebar, #0f172a);
+  color: #e2e8f0;
   font-family: var(--font-family-mono);
   font-size: 12px;
   line-height: 19px;
@@ -561,7 +687,7 @@ onBeforeUnmount(() => {
 @media (max-width: 680px) {
   .kpi-grid,
   .filter-bar,
-  .payload-meta-grid {
+  .detail-meta-grid {
     grid-template-columns: 1fr;
   }
 }

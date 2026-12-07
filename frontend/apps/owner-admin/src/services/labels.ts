@@ -308,3 +308,32 @@ export function formatFriendlyApiError(err: unknown, fallback: string): string {
 
   return text;
 }
+
+/**
+ * Chuyển mã định danh người thực hiện từ hệ thống sang nhãn hiển thị tiếng Việt thân thiện.
+ * @param actor Mã hoặc email người thực hiện thao tác.
+ * @returns Nhãn tiếng Việt chuẩn thương mại; giữ nguyên nếu là email/tên thật.
+ */
+export function formatActorLabel(actor?: string | null): string {
+  const trimmed = actor?.trim() ?? "";
+  if (!trimmed) {
+    return "Mặc định hệ thống";
+  }
+
+  const normalized = trimmed.toLowerCase();
+  if (normalized === "system.bootstrap" || normalized === "system") {
+    return "Hệ thống khởi tạo";
+  }
+  if (normalized === "offline-preview") {
+    return "Bản xem trước cục bộ";
+  }
+  if (
+    normalized === "owner-super-admin" ||
+    normalized === "owner.super_admin" ||
+    normalized === "ownersuperadmin"
+  ) {
+    return "Quản trị viên Nền tảng";
+  }
+
+  return trimmed;
+}

@@ -55,23 +55,23 @@ export type CreateAppOwnerOperationsClientOptions = {
 
 const MOCK_TEMPLATES: OwnerTemplateLibraryItem[] = [
   {
-    templateKey: "dental-smile-v3",
+    templateKey: "dental-smile",
     name: "Nha khoa",
     specialty: "Răng Hàm Mặt & Thẩm mỹ",
     tagline: "Tối ưu cho bảng giá bọc sứ, niềng răng, thư viện trước-sau và đặt lịch nha sĩ nhanh.",
-    primaryColor: "#1E5BD6",
+    primaryColor: "#0D9488",
     accentColor: "#14B8A6",
-    surfaceTint: "#EFF6FF",
+    surfaceTint: "#F0FDFA",
     defaultModules: ["website", "booking", "catalog", "payments", "notifications"],
-    activeTenantCount: 68,
-    version: "V3.2",
+    activeTenantCount: 6,
+    version: "3.2",
     featured: true,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Hero đặt lịch nhanh", "Bảng giá dịch vụ nha khoa", "Đội ngũ bác sĩ", "Thư viện ca lâm sàng"],
-    previewImageUrl: "/assets/templates/dental-smile-v3-preview.webp"
+    sections: ["Khu vực đầu trang: đặt lịch nhanh", "Bảng giá dịch vụ nha khoa", "Đội ngũ bác sĩ", "Thư viện ca lâm sàng"],
+    previewImageUrl: "/assets/templates/dental-smile-preview.webp"
   },
   {
-    templateKey: "optic-care-v3",
+    templateKey: "optic-care",
     name: "Nhãn khoa",
     specialty: "Khám mắt & Phẫu thuật khúc xạ",
     tagline: "Bố cục tương phản cao dễ đọc, nhấn mạnh quy trình đo khúc xạ, Lasik và lịch tái khám.",
@@ -79,15 +79,15 @@ const MOCK_TEMPLATES: OwnerTemplateLibraryItem[] = [
     accentColor: "#0EA5E9",
     surfaceTint: "#F0F9FF",
     defaultModules: ["website", "booking", "catalog", "reports", "notifications"],
-    activeTenantCount: 41,
-    version: "V3.2",
+    activeTenantCount: 4,
+    version: "3.2",
     featured: false,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Hero tầm soát thị lực", "Gói khám khúc xạ", "Thiết bị chẩn đoán", "Hỏi đáp phẫu thuật"],
-    previewImageUrl: "/assets/templates/optic-care-v3-preview.webp"
+    sections: ["Khu vực đầu trang: tầm soát thị lực", "Gói khám khúc xạ", "Thiết bị chẩn đoán", "Hỏi đáp phẫu thuật"],
+    previewImageUrl: "/assets/templates/optic-care-preview.webp"
   },
   {
-    templateKey: "happy-kids-v3",
+    templateKey: "happy-kids",
     name: "Nhi khoa",
     specialty: "Chăm sóc trẻ em & Tiêm chủng",
     tagline: "Tông màu thân thiện gia đình, nổi bật lịch tiêm vắc-xin, khám hô hấp và khung giờ bác sĩ nhi.",
@@ -95,60 +95,60 @@ const MOCK_TEMPLATES: OwnerTemplateLibraryItem[] = [
     accentColor: "#F59E0B",
     surfaceTint: "#F0FDFA",
     defaultModules: ["website", "booking", "catalog", "notifications"],
-    activeTenantCount: 52,
-    version: "V3.1",
+    activeTenantCount: 5,
+    version: "3.1",
     featured: true,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Hero lịch tiêm chủng", "Gói khám định kỳ bé", "Bác sĩ nhi tận tâm", "Cẩm nang phụ huynh"],
-    previewImageUrl: "/assets/templates/happy-kids-v3-preview.webp"
+    sections: ["Khu vực đầu trang: lịch tiêm chủng", "Gói khám định kỳ bé", "Bác sĩ nhi tận tâm", "Cẩm nang phụ huynh"],
+    previewImageUrl: "/assets/templates/happy-kids-preview.webp"
   },
   {
-    templateKey: "medicore-general-v3",
+    templateKey: "medicore-general",
     name: "Đa khoa",
     specialty: "Phòng khám Đa khoa tiêu chuẩn",
     tagline: "Cấu trúc đa chuyên khoa linh hoạt, hỗ trợ tìm bác sĩ theo khoa, gói khám sức khỏe doanh nghiệp.",
-    primaryColor: "#1D4ED8",
+    primaryColor: "#0F766E",
     accentColor: "#10B981",
     surfaceTint: "#F8FAFC",
     defaultModules: ["website", "booking", "catalog", "payments", "reports", "notifications"],
-    activeTenantCount: 57,
-    version: "V3.2",
+    activeTenantCount: 8,
+    version: "3.2",
     featured: true,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Hero tìm chuyên khoa", "Danh mục 8 chuyên khoa", "Gói khám tổng quát", "Hướng dẫn bảo hiểm"],
-    previewImageUrl: "/assets/templates/medicore-general-v3-preview.webp"
+    sections: ["Khu vực đầu trang: tìm chuyên khoa", "Danh mục 8 chuyên khoa", "Gói khám tổng quát", "Hướng dẫn bảo hiểm"],
+    previewImageUrl: "/assets/templates/medicore-general-preview.webp"
   },
   {
-    templateKey: "derma-glow-v3",
+    templateKey: "derma-glow",
     name: "Da liễu",
     specialty: "Da liễu điều trị & Thẩm mỹ nội khoa",
     tagline: "Thiết kế tinh giản hiện đại cho liệu trình trị mụn, laser, chăm sóc da chuẩn y khoa.",
-    primaryColor: "#7C3AED",
-    accentColor: "#EC4899",
-    surfaceTint: "#F5F3FF",
+    primaryColor: "#0891B2",
+    accentColor: "#14B8A6",
+    surfaceTint: "#ECFEFF",
     defaultModules: ["website", "booking", "catalog", "payments"],
-    activeTenantCount: 23,
-    version: "V3.1",
+    activeTenantCount: 3,
+    version: "3.1",
     featured: false,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Hero phác đồ da liễu", "Liệu trình chuyên sâu", "Công nghệ Laser", "Đánh giá khách hàng"],
-    previewImageUrl: "/assets/templates/derma-glow-v3-preview.webp"
+    sections: ["Khu vực đầu trang: phác đồ da liễu", "Liệu trình chuyên sâu", "Công nghệ Laser", "Đánh giá khách hàng"],
+    previewImageUrl: "/assets/templates/derma-glow-preview.webp"
   },
   {
-    templateKey: "custom-canvas-v3",
+    templateKey: "custom-canvas",
     name: "Tùy chỉnh",
     specialty: "Khung trắng mở rộng cho chuỗi phòng khám",
-    tagline: "Cho phép đội ngũ thiết kế hoặc tenant Enterprise tự lắp ghép section theo token V3 riêng.",
+    tagline: "Cho phép đội ngũ thiết kế hoặc chuỗi phòng khám quy mô lớn tự lắp ghép khối nội dung theo bộ nhận diện thương hiệu riêng.",
     primaryColor: "#0F172A",
-    accentColor: "#1E5BD6",
+    accentColor: "#0D9488",
     surfaceTint: "#F1F5F9",
     defaultModules: ["website", "booking", "catalog", "payments", "reports", "notifications"],
-    activeTenantCount: 7,
-    version: "V3.2",
+    activeTenantCount: 1,
+    version: "3.2",
     featured: false,
     supportedModes: ["full", "style-only", "content-only"],
-    sections: ["Canvas kéo-thả tự do", "Token thương hiệu riêng", "Header/Footer tùy biến", "CMS đa trang"],
-    previewImageUrl: "/assets/templates/custom-canvas-v3-preview.webp"
+    sections: ["Bố cục kéo-thả tự do", "Bộ nhận diện thương hiệu riêng", "Đầu trang & Chân trang tùy biến", "Quản trị nội dung đa trang"],
+    previewImageUrl: "/assets/templates/custom-canvas-preview.webp"
   }
 ];
 
@@ -207,20 +207,20 @@ const MOCK_AUDIT_ENTRIES: OwnerAuditLogEntry[] = [
     actionLabel: "Xác minh DNS",
     severity: "warning",
     tenantId: "11111111-1111-1111-1111-111111111003",
-    tenantSlug: "clinic-saigon-q1",
-    tenantName: "Phòng khám Sài Gòn Quận 1",
-    actor: "system.dns-worker",
-    actorRole: "PlatformWorker",
+    tenantSlug: "clinic-an-khang",
+    tenantName: "Phòng khám Đa khoa An Khang",
+    actor: "owner-super-admin",
+    actorRole: "OwnerSuperAdmin",
     correlationId: "corr-5a19f911",
     retentionPolicy: "90d-linear",
-    summary: "Kiểm tra lại bản ghi TXT cho phongkham-q1.net trả về mismatch, tự động đẩy vào DNS retry queue.",
+    summary: "Kiểm tra lại bản ghi xác minh cho tên miền riêng của phòng khám và tự động lên lịch kiểm tra lại.",
     payload: {
       eventType: "domain.dns_verified",
-      domainName: "phongkham-q1.net",
+      domainName: "ankhang.clinicos.vn",
       recordType: "TXT",
-      host: "_clinicos.phongkham-q1.net",
-      result: "failed",
-      retryCount: 3,
+      host: "_clinicos.ankhang.clinicos.vn",
+      result: "pending",
+      retryCount: 1,
       nextRetryMinutes: 15
     }
   },
@@ -231,8 +231,8 @@ const MOCK_AUDIT_ENTRIES: OwnerAuditLogEntry[] = [
     actionLabel: "Yêu cầu hoàn tiền",
     severity: "critical",
     tenantId: "11111111-1111-1111-1111-111111111004",
-    tenantSlug: "tamduc-derm",
-    tenantName: "Phòng khám Da liễu Tâm Đức",
+    tenantSlug: "dalieu-minhtam",
+    tenantName: "Phòng khám Da liễu Minh Tâm",
     actor: "finance.owner@clinicos.vn",
     actorRole: "OwnerBillingAdmin",
     correlationId: "corr-3c08a650",
@@ -242,7 +242,7 @@ const MOCK_AUDIT_ENTRIES: OwnerAuditLogEntry[] = [
       eventType: "billing.refund_intent",
       invoiceCode: "INV-2026-05-005",
       refundAmountVnd: 725000,
-      providerMode: "sandbox-outbox",
+      providerMode: "controlled-outbox",
       outboxStatus: "queued-for-approval",
       maskedCardLast4: "****"
     }
@@ -472,36 +472,36 @@ const MOCK_SERVICES: OwnerMicroserviceHealth[] = [
 
 const MOCK_INFRASTRUCTURE: OwnerInfrastructureNodeHealth[] = [
   {
-    name: "PostgreSQL",
-    engine: "PostgreSQL 16",
+    name: "Cơ sở dữ liệu chính",
+    engine: "Hệ quản trị dữ liệu trung tâm",
     status: "unprobed",
-    metricLabel: "Probe",
-    metricValue: "Chưa kết nối",
-    detail: "Chế độ dữ liệu mẫu offline: chưa kết nối deep health probe tới PostgreSQL."
+    metricLabel: "Trạng thái kiểm tra",
+    metricValue: "Chờ kiểm tra chuyên sâu",
+    detail: "Lưu trữ hồ sơ phòng khám, bệnh nhân, lịch hẹn và giao dịch vận hành."
   },
   {
-    name: "MongoDB",
-    engine: "MongoDB 7",
+    name: "Kho nội dung Website",
+    engine: "Hệ thống lưu trữ nội dung trang",
     status: "unprobed",
-    metricLabel: "Probe",
-    metricValue: "Chưa kết nối",
-    detail: "Chế độ dữ liệu mẫu offline: chưa kết nối deep health probe tới MongoDB."
+    metricLabel: "Trạng thái kiểm tra",
+    metricValue: "Chờ kiểm tra chuyên sâu",
+    detail: "Lưu trữ giao diện website, banner, bài viết và lịch sử xuất bản của phòng khám."
   },
   {
-    name: "Redis",
-    engine: "Redis 7",
+    name: "Bộ nhớ đệm phiên",
+    engine: "Tầng tăng tốc phản hồi & phiên",
     status: "unprobed",
-    metricLabel: "Probe",
-    metricValue: "Chưa kết nối",
-    detail: "Chế độ dữ liệu mẫu offline: chưa kết nối deep health probe tới Redis."
+    metricLabel: "Trạng thái kiểm tra",
+    metricValue: "Chờ kiểm tra chuyên sâu",
+    detail: "Tăng tốc độ tải trang và đồng bộ thông báo thời gian thực cho các quầy tiếp đón."
   },
   {
-    name: "Kafka",
-    engine: "Apache Kafka",
+    name: "Hàng đợi sự kiện",
+    engine: "Tầng xử lý sự kiện nền",
     status: "unprobed",
-    metricLabel: "Probe",
-    metricValue: "Chưa kết nối",
-    detail: "Chế độ dữ liệu mẫu offline: chưa kết nối deep broker probe tới Kafka."
+    metricLabel: "Trạng thái kiểm tra",
+    metricValue: "Chờ kiểm tra chuyên sâu",
+    detail: "Điều phối đồng bộ sự kiện đặt lịch, hóa đơn và thông báo giữa các dịch vụ."
   }
 ];
 

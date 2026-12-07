@@ -4,6 +4,7 @@ import type {
   TenantDetail,
   TenantPlanCode
 } from "@clinic-saas/shared-types";
+import { formatModuleCode, formatPlanLabel } from "../services/labels";
 
 export type TenantBillingTab = "Invoices" | "Payment history" | "Plan changes" | "Usage";
 
@@ -70,22 +71,11 @@ function addDays(base: Date, days: number) {
   return next.toISOString();
 }
 
-function planDisplayName(planCode: TenantPlanCode) {
-  if (planCode === "starter") {
-    return "Starter";
-  }
-
-  if (planCode === "growth") {
-    return "Growth";
-  }
-
-  return "Premium";
-}
-
 export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDetail {
   const baseDate = new Date(tenant.createdAt);
   const currentMrr = planMrr[tenant.planCode];
-  const previousPlan = tenant.planCode === "premium" ? "Growth" : "Starter";
+  const previousPlan = tenant.planCode === "premium" ? formatPlanLabel("growth") : formatPlanLabel("starter");
+  const currentPlanLabel = formatPlanLabel(tenant.planCode, tenant.planDisplayName);
   const failedInvoice: TenantBillingInvoice | undefined =
     tenant.status === "Suspended"
       ? {
@@ -100,7 +90,7 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
   return {
     tenantId: tenant.id,
     tenantName: tenant.displayName,
-    planName: tenant.planDisplayName || planDisplayName(tenant.planCode),
+    planName: currentPlanLabel,
     planCode: tenant.planCode,
     mrr: currentMrr,
     outstanding: failedInvoice ? failedInvoice.amount : 0,
@@ -145,14 +135,14 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
         id: `${tenant.id}-plan-current`,
         date: addDays(baseDate, 7),
         fromPlan: previousPlan,
-        toPlan: planDisplayName(tenant.planCode),
+        toPlan: currentPlanLabel,
         actor: tenant.ownerName ?? tenant.contactEmail
       }
     ],
     usage: [
       {
         id: `${tenant.id}-usage-api-calls`,
-        label: "Lượt gọi API",
+        label: "Lượt truy cập hệ thống",
         value: tenant.planCode === "premium" ? "1,2 triệu" : "320 nghìn",
         helper: "Thống kê theo chu kỳ thanh toán hiện tại"
       },
@@ -166,13 +156,13 @@ export function buildTenantBillingDetail(tenant: TenantDetail): TenantBillingDet
         id: `${tenant.id}-usage-bandwidth`,
         label: "Băng thông truy cập",
         value: tenant.planCode === "premium" ? "920 GB" : "210 GB",
-        helper: "Lưu lượng truy cập website công khai và API"
+        helper: "Lưu lượng truy cập website công khai và hệ thống quản trị"
       },
       {
         id: `${tenant.id}-usage-modules`,
         label: "Tính năng đang bật",
         value: `${tenant.moduleCodes.length}`,
-        helper: tenant.moduleCodes.join(", ")
+        helper: tenant.moduleCodes.map((code) => formatModuleCode(code)).join(", ")
       }
     ],
     source: "ui-derived"
@@ -185,15 +175,19 @@ export function buildTenantBillingDetailFromContract(
 ): TenantBillingDetail {
   return {
     tenantId: billing.tenantId,
-    tenantName: tenant?.displayName ?? billing.tenantId,
-    planName: billing.planName,
+    tenantName: tenant?.displayName || tenant?.clinicName || billing.tenantId,
+    planName: formatPlanLabel(billing.planCode, billing.planName),
     planCode: billing.planCode,
     mrr: billing.mrr,
     outstanding: billing.outstanding,
     nextInvoiceDate: billing.nextInvoiceDate,
     invoices: billing.invoices,
     payments: billing.payments,
-    planChanges: billing.planChanges,
+    planChanges: billing.planChanges.map((item) => ({
+      ...item,
+      fromPlan: item.fromPlan ? formatPlanLabel(item.fromPlan, item.fromPlan) : "Khởi tạo ban đầu",
+      toPlan: formatPlanLabel(item.toPlan, item.toPlan)
+    })),
     usage: billing.usage,
     source: billing.source
   };

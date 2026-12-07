@@ -4,7 +4,8 @@ import type {
   OwnerModuleEntitlement,
   OwnerPlanCatalogItem,
   OwnerTenantPlanAssignment,
-  TenantPlanCode
+  TenantPlanCode,
+  TenantSummary
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, KPITile, PlanBadge, StatePanel } from "@clinic-saas/ui";
 import { Check, Minus, RefreshCw } from "lucide-vue-next";
@@ -14,12 +15,15 @@ import {
   getBulkChangeTargetPlanState,
   shouldReloadPlanAssignmentsAfterBulkChange
 } from "../components/planModuleCatalogModel";
-import { formatVnd } from "../services/labels";
+import { formatFriendlyApiError, formatPlanLabel, formatVnd } from "../services/labels";
 import { planCatalogClient } from "../services/planCatalogClient";
+import { tenantClient } from "../services/tenantClient";
 
 const planCatalog = ref<OwnerPlanCatalogItem[]>([]);
 const moduleCatalog = ref<OwnerModuleCatalogRow[]>([]);
 const assignments = ref<OwnerTenantPlanAssignment[]>([]);
+const tenantLookupById = ref<Record<string, TenantSummary>>({});
+const tenantLookupBySlug = ref<Record<string, TenantSummary>>({});
 const isLoading = ref(true);
 const isBulkChanging = ref(false);
 const loadError = ref<string | null>(null);
@@ -37,16 +41,48 @@ function formatCurrency(value: number) {
   return formatVnd(value);
 }
 
+function planSegmentLabel(planCode: TenantPlanCode): string {
+  if (planCode === "starter") {
+    return "Phòng khám nhỏ";
+  }
+  if (planCode === "growth") {
+    return "Tối ưu tăng trưởng";
+  }
+  return "Đa chi nhánh";
+}
+
 function planTone(planCode: TenantPlanCode) {
   if (planCode === "premium") {
     return "warning";
   }
-
   if (planCode === "growth") {
     return "neutral";
   }
-
   return "info";
+}
+
+function normalizeModuleName(raw: string): string {
+  return raw
+    .replace(/Bệnh án APSO/gi, "Bệnh án điện tử")
+    .replace(/APSO/gi, "điện tử");
+}
+
+function normalizeEntitlementLabel(value: string): string {
+  return value
+    .replace(/Hotline\s*&\s*Email\s*24\/7/gi, "Hỗ trợ trực tiếp 24/7")
+    .replace(/Điện thoại\s*&\s*email\s*24\/7/gi, "Hỗ trợ trực tiếp 24/7");
+}
+
+function resolveTenantDisplayName(assignment: OwnerTenantPlanAssignment): string {
+  const byId = tenantLookupById.value[assignment.id];
+  if (byId) {
+    return byId.displayName || byId.clinicName || assignment.slug;
+  }
+  const bySlug = tenantLookupBySlug.value[assignment.slug.toLowerCase()];
+  if (bySlug) {
+    return bySlug.displayName || bySlug.clinicName || assignment.slug;
+  }
+  return assignment.slug;
 }
 
 function moduleSummary(planCode: TenantPlanCode) {
@@ -103,17 +139,32 @@ async function loadPlanCatalog() {
   loadError.value = null;
 
   try {
-    const [plans, modules, tenantAssignments] = await Promise.all([
+    const [plans, modules, tenantAssignments, tenants] = await Promise.all([
       planCatalogClient.listPlans(),
       planCatalogClient.listModules(),
-      planCatalogClient.listTenantPlanAssignments()
+      planCatalogClient.listTenantPlanAssignments(),
+      tenantClient.listTenants().catch(() => [] as TenantSummary[])
     ]);
+
+    const byId: Record<string, TenantSummary> = {};
+    const bySlug: Record<string, TenantSummary> = {};
+    for (const tenant of tenants) {
+      byId[tenant.id] = tenant;
+      if (tenant.slug) {
+        bySlug[tenant.slug.toLowerCase()] = tenant;
+      }
+    }
+    tenantLookupById.value = byId;
+    tenantLookupBySlug.value = bySlug;
 
     planCatalog.value = plans;
     moduleCatalog.value = modules;
     assignments.value = tenantAssignments.map((assignment) => ({ ...assignment }));
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : "Không tải được danh mục gói dịch vụ và tính năng.";
+    loadError.value = formatFriendlyApiError(
+      error,
+      "Không tải được danh mục gói dịch vụ và tính năng. Vui lòng thử lại."
+    );
   } finally {
     isLoading.value = false;
   }
@@ -143,7 +194,7 @@ async function bulkChangePlan() {
     const response = await planCatalogClient.bulkChangeTenantPlans(request);
     const diffVerb = response.mrrDiff >= 0 ? "tăng" : "giảm";
 
-    lastBulkAction.value = `${response.message} Doanh thu định kỳ dự kiến ${diffVerb} ${formatCurrency(
+    lastBulkAction.value = `Đã cập nhật chuyển gói cho ${response.changedCount} phòng khám. Doanh thu định kỳ dự kiến ${diffVerb} ${formatCurrency(
       Math.abs(response.mrrDiff)
     )}.`;
 
@@ -151,7 +202,10 @@ async function bulkChangePlan() {
       await loadPlanCatalog();
     }
   } catch (error) {
-    lastBulkAction.value = error instanceof Error ? error.message : "Không chuyển đổi được gói dịch vụ.";
+    lastBulkAction.value = formatFriendlyApiError(
+      error,
+      "Không chuyển đổi được gói dịch vụ. Vui lòng thử lại."
+    );
   } finally {
     isBulkChanging.value = false;
   }
@@ -196,8 +250,18 @@ onMounted(() => {
     <template v-else>
       <div class="kpi-grid">
         <KPITile label="Tổng phòng khám" :value="totalTenants" meta="Đang sử dụng các gói cước" tone="info" />
-        <KPITile label="Gói đang mở bán" :value="planCatalog.length" meta="Starter, Growth, Premium" tone="neutral" />
-        <KPITile label="Tổng doanh thu gói" :value="formatCurrency(totalMrr)" meta="Theo phân bổ phòng khám hiện tại" tone="primary" />
+        <KPITile
+          label="Gói đang mở bán"
+          :value="planCatalog.length"
+          meta="Khởi đầu · Tăng trưởng · Chuyên nghiệp"
+          tone="neutral"
+        />
+        <KPITile
+          label="Tổng doanh thu gói"
+          :value="formatCurrency(totalMrr)"
+          meta="Theo phân bổ phòng khám hiện tại"
+          tone="primary"
+        />
         <KPITile
           label="Chênh lệch dự kiến"
           :value="formatCurrency(selectedMrrDiff)"
@@ -213,23 +277,27 @@ onMounted(() => {
           class="plan-card"
           :class="[`plan-card--${plan.code}`, { featured: plan.popular }]"
         >
-          <span v-if="plan.popular" class="popular-pill">Phổ biến nhất</span>
+          <div class="plan-card__badges">
+            <span class="segment-pill" :class="{ 'segment-pill--featured': plan.popular }">
+              {{ planSegmentLabel(plan.code) }}
+            </span>
+            <span v-if="plan.popular" class="popular-pill">Phổ biến nhất</span>
+          </div>
           <div class="plan-card__header">
-            <h3>{{ plan.name }}</h3>
-            <PlanBadge :label="plan.name" :tone="planTone(plan.code)" />
+            <h3>{{ formatPlanLabel(plan.code, plan.name) }}</h3>
           </div>
           <div class="plan-price">
-            <strong>{{ formatCurrency(plan.price) }}</strong>
+            <strong class="tabular nowrap">{{ formatCurrency(plan.price) }}</strong>
             <span>/tháng</span>
           </div>
           <p>{{ plan.description }}</p>
           <div class="plan-card__footer">
             <span>
-              <b>{{ plan.tenantCount }}</b>
+              <b class="tabular">{{ plan.tenantCount }}</b>
               phòng khám
             </span>
             <span>
-              <b>{{ moduleSummary(plan.code) }}</b>
+              <b class="tabular">{{ moduleSummary(plan.code) }}</b>
               được bật
             </span>
           </div>
@@ -244,32 +312,34 @@ onMounted(() => {
           </div>
         </header>
 
-        <div class="matrix-table" role="table" aria-label="Bảng phân quyền tính năng theo gói">
-          <div class="matrix-row matrix-row--head" role="row">
-            <span>Tính năng</span>
-            <span>Nhóm</span>
-            <span>Starter</span>
-            <span>Growth</span>
-            <span>Premium</span>
-          </div>
-          <div v-for="module in moduleCatalog" :key="module.id" class="matrix-row" role="row">
-            <strong>{{ module.name }}</strong>
-            <span>{{ module.category }}</span>
-            <span :class="cellClass(module.starter)">
-              <Check v-if="module.starter === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
-              <Minus v-else-if="module.starter === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
-              <template v-else>{{ module.starter }}</template>
-            </span>
-            <span :class="cellClass(module.growth)">
-              <Check v-if="module.growth === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
-              <Minus v-else-if="module.growth === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
-              <template v-else>{{ module.growth }}</template>
-            </span>
-            <span :class="cellClass(module.premium)">
-              <Check v-if="module.premium === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
-              <Minus v-else-if="module.premium === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
-              <template v-else>{{ module.premium }}</template>
-            </span>
+        <div class="matrix-scroll">
+          <div class="matrix-table" role="table" aria-label="Bảng phân quyền tính năng theo gói">
+            <div class="matrix-row matrix-row--head" role="row">
+              <span>Tính năng</span>
+              <span>Nhóm</span>
+              <span>Khởi đầu</span>
+              <span>Tăng trưởng</span>
+              <span>Chuyên nghiệp</span>
+            </div>
+            <div v-for="module in moduleCatalog" :key="module.id" class="matrix-row" role="row">
+              <strong>{{ normalizeModuleName(module.name) }}</strong>
+              <span>{{ module.category }}</span>
+              <span :class="cellClass(module.starter)">
+                <Check v-if="module.starter === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+                <Minus v-else-if="module.starter === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+                <template v-else>{{ normalizeEntitlementLabel(module.starter) }}</template>
+              </span>
+              <span :class="cellClass(module.growth)">
+                <Check v-if="module.growth === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+                <Minus v-else-if="module.growth === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+                <template v-else>{{ normalizeEntitlementLabel(module.growth) }}</template>
+              </span>
+              <span :class="cellClass(module.premium)">
+                <Check v-if="module.premium === true" :size="15" :stroke-width="2.5" aria-label="Bao gồm" />
+                <Minus v-else-if="module.premium === false" :size="15" :stroke-width="2.2" aria-label="Không bao gồm" />
+                <template v-else>{{ normalizeEntitlementLabel(module.premium) }}</template>
+              </span>
+            </div>
           </div>
         </div>
       </AppCard>
@@ -300,15 +370,42 @@ onMounted(() => {
           <div v-for="assignment in assignments" :key="assignment.id" class="assignment-row" role="row">
             <label class="tenant-check">
               <input v-model="assignment.selected" type="checkbox" />
-              <span>{{ assignment.slug }}</span>
+              <span class="tenant-identity">
+                <strong>{{ resolveTenantDisplayName(assignment) }}</strong>
+                <small>{{ assignment.slug }}</small>
+              </span>
             </label>
-            <PlanBadge :label="assignment.currentPlanName" :tone="planTone(assignment.currentPlan)" />
-            <strong class="tabular">{{ formatCurrency(assignment.currentMrr) }}</strong>
-            <span>{{ assignment.nextRenewal }}</span>
-            <select v-model="assignment.targetPlan" :aria-label="`Đổi gói cho ${assignment.slug}`">
-              <option v-for="plan in planCatalog" :key="plan.code" :value="plan.code">{{ plan.name }}</option>
-            </select>
-            <b :data-tone="diffTone(assignment)" class="tabular">{{ diffLabel(assignment) }}</b>
+            <div class="assignment-cell">
+              <span class="mobile-label">Gói hiện tại</span>
+              <PlanBadge
+                :label="formatPlanLabel(assignment.currentPlan, assignment.currentPlanName)"
+                :tone="planTone(assignment.currentPlan)"
+              />
+            </div>
+            <div class="assignment-cell">
+              <span class="mobile-label">Doanh thu/tháng</span>
+              <strong class="tabular nowrap">{{ formatCurrency(assignment.currentMrr) }}</strong>
+            </div>
+            <div class="assignment-cell">
+              <span class="mobile-label">Ngày gia hạn kế</span>
+              <span class="tabular nowrap">{{ assignment.nextRenewal }}</span>
+            </div>
+            <div class="assignment-cell">
+              <span class="mobile-label">Chuyển sang gói</span>
+              <select
+                v-model="assignment.targetPlan"
+                class="plan-select"
+                :aria-label="`Đổi gói cho ${resolveTenantDisplayName(assignment)}`"
+              >
+                <option v-for="plan in planCatalog" :key="plan.code" :value="plan.code">
+                  {{ formatPlanLabel(plan.code, plan.name) }}
+                </option>
+              </select>
+            </div>
+            <div class="assignment-cell">
+              <span class="mobile-label">Chênh lệch</span>
+              <b :data-tone="diffTone(assignment)" class="tabular nowrap">{{ diffLabel(assignment) }}</b>
+            </div>
           </div>
         </div>
 
@@ -395,10 +492,10 @@ onMounted(() => {
 
 .plan-card {
   position: relative;
-  min-height: 220px;
+  min-height: 224px;
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-3);
   transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
@@ -413,10 +510,37 @@ onMounted(() => {
   color: #ffffff;
 }
 
-.popular-pill {
-  justify-self: start;
+.plan-card__badges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.segment-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   border-radius: var(--radius-pill);
-  padding: 4px 10px;
+  padding: 2px 10px;
+  background: var(--color-surface-teal-soft, #ccfbf1);
+  color: var(--color-brand-primary-strong, #0f766e);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.segment-pill--featured {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ccfbf1;
+}
+
+.popular-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  padding: 2px 10px;
   background: #2dd4bf;
   color: #0f172a;
   font-size: 11px;
@@ -425,8 +549,9 @@ onMounted(() => {
 
 .plan-card h3 {
   color: inherit;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
+  line-height: 28px;
 }
 
 .plan-price {
@@ -480,6 +605,7 @@ onMounted(() => {
 .matrix-card,
 .assignment-card {
   overflow: hidden;
+  min-width: 0;
 }
 
 .section-heading {
@@ -493,16 +619,34 @@ onMounted(() => {
   font-weight: 700;
 }
 
-.matrix-table,
-.assignment-table {
-  display: grid;
+.matrix-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
 }
 
-.matrix-row,
-.assignment-row {
-  min-width: 840px;
+.matrix-table,
+.assignment-table {
   display: grid;
+  min-width: 0;
+}
+
+.matrix-row {
+  min-width: 780px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1.4fr) minmax(120px, 0.85fr) repeat(3, minmax(120px, 1fr));
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 14px var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.assignment-row {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.45fr) minmax(130px, 0.9fr) minmax(120px, 0.8fr) minmax(110px, 0.75fr) minmax(160px, 0.95fr) minmax(110px, 0.75fr);
   align-items: center;
   gap: var(--space-3);
   border-top: 1px solid var(--color-border-subtle);
@@ -516,32 +660,28 @@ onMounted(() => {
   background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
-.matrix-row {
-  grid-template-columns: minmax(180px, 1.35fr) minmax(120px, 0.8fr) repeat(3, minmax(120px, 1fr));
-}
-
-.assignment-row {
-  grid-template-columns: minmax(180px, 1.35fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) minmax(130px, 0.85fr) minmax(100px, 0.7fr);
-}
-
 .matrix-row--head,
 .assignment-row--head {
   border-top: 0;
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page, #f8fafc);
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .matrix-row strong,
-.assignment-row strong,
-.tenant-check span {
+.assignment-row strong {
   color: var(--color-text-primary);
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .matrix-row .is-included {
@@ -576,27 +716,74 @@ onMounted(() => {
 
 .tenant-check {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
-  font-weight: 600;
+  min-width: 0;
+  cursor: pointer;
 }
 
 .tenant-check input {
   width: 16px;
   height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
   accent-color: var(--color-brand-primary);
 }
 
-select {
-  min-height: 36px;
+.tenant-identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tenant-identity strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.tenant-identity small {
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.assignment-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mobile-label {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+}
+
+.plan-select {
+  min-height: 38px;
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--color-input-border, #cbd5e1);
-  border-radius: 8px;
-  padding: 0 var(--space-2);
+  border-radius: var(--radius-input, 10px);
+  padding: 0 var(--space-3);
   background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.plan-select:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 b[data-tone="positive"] {
@@ -613,7 +800,7 @@ b[data-tone="neutral"] {
 
 .bulk-result {
   border-top: 1px solid rgba(13, 148, 136, 0.2);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-6);
   background: var(--color-surface-hero-mint, #f0fdfa);
   color: var(--color-brand-primary-strong, #0f766e);
   font-size: 13px;
@@ -628,6 +815,24 @@ b[data-tone="neutral"] {
   .plan-grid {
     grid-template-columns: 1fr;
   }
+
+  .assignment-row--head {
+    display: none;
+  }
+
+  .assignment-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .tenant-check {
+    grid-column: 1 / -1;
+  }
+
+  .mobile-label {
+    display: block;
+  }
 }
 
 @media (max-width: 640px) {
@@ -636,10 +841,26 @@ b[data-tone="neutral"] {
   .assignment-heading {
     align-items: stretch;
     flex-direction: column;
+    padding: var(--space-4);
   }
 
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  .assignment-row {
+    grid-template-columns: 1fr;
+    padding: var(--space-4);
+  }
+
+  .plan-select {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .assignment-heading :deep(.app-button) {
+    width: 100%;
+    min-height: 44px;
   }
 }
 </style>

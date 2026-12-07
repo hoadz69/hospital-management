@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Trang Thanh toán nền tảng (Owner Billing Overview) bám Figma V3 126:612.
-// Nối trực tiếp listTenants() và ownerBillingClient.getTenantBillingDetail(tenantId); không bịa MRR/hóa đơn từ bảng giá cứng hay index.
+// Trang Thanh toán & Doanh thu nền tảng — chỉ truy vấn hồ sơ thanh toán cho phòng khám đang hoạt động (tránh 404 vô nghĩa).
 import type {
   OwnerBillingInvoice,
   OwnerBillingInvoiceStatus,
@@ -8,14 +7,15 @@ import type {
   TenantSummary
 } from "@clinic-saas/shared-types";
 import { AppButton, AppCard, EmptyState, KPITile, PlanBadge, StatePanel, StatusPill } from "@clinic-saas/ui";
+import { ArrowRight, RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
-import { formatVnd } from "../services/labels";
+import { formatFriendlyApiError, formatPlanLabel, formatVnd } from "../services/labels";
 import { ownerBillingClient } from "../services/ownerBillingClient";
 import { tenantClient } from "../services/tenantClient";
 
 type BillingPlanTier = "starter" | "growth" | "premium" | "enterprise";
-type InvoicePaymentStatus = "paid" | "pending" | "overdue" | "refunding" | "unavailable";
-type BillingDataSource = "api" | "partial" | "mock";
+type InvoicePaymentStatus = "paid" | "pending" | "overdue" | "refunding" | "uninitialized";
+type BillingDataSource = "api" | "error";
 
 type TenantBillingSummaryRow = {
   tenantId: string;
@@ -34,86 +34,16 @@ type TenantBillingSummaryRow = {
 const MAX_TENANTS_FETCH = 50;
 
 const planMeta: Record<BillingPlanTier, { label: string; tone: "info" | "neutral" | "warning" | "specialty" }> = {
-  starter: { label: "Starter", tone: "info" },
-  growth: { label: "Growth", tone: "neutral" },
-  premium: { label: "Premium", tone: "warning" },
-  enterprise: { label: "Enterprise", tone: "specialty" }
+  starter: { label: "Gói Khởi đầu", tone: "info" },
+  growth: { label: "Gói Tăng trưởng", tone: "neutral" },
+  premium: { label: "Gói Chuyên nghiệp", tone: "warning" },
+  enterprise: { label: "Gói Doanh nghiệp", tone: "specialty" }
 };
-
-// Dữ liệu mẫu offline CHỈ dùng khi listTenants() lỗi hoặc TẤT CẢ lời gọi getTenantBillingDetail thất bại (vd thiếu VITE_API_BASE_URL).
-const fallbackBillingRows: TenantBillingSummaryRow[] = [
-  {
-    tenantId: "tenant-medicare-demo",
-    tenantName: "Phòng khám Đa khoa MediCare+",
-    tenantSlug: "medicare-demo",
-    planTier: "enterprise",
-    planLabel: "Enterprise",
-    monthlyAmount: 349,
-    hasBillingData: true,
-    invoiceCode: "INV-DEMO-001",
-    billingCycle: "Kỳ mẫu hiện tại",
-    invoiceStatus: "paid",
-    dueDateLabel: "02/05/2026"
-  },
-  {
-    tenantId: "tenant-mat-saigon",
-    tenantName: "Bệnh viện Mắt Sài Gòn Clinic",
-    tenantSlug: "mat-saigon",
-    planTier: "premium",
-    planLabel: "Premium",
-    monthlyAmount: 149,
-    hasBillingData: true,
-    invoiceCode: "INV-DEMO-002",
-    billingCycle: "Kỳ mẫu hiện tại",
-    invoiceStatus: "paid",
-    dueDateLabel: "03/05/2026"
-  },
-  {
-    tenantId: "tenant-rhm-hadong",
-    tenantName: "Nha khoa Răng Hàm Mặt Hà Đông",
-    tenantSlug: "rhm-hadong",
-    planTier: "growth",
-    planLabel: "Growth",
-    monthlyAmount: 79,
-    hasBillingData: true,
-    invoiceCode: "INV-DEMO-003",
-    billingCycle: "Kỳ mẫu hiện tại",
-    invoiceStatus: "pending",
-    dueDateLabel: "15/05/2026"
-  },
-  {
-    tenantId: "tenant-saigon-q1",
-    tenantName: "Phòng khám Sài Gòn Quận 1",
-    tenantSlug: "clinic-saigon-q1",
-    planTier: "premium",
-    planLabel: "Premium",
-    monthlyAmount: 149,
-    hasBillingData: true,
-    invoiceCode: "INV-DEMO-004",
-    billingCycle: "Kỳ mẫu hiện tại",
-    invoiceStatus: "overdue",
-    dueDateLabel: "01/05/2026"
-  },
-  {
-    tenantId: "tenant-tamduc-derm",
-    tenantName: "Phòng khám Da liễu Tâm Đức",
-    tenantSlug: "tamduc-derm",
-    planTier: "starter",
-    planLabel: "Starter",
-    monthlyAmount: 29,
-    hasBillingData: true,
-    invoiceCode: "INV-DEMO-005",
-    billingCycle: "Kỳ mẫu hiện tại",
-    invoiceStatus: "refunding",
-    dueDateLabel: "05/05/2026"
-  }
-];
 
 const rows = ref<TenantBillingSummaryRow[]>([]);
 const loading = ref(false);
 const dataSource = ref<BillingDataSource>("api");
-const unavailableTenantCount = ref(0);
-const loadNotice = ref<string | null>(null);
+const loadError = ref<string | null>(null);
 const searchQuery = ref("");
 const planFilter = ref<"all" | BillingPlanTier>("all");
 const statusFilter = ref<"all" | InvoicePaymentStatus>("all");
@@ -126,7 +56,9 @@ function normalizePlanTier(planCode: string | undefined): BillingPlanTier {
   return "starter";
 }
 
-function mapInvoiceStatus(status: OwnerBillingInvoiceStatus): Exclude<InvoicePaymentStatus, "refunding" | "unavailable"> {
+function mapInvoiceStatus(
+  status: OwnerBillingInvoiceStatus
+): Exclude<InvoicePaymentStatus, "refunding" | "uninitialized"> {
   if (status === "Paid") return "paid";
   if (status === "Pending") return "pending";
   return "overdue";
@@ -166,44 +98,45 @@ function mapBillingDetailToRow(tenant: TenantSummary, detail: OwnerTenantBilling
     tenantName: tenant.displayName || tenant.clinicName,
     tenantSlug: tenant.slug,
     planTier: tier,
-    planLabel: detail.planName || planMeta[tier].label,
+    planLabel: formatPlanLabel(detail.planCode, detail.planName),
     monthlyAmount: Number.isFinite(detail.mrr) ? detail.mrr : 0,
     hasBillingData: true,
     invoiceCode: latestInvoice?.invoiceNumber ?? "Chưa có hóa đơn",
-    billingCycle: latestInvoice?.period ?? "—",
-    invoiceStatus: latestInvoice ? mapInvoiceStatus(latestInvoice.status) : "unavailable",
+    billingCycle: latestInvoice?.period ?? "Chu kỳ hiện tại",
+    invoiceStatus: latestInvoice ? mapInvoiceStatus(latestInvoice.status) : "uninitialized",
     dueDateLabel: latestInvoice
       ? `Hạn ${formatDueDate(latestInvoice.dueDate)}`
       : detail.nextInvoiceDate
         ? `Kỳ kế ${formatDueDate(detail.nextInvoiceDate)}`
-        : "—"
+        : "Chưa phát sinh hóa đơn"
   };
 }
 
-function mapUnavailableBillingRow(tenant: TenantSummary): TenantBillingSummaryRow {
+function mapUninitializedBillingRow(tenant: TenantSummary): TenantBillingSummaryRow {
   const tier = normalizePlanTier(tenant.planCode);
   return {
     tenantId: tenant.id,
     tenantName: tenant.displayName || tenant.clinicName,
     tenantSlug: tenant.slug,
     planTier: tier,
-    planLabel: tenant.planDisplayName || planMeta[tier].label,
+    planLabel: formatPlanLabel(tenant.planCode, tenant.planDisplayName),
     monthlyAmount: 0,
     hasBillingData: false,
     invoiceCode: "—",
     billingCycle: "—",
-    invoiceStatus: "unavailable",
-    dueDateLabel: "Chưa tải được dữ liệu billing"
+    invoiceStatus: "uninitialized",
+    dueDateLabel: "Chưa phát sinh hóa đơn"
   };
 }
 
-// Chỉ cộng MRR từ những phòng khám có dữ liệu billing hợp lệ (bỏ qua các tenant unavailable).
 const billedRows = computed(() => rows.value.filter((row) => row.hasBillingData));
-const totalMrr = computed(() => billedRows.value.reduce((total, row) => total + row.monthlyAmount, 0));
-const estimatedArr = computed(() => totalMrr.value * 12);
+const totalMonthlyRevenue = computed(() =>
+  billedRows.value.reduce((total, row) => total + row.monthlyAmount, 0)
+);
+const estimatedYearlyRevenue = computed(() => totalMonthlyRevenue.value * 12);
 
 const invoicedRows = computed(() =>
-  rows.value.filter((row) => row.hasBillingData && row.invoiceStatus !== "unavailable")
+  rows.value.filter((row) => row.hasBillingData && row.invoiceStatus !== "uninitialized")
 );
 const paidCount = computed(() => invoicedRows.value.filter((row) => row.invoiceStatus === "paid").length);
 const collectionRate = computed(() => {
@@ -214,7 +147,7 @@ const overdueCount = computed(() => rows.value.filter((row) => row.invoiceStatus
 
 const planRevenueBreakdown = computed(() => {
   const tiers: BillingPlanTier[] = ["starter", "growth", "premium", "enterprise"];
-  const grandTotal = Math.max(totalMrr.value, 1);
+  const grandTotal = Math.max(totalMonthlyRevenue.value, 1);
 
   return tiers.map((tier) => {
     const matched = billedRows.value.filter((row) => row.planTier === tier);
@@ -225,7 +158,7 @@ const planRevenueBreakdown = computed(() => {
       tone: planMeta[tier].tone,
       tenantCount: matched.length,
       revenue,
-      sharePercent: totalMrr.value > 0 ? Math.round((revenue / grandTotal) * 100) : 0
+      sharePercent: totalMonthlyRevenue.value > 0 ? Math.round((revenue / grandTotal) * 100) : 0
     };
   });
 });
@@ -248,22 +181,13 @@ const filteredRows = computed(() => {
   });
 });
 
-const dataSourceLabel = computed(() => {
-  if (dataSource.value === "mock") {
-    return "Chế độ dữ liệu mẫu";
-  }
-  if (dataSource.value === "partial") {
-    return `Đã đồng bộ · ${unavailableTenantCount.value} phòng khám chưa có hóa đơn`;
-  }
-  return "Đã đồng bộ doanh thu";
-});
+const dataSourceLabel = computed(() =>
+  dataSource.value === "api" ? "Đã đồng bộ doanh thu" : "Đang chờ kết nối lại"
+);
 
-const dataSourceTone = computed(() => {
-  if (dataSource.value === "api") {
-    return "success" as const;
-  }
-  return "warning" as const;
-});
+const dataSourceTone = computed(() =>
+  dataSource.value === "api" ? ("success" as const) : ("warning" as const)
+);
 
 function formatCurrency(value: number) {
   return formatVnd(value);
@@ -279,8 +203,8 @@ function invoiceStatusLabel(status: InvoicePaymentStatus) {
       return "Quá hạn";
     case "refunding":
       return "Đang hoàn tiền";
-    case "unavailable":
-      return "Chưa có dữ liệu hóa đơn";
+    case "uninitialized":
+      return "Chưa khởi tạo gói thanh toán";
   }
 }
 
@@ -288,7 +212,7 @@ function invoiceStatusTone(status: InvoicePaymentStatus) {
   if (status === "paid") return "success";
   if (status === "overdue") return "danger";
   if (status === "refunding") return "info";
-  if (status === "unavailable") return "neutral";
+  if (status === "uninitialized") return "neutral";
   return "warning";
 }
 
@@ -300,8 +224,7 @@ function resetFilters() {
 
 async function loadBillingOverview() {
   loading.value = true;
-  loadNotice.value = null;
-  unavailableTenantCount.value = 0;
+  loadError.value = null;
 
   try {
     const tenants = (await tenantClient.listTenants()).slice(0, MAX_TENANTS_FETCH);
@@ -312,50 +235,35 @@ async function loadBillingOverview() {
       return;
     }
 
-    const settled = await Promise.allSettled(
-      tenants.map((tenant) => ownerBillingClient.getTenantBillingDetail(tenant.id))
-    );
+    // Chỉ gọi hồ sơ thanh toán cho các phòng khám đang hoạt động để tránh 404 vô nghĩa trên bản nháp / tạm ngưng / lưu trữ.
+    const activeTenants = tenants.filter((tenant) => tenant.status === "Active");
+    const activeDetailMap = new Map<string, OwnerTenantBillingDetail>();
 
-    const mappedRows: TenantBillingSummaryRow[] = [];
-    let succeededCount = 0;
-    let failedCount = 0;
+    if (activeTenants.length > 0) {
+      const settled = await Promise.allSettled(
+        activeTenants.map((tenant) => ownerBillingClient.getTenantBillingDetail(tenant.id))
+      );
 
-    settled.forEach((result, index) => {
-      const tenant = tenants[index];
-      if (result.status === "fulfilled") {
-        succeededCount += 1;
-        mappedRows.push(mapBillingDetailToRow(tenant, result.value));
-      } else {
-        failedCount += 1;
-        mappedRows.push(mapUnavailableBillingRow(tenant));
-      }
+      settled.forEach((result, index) => {
+        const tenant = activeTenants[index];
+        if (result.status === "fulfilled") {
+          activeDetailMap.set(tenant.id, result.value);
+        }
+      });
+    }
+
+    rows.value = tenants.map((tenant) => {
+      const detail = activeDetailMap.get(tenant.id);
+      return detail ? mapBillingDetailToRow(tenant, detail) : mapUninitializedBillingRow(tenant);
     });
-
-    // Nếu TẤT CẢ lời gọi getTenantBillingDetail đều thất bại (vd thiếu VITE_API_BASE_URL) -> dùng dữ liệu mẫu offline rõ ràng.
-    if (succeededCount === 0) {
-      rows.value = fallbackBillingRows;
-      dataSource.value = "mock";
-      loadNotice.value =
-        "Chưa kết nối được Owner Billing API (kiểm tra biến VITE_API_BASE_URL hoặc dịch vụ billing-service). Đang hiển thị dữ liệu mẫu offline.";
-      return;
-    }
-
-    rows.value = mappedRows;
-    unavailableTenantCount.value = failedCount;
-
-    if (failedCount > 0) {
-      dataSource.value = "partial";
-      loadNotice.value = `Đã tải billing của ${succeededCount}/${tenants.length} phòng khám. ${failedCount} phòng khám chưa có dữ liệu billing (không tính vào tổng MRR).`;
-    } else {
-      dataSource.value = "api";
-    }
-  } catch (loadError) {
-    rows.value = fallbackBillingRows;
-    dataSource.value = "mock";
-    loadNotice.value =
-      loadError instanceof Error
-        ? `Không tải được danh sách phòng khám (${loadError.message}). Đang hiển thị dữ liệu mẫu offline.`
-        : "Không tải được danh sách phòng khám. Đang hiển thị dữ liệu mẫu offline.";
+    dataSource.value = "api";
+  } catch (err) {
+    rows.value = [];
+    dataSource.value = "error";
+    loadError.value = formatFriendlyApiError(
+      err,
+      "Chưa thể đồng bộ danh sách doanh thu phòng khám. Vui lòng thử lại sau."
+    );
   } finally {
     loading.value = false;
   }
@@ -373,19 +281,23 @@ onMounted(() => {
         <p class="eyebrow">Quản trị Nền tảng · Tài chính &amp; Thanh toán</p>
         <h2>Thanh toán &amp; Doanh thu nền tảng</h2>
         <p class="heading-copy">
-          Tổng hợp doanh thu định kỳ theo từng gói dịch vụ Starter, Growth, Premium, Enterprise và theo dõi hóa đơn mới nhất của từng phòng khám.
+          Tổng hợp doanh thu định kỳ theo từng gói dịch vụ và theo dõi trạng thái hóa đơn mới nhất của toàn bộ phòng khám.
         </p>
       </div>
       <div class="heading-actions">
         <StatusPill :label="dataSourceLabel" :tone="dataSourceTone" />
-        <AppButton label="Đồng bộ doanh thu" variant="secondary" :loading="loading" @click="loadBillingOverview" />
+        <AppButton label="Đồng bộ doanh thu" variant="secondary" :loading="loading" @click="loadBillingOverview">
+          <template #icon>
+            <RefreshCw :size="15" :stroke-width="2" />
+          </template>
+        </AppButton>
       </div>
     </section>
 
     <StatePanel
-      v-if="loadNotice"
-      title="Trạng thái kết nối Billing API"
-      :description="loadNotice"
+      v-if="loadError"
+      title="Không thể tải dữ liệu doanh thu"
+      :description="loadError"
       tone="warning"
     >
       <template #action>
@@ -393,31 +305,45 @@ onMounted(() => {
       </template>
     </StatePanel>
 
-    <section class="kpi-grid" aria-label="KPI thanh toán nền tảng">
+    <section class="kpi-grid" aria-label="Chỉ số doanh thu nền tảng">
       <KPITile
-        label="Tổng doanh thu tháng (MRR)"
-        :value="formatCurrency(totalMrr)"
-        :meta="`Tổng hợp từ ${billedRows.length} phòng khám có dữ liệu`"
+        label="Doanh thu định kỳ hàng tháng"
+        :value="formatCurrency(totalMonthlyRevenue)"
+        :meta="`Tổng hợp từ ${billedRows.length} phòng khám đã kích hoạt thanh toán`"
         tone="primary"
       />
-      <KPITile label="Doanh thu năm ước tính (ARR)" :value="formatCurrency(estimatedArr)" meta="Quy đổi 12 tháng từ doanh thu thực" tone="success" />
+      <KPITile
+        label="Doanh thu ước tính hàng năm"
+        :value="formatCurrency(estimatedYearlyRevenue)"
+        meta="Quy đổi 12 tháng từ doanh thu hiện tại"
+        tone="success"
+      />
       <KPITile
         label="Tỷ lệ thu đúng hạn"
         :value="collectionRate"
         :meta="`${paidCount}/${invoicedRows.length} hóa đơn mới nhất đã thu`"
         tone="info"
       />
-      <KPITile label="Hóa đơn quá hạn" :value="overdueCount" meta="Cần nhắc phí hoặc xem xét tạm ngưng" tone="danger" />
+      <KPITile
+        label="Hóa đơn quá hạn"
+        :value="overdueCount"
+        meta="Cần nhắc thanh toán hoặc xem xét tạm ngưng"
+        tone="danger"
+      />
     </section>
 
     <AppCard>
       <header class="section-header">
         <div>
           <h3>Doanh thu theo gói dịch vụ</h3>
-          <p>Phân bổ MRR thực tế trên 4 phân khúc Starter / Growth / Premium / Enterprise.</p>
+          <p>Phân bổ doanh thu định kỳ trên 4 phân khúc Gói Khởi đầu, Gói Tăng trưởng, Gói Chuyên nghiệp và Gói Doanh nghiệp.</p>
         </div>
         <RouterLink to="/plans">
-          <AppButton label="Quản lý gói & module →" variant="ghost" />
+          <AppButton label="Quản lý gói & tính năng" variant="ghost">
+            <template #icon>
+              <ArrowRight :size="15" :stroke-width="2" />
+            </template>
+          </AppButton>
         </RouterLink>
       </header>
 
@@ -425,10 +351,10 @@ onMounted(() => {
         <article v-for="tier in planRevenueBreakdown" :key="tier.tier" class="tier-card">
           <div class="tier-top">
             <PlanBadge :label="tier.label" :tone="tier.tone" />
-            <span class="tier-share">{{ tier.sharePercent }}%</span>
+            <span class="tier-share tabular">{{ tier.sharePercent }}%</span>
           </div>
-          <strong class="tier-revenue">{{ formatCurrency(tier.revenue) }}</strong>
-          <small>{{ tier.tenantCount }} phòng khám có dữ liệu</small>
+          <strong class="tier-revenue tabular nowrap">{{ formatCurrency(tier.revenue) }}</strong>
+          <small>{{ tier.tenantCount }} phòng khám đang hoạt động</small>
           <div class="tier-bar" aria-hidden="true">
             <span :style="{ width: tier.sharePercent > 0 ? `${Math.max(tier.sharePercent, 6)}%` : '0%' }"></span>
           </div>
@@ -449,15 +375,15 @@ onMounted(() => {
           v-model="searchQuery"
           type="search"
           class="filter-input"
-          placeholder="Tìm phòng khám, mã định danh hoặc mã hóa đơn..."
+          placeholder="Tìm theo tên phòng khám hoặc mã hóa đơn..."
           aria-label="Tìm hóa đơn phòng khám"
         />
         <select v-model="planFilter" class="filter-select" aria-label="Lọc theo gói dịch vụ">
           <option value="all">Tất cả gói dịch vụ</option>
-          <option value="starter">Starter</option>
-          <option value="growth">Growth</option>
-          <option value="premium">Premium</option>
-          <option value="enterprise">Enterprise</option>
+          <option value="starter">Gói Khởi đầu</option>
+          <option value="growth">Gói Tăng trưởng</option>
+          <option value="premium">Gói Chuyên nghiệp</option>
+          <option value="enterprise">Gói Doanh nghiệp</option>
         </select>
         <select v-model="statusFilter" class="filter-select" aria-label="Lọc trạng thái hóa đơn">
           <option value="all">Tất cả trạng thái</option>
@@ -465,7 +391,7 @@ onMounted(() => {
           <option value="pending">Chờ thanh toán</option>
           <option value="overdue">Quá hạn</option>
           <option value="refunding">Đang hoàn tiền</option>
-          <option value="unavailable">Chưa có dữ liệu hóa đơn</option>
+          <option value="uninitialized">Chưa khởi tạo gói thanh toán</option>
         </select>
         <AppButton label="Xóa bộ lọc" variant="ghost" @click="resetFilters" />
       </div>
@@ -473,7 +399,7 @@ onMounted(() => {
       <StatePanel
         v-if="loading && rows.length === 0"
         title="Đang tổng hợp dữ liệu thanh toán"
-        description="Hệ thống đang đọc danh sách phòng khám và trạng thái hóa đơn từ Owner Billing API."
+        description="Hệ thống đang đồng bộ danh sách phòng khám và trạng thái hóa đơn mới nhất."
         tone="loading"
         busy
       />
@@ -491,7 +417,7 @@ onMounted(() => {
       <div v-else class="billing-table" role="table" aria-label="Hóa đơn thanh toán theo phòng khám">
         <div class="billing-row billing-row--head" role="row">
           <span>Phòng khám</span>
-          <span>Gói</span>
+          <span>Gói dịch vụ</span>
           <span>Hóa đơn mới nhất</span>
           <span>Doanh thu/tháng</span>
           <span>Trạng thái</span>
@@ -504,18 +430,18 @@ onMounted(() => {
             <small>{{ row.tenantSlug }}</small>
           </div>
           <div>
-            <PlanBadge :label="row.planLabel" :tone="planMeta[row.planTier].tone" />
+            <PlanBadge :label="formatPlanLabel(row.planTier, row.planLabel)" :tone="planMeta[row.planTier].tone" />
           </div>
           <div class="invoice-cell">
             <code>{{ row.invoiceCode }}</code>
-            <small>{{ row.billingCycle }} · {{ row.dueDateLabel }}</small>
+            <small>{{ row.billingCycle === "—" ? row.dueDateLabel : `${row.billingCycle} · ${row.dueDateLabel}` }}</small>
           </div>
-          <strong class="amount">{{ row.hasBillingData ? formatCurrency(row.monthlyAmount) : "—" }}</strong>
+          <strong class="amount tabular nowrap">{{ row.hasBillingData ? formatCurrency(row.monthlyAmount) : "—" }}</strong>
           <div>
             <StatusPill :label="invoiceStatusLabel(row.invoiceStatus)" :tone="invoiceStatusTone(row.invoiceStatus)" />
           </div>
           <div class="action-cell">
-            <RouterLink :to="`/clinics/${row.tenantId}/billing`">
+            <RouterLink :to="`/clinics/${row.tenantId}/billing`" class="action-link">
               <AppButton label="Chi tiết thanh toán" variant="secondary" />
             </RouterLink>
           </div>
@@ -538,13 +464,18 @@ onMounted(() => {
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-status-success));
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 78%, var(--color-brand-primary));
   border-radius: var(--radius-card);
   padding: var(--space-5);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-status-success) 9%, transparent), transparent 44%),
+    linear-gradient(135deg, rgba(13, 148, 136, 0.08), transparent 46%),
     var(--color-surface-elevated);
   box-shadow: var(--shadow-elevation-1);
+}
+
+.page-heading > div:first-child {
+  flex: 1 1 380px;
+  min-width: 0;
 }
 
 .page-heading h2,
@@ -555,9 +486,10 @@ onMounted(() => {
 }
 
 .eyebrow {
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -565,6 +497,7 @@ onMounted(() => {
   margin-top: var(--space-1);
   color: var(--color-text-primary);
   font-size: 24px;
+  font-weight: 700;
   line-height: 32px;
 }
 
@@ -581,6 +514,7 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .kpi-grid {
@@ -600,6 +534,7 @@ onMounted(() => {
 
 .section-header h3 {
   font-size: 17px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
@@ -622,6 +557,7 @@ onMounted(() => {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-input);
   background: var(--color-surface-page);
+  min-width: 0;
 }
 
 .tier-top {
@@ -633,12 +569,13 @@ onMounted(() => {
 
 .tier-share {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--color-text-secondary);
 }
 
 .tier-revenue {
-  font-size: 22px;
+  font-size: 21px;
+  font-weight: 800;
   color: var(--color-text-primary);
 }
 
@@ -663,7 +600,7 @@ onMounted(() => {
 
 .filter-bar {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(150px, 0.7fr)) auto;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(160px, 0.75fr)) auto;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -671,38 +608,63 @@ onMounted(() => {
 .filter-input,
 .filter-select {
   min-height: 40px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-input);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: var(--radius-input, 10px);
   padding: 0 var(--space-3);
-  background: var(--color-surface-page);
+  background: var(--color-input-bg, #ffffff);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.filter-input:focus,
+.filter-select:focus {
+  outline: none;
+  border-color: var(--color-brand-primary, #0d9488);
+  box-shadow: var(--shadow-focus-ring, 0 0 0 3px rgba(13, 148, 136, 0.2));
 }
 
 .billing-table {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .billing-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.3fr) 115px minmax(170px, 1.1fr) 90px 156px auto;
+  grid-template-columns: minmax(190px, 1.3fr) 142px minmax(170px, 1.1fr) 128px 186px auto;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-input);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface-elevated);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.billing-row:not(.billing-row--head):hover {
+  border-color: rgba(13, 148, 136, 0.35);
+  background: var(--color-surface-hero-mint, #f0fdfa);
 }
 
 .billing-row--head {
   border: 0;
-  background: var(--color-surface-muted);
+  background: var(--color-surface-page, #f8fafc);
   color: var(--color-text-muted);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tenant-cell,
+.invoice-cell,
+.action-cell {
+  min-width: 0;
 }
 
 .tenant-cell strong,
@@ -715,6 +677,8 @@ onMounted(() => {
 .tenant-cell strong {
   color: var(--color-text-primary);
   font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .tenant-cell small,
@@ -722,24 +686,35 @@ onMounted(() => {
   margin-top: 2px;
   color: var(--color-text-secondary);
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .invoice-cell code {
   font-family: var(--font-family-mono);
   font-size: 12px;
-  color: var(--color-brand-primary);
+  color: var(--color-brand-primary-strong, #0f766e);
+  overflow-wrap: anywhere;
 }
 
 .amount {
   font-size: 14px;
+  font-weight: 700;
   color: var(--color-text-primary);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 a {
   text-decoration: none;
 }
 
-@media (max-width: 1140px) {
+@media (max-width: 1180px) {
   .kpi-grid,
   .plan-breakdown-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -755,6 +730,19 @@ a {
 
   .billing-row {
     grid-template-columns: 1fr;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .action-cell,
+  .action-link {
+    display: block;
+    width: 100%;
+  }
+
+  .action-cell :deep(.app-button) {
+    width: 100%;
+    min-height: 44px;
   }
 }
 

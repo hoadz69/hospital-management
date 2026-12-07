@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClinicOS · Hospital Management — Trung Tâm Điều Khiển &amp; Toàn Cảnh Hệ Thống</title>
+  <title>ClinicOS — Tổng quan Kiến trúc &amp; Trung tâm Điều khiển Phòng khám</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M16 9v14M9 16h14' stroke='%23FFFFFF' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -117,54 +118,64 @@
       vertical-align: -2px;
       flex-shrink: 0;
     }
+
+    @media (max-width: 1024px) {
+      .nav-scroll-fade {
+        padding-right: 28px;
+        -webkit-mask-image: linear-gradient(to right, #000000 86%, transparent 100%);
+        mask-image: linear-gradient(to right, #000000 86%, transparent 100%);
+      }
+    }
   </style>
 </head>
 <body class="antialiased min-h-screen">
-  <!-- STICKY TOPBAR -->
+  <!-- STICKY TOPBAR (2 tầng cân đối: Brand + Actions trên tầng 1, Nav 8 mục trên tầng 2) -->
   <header class="surface-topbar sticky top-0 z-40">
-    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
-             style="background: linear-gradient(135deg, #0f766e, #0d9488);">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-            <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>
-          </svg>
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6">
+      <div class="py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
+               style="background: linear-gradient(135deg, #0f766e, #0d9488);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+              <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-bold leading-tight truncate">ClinicOS · Nền Tảng Quản Lý Phòng Khám Đa Điểm</div>
+            <div class="text-xs text-muted leading-tight truncate">3 Phân hệ (<span class="font-mono">:5173</span> · <span class="font-mono">:5174</span> · <span class="font-mono">:5175</span>) · Trung tâm điều khiển <span class="font-mono font-semibold text-teal-600">:5199</span></div>
+          </div>
         </div>
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold leading-tight">ClinicOS · Nền Tảng Quản Lý Phòng Khám Đa Điểm</div>
-          <div class="text-xs text-muted leading-tight">3 Phân hệ (<span class="font-mono">:5173</span> · <span class="font-mono">:5174</span> · <span class="font-mono">:5175</span>) · Trung tâm điều khiển <span class="font-mono font-semibold text-teal-600">:5199</span></div>
+
+        <div class="flex items-center gap-2 shrink-0 ml-auto">
+          <span id="topbarControlPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold surface-subtle">
+            <span id="topbarControlDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="topbarControlText">Đang kiểm tra :5199</span>
+          </span>
+          <button id="btnExportXMind" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition hover:opacity-90"
+            style="background: linear-gradient(135deg, #0f766e, #0d9488);">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span>Xuất XMind (.mm)</span>
+          </button>
+          <button id="btnThemeToggle" type="button" title="Chuyển giao diện Sáng / Tối"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle cursor-pointer hover:opacity-85 transition">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <span>Sáng / Tối</span>
+          </button>
         </div>
       </div>
 
-      <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap scrollbar-thin max-w-full py-0.5 text-xs font-medium">
-        <a href="#sec-control" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition font-semibold text-teal-700 dark:text-teal-400">Điều khiển :5199</a>
-        <a href="#sec-showcase" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition font-semibold text-teal-600">Xem App Live (4 Tab)</a>
-        <a href="#sec-overview" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">3 Phân hệ Sản phẩm</a>
-        <a href="#sec-xmind" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">Sơ đồ Tư duy</a>
-        <a href="#sec-arch" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">Kiến trúc &amp; Hệ thiết kế</a>
-        <a href="#sec-apps" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">FE (58) &amp; BE (13)</a>
-        <a href="#sec-db" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">Cơ sở dữ liệu (42 SQL)</a>
-        <a href="#sec-runbook" class="px-2.5 py-1.5 rounded-lg hover:bg-teal-500/10 transition">Hướng dẫn A–Z</a>
+      <nav class="nav-scroll-fade border-t border-slate-200/80 flex items-center gap-1 overflow-x-auto whitespace-nowrap scrollbar-thin max-w-full py-1.5 text-xs font-medium">
+        <a href="#sec-control" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition font-semibold text-teal-700 dark:text-teal-400">Điều khiển :5199</a>
+        <a href="#sec-showcase" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition font-semibold text-teal-600">Xem ứng dụng trực tiếp (4 thẻ)</a>
+        <a href="#sec-overview" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">3 Phân hệ Sản phẩm</a>
+        <a href="#sec-xmind" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">Sơ đồ Tư duy</a>
+        <a href="#sec-arch" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">Kiến trúc &amp; Hệ thiết kế</a>
+        <a href="#sec-apps" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">Giao diện (58) &amp; Dịch vụ (13)</a>
+        <a href="#sec-db" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">Cơ sở dữ liệu (42 SQL)</a>
+        <a href="#sec-runbook" class="px-2.5 py-1 rounded-lg hover:bg-teal-500/10 transition">Hướng dẫn A–Z</a>
       </nav>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <span id="topbarControlPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold surface-subtle">
-          <span id="topbarControlDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="topbarControlText">Đang kiểm tra :5199</span>
-        </span>
-        <button id="btnExportXMind" type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition hover:opacity-90"
-          style="background: linear-gradient(135deg, #0f766e, #0d9488);">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-          <span>Xuất XMind (.mm)</span>
-        </button>
-        <button id="btnThemeToggle" type="button" title="Chuyển giao diện Sáng / Tối"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold surface-subtle cursor-pointer hover:opacity-85 transition">
-          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          <span>Sáng / Tối</span>
-        </button>
-      </div>
     </div>
   </header>
 
@@ -176,12 +187,12 @@
       <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+            <span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300 leading-snug">
               BỘ ĐIỀU PHỐI HỆ THỐNG TRỰC TIẾP · http://127.0.0.1:5199
             </span>
             <span id="ctrlServerBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-muted">
               <span id="ctrlServerDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span id="ctrlServerLabel">Đang kết nối Control Server...</span>
+              <span id="ctrlServerLabel">Đang kết nối máy chủ điều khiển...</span>
             </span>
             <span id="ctrlEnvBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/10 text-muted">
               Môi trường: --
@@ -221,7 +232,7 @@
           <div class="space-y-1">
             <div class="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300">
               <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-              <span>Control Server (:5199) hiện chưa chạy hoặc máy vừa khởi động lại</span>
+              <span>Máy chủ điều khiển ngoại tuyến (:5199) hoặc máy vừa khởi động lại</span>
             </div>
             <p class="text-xs text-muted leading-relaxed">
               Mở PowerShell tại thư mục gốc <code class="font-mono font-semibold text-current">d:\project\hospital-management</code> và chạy 1 lệnh bên dưới để bật Trung tâm điều khiển trong ~5 giây, sau đó bấm <strong>Kiểm tra lại kết nối</strong> hoặc <strong>Chạy Toàn Bộ Hệ Thống</strong>.
@@ -260,9 +271,9 @@
             <div class="text-[11px] text-muted">DB Tunnel (5432/27017/6379)</div>
             <div id="ctrlTunnelStatus" class="text-base font-extrabold tabular-nums text-muted">Chưa kiểm tra</div>
           </div>
-          <div class="surface-subtle rounded-xl px-3 py-2">
-            <div class="text-[11px] text-muted">Mã Phòng khám đang chọn (UUID)</div>
-            <div id="ctrlTenantUuid" class="text-[11px] font-mono font-bold break-all mt-1 leading-snug" title="UUID phòng khám đang cấu hình">--</div>
+          <div class="surface-subtle rounded-xl px-3 py-2 min-w-0">
+            <div class="text-[11px] text-muted">Mã Phòng khám đang chọn</div>
+            <div id="ctrlTenantUuid" class="text-[11px] font-mono font-bold truncate mt-1 leading-snug" title="Mã phòng khám đang cấu hình">--</div>
           </div>
           <div class="surface-subtle rounded-xl px-3 py-2">
             <div class="text-[11px] text-muted">Cập nhật lần cuối</div>
@@ -273,8 +284,8 @@
         <div class="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
           <button data-ctrl-filter="all" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer bg-teal-600 text-white">Tất cả (17)</button>
           <button data-ctrl-filter="infra" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer surface-subtle">Hạ tầng (1)</button>
-          <button data-ctrl-filter="backend" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer surface-subtle">Backend (13)</button>
-          <button data-ctrl-filter="frontend" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer surface-subtle">Frontend (3)</button>
+          <button data-ctrl-filter="backend" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer surface-subtle">Dịch vụ nền (13)</button>
+          <button data-ctrl-filter="frontend" class="ctrl-filter-btn px-3 py-1.5 rounded-xl font-semibold cursor-pointer surface-subtle">Giao diện web (3)</button>
           <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl surface-subtle cursor-pointer ml-1">
             <input id="chkAutoPoll" type="checkbox" checked class="accent-teal-600 cursor-pointer" />
             <span>Tự làm mới 5 giây</span>
@@ -298,7 +309,7 @@
           </thead>
           <tbody id="ctrlTableBody" class="divide-y divide-slate-500/15">
             <tr>
-              <td colspan="7" class="py-6 px-4 text-center text-muted">Đang tải danh sách 17 thành phần từ Control Server...</td>
+              <td colspan="7" class="py-6 px-4 text-center text-muted">Đang tải danh sách 17 thành phần từ máy chủ điều khiển...</td>
             </tr>
           </tbody>
         </table>
@@ -354,7 +365,7 @@
           class="showcase-tab-btn text-left rounded-2xl p-3.5 border-2 border-teal-600 bg-teal-500/10 cursor-pointer transition">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-teal-700 dark:text-teal-300">PHÂN HỆ 1 · :5173</span>
-            <span id="tabStatus-public" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Offline</span>
+            <span id="tabStatus-public" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Chưa chạy</span>
           </div>
           <div class="text-sm font-bold mt-1">Bệnh nhân &amp; Website Phòng khám</div>
           <div class="text-[11px] text-muted mt-0.5">23 trang · Đặt lịch nhanh 3 bước · Sổ khám bệnh điện tử</div>
@@ -364,7 +375,7 @@
           class="showcase-tab-btn text-left rounded-2xl p-3.5 border surface-subtle cursor-pointer transition hover:border-teal-500/50">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-cyan-700 dark:text-cyan-400">PHÂN HỆ 2 · :5174</span>
-            <span id="tabStatus-clinic" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Offline</span>
+            <span id="tabStatus-clinic" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Chưa chạy</span>
           </div>
           <div class="text-sm font-bold mt-1">Quản trị Phòng khám</div>
           <div class="text-[11px] text-muted mt-0.5">21 trang · Bệnh án điện tử · Thu ngân · Lịch hẹn thời gian thực · Website</div>
@@ -374,7 +385,7 @@
           class="showcase-tab-btn text-left rounded-2xl p-3.5 border surface-subtle cursor-pointer transition hover:border-teal-500/50">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">PHÂN HỆ 3 · :5175</span>
-            <span id="tabStatus-owner" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Offline</span>
+            <span id="tabStatus-owner" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Chưa chạy</span>
           </div>
           <div class="text-sm font-bold mt-1">Quản trị viên Nền tảng</div>
           <div class="text-[11px] text-muted mt-0.5">14 trang · 27+ phòng khám thật · Khởi tạo phòng khám · Giám sát</div>
@@ -384,7 +395,7 @@
           class="showcase-tab-btn text-left rounded-2xl p-3.5 border surface-subtle cursor-pointer transition hover:border-amber-500/50">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-amber-600">CSDL &amp; API · :5018</span>
-            <span id="tabStatus-gateway" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Offline</span>
+            <span id="tabStatus-gateway" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted">Chưa chạy</span>
           </div>
           <div class="text-sm font-bold mt-1">Cổng API &amp; Cơ Sở Dữ Liệu Thực Tế</div>
           <div class="text-[11px] text-muted mt-0.5">Số liệu đếm trực tiếp PostgreSQL + MongoDB · Hướng dẫn A–Z</div>
@@ -469,7 +480,7 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div class="surface-card rounded-xl p-3">
-                <div class="text-muted">Phòng khám (Tenants)</div>
+                <div class="text-muted">Phòng khám</div>
                 <div id="dbTenantCount" class="text-2xl font-extrabold tabular-nums mt-1 text-teal-600">--</div>
                 <div class="text-[11px] text-muted">Cơ sở dữ liệu thật: 27+</div>
               </div>
@@ -567,7 +578,7 @@
               </span>
             </div>
             <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Toàn Cảnh Nền Tảng <span class="text-teal-300">ClinicOS Multi-Tenant</span> (3 Phân Hệ Đồng Bộ)
+              Toàn Cảnh Nền Tảng <span class="text-teal-300">ClinicOS Đa phòng khám</span> (3 Phân Hệ Đồng Bộ)
             </h2>
             <p class="text-sm text-teal-50/90 leading-relaxed">
               Vận hành đầy đủ trên Cơ sở dữ liệu thật (<strong>PostgreSQL 16</strong> · <strong>MongoDB 7</strong> · <strong>Redis 7</strong>):
@@ -723,30 +734,60 @@
         </div>
 
         <!-- Phân biệt rõ Đặt lịch nhanh vs Sổ khám bệnh -->
-        <div class="rounded-2xl p-4 sm:p-5 border border-teal-500/30 bg-teal-500/5 space-y-3">
+        <div class="rounded-2xl p-5 sm:p-6 border-2 border-teal-500/35 bg-gradient-to-br from-teal-500/10 via-transparent to-cyan-500/10 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-sm font-bold text-teal-800 dark:text-teal-200">
-              Trải nghiệm Bệnh nhân (:5173): Phân biệt rõ Đặt lịch khám nhanh vs Sổ khám bệnh điện tử
-            </h4>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">Tối ưu chuyển đổi không rào cản</span>
+            <div class="space-y-0.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">So sánh hành trình bệnh nhân (:5173)</span>
+              <h4 class="text-base font-extrabold text-teal-900 dark:text-teal-100">
+                Đặt lịch khám nhanh 3 bước (60 giây, không cần tài khoản) vs Sổ khám bệnh điện tử (4 tiện ích cá nhân)
+              </h4>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-teal-600 text-white shadow-sm">Tối ưu chuyển đổi không rào cản</span>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div class="surface-card rounded-xl p-3.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-teal-700 dark:text-teal-300">1. Đặt lịch khám nhanh (<code class="font-mono">/booking</code>)</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Không cần đăng nhập</span>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="surface-card rounded-2xl p-4 space-y-3 border-t-4" style="border-top-color:#0d9488;">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="inline-flex items-center gap-2 font-bold text-sm text-teal-700 dark:text-teal-300">
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+                  <span>Đặt lịch khám nhanh 3 bước</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">60 giây · Không cần tài khoản</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-[11px]">
+                <div class="surface-subtle rounded-xl p-2.5">
+                  <div class="font-bold text-teal-600">Bước 1</div>
+                  <div class="text-muted mt-0.5">Chọn dịch vụ &amp; giá khám công khai</div>
+                </div>
+                <div class="surface-subtle rounded-xl p-2.5">
+                  <div class="font-bold text-teal-600">Bước 2</div>
+                  <div class="text-muted mt-0.5">Chọn bác sĩ &amp; khung giờ trống</div>
+                </div>
+                <div class="surface-subtle rounded-xl p-2.5">
+                  <div class="font-bold text-teal-600">Bước 3</div>
+                  <div class="text-muted mt-0.5">Nhập họ tên, SĐT &amp; xác nhận tức thì</div>
+                </div>
               </div>
               <p class="text-muted leading-relaxed">
-                Hoàn tất trong <strong>3 bước (60 giây)</strong>: Chọn dịch vụ khám → Chọn bác sĩ &amp; khung giờ phù hợp → Nhập họ tên, số điện thoại và xác nhận ngay. Phù hợp với khách đến khám lần đầu hoặc đặt giúp người thân.
+                Phù hợp cho 90% khách truy cập lần đầu hoặc đặt lịch giúp người thân tại <code class="font-mono font-semibold text-teal-700 dark:text-teal-300">/booking</code> mà không phải tạo mật khẩu hay xác minh tài khoản.
               </p>
             </div>
-            <div class="surface-card rounded-xl p-3.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-cyan-700 dark:text-cyan-300">2. Sổ khám bệnh điện tử (<code class="font-mono">/auth/login?tab=patient</code>)</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">4 tiện ích cá nhân</span>
+
+            <div class="surface-card rounded-2xl p-4 space-y-3 border-t-4" style="border-top-color:#0f766e;">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="inline-flex items-center gap-2 font-bold text-sm text-teal-800 dark:text-teal-200">
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>
+                  <span>Sổ khám bệnh điện tử</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-600/15 text-teal-700 dark:text-teal-300">4 tiện ích cá nhân bảo mật</span>
               </div>
+              <ul class="grid grid-cols-2 gap-2 text-[11px] list-none p-0 m-0">
+                <li class="surface-subtle rounded-xl p-2.5"><strong class="text-teal-700 dark:text-teal-300">1. Kết quả xét nghiệm</strong><div class="text-muted mt-0.5">Tra cứu kết quả &amp; chẩn đoán trực tuyến</div></li>
+                <li class="surface-subtle rounded-xl p-2.5"><strong class="text-teal-700 dark:text-teal-300">2. Đơn thuốc điện tử</strong><div class="text-muted mt-0.5">Xem đơn bác sĩ kê &amp; liều dùng</div></li>
+                <li class="surface-subtle rounded-xl p-2.5"><strong class="text-teal-700 dark:text-teal-300">3. Quản lý lịch khám</strong><div class="text-muted mt-0.5">Theo dõi, đổi giờ hoặc hủy lịch đã đặt</div></li>
+                <li class="surface-subtle rounded-xl p-2.5"><strong class="text-teal-700 dark:text-teal-300">4. Hỏi đáp bác sĩ</strong><div class="text-muted mt-0.5">Nhắn tin tư vấn sau khám &amp; lưu hồ sơ</div></li>
+              </ul>
               <p class="text-muted leading-relaxed">
-                Dành cho bệnh nhân đã có hồ sơ muốn quản lý sức khỏe lâu dài: <strong>(1)</strong> Xem &amp; đổi lịch hẹn khám, <strong>(2)</strong> Tra cứu kết quả xét nghiệm trực tuyến, <strong>(3)</strong> Xem đơn thuốc &amp; lịch sử khám, <strong>(4)</strong> Nhắn tin hỏi đáp trực tiếp cùng bác sĩ.
+                Dành riêng cho bệnh nhân đã/đang điều trị đăng nhập bảo mật tại <code class="font-mono font-semibold text-teal-700 dark:text-teal-300">/auth/login?tab=patient</code> để theo dõi sức khỏe lâu dài.
               </p>
             </div>
           </div>
@@ -1303,7 +1344,7 @@
         return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600"><span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>Đang khởi động</span>`;
       }
       if (s === "degraded") {
-        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Degraded</span>`;
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Cảnh báo độ trễ</span>`;
       }
       if (s === "error") {
         return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-600"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Lỗi</span>`;
@@ -1312,9 +1353,9 @@
     }
 
     function categoryBadgeHtml(category) {
-      if (category === "infra") return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-600">Infra</span>`;
-      if (category === "frontend") return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/15 text-sky-600">Frontend</span>`;
-      return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-500/15 text-teal-600">Backend</span>`;
+      if (category === "infra") return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-700">Hạ tầng</span>`;
+      if (category === "frontend") return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-600/15 text-teal-700">Giao diện web</span>`;
+      return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-500/15 text-teal-700">Dịch vụ nền</span>`;
     }
 
     function showCtrlFeedback(message, tone = "info") {
@@ -1341,16 +1382,16 @@
 
       if (online) {
         topDot.className = "w-2 h-2 rounded-full bg-emerald-500";
-        topTxt.textContent = `Control :5199 · ${runningCount}/${units.length} Online`;
+        topTxt.textContent = `Điều khiển :5199 · ${runningCount}/${units.length} Đang chạy`;
         srvDot.className = "w-2 h-2 rounded-full bg-emerald-500";
-        srvLbl.textContent = ctrlState.operationInProgress ? `Đang chạy: ${ctrlState.operationInProgress}` : "Control Server Online (:5199)";
+        srvLbl.textContent = ctrlState.operationInProgress ? `Đang chạy: ${ctrlState.operationInProgress}` : "Máy chủ điều khiển trực tuyến (:5199)";
         srvBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600";
         offlineBanner.classList.add("hidden");
       } else {
         topDot.className = "w-2 h-2 rounded-full bg-amber-500";
-        topTxt.textContent = "Control :5199 Offline";
+        topTxt.textContent = "Điều khiển :5199 · Chưa chạy";
         srvDot.className = "w-2 h-2 rounded-full bg-rose-500";
-        srvLbl.textContent = "Control Server Offline (:5199)";
+        srvLbl.textContent = "Máy chủ điều khiển ngoại tuyến (:5199)";
         srvBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-600";
         offlineBanner.classList.remove("hidden");
       }
@@ -1371,7 +1412,7 @@
 
       const tenantEl = document.getElementById("ctrlTenantUuid");
       tenantEl.textContent = ctrlState.activeTenantId || "--";
-      tenantEl.title = ctrlState.activeTenantId || "Chưa có tenantId";
+      tenantEl.title = ctrlState.activeTenantId || "Chưa chọn phòng khám";
       document.getElementById("ctrlLastChecked").textContent = ctrlState.checkedAtUtc
         ? new Date(ctrlState.checkedAtUtc).toLocaleTimeString("vi-VN")
         : "--";
@@ -1532,9 +1573,9 @@
     async function openLogsModal(unitId) {
       ctrlState.activeLogUnitId = unitId;
       document.getElementById("logModal").classList.remove("hidden");
-      document.getElementById("logModalTitle").textContent = `Logs · ${unitId}`;
+      document.getElementById("logModalTitle").textContent = `Nhật ký · ${unitId}`;
       document.getElementById("logModalMeta").textContent = "Đang tải 200 dòng gần nhất...";
-      document.getElementById("logModalBody").textContent = "Loading...";
+      document.getElementById("logModalBody").textContent = "Đang tải nhật ký...";
       await loadLogsForModal();
     }
 
@@ -1546,12 +1587,12 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         const lines = Array.isArray(data.lines) ? data.lines : [];
-        document.getElementById("logModalMeta").textContent = `Trạng thái: ${data.status} · Hiển thị ${lines.length} dòng (secret redacted)`;
+        document.getElementById("logModalMeta").textContent = `Trạng thái: ${data.status} · Hiển thị ${lines.length} dòng (đã ẩn thông tin bảo mật)`;
         const pre = document.getElementById("logModalBody");
-        pre.textContent = lines.length ? lines.join("\n") : "(Chưa có log mới cho tiến trình này — tiến trình có thể được bật trước khi Control Server khởi động hoặc chưa xuất log.)";
+        pre.textContent = lines.length ? lines.join("\n") : "(Chưa có nhật ký mới cho tiến trình này — tiến trình có thể được bật trước khi máy chủ điều khiển khởi động hoặc chưa xuất nhật ký.)";
         pre.scrollTop = pre.scrollHeight;
       } catch (err) {
-        document.getElementById("logModalBody").textContent = `Không thể tải log: ${err?.message || err}`;
+        document.getElementById("logModalBody").textContent = `Không thể tải nhật ký: ${err?.message || err}`;
       }
     }
 
@@ -1718,7 +1759,7 @@
           el.textContent = "Đang bật...";
           el.className = "px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600";
         } else {
-          el.textContent = "Offline";
+          el.textContent = "Chưa chạy";
           el.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/15 text-muted";
         }
       }
@@ -1735,7 +1776,7 @@
             `${cfg.unitId} (${cfg.baseUrl}) hiện đang tắt. Bấm nút bên cạnh để khởi động qua Trung tâm điều khiển (:5199) hoặc dùng nút Chạy Toàn Bộ Hệ Thống ở trên.`;
           const startBtn = document.getElementById("btnStartTargetApp");
           startBtn.disabled = !ctrlState.reachable;
-          startBtn.textContent = ctrlState.reachable ? `Khởi động ${cfg.unitId}` : "Cần bật Control Server :5199";
+          startBtn.textContent = ctrlState.reachable ? `Khởi động ${cfg.unitId}` : "Cần bật máy chủ điều khiển :5199";
         }
       }
     }
@@ -1903,7 +1944,7 @@
     // =========================================================================
     const treeData = {
       id: "root",
-      label: "Nền Tảng ClinicOS Multi-Tenant",
+      label: "Nền Tảng ClinicOS Đa phòng khám",
       badge: "3 Phân hệ · 13 BE · 42 SQL",
       color: "#0d9488",
       summary: "Hệ thống quản lý phòng khám đa điểm hoàn chỉnh trên cơ sở dữ liệu thật: 3 phân hệ giao diện Vue 3 chuẩn Medical Teal (58 trang), 13 dịch vụ Backend .NET 9 (1.007 kiểm thử đạt), 42 migration PostgreSQL + 5 bộ sưu tập MongoDB + Redis 7 và Trung tâm Điều khiển :5199.",

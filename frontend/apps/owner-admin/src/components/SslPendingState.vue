@@ -34,42 +34,15 @@ const emit = defineEmits<{
   reissue: [rowId: string];
 }>();
 
-const fallbackRows: SslPendingRow[] = [
-  {
-    id: "ssl-tamduc",
-    domainName: "tamduc-derm.com.vn",
-    tenantSlug: "tamduc-derm",
-    orderId: "ssl-2026-05-10-7421",
-    status: "Đang xác thực quyền sở hữu tên miền",
-    eta: "Dự kiến 30 giây",
-    progress: 78
-  },
-  {
-    id: "ssl-saigonkids",
-    domainName: "saigon-kids.vn",
-    tenantSlug: "saigon-kids",
-    orderId: "ssl-2026-05-10-7422",
-    status: "Đang gửi yêu cầu chứng chỉ bảo mật",
-    eta: "Dự kiến 2 phút",
-    progress: 36
-  },
-  {
-    id: "ssl-ndtp",
-    domainName: "ndtp-pediatric.com",
-    tenantSlug: "ndtp-pediatric",
-    orderId: "ssl-2026-05-10-7423",
-    status: "Đang tạo bản ghi xác thực",
-    eta: "Dự kiến 3 phút",
-    progress: 18
-  }
-];
-
 const displayRows = computed(() => {
   if (props.state === "empty") {
     return [];
   }
-  return props.rows.length > 0 ? props.rows : fallbackRows;
+  return props.rows;
 });
+const isHealthyEmpty = computed(
+  () => props.state === "empty" || (props.state === "ready" && displayRows.value.length === 0)
+);
 const pipelineSteps = [
   "DNS hợp lệ",
   "Tạo yêu cầu chứng chỉ",
@@ -161,7 +134,7 @@ function progressWidth(progress: number) {
       Thời gian cấp dự kiến: 1–3 phút mỗi chứng chỉ · Tự động gia hạn trước 30 ngày hết hạn
     </p>
 
-    <div v-if="state === 'empty'" class="healthy-empty-card" role="status">
+    <div v-if="isHealthyEmpty" class="healthy-empty-card" role="status">
       <span class="healthy-empty-icon" aria-hidden="true">
         <CheckCircle2 :size="22" :stroke-width="2" />
       </span>
@@ -183,7 +156,7 @@ function progressWidth(progress: number) {
       </template>
     </StatePanel>
 
-    <div v-if="state !== 'loading' && state !== 'empty'" class="ssl-table" role="table" aria-label="Danh sách chứng chỉ SSL đang chờ cấp">
+    <div v-if="state !== 'loading' && !isHealthyEmpty" class="ssl-table" role="table" aria-label="Danh sách chứng chỉ SSL đang chờ cấp">
       <article v-for="row in displayRows" :key="row.id" class="ssl-row" role="row">
         <div class="ssl-row-top">
           <div class="domain-cell">
