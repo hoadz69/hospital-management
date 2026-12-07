@@ -190,7 +190,7 @@ public sealed class DomainContractStubHandler
             return null;
         }
 
-        // Hỗ trợ `window.location.host` có kèm port (ví dụ `thucphamthuytrang.site:39173`) nhưng vẫn chặn scheme/port sai.
+        // Hỗ trợ `window.location.host` có kèm port (ví dụ `phongkhamdemo.online:39173`) nhưng vẫn chặn scheme/port sai.
         var colonIndex = normalized.IndexOf(':');
         if (colonIndex >= 0)
         {

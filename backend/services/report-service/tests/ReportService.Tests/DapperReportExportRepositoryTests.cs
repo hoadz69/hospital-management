@@ -39,7 +39,7 @@ public sealed class DapperReportExportRepositoryTests
         Assert.Equal("eye-clinic-overview.csv", item.FileName);
         Assert.Equal(12, item.MetricCount);
         Assert.Equal("recorded-provider-free", item.Status);
-        Assert.Equal("admin@thucphamthuytrang.site", item.RequestedBy);
+        Assert.Equal("admin@phongkhamdemo.online", item.RequestedBy);
         Assert.Equal("Báo cáo định kỳ", item.AuditReason);
         Assert.Equal(new DateTimeOffset(createdAt, TimeSpan.Zero), item.CreatedAtUtc);
         Assert.Equal("read-model", item.Source);
@@ -116,7 +116,7 @@ public sealed class DapperReportExportRepositoryTests
             "eye-clinic-overview.csv",
             12,
             "recorded-provider-free",
-            "admin@thucphamthuytrang.site",
+            "admin@phongkhamdemo.online",
             "Báo cáo định kỳ",
             createdAt,
             "read-model");

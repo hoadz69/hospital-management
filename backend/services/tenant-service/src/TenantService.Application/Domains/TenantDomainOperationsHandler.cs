@@ -524,7 +524,7 @@ public sealed class TenantDomainOperationsHandler
             return null;
         }
 
-        // Cho phép host public có kèm port từ `window.location.host` (ví dụ `thucphamthuytrang.site:39173`) nhưng vẫn chặn scheme/port không hợp lệ.
+        // Cho phép host public có kèm port từ `window.location.host` (ví dụ `phongkhamdemo.online:39173`) nhưng vẫn chặn scheme/port không hợp lệ.
         var colonIndex = normalized.IndexOf(':');
         if (colonIndex >= 0)
         {
