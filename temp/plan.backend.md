@@ -1,15 +1,15 @@
 # Kế Hoạch Backend/DevOps - Active Plan
 
-Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
+Ngày cập nhật: 2026-12-07 (EYE-CLINIC-REAL-DB-CUTOVER-01 · LIVE VERIFIED)
 
 File này là active plan cho lane Backend/DevOps. Lịch sử dài và audit token nằm ở `temp/codex-token-workflow-audit.md`; history lạnh nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Current Active Slice
 
-**Completed Waves 1–4 & M5.1: 13/13 `.NET 9` microservices, 1,007/1,007 unit/endpoint tests PASS, 42 idempotent SQL migrations across 9 services applied live lên shared remote PostgreSQL (`27` tenants) + MongoDB (`5` collections) + Redis (`6379`) qua `ssh-db-tunnel.ps1`, Local Control Center (`:5199`), HMAC-SHA256 JWT + refresh rotation + Redis SignalR backplane + Gateway rate limiting/security headers + Dockerfiles/17-service `docker-compose.prod.yml`/CI.**
-**Next Active Slice: `M5.2` — Live Daemon Boot (`:5199` + `start-all`), kiểm chứng HTTP `200 OK` toàn stack với DB thật, full QC gate & push `agentv3` / `main`.**
+**Completed `EYE-CLINIC-REAL-DB-CUTOVER-01` & Waves 1–5: 13/13 `.NET 9` microservices (`0` warnings / `0` errors), 1,036/1,036 unit/endpoint tests PASS across 13 suites, sửa triệt để lỗi Dapper HTTP 500 (`report-service`, `notification-service`, `billing-service`) & hỗ trợ `:port` trên public domain resolve (`domain-service`, `tenant-service`), cutover DB thật sang duy nhất 1 phòng khám Nhãn khoa (`Phòng Khám Chuyên Khoa Mắt Ánh Sáng`, `e1e00001-2026-4000-8000-000000000001`, `thucphamthuytrang.site`), và live verify 17/17 units Control Center `:5199` + toàn bộ endpoint local `:5018` & public HTTPS (`:39173..39175`) đều HTTP `200 OK`.**
+**Next Active Slice: Chờ owner duyệt chia commit / push hoặc mở backlog tích hợp provider thanh toán/nhắn tin production.**
 
-Last stopping point: hoàn tất Waves 1–4 backend/DB/DevOps và đồng bộ docs Wave 5 (`M5.1B`).
+Last stopping point: hoàn tất cutover DB thật Phòng Khám Chuyên Khoa Mắt Ánh Sáng, verify 1,036/1,036 tests & live E2E local + HTTPS `200 OK`.
 
 ## Progress Checklist
 
@@ -20,7 +20,8 @@ Last stopping point: hoàn tất Waves 1–4 backend/DB/DevOps và đồng bộ 
 | Wave 2 (`CLINIC-ADMIN-REAL-DB-01`): `init.sql` full parity, `TenantContextMiddleware` cho Report/Billing/Notification, EMR `0010`, Clinic Billing `0006`, Dashboard KPI (`report-service`), System Settings `0008`, Website Builder MongoDB publish | ✅ Done | Gateway forwarding `X-Tenant-Id`/`Authorization`/`X-Correlation-Id`; DB migrations applied live |
 | Wave 3 (`PUBLIC-WEB-COMPLETE-01`): `RoleNames.Patient`, Patient Auth/OTP `0002` + `ICustomerPatientLinker` (`resolve-for-account`), Patient Portal isolation, anonymous `/api/public/*` routes | ✅ Done | Chặn `403` `patient` trên clinic/owner/SignalR; ngừng `X-Clinic-Role` trên public |
 | Wave 4 (`PHASE-8-HARDENING-01`): HMAC-SHA256 JWT validation, Prod header lockdown, Refresh token rotation `0003`, Redis SignalR Backplane + internal publish fan-out, Gateway Rate Limiting + Security Headers, `Dockerfile.service`/`Dockerfile.app` + 17-service `docker-compose.prod.yml` + `.github/workflows/ci.yml` | ✅ Done | `dotnet build` 0/0; **1,007/1,007 PASS** across 13 suites; `docker compose config` PASS |
-| Wave 5 (`LIVE-CONTROL-AND-REPORT-01`): Docs/Progress/Roadmap/Plans sync (`M5.1B`) & Live Daemon Boot + Push (`M5.2`) | 🟡 In Progress | Docs M5.1B Done; còn M5.2 live boot & git push |
+| Wave 5 (`LIVE-CONTROL-AND-REPORT-01`): Docs/Progress/Roadmap/Plans sync (`M5.1B`) & Live Daemon Boot (`M5.2`) | ✅ Done | Control Center `:5199` `17/17` running + public HTTPS `:39173..39175` HTTP `200 OK` |
+| `EYE-CLINIC-REAL-DB-CUTOVER-01`: Dapper `DateTimeOffset` fixes (`report`/`notification`/`billing`), public domain `:port` resolve (`domain`/`tenant`), Eye Clinic PG+Mongo+Redis bootstrap (`seed-dev-data.ps1`) & full E2E smoke | ✅ Done | `dotnet build` 0/0; **1,036/1,036 PASS** (13 suites); `1` tenant thật (`0` smoke/test), mọi endpoint HTTP `200 OK` |
 
 ## Implementation Rules
 
@@ -33,8 +34,8 @@ Last stopping point: hoàn tất Waves 1–4 backend/DB/DevOps và đồng bộ 
 ## Acceptance & Verify Plan
 
 - Build: `dotnet build backend/ClinicSaaS.Backend.sln` -> **0 warnings, 0 errors** (13/13 microservices).
-- Test: `dotnet test backend/ClinicSaaS.Backend.sln` -> **1,007/1,007 PASS** across 13 suites (`ApiGateway` 299, `TenantService` 197, `WebsiteCmsService` 85, `IdentityService` 83, `BillingService` 81, `CustomerService` 78, `RealtimeGateway` 49, `BookingService` 47, `CatalogService` 26, `TemplateService` 19, `ReportService` 21, `NotificationService` 15, `DomainService` 7).
-- Migrations: **42** idempotent SQL files across 9 services (`tenant-service` 8, `identity-service` 3, `template-service` 1, `catalog-service` 3, `booking-service` 5, `customer-service` 10, `billing-service` 6, `notification-service` 5, `report-service` 1) applied live via `apply-migrations.ps1 -Mode RemoteSsh`.
+- Test: `dotnet test backend/ClinicSaaS.Backend.sln` -> **1,036/1,036 PASS** across 13 suites (`ApiGateway` 299, `TenantService` 204, `BillingService` 87, `WebsiteCmsService` 85, `IdentityService` 83, `CustomerService` 78, `RealtimeGateway` 49, `BookingService` 47, `CatalogService` 26, `ReportService` 23, `NotificationService` 21, `TemplateService` 19, `DomainService` 15).
+- Seed / Cutover: `infrastructure/scripts/seed-dev-data.ps1` -> **PASS** (`bootstrap-eye-clinic.sql`, `bootstrap-eye-clinic-mongo.js`, Redis `FLUSHDB`) cho `Phòng Khám Chuyên Khoa Mắt Ánh Sáng` (`e1e00001-2026-4000-8000-000000000001`, `thucphamthuytrang.site`).
 
 ## Blockers / Caveats
 

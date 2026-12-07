@@ -1,10 +1,15 @@
 # Current Task Backend/DevOps - Active Dashboard
 
-Ngày cập nhật: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
+Ngày cập nhật: 2026-12-07 (EYE-CLINIC-REAL-DB-CUTOVER-01 · 100% GREEN & LIVE VERIFIED)
 
 File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nhanh. Chi tiết plan active nằm trong `temp/plan.backend.md`. History cũ nằm ở `docs/archive/backend-history-2026-05.md` và `temp/archive/plan.backend.history.md`.
 
 ## Active State
+
+- **EYE-CLINIC-REAL-DB-CUTOVER-01 — Dapper `DateTimeOffset` HTTP 500 Fixes, Public Domain `:port` Resolve & Single Real Eye Clinic DB Cutover**: **DONE / LIVE VERIFIED**.
+  - Sửa triệt để lỗi Dapper materialization `DateTime -> DateTimeOffset` trên positional records tại `report-service` (`DapperReportExportRepository`), `notification-service` (`DapperTenantNotificationRepository`), và `billing-service` (`DapperTenantBillingOperationRequestRepository`) bằng private parameterless Row DTOs + bổ sung unit test cho cả 3 service.
+  - Chuẩn hóa public domain resolve hỗ trợ hậu tố `:port` hợp lệ (`1..65535`) và so sánh trạng thái `Active` case-insensitive tại `domain-service` (`DomainContractStubHandler`) và `tenant-service` (`TenantDomainOperationsHandler`) để `thucphamthuytrang.site` và `thucphamthuytrang.site:39173` resolve chính xác về `e1e00001-2026-4000-8000-000000000001`.
+  - Tạo & thực thi bộ bootstrap thực tế `infrastructure/scripts/bootstrap-eye-clinic.sql`, `infrastructure/scripts/bootstrap-eye-clinic-mongo.js`, `infrastructure/scripts/seed-dev-data.ps1` (+ cập nhật `normalize-vietnamese-db.sql` / `normalize-vietnamese-mongo.js`): dọn sạch toàn bộ 27 tenant thử nghiệm, seed duy nhất **Phòng Khám Chuyên Khoa Mắt Ánh Sáng** (`e1e00001-2026-4000-8000-000000000001`, domain chính `thucphamthuytrang.site` `Active`/`issued`, domain phụ `mat-anh-sang.clinicos.vn`), 8 dịch vụ Nhãn khoa, 6 bác sĩ/chuyên viên khúc xạ, 8 bệnh nhân, 6 lịch hẹn (`3` lịch hẹn hôm nay), 5 bệnh án APSO Nhãn khoa, 5 hóa đơn phòng khám, MongoDB CMS (`1` settings, `6` sliders, `8` pages, `v1` publish history) và `FLUSHDB` Redis.
 
 - **WAVE-1 — Real DB Verification, Gateway CORS & Local Control Center (`REAL-DB-AND-LAUNCHER-01`)**: **DONE / VERIFIED**.
   - Remote shared DB stack (`PostgreSQL 16`, `MongoDB 7`, `Redis 7`, bind loopback + `ssh-db-tunnel.ps1`) verified live: `9` PostgreSQL schemas, `27` tenants, `5` MongoDB CMS collections, Redis `:6379`.
@@ -31,9 +36,10 @@ File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nha
 ## Latest Verify Snapshot
 
 - `dotnet build backend/ClinicSaaS.Backend.sln`: **PASS — 0 Warning(s), 0 Error(s)** (13/13 `.NET 9` microservices).
-- `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 suites, 1,007/1,007 tests Passed, 0 Failed, 0 Skipped**:
-  - `ApiGateway` `299`, `TenantService` `197`, `WebsiteCmsService` `85`, `IdentityService` `83`, `BillingService` `81`, `CustomerService` `78`, `RealtimeGateway` `49`, `BookingService` `47`, `CatalogService` `26`, `TemplateService` `19`, `ReportService` `21`, `NotificationService` `15`, `DomainService` `7`.
-- **Database**: **42** idempotent SQL migrations across 9 services (`tenant-service` 8, `identity-service` 3, `template-service` 1, `catalog-service` 3, `booking-service` 5, `customer-service` 10, `billing-service` 6, `notification-service` 5, `report-service` 1) applied live lên shared remote PostgreSQL (`27` tenants), kèm MongoDB CMS (`5` collections) & Redis (`6379`) qua `ssh-db-tunnel.ps1`.
+- `dotnet test backend/ClinicSaaS.Backend.sln`: **PASS — 13/13 suites, 1,036/1,036 tests Passed, 0 Failed, 0 Skipped**:
+  - `ApiGateway` `299`, `TenantService` `204`, `BillingService` `87`, `WebsiteCmsService` `85`, `IdentityService` `83`, `CustomerService` `78`, `RealtimeGateway` `49`, `BookingService` `47`, `CatalogService` `26`, `ReportService` `23`, `NotificationService` `21`, `TemplateService` `19`, `DomainService` `15`.
+- **Live DB Cutover (`seed-dev-data.ps1`)**: **PASS** — PostgreSQL (`clinic_saas_dev`: `1` tenant thật `e1e00001-2026-4000-8000-000000000001`, `0` tenant smoke/test; `8` services, `6` staff, `8` patients, `6` appointments / `3` hôm nay, `5` clinical records, `5` clinic invoices), MongoDB (`clinic_saas_cms_dev`: `1` settings, `6` sliders, `8` pages, `1` publish history `v1`), Redis (`FLUSHDB OK`).
+- **Live Stack & E2E API Smoke (Local `:5018`/`:5199` + Public HTTPS `thucphamthuytrang.site:39173..39175`)**: **PASS** — **17/17** units running, `GET /api/tenants` (`total=1`), `GET /api/public/tenants/resolve` (plain & `:39173` -> `Active`), `/services` (`8`), `/staff` (`6`), `/website/snapshot`, `/reports/export-requests` (**HTTP 200**), `/notifications` & `/delivery-outbox` (**HTTP 200**), 7 endpoint Owner Billing (**HTTP 200**), `https://thucphamthuytrang.site:39175/api/control/status` (`17/17`, `tenantCount=1`) & 4 cổng HTTPS đều **HTTP 200**.
 
 ## Active Blockers / Caveats
 
@@ -41,4 +47,4 @@ File này chỉ giữ trạng thái Backend/DevOps hiện tại để resume nha
 
 ## Next
 
-- Chạy live daemon verification toàn hệ thống (Control Center `:5199` + DB tunnel + 13 BE + 3 FE) và hoàn tất git commit/push (M5.2).
+- Chờ owner review diff (working tree chưa commit/push theo guardrail) và quyết định chia commit / push nhánh.
