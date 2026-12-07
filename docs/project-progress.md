@@ -1,6 +1,6 @@
 # Figma/UI Slice Progress - Figma V3 / Full Team Loop
 
-Ngay cap nhat: 2026-12-06 (Waves 1–5 · LIVE-CONTROL-AND-REPORT-01)
+Ngay cap nhat: 2026-12-07 (DEEP-UI-UX-FIGMA-OVERHAUL · 14/14 SLICES DONE & VERIFIED)
 
 File nay la dashboard tri thuc tien do ngan cho Figma V3/UI/user-flow slice dang duoc track rieng. Day khong phai % hoan thanh toan bo project va khong thay the `docs/current-task.md` hoac lane plan.
 
@@ -35,19 +35,19 @@ Backend/platform milestones van duoc track trong `docs/current-task.backend.md` 
 | Remaining | 0 |
 | Percent done | 100% |
 | Percent remaining | 0% |
-| Total Figma V3 Page `65:2` Frames | 95 (nâng cấp Hi-Fi V3 `109:2`, `109:70`, `126:300`, `126:458`, `126:612`, `126:710`; đồng bộ `354:2`, `350:166`, `104:2`, `357:41`, `357:2`) |
+| Total Figma Page `65:2` Frames | **95 / 95 Hi-Fi Medical Teal** (`373:4/11/18/25` — gom 3 Phân hệ sản phẩm + 1 Design System; nâng cấp toàn bộ **23/23 frame `(wireframe)`** sang Hi-Fi Medical Teal 100% editable vector/auto-layout, `0` wireframe còn sót, Page `0:1` & `36:2` nguyên vẹn) |
 
-> Waves 1–5 (`REAL-DB-AND-LAUNCHER-01`, `CLINIC-ADMIN-REAL-DB-01`, `PUBLIC-WEB-COMPLETE-01`, `PHASE-8-HARDENING-01`, `LIVE-CONTROL-AND-REPORT-01`): Hoàn tất 5 trang Clinic Admin kết nối DB thật (`/records`, `/billing`, `/dashboard`, `/settings`, `/website/builder` + đồng bộ `public-web` `HomePage.vue`), 6 trang Public Website Figma V3 còn thiếu (`About`, `Pricing`, `FAQ`, `BlogList`, `BlogDetail`, `ErrorStatus`) kèm nâng cấp Hi-Fi V3 frame `109:2` & `109:70` (screenshot-verified), Patient Auth/OTP & Patient Portal session guard thật + anonymous `/api/public/*`, Bearer JWT + refresh token rotation trên `clinic-admin` & `owner-admin`, và Local Control Center (`:5199`) + Overview Showcase (`hospital_management_overview.html`).
+> **Multi-Agent Deep UI/UX & Figma Overhaul (`SLICE-01..14` — 2026-12-07):** Hoàn tất đại tu thương mại & kiểm định độc lập (Desktop `1440×900` + Mobile `390×844`, QC `8.9–9.3/10`) trên toàn bộ **58/58 trang** (`public-web :5173` 23 trang · `clinic-admin :5174` 21 trang · `owner-admin :5175` 14 trang + `hospital_management_overview.html`) và nâng cấp **95/95 frames** Figma Page `65:2` thành 3 Phân hệ Hi-Fi Medical Teal (`0` wireframe).
 
 Last completed:
-- **Frame/slice**: `PUBLIC-WEB-COMPLETE-01` (6 trang Public V3 + Figma Hi-Fi V3 `109:2` Blog List & `109:70` Blog Detail + Patient Auth/Portal thật) + `CLINIC-ADMIN-REAL-DB-01` (5 trang Clinic Admin DB thật + `HomePage.vue` sync) + `PHASE-8-HARDENING-01` (Bearer JWT + refresh rotation) + `LIVE-CONTROL-AND-REPORT-01`
-- **Source**: Figma file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (95 frames)
-- **Route/app**: `public-web` (**23** trang: `/about`, `/pricing`, `/faq`, `/blog`, `/blog/:slug`, `/status/:code`, `/auth/*`, `/patient/*`, `/`), `clinic-admin` (**21** trang: `/records`, `/billing`, `/dashboard`, `/settings`, `/website/builder`), `owner-admin` (**14** trang: `/overview`, `/templates`, `/audit-logs`, `/monitoring`, `/settings`) — tổng **58 trang** + 5 packages
-- **Status**: Done/Verified (`npm --prefix frontend run typecheck` & `build` PASS 0 lỗi, `dotnet test` **1,007/1,007 PASS** across 13 suites, **42** SQL migrations + MongoDB 5 collections + Redis `6379` live qua `ssh-db-tunnel.ps1`, Figma screenshots verified)
+- **Frame/slice**: `DEEP-OVERHAUL-SLICE-14` (Tổng duyệt xuyên cổng `:5173` ↔ `:5174` ↔ `:5175` + Hero `:5173/` fix + `SLICE-13` nâng cấp 23/23 wireframe Figma Page `65:2` sang Hi-Fi Medical Teal)
+- **Source**: Figma file `1nbJ5XkrlDgQ3BmzpXzhCC` · Page `65:2` (`95/95` Hi-Fi frames trong 4 Section `373:4/11/18/25`)
+- **Route/app**: `public-web` (**23** trang), `clinic-admin` (**21** trang), `owner-admin` (**14** trang + `/hospital_management_overview.html`) — tổng **58 trang** + 5 packages
+- **Status**: Done/Verified (`npm --prefix frontend run typecheck` & `build` PASS 0 lỗi, `sync-overview.ps1 -Check` PASS, Live QA 20/20 PASS, Independent QC Tổng duyệt cuối **A 9.1/10 · B 9.2/10 → PASS**, Figma `get_screenshot` verified)
 
 Current next candidate:
-- **Frame/slice**: Không còn hạng mục UI/Figma V3 tồn đọng (`0 remaining`).
-- **Status**: Toàn bộ Wave 1–5 hoàn tất; sẵn sàng kiểm thử runtime qua Local Control Center (`:5199`) và triển khai container (`docker-compose.prod.yml` / CI).
+- **Frame/slice**: Không còn hạng mục UI/Figma tồn đọng (`0 remaining`, `14/14` Slices hoàn tất).
+- **Status**: Sẵn sàng bàn giao owner & vận hành thực tế qua Local Control Center (`:5199`) hoặc Docker (`docker-compose.prod.yml`).
 
 ## Tracked Remaining Items
 

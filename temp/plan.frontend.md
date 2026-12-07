@@ -6,10 +6,9 @@ File này chỉ giữ plan frontend đang hoạt động để resume nhanh. Lý
 
 ## Current Active Slice
 
-**Active Slice: `DEEP-OVERHAUL-SLICE-14` — Tổng duyệt nghiệm thu xuyên cổng `:5173` ↔ `:5174` ↔ `:5175` + `hospital_management_overview.html`, Final `typecheck`/`build`/`sync-overview -Check`, cập nhật docs & Final Push.**
-**Tiến độ tổng thể: `13 / 14` Slices hoàn tất — 100% 3 CỔNG WEB (58/58 trang) & 100% FIGMA PAGE `65:2` (95/95 Hi-Fi Medical Teal frames, 0 wireframe)!**
+**Trạng thái: HOÀN TẤT 14 / 14 SLICES (`DEEP-OVERHAUL-SLICE-01` → `SLICE-14`) — 100% 3 CỔNG WEB (58/58 trang) & 100% FIGMA PAGE `65:2` (95/95 Hi-Fi Medical Teal frames, 0 wireframe)!**
 
-Last stopping point: Hoàn tất & push `SLICE-13` (nâng cấp toàn bộ 23/23 frame `(wireframe)` trên Figma File `1nbJ5XkrlDgQ3BmzpXzhCC` Page `65:2` — gồm 14 Clinic Admin + 2 Owner Admin + 7 phụ trợ — lên Hi-Fi Medical Teal 100% editable vector/auto-layout, 100% `Be Vietnam Pro`, 0 từ cấm trên 2.024 text nodes, 0 chồng lấn trong 4 Section, kiểm chứng trực quan bằng `get_screenshot` & 1 lượt polish; Page `0:1` & `36:2` nguyên vẹn 100%).
+Last stopping point: Hoàn tất tổng duyệt nghiệm thu `SLICE-14` xuyên 3 cổng `:5173` ↔ `:5174` ↔ `:5175` + `hospital_management_overview.html` (`20/20` kiểm thử Desktop `1440px` & Mobile `390px` PASS, `5/5` E2E cross-portal flows PASS, xử lý triệt để chồng lấn Hero Rating card trên `:5173/` `HomePage.vue` `gapPx = 36px` Desktop / `44px` Mobile, `sync-overview.ps1 -Check` PASS, `typecheck` & `build` 0 lỗi, Independent QC đạt **A 9.1/10 · B 9.2/10 — PASS**). Chờ quyết định tiếp theo của owner cho hạng mục mới.
 
 ## Progress Checklist
 
@@ -28,8 +27,8 @@ Last stopping point: Hoàn tất & push `SLICE-13` (nâng cấp toàn bộ 23/23
 | `SLICE-10`: Cổng `:5174` — `/billing`, `/reports`, `/notifications`, `/settings/notifications`, `/settings` | ✅ Done | **CHỐT 21/21 TRANG CỔNG 2**; QC **A 9.1/10 · B 9.0/10**; `6bc2657` |
 | `SLICE-11`: Cổng `:5175` — Phần A (Shell, `/overview`, `/dashboard`, `/clinics`, Drawer, `/clinics/new`, Wizard `/owner/tenants/onboard`) | ✅ Done | Desktop 1440 + Mobile 390 QC **A 9.1/10 · B 9.2/10**; `0caca60` |
 | `SLICE-12`: Cổng `:5175` — Phần B (`/domains`, `/plans`, `/templates`, `/billing`, `/clinics/:id/billing`, `/monitoring`, `/audit-logs`, `/settings` + `hospital_management_overview.html`) | ✅ Done | **CHỐT 14/14 TRANG CỔNG 3**; `sync-overview.ps1 -Check` PASS; QC **A 9.2/10 · B 9.3/10**; `b71a49b` |
-| `SLICE-13`: Figma Page `65:2` — Nâng cấp Hi-Fi Medical Teal toàn bộ các frame `(wireframe)` nhóm Clinic Admin & Owner Admin | ✅ Done | **23/23 wireframe → 95/95 Hi-Fi Medical Teal** (`get_screenshot` verified + `0` wireframe/overlap) |
-| `SLICE-14`: Tổng duyệt nghiệm thu xuyên cổng `:5173` ↔ `:5174` ↔ `:5175` + Docs & Final Push | 🔄 In Progress | Full `typecheck` + `build` + QC ≥ 8.5/10 + `main == agentv3` |
+| `SLICE-13`: Figma Page `65:2` — Nâng cấp Hi-Fi Medical Teal toàn bộ các frame `(wireframe)` nhóm Clinic Admin & Owner Admin | ✅ Done | **23/23 wireframe → 95/95 Hi-Fi Medical Teal** (`get_screenshot` verified + `0` wireframe/overlap); `2952e23` |
+| `SLICE-14`: Tổng duyệt nghiệm thu xuyên cổng `:5173` ↔ `:5174` ↔ `:5175` + Docs & Final Push | ✅ Done | `20/20` Cross-Portal QA + `5/5` E2E + Hero Fix + `typecheck`/`build`/`sync-overview` PASS; QC **A 9.1/10 · B 9.2/10** |
 
 ## Implementation Rules
 

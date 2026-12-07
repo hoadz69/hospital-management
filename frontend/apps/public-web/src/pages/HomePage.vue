@@ -373,27 +373,57 @@ function markDoctorAvatarFailed(doctorId: string) {
                 <div v-else class="hero-fallback-visual" role="img" :aria-label="heroImageAlt">
                   <svg
                     class="hero-fallback-svg"
-                    viewBox="0 0 420 260"
+                    viewBox="0 0 420 196"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
                     aria-hidden="true"
                   >
-                    <rect x="20" y="24" width="380" height="212" rx="24" fill="rgba(255,255,255,0.12)" />
-                    <circle cx="96" cy="96" r="38" fill="rgba(204,251,241,0.22)" />
-                    <path d="M96 76V116M76 96H116" stroke="#CCFBF1" stroke-width="8" stroke-linecap="round" />
-                    <rect x="158" y="68" width="186" height="16" rx="8" fill="rgba(255,255,255,0.88)" />
-                    <rect x="158" y="96" width="140" height="10" rx="5" fill="rgba(204,251,241,0.72)" />
-                    <rect x="158" y="116" width="164" height="10" rx="5" fill="rgba(204,251,241,0.52)" />
+                    <defs>
+                      <linearGradient id="heroCardGlass" x1="20" y1="12" x2="400" y2="184" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.2" />
+                        <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.08" />
+                      </linearGradient>
+                      <linearGradient id="heroPulseLine" x1="48" y1="142" x2="372" y2="142" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#99F6E4" stop-opacity="0.35" />
+                        <stop offset="48%" stop-color="#5EEAD4" stop-opacity="1" />
+                        <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45" />
+                      </linearGradient>
+                    </defs>
+                    <rect
+                      x="18"
+                      y="12"
+                      width="384"
+                      height="172"
+                      rx="22"
+                      fill="url(#heroCardGlass)"
+                      stroke="rgba(255,255,255,0.28)"
+                      stroke-width="1.5"
+                    />
+                    <circle cx="88" cy="74" r="34" fill="rgba(204,251,241,0.16)" />
+                    <circle cx="88" cy="74" r="24" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2" />
+                    <path d="M88 60V88M74 74H102" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" />
+
+                    <rect x="142" y="44" width="146" height="14" rx="7" fill="rgba(255,255,255,0.92)" />
+                    <rect x="300" y="44" width="72" height="14" rx="7" fill="rgba(94,234,212,0.3)" stroke="rgba(204,251,241,0.5)" stroke-width="1" />
+                    <circle cx="312" cy="51" r="3.5" fill="#5EEAD4" />
+                    <rect x="142" y="68" width="212" height="9" rx="4.5" fill="rgba(204,251,241,0.72)" />
+                    <rect x="142" y="86" width="164" height="9" rx="4.5" fill="rgba(204,251,241,0.48)" />
+
+                    <rect x="44" y="116" width="332" height="48" rx="14" fill="rgba(15,118,110,0.34)" stroke="rgba(204,251,241,0.22)" stroke-width="1" />
                     <path
-                      d="M52 178H126L146 150L168 202L190 166L208 178H368"
-                      stroke="#5EEAD4"
-                      stroke-width="4"
+                      d="M60 142H144L162 122L180 158L198 132L214 142H360"
+                      stroke="url(#heroPulseLine)"
+                      stroke-width="3.5"
                       stroke-linecap="round"
                       stroke-linejoin="round"
                     />
+                    <circle cx="198" cy="132" r="4.5" fill="#FFFFFF" />
+                    <circle cx="198" cy="132" r="9" fill="rgba(94,234,212,0.28)" />
                   </svg>
-                  <strong>{{ brandName }}</strong>
-                  <span>Đặt lịch khám không chờ đợi · Hồ sơ sức khỏe số hóa</span>
+                  <div class="hero-fallback-copy">
+                    <strong>{{ brandName }}</strong>
+                    <span>Đặt lịch khám không chờ đợi · Hồ sơ sức khỏe số hóa</span>
+                  </div>
                 </div>
               </div>
 
@@ -1180,33 +1210,49 @@ function markDoctorAvatarFailed(doctorId: string) {
 }
 
 .hero-fallback-visual {
-  aspect-ratio: 4 / 3;
+  position: relative;
+  overflow: hidden;
+  min-height: 410px;
   border-radius: 24px;
   border: 4px solid #FFFFFF;
-  background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #115E59 100%);
+  background:
+    radial-gradient(360px circle at 16% 14%, rgba(94, 234, 212, 0.24) 0%, transparent 62%),
+    radial-gradient(300px circle at 88% 82%, rgba(56, 189, 248, 0.18) 0%, transparent 62%),
+    linear-gradient(145deg, #0F766E 0%, #0D9488 52%, #115E59 100%);
   color: #FFFFFF;
   display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 10px;
+  align-content: start;
+  justify-items: center;
+  gap: 14px;
   text-align: center;
-  padding: 24px;
-  box-shadow: 0 24px 48px rgba(15, 118, 110, 0.24);
+  padding: 64px 28px 128px;
+  box-shadow: 0 24px 48px rgba(15, 118, 110, 0.22);
 }
 
 .hero-fallback-svg {
-  width: min(320px, 88%);
+  width: min(340px, 100%);
   height: auto;
+  display: block;
+}
+
+.hero-fallback-copy {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
 }
 
 .hero-fallback-visual strong {
   font-size: 20px;
-  font-weight: 700;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .hero-fallback-visual span {
   color: #CCFBF1;
   font-size: 13.5px;
+  line-height: 1.5;
+  max-width: 38ch;
 }
 
 .floating-rating-card {
@@ -2385,11 +2431,17 @@ function markDoctorAvatarFailed(doctorId: string) {
     font-size: 11.5px;
   }
 
+  .hero-fallback-visual {
+    min-height: 0;
+    padding: 60px 20px 28px;
+    gap: 10px;
+  }
+
   .floating-rating-card {
     position: relative;
     left: auto;
     bottom: auto;
-    margin: -18px 12px 0;
+    margin: 12px 0 0;
     z-index: 2;
     padding: 12px 14px;
   }
